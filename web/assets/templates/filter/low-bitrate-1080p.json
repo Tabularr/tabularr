@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Low Bitrate 1080p",
+  "category": "Video",
+  "description": "Finds 1080p video with a positive bitrate below 2 Mbps.",
+  "keywords": ["compression", "quality", "small"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "resolution",
+        "operator": "eq",
+        "values": [
+          "1080p"
+        ]
+      },
+      {
+        "source": "video",
+        "track": "same",
+        "field": "bit_rate",
+        "operator": "lt",
+        "values": [
+          "2Mbps"
+        ]
+      },
+      {
+        "source": "video",
+        "track": "same",
+        "field": "bit_rate",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

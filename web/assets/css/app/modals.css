@@ -1,0 +1,1371 @@
+/* Shared modal backdrop */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: var(--backdrop);
+    z-index: var(--z-modal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-9);
+    overflow-y: auto;
+}
+
+.modal-backdrop[hidden] {
+    display: none;
+}
+
+/* While a closed list inside the dialog opens, modal-hold.js holds the dialog's top edge at the
+   distance it was centered at, so the dialog grows downward and the controls beside the list
+   stay in place. */
+.modal-backdrop.is-top-held {
+    align-items: flex-start;
+    padding-top: var(--modal-held-top, var(--space-9));
+}
+
+/* Full-screen viewers use the modal contract at the overlay z-index without
+   the standard backdrop padding. */
+.modal-backdrop--viewer {
+    z-index: var(--z-overlay);
+    padding: 0;
+    overflow: hidden;
+    animation: modal-fade-in 0.14s ease;
+}
+
+@keyframes modal-fade-in {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* Reusable modal size utilities */
+/* Attach one of these to .modal-content to set its width.
+   Without a class, .modal-content defaults to --xl (1200px). */
+
+.modal-content.modal-size--sm {
+    width: min(92vw, var(--modal-sm));
+}
+
+.modal-content.modal-size--md {
+    width: min(92vw, var(--modal-md));
+}
+
+.modal-content.modal-size--lg {
+    width: min(92vw, var(--modal-lg));
+}
+
+.modal-content.modal-size--standard {
+    width: min(96vw, var(--modal-standard));
+}
+
+.modal-content.modal-size--builder {
+    width: min(98vw, var(--modal-builder));
+}
+
+.modal-content.modal-size--wide {
+    width: min(96vw, var(--modal-wide));
+}
+
+/* Elastic: sizes to its content instead of a fixed target, so the modal grows
+   wider only when something inside needs the room (e.g. long filenames) and
+   stays compact otherwise. `min-width` keeps the large size as its floor; the `max-width`
+   cap resolves `100%` against the backdrop's padded content box (var(--space-9)
+   a side), so however wide the content pushes, the modal keeps that margin and
+   never reaches the window edge. Content wider than the cap scrolls inside its
+   own overflow region rather than widening the modal further. */
+/* A dialog that keeps one height while its content grows and empties, such as a monitor, a
+   log or a picker. Its body scrolls inside, and the ceiling is the shell's own. A dialog
+   whose content stops short, such as a form, sets `--modal-tall-max`, so a 4K screen does
+   not stretch it into a column of empty space. */
+.modal-content.modal-size--tall {
+    height: min(86vh, calc(100vh - 2 * var(--space-9)), var(--modal-tall-max, 100vh));
+}
+
+/* A short window's height belongs to what a dense dialog holds, so Narrow gives it all but a
+   gutter and tightens its header and footer. */
+@media (width < 960px) {
+    .modal-content.modal-size--builder,
+    .modal-content.modal-size--wide {
+        max-height: calc(100vh - 2 * var(--space-5));
+    }
+
+    .modal-content:is(.modal-size--builder, .modal-size--wide) :is(.modal-header, .modal-footer) {
+        padding-block: var(--space-4);
+    }
+
+    .modal-content.modal-size--tall:is(.modal-size--builder, .modal-size--wide) {
+        height: calc(100vh - 2 * var(--space-5));
+    }
+}
+
+.modal-content.modal-size--elastic {
+    width: fit-content;
+    min-width: min(100%, var(--modal-lg));
+    max-width: min(var(--modal-builder), 100%);
+}
+
+
+/* A dialog another one took the place of. It stays in the page unseen and inert, so its
+   scroll positions stay too, and the dialog in its place closes back to it. */
+.modal-backdrop.is-replaced {
+    visibility: hidden;
+}
+
+/* A dialog takes the focus on itself as it opens, so a screen reader names it, and draws no ring
+   for it. Its controls draw their own. See app/modal-focus. */
+:is(.modal-content, .modal-backdrop):focus {
+    outline: none;
+}
+
+/* Shared modal content shell */
+.modal-content {
+    position: relative;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    width: min(96vw, var(--modal-standard));
+    max-width: none;
+    min-height: 120px;
+
+    /* 88vh alone is not a ceiling the backdrop can honor, because it also pads by
+       var(--space-9) a side. On a short window, such as a laptop with the developer
+       tools docked leaving about 500px of viewport, the dialog is taller than the
+       space it is centered in. A flex container that overflows a scrolling parent
+       while `align-items: center` is in force is clipped at the top, where no
+       scrollbar reaches it, and the header and the first fields disappear.
+       Subtracting the padding keeps the whole dialog inside the backdrop at every
+       height, so the body's own scrollbar is the one that moves. */
+    max-height: min(88vh, calc(100vh - 2 * var(--space-9)));
+    box-shadow: 0 24px 64px var(--shadow), 0 0 0 1px var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: modal-slide-in 0.18s ease;
+}
+
+.modal-content--viewer {
+    width: 92vw;
+    max-width: 1200px;
+    min-height: 0;
+    max-height: 92vh;
+    box-shadow: none;
+    animation-duration: 0.16s;
+}
+
+/* Large dialogs can be resized from any edge without a permanently visible
+   handle. The empty part of their header is the drag surface. The title and the
+   other words in it take the text cursor and can be selected. A control and
+   everything inside it, such as the icon of the close button, are left out, so
+   they keep the control's own pointer. */
+:is(
+    .modal-content.modal-size--lg,
+    .modal-content.modal-size--standard,
+    .modal-content.modal-size--builder,
+    .modal-content.modal-size--wide,
+    .modal-content.modal-size--elastic
+) > .modal-header {
+    cursor: grab;
+}
+
+:where(:is(
+    .modal-content.modal-size--lg,
+    .modal-content.modal-size--standard,
+    .modal-content.modal-size--builder,
+    .modal-content.modal-size--wide,
+    .modal-content.modal-size--elastic
+) > .modal-header :not(
+    .modal-header__main, .modal-header__actions, .modal-header__toolbar, .modal-art__id,
+    :is(button, a[href], label, summary, select, input, [role="button"]),
+    :is(button, a[href], label, summary, [role="button"]) *
+)) {
+    cursor: auto;
+}
+
+.modal-content[data-modal-resize-edge="n"],
+.modal-content[data-modal-resize-edge="s"] {
+    cursor: ns-resize;
+}
+
+.modal-content[data-modal-resize-edge="e"],
+.modal-content[data-modal-resize-edge="w"] {
+    cursor: ew-resize;
+}
+
+.modal-content[data-modal-resize-edge="ne"],
+.modal-content[data-modal-resize-edge="sw"] {
+    cursor: nesw-resize;
+}
+
+.modal-content[data-modal-resize-edge="nw"],
+.modal-content[data-modal-resize-edge="se"] {
+    cursor: nwse-resize;
+}
+
+@keyframes modal-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(-12px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* The shell's numbers are the settings component sheet's: a 12 by 16 header and footer,
+   the title at 1.2rem, a ghost icon button to close, and the body scrolling between the
+   two. See docs/SETTINGS_UI.md. */
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-8);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.modal-header--sm {
+    padding: var(--space-5) var(--space-7);
+    gap: var(--space-5);
+    min-height: 0;
+}
+
+/* A header that carries a toolbar wraps it under the title when the width runs out. */
+.modal-header--wrap {
+    flex-wrap: wrap;
+    row-gap: var(--space-3);
+}
+
+.modal-header__main,
+.modal-header__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.modal-header__actions {
+    flex-shrink: 0;
+}
+
+/* A title with a line of text beside it, such as the Run Task dialog's task name and the
+   sentence that says what to choose. The title keeps its own line, so a long one never wraps
+   into the text beside it, which moves below the title as a whole when the two do not fit on
+   one line. */
+.modal-header__main--wrap {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+}
+
+/* A header with fields between the title and its actions. The fields give way to the title,
+   which never shrinks below its own words. */
+.modal-header--toolbar > .modal-header__main {
+    flex-shrink: 0;
+}
+
+.modal-header__toolbar {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* Narrow puts the fields on a row of their own under the title and its actions. */
+@media (width < 960px) {
+    /* A dialog that is a list takes the whole height the backdrop leaves. */
+    .modal-content.modal-size--fill-narrow {
+        height: calc(100vh - 2 * var(--space-9));
+        max-height: none;
+    }
+
+    .modal-header--toolbar {
+        flex-wrap: wrap;
+        row-gap: var(--space-3);
+    }
+
+    .modal-header--toolbar > .modal-header__toolbar {
+        flex-basis: 100%;
+        order: 1;
+    }
+}
+
+/* A count badge beside the title keeps its one line. */
+.modal-header__main > .badge {
+    flex-shrink: 0;
+}
+
+/* The icon badge that leads a title, 32px and tinted with the accent. */
+.modal-title-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-md);
+    background: var(--accent-bg);
+    color: var(--accent-icon);
+    font-size: var(--text-base);
+}
+
+/* A header variant: a leading icon badge, the title beside it, and the subtitle
+   running the full width underneath both.
+   `.modal-header__main` is a centering flex row, so an icon placed next to a nested
+   title and subtitle block centers against the whole block. The moment the subtitle
+   wraps to a second line, which it does at --sm, the icon settles opposite the gap
+   between the two lines rather than opposite the title. A grid pins it to the title's
+   row at any subtitle length. */
+.modal-header__main--icon {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+/* Row 2 sits under the title rather than under the icon. */
+.modal-header__main--icon .modal-header__subtitle {
+    grid-column: 2;
+    margin: 0;
+}
+
+/* Every dialog's title. ModalChrome::title() and app/modal-chrome draw it. */
+.modal-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.modal-title > i {
+    color: var(--accent-icon);
+    font-size: var(--text-base);
+}
+
+.modal-title--sm {
+    display: block;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+}
+
+/* The close button is a ghost icon button, the same box as `.btn--icon.btn--ghost`, drawn
+   here because the markup carries no .btn class. ModalChrome::close() and app/modal-chrome
+   draw its markup. */
+.modal-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--ctl-height);
+    height: var(--ctl-height);
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--ctl-ghost-text);
+    font-size: var(--text-base);
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.modal-close:hover {
+    color: var(--ctl-ghost-text-hover);
+    border-color: var(--ctl-ghost-border-hover);
+}
+
+/* The close button carries no .btn shell, so nothing replaced the user agent's focus
+   ring for it and Chrome drew its own thick dark outline, which reads as a black
+   border rather than a focus state. This draws the app's ring instead. It restyles
+   the ring rather than removing it, so the button stays findable by keyboard. */
+.modal-close:focus-visible {
+    outline: none;
+    border-color: var(--ctl-focus-border);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+/* A body scrolls, so its sticky heads take its top padding back. See `.data-table--sticky`. */
+.modal-body {
+    --sticky-top: calc(-1 * var(--space-8));
+
+    padding: var(--space-8);
+}
+
+/* The body is the only elastic region of the shell. The header and the footer are
+   pinned, both at `flex-shrink: 0`, and the body takes whatever height is left,
+   scrolling when its content wants more. It is declared for the body wherever it
+   sits, straight under .modal-content or one level down inside a .modal-form that
+   wraps the body and the footer, because those are the only two shapes the shell
+   supports and both behave identically.
+
+   Without `min-height: 0` a flex item refuses to shrink below its content, so the
+   body pushes the footer off the bottom of a clipped .modal-content and the Save
+   button is unreachable on a short window. */
+/* A dialog body keeps its place when a list in it redraws it. HTMX puts the new content in
+   before it takes the old out, and native scroll anchoring holds on to the list a person just
+   changed, which still has focus in the old content, so the body would jump to its end.
+   Compare Episodes redraws its whole list that way after each answer. */
+.modal-content > .modal-body,
+.modal-form > .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+}
+
+/* Opt-in for a body that is NOT a direct child of either (a nested wrapper, an
+   HTMX-swapped island). Same contract, stated by hand. */
+.modal-body--scrollable {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+}
+
+/* A text field or a select fills its column in any dialog body. A width a feature gives
+   such a field wins, because this sits in the components layer. */
+.modal-body select,
+.modal-body input[type="text"] {
+    width: 100%;
+}
+
+/* A body whose content draws its own vertical rhythm, such as the dense form below. */
+.modal-body--flush-block {
+    --sticky-top: 0px;
+
+    padding-block: 0;
+}
+
+/* A body whose content draws its own panes edge to edge, such as Edit subtitles' tree and
+   preview, the log viewer's lines or the task picker's sidebar and list. */
+.modal-body--flush {
+    --sticky-top: 0px;
+
+    padding: 0;
+}
+
+.modal-body--viewer {
+    --sticky-top: 0px;
+
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-code-output {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: var(--space-7) var(--space-8);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: 1.55;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: auto;
+    background: transparent;
+}
+
+.modal-code-note {
+    flex: 0 0 auto;
+    padding: var(--space-3) var(--space-8);
+    border-bottom: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.modal-description {
+    margin: 0 0 var(--space-4);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.modal-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+    margin: var(--space-5) 0 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--info-bg-muted);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+}
+
+/* The recipe's explicit `display: flex` outranks the UA's bare `[hidden]`, so a note
+   toggled with the attribute would stay on screen. Restate the loss, as `.callout` does. */
+.modal-note[hidden] {
+    display: none;
+}
+
+.modal-note i {
+    flex-shrink: 0;
+    margin-top: var(--space-1);
+    color: var(--info-icon);
+}
+
+/* The note is a flex row, so every child and every run of bare text between children
+   becomes its own flex item. A note whose prose contains a <code> or a <strong> broke
+   into side-by-side columns, with the flex `gap` showing as a stray space before the
+   following punctuation. The prose belongs in one item, and this is the wrapper that
+   makes it one. */
+.modal-note-text {
+    min-width: 0;
+}
+
+/* A form that spans the full modal height: the header sits above it, the body
+   scrolls, and the footer stays pinned. Use on a <form> that is the flex child
+   of .modal-content and itself wraps .modal-body + .modal-footer. */
+.modal-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-8);
+    border-top: 1px solid var(--border);
+    /* Pinned: the body above it is the region that gives way, never this. */
+    flex-shrink: 0;
+}
+
+/* The status line of a dialog that reports as the user works, such as how many names a
+   rename changes. It leads the footer row, and `--strip` puts it on a row of its own
+   above the footer, for a footer that is already full. A callout inside it, such as
+   Edit Tracks' blocker, takes the width the line leaves and top-aligns. */
+.modal-statusbar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: var(--ctl-height-sm);
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.modal-statusbar[hidden] {
+    display: none;
+}
+
+.modal-statusbar.is-error {
+    color: var(--danger-text);
+}
+
+.modal-statusbar.is-ok {
+    color: var(--success-text);
+}
+
+.modal-statusbar--strip {
+    flex: 0 0 auto;
+    padding: 0 var(--space-8);
+}
+
+/* The script that shows a callout in the status bar marks the bar `has-callout`. */
+.modal-statusbar.has-callout {
+    align-items: flex-start;
+    padding-block: var(--space-3);
+}
+
+/* Footer feedback takes the width the buttons leave and wraps its text inside it, so a long
+   message never moves a button. It sits before the buttons of a plain footer, and first in
+   the end group of a split one, which keeps it beside the buttons when the footer wraps. The
+   zero basis keeps a message from claiming a row of its own, and inline-size containment keeps
+   its text out of the end group's width and the dialog's. Its text starts at the left of that
+   width, so it follows Back in a split footer and keeps the left of a plain one.
+   `DialogActionRowsTest` holds the markup to these places. */
+.modal-footer > .inline-status,
+.modal-footer__actions > .inline-status {
+    flex: 1 1 0;
+    min-width: 0;
+    contain: inline-size;
+    justify-content: flex-start;
+}
+
+/* A status bar leading a split footer keeps the width of its line, so a footer too narrow for
+   it wraps rather than squeeze it. It takes the free width ahead of the end group, so a pager
+   after it stays beside the buttons, as in the task monitor. */
+.modal-footer > .modal-statusbar {
+    flex: 1000 1 auto;
+}
+
+/* In a plain footer the status bar sits where feedback sits, before the buttons, and carries
+   the dialog's errors, so it wraps its text as feedback does. */
+.modal-footer:not(.modal-footer--split) > .modal-statusbar {
+    flex-basis: 0;
+    contain: inline-size;
+}
+
+/* A note above a form keeps a gap from the form's first row. */
+.modal-note + .modal-form-grid {
+    margin-top: var(--space-5);
+}
+
+/* A status line in a dialog body keeps a gap from the field above it. */
+.modal-body > .inline-status:where(:not(:first-child)) {
+    margin-top: var(--space-4);
+}
+
+/* The compact form inside a modal body, for a dialog whose rows enter a record's data.
+ * Each field is one row with its label in a fixed left column and the control and its
+ * value hint on the right, rather than every label stacking above its input. A dialog
+ * laid out this way is about half as tall, which is the difference between fitting a
+ * short window and not. A dialog where most rows need a description uses
+ * `.modal-form-grid--described` instead, as STYLE_GUIDELINES "Where a field's text goes"
+ * sets out.
+ *
+ * It lives here rather than in forms.css, because forms.css owns the control recipe,
+ * meaning .field, .field-help, the heights and the focus rings, and this owns where
+ * those controls sit inside a dialog. A settings page that is not a modal has a full
+ * content column to stack in and does not want it. */
+.modal-form-grid {
+    display: grid;
+    gap: var(--space-3);
+}
+
+/* A dialog with a second step hides its form, and the grid display above outranks the
+   browser's own rule for `hidden`. */
+.modal-form-grid[hidden] {
+    display: none;
+}
+
+.modal-form-grid .field {
+    margin-bottom: 0;
+}
+
+.modal-form-row {
+    display: grid;
+    grid-template-columns: var(--modal-form-key-width, 118px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-4);
+    /* A grid item defaults to min-width:auto, so a wide composite control (the
+       condition builder) would push the whole dialog wider instead of scrolling
+       inside its own row. */
+    min-width: 0;
+}
+
+/* The offset that puts the label on the same optical line as its control. Sized
+   for a --ctl-height control (an input, a combobox) because that is what nearly
+   every row holds; a row whose control is shorter overrides the property below
+   rather than restating the rule. */
+.modal-form-row > label,
+.modal-form-label {
+    margin: 0;
+    padding-top: var(--modal-form-label-offset, calc((var(--ctl-height) - 1em) / 2));
+    color: var(--ctl-label-color);
+    font-size: var(--ctl-label-size);
+    font-weight: 600;
+}
+
+/* Rows whose control opens with a checkbox or a toggle switch carry
+   `modal-form-row--check`: a `.field--inline-checks` wrapper holding boxes side by side,
+   or a bare box or toggle. A checkbox is 14px and a toggle track 20px against a 34px
+   input, so the offset above would drop the label below the box it names. These rows
+   take no offset. A row whose control opens with a `.field-check` line carries
+   `modal-form-row--field-check` and takes 2px, because the line's text runs a little
+   taller than a label. A row whose control opens with a toggle also carries
+   `modal-form-row--switch`. `ChildDependentModifiersAreInTheMarkupTest` holds the
+   markup to these. */
+.modal-form-row.modal-form-row--check {
+    --modal-form-label-offset: 0;
+}
+
+.modal-form-row.modal-form-row--field-check {
+    --modal-form-label-offset: var(--space-1);
+}
+
+/* A described row keeps its label on the line of a toggle, which is as tall as an extra
+   small control. */
+:where(.modal-form-grid--described) > .modal-form-row.modal-form-row--switch {
+    --modal-form-label-offset: calc((var(--ctl-height-xs) - 1em) / 2);
+}
+
+/* A compact row of one line on each side centers them, which is exact for a box or a
+   toggle. A described row keeps its label on the control's first line, because its
+   description makes the left side taller. */
+.modal-form-row.modal-form-row--check:where(:not(.modal-form-grid--described > *)) {
+    align-items: center;
+}
+
+.modal-form-control {
+    --callout-width: fit-content;
+
+    min-width: 0;
+}
+
+.modal-form-row .field-help {
+    margin-top: var(--space-1);
+    margin-bottom: var(--space-3);
+    padding-left: var(--ctl-padding-x);
+    line-height: 1.35;
+}
+
+/* A row whose control is a composite widget too wide for the right-hand column
+   (a condition builder, a JSON textarea): its label sits above, full width. A
+   `.modal-form-key` there carries the label and the description above the control. */
+.modal-form-row--full {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+}
+
+.modal-form-row--full > label,
+.modal-form-row--full .modal-form-label {
+    padding-top: 0;
+}
+
+.modal-form-row--full .field-help {
+    padding-left: 0;
+}
+
+/* A full row's control spans the label column, so the next row's label would sit only the
+   row gap under it. That row keeps the room a label offset gives a label beside its control,
+   and a label under a full row reads as far from it as from an input beside it. */
+.modal-form-row--full + .modal-form-row {
+    margin-top: var(--space-5);
+}
+
+/* The described form: the compact form's rows with a wider left column, where each
+   row's description sits under its label. The label lines up with the control's first
+   line, rows sit as close as the compact form's, and only a `.modal-form-section`
+   draws a divider. A dialog uses it when most of its rows carry a description. A row
+   holds a `.modal-form-key` with a `.modal-form-label` and a `.modal-form-desc`, then
+   a `.modal-form-control`. A control that needs the width is a `.modal-form-row--full`,
+   whose key sits above it, or a `.modal-form-wide` block, flush with the labels.
+   `--modal-form-key-width` is the left column's width, an input a dialog may set. It is a
+   share of the row, so a small dialog keeps room for its fields: about 156px in a small dialog,
+   because a column under 140px wraps a description over five lines, 208px in a medium one at
+   1366 by 768, where Add Schedule then fits without a scroll, and 220px in a large one. */
+.modal-form-grid--described {
+    --modal-form-key-width: clamp(140px, 35%, 220px);
+}
+
+.modal-form-grid--described > .modal-form-row {
+    grid-template-columns: var(--modal-form-key-width) minmax(0, 1fr);
+    column-gap: var(--space-8);
+}
+
+/* Descriptions and controls share the available width in detailed settings dialogs. */
+.modal-form-grid--balanced {
+    --modal-form-key-width: minmax(0, 1fr);
+}
+
+.modal-form-grid--balanced > .modal-form-row {
+    column-gap: var(--space-8);
+}
+
+.modal-form-key {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+/* A description reads like the compact form's value hint, and keeps the same space
+   below it before the next row. */
+.modal-form-desc {
+    margin: 0 0 var(--space-3);
+    color: var(--ctl-help-color);
+    font-size: var(--ctl-help-size);
+    line-height: 1.35;
+}
+
+.modal-form-grid--described .modal-form-control {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+/* Boxes side by side stay side by side. */
+.modal-form-grid--described .modal-form-control.field--inline-checks {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-12);
+}
+
+/* A `[data-combo]` container holds the combobox it mounts, and fills the row as the bare
+   controls do. */
+.modal-form-grid--described .modal-form-control > :is(input, select, textarea, .combobox, [data-combo]) {
+    width: 100%;
+}
+
+/* A value hint sits as close under its control as in the compact form. */
+.modal-form-grid--described .modal-form-control > .field-help {
+    margin-top: calc(var(--space-1) - var(--space-3));
+}
+
+/* A full row of a described form: the key above, and the control across the whole width. */
+.modal-form-grid--described > .modal-form-row--full {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    row-gap: var(--space-4);
+}
+
+.modal-form-grid--described > .modal-form-row--full > .modal-form-control {
+    align-items: stretch;
+}
+
+/* A full row's key sits above the control, so the row's gap alone separates them. */
+.modal-form-row--full .modal-form-desc {
+    margin-bottom: 0;
+}
+
+.modal-form-wide {
+    padding: var(--space-4) 0 var(--space-6);
+}
+
+/* A section break in a dialog: a rule above an optional uppercase heading. It is the one
+   divider between the rows of a dialog, as STYLE_GUIDELINES "Dividers in dialogs" sets out. */
+.modal-form-section {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-5);
+    margin-top: var(--space-8);
+    padding-top: var(--space-7);
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* The explicit `display: flex` outranks the UA's bare `[hidden]`, so a section toggled with
+   the attribute would stay on screen. Restate the loss. */
+.modal-form-section[hidden] {
+    display: none;
+}
+
+/* The first section draws no rule above it, even after the form's hidden inputs. */
+.modal-form-grid--described > .modal-form-section:first-of-type {
+    margin-top: var(--space-3);
+    border-top: 0;
+}
+
+/* A section with no heading is the rule alone, for a break that needs no name. */
+.modal-form-section:empty {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+}
+
+/* A described form that continues the one before it opens its first section with a
+   rule. The tag editor's linked app tags follow its form this way. */
+.modal-form-grid--described + .modal-form-grid--described > .modal-form-section:first-of-type {
+    margin-top: var(--space-4);
+    border-top: 1px solid var(--border);
+}
+
+/* In a described form a section's note starts on the control column, as each row's control
+   does. A heading wider than the key column pushes it along rather than wrapping. */
+.modal-form-grid--described > .modal-form-section {
+    display: grid;
+    grid-template-columns: minmax(var(--modal-form-key-width), max-content) minmax(0, 1fr);
+    column-gap: var(--space-8);
+}
+
+/* The grid above outranks the bare `[hidden]` rule further up, so it is restated here. */
+.modal-form-grid--described > .modal-form-section[hidden] {
+    display: none;
+}
+
+/* The note takes the room the heading leaves, so the heading stays on one line. */
+.modal-form-section-note {
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Below the narrow breakpoint the label column costs more than it saves. */
+@media (width < 720px) {
+    .modal-form-row,
+    .modal-form-grid--described > .modal-form-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-2);
+    }
+
+    .modal-form-row > label,
+    .modal-form-label {
+        padding-top: 0;
+    }
+
+    /* Every row is a full row here, with its control across the label column. */
+    .modal-form-row + .modal-form-row {
+        margin-top: var(--space-5);
+    }
+}
+
+/* A numbered list of steps in a dialog body, in the size of the body's text, as
+   `.modal-description` sets it. The numbers stand in their own
+   room before their text, and the steps keep the gate pages' spacing, so every numbered list in
+   Tabularr reads alike. `.modal-points` is the same list with bullets, for items in no order. The
+   list stands indented from the text around it, so its numbers and bullets do not line up with the
+   start of a paragraph. */
+.modal-steps,
+.modal-points {
+    margin: 0 0 var(--space-6) var(--space-8);
+    padding-left: var(--space-7);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.modal-steps > li,
+.modal-points > li {
+    padding-left: var(--space-3);
+}
+
+.modal-steps > li + li,
+.modal-points > li + li {
+    margin-top: var(--space-3);
+}
+
+/* Leading items pack at the start, and the end group grows into the rest of the row, so a
+   footer that wraps keeps its leading items together. */
+.modal-footer--split {
+    justify-content: flex-start;
+    align-items: center;
+}
+
+/* The end group is as wide as its buttons, and grows into the free width of its row, which
+   its feedback takes. Its buttons sit at the end, and wrap as the footer does, so a long row
+   breaks inside the dialog. */
+.modal-footer__actions {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+
+/* * The universal confirm dialog, driven by app/confirm.js.
+ *
+ * It reuses the .modal-* shell. These rules add the confirm dialog's own body layout,
+ * which is an icon and a message, the variant-tinted OK button, and the open and
+ * close transitions. Every color comes from a token and none is hard-coded.
+ * */
+
+/* Backdrop fade-in. The shell's .modal-backdrop supplies position + --backdrop. */
+.confirm-backdrop {
+    /* It sits above every other layer. See --z-confirm in tokens.css. */
+    z-index: var(--z-confirm);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+}
+
+.confirm-backdrop--visible {
+    opacity: 1;
+}
+
+.confirm-backdrop--leaving {
+    opacity: 0;
+}
+
+/* The dialog is narrow, as the style guide's confirm-dialog note requires. */
+.modal-content--confirm {
+    width: min(420px, calc(100vw - 32px));
+    max-height: 85vh;
+    animation: modal-slide-in 0.18s ease;
+}
+
+.confirm-dialog--md .modal-content--confirm,
+.modal-content--confirm.confirm-dialog--md {
+    width: min(520px, calc(100vw - 32px));
+}
+
+/* A list of long items, such as file names, uses the available space before its body scrolls. */
+.modal-content--confirm.confirm-dialog--wide {
+    width: min(640px, calc(100vw - 2 * var(--space-9)));
+    max-height: min(96vh, calc(100vh - 2 * var(--space-9)));
+}
+
+.confirm-dialog--leaving {
+    animation: none;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* A confirm has no header, so its title is in the body. The body is one text column: every
+   block in it, from the art or the label down to the buttons, starts at the same left edge,
+   takes the full width, and aligns left. The footer's padding matches the body's, so the
+   buttons end where the text does. */
+.confirm-dialog__body {
+    padding: var(--space-9) var(--space-10) var(--space-8);
+    overflow: auto;
+    text-align: left;
+}
+
+/* A confirm takes one of two layouts confirm.js picks, and they differ only in what leads
+   the column. `--alert` is a warning or danger confirm with a robot from
+   SettingsRegistry::ILLUSTRATION_POOLS, which leads with the robot. `--plain` is every other
+   confirm, and a warning or danger one when Settings turns illustrations off, which leads
+   with a rule in the variant's color across the top and a label naming a warning, danger or
+   info variant. */
+.confirm-dialog {
+    --confirm-tone: var(--accent);
+    --confirm-tone-text: var(--accent-text);
+}
+
+.confirm-dialog--info {
+    --confirm-tone: var(--info);
+    --confirm-tone-text: var(--info-text);
+}
+
+.confirm-dialog--success {
+    --confirm-tone: var(--success);
+    --confirm-tone-text: var(--success-text);
+}
+
+.confirm-dialog--warning {
+    --confirm-tone: var(--warning);
+    --confirm-tone-text: var(--warning-text);
+}
+
+.confirm-dialog--danger {
+    --confirm-tone: var(--danger);
+    --confirm-tone-text: var(--danger-text);
+}
+
+/* Teal belongs to the robot alone in a warning or danger confirm, so every control without a
+   tone of its own takes the neutral focus and hover, and a checked box takes the tone. */
+:is(.confirm-dialog--warning, .confirm-dialog--danger) {
+    --ctl-check-accent: var(--confirm-tone);
+    --ctl-focus-border: var(--ctl-focus-border-neutral);
+    --ctl-focus-ring: var(--ctl-focus-ring-neutral);
+    --ctl-focus-shadow: var(--ctl-focus-shadow-neutral);
+    --ctl-ghost-border-hover: var(--ctl-ghost-border-hover-neutral);
+}
+
+:is(.confirm-dialog--warning, .confirm-dialog--danger) .confirm-dialog__footer .btn:focus-visible {
+    border-color: var(--ctl-border);
+    box-shadow: none;
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+.confirm-dialog__title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+/* With no title, the message is the dialog's heading and takes the title's look. */
+.confirm-dialog__text > .confirm-dialog__message:first-child {
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+/* The robot's box is its 5 by 3 artboard at a fixed width, so the dialog has its full
+   height before the SVG arrives and does not grow under the pointer. */
+.confirm-dialog__art {
+    width: 230px;
+    max-width: 100%;
+    aspect-ratio: 5 / 3;
+    margin: 0 0 var(--space-6);
+}
+
+.confirm-dialog__illustration {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* A list sits in a well, with its label inside, across the column's full width. */
+.confirm-dialog__well {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-md);
+    background: var(--neutral-bg-muted);
+}
+
+.confirm-dialog__well .confirm-dialog__list {
+    margin: 0;
+}
+
+/* The help button takes the corner a header would give it, because a confirm has none. */
+.confirm-dialog__help {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    z-index: 1;
+}
+
+.confirm-dialog--plain::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: var(--confirm-tone);
+}
+
+.confirm-dialog__label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-2);
+    color: var(--confirm-tone-text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.confirm-dialog__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* The consequence, one sentence, at the component sheet's size. The detail under it is
+   the secondary line. */
+.confirm-dialog__message {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    font-weight: 500;
+}
+
+.confirm-dialog__detail {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+}
+
+/* Per-segment color override, e.g. highlighting "This cannot be undone." in
+   danger red within an otherwise-muted detail sentence. */
+.confirm-dialog__detail-segment--danger {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+
+.confirm-dialog__detail-segment--warning {
+    color: var(--warning-text);
+    font-weight: 600;
+}
+
+.confirm-dialog__detail-segment--success {
+    color: var(--success-text);
+    font-weight: 600;
+}
+
+.confirm-dialog__detail-segment--info {
+    color: var(--info-text);
+    font-weight: 600;
+}
+
+.confirm-dialog__detail-segment--primary {
+    color: var(--accent-text);
+    font-weight: 600;
+}
+
+/* Optional bulleted list (e.g. "what will be deleted"). */
+.confirm-dialog__list {
+    margin: var(--space-2) 0 0;
+    padding-left: var(--space-9);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.confirm-dialog__list-label {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.confirm-dialog__list li + li {
+    margin-top: var(--space-1);
+}
+
+/* Shorthand confirm-text line (e.g. "Type the name to confirm"). */
+.confirm-dialog__confirm-text {
+    margin: var(--space-6) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The escalation block, revealed when an escalating checkbox is checked. See
+   `ConfirmEscalation` in confirm.js. It is inset and danger-tinted, so that the
+   heavier warning reads as a consequence of the checkbox above it rather than as more
+   body copy. */
+.confirm-dialog__escalation {
+    margin-top: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border-left: 2px solid var(--danger);
+    border-radius: var(--radius-sm);
+    background: var(--danger-bg);
+}
+
+.confirm-dialog__escalation[hidden] {
+    display: none;
+}
+
+/* The acknowledgment is the gate on OK, so it carries the danger color the
+   rest of the block only tints. */
+.confirm-dialog__ack {
+    margin-top: var(--space-4);
+    color: var(--text);
+    font-weight: 500;
+}
+
+.confirm-dialog__ack input {
+    accent-color: var(--danger);
+}
+
+/* Optional checkbox / type-to-confirm rows */
+.confirm-dialog__field {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+    font-size: var(--text-sm);
+    color: var(--text);
+}
+
+.confirm-dialog__checkbox {
+    cursor: pointer;
+}
+
+.confirm-dialog__checkbox input {
+    width: var(--space-8);
+    height: var(--space-8);
+    accent-color: var(--ctl-check-accent);
+    cursor: pointer;
+}
+
+.confirm-dialog__checkbox-label {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Consecutive options read as one group, so they sit closer than the gap above the first. */
+.confirm-dialog__checkbox + .confirm-dialog__checkbox,
+.confirm-dialog__note + .confirm-dialog__checkbox {
+    margin-top: var(--space-3);
+}
+
+/* What an option does, or why it is off, under the option's words. */
+.confirm-dialog__note {
+    display: block;
+    padding-left: calc(var(--space-8) + var(--space-3));
+    text-align: left;
+}
+
+/* An option this installation cannot honor, shown dead rather than dropped. It matches
+   .ctx-dialog-option-toggle.is-disabled in the file-operation dialogs, so an unavailable
+   option looks the same in a confirm and in those dialogs. */
+.confirm-dialog__checkbox.is-disabled {
+    opacity: var(--ctl-disabled-opacity);
+    cursor: not-allowed;
+}
+
+.confirm-dialog__checkbox.is-disabled input {
+    cursor: not-allowed;
+}
+
+.confirm-dialog__input-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+}
+
+.confirm-dialog__input-label {
+    color: var(--ctl-label-color);
+    font-size: var(--ctl-label-size);
+    font-weight: 600;
+}
+
+.confirm-dialog__input {
+    width: 100%;
+    height: var(--ctl-height);
+    padding: 0 var(--ctl-padding-x);
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+    color: var(--ctl-text);
+    font: inherit;
+    font-size: var(--ctl-font-size);
+    outline: none;
+}
+
+.confirm-dialog__input::placeholder {
+    color: var(--ctl-placeholder);
+}
+
+.confirm-dialog__input:focus {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* The error slot, filled when an asynchronous confirm task fails, either on submit or
+   through a Mercure completion event. See the `task` option in confirm.js. */
+.confirm-dialog__body > .confirm-dialog__error {
+    margin-top: var(--space-6);
+}
+
+/* FontAwesome's `.fa-solid` and its siblings set `display: inline-block` at the same
+   specificity as the browser's default `[hidden] { display: none }`, and FontAwesome's
+   stylesheet loads after the user agent stylesheet, so it wins the tie and `hidden`
+   alone never hides the spinner icon. This overrides it with a selector specific
+   enough to win. */
+.confirm-dialog__ok-spinner[hidden],
+.confirm-dialog__alt-spinner[hidden] {
+    display: none;
+}
+
+/* The buttons end at the text column's right edge, with no rule above them, because the
+   body and the footer are one column. */
+.confirm-dialog__footer {
+    gap: var(--space-5);
+    padding: 0 var(--space-10) var(--space-10);
+    border-top: 0;
+}
+
+/* The OK button's color comes from the variant class confirm.js applies, which is
+   .btn--primary, .btn--primary-danger or .btn--primary-warning. See buttons.css.
+   Nothing specific to the confirm dialog is needed here. */

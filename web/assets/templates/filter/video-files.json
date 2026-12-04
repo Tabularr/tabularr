@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Video Files",
+  "category": "Files",
+  "description": "Finds the video files, which are the files whose extension is in the Video group of the Extension Groups section on the Scanning settings page.",
+  "keywords": [
+    "movies",
+    "episodes",
+    "MKV",
+    "MP4"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "@video"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

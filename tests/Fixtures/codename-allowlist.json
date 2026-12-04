@@ -1,0 +1,100 @@
+{
+    "brand/logo/build.py": {
+        "Media Library Manager": "The brand descriptor, which names the product's category beside the logo and on the website."
+    },
+    "brand/logo/guide.py": {
+        "Media Library Manager": "The brand descriptor, which names the product's category beside the logo and on the website."
+    },
+    "composer.lock": {
+        "neos/media-browser": "A third-party Composer package in the advisory list."
+    },
+    "deploy/debian/build-deb.sh": {
+        "\"media-browser_0\"": "The KDE Discover sighting, recorded as seen."
+    },
+    "deploy/windows/shell/build-shell.ps1": {
+        "MediaBrowserShell.cs": "Names a file or identifier that was deleted, so it has no new name."
+    },
+    "docs/MEDIA_SERVERS.md": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "site/src/View/LayoutView.php": {
+        "Media Library Manager": "The brand descriptor, which names the product's category beside the logo and on the website."
+    },
+    "src/Backup/SettingsBundle/SettingsBundleService.php": {
+        "`media_browser.*`": "V160 and the bundle import read the keys stored before the Media Table rename."
+    },
+    "src/Config/Loading/DatabaseDirectoryPreflight.php": {
+        "RENAMED_DATABASE_FILE = 'media_library.db'": "The startup refusal names the old database file it asks the user to rename."
+    },
+    "src/Connections/Jellyfin/Support/JellyfinFamilyAuth.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "X-MediaBrowser-Token": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "`MediaBrowser` is the scheme": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "src/Core/Database/Migration/Steps/V160MediaTableSettings.php": {
+        "OLD_PREFIX = 'media_browser.'": "V160 and the bundle import read the keys stored before the Media Table rename.",
+        "from `media_browser.*`": "V160 and the bundle import read the keys stored before the Media Table rename."
+    },
+    "src/Core/Net/UrlRedactor.php": {
+        "(?:Plex|Emby|MediaBrowser)-Token": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "(?:plex|emby|mediabrowser)-token": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Backup/SettingsBundle/SettingsBundleServiceTest.php": {
+        "'media_browser.": "V160 and the bundle import read the keys stored before the Media Table rename.",
+        "`media_browser.*`": "V160 and the bundle import read the keys stored before the Media Table rename."
+    },
+    "tests/Unit/Config/Loading/DatabaseDirectoryPreflightTest.php": {
+        "rename media_library.db to tabularr.db": "The startup refusal names the old database file it asks the user to rename."
+    },
+    "tests/Unit/Config/Loading/DirectoryValidatorTest.php": {
+        "rename media_library.db to tabularr.db": "The startup refusal names the old database file it asks the user to rename."
+    },
+    "tests/Unit/Connections/Jellyfin/Clients/JellyfinFamilyApiClientTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Connections/Jellyfin/Cover/JellyfinFamilyArtworkClientTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Connections/Jellyfin/Support/JellyfinFamilyAuthTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "testSendsTheMediaBrowserAuthorizationHeader": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "the `MediaBrowser`": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Connections/Registry/ConnectionProbeCoverageTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Connections/Registry/ConnectionProbeTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Core/Database/Migration/Steps/V160MediaTableSettingsTest.php": {
+        "media_browser.": "V160 and the bundle import read the keys stored before the Media Table rename."
+    },
+    "tests/Unit/Core/Net/UrlRedactorDiagnosticTest.php": {
+        "\"MediaBrowser Token=": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "'MediaBrowser' => ['Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser.",
+        "'X-Emby-Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Deployment/AppStartSurfaceDeploymentTest.php": {
+        "'MediaBrowserShell.cs'": "Names a file or identifier that was deleted, so it has no new name.",
+        "'MediaBrowserShell.manifest'": "Names a file or identifier that was deleted, so it has no new name."
+    },
+    "tests/Unit/Deployment/LinuxDesktopMetadataTest.php": {
+        "`media-browser_0.1.0.1850~beta_amd64.deb`": "The KDE Discover sighting, recorded as seen.",
+        "`media-browser_0`": "The KDE Discover sighting, recorded as seen."
+    },
+    "tests/Unit/Site/SiteRoutingTest.php": {
+        "Media Library Manager": "The brand descriptor, which names the product's category beside the logo and on the website."
+    },
+    "tests/Unit/Web/Controllers/MediaArtworkControllerTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Web/Services/ConnectionRootFolderProbeTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Web/Services/WebUrlIdentityProbeTest.php": {
+        "Authorization: MediaBrowser": "Jellyfin and Emby name their own auth scheme MediaBrowser."
+    },
+    "tests/Unit/Web/WebKernelTest.php": {
+        "rename media_library.db to tabularr.db": "The startup refusal names the old database file it asks the user to rename."
+    }
+}

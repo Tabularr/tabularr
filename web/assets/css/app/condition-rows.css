@@ -1,0 +1,253 @@
+/* The condition rows: one condition per row, as column, track, operator, comparison value,
+   And/Or connector and actions. `app/condition-rows` draws them for the Filter Builder and
+   for a title tag's rule conditions, and `app/condition-values` draws the value cell.
+   shared-builder.css owns the row frame, the drag handle and the row actions. */
+
+/* Columns: ctl, column, track, operator, value, connector (And/Or), actions. The column and the
+   value share the room the rest leaves. */
+.condition-col-headers,
+.condition-row {
+    grid-template-columns:
+        84px
+        minmax(130px, 1fr)
+        var(--builder-track-width)
+        var(--builder-operator-width)
+        minmax(160px, 1.8fr)
+        84px
+        90px;
+}
+
+/* A source with no tracks leaves its slot to the operator. */
+.condition-operator-combobox--wide {
+    grid-column: span 2;
+}
+
+.condition-column {
+    min-width: 0;
+}
+
+/* A read-only row of the Templates view has no buttons to press. */
+.shared-builder-templates-preview-inner .condition-col-headers,
+.shared-builder-templates-preview-inner .condition-row {
+    grid-template-columns:
+        84px
+        minmax(240px, 1fr)
+        var(--builder-track-width)
+        minmax(var(--builder-operator-width), 0.75fr)
+        minmax(280px, 1.8fr)
+        90px;
+}
+
+.shared-builder-templates-preview-inner .condition-col-headers > :last-child,
+.shared-builder-templates-preview-inner .condition-row .shared-builder-row-actions {
+    display: none;
+}
+
+/* The controls share the first line. A comparison cell with a hint or more values grows below it. */
+.condition-row {
+    --shared-builder-align: start;
+}
+
+.condition-comparison-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.condition-operand-mode {
+    display: inline-flex;
+    flex: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    height: var(--ctl-height-sm);
+    box-sizing: border-box;
+}
+
+.condition-operand-mode button {
+    border: 0;
+    height: 100%;
+    padding: var(--space-1) var(--space-3);
+    background: var(--bg-elevated);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.condition-operand-mode button[aria-pressed="true"] {
+    background: var(--ctl-active-bg);
+    color: var(--ctl-active-text);
+}
+
+.condition-reference {
+    min-width: 0;
+    flex: 1 1 150px;
+    max-width: 360px;
+}
+
+.condition-comparison-cell .shared-builder-value-cell {
+    flex: 1 1 150px;
+    padding-right: 0;
+}
+
+.condition-percent-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+/* The shared row's field rule leaves this input out, so the whole look is stated here.
+   The border keeps its color on focus and only the ring shows. */
+.condition-comparison-cell .condition-percent-input {
+    box-sizing: border-box;
+    width: 7ch;
+    min-width: 0;
+    height: var(--ctl-height-sm);
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    color: var(--text-emphasis);
+    font-size: var(--ctl-font-size-compact);
+    outline: none;
+}
+
+.condition-comparison-cell .condition-percent-input:focus {
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* Connector (And/Or) cell */
+.condition-connector-cell {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+/* OR divider band between AND-groups */
+.condition-or-divider span {
+    padding: 0 var(--space-3);
+}
+
+/* A date rule's helper, and the help line of a value such as a size, sit in a popover over the
+   builder dialog, which app/date-value-popover places under the value or above it, so the rule's
+   row keeps the height of every other row. */
+.condition-date-popover {
+    position: fixed;
+    z-index: 265;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(440px, calc(100vw - 16px));
+    overflow-y: auto;
+}
+
+/* The start marker takes focus only on the way back to the calendar button, and shows nothing. */
+.condition-date-popover__start {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.condition-date-popover__hint {
+    max-width: 380px;
+    margin: var(--space-4) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+}
+
+/* A help line alone, with no date tools above it, starts at the popover's top. */
+.condition-datetime-tools[hidden] {
+    display: none;
+}
+
+.condition-datetime-tools[hidden] + .condition-date-popover__hint {
+    margin-top: 0;
+}
+
+/* The help line stays in the row for a screen reader, which reads it with the value, and the
+   popover shows it on the screen. */
+.condition-value-hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.condition-date-button {
+    flex: none;
+}
+
+.condition-datetime-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.condition-datetime-input {
+    min-width: 190px;
+    max-width: 240px;
+    height: var(--ctl-height-sm);
+    padding: 0 var(--space-3);
+    font-size: var(--text-caption);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    color: var(--text-emphasis);
+    box-sizing: border-box;
+}
+
+.condition-datetime-btn {
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    border-radius: var(--radius-lg);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-caption);
+    cursor: pointer;
+}
+
+.condition-datetime-btn:hover,
+.condition-datetime-btn:focus-visible {
+    color: var(--text-emphasis);
+    border-color: var(--accent);
+}
+
+/* A narrow window gives a row two lines: the column, the track, and the operator, then the value
+   and what joins the next row. */
+@media (width < 960px) {
+    .shared-builder-fold .condition-col-headers {
+        display: none;
+    }
+
+    .shared-builder-fold .condition-row {
+        --shared-builder-label: block;
+        --shared-builder-row-gap: var(--space-1);
+
+        grid-template-columns: 84px minmax(0, 1fr) 138px var(--builder-operator-width) 90px;
+    }
+
+    .shared-builder-fold .condition-track-combobox {
+        --shared-builder-label-room: 42px;
+    }
+
+    .shared-builder-fold .condition-row > .shared-builder-row-actions {
+        grid-row: 1;
+        grid-column: 5;
+    }
+
+    .shared-builder-fold .condition-row > :is(.condition-comparison-cell, .shared-builder-value-cell) {
+        grid-column: 2 / 5;
+    }
+
+    .shared-builder-fold .condition-row > .condition-connector-cell {
+        grid-column: 5;
+    }
+}

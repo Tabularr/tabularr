@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Anime Dual Audio",
+  "category": "Anime",
+  "description": "Puts Japanese audio first and English audio second, and makes the first audio track the default. Forced subtitles such as Signs come first, then full English subtitles, which become the default, then SDH ones. Commentary and audio description come last.",
+  "keywords": [
+    "japanese",
+    "english",
+    "subbed",
+    "sub",
+    "dub",
+    "signs",
+    "songs",
+    "default"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "ja",
+              "en"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    },
+    "text": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "forced",
+            "direction": "first"
+          },
+          {
+            "by": "language",
+            "values": [
+              "en"
+            ]
+          },
+          {
+            "by": "sdh",
+            "direction": "last"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      },
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      }
+    }
+  }
+}

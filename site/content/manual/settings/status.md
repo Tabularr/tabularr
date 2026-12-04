@@ -1,0 +1,119 @@
+---
+title: Status
+description: Status lists what needs your attention now, where Tabularr keeps its data and how large it is, what Tabularr runs on, and whether a newer release is out.
+order: 23
+where:
+  - Settings → Status
+covers:
+  - page:Settings.Status
+  - src/Web/Views/pages/settings/status.php
+  - src/Web/Views/partials/settings/status
+  - web/assets/js/app/settings-health.js
+  - web/assets/js/app/settings-storage.js
+  - web/assets/js/app/settings-update.js
+  - src/Core/Health
+  - task:82ba9f5d
+  - task:67c2f357
+  - task:a41edb3f
+  - src/Tools/Provisioning/HostPackageManager.php
+  - src/Tools/Provisioning/AppPackageRepository.php
+help:
+  - page:Settings.Status
+---
+
+Come here when the top bar shows a warning badge, or when something stopped working and you want to know whether Tabularr already knows why. The line under the title gives the version, PHP, SQLite, and the operating system, which is the first thing a support request asks for.
+
+## Health
+
+Each item is a problem Tabularr checked for and found, with a sentence on what it affects and a link to the page where you fix it. The top bar's badge counts the same items. An item clears by itself once its cause is gone, usually within a minute.
+
+A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
+
+The checks cover, among others:
+
+- A library folder that doesn't exist, that Windows doesn't let Tabularr open, or that can't be read or written to.
+- A connection that stopped answering, or that has no API key.
+- A connection that is missing from `config.json`, with what Tabularr still has from it, which [Connections](connections.md#a-connection-marked-missing) explains.
+- A metadata provider such as TMDB that refused its key, or kept answering 429 Too Many Requests, in its last pass. The item clears after a pass that finishes without that happening.
+- An update feed whose signature doesn't check out.
+- A task that failed or finished with errors, and one that failed only because a server on the internet didn't answer.
+- The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}.
+- A media tool that doesn't work, and one of Tabularr's own folders it can't write to.
+- One of Tabularr's own folders where it can add files but can't delete them. The item names the folder and says what that stops there, such as that backups older than the number you chose to keep are never removed, so the folder keeps growing until the disk is full.
+- No sign-in while Tabularr is open to the local network, and a proxy in front of it that isn't trusted.
+- A trigger that keeps refusing calls from its app, such as Sonarr with a token that was deleted. [Triggers](triggers.md#activity) says which refused calls count.
+- A notification target that keeps failing, and a script task or script target whose file changed.
+- A scan that stopped instead of marking too many of your files missing. The item names the folders and the numbers, and stays until a scan reads those folders without stopping. {setting:library.bulk_delete_guard_percent} on {page:Settings.Scanning} decides how many is too many.
+- A Temp, Trash, or *Transcode Directory* that is a library's own folder or contains one, set before *Settings* started refusing that. Tabularr keeps working with it.
+- Libraries on hold, because `config.json` would remove too many of your files when Tabularr starts. The same setting decides how many is too many. The item names the libraries and offers *Keep Held Libraries* and *Remove Held Libraries*, which [Backups](backups.md#libraries-on-hold) explains.
+- On Windows, a media tool Tabularr installed that is older than the version this build of Tabularr would install. The item's link opens {page:Settings.Tools}, where you update it.
+- Damage SQLite reported in a database file. A read that failed can't say whether the damage is in `tabularr.db` or in `runtime.db`, so the item names both until {task:a5f0a296} checks each file and names the damaged one. For `tabularr.db` it then says to restore a recent backup. For `runtime.db`, which a backup doesn't hold, it says to restart Tabularr, which sets the damaged file aside and starts a new one, as [Optimize Databases](../system-tasks/optimize-databases.md) explains.
+- A restore waiting for the next start, with a *Cancel Restore* button. [Backups](backups.md#a-restore-waits-for-the-next-start) says when that happens.
+- A library path left unwatched because of Linux's watch limit, and monitoring close to that limit. The item gives the commands that raise the limit, with copy buttons.
+- Webhooks that may still call Tabularr's old port after you change it, with an *Update Webhooks* button. While Sonarr and Radarr answer, the button reads *Updating Webhooks…* and cannot be clicked, also in a page you reload meanwhile, and the note that follows names each app a firewall may hold. After some apps moved and others did not, the item names only the apps that are left. An app whose connection is turned off keeps the item showing, because its webhook may still call the old port, and while only such apps are left the item has no button, because Tabularr asks no app that is turned off. [Triggers from Sonarr and Radarr](../../guides/connections/triggers-from-sonarr-and-radarr.md#after-you-change-tabularrs-port) says what to do then.
+
+Some items can be dismissed, and a dismissed item comes back if the problem happens again. Dismissing the task alert opens *Dismiss Task Alert*, which can also mark the runs it counts as reviewed, as [the task monitor](../tasks/task-monitor.md#dismiss-a-task-alert) explains. {setting:tasks.health_dismiss_review} on {page:Settings.Tasks} can remember that choice.
+
+## Storage
+
+| Tile | Shows |
+|---|---|
+| Database | The size of the main database file |
+| Latest Backup | When the newest backup on {page:Settings.Backups} was taken |
+| Trash | The size of the trash at its last measurement |
+| Directories Measured | When the folder sizes were last measured |
+
+Folder sizes aren't live. {task:aa11a5b7} measures them on its daily schedule, and *Measure Now* runs {task:82ba9f5d} right away without deleting anything.
+
+## Version
+
+On a wide window *Version* and *Runtime* sit on the left and *Updates* on the right. Below 1,200 pixels the sections stack.
+
+The version, the build number, the commit, and the database and config schemas. A build of *dev* means Tabularr runs from a source folder rather than a package. *Provider keys* only shows on a package built without the TMDB and TVDB keys, where a connection to either needs your own key.
+
+*License*, beside the Tabularr logo, names the author and the license, the GNU Affero General Public License, version 3 or later, with a link to its text. Its additional terms are in the NOTICE file next to LICENSE in the install folder.
+
+## Runtime
+
+The PHP version and how it runs, SQLite, the operating system, and the data folder. None of this can be changed here.
+
+Under Docker Desktop, and on Podman's slirp4netns network, a *Visitors* row says Tabularr can't tell visitors apart there, so a password is what protects it. Under Docker Desktop with *Local Network Only*, the *Health* list also warns that the setting doesn't keep anyone out there, and suggests publishing the port on `127.0.0.1` or setting a password. With a password set, that warning can be dismissed.
+
+## Updates
+
+Updates follows a release feed, and it is laid out like *Version*, one row for each thing it tells you:
+
+- *Latest Release* says whether something newer is out, with its release notes, or what the last check found when it could not ask.
+- *Channel* is the channel this installation follows, which {setting:updates.channel} on {page:Settings.General} chooses.
+- *Last Checked* is when Tabularr last asked the feed.
+- *Scheduled Check* says when {task:67c2f357} runs, which {page:Settings.SystemSchedules} changes or turns off.
+- *What It Sends* says that the request names no version, account, or library.
+
+*Check Now* under the rows asks the feed right away. When a newer release is out, the button beside it, or the steps under it, say what to do on this system. If the installer refuses on Windows, a *Last Update* row keeps showing the reason until the next update. A release that was withdrawn disappears from the card at the next check. [Privacy](../reference/privacy.md) says what the check sends and how to turn it off.
+
+| System | What the card gives |
+|---|---|
+| Windows | A button. {task:a41edb3f} downloads, verifies, and installs the release, and Tabularr restarts. An install without administrator rights, such as Tabularr Desktop or a new service, downloads and verifies the file, then tells you where it is so you can run it |
+| Debian, Ubuntu, Fedora, Rocky, RHEL, and openSUSE | The package manager's own commands when this system has Tabularr's package repository set up. Otherwise the commands that download the package and install it. The first moves into a new, empty folder that only your account can write to, because in a folder that other accounts can write to, such as `/tmp`, another account could change the download after its checksum is checked. On openSUSE the next command trusts the package's signing key. The command that installs it first compares the download with the SHA-256 checksum the update feed names, and when the file is another one, `sha256sum` prints FAILED and nothing is installed |
+| Arch Linux | Three commands: one that moves into a new, empty folder that only your account can write to, for the same reason, one that downloads the package, and one that installs it once the download has the SHA-256 checksum the update feed names. When the file is another one, `sha256sum` prints FAILED and nothing is installed |
+| Docker and Podman | The commands that pull the new image and start it |
+| The Mac app | Where the new disk image is, and how to replace Tabularr |
+| Homebrew | The two `brew` commands |
+
+## Pitfalls
+
+### Update Checks says it does not check
+
+In place of *Latest Release*, the row *Update Checks* says why nothing is checked. A copy run from source doesn't follow any feed until `updates.feed_url` is set in `config.json`. A packaged install follows the website's feed, unless that setting is `off`.
+
+### The update feed was refused
+
+Tabularr only uses the feed when its signature checks out and it isn't older than one it already used. A refused feed offers nothing and downloads nothing, and the card and the health list give the reason. The next check clears both once a feed passes. If the reason is a key this version doesn't know, the version is too old to check the feed, so update it once by hand from the releases page it names.
+
+### The last check failed
+
+The card gives the reason, and the daily check tries again by itself. Nothing else in Tabularr depends on it.
+
+### An item about a library folder will not clear
+
+As far as Tabularr can tell, the folder is still missing or unreadable. On a network share this is often a mount that came up after Tabularr started. The item clears within a minute of the folder answering. [Libraries on network storage](../../guides/your-library/libraries-on-network-storage.md) covers the mount order.

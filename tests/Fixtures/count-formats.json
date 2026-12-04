@@ -1,0 +1,86 @@
+[
+  {
+    "count": 0,
+    "formatted": "0",
+    "singular": "file",
+    "plural": "files",
+    "text": "0 files"
+  },
+  {
+    "count": 1,
+    "formatted": "1",
+    "singular": "file",
+    "plural": "files",
+    "text": "1 file"
+  },
+  {
+    "count": 2,
+    "formatted": "2",
+    "singular": "file",
+    "plural": "files",
+    "text": "2 files"
+  },
+  {
+    "count": 999,
+    "formatted": "999",
+    "singular": "file",
+    "plural": "files",
+    "text": "999 files"
+  },
+  {
+    "count": 1000,
+    "formatted": "1,000",
+    "singular": "file",
+    "plural": "files",
+    "text": "1,000 files"
+  },
+  {
+    "count": 1234567,
+    "formatted": "1,234,567",
+    "singular": "file",
+    "plural": "files",
+    "text": "1,234,567 files"
+  },
+  {
+    "count": -1,
+    "formatted": "-1",
+    "singular": "file",
+    "plural": "files",
+    "text": "-1 files"
+  },
+  {
+    "count": -1234567,
+    "formatted": "-1,234,567",
+    "singular": "file",
+    "plural": "files",
+    "text": "-1,234,567 files"
+  },
+  {
+    "count": 1,
+    "formatted": "1",
+    "singular": "entry",
+    "plural": "entries",
+    "text": "1 entry"
+  },
+  {
+    "count": 2,
+    "formatted": "2",
+    "singular": "entry",
+    "plural": "entries",
+    "text": "2 entries"
+  },
+  {
+    "count": 1,
+    "formatted": "1",
+    "singular": "file is",
+    "plural": "files are",
+    "text": "1 file is"
+  },
+  {
+    "count": 2,
+    "formatted": "2",
+    "singular": "file was",
+    "plural": "files were",
+    "text": "2 files were"
+  }
+]

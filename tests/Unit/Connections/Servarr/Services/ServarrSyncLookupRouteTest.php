@@ -1,0 +1,835 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Connections\Servarr\Services;
+
+use App\Config\SettingsRegistry;
+use App\Connections\Servarr\Clients\LidarrAlbumClient;
+use App\Connections\Servarr\Clients\LidarrTrackClient;
+use App\Connections\Servarr\Clients\LidarrTrackFileClient;
+use App\Connections\Servarr\Clients\ServarrBulkClient;
+use App\Connections\Servarr\Clients\ServarrCustomFormatClient;
+use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
+use App\Connections\Servarr\Clients\ServarrFilesClient;
+use App\Connections\Servarr\Clients\ServarrHistoryClient;
+use App\Connections\Servarr\Clients\ServarrItemClient;
+use App\Connections\Servarr\Clients\ServarrLookupClient;
+use App\Connections\Servarr\Clients\ServarrQualityProfileClient;
+use App\Connections\Servarr\Clients\ServarrTagClient;
+use App\Connections\Servarr\Clients\SonarrEpisodeClient;
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Resolution\LidarrArtistResolver;
+use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Connections\Servarr\Services\ServarrHistoryLookup;
+use App\Connections\Servarr\Services\ServarrRootFolderRecorder;
+use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Connections\Servarr\Updates\ServarrOwedPathSender;
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Exclusions\ScanExclusionPolicy;
+use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Merge\MetadataMergeService;
+use App\Library\Scanner\ScanFence;
+use App\Library\TitleNames\TitleNameRepository;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
+use App\MediaManager\Repositories\MediaManagerTitleRepository;
+use Tests\Support\Contracts\RecordedSyncDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
+
+/**
+ * Verifies that a scan pass picks each title's lookup alone, finds a new title in the history
+ * before it downloads the catalog, warns about a connection that answered every lookup and
+ * matched none of its titles, and warns about an unmatched title the service holds items below,
+ * over fake Radarr HTTP and SQLite.
+ */
+final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
+{
+    private const string LIBRARY = '/lib/Movies';
+    private const string CATALOG_URL = 'http://radarr.fixture/api/v3/movie';
+
+    /** The tables a pass writes a title's media manager rows to. */
+    private const array WRITTEN_TABLES = ['mediamanager_titles', 'mediamanager_files', 'mediamanager_title_absences'];
+
+    private SpyLogger $spy;
+    private ServarrFetchFailureTracker $failures;
+
+    /** @var array<int, string> Radarr movie id to the folder Radarr holds it at */
+    private array $held = [];
+
+    /** @var array<int, true> Movie ids whose read fails */
+    private array $failingIds = [];
+
+    private bool $catalogFails = false;
+
+    /** @var list<array<string, mixed>> The history records Radarr answers, none by default */
+    private array $history = [];
+
+    private bool $historyFails = false;
+
+    /** The request from which Radarr answers nothing but 503, counted from 1, or 0 for never. */
+    private int $unansweredFrom = 0;
+
+    /** The request at which the pass is stopped, as a killed worker is, counted from 1, or 0 for never. */
+    private int $stoppedAt = 0;
+
+    /** Whether the service keeps real owed reads, on a runtime database in memory. */
+    private bool $keepsOwedReads = false;
+
+    /** The root folder recorder a test watches, or null for one that records nothing. */
+    private ?ServarrRootFolderRecorder $rootFolderRecorder = null;
+
+    private ?ServarrOwedPathSender $owedPaths = null;
+
+    /** @var list<array{remote: string, local: string}> The connection's path mappings */
+    private array $pathMappings = [];
+
+    /** Adds the Radarr connection the satellite rows belong to. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->execute('INSERT INTO connections (id, config_key, name, type) VALUES (1, \'radarr\', \'Movies\', \'radarr\')');
+    }
+
+    /** A new title sends itself alone to the catalog, and its fifty neighbors are fetched by their stored ids. */
+    public function testEachStoredIdIsFetchedAndOnlyTheNewTitleDownloadsTheCatalog(): void
+    {
+        for ($id = 1; $id <= 51; $id++) {
+            $this->seedTitle($id);
+            $this->held[100 + $id] = $this->titlePath($id);
+            if ($id <= 50) {
+                $this->storeRemoteId($id, 100 + $id);
+            }
+        }
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(51));
+
+        self::assertSame(51, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $stats->getFailed());
+        self::assertCount(50, $this->itemReads());
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame('151', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 51'));
+        self::assertContains('Lookup routes for radarr|http://radarr.fixture: 50 by stored ID, 0 by folder ID, 1 by catalog.', $this->spy->messagesAt(LogLevel::Verbose));
+    }
+
+    /** A stored id the service answers with a 404 finds the title through the catalog and stores its new id. */
+    public function testAStoredIdTheServiceNoLongerHoldsFallsThroughToTheCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->storeRemoteId(1, 77);
+        $this->held[78] = $this->titlePath(1);
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(['http://radarr.fixture/api/v3/movie/77'], $this->itemReads());
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame(0, $this->failures->count());
+        self::assertSame('78', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame([], $this->spy->messagesAt(LogLevel::Error));
+    }
+
+    /**
+     * A stored id the service now holds at another folder names another title, as every id does
+     * after the service's database was built again, so the catalog decides the title by its path.
+     */
+    public function testAStoredIdTheServiceHoldsAtAnotherFolderFallsThroughToTheCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->storeRemoteId(1, 77);
+        $this->held[77] = $this->titlePath(2);
+        $this->held[78] = $this->titlePath(1);
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame(0, $this->failures->count());
+        self::assertSame('78', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+    }
+
+    /** A stored id the service holds at another folder, with no item at the title's own, leaves the title unmatched. */
+    public function testAStoredIdTheServiceHoldsAtAnotherFolderAloneMatchesNothing(): void
+    {
+        $this->seedTitle(1);
+        $this->storeRemoteId(1, 77);
+        $this->held[77] = $this->titlePath(2);
+
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences WHERE media_title_id = 1'));
+    }
+
+    /** Ten titles the service answered about and none matched raise one warning naming the connection and its library. */
+    public function testTenAnsweredTitlesWithoutAMatchWarnOnce(): void
+    {
+        for ($id = 1; $id <= 10; $id++) {
+            $this->seedTitle($id);
+        }
+
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(10));
+
+        $warnings = $this->noMatchWarnings();
+        self::assertCount(1, $warnings);
+        self::assertStringStartsWith('Movies matched none of the 10 titles this scan asked it about, under /lib/Movies.', $warnings[0]);
+        self::assertStringContainsString(SettingsPath::Connections->then('Path Mappings'), $warnings[0]);
+        self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+    }
+
+    /** Nine unmatched titles stay below the floor. */
+    public function testNineUnmatchedTitlesStayQuiet(): void
+    {
+        for ($id = 1; $id <= 9; $id++) {
+            $this->seedTitle($id);
+        }
+
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(9));
+
+        self::assertSame([], $this->noMatchWarnings());
+        self::assertSame(9, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+    }
+
+    /** One failed lookup keeps the warning quiet, because the failure explains the pass. */
+    public function testAFailedLookupKeepsTheWarningQuiet(): void
+    {
+        for ($id = 1; $id <= 11; $id++) {
+            $this->seedTitle($id);
+        }
+        $this->storeRemoteId(11, 500);
+        $this->failingIds[500] = true;
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(11));
+
+        self::assertSame(11, $stats->getFailed());
+        self::assertSame(1, $this->failures->count());
+        self::assertSame(10, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+        self::assertSame([], $this->noMatchWarnings());
+    }
+
+    /** One matched title keeps the warning quiet, because the path mapping works. */
+    public function testOneMatchKeepsTheWarningQuiet(): void
+    {
+        for ($id = 1; $id <= 11; $id++) {
+            $this->seedTitle($id);
+        }
+        $this->held[211] = $this->titlePath(11);
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(11));
+
+        self::assertSame(10, $stats->getFailed());
+        self::assertSame([], $this->noMatchWarnings());
+    }
+
+    /** An unmatched folder Radarr holds movies below warns once, naming the folder, the count and one of them. */
+    public function testAnUnmatchedFolderWithMoviesBelowItWarnsOnce(): void
+    {
+        $this->seedCollections();
+        $this->held[301] = self::LIBRARY . '/Collections/Star Wars/A New Hope (1977)';
+        $this->held[302] = self::LIBRARY . '/Collections/Star Wars/The Empire Strikes Back (1980)';
+        $this->held[303] = self::LIBRARY . '/Collections/Alien/Alien (1979)';
+
+        $stats = $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
+
+        self::assertSame(1, $stats->getFailed());
+        self::assertSame([
+            'Movies holds 3 movies below /lib/Movies/Collections, such as Star Wars/A New Hope (1977), and Tabularr '
+            . 'reads that folder as one title. Set where its titles are with a Title Folder Exception on its library '
+            . 'path, under ' . SettingsPath::Libraries->value . '.',
+        ], $this->itemsBelowWarnings());
+    }
+
+    /** A Radarr on Windows reports its own paths, which the path mapping translates before the folder is looked up. */
+    public function testAMappedRadarrWarnsInTheLocalPathAndItsOwnSpelling(): void
+    {
+        $this->pathMappings = [['remote' => 'D:/Movies', 'local' => self::LIBRARY]];
+        $this->seedCollections();
+        $this->held[301] = 'D:\\Movies\\Collections\\Star Wars\\A New Hope (1977)';
+        $this->held[302] = 'D:\\Movies\\Collections\\Alien\\Alien (1979)';
+
+        $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
+
+        self::assertSame([
+            'Movies holds 2 movies below /lib/Movies/Collections, such as Star Wars/A New Hope (1977), and Tabularr '
+            . 'reads that folder as one title. Set where its titles are with a Title Folder Exception on its library '
+            . 'path, under ' . SettingsPath::Libraries->value . '.',
+        ], $this->itemsBelowWarnings());
+    }
+
+    /** A title Radarr holds at its own folder is matched, so the movies below it raise nothing. */
+    public function testATitleMatchedExactlyStaysQuiet(): void
+    {
+        $this->seedCollections();
+        $this->held[300] = self::LIBRARY . '/Collections';
+        $this->held[301] = self::LIBRARY . '/Collections/Star Wars/A New Hope (1977)';
+
+        $stats = $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
+
+        self::assertSame(0, $stats->getFailed());
+        self::assertSame([], $this->itemsBelowWarnings());
+    }
+
+    /** A catalog that failed to download cannot say what sits below a title, so the pass stays quiet. */
+    public function testAPassWithoutTheCatalogStaysQuiet(): void
+    {
+        $this->seedCollections();
+        $this->held[301] = self::LIBRARY . '/Collections/Star Wars/A New Hope (1977)';
+        $this->catalogFails = true;
+
+        $stats = $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
+
+        self::assertSame(1, $stats->getFailed());
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame([], $this->itemsBelowWarnings());
+    }
+
+    /** A pass hands every context it resolved to the root folder recorder, once. */
+    public function testThePassRecordsTheRootFoldersOfItsConnections(): void
+    {
+        $this->seedCollections();
+        $recorder = $this->createMock(ServarrRootFolderRecorder::class);
+        $recorder->expects(self::once())->method('recordFor')->with(self::callback(
+            static fn(array $contexts): bool => $contexts !== []
+                && array_filter($contexts, static fn(mixed $context): bool => !$context instanceof ServarrContext || !$context->isRadarr()) === [],
+        ));
+        $this->rootFolderRecorder = $recorder;
+
+        $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
+    }
+
+    /**
+     * A pass sends each connection the folders it owes before it reads the connection, once
+     * per connection, so a title that moved while Radarr did not answer matches its new folder.
+     */
+    public function testThePassSendsEachConnectionItsOwedFoldersFirst(): void
+    {
+        $this->seedCollections();
+        $owed = $this->createMock(ServarrOwedPathSender::class);
+        $owed->expects(self::once())->method('sendOwed')->with(self::callback(
+            static fn(ServarrContext $context): bool => $context->isRadarr(),
+        ))->willReturn(0);
+        $this->owedPaths = $owed;
+
+        $this->service()->syncChangedTitles('radarr', [self::LIBRARY . '/Collections']);
+    }
+
+    /**
+     * Ten new titles the history names are each read by the id of their import, and the
+     * catalog is never downloaded, while the stored ids of their neighbors are read as before.
+     */
+    public function testNewTitlesTheHistoryNamesAreReadByTheirImportWithoutTheCatalog(): void
+    {
+        for ($id = 1; $id <= 12; $id++) {
+            $this->seedTitle($id);
+            $this->held[100 + $id] = $this->titlePath($id);
+            if ($id <= 2) {
+                $this->storeRemoteId($id, 100 + $id);
+            } else {
+                $this->imported(100 + $id, $this->titlePath($id) . '/Movie ' . $id . '.mkv');
+            }
+        }
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(12));
+
+        self::assertSame(12, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $this->catalogDownloads());
+        self::assertSame(1, $this->historyReads());
+        self::assertCount(12, $this->itemReads());
+        self::assertSame('112', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 12'));
+        self::assertContains('Found 10 titles in the history of Movies, so its catalog was not downloaded.', $this->spy->messagesAt(LogLevel::Verbose));
+    }
+
+    /** The history is read newest first, one page of the size the setting names at a time. */
+    public function testTheHistoryIsReadNewestFirstAPageAtATime(): void
+    {
+        $this->seedTitle(1);
+
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        $reads = array_values(array_filter($this->requests, static fn(string $url): bool => str_contains($url, '/history?')));
+        self::assertCount(1, $reads);
+        parse_str((string) parse_url($reads[0], PHP_URL_QUERY), $query);
+        self::assertSame([
+            'page' => '1',
+            'pageSize' => (string) SettingsRegistry::SERVARR_HISTORY_LOOKUP_PAGE_SIZE,
+            'sortKey' => 'date',
+            'sortDirection' => 'descending',
+        ], $query);
+    }
+
+    /** A title the history finds is written with the same rows the catalog gives it. */
+    public function testATitleFoundInTheHistoryGetsTheRowsTheCatalogGivesIt(): void
+    {
+        $this->seedTitle(1);
+        $this->held[101] = $this->titlePath(1);
+        $this->imported(101, $this->titlePath(1) . '/Movie 1.mkv');
+
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+        self::assertSame(0, $this->catalogDownloads());
+        $throughHistory = $this->writtenRows();
+
+        $this->forgetWrittenRows();
+        $this->history = [];
+        $this->requests = [];
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+        self::assertSame(1, $this->catalogDownloads());
+
+        self::assertNotSame([], $throughHistory['mediamanager_titles']);
+        self::assertSame($this->writtenRows(), $throughHistory);
+    }
+
+    /**
+     * A folder the history names two movies under, a movie the service now holds at another
+     * folder, and a movie the service no longer holds each leave their title to the catalog,
+     * which finds the first and answers the other two as titles it does not hold.
+     */
+    public function testAHistoryThatDoesNotSettleTheTitleKeepsTheCatalog(): void
+    {
+        for ($id = 1; $id <= 3; $id++) {
+            $this->seedTitle($id);
+        }
+        $this->held[101] = $this->titlePath(1);
+        $this->imported(101, $this->titlePath(1) . '/Movie 1.mkv');
+        $this->imported(201, $this->titlePath(1) . '/Movie 1 Extended.mkv');
+        $this->held[201] = self::LIBRARY . '/Elsewhere (2001)';
+        $this->held[102] = self::LIBRARY . '/Moved Away (2001)';
+        $this->imported(102, $this->titlePath(2) . '/Movie 2.mkv');
+        $this->imported(103, $this->titlePath(3) . '/Movie 3.mkv');
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(3));
+
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(2, $stats->getFailed());
+        self::assertSame('101', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+        self::assertSame(['http://radarr.fixture/api/v3/movie/102', 'http://radarr.fixture/api/v3/movie/103'], $this->itemReads());
+        self::assertSame(0, $this->failures->count());
+    }
+
+    /**
+     * A history that cannot be read is no answer about the title, so the catalog decides it and
+     * a title the catalog does not hold is recorded as one Radarr answered about.
+     */
+    public function testAFailedHistoryReadLeavesTheTitleToTheCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->seedTitle(2);
+        $this->held[102] = $this->titlePath(2);
+        $this->historyFails = true;
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(2));
+
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame(1, $this->historyReads());
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(1, $stats->getFailed());
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+    }
+
+    /**
+     * A Radarr on Windows names the imported file in its own spelling, with backslashes and
+     * another letter case, which the path mapping and the service's path keys translate, so the
+     * title is found in the history without the catalog.
+     */
+    public function testAMappedRadarrOnWindowsIsFoundInItsHistory(): void
+    {
+        $this->pathMappings = [['remote' => 'D:/Movies', 'local' => self::LIBRARY]];
+        $this->seedTitle(1);
+        $this->held[101] = 'D:\\Movies\\Movie 1 (2001)';
+        $this->imported(101, 'D:\\MOVIES\\Movie 1 (2001)\\Movie 1.mkv');
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $this->catalogDownloads());
+        self::assertSame('101', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+    }
+
+    /** A pass whose titles all hold a stored id the service answers reads no history. */
+    public function testStoredIdsReadNoHistory(): void
+    {
+        $this->seedTitle(1);
+        $this->held[101] = $this->titlePath(1);
+        $this->storeRemoteId(1, 101);
+
+        $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        self::assertSame(0, $this->historyReads());
+        self::assertSame(0, $this->catalogDownloads());
+    }
+
+    /**
+     * A scan over selected paths reads nothing outside them, so a title that neither an id nor the
+     * history finds is left for the next scan of its library rather than looked for in the
+     * downloaded catalog, and nothing records that Radarr does not hold it.
+     */
+    public function testAScanOverSelectedPathsDownloadsNoCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->held[101] = $this->titlePath(1);
+
+        $fence = ScanFence::selected([$this->titlePath(1)]);
+        $stats = $this->service()->syncChangedTitlesForScan('radarr', $fence->select($this->titlePaths(1)));
+
+        self::assertSame(0, $this->catalogDownloads());
+        self::assertSame(0, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM mediamanager_titles'));
+        self::assertSame(0, (int) $this->db->querySingle('SELECT COUNT(*) FROM mediamanager_title_absences'));
+        self::assertContains('Left for the next scan of its library, because a scan over selected paths downloads no catalog: ' . $this->titlePath(1), $this->spy->messagesAt(LogLevel::Verbose));
+    }
+
+    /** The same title in a scan of every library is found in the catalog, as before. */
+    public function testAScanOfEveryLibraryFindsTheTitleInTheCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->held[101] = $this->titlePath(1);
+
+        $this->service()->syncChangedTitlesForScan('radarr', ScanFence::everyLibrary()->select($this->titlePaths(1)));
+
+        self::assertSame(1, $this->catalogDownloads());
+        self::assertSame('101', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+    }
+
+    /** A quick sync of one folder downloads no catalog either, and a quick sync of every library does. */
+    public function testAQuickSyncOfOneFolderDownloadsNoCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->held[101] = $this->titlePath(1);
+
+        $this->service()->syncQuick('radarr', $this->titlePath(1));
+        self::assertSame(0, $this->catalogDownloads());
+
+        $this->service()->syncQuick('radarr');
+        self::assertSame(1, $this->catalogDownloads());
+    }
+
+    /** A whole-library pass that prefers the catalog downloads it and reads no history. */
+    public function testAWholeLibraryPassKeepsTheCatalog(): void
+    {
+        $this->seedTitle(1);
+        $this->held[101] = $this->titlePath(1);
+        $this->imported(101, $this->titlePath(1) . '/Movie 1.mkv');
+
+        $this->service()->syncForce(preferBulkPathLookup: true);
+
+        self::assertSame(0, $this->historyReads());
+        self::assertSame(1, $this->catalogDownloads());
+    }
+
+    /**
+     * A pass that Radarr stops answering in the middle, and a pass that is stopped in the middle
+     * as a killed worker is, each leave a state from which the next scan's owed read writes the
+     * rows a pass nobody disturbed writes. The fault is placed at every request of the pass in
+     * turn, for a title with a stored id, four new titles the history names, and one new title
+     * only the catalog names, and no disturbed pass records that Radarr does not hold a title.
+     * The fake Radarr lists no file of a movie, so a title it answered for is read again later,
+     * and the next owed read reads the titles the disturbed pass got no answer for.
+     */
+    public function testAPassDisturbedAtAnyRequestIsCompletedByTheNextOwedRead(): void
+    {
+        $this->keepsOwedReads = true;
+        for ($id = 1; $id <= 6; $id++) {
+            $this->seedTitle($id);
+            $this->held[100 + $id] = $this->titlePath($id);
+            if ($id >= 2 && $id <= 5) {
+                $this->imported(100 + $id, $this->titlePath($id) . '/Movie ' . $id . '.mkv');
+            }
+        }
+        $start = function (): void {
+            $this->forgetWrittenRows();
+            $this->storeRemoteId(1, 101);
+            $this->db->exec('DELETE FROM runtime.mediamanager_owed_reads');
+            $this->oweReads($this->titlePaths(6));
+            $this->requests = [];
+            $this->unansweredFrom = 0;
+            $this->stoppedAt = 0;
+        };
+        $sorted = function (): array {
+            $rows = $this->writtenRows();
+            foreach ($rows as &$tableRows) {
+                usort($tableRows, static fn(array $a, array $b): int => json_encode($a, JSON_THROW_ON_ERROR) <=> json_encode($b, JSON_THROW_ON_ERROR));
+            }
+
+            return $rows;
+        };
+        $service = $this->service();
+        $start();
+        $service->syncOwedTitles('radarr', ScanFence::everyLibrary());
+        $undisturbed = $sorted();
+        $requests = count($this->requests);
+        self::assertCount(6, $undisturbed['mediamanager_titles']);
+        self::assertSame(1, $this->historyReads());
+        self::assertSame(1, $this->catalogDownloads());
+
+        $stopped = 0;
+        foreach (['unansweredFrom', 'stoppedAt'] as $fault) {
+            for ($request = 1; $request <= $requests; $request++) {
+                $start();
+                $this->{$fault} = $request;
+                try {
+                    $this->service()->syncOwedTitles('radarr', ScanFence::everyLibrary());
+                    // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this request)
+                } catch (\RuntimeException) {
+                    $stopped++;
+                }
+                $where = sprintf('with %s at request %d of %d, %s', $fault, $request, $requests, $this->requests[$request - 1] ?? '');
+                self::assertSame([], $this->writtenRows()['mediamanager_title_absences'], 'A disturbed pass recorded a title as not in Radarr, ' . $where);
+
+                $this->unansweredFrom = 0;
+                $this->stoppedAt = 0;
+                $this->service()->syncOwedTitles('radarr', ScanFence::everyLibrary());
+
+                self::assertSame($undisturbed, $sorted(), 'The next owed read did not complete the pass, ' . $where);
+            }
+        }
+        self::assertSame($requests, $stopped, 'Every request of the pass was the place of one stop.');
+    }
+
+    /** Records Radarr's import of a file into the movie with this id, an hour ago. */
+    private function imported(int $movieId, string $file): void
+    {
+        $this->history[] = [
+            'id' => count($this->history) + 1,
+            'movieId' => $movieId,
+            'eventType' => 'downloadFolderImported',
+            'date' => gmdate('Y-m-d\TH:i:s\Z', time() - 3600),
+            'sourceTitle' => 'Release.2001.1080p',
+            'data' => ['importedPath' => $file, 'droppedPath' => '/downloads/' . basename($file)],
+        ];
+    }
+
+    private function historyReads(): int
+    {
+        return count(array_filter($this->requests, static fn(string $url): bool => str_contains($url, '/history?')));
+    }
+
+    /**
+     * The page of the history a paged read asks for, newest first, as the manager answers it.
+     *
+     * @param list<array<string, mixed>> $records the history, oldest first
+     */
+    private static function historyPage(string $url, array $records): string
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $page = max(1, Cast::toInt($query['page'] ?? 1));
+        $size = max(1, Cast::toInt($query['pageSize'] ?? 10));
+
+        return json_encode([
+            'page' => $page,
+            'pageSize' => $size,
+            'sortKey' => 'date',
+            'sortDirection' => 'descending',
+            'totalRecords' => count($records),
+            'records' => array_slice(array_reverse($records), ($page - 1) * $size, $size),
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Every row the pass wrote to the media manager tables, without the moments it wrote them.
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function writtenRows(): array
+    {
+        $rows = [];
+        foreach (self::WRITTEN_TABLES as $table) {
+            $rows[$table] = [];
+            $result = $this->db->query('SELECT * FROM ' . $table . ' ORDER BY 1');
+            self::assertNotFalse($result);
+            while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+                $rows[$table][] = array_filter(
+                    $row,
+                    static fn(string $column): bool => $column !== 'id' && !str_ends_with($column, '_at'),
+                    ARRAY_FILTER_USE_KEY,
+                );
+            }
+        }
+
+        return $rows;
+    }
+
+    private function forgetWrittenRows(): void
+    {
+        foreach (self::WRITTEN_TABLES as $table) {
+            $this->execute('DELETE FROM ' . $table);
+        }
+    }
+
+    /** Seeds `Collections` as one title, as a path read one folder down sees a collection folder. */
+    private function seedCollections(): void
+    {
+        $this->seedTrackedFile(1, self::LIBRARY . '/Collections/Star Wars/A New Hope (1977)/A New Hope.mkv', 'Collections');
+        $this->execute('UPDATE media_titles SET title_path = :path WHERE id = 1', [':path' => self::LIBRARY . '/Collections']);
+    }
+
+    /** @return list<string> */
+    private function itemsBelowWarnings(): array
+    {
+        return array_values(array_filter(
+            $this->spy->messagesAt(LogLevel::Warning),
+            static fn(string $message): bool => str_contains($message, 'Title Folder Exception'),
+        ));
+    }
+
+    private function titlePath(int $id): string
+    {
+        return self::LIBRARY . '/Movie ' . $id . ' (2001)';
+    }
+
+    /** @return list<string> */
+    private function titlePaths(int $count): array
+    {
+        return array_map($this->titlePath(...), range(1, $count));
+    }
+
+    private function seedTitle(int $id): void
+    {
+        $this->seedTrackedFile($id, $this->titlePath($id) . '/Movie ' . $id . '.mkv', 'Movie ' . $id);
+    }
+
+    /** Stores the satellite row an earlier pass wrote for this connection. */
+    private function storeRemoteId(int $mediaTitleId, int $remoteId): void
+    {
+        $this->execute(
+            'INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, remote_updated_at, created_at, updated_at) '
+            . 'VALUES (:title, 1, \'radarr\', :remote, :at, :at, :at)',
+            [':title' => $mediaTitleId, ':remote' => (string) $remoteId, ':at' => '2026-01-01 00:00:00'],
+        );
+    }
+
+    /** @return list<string> */
+    private function itemReads(): array
+    {
+        return array_values(array_filter(
+            $this->requests,
+            static fn(string $url): bool => preg_match('#/api/v3/movie/\d+$#', $url) === 1,
+        ));
+    }
+
+    private function catalogDownloads(): int
+    {
+        return count(array_keys($this->requests, self::CATALOG_URL, true));
+    }
+
+    /** @return list<string> */
+    private function noMatchWarnings(): array
+    {
+        return array_values(array_filter(
+            $this->spy->messagesAt(LogLevel::Warning),
+            static fn(string $message): bool => str_contains($message, 'matched none of'),
+        ));
+    }
+
+    /** @return array<array-key, mixed> The recorded movie record, held at the folder and id given. */
+    private function movie(int $id, string $path): array
+    {
+        $movie = self::fixture('radarr', 'item-detail')->bodyArray();
+        $movie['id'] = $id;
+        $movie['path'] = $path;
+        $movie['folderName'] = $path;
+        $movie['title'] = basename($path);
+        $movie['tmdbId'] = 9000 + $id;
+        unset($movie['movieFile']);
+
+        return $movie;
+    }
+
+    /** Builds real clients and repositories around a Radarr that holds `$held`. */
+    private function service(): ServarrSyncService
+    {
+        $this->spy = new SpyLogger();
+        $this->logger = $this->spy;
+        $http = $this->http(function (string $url): array {
+            if ($this->stoppedAt > 0 && count($this->requests) === $this->stoppedAt) {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this request)
+                throw new \RuntimeException('The pass was stopped at request ' . $this->stoppedAt . '.');
+            }
+            if ($this->unansweredFrom > 0 && count($this->requests) >= $this->unansweredFrom) {
+                return [503, ''];
+            }
+            if ($url === self::CATALOG_URL) {
+                if ($this->catalogFails) {
+                    return [503, ''];
+                }
+                $catalog = [];
+                foreach ($this->held as $id => $path) {
+                    $catalog[] = $this->movie($id, $path);
+                }
+                return [200, json_encode($catalog, JSON_THROW_ON_ERROR)];
+            }
+            if (str_contains($url, '/history?')) {
+                return $this->historyFails ? [503, ''] : [200, self::historyPage($url, $this->history)];
+            }
+            if (str_ends_with($url, '/system/status')) {
+                return [200, '{"appName":"Radarr"}'];
+            }
+            if (preg_match('#/api/v3/movie/(\d+)$#', $url, $match) === 1) {
+                $id = (int) $match[1];
+                if (isset($this->failingIds[$id])) {
+                    return [503, ''];
+                }
+                $path = $this->held[$id] ?? null;
+                return $path === null ? [404, ''] : [200, json_encode($this->movie($id, $path), JSON_THROW_ON_ERROR)];
+            }
+            return [200, '[]'];
+        });
+
+        $factory = new SqliteRunnerFactory();
+        $repository = new MediaManagerSatelliteRepository($this->main, $this->logger, $factory, self::createStub(VersionedCache::class), new MediaIdentityRepository($this->main, $this->logger, $factory), resultHandler: new ResultHandler($this->logger));
+        $meta = ServarrTypeMeta::forType('radarr');
+        if ($meta === null) {
+            self::fail('Radarr has no Servarr type.');
+        }
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $mappings = $this->pathMappings;
+        $contexts->method('create')->willReturnCallback(static fn(string $path): ServarrContext => new ServarrContext($meta, $path, 'http://radarr.fixture', 'fixture-token', 1, 'Movies', $mappings));
+        $contexts->method('extractExternalId')->willReturn(null);
+        $contexts->method('coveredLibraryPaths')->willReturn([self::LIBRARY]);
+        $merge = self::createStub(MetadataMergeService::class);
+        $merge->method('mergeTitles')->willReturn(Result::successWithInt(0));
+        $failures = $this->failures = new ServarrFetchFailureTracker();
+        $policy = self::createStub(ScanExclusionPolicyFactory::class);
+        $policy->method('current')->willReturn(ScanExclusionPolicy::fromLists([], [], [], []));
+        $itemClient = new ServarrItemClient($this->logger, $http, $failures);
+
+        return new ServarrSyncService(
+            $this->logger,
+            $contexts,
+            new ServarrBulkClient($this->logger, $http, $failures),
+            $itemClient,
+            new ServarrLookupClient($this->logger, $http, $failures, $itemClient),
+            new ServarrTagClient($this->logger, $http, $failures),
+            new SonarrEpisodeClient($this->logger, $http, $failures),
+            new LidarrAlbumClient($this->logger, $http, $failures),
+            new LidarrTrackClient($this->logger, $http, $failures),
+            new LidarrTrackFileClient($this->logger, $http, $failures),
+            new ServarrFilesClient($this->logger, $http, $failures),
+            $repository,
+            new MediaManagerTitleRepository($this->main, $this->logger, $factory, new TitleNameRepository($this->main, $this->logger, $factory)),
+            new MediaManagerTitleAbsenceRepository($this->main, $this->logger, $factory),
+            new ServarrQualityProfileClient($this->logger, $http, $failures),
+            $merge,
+            new MediaWriteTransaction($this->main, $this->logger, $factory),
+            new ResultHandler($this->logger),
+            $failures,
+            self::createStub(LidarrArtistResolver::class),
+            $policy,
+            new ServarrCustomFormatClient($http, $this->logger),
+            $this->rootFolderRecorder ?? self::createStub(ServarrRootFolderRecorder::class),
+            $this->owedPaths ?? self::createStub(ServarrOwedPathSender::class),
+            $this->keepsOwedReads ? $this->owedReads($factory) : self::createStub(\App\MediaManager\MediaManagerOwedReads::class),
+            self::createConfiguredStub(\App\Library\Identity\AbsoluteEpisodeLinks::class, ['linkTitle' => \App\Core\Models\Result::successWithArray([])]),
+            new ServarrHistoryLookup(new ServarrHistoryClient($this->logger, $http, $failures), $this->logger),
+        );
+    }
+}

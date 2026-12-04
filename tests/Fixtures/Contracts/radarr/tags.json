@@ -1,0 +1,37 @@
+{
+    "product": "radarr",
+    "case": "tags",
+    "product_version": "6.3.0.10514",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The tag list every tag id on a title resolves through.",
+    "trimmed": {
+        "/": 46
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://radarr.fixture/api/v3/tag",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:58 GMT"
+        },
+        "body": [
+            {
+                "label": "-mxrx",
+                "id": 5
+            },
+            {
+                "label": "-cmxtmsvbk",
+                "id": 3
+            },
+            {
+                "label": "-oq0n1",
+                "id": 9
+            }
+        ]
+    }
+}

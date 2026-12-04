@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Core\Database\Changes;
+
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\TableChangeCounts;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\ResultHandler;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Mirrors: src/Core/Database/Changes/ConnectionChangeProbe.php
+ *
+ * The probe reads each watched table's change count, with its sequence, in the main database and
+ * in runtime.db, and learns from SQLite which tables and columns a statement reads, refusing a
+ * statement whose reads no change count can cover.
+ */
+final class ConnectionChangeProbeTest extends TestCase
+{
+    private SqliteConnection $db;
+
+    private ConnectionChangeProbe $probe;
+
+    protected function setUp(): void
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $this->db = new SqliteConnection(':memory:');
+        self::assertTrue($this->db->exec(
+            "ATTACH DATABASE ':memory:' AS runtime;
+             CREATE TABLE a (id INTEGER PRIMARY KEY AUTOINCREMENT, n INTEGER, note TEXT);
+             CREATE TABLE b (k TEXT PRIMARY KEY, n INTEGER) WITHOUT ROWID;
+             CREATE TABLE runtime.r (k TEXT PRIMARY KEY, n INTEGER) WITHOUT ROWID;
+             CREATE VIEW v AS SELECT n FROM a;
+             CREATE TEMP TABLE tmp (n INTEGER);",
+        ));
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $this->probe = new ConnectionChangeProbe($main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger));
+    }
+
+    public function testNoDatabaseWithChangeCountsGivesNoCounts(): void
+    {
+        self::assertSame([], $this->probe->changeCounts());
+    }
+
+    /** A table's count is its changes plus its sequence, in each database that keeps counts. */
+    public function testEachCountAddsTheTablesSequence(): void
+    {
+        $this->countTables();
+        $start = $this->probe->changeCounts();
+        self::assertNotNull($start);
+        self::assertSame(['main.a', 'main.b', 'runtime.r'], array_keys($start));
+        self::assertSame(['id', 'n'], $start['main.a']['columns']);
+        self::assertNull($start['main.b']['columns']);
+
+        self::assertTrue($this->db->exec("INSERT INTO a (n) VALUES (1), (2); INSERT INTO runtime.r (k, n) VALUES ('x', 1)"));
+        $now = $this->probe->changeCounts();
+
+        self::assertNotNull($now);
+        self::assertSame($start['main.a']['count'] + 2, $now['main.a']['count'], 'Two inserts raised the sequence by two.');
+        self::assertSame($start['main.b']['count'], $now['main.b']['count']);
+        self::assertSame($start['runtime.r']['count'] + 1, $now['runtime.r']['count']);
+    }
+
+    public function testAStatementsReadsAreItsTablesAndColumns(): void
+    {
+        self::assertSame(
+            ['main.a' => ['n' => true, 'id' => true], '.b' => ['' => true]],
+            $this->probe->readsOf(['SELECT SUM(n) FROM a WHERE id > 1', 'SELECT COUNT(*) FROM b']),
+        );
+    }
+
+    public function testAViewReadsAsItsTables(): void
+    {
+        self::assertSame(['main.a' => ['n' => true]], $this->probe->readsOf(['SELECT n FROM v']));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function statementsNoCountCovers(): iterable
+    {
+        yield 'a write' => ['UPDATE a SET n = 1'];
+        yield 'two statements' => ['SELECT n FROM a; SELECT n FROM b'];
+        yield 'a statement that cannot be prepared' => ['SELECT n FROM missing'];
+    }
+
+    #[DataProvider('statementsNoCountCovers')]
+    public function testAStatementNoCountCoversRefusesTheReads(string $sql): void
+    {
+        self::assertNull($this->probe->readsOf(['SELECT n FROM a', $sql]));
+        self::assertSame(['main.a' => ['n' => true]], $this->probe->readsOf(['SELECT n FROM a']), 'A refused text spoils no other.');
+    }
+
+    /** A semicolon inside a quoted text, as the Posters view's list of punctuation holds, ends no statement. */
+    public function testASemicolonInsideAQuotedTextEndsNoStatement(): void
+    {
+        self::assertSame(['main.a' => ['n' => true, 'note' => true]], $this->probe->readsOf(["SELECT n FROM a WHERE ltrim(note, ' ;:''\"') <> ''"]));
+        self::assertNull($this->probe->readsOf(["SELECT n FROM a WHERE note = ';'; SELECT n FROM b"]));
+    }
+
+    /** A TEMP table is named for what it was filled from, which only the materializer that filled it knows. */
+    public function testATempTableIsNamedAsOne(): void
+    {
+        self::assertSame(['temp.tmp' => ['n' => true]], $this->probe->readsOf(['SELECT n FROM tmp']));
+        self::assertSame(['.tmp' => ['' => true]], $this->probe->readsOf(['SELECT COUNT(*) FROM tmp']));
+    }
+
+    /**
+     * A TEMP set the probe was told of adds the counts it was filled at, so a count that reads it
+     * is kept on them, and one it was not told of, or told was filled from uncounted reads, is
+     * covered by no count.
+     */
+    public function testATempSetAddsTheCountsItWasFilledAt(): void
+    {
+        $this->countTables();
+        $before = $this->probe->countsBefore();
+        self::assertNotNull($before);
+        $count = 'SELECT COUNT(*) FROM a WHERE a.id IN (SELECT n FROM tmp)';
+
+        self::assertNull($this->probe->watchedSince($before, [$count]), 'A TEMP table no materializer named.');
+
+        $this->probe->keepTempSet('tmp', ['main.b' => $before['main.b']['count']]);
+        self::assertSame(['main.b' => $before['main.b']['count'], 'main.a' => $before['main.a']['count']], $this->probe->watchedSince($before, [$count]));
+        self::assertSame(['main.b' => $before['main.b']['count']], $this->probe->watchedSince($before, ['SELECT COUNT(*) FROM tmp']), 'A count of the set alone.');
+
+        $this->probe->keepTempSet('tmp', ['main.a' => $before['main.a']['count'] - 1]);
+        self::assertNull($this->probe->watchedSince($before, [$count]), 'A set filled before a write to a table the count reads as well.');
+
+        $this->probe->keepTempSet('tmp', null);
+        self::assertNull($this->probe->watchedSince($before, [$count]), 'A set filled from reads no count covers.');
+
+        $this->probe->forgetTempSet('tmp');
+        self::assertNull($this->probe->watchedSince($before, [$count]));
+        self::assertSame(['main.a' => $before['main.a']['count']], $this->probe->watchedSince($before, ['SELECT id FROM a WHERE id IN (SELECT n FROM tmp)'], ['tmp']), 'A set read by its own fill adds nothing.');
+    }
+
+    /** A generated column is counted while every column it is computed from is. */
+    public function testAGeneratedColumnIsCountedWhileTheColumnsItIsComputedFromAre(): void
+    {
+        $reads = ['main.media_files' => ['directory' => true, 'id' => true]];
+
+        self::assertSame(['main.media_files' => 4], ConnectionChangeProbe::watchedCounts($reads, ['main.media_files' => ['count' => 4, 'columns' => ['id', 'file_path', 'filename']]]));
+        self::assertNull(ConnectionChangeProbe::watchedCounts($reads, ['main.media_files' => ['count' => 4, 'columns' => ['id', 'file_path']]]));
+    }
+
+    /** Two parts of one set read at different counts of a table cannot hold together. */
+    public function testPartsReadAtDifferentCountsJoinToNone(): void
+    {
+        self::assertSame(['main.a' => 1, 'main.b' => 2], ConnectionChangeProbe::joined([['main.a' => 1], [], ['main.b' => 2, 'main.a' => 1]]));
+        self::assertNull(ConnectionChangeProbe::joined([['main.a' => 1], ['main.a' => 2]]));
+        self::assertNull(ConnectionChangeProbe::joined([['main.a' => 1], null]));
+        self::assertNull(ConnectionChangeProbe::joined([[], []]));
+    }
+
+    /** A write to a TEMP table, as a materializer makes, is no write a count must cover. */
+    public function testAWriteToATempTableIsAllowed(): void
+    {
+        self::assertSame(['main.a' => ['n' => true]], $this->probe->readsOf(['INSERT INTO temp.tmp (n) SELECT n FROM a']));
+    }
+
+    private function countTables(): void
+    {
+        foreach ([
+            ...TableChangeCounts::statements(['a' => ['columns' => ['id', 'n'], 'inserts' => false], 'b' => ['columns' => null, 'inserts' => true]]),
+            ...TableChangeCounts::statements(['r' => ['columns' => null, 'inserts' => true]], 'runtime'),
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $sql);
+        }
+    }
+}

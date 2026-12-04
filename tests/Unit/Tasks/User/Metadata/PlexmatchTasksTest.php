@@ -1,0 +1,322 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Metadata;
+
+use App\Config\Config;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Services\LiveFileRegistrar;
+use App\MediaManager\PlexmatchWarnings;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Plexmatch\PlexmatchCarry;
+use App\MediaServer\Plexmatch\PlexmatchLeftovers;
+use App\MediaServer\Plexmatch\PlexmatchRecord;
+use App\MediaServer\Plexmatch\PlexmatchRefusal;
+use App\MediaServer\Plexmatch\PlexmatchResult;
+use App\MediaServer\Plexmatch\PlexmatchRun;
+use App\MediaServer\Plexmatch\PlexmatchRunFactory;
+use App\MediaServer\Plexmatch\PlexmatchRunOptions;
+use App\MediaServer\Plexmatch\PlexmatchState;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Results\MetadataChangeKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Metadata\AbstractPlexmatchTask;
+use App\Tasks\User\Metadata\RemovePlexmatchFiles;
+use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\RunOptionsFactory;
+
+/** One row for each series, the run's options, and a reason a person can read for every series left alone. */
+final class PlexmatchTasksTest extends TestCase
+{
+    use AssertsResults;
+
+    private ?PlexmatchRunOptions $asked = null;
+
+    private PlexmatchResult $result;
+
+    /** @var list<string> "write" or "remove" with the folder */
+    private array $calls = [];
+
+    private bool $broken = false;
+
+    private bool $stillLeft = true;
+
+    /** @var array<string, mixed> */
+    private array $runScope = [];
+
+    /** @var list<array<mixed>|null> */
+    private array $lookedAmong = [];
+
+    protected function setUp(): void
+    {
+        $this->result = PlexmatchResult::done('Wrote 1 line for 2 files', ['More.'], 'the file');
+    }
+
+    public function testBothTasksWriteAndAreOfTheMetadataCategory(): void
+    {
+        foreach ([[WritePlexmatchFiles::class, 'written', false], [RemovePlexmatchFiles::class, 'removed', true]] as [$class, $verb, $mutates]) {
+            $definition = (new TaskRegistry())->forClass($class);
+            self::assertNotNull($definition);
+            self::assertSame(['metadata', true, $mutates, TaskResultProfile::Metadata], [$definition->getCategory(), $definition->writesFiles(), $definition->mutatesFiles(), $definition->getResultProfile()]);
+            self::assertSame(['save_watch_history' => true, 'refresh_in_plex' => true], array_intersect_key($definition->getDefaultOptions(), ['save_watch_history' => 1, 'refresh_in_plex' => 1]));
+            self::assertStringContainsString('posters and locks', $definition->getNotice()['message'] ?? '');
+            self::assertSame($verb, $definition->toArray()['change_verb']);
+        }
+        self::assertSame(BatchMode::TITLE, $this->task()->getDefaultBatchMode());
+    }
+
+    public function testARunTakesOneFileForEachSeriesAndKnowsThemAll(): void
+    {
+        $task = $this->task();
+
+        self::assertSame(['/tv/A/S01E01.mkv', '/tv/B/S01E01.mkv', '/loose.mkv'], $task->narrowFoundFiles(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv', '/tv/B/S01E01.mkv', '/loose.mkv']));
+        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E01.mkv')));
+        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/B/S01E01.mkv')));
+
+        self::assertSame(['/tv/A', '/tv/B'], $this->asked?->titlePaths);
+        self::assertSame(['A', ''], [$task->rowSubject('/tv/A/S01E01.mkv'), $task->rowSubject('/loose.mkv')], 'Each row names the series it stands for.');
+        self::assertSame([true, true, false, 'Write .plexmatch Files, before the change'], [$this->asked->saveWatchHistory, $this->asked->refresh, $this->asked->dryRun, $this->asked->reason]);
+        self::assertSame(['write /tv/A', 'write /tv/B'], $this->calls);
+
+        $task->narrowFoundFiles(['/tv/C/S01E01.mkv']);
+        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/C/S01E01.mkv')));
+        self::assertSame(['/tv/C'], $this->asked->titlePaths, 'The next run is its own.');
+    }
+
+    public function testTheOptionsReachTheRun(): void
+    {
+        $task = $this->task(RemovePlexmatchFiles::class, ['save_watch_history' => false, 'refresh_in_plex' => false], true);
+        $task->narrowFoundFiles(['/tv/A/S01E01.mkv']);
+        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E01.mkv')));
+
+        self::assertSame([false, false, true, 'Remove .plexmatch Files, before the change'], [$this->asked?->saveWatchHistory, $this->asked?->refresh, $this->asked?->dryRun, $this->asked?->reason]);
+        self::assertSame(['remove /tv/A'], $this->calls);
+    }
+
+    public function testAChangeIsAWrittenSidecarWithTheFileAndTheWarningsInItsReport(): void
+    {
+        $outcome = $this->outcome();
+
+        self::assertTrue($outcome->changed);
+        self::assertSame(MetadataChangeKind::SidecarWritten, $outcome->metadataChanges[0]->kind);
+        self::assertSame(['.plexmatch', '/tv/A/.plexmatch'], [$outcome->metadataChanges[0]->detail, $outcome->metadataChanges[0]->path], 'The task monitor opens the file by the path the run recorded.');
+        $line = $outcome->report?->toLogLine() ?? '';
+        foreach (['Wrote 1 line for 2 files', 'More.', 'Sonarr writes them too.'] as $part) {
+            self::assertStringContainsString($part, $line);
+        }
+        self::assertStringContainsString('the file', $outcome->report?->toJson() ?? '');
+    }
+
+    public function testADryRunWouldChange(): void
+    {
+        $this->result = PlexmatchResult::would('Would write 1 line for 2 files', []);
+
+        self::assertTrue($this->outcome()->wouldChange);
+    }
+
+    public function testAFailureNamesItsCause(): void
+    {
+        $this->result = PlexmatchResult::failed(Result::dependencyFailure('Plex did not answer.'));
+        $task = $this->task();
+        $failed = $task->processItem(new TaskRunFile('/tv/A/S01E01.mkv'));
+        self::assertSame(['The .plexmatch could not be finished', 'Plex did not answer.'], [$failed->getMessage(), $failed->getCause()?->getMessage()]);
+
+        $this->broken = true;
+        self::assertSame('The .plexmatch could not be finished', $this->task()->processItem(new TaskRunFile('/tv/A/S01E01.mkv'))->getMessage());
+    }
+
+    /** @return iterable<string, array{PlexmatchRefusal, bool, string}> */
+    public static function refusals(): iterable
+    {
+        $done = [PlexmatchRefusal::OrderFits, PlexmatchRefusal::Current, PlexmatchRefusal::NoneWritten];
+        foreach (PlexmatchRefusal::cases() as $refusal) {
+            yield $refusal->value => [$refusal, in_array($refusal, $done, true), match ($refusal) {
+                PlexmatchRefusal::OrderFits => 'No .plexmatch file was written. Every file fits X, the order Plex uses',
+                PlexmatchRefusal::AnotherOrderFits => 'Plex lists X, which fits every file',
+                PlexmatchRefusal::NotTmdbOrder => 'Plex shows the series in X',
+                PlexmatchRefusal::WatchHistoryNotAllowed => "Allow Writing Watch History is off in Tabularr's X connection",
+                PlexmatchRefusal::SomeoneElses => 'Its .plexmatch was written by someone else',
+                default => '',
+            }];
+        }
+    }
+
+    #[DataProvider('refusals')]
+    public function testEveryRefusalHasItsReason(PlexmatchRefusal $refusal, bool $done, string $text): void
+    {
+        $this->result = PlexmatchResult::refused($refusal, 'X')->withDetails(['Why.']);
+        $outcome = $this->outcome();
+        $line = $outcome->report?->toLogLine() ?? '';
+
+        self::assertSame(!$done, $outcome->isSkipped());
+        self::assertFalse($outcome->changed);
+        self::assertStringContainsString($text, $line);
+        self::assertStringContainsString('Why.', $line);
+        self::assertStringNotContainsString('{', $line);
+    }
+
+    /** The advice names the heading the permission stands under, as every other refusal does. */
+    public function testTheWatchHistoryRefusalSaysWhereToTurnItOn(): void
+    {
+        $this->result = PlexmatchResult::refused(PlexmatchRefusal::WatchHistoryNotAllowed, 'Attic');
+
+        self::assertStringContainsString('Turn it on under Plex Permissions in ' . SettingsPath::Connections->value . ', or turn Keep Watch History off.', $this->outcome()->report?->toLogLine() ?? '');
+    }
+
+    public function testAFileOutsideEveryTitleFolderIsSkipped(): void
+    {
+        self::assertTrue(self::assertSucceeded($this->task()->processItem(new TaskRunFile('/loose.mkv')))->isSkipped());
+        self::assertSame([], $this->calls);
+    }
+
+    public function testTheFilesARunNamesAreRegisteredBeforeTheLinesArePlanned(): void
+    {
+        $this->runScope = ['files' => ['/tv/A/S01E02.mkv', '/tv/A/S01E03.mkv']];
+        $task = $this->task();
+        self::assertSame(['/tv/A/S01E02.mkv'], $task->narrowFoundFiles(['/tv/A/S01E02.mkv', '/tv/A/S01E03.mkv']));
+        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E02.mkv')));
+        self::assertSame(['register /tv/A/S01E02.mkv', 'register /tv/A/S01E03.mkv', 'write /tv/A'], $this->calls);
+
+        $this->calls = [];
+        $task = $this->task(dryRun: true);
+        $task->narrowFoundFiles(['/tv/A/S01E02.mkv']);
+        self::assertSucceeded($task->processItem(new TaskRunFile('/tv/A/S01E02.mkv')));
+        self::assertSame(['write /tv/A'], $this->calls);
+    }
+
+    public function testWhatWasLeftInAFolderWithNoVideoIsDeleted(): void
+    {
+        $task = $this->remove();
+        self::assertSame(['/tv/A/S01E01.mkv', '/tv/Left/.plexmatch'], $task->narrowFoundFiles(['/tv/A/S01E01.mkv', '/tv/A/S01E02.mkv']));
+        self::assertSame([null, ['/tv/A']], $this->lookedAmong, 'A run of everything looks everywhere.');
+
+        self::assertNull($task->settlePath('/tv/A/S01E01.mkv'));
+        $outcome = $task->settlePath('/tv/Left/.plexmatch');
+        self::assertSame([true, MetadataChangeKind::SidecarWritten], [$outcome?->changed, $outcome?->metadataChanges[0]->kind]);
+        self::assertStringContainsString('left in a folder with no video', $outcome->report?->toLogLine() ?? '');
+        self::assertSame(['delete /tv/Left'], $this->calls);
+
+        $this->broken = true;
+        self::assertTrue($task->settlePath('/tv/Left/.plexmatch')?->isFailed());
+    }
+
+    public function testADryRunAndAFolderThatChangedDeleteNothing(): void
+    {
+        $task = $this->remove(true);
+        $task->narrowFoundFiles([]);
+        self::assertTrue($task->settlePath('/tv/Left/.plexmatch')?->wouldChange);
+
+        $this->stillLeft = false;
+        self::assertTrue($task->settlePath('/tv/Left/.plexmatch')->isSkipped());
+        self::assertSame([], $this->calls);
+    }
+
+    public function testTheRunsScopeSaysWhereItLooks(): void
+    {
+        $this->runScope = ['directories' => ['/tv']];
+        $this->remove()->narrowFoundFiles([]);
+        self::assertSame([['/tv'], []], $this->lookedAmong);
+
+        $this->runScope = ['files' => ['/tv/A/S01E01.mkv']];
+        $this->remove()->narrowFoundFiles(['/tv/A/S01E01.mkv']);
+        self::assertSame([[], ['/tv/A']], $this->lookedAmong, 'Named files are about their series alone.');
+    }
+
+    /** A run that names what it takes takes nothing beside it. */
+    #[DataProvider('narrowing')]
+    public function testARunNarrowedByAnOptionLooksAtItsOwnSeriesAlone(string $option): void
+    {
+        $this->runScope = ['directories' => ['/tv'], $option => ['x']];
+        $this->remove()->narrowFoundFiles(['/tv/A/S01E01.mkv']);
+
+        self::assertSame([[], ['/tv/A']], $this->lookedAmong);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function narrowing(): array
+    {
+        return array_combine(
+            $options = ['include_paths', 'exclude_paths', 'include_filenames', 'exclude_filenames', 'required_title_tags', 'excluded_title_tags', 'filters'],
+            array_map(static fn(string $option): array => [$option], $options),
+        );
+    }
+
+    private function remove(bool $dryRun = false): RemovePlexmatchFiles
+    {
+        $task = $this->task(RemovePlexmatchFiles::class, [], $dryRun);
+        self::assertInstanceOf(RemovePlexmatchFiles::class, $task);
+
+        return $task;
+    }
+
+    private function outcome(): ProcessOutcome
+    {
+        return self::assertSucceeded($this->task()->processItem(new TaskRunFile('/tv/A/S01E01.mkv')));
+    }
+
+    /**
+     * @param class-string<AbstractPlexmatchTask> $class
+     * @param array<string, mixed> $options
+     */
+    private function task(string $class = WritePlexmatchFiles::class, array $options = [], bool $dryRun = false): AbstractPlexmatchTask
+    {
+        $logger = new SpyLogger();
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun] + $this->runScope));
+        $titles = self::createStub(TitlePathResolver::class);
+        $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => preg_match('#^(/tv/[^/]+)/#', $path, $found) === 1 ? $found[1] : '');
+        $run = self::createStub(PlexmatchRun::class);
+        foreach (['write', 'remove'] as $method) {
+            $run->method($method)->willReturnCallback(function (string $titlePath) use ($method): PlexmatchResult {
+                $this->calls[] = $method . ' ' . $titlePath;
+
+                return $this->result;
+            });
+        }
+        $runs = self::createStub(PlexmatchRunFactory::class);
+        $runs->method('create')->willReturnCallback(function (PlexmatchRunOptions $asked) use ($run): Result {
+            $this->asked = $asked;
+
+            return $this->broken ? Result::databaseFailure('locked') : Result::successWithObject($run);
+        });
+        $warnings = self::createStub(PlexmatchWarnings::class);
+        $warnings->method('all')->willReturn(['Sonarr writes them too.']);
+        $taskOptions = new TaskRunOptions();
+        $taskOptions->initialize($options);
+
+        $registrar = self::createStub(LiveFileRegistrar::class);
+        $registrar->method('register')->willReturnCallback(function (string $file): array {
+            $this->calls[] = 'register ' . $file;
+
+            return [];
+        });
+        $leftovers = self::createStub(PlexmatchLeftovers::class);
+        $leftovers->method('among')->willReturnCallback(function (?array $folders, array $titlePaths): Result {
+            $this->lookedAmong = [$folders, $titlePaths];
+
+            return Result::successWithArray([new PlexmatchRecord('/tv/Left', null, PlexmatchState::Written, 'h', [], 'tmdbAiring')]);
+        });
+        $leftovers->method('isLeft')->willReturnCallback(fn(): bool => $this->stillLeft);
+        $carry = self::createStub(PlexmatchCarry::class);
+        $carry->method('takeAway')->willReturnCallback(function (string $folder): Result {
+            $this->calls[] = 'delete ' . $folder;
+
+            return $this->broken ? Result::fileSystemFailure('read only') : Result::successWithInt(1);
+        });
+
+        return $class === RemovePlexmatchFiles::class
+            ? new RemovePlexmatchFiles($config, $logger, new ResultHandler($logger), $titles, $runs, $warnings, $taskOptions, $leftovers, $carry)
+            : new WritePlexmatchFiles($config, $logger, new ResultHandler($logger), $titles, $runs, $warnings, $taskOptions, $registrar);
+    }
+}

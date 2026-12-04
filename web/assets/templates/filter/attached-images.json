@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Attached Images",
+  "category": "Tracks",
+  "description": "Finds files containing image tracks.",
+  "keywords": ["attachments", "artwork", "pictures"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "image_count",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

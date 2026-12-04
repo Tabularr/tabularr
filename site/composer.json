@@ -1,0 +1,24 @@
+{
+  "name": "tabularr/site",
+  "description": "The project website. A release tree installs these packages into its own vendor folder.",
+  "type": "project",
+  "license": "AGPL-3.0-or-later",
+  "require": {
+    "php": ">=8.4.1",
+    "ext-mbstring": "*",
+    "league/commonmark": "^2.10",
+    "symfony/yaml": "^8.1"
+  },
+  "autoload": {
+    "psr-4": {
+      "Site\\": "src/"
+    }
+  },
+  "config": {
+    "platform": {
+      "php": "8.4.1"
+    },
+    "optimize-autoloader": true,
+    "classmap-authoritative": true
+  }
+}

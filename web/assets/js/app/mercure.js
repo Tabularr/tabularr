@@ -1,0 +1,499 @@
+import {createLogger} from "app/debug";
+import {liveUpdateLog} from "app/core";
+import {applyRowStatus, laneRowForFile, trackRowScopedJobId} from "app/row-status";
+import {trackFolderTaskJob} from "app/folder-task-totals";
+import {handleRowMutation, refreshActiveTaskResultRows} from "app/row-mutation";
+import {appState} from "app/state";
+import {isScanTaskKey} from "app/media-table-scan";
+import {taskKey} from "app/dom";
+import {fetchTable} from "app/presets";
+import {refreshTaskDashboardRegions, updateTaskWorkerPulse} from "app/task-activity-refresh";
+import {onMercureEvent, startMercureStream} from "app/mercure-stream";
+
+const log = createLogger("mercure", "Mercure connection and event delivery");
+
+/** @type {Map<string, string>} */
+const lastScanJobStatus = new Map();
+const lastTaskActiveState = new Map();
+const ACTIVE_TASK_STATUSES = new Set(["queued", "starting", "running"]);
+/** The statuses a run ends with. completed_with_errors is one, because the worker emits it last when an item failed. */
+const TERMINAL_STATUSES = new Set(["completed", "completed_with_errors", "failed", "canceled"]);
+const ACTIVE_STATE_CACHE_LIMIT = 500;
+
+/**
+ * Says whether this scan-family task.progress payload carries a new status.
+ * @param {*} parsed the decoded task.progress payload
+ * @returns {boolean}
+ */
+function isScanStatusTransition(parsed) {
+    const jobKey = String(parsed?.task_job_id || parsed?.task_key || "");
+    const status = String(parsed?.status || "").toLowerCase();
+    if (jobKey === "" || status === "") {
+        return true;
+    }
+    if (lastScanJobStatus.get(jobKey) === status) {
+        return false;
+    }
+    // A terminal status releases the key, or the entry outlives the job for the life of the
+    // tab.
+    if (TERMINAL_STATUSES.has(status)) {
+        lastScanJobStatus.delete(jobKey);
+    } else {
+        lastScanJobStatus.set(jobKey, status);
+    }
+    return true;
+}
+
+/**
+ * The detail a `scan-state-changed` event carries: whether the scan ended, which Check Files on
+ * Disk reads to drop its kept answers.
+ *
+ * @param {*} parsed the decoded task.progress payload
+ * @returns {{finished: boolean}}
+ */
+export function scanStateDetail(parsed) {
+    return {finished: TERMINAL_STATUSES.has(String(parsed?.status || "").toLowerCase())};
+}
+
+/**
+ * Says whether this event ends a run with something failed, which can raise the top bar's
+ * health warning that `tasks.alert_on_failure` controls.
+ *
+ * Only the run's own event counts. A file's failure carries its `media_file_id` and is
+ * followed by the run's end, so it would only ask the server for the badge twice.
+ *
+ * @param {*} parsed the decoded task.progress payload
+ * @returns {boolean}
+ */
+function runEndedWithFailures(parsed) {
+    const status = String(parsed?.status || "").toLowerCase();
+    if (status !== "failed" && status !== "completed_with_errors") {
+        return false;
+    }
+
+    return String(parsed?.media_file_id || "") === "";
+}
+
+/**
+ * Says whether this event can have changed the number of active tasks.
+ *
+ * Progress ticks and transitions between active states keep the same membership. They do
+ * not spend a database query. The bounded map stops an open tab retaining every task id.
+ *
+ * @param {*} parsed the decoded task.progress payload
+ * @returns {boolean}
+ */
+function activeTaskCountMayHaveChanged(parsed) {
+    const jobKey = String(parsed?.task_job_id || "");
+    const status = String(parsed?.status || "").toLowerCase();
+    if (status === "") {
+        return false;
+    }
+
+    const active = ACTIVE_TASK_STATUSES.has(status);
+    if (jobKey === "") {
+        return true;
+    }
+
+    const previous = lastTaskActiveState.get(jobKey);
+    lastTaskActiveState.delete(jobKey);
+    lastTaskActiveState.set(jobKey, active);
+    while (lastTaskActiveState.size > ACTIVE_STATE_CACHE_LIMIT) {
+        const oldest = lastTaskActiveState.keys().next().value;
+        if (oldest === undefined) {
+            break;
+        }
+        lastTaskActiveState.delete(oldest);
+    }
+
+    return previous === undefined || previous !== active;
+}
+
+/**
+ * The Mercure live-update hook.
+ *
+ * It forwards every task event onto the window for the rest of the app, and applies the row,
+ * scan-button, memory and library-stats events directly. The event names and the topics come
+ * from `window.mediaUiBootstrap.mercure`, which the server injects from MercureEvents, so
+ * there is one source for them.
+ *
+ * The connection itself belongs to app/mercure-worker, which holds one EventSource for the
+ * whole browser and reopens it with a capped exponential backoff, and app/mercure-stream
+ * attaches this page to it. This module registers the page's listeners on that stream and
+ * names the page's topics through `appState.mercureUrl`.
+ */
+
+let titleTagsRefreshWired = false;
+/** Undoes the previous run's stream registrations. See the note in initMercureHook(). */
+/** @type {Array<() => void>} */
+let pageListenerOffs = [];
+
+/** @param {*} payload */
+function refreshTitleTagUi(payload) {
+    const titleIds = Array.isArray(payload?.media_title_ids)
+        ? payload.media_title_ids.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+        : [];
+    const catalogChanged = payload?.catalog_changed === true;
+
+    if (document.getElementById("media-table-wrapper")) {
+        appState._nextTableFetchReason = "titleTagsChanged";
+        fetchTable({nocache: true});
+    }
+
+    if (!window.htmx) {
+        return;
+    }
+    document.querySelectorAll('[id^="title-tags-"]').forEach((strip) => {
+        const titleId = Number(strip.id.replace("title-tags-", ""));
+        if (!catalogChanged && !titleIds.includes(titleId)) {
+            return;
+        }
+        const fileView = strip instanceof HTMLElement && strip.dataset.fileView === "1"
+            ? "?file_view=1"
+            : "";
+        window.htmx.ajax("GET", `/partials/title/${titleId}/tags${fileView}`, {
+            target: `#title-tags-${titleId}`, swap: "outerHTML",
+        });
+    });
+}
+
+function initMercureHook() {
+    // The event types come from the bootstrap the server injects, which is the one source.
+    // layout.php emits window.mediaUiBootstrap.mercure.events from MercureEvents.
+    const B = (window.mediaUiBootstrap?.mercure) || {events: {}, topics: {}};
+    const EV = B.events || {};
+
+    if (!titleTagsRefreshWired) {
+        document.body.addEventListener("titleTagsChanged", (event) => {
+            refreshTitleTagUi(/** @type {*} */ (event).detail || {});
+        });
+        titleTagsRefreshWired = true;
+    }
+
+    if (appState.debugDisableMercure) {
+        log.debug("Mercure disabled by debug flag (debug_no_mercure=1).", null);
+        liveUpdateLog("mercure.disabled.debug-flag", {
+            queryParam: "debug_no_mercure", localStorageKey: "media_ui_debug_no_mercure",
+        }, "warn");
+        return;
+    }
+
+    if (!appState.mercureUrl) {
+        log.debug("Mercure URL is empty. EventSource hook not started.", null);
+        return;
+    }
+
+    // Every listener below is registered on the browser-wide stream in
+    // app/mercure-stream, which owns the one EventSource this browser opens. Registering
+    // rather than constructing is what keeps a tab from spending a socket of the six an
+    // HTTP/1.1 origin allows.
+    //
+    // Registering again replaces the previous set rather than adding to it. The stream
+    // holds its handlers in a Set per event name, and every handler below is a closure
+    // built by this call, which the Set has no way to recognize as the one the previous
+    // call added. A second run would leave both registered and the page would act on every
+    // live update twice.
+    pageListenerOffs.forEach((off) => off());
+    pageListenerOffs = [];
+    /**
+     * @param {string} name
+     * @param {(frame: {type: string, data: *, lastEventId: string}) => void} handler
+     */
+    const listen = (name, handler) => {
+        pageListenerOffs.push(onMercureEvent(name, handler));
+    };
+
+    /** @param {MessageEvent|Event} event */
+    const forwardTaskEvent = (event) => {
+        appState._diag.mercureMessageCount++;
+        const rawData = /** @type {MessageEvent} */ (event).data !== undefined ? /** @type {MessageEvent} */ (event).data : "";
+        appState._diag.sidebarLastPayload = typeof rawData === "string" ? rawData.slice(0, 500) : rawData;
+        window.dispatchEvent(new CustomEvent("task-progress-event", {detail: /** @type {MessageEvent} */ (event).data}));
+
+        let parsed = null;
+        if (typeof rawData === "string") {
+            try {
+                parsed = JSON.parse(rawData);
+            } catch {
+                parsed = null;
+            }
+        }
+
+        liveUpdateLog("mercure.task-event", {
+            eventType: event?.type || "message", taskKey: parsed?.task_key || null, status: parsed?.status || null, mediaFileId: parsed?.media_file_id || null, taskJobId: parsed?.task_job_id || null,
+        });
+    };
+
+    // Both an unnamed SSE message and a named Mercure event are handled.
+    listen("message", forwardTaskEvent);
+    listen(EV.TASK_PROGRESS, forwardTaskEvent);
+
+    // The scan button's state. When a scan-family job changes status, a DOM event is
+    // dispatched and the scan-libraries button wrapper refetches itself, so nothing polls.
+    listen(EV.TASK_PROGRESS, (event) => {
+        try {
+            const rawData = /** @type {MessageEvent} */ (event).data;
+            if (typeof rawData === "string") {
+                const parsed = JSON.parse(rawData);
+                if (activeTaskCountMayHaveChanged(parsed)) {
+                    document.body.dispatchEvent(new CustomEvent("active-task-count-changed", {bubbles: true}));
+                    // An Accept run that ends, even one that failed, frees its rows on the
+                    // Staged Files page, which renders them as being accepted until then.
+                    if (parsed?.task_key && parsed.task_key === taskKey("acceptStaged")) {
+                        document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true}));
+                    }
+                }
+                if (runEndedWithFailures(parsed)) {
+                    document.body.dispatchEvent(new CustomEvent("health-may-have-changed", {bubbles: true}));
+                }
+                if (isScanTaskKey(parsed?.task_key) && isScanStatusTransition(parsed)) {
+                    document.body.dispatchEvent(new CustomEvent("scan-state-changed", {bubbles: true, detail: scanStateDetail(parsed)}));
+                }
+            }
+        } catch { /* ignore malformed */
+        }
+    });
+
+    // Per-file status updates, which the task engine dispatches as one file's status
+    // changes, so the task monitor swaps one row at a time.
+    listen(EV.TASK_FILE_UPDATED, /** @param {MessageEvent|Event} event */(event) => {
+        try {
+            window.dispatchEvent(new CustomEvent("task-file-updated-event", {detail: /** @type {MessageEvent} */ (event).data}));
+        } catch { /* ignore malformed */
+        }
+    });
+
+    // The memory summary events on the /mem topic. The server publishes mem.summary
+    // whenever worker memory moves by 1 MB or more, and the memWidget listener updates
+    // #mem-summary without polling while the panel is closed.
+    listen(EV.MEM_SUMMARY, /** @param {MessageEvent|Event} event */(event) => {
+        try {
+            const payload = event && typeof /** @type {MessageEvent} */ (event).data === "string" ? JSON.parse(/** @type {MessageEvent} */ (event).data) : null;
+            if (payload?.current_mb) {
+                window.dispatchEvent(new CustomEvent("mem-summary-event", {detail: payload}));
+            }
+        } catch { /* ignore malformed */
+        }
+    });
+
+    // The live row updates, which are the scanner's row mutations and the batched status.
+    // file.scanning spins the status icon on a row, row.mutation replaces, inserts or
+    // removes one through app/row-mutation, and file.status carries a batched status for
+    // many ids.
+    /** @param {MessageEvent|Event} event */
+    const parseSseData = (event) => {
+        try {
+            return event && typeof /** @type {MessageEvent} */ (event).data === "string" ? JSON.parse(/** @type {MessageEvent} */ (event).data) : null;
+        } catch {
+            return null;
+        }
+    };
+
+    /**
+     * @param {number|string} mediaFileId
+     * @param {string} jobId the run the status belongs to
+     * @param {string} status
+     * @param {{reason?: string}} [options]
+     */
+    const setRowStatus = (mediaFileId, jobId, status, options = {}) => {
+        const row = laneRowForFile(mediaFileId);
+        if (row && applyRowStatus(row, jobId, status, options)) {
+            trackRowScopedJobId(jobId, "setRowStatus", Number(mediaFileId) || null);
+        }
+    };
+
+    // Job-list mutations, from a bulk status override, a bulk delete or a review. They are
+    // not progress for one job: the list itself changed, and a tab that did not perform the
+    // action has no other way to learn of it. The acting tab refreshes itself, and this
+    // keeps every other open dashboard from showing rows that are terminal or gone. The
+    // event counts the runs rather than naming them, so every tab refetches.
+    listen(EV.TASK_JOBS_MUTATED, (event) => {
+        const data = parseSseData(event);
+        if (!data) {
+            return;
+        }
+        liveUpdateLog("mercure.task.jobs.mutated", {
+            action: String(data.action || ""),
+            jobCount: Number(data.job_count || 0),
+            status: data.status || null,
+        });
+        document.body.dispatchEvent(new CustomEvent("active-task-count-changed", {bubbles: true}));
+        // A review or a status change can take a run out of the health warning's count.
+        document.body.dispatchEvent(new CustomEvent("health-may-have-changed", {bubbles: true}));
+        refreshTaskDashboardRegions(`mercure-jobs-${String(data.action || "mutated")}`);
+    });
+
+    // The background runner's word on each running run's worker, which the Task Dashboard's
+    // card turns into its note that the run still works or may be stuck. It changes no row.
+    listen(EV.TASK_WORKER, (event) => {
+        const data = parseSseData(event);
+        if (data && document.getElementById("task-activity-content")) {
+            updateTaskWorkerPulse(data);
+        }
+    });
+
+    listen(EV.FILE_SCANNING, (event) => {
+        const data = parseSseData(event);
+        liveUpdateLog("mercure.file.scanning", data || {parseError: true}, data ? "log" : "warn");
+        if (data?.media_file_id) {
+            setRowStatus(data.media_file_id, String(data.task_job_id || ""), "scanning");
+        }
+    });
+
+    // The row mutation events, which carry replace, insert, remove and add_remove in one
+    // shape. PHP's RowMutationPublisher emits one event with an `action` field, and
+    // row-mutation.js dispatches it to the right DOM handler.
+    listen(EV.ROW_MUTATION, (event) => {
+        const data = parseSseData(event);
+        if (!data || !data.action) {
+            return;
+        }
+        handleRowMutation(data);
+    });
+
+    listen(EV.FILE_STATUS, (event) => {
+        const data = parseSseData(event);
+        liveUpdateLog("mercure.file.status", data || {parseError: true}, data ? "log" : "warn");
+        if (!data || !Array.isArray(data.file_ids)) {
+            return;
+        }
+        const status = String(data.lane || "");
+        // A scan names its run apart from a task's, so the task monitor filters it out.
+        const jobId = String(data.task_job_id || data.scan_job_id || "");
+        data.file_ids.forEach((/** @type {number|string} */ id) => {
+            setRowStatus(id, jobId, status, {reason: String(data.reasons?.[id] ?? data.reason ?? "")});
+        });
+        refreshActiveTaskResultRows(data.task_job_id, data.file_ids);
+        if (data.task_job_id) {
+            trackFolderTaskJob(String(data.task_job_id));
+        }
+    });
+
+    // The library stats are ready, so the library stats panel reloads. While the panel is
+    // stale, the event fires at the element that declares hx-trigger="libraryStatsReady",
+    // which is the spinner inside library-stats-panel.php. That spinner refetches the panel
+    // into #library-stats-panel-loader and so replaces itself, and an event fired at the
+    // loader would not reach it, because a DOM event bubbles up rather than down. A panel
+    // rendered from fresh statistics has no spinner, so the loader, which takes the same
+    // event, reads it again: statistics computed while a first scan still walked are fresh
+    // and hold a part of the library, and the scan computes them again at its end. A loader
+    // that holds no panel yet, which is the one section element it ever holds, has nothing
+    // to read again.
+    listen(EV.LIBRARY_STATS_READY, () => {
+        if (!window.htmx) {
+            return;
+        }
+        const spinner = document.getElementById("library-stats-watcher");
+        if (spinner) {
+            window.htmx.trigger(spinner, "libraryStatsReady");
+            return;
+        }
+        const loader = document.getElementById("library-stats-panel-loader");
+        if (loader?.querySelector("section")) {
+            window.htmx.trigger(loader, "libraryStatsReady");
+        }
+    });
+
+    // The number of files waiting in Staged Files. The top bar badge and the page refetch
+    // themselves on the DOM event.
+    listen(EV.STAGED_OUTPUTS_CHANGED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true, detail: data}));
+        }
+    });
+
+    // The number of subtitles waiting on New Subtitles. The top bar link and the page refetch
+    // themselves on the DOM event.
+    listen(EV.NEW_SUBTITLES_CHANGED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("new-subtitles-changed", {bubbles: true, detail: data}));
+        }
+    });
+
+    // The background stored a subtitle manager's history for rows of New Subtitles. The page draws
+    // those of them it shows again on the DOM event.
+    listen(EV.SUBTITLE_DOWNLOADS_READ, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("subtitle-downloads-read", {bubbles: true, detail: data}));
+        }
+    });
+
+    // A feature switch changed which pages the top bar shows. The bar fetches its pages again on
+    // the DOM event, which the tab that saved the switch also raises from the save's answer.
+    listen(EV.TOPBAR_PAGES_CHANGED, (event) => {
+        if (parseSseData(event)) {
+            document.body.dispatchEvent(new CustomEvent("topbar-pages-changed", {bubbles: true}));
+        }
+    });
+
+    // A decision on Metadata Matches, made in this tab or another, changed what it counts. The top
+    // bar link, the overview, and a view's counts refetch themselves on the DOM event, which the
+    // tab that decided also raises from the decision's answer.
+    listen(EV.PROVIDER_MATCHES_CHANGED, (event) => {
+        if (parseSseData(event)) {
+            document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+        }
+    });
+
+    // Bazarr downloaded a subtitle that waits on New Subtitles. app/subtitle-arrival-toast raises
+    // the toast with its Review button.
+    listen(EV.SUBTITLE_ARRIVED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("subtitle-arrived", {bubbles: true, detail: data}));
+        }
+    });
+
+    // A request to the subtitle manager did not end as asked. app/subtitle-request-toast raises
+    // the toast that says why.
+    listen(EV.SUBTITLE_REQUEST_FAILED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("subtitle-request-failed", {bubbles: true, detail: data}));
+        }
+    });
+
+    listen(EV.TITLE_TAGS_CHANGED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            document.body.dispatchEvent(new CustomEvent("titleTagsChanged", {detail: data}));
+        }
+    });
+
+    // A script task's row moved, so Settings → Script Tasks reads its list again.
+    listen(EV.SCRIPT_TASKS_UPDATED, () => {
+        document.body.dispatchEvent(new CustomEvent("script-tasks-updated", {bubbles: true}));
+    });
+
+    // The event-history flush, which the Events settings page shows.
+    listen(EV.EVENTS_FLUSHED, (event) => {
+        const data = parseSseData(event);
+        if (!data) {
+            return;
+        }
+        liveUpdateLog("mercure.events.flushed", {
+            rows: Array.isArray(data.rows) ? data.rows.length : 0,
+        });
+        window.dispatchEvent(new CustomEvent("events-flushed-event", {detail: data}));
+    });
+
+    // The end of one notification attempt, which Settings → Notifications shows.
+    listen(EV.NOTIFICATION_DELIVERED, (event) => {
+        const data = parseSseData(event);
+        if (data) {
+            window.dispatchEvent(new CustomEvent("notification-delivered-event", {detail: data}));
+        }
+    });
+
+    startMercureStream(appState.mercureUrl);
+}
+
+export {
+    activeTaskCountMayHaveChanged,
+    initMercureHook,
+    isScanStatusTransition,
+    runEndedWithFailures,
+};

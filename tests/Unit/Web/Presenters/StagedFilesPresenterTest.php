@@ -1,0 +1,571 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Presenters;
+
+use App\Config\SettingsRegistry;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Library\Cleanup\TrashPathProvider;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\User\Convert\ConvertToMp4;
+use App\Tasks\User\Convert\EditTracks;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Web\Presenters\StagedFilesPresenter;
+use App\Web\Presenters\StagedFilesQuery;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * The Staged files page's view model: totals across every row, a pill per task and an entry
+ * per run, the page of rows a filter matches, and each row's size change, parts and timeline.
+ */
+final class StagedFilesPresenterTest extends TestCase
+{
+    use \Tests\Support\AssertsResults;
+
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
+
+    public function testTotalsPillsAndRunsCoverEveryRow(): void
+    {
+        $model = $this->presenter()->present([
+            $this->row(1, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 2_000_000_000, 1_990_000_000),
+            $this->row(2, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 1_000_000_000, 990_000_000),
+            $this->row(3, 13, TaskKeys::of(ConvertToMp4::class), 1_000_000_000, 500_000_000),
+        ], [12 => self::assertSucceeded(TaskJob::fromRow(['id' => 12, 'task_key' => TaskKeys::of(SplitMultiEpisodeFile::class), 'trigger_source' => 'schedule', 'started_at' => '2026-09-24 09:00:00']))]);
+
+        self::assertSame(3, $model['totals']['count']);
+        self::assertSame('smaller', $model['totals']['state']);
+        self::assertSame('−496 MB · 87%', $model['totals']['change']);
+        self::assertSame([[TaskKeys::of(SplitMultiEpisodeFile::class), 2], [TaskKeys::of(ConvertToMp4::class), 1]], array_map(
+            static fn(array $pill): array => [$pill['taskKey'], $pill['count']],
+            $model['pills'],
+        ));
+        self::assertSame([12, 13], array_column($model['runs'], 'jobId'));
+        self::assertSame('Started on schedule', $model['runs'][0]['trigger']);
+        self::assertSame('2026-09-24 09:00:00', $model['runs'][0]['startedAt']);
+        self::assertSame('', $model['runs'][1]['trigger'], 'a run whose job is gone names no one');
+    }
+
+    /**
+     * A split's parts each have a start and a length, the timeline puts each cut at its share
+     * of the whole, and the archive entry, which names the original, is not an output.
+     */
+    public function testASplitRowListsItsPartsOnATimeline(): void
+    {
+        $row = $this->row(1, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 2_000_000_000, 1_999_000_000);
+
+        $presented = $this->presenter()->present([$row], [])['rows'][0];
+
+        self::assertTrue($presented['isSplit']);
+        self::assertSame([['text' => '2 parts', 'kind' => 'split']], $presented['tags']);
+        self::assertSame(['0:00', '22:31'], array_column($presented['outputs'], 'start'));
+        self::assertSame(['22:31', '22:29'], array_column($presented['outputs'], 'length'));
+        self::assertSame([0, 1], array_column($presented['outputs'], 'index'));
+        self::assertEqualsWithDelta(50.04, $presented['cuts'][1]['share'], 0.01);
+        self::assertSame('22:31', $presented['cuts'][1]['at']);
+        self::assertSame('same', $presented['size']['state'], 'within half a percent reads as the same size');
+    }
+
+    public function testAnOutputLargerThanItsOriginalIsMarked(): void
+    {
+        $presented = $this->presenter()->present([$this->row(1, 12, TaskKeys::of(ConvertToMp4::class), 1_000_000_000, 1_020_000_000)], [])['rows'][0];
+
+        self::assertSame('larger', $presented['size']['state']);
+        self::assertSame('+19 MB', $presented['size']['diff']);
+        self::assertSame(100.0, $presented['size']['fill']);
+        self::assertSame('102%', $presented['size']['percent']);
+    }
+
+    public function testARowSaysWhetherRejectMovesItsOutputsToTheTrash(): void
+    {
+        $row = static fn(int $id, string $folder): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: 'convert',
+            mediaFileId: 40 + $id,
+            sourcePath: $folder . '/a.mkv',
+            sourceSize: 100,
+            sourceMtime: 1,
+            files: [new StagedFile($folder . '/.tmp/a.1.mkv', $folder . '/a.mkv', StagedFileRole::Replacement)],
+            bytes: 80,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+        $trash = self::createStub(TrashPathProvider::class);
+        $folders = [$this->createTemporaryDirectory('staged-trash-a'), $this->createTemporaryDirectory('staged-trash-b')];
+        $trash->method('decidingFolder')->willReturnCallback(static fn(string $path): string => $folders[str_starts_with($path, '/tv/') ? 0 : 1]);
+        $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/tv/') ? '' : 'The library folder /films is not reachable.');
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+        $presenter = new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash);
+
+        $rows = $presenter->present([$row(1, '/tv/Show'), $row(2, '/films/Heat')], [])['rows'];
+
+        self::assertSame([1 => true, 2 => false], array_column($rows, 'trashed', 'id'));
+    }
+
+    /**
+     * A trash folder on storage the guard has given up on is not asked again on a page, and
+     * Reject reads as deleting there. A share whose server went silent holds the first call
+     * that opens it, measured at over two minutes for one `is_dir()` on Windows.
+     */
+    public function testATrashFolderTheGuardGaveUpOnIsNotAskedAndRejectIsRed(): void
+    {
+        $trashDir = PathNormalizer::normalize($this->createTemporaryDirectory('staged-trash'));
+        $config = self::createStub(\App\Config\Config::class);
+        $config->method('getTrashDir')->willReturn($trashDir);
+        $trash = new TrashPathProvider(
+            \Tests\Support\TrashLocationsFactory::forConfig($config),
+            new \App\Core\Process\RuntimeProcessContext(),
+            self::createStub(\App\Library\Paths\TitlePathResolver::class),
+            self::createStub(\App\Library\Paths\MediaTypeClassifier::class),
+            new \App\Core\Utils\UniquePathBuilder(),
+            self::createStub(\App\Core\Files\FileTransfer::class),
+            self::createStub(\App\Core\Process\CommandRunner::class),
+            new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)),
+            new \Tests\Support\RecordedTrashMoves(),
+        );
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+        $row = new StagedOutput(1, 12, 'convert', 41, '/tv/Show/a.mkv', 100, 1, [
+            new StagedFile('/tv/Show/.tmp/a.1.mkv', '/tv/Show/a.mkv', StagedFileRole::Replacement),
+        ], 80, '2026-09-24 10:00:00');
+
+        $answering = new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash);
+        self::assertTrue($answering->present([$row], [])['rows'][0]['trashed'], 'A trash folder that answers takes the output.');
+
+        $guard = \Tests\Support\Files\ProbeGuardFactory::skipping($trashDir);
+        $silent = new StagedFilesPresenter($registry, new ByteFormatter(), $guard, $trash);
+
+        self::assertFalse($silent->present([$row], [])['rows'][0]['trashed']);
+    }
+
+    public function testATaskReportsTagsBecomeTheRowsChips(): void
+    {
+        $row = new StagedOutput(
+            id: 1,
+            jobId: 12,
+            taskKey: TaskKeys::of(EditTracks::class),
+            mediaFileId: 40,
+            sourcePath: '/tv/Show/a.mkv',
+            sourceSize: 100,
+            sourceMtime: 1,
+            files: [new StagedFile('/tv/Show/.tmp/a.1.mkv', '/tv/Show/a.mkv', StagedFileRole::Replacement)],
+            bytes: 80,
+            stagedAt: '2026-09-24 10:00:00',
+            report: FileReport::summary('Removed 3 audio tracks')->withDetail(FileReportDetail::tags('Audio tracks removed', [['text' => 'German'], ['text' => 'French'], ['text' => 'Commentary']], FileReportTagTone::Removed)),
+        );
+
+        $presented = $this->presenter()->present([$row], [])['rows'][0];
+
+        self::assertSame([['text' => '3 audio tracks removed', 'kind' => '']], $presented['tags']);
+        self::assertTrue($presented['hasChanges']);
+    }
+
+    public function testARowItsTaskWasUnsureOfCarriesTheReasonAChipAndThePillCount(): void
+    {
+        $reason = 'No black screen near 22:31, so the cut is at the exact half. Play from the cut to check where episode 2 starts.';
+        $unsure = new StagedOutput(
+            id: 1,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: '/tv/Show/a.mkv',
+            sourceSize: 100,
+            sourceMtime: 1,
+            files: [],
+            bytes: 99,
+            stagedAt: '2026-09-24 10:00:00',
+            reviewReason: $reason,
+        );
+
+        $presented = $this->presenter()->present([$unsure, $this->row(2, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 100, 99)], []);
+
+        self::assertSame(1, $presented['needsLook']);
+        self::assertSame($reason, $presented['rows'][0]['reviewReason']);
+        self::assertContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][0]['tags']);
+        self::assertNull($presented['rows'][1]['reviewReason']);
+        self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][1]['tags']);
+    }
+
+    /**
+     * A split whose own run is putting it in place carries the row the run wrote before its first
+     * move, with the reason a stopped install gives. Until the run ends, the row says Installing,
+     * its Accept is off, and it is not counted under Needs a look or matched by that filter.
+     */
+    public function testARowItsRunIsInstallingSaysInstallingAndNeedsNoLook(): void
+    {
+        $installing = new StagedOutput(
+            id: 1,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: '/tv/Show/a.mkv',
+            sourceSize: 100,
+            sourceMtime: 1,
+            files: [],
+            bytes: 99,
+            stagedAt: '2026-09-24 10:00:00',
+            reviewReason: StagedOutputRepository::INSTALL_UNFINISHED,
+        );
+
+        $presented = $this->presenter()->present([$installing], [], [], new StagedFilesQuery(), [1 => true]);
+
+        self::assertSame(0, $presented['needsLook']);
+        self::assertTrue($presented['rows'][0]['installing']);
+        self::assertTrue($presented['rows'][0]['accepting'], 'Accept is off while the run installs the row.');
+        self::assertNull($presented['rows'][0]['reviewReason']);
+        self::assertContains(['text' => 'Installing', 'kind' => 'installing'], $presented['rows'][0]['tags']);
+        self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][0]['tags']);
+        self::assertSame([], $this->presenter()->present([$installing], [], [], new StagedFilesQuery(task: StagedFilesQuery::NEEDS_LOOK), [1 => true])['rows']);
+
+        $stopped = $this->presenter()->present([$installing], [])['rows'][0];
+        self::assertFalse($stopped['installing'], 'A row whose run has ended needs a look.');
+        self::assertContains(['text' => 'Needs a look', 'kind' => 'warn'], $stopped['tags']);
+    }
+
+    public function testARowAnAcceptRunCoversIsMarkedAsBeingAccepted(): void
+    {
+        $rows = $this->presenter()->present([
+            $this->row(1, 12, TaskKeys::of(ConvertToMp4::class), 100, 90),
+            $this->row(2, 12, TaskKeys::of(ConvertToMp4::class), 100, 90),
+        ], [], [2 => true])['rows'];
+
+        self::assertSame([false, true], array_column($rows, 'accepting'));
+    }
+
+    /** A filter narrows the rows, while the totals, the pills and the run menu still cover every row. */
+    public function testAFilterNarrowsTheRowsButNotTheTotalsPillsOrRuns(): void
+    {
+        $unsure = new StagedOutput(
+            id: 2,
+            jobId: 13,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 42,
+            sourcePath: '/tv/Other/b.mkv',
+            sourceSize: 100,
+            sourceMtime: 1,
+            files: [],
+            bytes: 99,
+            stagedAt: '2026-09-24 10:00:00',
+            reviewReason: 'Check the cut',
+        );
+        $rows = [
+            $this->row(1, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 100, 90),
+            $unsure,
+            $this->row(3, 12, TaskKeys::of(ConvertToMp4::class), 100, 90),
+        ];
+        $ids = fn(StagedFilesQuery $query): array => array_column($this->presenter()->present($rows, [], [], $query)['rows'], 'id');
+
+        self::assertSame([1, 2], $ids(new StagedFilesQuery(task: TaskKeys::of(SplitMultiEpisodeFile::class))));
+        self::assertSame([2], $ids(new StagedFilesQuery(task: StagedFilesQuery::NEEDS_LOOK)));
+        self::assertSame([1, 3], $ids(new StagedFilesQuery(job: 12)));
+        self::assertSame([1, 3], $ids(new StagedFilesQuery(search: 'S01E02')), 'an output name matches');
+        self::assertSame([], $ids(new StagedFilesQuery(search: 'e01-e02.mkv x')));
+
+        $model = $this->presenter()->present($rows, [], [], new StagedFilesQuery(task: TaskKeys::of(ConvertToMp4::class), job: 12, search: ' Show '));
+        self::assertSame(3, $model['totals']['count']);
+        self::assertCount(2, $model['pills']);
+        self::assertCount(2, $model['runs']);
+        self::assertSame(['task' => TaskKeys::of(ConvertToMp4::class), 'job' => 12, 'search' => 'show', 'runLabel' => TaskKeys::of(SplitMultiEpisodeFile::class) . ' · Task #12'], $model['filter']);
+        self::assertSame(1, $model['pagination']['total']);
+    }
+
+    /** A page is a slice of the matching rows, and a page past the end shows the last one. */
+    public function testAPageIsASliceAndAPagePastTheEndIsTheLast(): void
+    {
+        $rows = array_map(fn(int $id): StagedOutput => $this->row($id, 12, TaskKeys::of(ConvertToMp4::class), 100, 90), range(1, 60));
+
+        $second = $this->presenter()->present($rows, [], [], new StagedFilesQuery(page: 2, pageSize: 25));
+        self::assertSame(range(26, 50), array_column($second['rows'], 'id'));
+        self::assertSame(['page' => 2, 'pageSize' => 25, 'total' => 60, 'totalPages' => 3, 'rangeStart' => 26, 'rangeEnd' => 50], $second['pagination']);
+
+        $past = $this->presenter()->present($rows, [], [], new StagedFilesQuery(page: 9, pageSize: 25));
+        self::assertSame(3, $past['pagination']['page']);
+        self::assertSame(range(51, 60), array_column($past['rows'], 'id'));
+
+        $none = $this->presenter()->present($rows, [], [], new StagedFilesQuery(search: 'nothing'));
+        self::assertSame(['page' => 1, 'pageSize' => SettingsRegistry::STAGED_FILES_PAGE_SIZE_DEFAULT, 'total' => 0, 'totalPages' => 1, 'rangeStart' => 0, 'rangeEnd' => 0], $none['pagination']);
+    }
+
+    /** Each column sorts both ways, and the sort comes before the page is sliced. */
+    public function testTheRowsSortByTheChosenColumnBeforeTheyArePaged(): void
+    {
+        $rows = [
+            $this->named(1, 'b.mkv', 300, 150, '2026-09-24 10:00:03'),
+            $this->named(2, 'a10.mkv', 100, 90, '2026-09-24 10:00:01'),
+            $this->named(3, 'a9.mkv', 200, 200, '2026-09-24 10:00:02'),
+        ];
+        $ids = fn(StagedFilesQuery $query): array => array_column($this->presenter()->present($rows, [], [], $query)['rows'], 'id');
+
+        self::assertSame([1, 3, 2], $ids(new StagedFilesQuery()), 'the default is the newest first');
+        self::assertSame([2, 3, 1], $ids(new StagedFilesQuery(sort: 'date', direction: 'asc')));
+        self::assertSame([3, 2, 1], $ids(new StagedFilesQuery(sort: 'file')), 'names sort naturally, a9 before a10');
+        self::assertSame([1, 2, 3], $ids(new StagedFilesQuery(sort: 'file', direction: 'desc')));
+        self::assertSame([1, 3, 2], $ids(new StagedFilesQuery(sort: 'size')), 'the largest original first');
+        self::assertSame([1, 2, 3], $ids(new StagedFilesQuery(sort: 'percent')), 'the output that shrank the most first');
+
+        $many = array_map(fn(int $id): StagedOutput => $this->named($id, 'e' . $id . '.mkv', $id * 100, 50, '2026-09-24 10:00:00'), range(1, 12));
+        $second = $this->presenter()->present($many, [], [], new StagedFilesQuery(page: 2, pageSize: 10, sort: 'size'))['rows'];
+        self::assertSame([2, 1], array_column($second, 'id'), 'the second page holds the two smallest originals');
+    }
+
+    /** Each header's click asks for the other direction on the sorted column, and only a sort away from the default shows an arrow. */
+    public function testEachHeaderStatesItsNextDirectionAndItsArrow(): void
+    {
+        $sort = fn(StagedFilesQuery $query): array => $this->presenter()->present([$this->row(1, 12, TaskKeys::of(ConvertToMp4::class), 100, 90)], [], [], $query)['sort'];
+
+        $default = $sort(new StagedFilesQuery());
+        self::assertSame(['date', 'desc'], [$default['column'], $default['direction']]);
+        self::assertSame(['next' => 'asc', 'arrow' => '', 'aria' => 'descending'], $default['headers']['date']);
+        self::assertSame(['next' => 'asc', 'arrow' => '', 'aria' => 'none'], $default['headers']['file']);
+        self::assertSame(['next' => 'desc', 'arrow' => '', 'aria' => 'none'], $default['headers']['size']);
+        self::assertSame(['next' => 'asc', 'arrow' => '', 'aria' => 'none'], $default['headers']['percent']);
+
+        $byFile = $sort(new StagedFilesQuery(sort: 'file'));
+        self::assertSame(['next' => 'desc', 'arrow' => 'asc', 'aria' => 'ascending'], $byFile['headers']['file']);
+        self::assertSame(['next' => 'desc', 'arrow' => '', 'aria' => 'none'], $byFile['headers']['date']);
+
+        self::assertSame('asc', $sort(new StagedFilesQuery(sort: 'date', direction: 'asc'))['headers']['date']['arrow']);
+        $unknown = $sort(new StagedFilesQuery(sort: 'name', direction: 'up'));
+        self::assertSame(['date', 'desc'], [$unknown['column'], $unknown['direction']], 'an unknown sort is the default');
+    }
+
+    public function testAPageSizeThePageDoesNotOfferFallsBackToTheDefault(): void
+    {
+        self::assertSame(SettingsRegistry::STAGED_FILES_PAGE_SIZE_DEFAULT, (new StagedFilesQuery(pageSize: 37))->pageSize);
+        self::assertSame(100, (new StagedFilesQuery(pageSize: 100))->pageSize);
+        self::assertSame(1, (new StagedFilesQuery(page: -4))->page);
+    }
+
+    public function testARowCarriesTheOriginalsWholePathForItsTooltip(): void
+    {
+        $presented = $this->presenter()->present([$this->row(1, 12, TaskKeys::of(ConvertToMp4::class), 100, 90)], [])['rows'][0];
+
+        self::assertSame('Show S01E01-E02.mkv', $presented['fileName']);
+        self::assertSame(PathNormalizer::forDisplay('/tv/Show/Season 01/Show S01E01-E02.mkv'), $presented['path']);
+    }
+
+    /**
+     * A split whose stopped install sent the original to the trash names the entry its Play
+     * reads, and a split whose original is still at its path names none, so Play opens the
+     * library file.
+     */
+    public function testARowSaysWhereItsOriginalPlaysFromWhenAStoppedSplitTrashedIt(): void
+    {
+        $folder = $this->createTemporaryDirectory('staged-original');
+        mkdir($folder . '/trash');
+        $source = $folder . '/Show S01E01-E02.mkv';
+        file_put_contents($folder . '/trash/Show S01E01-E02.mkv', 'original bytes');
+        $files = [
+            new StagedFile($folder . '/.tmp/p1.mkv', $folder . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+            new StagedFile($folder . '/.tmp/p2.mkv', $folder . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+            new StagedFile($source, $folder . '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
+        ];
+        $row = new StagedOutput(1, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 41, $source, 14, 1, $files, 16, '2026-09-24 10:00:00');
+        self::assertSame(2, $this->presenter()->present([$row], [])['rows'][0]['originalInTrash']);
+
+        file_put_contents($source, 'original bytes');
+        self::assertNull($this->presenter()->present([$row], [])['rows'][0]['originalInTrash']);
+    }
+
+    public function testSizesReadAsThePageShowsThem(): void
+    {
+        $bytes = new ByteFormatter();
+
+        self::assertSame('−645 MB', StagedFilesPresenter::signed($bytes, -645 * 1024 ** 2));
+        self::assertSame('−1.86 GB', StagedFilesPresenter::signed($bytes, (int) (-1.86 * 1024 ** 3)));
+        self::assertSame('—', StagedFilesPresenter::percent(10, 0));
+    }
+
+    private function row(int $id, int $jobId, string $taskKey, int $sourceSize, int $bytes): StagedOutput
+    {
+        return new StagedOutput(
+            id: $id,
+            jobId: $jobId,
+            taskKey: $taskKey,
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/Season 01/Show S01E01-E02.mkv',
+            sourceSize: $sourceSize,
+            sourceMtime: 1,
+            files: [
+                new StagedFile('/tv/Show/Season 01/.tmp/p1.mkv', '/tv/Show/Season 01/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+                new StagedFile('/tv/Show/Season 01/.tmp/p2.mkv', '/tv/Show/Season 01/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+                new StagedFile('/tv/Show/Season 01/Show S01E01-E02.mkv', '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
+            ],
+            bytes: $bytes,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+    }
+
+    private function named(int $id, string $name, int $sourceSize, int $bytes, string $stagedAt): StagedOutput
+    {
+        return new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMp4::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/' . $name,
+            sourceSize: $sourceSize,
+            sourceMtime: 1,
+            files: [],
+            bytes: $bytes,
+            stagedAt: $stagedAt,
+        );
+    }
+
+    private function presenter(): StagedFilesPresenter
+    {
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+
+        return new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), self::createStub(TrashPathProvider::class));
+    }
+
+    public function testCompleteRowsKeepMetadataSizeAndEveryTimelineSegment(): void
+    {
+        $bytes = new ByteFormatter();
+        $definition = self::createStub(\App\Tasks\Execution\Models\TaskDefinition::class);
+        $definition->method('getLabel')->willReturn('Split episodes');
+        $definition->method('getIcon')->willReturn('fa-film');
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn($definition);
+        $presenter = new StagedFilesPresenter($registry, $bytes, \Tests\Support\Files\ProbeGuardFactory::probesEverything(), self::createStub(TrashPathProvider::class));
+        $probe = new \App\Tasks\Staging\StagedOutputProbe(durationSeconds: 99.0);
+        $row = new StagedOutput(8, 12, 'split', 48, '/tv/Épisode.MKV', 3000, 1, [
+            new StagedFile('/missing/archive', '/trash/old.mkv', StagedFileRole::Archive, OutputKind::Trash),
+            new StagedFile('/missing/one', '/tv/s01e01.MKV', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1.0, $probe),
+            new StagedFile('/missing/two', '/tv/s01e02.MKV', StagedFileRole::Part, OutputKind::AddIndependent, 1.0, 2.0),
+            new StagedFile('/missing/three', '/tv/last.MKV', StagedFileRole::Part, OutputKind::AddIndependent, 3.0, 4.0),
+        ], 1000, '2026-10-01 10:00:00', reviewReason: 'Check the cut.');
+        $model = $presenter->present([$row], [], [8 => true], new StagedFilesQuery(search: ' ÉPISODE '));
+        self::assertSame(['count' => 1, 'originals' => '2.93 KB', 'outputs' => '1,000 B', 'change' => '−2 KB · 33%', 'state' => 'smaller'], $model['totals']);
+        self::assertSame(1, $model['needsLook']);
+        self::assertSame(1, $model['runs'][0]['count']);
+        self::assertSame('All runs', $model['filter']['runLabel']);
+        $view = $model['rows'][0];
+        self::assertSame([8, 12, 'split', 'Split episodes', 'fa-film', '2026-10-01 10:00:00', 48, 'mkv', 3000, 1000, true, true], [$view['id'], $view['jobId'], $view['taskKey'], $view['taskLabel'], $view['taskIcon'], $view['stagedAt'], $view['mediaFileId'], $view['extension'], $view['originalBytes'], $view['outputBytes'], $view['hasChanges'], $view['accepting']]);
+        self::assertSame(['original' => '2.93 KB', 'output' => '1,000 B', 'percent' => '33%', 'diff' => '−2 KB', 'state' => 'smaller', 'fill' => 33.3], $view['size']);
+        self::assertSame([['text' => '3 parts', 'kind' => 'split'], ['text' => 'Needs a look', 'kind' => 'warn']], $view['tags']);
+        self::assertSame([1, 2, 3], array_column($view['outputs'], 'index'));
+        self::assertSame([true, true, true], array_column($view['outputs'], 'isPart'));
+        self::assertSame(['mkv', 'mkv', 'mkv'], array_column($view['outputs'], 'extension'));
+        self::assertSame([0.0, 1.0, 3.0], array_column($view['outputs'], 'startSeconds'));
+        self::assertSame([1.0, 2.0, 4.0], array_column($view['outputs'], 'lengthSeconds'));
+        self::assertSame([true, true, true], array_column($view['outputs'], 'missing'));
+        self::assertSame([
+            ['at' => '0:00', 'share' => 0.0, 'width' => 14.29, 'label' => 'Part 1 · S01E01'],
+            ['at' => '0:01', 'share' => 14.29, 'width' => 28.57, 'label' => 'Part 2 · S01E02'],
+            ['at' => '0:03', 'share' => 42.86, 'width' => 57.14, 'label' => 'Part 3'],
+        ], $view['cuts']);
+        self::assertSame(1, (new StagedFilesQuery())->page);
+        self::assertSame(0, \App\Web\Presenters\StagedFilesSort::Percent->compare($this->named(1, 'empty', 0, 1, ''), $this->named(2, 'empty', 0, 2, '')));
+        self::assertGreaterThan(0, \App\Web\Presenters\StagedFilesSort::Percent->compare($this->named(1, 'empty', 0, 1, ''), $row));
+    }
+
+    /**
+     * A split whose run stopped while it installed the parts has parts already at their final
+     * names, so the row says they are in the folder rather than missing, and offers no play
+     * button, which plays a file from its temp. A part at neither path is missing.
+     */
+    public function testAPartAlreadyInTheFolderIsSaidToBeThereNotMissing(): void
+    {
+        $dir = $this->createTemporaryDirectory('staged-presenter-placed');
+        file_put_contents($dir . '/Show - S01E01.mkv', 'episode 1');
+        $row = new StagedOutput(1, 12, 'split', 41, $dir . '/Show - S01E01-E02.mkv', 1000, 1, [
+            new StagedFile($dir . '/.tmp/part1.mkv', $dir . '/Show - S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1.0),
+            new StagedFile($dir . '/.tmp/part2.mkv', $dir . '/Show - S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1.0, 1.0),
+        ], 18, '');
+
+        $outputs = $this->presenter()->present([$row], [])['rows'][0]['outputs'];
+
+        self::assertSame(
+            [['In the folder', false, true], ['Missing', true, false]],
+            array_map(static fn(array $output): array => [$output['size'], $output['missing'], $output['placed']], $outputs),
+        );
+    }
+
+    public function testEmptyAndSingleOutputsHaveNoSplitOrChangesUntilEvidenceExists(): void
+    {
+        $presenter = $this->presenter();
+        $empty = $presenter->present([$this->named(1, 'empty.mkv', 0, 10, '')], [])['rows'][0];
+        self::assertFalse($empty['hasChanges']);
+        self::assertSame(100.0, $empty['size']['fill']);
+        $part = new StagedFile('/missing/one', '/tv/one.mkv', StagedFileRole::Part, OutputKind::AddIndependent, null, null);
+        $replacement = new StagedFile('/missing/two', '/tv/two.mkv', StagedFileRole::Replacement);
+        foreach ([$part, $replacement] as $file) {
+            $row = new StagedOutput(1, 12, 'task', 41, '/tv/a.mkv', 1000, 1, [$file], 600, '');
+            $view = $presenter->present([$row], [])['rows'][0];
+            self::assertFalse($view['isSplit']);
+            self::assertFalse($view['hasChanges']);
+            self::assertSame([], $view['cuts']);
+            self::assertSame([], $view['tags']);
+            self::assertSame($file === $part, $view['outputs'][0]['isPart']);
+        }
+        $row = new StagedOutput(1, 12, 'task', 41, '/tv/a.srt', 1000, 1, [new StagedFile('/missing/a', '/tv/a.srt', StagedFileRole::InPlace)], 600, '');
+        self::assertTrue($presenter->present([$row], [])['rows'][0]['hasChanges']);
+        $row = new StagedOutput(1, 12, 'task', 41, '/tv/a.mkv', 1000, 1, [$part, $part], 600, '');
+        self::assertSame([], $presenter->present([$row], [])['rows'][0]['cuts']);
+    }
+
+    public function testSizeThresholdsAndRoundingKeepTheirBoundaryValues(): void
+    {
+        foreach ([[0, 0, 'same'], [10, 0, 'same'], [995, 1000, 'same'], [1005, 1000, 'same'], [994, 1000, 'smaller'], [1006, 1000, 'larger']] as [$output, $original, $state]) {
+            self::assertSame($state, StagedFilesPresenter::sizeState($output, $original));
+        }
+        self::assertSame('34%', StagedFilesPresenter::percent(336, 1000));
+        self::assertSame('33%', StagedFilesPresenter::percent(334, 1000));
+        $bytes = new ByteFormatter();
+        self::assertSame('+0 B', StagedFilesPresenter::signed($bytes, 0));
+        self::assertSame('+1,024 MB', StagedFilesPresenter::signed($bytes, 1024 ** 3 - 1));
+        self::assertSame('+1.00 GB', StagedFilesPresenter::signed($bytes, 1024 ** 3));
+    }
+
+    public function testReportTagNounsAgreeWithTheirCounts(): void
+    {
+        foreach (['Tracks' => 'track', 'Languages' => 'language', 'Parts' => 'part', 'Outputs' => 'output', 'Rules' => 'rule', 'Subtitles' => 'subtitle'] as $label => $singular) {
+            foreach ([0, 1, 2] as $count) {
+                $items = array_fill(0, $count, ['text' => 'AAC']);
+                $report = new FileReport('Changed', [FileReportDetail::tags($label, $items, FileReportTagTone::Removed)]);
+                $row = new StagedOutput(1, 12, 'edit', 41, '/missing/input', 100, 1, [], 90, '', $report);
+                $noun = $count === 1 ? $singular : strtolower($label);
+
+                self::assertSame([['text' => $count . ' ' . $noun, 'kind' => '']], $this->presenter()->present([$row], [])['rows'][0]['tags']);
+            }
+        }
+        $report = new FileReport('Changed', [FileReportDetail::tags('Replaced', [['text' => 'AAC']], FileReportTagTone::Changed)]);
+        $row = new StagedOutput(1, 12, 'edit', 41, '/missing/input', 100, 1, [], 90, '', $report);
+        self::assertSame([['text' => '1 replaced', 'kind' => '']], $this->presenter()->present([$row], [])['rows'][0]['tags']);
+    }
+
+    public function testPresentFilesUseProbeLengthsAndReportTagsWithoutSplitting(): void
+    {
+        $dir = $this->createTemporaryDirectory('staged-presenter-output');
+        $path = $dir . '/present.srt';
+        file_put_contents($path, 'abc');
+        $report = new FileReport('Summary', [FileReportDetail::tags('Languages', [['text' => 'French'], ['text' => 'German']], FileReportTagTone::Fact), FileReportDetail::tags('Tracks', [['text' => 'AAC']], FileReportTagTone::Removed), FileReportDetail::text('No tag')]);
+        $probe = new \App\Tasks\Staging\StagedOutputProbe(durationSeconds: 5.5);
+        $row = new StagedOutput(1, 12, 'fix', 41, '/tv/input.MKV', 1000, 1, [new StagedFile($path, '/tv/final.SRT', StagedFileRole::InPlace, probe: $probe)], 3, '', $report, 'Review');
+        $view = $this->presenter()->present([$row], [], [], new StagedFilesQuery(job: 12))['rows'][0];
+        self::assertSame([['text' => '2 languages', 'kind' => ''], ['text' => '1 track', 'kind' => ''], ['text' => 'Needs a look', 'kind' => 'warn']], $view['tags']);
+        self::assertTrue($view['hasChanges']);
+        self::assertFalse($view['isSplit']);
+        self::assertSame([
+            'index' => 0, 'name' => 'final.SRT', 'path' => PathNormalizer::forDisplay('/tv/final.SRT'), 'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'placed' => false,
+        ], $view['outputs'][0]);
+        $noDetails = new StagedOutput(2, 12, 'fix', 42, '/tv/input', 1, 1, [], 1, '', new FileReport(''));
+        self::assertSame([], $this->presenter()->present([$noDetails], [])['rows'][0]['tags']);
+        $summary = new StagedOutput(2, 12, 'fix', 42, '/tv/input', 1, 1, [], 1, '', new FileReport('Changed'));
+        self::assertSame([['text' => 'Changed', 'kind' => '']], $this->presenter()->present([$summary], [])['rows'][0]['tags']);
+    }
+}

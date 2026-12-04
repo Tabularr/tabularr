@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="../vendor/phpunit/phpunit/phpunit.xsd"
+        bootstrap="bootstrap.php"
+        colors="true"
+        cacheDirectory="../.phpunit.cache"
+        failOnPhpunitNotice="true"
+        failOnPhpunitDeprecation="true"
+>
+
+    <!-- The query-plan gate: run the integration suite with the QueryPlanAuditor
+         collecting sink armed, and fail the build if any statement the suite
+         exercises through SqliteConnectionFactory plans as a hot-table scan or an
+         incomplete key seek. Kept separate from phpunit.xml.dist so the default
+         `composer test` baseline is untouched and the unit tests that drive the
+         sink directly never contend with the run-wide collection lifecycle. -->
+
+    <php>
+        <ini name="memory_limit" value="1G"/>
+    </php>
+
+    <extensions>
+        <bootstrap class="Tests\Support\PlanGate\QueryPlanGateExtension"/>
+        <bootstrap class="Tests\Support\Outbound\NoOutboundRequestsExtension"/>
+    </extensions>
+
+    <testsuites>
+        <testsuite name="integration">
+            <directory>Integration</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

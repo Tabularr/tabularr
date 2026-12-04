@@ -1,0 +1,46 @@
+Tabularr
+Copyright (C) 2023-2026 Christian Malazarte
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along
+with this program, in the file LICENSE. If not, see
+<https://www.gnu.org/licenses/>.
+
+The GNU Affero General Public License covers Tabularr except its brand: the
+logo, the Tabularr name, and the robot drawings in web/assets/img/robot/. Their
+terms are in brand/README.md.
+
+
+Additional terms under section 7 of the GNU Affero General Public License
+
+These terms apply to all of Tabularr. They are permitted by section 7 of the
+license, and they travel with every copy and every modified version.
+
+1. Author attribution, section 7(b).
+
+   A copy or a modified version keeps this file and the line
+   "Copyright (C) 2023-2026 Christian Malazarte" in it. It also keeps the License
+   entry that Settings → Status shows, which names the author and the license.
+   A modified version may add its own authors beside them.
+
+2. Origin, section 7(c).
+
+   Nobody may present Tabularr, or a work based on it, as their own original
+   creation. A modified version is marked as modified: its License entry says
+   that it is a modified version of Tabularr, and this file gains a line naming
+   who changed it and when.
+
+3. Names and logos, section 7(e).
+
+   This license grants no rights under trademark law to the name "Tabularr" or
+   to the Tabularr logo. A modified version that is distributed or offered over
+   a network uses a name of its own, and may say that it is based on Tabularr.
+   The terms for the name and the logo are at <https://tabularr.com/brand>.

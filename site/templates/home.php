@@ -1,0 +1,350 @@
+<?php
+
+declare(strict_types=1);
+
+use Site\Markdown\NavigationPaths;
+use Site\View\Html;
+use Site\View\LayoutView;
+use Site\View\ProductView;
+
+/**
+ * The home page: the hero, the connected services, one group per feature area with its
+ * screenshots, what a user shares and the preset website it is shared on, the ways to extend
+ * Tabularr, the open source projects it is built with, and the download call.
+ *
+ * The headline keeps each sentence on one line, so a narrow screen breaks it only between them.
+ * The number of fields under "Columns from every source" is held to the column catalog by
+ * `SiteHomeFieldCountTest`.
+ *
+ * @var ProductView $view
+ */
+$shots    = $view->shots;
+$releases = $view->releases;
+?>
+<section class="hero">
+    <div class="wrap">
+        <span class="eyebrow"><span aria-hidden="true">&#9679;</span> Tabularr <?= Html::e($releases->label) ?> &middot; <?= Html::e(LayoutView::DESCRIPTOR) ?></span>
+        <h1><span>Every file.</span> <span>Every track.</span><br><span>Every source.</span> <em>One table.</em></h1>
+        <p class="lead">Tabularr joins what Sonarr, Radarr, and Plex know about each file and the tracks inside it. Manage your media from the same table.</p>
+        <div class="ctas">
+            <a class="btn primary" href="/download">Download Tabularr</a>
+            <a class="btn" href="/guides">Read the guides</a>
+        </div>
+        <div class="meta">Free, open source, and self-hosted. Runs in your browser, or as a <a href="#desktop">desktop app</a> on Windows, Linux, and macOS.</div>
+        <?= $shots->frameHtml('hero', 'The Media Table showing an anime library grouped by show and season, with a bar under each file size and audio languages as flags') ?>
+    </div>
+</section>
+
+<section class="logos">
+    <div class="wrap">
+        <span>Works with</span>
+<?php foreach (ProductView::LOGOS as $logo => $name): ?>
+        <?= ProductView::logoHtml($logo, $name) ?>
+<?php endforeach; ?>
+    </div>
+</section>
+
+<div class="wrap">
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">Your table</div>
+            <h2>Shape the table around what you care about</h2>
+            <p>Choose the columns, filter by anything in the file, and style cells by their values. Each one saves as a preset you switch in one click.</p>
+        </div>
+        <div class="row-trio">
+            <div class="feat top"><h3>Columns from every source</h3><p>Pick from more than 700 fields across the file, its tracks, and every connected service, and set each column's order and width.</p><?= $shots->frameHtml('column-builder', 'The Column Preset Builder', 'zoom') ?></div>
+            <div class="feat top"><h3>Filters on anything</h3><p>Combine conditions from any source. Here <code>@video</code> keeps only video files, because it stands for every video file extension, and two more conditions ask for Japanese first audio and English second.</p><?= $shots->frameHtml('filter-builder', 'The Filter Preset Builder with three conditions: a file extension of @video, Japanese first audio, and English second audio', 'zoom') ?></div>
+            <div class="feat top"><h3>Styles that stand out</h3><p>Color, mark, or flag a cell by its value, or let a style draw it for you:</p><ul class="feat-list"><li>Bars and meters for sizes and scores</li><li>Stars for ratings</li><li>Flags for languages and countries</li><li>Colors on a scale from low to high</li></ul><?= $shots->frameHtml('style-builder', 'The Style Preset Builder on the Tabularr Default preset, with its column picker open on columns grouped by source', 'zoom') ?></div>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <h2>The same table in four ways</h2>
+            <p>A view lays out the files of your libraries flat, by folder, as a tree, or as posters, with one poster for each title. <a href="/manual/media-table/views">How the views work</a></p>
+        </div>
+        <div class="views-shots">
+            <figure><?= $shots->frameHtml('table-flat', 'The Media Table in Flat view') ?><figcaption><b>Flat</b> lists every file</figcaption></figure>
+            <figure><?= $shots->frameHtml('table-folder', 'The Media Table in Folder view') ?><figcaption><b>Folder</b> groups the files under their folders</figcaption></figure>
+            <figure><?= $shots->frameHtml('table-tree', 'The Media Table in Tree view') ?><figcaption><b>Tree</b> opens a library one folder at a time</figcaption></figure>
+            <figure><?= $shots->frameHtml('table-posters', 'The Media Table in Posters view') ?><figcaption><b>Posters</b> shows a card for each movie, series, and album</figcaption></figure>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">Every source</div>
+            <h2>What every service knows, on the same row</h2>
+            <p>Tabularr reads your media managers, your media servers, TMDB, and TVDB, and puts what they know beside the file's own tracks.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>Columns from your other apps</h3>
+                <p>Any field that Sonarr, Radarr, or your media server holds can be a column beside each file, to sort and filter like the file's own. One table holds them all, so a filter or a sort can use two apps at once.</p>
+                <ul>
+                    <li>Sort by Sonarr's Custom Format Score</li>
+                    <li>Filter by Sonarr and Plex together, such as a quality profile and an audience rating</li>
+                    <li>Filter by Sonarr and TMDB together, such as a network and a TMDB rating</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('sources-table', 'The Media Table with columns from Sonarr and Plex, each named after its app') ?>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('detail-sources', "The media panel's Sources tab") ?><h3>One title, every source</h3><p>The media panel shows what each service says about a title and where they differ, with a link to open it there.</p></div>
+            <div class="feat"><?= $shots->frameHtml('detail-tracks', "The media panel's Tracks tab") ?><h3>Every track in the file</h3><p>Codecs, languages, flags, and cue counts for each track, read from the file itself, one click from Edit Tracks.</p></div>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker caps">Auto Tagging</div>
+            <h2>Sync tags to your apps automatically</h2>
+            <p>An Auto Tagging rule tags titles by anything the table filters on, the file name and every track included, and sends the tags to Sonarr, Radarr, and Lidarr.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>A rule, then a preview</h3>
+                <p>Write the conditions as a filter, see the titles the rule would tag, then save it. A title a scan finds gets its tags when the scan ends, and a tag that Sonarr's own rule adds is left to that rule.</p>
+                <ul>
+                    <li>Tag every remux by its file name</li>
+                    <li>Tag Dolby Vision from the video track</li>
+                    <li>Tag a series that has no English subtitles</li>
+                </ul>
+                <p><a href="/manual/settings/title-tags#auto-tagging">How Auto Tagging works</a></p>
+            </div>
+            <?= $shots->frameHtml('auto-tagging', 'An Auto Tagging rule that tags 4K titles by file name, with the titles its preview matches') ?>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker caps">Metadata</div>
+            <h2>Titles and episodes matched across your sources</h2>
+            <p>Tabularr matches each title to TVDB, TMDB, and Plex. When two of them number the episodes of a series differently, it shows where they differ and can convert one order to the other.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>You decide the close calls</h3>
+                <p>When more than one title could be the right match, Metadata Matches lists the candidates side by side, with how close each one is, and waits for you to choose.</p>
+                <ul>
+                    <li>Title Matching, Episode Matching, and Media Server Episodes, each a step of its own</li>
+                    <li>To Decide lists the titles with close candidates</li>
+                    <li>Not Found lists the titles no source knows yet</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('review-matches', 'Metadata Matches with a title whose candidates are close') ?>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Orders page, with the series whose sources number their episodes differently') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
+            <div class="feat"><?= $shots->frameHtml('compare-episodes', 'Compare Episodes, with each episode of a series in two orders') ?><h3>Compare two orders</h3><p>Compare Episodes puts each episode in both orders on one row, so you see which ones move before you convert. <a href="/guides/connections/plex-after-thetvdb">Plex after TVDB</a></p></div>
+        </div>
+        <div class="row-split flip wide-copy">
+            <div class="copy">
+                <h3>Names for the episodes Plex cannot match</h3>
+                <p>The Tabularr Metadata Provider is a custom metadata provider for Plex. When Plex cannot match an episode, Plex asks Tabularr after Plex Series, and the episode gets its name, its date, and its summary. Plex keeps everything it already has. Plex calls custom metadata providers experimental. <a href="/guides/connections/tabularr-metadata-provider">Fill in what Plex cannot match</a></p>
+                <ul>
+                    <li>Turn on the Tabularr Metadata Provider in the Custom Metadata Provider for Plex section of <?= Html::e(NavigationPaths::of('Settings', 'Metadata')) ?>, which shows once Show advanced is on</li>
+                    <li>The Add to Plex button adds it to the Plex libraries you check</li>
+                    <li>Plex Series stays the primary provider, so it still decides which episode a file is</li>
+                    <li>To go back, choose Plex Series again as the library's agent in Plex</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('plex-provider-host', 'The Custom Metadata Provider for Plex section of the Metadata settings, with the Tabularr Metadata Provider turned on, its address, and the Add to Plex button') ?>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker caps">Statistics</div>
+            <h2>Your whole library at a glance</h2>
+            <p>Open Explore Library on any library for its numbers, its languages, and how it grew.</p>
+        </div>
+        <figure class="annot">
+            <?= $shots->frameHtml('stats-overview', 'The library statistics drawer') ?>
+            <div class="note up at-totals"><span class="line"></span><span class="pin"></span><div class="call"><b>Totals</b>Titles, files, and size on disk</div></div>
+            <div class="note up at-recent"><span class="line"></span><span class="pin"></span><div class="call"><b>Recently added</b>A shelf of the newest titles, one click to each</div></div>
+            <div class="note down at-history"><span class="line"></span><span class="pin"></span><div class="call"><b>Added over time</b>Titles, files, or storage by week, month, or year</div></div>
+            <div class="note down at-quality"><span class="line"></span><span class="pin"></span><div class="call"><b>Resolution and codec</b>How much of the library is 4K, 1080p, or HEVC</div></div>
+            <div class="note down at-languages"><span class="line"></span><span class="pin"></span><span class="pin second"></span><div class="call"><b>Languages</b>Every audio and subtitle language and its share</div></div>
+        </figure>
+        <div class="row-split flip">
+            <div class="copy">
+                <h3>The library over time</h3>
+                <p>A chart of the titles, files, or storage in your library by the date each was added, with a list of the busiest months beside it.</p>
+            </div>
+            <?= $shots->frameHtml('stats-history', 'The library history chart') ?>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker caps">Tasks</div>
+            <h2>Tasks you check before they run</h2>
+            <p>Run a task on any file, folder, or library. Look at the dry run, then let it write, and approve what it made before it replaces anything, if you want that step too. Most tasks are fast, because they work from what Tabularr already holds in its database, such as the tracks a scan read from each file, instead of reading every file again.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>A dry run first</h3>
+                <p>The task monitor lists every file the task would change, and why, and writes nothing. When the list looks right, Run for Real starts the same task with the same options.</p>
+                <ul>
+                    <li>Every run keeps its options and its file list</li>
+                    <li>Filter the results to what would change</li>
+                    <li>Open the log of any run later</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('monitor-convert', 'A dry run of Convert Embedded ASS to SRT in the task monitor, with the subtitles it would convert in each episode') ?>
+        </div>
+        <div class="row-split flip">
+            <div class="copy">
+                <h3>Every task in one picker</h3>
+                <p>Run Task opens every task Tabularr has, grouped by what it does, with a search box and a line on what each one changes.</p>
+                <ul>
+                    <li>Audio, Check, Convert, Edit, Find, and Fix</li>
+                    <li>Manage, Rename, Report, Subtitles, and System</li>
+                    <li>Pin the ones you use to the right-click menu</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('task-picker', 'The Run Task picker with every task grouped by kind') ?>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('ctx-runtask', 'The right-click menu with Run Task open') ?><h3>Run a task from any row</h3><p>Right-click a file, a season, or a whole show, and your pinned tasks are one step away.</p></div>
+            <div class="feat"><?= $shots->frameHtml('staged', 'The Staged Files page with the outputs of four tasks waiting') ?><h3>Staged before it lands</h3><p>Turn off Auto-accept Output, and a modified file waits on Staged Files, where you preview the changes, until you accept or reject it.</p></div>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('edit-tracks', 'The Edit Tracks dialog') ?><h3>Edit Tracks</h3><p>Reorder, rename, flag, and remove audio and subtitle tracks across a whole season, with presets for the rules you repeat.</p></div>
+            <div class="feat"><?= $shots->frameHtml('subtitles', 'The Edit Subtitles dialog with embedded and external subtitles in four languages') ?><h3>Edit Subtitles</h3><p>See every embedded and external subtitle beside its video, then label, clean, or fix them. Nothing is written until you apply an action.</p></div>
+        </div>
+        <div class="row-pair">
+            <div class="feat"><?= $shots->frameHtml('task-presets', 'The Task Presets settings page') ?><h3>Presets, schedules, and triggers</h3><p>Save a task's options as a preset and run it on a schedule or when Sonarr or Radarr imports a file.</p></div>
+            <div class="feat"><?= $shots->frameHtml('file-history', 'The File History dialog') ?><h3>Every version of a file</h3><p>File History lists each version, from upgrades and moves to the task that made it, newest first.</p></div>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">Make it yours</div>
+            <h2>Built for sharing what you make</h2>
+            <p>The tools to view your library's data are all there. The presets, filters, and tasks you build for your own uses can be shared with anyone else who runs Tabularr.</p>
+        </div>
+        <div class="row-split">
+            <div class="copy">
+                <h3>Shareable presets</h3>
+                <p>Export a column, filter, style, or Edit Tracks preset to a JSON file, and import one that someone else made. The Share feature takes a saved preset to the preset website, where other people can find it.</p>
+            </div>
+            <?= $shots->frameHtml('share-preset-menu', "The Filter Preset Builder's preset menu, with Export, Import, and Share", 'zoom') ?>
+        </div>
+        <div class="row-split flip">
+            <div class="copy">
+                <h3>Presets from other people</h3>
+                <p>The Templates button in a preset builder opens the preset browser. Each preset shows what it holds before Import saves it as your own.</p>
+                <ul>
+                    <li>The Included tab holds the templates that come with Tabularr</li>
+                    <li>The Online tab lists the presets that people share on the preset website</li>
+                </ul>
+            </div>
+            <?= $shots->frameHtml('template-browser', 'The preset browser of the Style Preset Builder on its Included tab, with the Packs category of the style templates that come with Tabularr') ?>
+        </div>
+<?php if ($view->presets !== null): ?>
+        <div class="share-site">
+            <p>People share their column, filter, and style presets and their tag sets on the preset website, which shows each one on a made-up library before you import it.</p>
+            <a class="btn" href="<?= Html::e($view->presets->presets('/')) ?>">Browse the shared presets</a>
+        </div>
+<?php endif; ?>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">Extend it</div>
+            <h2>Easily extend Tabularr</h2>
+        </div>
+        <div class="boxes share">
+            <div class="home-box"><h3>Tasks of your own</h3><p>A script task is one PHP file in the tasks folder, and it runs like a built-in task. <a href="/guides/scripts/writing-a-script-task">Write a script task</a></p></div>
+            <div class="home-box"><h3>An API for your tools</h3><p>The versioned REST API, with scoped tokens, starts tasks and follows their runs from your own scripts. <a href="/api">Read the API</a></p></div>
+        </div>
+    </section>
+</div>
+
+<div class="wrap">
+    <section class="group">
+<?php require __DIR__ . '/desktop.php'; ?>
+    </section>
+</div>
+
+<section class="readonly group">
+    <div class="wrap row-split">
+        <div class="copy">
+            <span class="badge-gold">New installs start here</span>
+            <h3>Read only until you say so</h3>
+            <p>A new install changes nothing in your library. Scans, metadata, playback, tags, and media-server updates all work, and every task that would write a file waits.</p>
+            <p>Switch Library Access to Read and Write when you are ready, for the whole install or for one library.</p>
+        </div>
+        <?= $shots->frameHtml('library-access', 'The Safety section with Library Access set to Read Only') ?>
+    </div>
+</section>
+
+<div class="wrap">
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">And more</div>
+            <h2>Built to last with your library</h2>
+        </div>
+        <div class="boxes">
+            <div class="home-box"><h3>Durable identity</h3><p>A missing drive or a renamed folder never deletes a title or a file record.</p></div>
+            <div class="home-box"><h3>Trash, not deletion</h3><p>Replaced and removed files go to the trash first, and a restore puts them back.</p></div>
+            <div class="home-box"><h3>Database backups</h3><p>Back up the database on a schedule, keep the last few, and restore any of them in place.</p></div>
+        </div>
+    </section>
+
+    <section class="group">
+        <div class="group-head">
+            <div class="kicker">How it began</div>
+            <h2>It started one file at a time</h2>
+        </div>
+        <ol class="story">
+            <li><div class="when">Before 2018</div><h3>Desktop tools</h3><p>MKVToolNix, HandBrake, and other GUI tools fixed one file at a time, by hand.</p></li>
+            <li><div class="when">2020</div><h3>Bash scripts</h3><p>Batch scripting began, though each fix was still a command typed by hand, with the path pasted in.</p></li>
+            <li><div class="when">2023</div><h3>PHP scripts</h3><p>Scripts cached the MediaInfo output in JSON files, which made larger batches and clearer console output possible.</p></li>
+            <li><div class="when">2024</div><h3>SQLite database</h3><p>JSON data moved to SQLite, and any question became a quick query.</p></li>
+            <li><div class="when">2026</div><h3>Tabularr</h3><p>A table with columns you choose and data from every source made a whole library easy to manage.</p></li>
+        </ol>
+    </section>
+
+    <section class="group">
+        <div class="group-head"><h2>Questions</h2></div>
+        <div class="faq">
+            <details open><summary>Does it replace Sonarr or Plex?</summary><p>No. Tabularr runs beside them, reads what they know, and manages the files once they are in your library.</p></details>
+            <details><summary>Will it change my files without asking?</summary><p>No. A new installation starts read only and changes nothing until you switch Library Access to Read and Write. After that, only a task you start, or a schedule or trigger you set up, writes to a file.</p></details>
+            <details><summary>Where does my data live?</summary><p>In one data folder on your machine, which holds the database, the settings, and the backups. It needs no online account.</p></details>
+            <details><summary>Can I script it?</summary><p>Yes, through the versioned REST API with scoped tokens.</p></details>
+        </div>
+    </section>
+
+    <section class="group built-with" aria-labelledby="built-with-title">
+        <h2 id="built-with-title">Built with open source</h2>
+        <p>Tabularr relies on the work of these projects, and we are grateful to everyone who builds and maintains them.</p>
+        <ul class="built-with-names">
+<?php foreach ($view->credits->homepage() as $credit): ?>
+            <li><a href="<?= Html::e($credit['url']) ?>" rel="noopener"><?= Html::e($credit['name']) ?></a></li>
+<?php endforeach; ?>
+        </ul>
+        <p class="built-with-more"><a href="/about#thanks">Every project we thank, with its license</a></p>
+    </section>
+</div>
+
+<section class="download">
+    <div class="wrap">
+        <h2>Download Tabularr</h2>
+        <p class="sub">Version <?= Html::e($releases->label) ?>. Each one opens in your browser on port 7676.</p>
+        <div class="plats">
+<?php foreach ($releases->platforms as $platform): ?>
+<?php $guide = $view->guideUrl($platform); ?>
+            <div class="plat"><b><?= Html::e($platform->name) ?></b><span><?= Html::e($platform->band) ?></span><div class="acts">
+                <a class="btn primary" href="/download#<?= Html::e($platform->id) ?>"><?= Html::e($platform->id === 'docker' ? 'Image' : 'Download') ?></a>
+<?php if ($guide !== null): ?>
+                <a href="<?= Html::e($guide) ?>">Install guide</a>
+<?php endif; ?>
+            </div></div>
+<?php endforeach; ?>
+        </div>
+    </div>
+</section>

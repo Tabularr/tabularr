@@ -1,0 +1,37 @@
+# The editor settings the code style and the line endings in .gitattributes already hold.
+# composer cs, ESLint, Stylelint and rustfmt decide the rest.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[{composer.json,package.json,package-lock.json,*.yml,*.yaml,*.iss}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[Caddyfile.template]
+indent_style = tab
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+# Byte-exact data the tests read. An editor leaves it as it is.
+[tests/Fixtures/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+
+[{src/Web/Security/CommonPasswords/**,web/assets/**.min.*}]
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

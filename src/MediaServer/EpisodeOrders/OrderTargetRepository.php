@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\EpisodeOrders;
+
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\TitleYear;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
+
+/** Reads what a media server calls the app's series, and which TMDB order fits each best. */
+class OrderTargetRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly EpisodeOrderRepository $orders,
+        private readonly MetadataProviderTitlesRegistry $titles,
+    ) {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The series among these titles that the connection's server holds, by name.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<OrderTarget>>
+     */
+    public function targets(Connection $connection, array $titleIds): Result
+    {
+        $found = [];
+        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $rows = $this->rows($connection, $chunk);
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            $best = $this->best($chunk);
+            if ($best->isFailure()) {
+                return $best;
+            }
+            foreach ($rows->getValue() as $row) {
+                $titleId = RowCast::int($row['id'] ?? null);
+                $year = RowCast::int($row['release_year'] ?? null);
+                $found[$titleId]['name'] = TitleYear::name(RowCast::string($row['title'] ?? null), $year);
+                $found[$titleId]['best'] = $best->getValue()[$titleId] ?? '';
+                $found[$titleId]['ids'][] = RowCast::string($row['remote_id'] ?? null);
+            }
+        }
+        $targets = [];
+        foreach ($found as $titleId => $of) {
+            $targets[] = new OrderTarget($titleId, $of['name'], array_values(array_unique($of['ids'])), $of['best']);
+        }
+        usort($targets, static fn(OrderTarget $a, OrderTarget $b): int => strnatcasecmp($a->name, $b->name));
+
+        return Result::successWithArray($targets, '', LogLevel::Debug);
+    }
+
+    /**
+     * Keeps the orders the server offers for each show as it answered them now, so the Episode Matching area
+     * of Metadata Matches says of an order what the Set Episode Order in Plex dialog lists. A scan
+     * writes the list only when it fills a show, and Plex adds TMDB's orders of a show when it
+     * refreshes the show later. A show the server lists no order for keeps what it had, because
+     * such an answer says nothing, as it does for a scan.
+     *
+     * @param list<ServerShow> $shows
+     * @return Result<int> how many rows changed
+     */
+    public function storeOffered(Connection $connection, array $shows): Result
+    {
+        $changed = 0;
+        foreach ($shows as $show) {
+            $json = ShowOrder::listJson($show->orders);
+            if ($json === null) {
+                continue;
+            }
+            $written = $this->runner->execute(
+                'UPDATE mediaserver_titles SET remote_episode_orders_json = :json
+                  WHERE remote_id = :remote_id
+                    AND connection_id IN (SELECT c.id FROM connections c WHERE c.config_key = :config_key AND c.deleted_at IS NULL)
+                    AND remote_episode_orders_json IS NOT :json',
+                [':json' => [$json, SQLITE3_TEXT], ':remote_id' => [$show->remoteId, SQLITE3_TEXT], ':config_key' => [$connection->id, SQLITE3_TEXT]],
+                'orders a show offers',
+                LogCategory::forClass(self::class),
+            );
+            if ($written->isFailure()) {
+                return $written;
+            }
+            $changed += $written->getValue();
+        }
+
+        return Result::successWithInt($changed, '', LogLevel::Debug);
+    }
+
+    /**
+     * The folders of every title the connection's server holds under a GUID.
+     *
+     * @return Result<list<string>>
+     */
+    public function titlePaths(Connection $connection, string $guid): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT DISTINCT mt.title_path
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
+               JOIN media_titles mt ON mt.id = s.media_title_id
+              WHERE c.config_key = :config_key AND s.guid = :guid',
+            [':config_key' => [$connection->id, SQLITE3_TEXT], ':guid' => [$guid, SQLITE3_TEXT]],
+            'folders of a show',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_values(array_filter(
+            array_map(static fn(array $row): string => RowCast::string($row['title_path'] ?? null), $rows->getValue()),
+            static fn(string $path): bool => $path !== '',
+        )), '', LogLevel::Debug);
+    }
+
+    /**
+     * The connections whose servers hold one of these titles as a series, by config key.
+     *
+     * @param list<int> $titleIds
+     * @param non-empty-list<string> $types The connection types to look at.
+     * @return Result<list<string>>
+     */
+    public function connectionKeys(array $titleIds, array $types): Result
+    {
+        $keys = [];
+        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $allocator = new SqlPlaceholderAllocator();
+            $in = SqlFragment::inList('s.media_title_id', $chunk, $allocator);
+            $of = SqlFragment::inList('c.type', $types, $allocator);
+            $rows = $this->runner->fetchAll(
+                'SELECT DISTINCT c.config_key
+                   FROM mediaserver_titles s
+                   JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
+                   JOIN media_titles mt ON mt.id = s.media_title_id AND mt.kind = :kind
+                  WHERE ' . $in->sql . ' AND ' . $of->sql . ' AND s.matched_another_work = 0',
+                $in->bindings + $of->bindings + [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+                'media servers that hold a series',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $keys[RowCast::string($row['config_key'] ?? null)] = true;
+            }
+        }
+
+        return Result::successWithArray(array_map(strval(...), array_keys($keys)), '', LogLevel::Debug);
+    }
+
+    /**
+     * @param list<int> $titleIds
+     * @return Result<list<array<string, mixed>>>
+     */
+    private function rows(Connection $connection, array $titleIds): Result
+    {
+        $in = SqlFragment::inList('s.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+
+        return $this->runner->fetchAll(
+            'SELECT mt.id, mt.title, mt.release_year, s.remote_id
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
+               JOIN media_titles mt ON mt.id = s.media_title_id AND mt.kind = :kind
+              WHERE ' . $in->sql . ' AND c.config_key = :config_key AND s.matched_another_work = 0
+              ORDER BY mt.id, s.remote_id',
+            $in->bindings + [':config_key' => [$connection->id, SQLITE3_TEXT], ':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+            'series of a media server',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, string>> by title, an episode group's id or `aired`
+     */
+    private function best(array $titleIds): Result
+    {
+        $tmdb = array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === ExternalIdScheme::Tmdb) ?? '';
+        $stored = $this->orders->ordersOf($titleIds, $tmdb);
+        if ($stored->isFailure()) {
+            return $stored;
+        }
+        $in = SqlFragment::inList('media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $fitting = $this->runner->fetchAll(
+            'SELECT DISTINCT media_title_id FROM metadataprovider_titles WHERE ' . $in->sql . ' AND service = :service AND episode_order = :aired AND episodes_fit = 1',
+            $in->bindings + [':service' => [$tmdb, SQLITE3_TEXT], ':aired' => [EpisodeOrder::Aired->value, SQLITE3_TEXT]],
+            'series that fit the aired order',
+            LogCategory::forClass(self::class),
+        );
+        if ($fitting->isFailure()) {
+            return $fitting;
+        }
+        $best = [];
+        foreach ($stored->getValue() as $order) {
+            $best[$order->mediaTitleId] ??= $order->orderId !== '' ? $order->orderId : ($order->order === EpisodeOrder::Aired ? EpisodeOrder::Aired->value : '');
+        }
+        foreach ($fitting->getValue() as $row) {
+            $best[RowCast::int($row['media_title_id'] ?? null)] ??= EpisodeOrder::Aired->value;
+        }
+
+        return Result::successWithArray($best, '', LogLevel::Debug);
+    }
+}

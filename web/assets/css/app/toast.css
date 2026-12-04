@@ -1,0 +1,175 @@
+/* Toast notifications (non-blocking, replaces alert()) */
+
+.toast-stack {
+    position: fixed;
+    top: var(--toast-top);
+    right: var(--toast-right);
+    left: auto;
+    align-items: flex-end;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    max-width: 380px;
+    pointer-events: none;
+}
+
+.toast {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-6);
+    padding: var(--space-8) var(--space-10);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    box-shadow: 0 var(--space-4) 16px var(--shadow);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    pointer-events: auto;
+    opacity: 0;
+    transform: translateX(8px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.toast--visible {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.toast--leaving {
+    opacity: 0;
+    transform: translateX(8px);
+}
+
+/* The anchored toast, pinned next to a trigger element, whose top and left the
+   script sets. It rises into place from just below its target rather than sliding
+   in from the right the way stacked toasts do. It sits above modals through
+   --z-overlay. */
+.toast--anchored {
+    position: fixed;
+    z-index: var(--z-overlay);
+    max-width: 300px;
+    transform: translateY(6px);
+}
+
+.toast--anchored.toast--visible {
+    transform: translateY(0);
+}
+
+.toast--anchored.toast--leaving {
+    transform: translateY(6px);
+}
+
+/* The surface a scoped toast is appended to, which is a dialog's footer or the host
+   itself. The class is added by toast.js at show time rather than listed here per
+   footer spelling, so a surface that declares data-toast-host needs no rule of its
+   own. */
+.toast-host {
+    position: relative;
+}
+
+/* The dialog strip: a toast that reports on the dialog it was fired from, sitting
+   just above that dialog's action row rather than in the far corner. It hugs the
+   footer's right edge, over the buttons the reader just pressed, and takes only the
+   width its text needs: a five-word "saved" on a bar the width of the dialog read as
+   a banner and hid the row above it. The cap is a readable measure, a little wider
+   than the corner stack's, or the footer's width less its gutters in a narrow dialog,
+   so a long error wraps into a few lines beside the buttons instead of running the
+   width of a wide dialog on one line or pushing past a narrow one. It rises into place
+   the way the anchored toast does, and --z-overlay keeps it over the modal it belongs
+   to. */
+.toast--scoped {
+    position: absolute;
+    right: var(--space-6);
+    bottom: 100%;
+    left: auto;
+    z-index: var(--z-overlay);
+    width: max-content;
+    max-width: min(480px, calc(100% - 2 * var(--space-6)));
+    margin-bottom: var(--space-4);
+    transform: translateY(6px);
+}
+
+.toast--scoped.toast--visible {
+    transform: translateY(0);
+}
+
+.toast--scoped.toast--leaving {
+    transform: translateY(6px);
+}
+
+/* The variant accents: a tinted left border and an icon color. */
+.toast--info {
+    border-left: 3px solid var(--info);
+}
+
+.toast--success {
+    border-left: 3px solid var(--success);
+}
+
+.toast--error {
+    border-left: 3px solid var(--danger);
+}
+
+.toast--warning {
+    border-left: 3px solid var(--warning);
+}
+
+.toast--info .toast__icon {
+    color: var(--info-icon);
+}
+
+.toast--success .toast__icon {
+    color: var(--success-icon);
+}
+
+.toast--error .toast__icon {
+    color: var(--danger-icon);
+}
+
+.toast--warning .toast__icon {
+    color: var(--warning-icon);
+}
+
+.toast__icon {
+    font-size: var(--text-md);
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.toast__msg {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The one action a toast may offer, such as Undo, between the message and the close button. */
+.toast__action {
+    flex-shrink: 0;
+    align-self: center;
+}
+
+.toast__close {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    padding: var(--space-1);
+    font-size: var(--text-sm);
+    line-height: 1;
+}
+
+.toast__close:hover {
+    color: var(--text-emphasis);
+}
+
+/* A bare icon button. Without this it falls back to the user agent's focus ring,
+   which is a thick dark outline that reads as a border. .modal-close:focus-visible
+   carries the same rule. */
+.toast__close:focus-visible {
+    outline: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--ctl-focus-shadow);
+}

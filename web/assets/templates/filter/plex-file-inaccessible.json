@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Plex File Inaccessible",
+  "category": "Plex",
+  "description": "Finds files Plex reports as inaccessible. Plex fills this in once the Get Latest from All Plex Libraries task runs with its Check Files on Disk option on, and for episodes and tracks with Fetch Episode Details on as well.",
+  "keywords": ["permissions", "blocked", "media server"],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_file",
+        "field": "file_accessible",
+        "operator": "eq",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

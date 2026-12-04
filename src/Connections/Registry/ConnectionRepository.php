@@ -1,0 +1,862 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Connections\Registry;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+
+final class ConnectionRepository
+{
+    /**
+     * Joins a key and a type in the key of a row whose own key another service took. No
+     * config.json key holds it, because {@see \App\Config\Loading\ConfigNormalizer::sanitizeKey()} replaces it.
+     */
+    public const string RETIRED_KEY_SEPARATOR = '@';
+
+    private const string SELECT_BY_KEY = "SELECT id, name, type, deleted_at,
+            json_valid(properties_json) AND json_extract(properties_json, '" . MissingConnectionSql::PATH . "') IS NOT NULL AS is_missing
+       FROM connections WHERE config_key = :config_key";
+
+    private readonly SqliteConnection $db;
+    private readonly SqliteStatementRunner $sqliteStatementRunner;
+    private readonly SqliteTransactionRunner $sqliteTransactionRunner;
+    private readonly LoggerInterface $logger;
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        LoggerInterface $logger,
+        private readonly ConnectionTypeChangePurge $typeChangePurge,
+        private readonly ConnectionDataClearRepository $dataClears,
+        private readonly ?ConnectionUseChange $useChange = null,
+    ) {
+        $this->db = $mainDatabase->getDb();
+        $this->logger = $logger;
+        $policy = SqliteRetryPolicy::defaultWrite();
+        $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, $policy);
+        $this->sqliteTransactionRunner = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, $policy);
+    }
+
+    /**
+     * Upserts connection rows from config, then soft-deletes any row no longer
+     * present in the config set. All writes run in one immediate transaction:
+     * a statement error anywhere rolls the whole batch back and is surfaced as
+     * the originating {@see Result} failure (never masked as success).
+     *
+     * A connection named in `$deletedKeys` was deleted by a person who was told what goes, so it
+     * owes a clear of its data. Any other one that is gone is marked missing and keeps its data,
+     * see {@see MissingConnections}.
+     *
+     * @param list<Connection> $connections Typed connections from ConnectionRegistry::getConnections()
+     * @param list<string> $deletedKeys the config keys someone chose to delete
+     * @param bool $undoesDeletion Whether this takes back a deletion that did not happen, so a connection
+     *        it brings back keeps its data rather than having the rest of it cleared.
+     *
+     * @return Result<array{synced_count: int, missing: list<string>, retyped_keys: list<string>}> the
+     *         names of the connections that went missing, and the keys that name another service now
+     */
+    public function syncFromConfig(array $connections, array $deletedKeys = [], bool $undoesDeletion = false): Result
+    {
+        $this->logger->debug('syncFromConfig: processing ' . count($connections) . ' connections', LogCategory::forClass(self::class));
+
+        $syncFailure = null;
+
+        $synced = $this->sqliteTransactionRunner->runImmediate(
+            function () use ($connections, $deletedKeys, $undoesDeletion, &$syncFailure): array|false {
+                $inUseBefore = $this->inUse();
+                if ($inUseBefore->isFailure()) {
+                    $syncFailure = $inUseBefore;
+                    return false;
+                }
+                $activeIds = [];
+                $missing = [];
+                $retypedKeys = [];
+
+                foreach ($connections as $connection) {
+                    $configKey = trim($connection->id);
+                    if ($configKey === '') {
+                        continue;
+                    }
+
+                    $upsertResult = $this->upsertConnection($connection, $configKey);
+                    if ($upsertResult->isFailure()) {
+                        $syncFailure = $upsertResult;
+                        return false;
+                    }
+                    $upserted = $upsertResult->getValue();
+                    $activeIds[] = $upserted['id'];
+                    if ($upserted['missing'] !== '') {
+                        $missing[] = $upserted['missing'];
+                    }
+                    if ($upserted['retyped']) {
+                        $retypedKeys[] = $configKey;
+                    }
+                }
+
+                $kept = $undoesDeletion ? $this->dataClears->withdraw($activeIds) : Result::noOp();
+                $kept = $kept->isFailure() ? $kept : $this->dataClears->revived($activeIds);
+                if ($kept->isFailure()) {
+                    $syncFailure = $kept;
+                    return false;
+                }
+
+                $deletedResult = $this->deleteConnections($activeIds, $deletedKeys);
+                if ($deletedResult->isFailure()) {
+                    $syncFailure = $deletedResult;
+                    return false;
+                }
+                $markResult = $this->markMissingConnections($activeIds);
+                if ($markResult->isFailure()) {
+                    $syncFailure = $markResult;
+                    return false;
+                }
+                $told = $this->tellUseChanges($inUseBefore->getValue());
+                if ($told->isFailure()) {
+                    $syncFailure = $told;
+                    return false;
+                }
+
+                return [
+                    'synced_count' => count($activeIds),
+                    'missing'      => [...$missing, ...$markResult->getValue()],
+                    'retyped_keys' => $retypedKeys,
+                ];
+            },
+            'ConnectionRepository syncFromConfig',
+        );
+
+        // A captured failure carries the real statement error (message + subtype);
+        // propagate it unchanged rather than flattening it to a generic message.
+        if ($syncFailure !== null) {
+            return $syncFailure;
+        }
+
+        // No captured failure and the transaction still aborted, so the begin or the
+        // commit failed, or the runner exhausted its busy and locked retries.
+        if (!is_array($synced)) {
+            return Result::databaseFailure('Failed syncing connections transaction.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var array{synced_count: int, missing: list<string>, retyped_keys: list<string>} $synced */
+        return Result::successWithArray($synced, 'Connections synced from config.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The connections in use: on, and neither deleted nor missing.
+     *
+     * @return Result<list<int>>
+     */
+    private function inUse(): Result
+    {
+        $ids = $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT id FROM connections WHERE enabled = 1 AND deleted_at IS NULL ORDER BY id',
+            [],
+            'connections in use',
+            LogCategory::forClass(self::class),
+        );
+
+        return $ids->isFailure() ? $ids : Result::successWithArray(array_map(RowCast::int(...), $ids->getValue()), 'Connections in use read.', LogLevel::Debug);
+    }
+
+    /**
+     * Tells {@see ConnectionUseChange} which connections this sync took into use or out of it, in
+     * the sync's own transaction.
+     *
+     * @param list<int> $before The connections in use before the sync.
+     * @return Result<null>
+     */
+    private function tellUseChanges(array $before): Result
+    {
+        if ($this->useChange === null) {
+            return Result::noOp();
+        }
+        $after = $this->inUse();
+        if ($after->isFailure()) {
+            return $after;
+        }
+        $changed = array_values(array_unique([...array_diff($before, $after->getValue()), ...array_diff($after->getValue(), $before)]));
+
+        return $changed === [] ? Result::noOp() : $this->useChange->changed($changed);
+    }
+
+    /** The key a row goes by once another service took its own. */
+    public static function retiredKey(string $configKey, string $type): string
+    {
+        return $configKey . self::RETIRED_KEY_SEPARATOR . $type;
+    }
+
+    /** @return Result<int> */
+    public function getIdByConfigKey(string $configKey): Result
+    {
+        $configKey = trim($configKey);
+        $this->logger->debug('getIdByConfigKey: configKey=' . $configKey, LogCategory::forClass(self::class));
+
+        if ($configKey === '') {
+            return Result::successWithInt(0, 'Empty config key.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id FROM connections WHERE config_key = :config_key AND deleted_at IS NULL',
+            [':config_key' => [$configKey, SQLITE3_TEXT]],
+            'getIdByConfigKey',
+            LogCategory::forClass(self::class),
+        );
+
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $row = $fetchResult->getValue();
+        return Result::successWithInt($row !== null ? RowCast::int($row['id']) : 0, 'ID resolved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Resolves a numeric connections-table id into the `config_key` + `type`
+     * needed to look the connection up via {@see ConnectionRegistry::getConnection()}.
+     * Returns a success carrying null when no active row matches the id.
+     *
+     * @return Result<array{config_key: string, type: string}|null>
+     */
+    public function resolveById(int $id): Result
+    {
+        //$this->logger->debug('[ConnectionRepository] resolveById: id=' . $id);
+
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT config_key, type FROM connections WHERE id = :id AND deleted_at IS NULL',
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'resolveById',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $row = $fetchResult->getValue();
+        if ($row === null) {
+            return Result::success('Connection not found for ID ' . $id . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray([
+            'config_key' => RowCast::string($row['config_key'] ?? null),
+            'type'       => strtolower(RowCast::string($row['type'] ?? null)),
+        ], 'Connection resolved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Every connection row keyed by id, with its name and whether it is enabled or deleted.
+     * A deleted row is included, because it keeps its id, its name and what refers to it.
+     *
+     * @return Result<array<int, array{name: string, enabled: bool, deleted: bool}>>
+     */
+    public function listStates(): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id, name, enabled, deleted_at FROM connections',
+            [],
+            'listStates',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $states = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $states[RowCast::int($row['id'])] = [
+                'name'    => RowCast::string($row['name']),
+                'enabled' => RowCast::bool($row['enabled']),
+                'deleted' => $row['deleted_at'] !== null,
+            ];
+        }
+
+        return Result::successWithArray($states, sprintf('%s connection state(s) loaded.', CountFormatter::format(count($states))), LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Atomically merges provider-discovered values into a connection's JSON property
+     * object. Existing keys not named by the patch remain untouched; a null patch
+     * value removes that key according to SQLite's JSON MergePatch semantics.
+     *
+     * @param array<string, mixed> $properties
+     * @return Result<int> number of changed connection rows
+     */
+    public function mergeProperties(int $connectionId, array $properties): Result
+    {
+        if ($connectionId < 1) {
+            return Result::invalidArgumentFailure(
+                'A positive connection ID is required.',
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($properties === []) {
+            return Result::successWithInt(0, 'No connection properties to merge.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $patchJson = Json::encodeValue($properties);
+        if ($patchJson === null) {
+            return Result::invalidJsonFailure('Could not encode connections.properties_json as JSON: ' . json_last_error_msg());
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            "UPDATE connections
+                SET properties_json = json_patch(
+                        CASE WHEN json_valid(properties_json) THEN properties_json ELSE '{}' END,
+                        :properties_json
+                    ),
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = :id
+                AND deleted_at IS NULL
+                AND properties_json <> json_patch(
+                        CASE WHEN json_valid(properties_json) THEN properties_json ELSE '{}' END,
+                        :properties_json
+                    )",
+            [
+                ':id' => [$connectionId, SQLITE3_INTEGER],
+                ':properties_json' => [$patchJson, SQLITE3_TEXT],
+            ],
+            'mergeProperties',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Stores the id a media server answers with. The first time it differs from the stored one,
+     * the stored one is kept as the server the app's data came from, until the data is cleared
+     * or kept on purpose. A connection that answers as that server again drops it, and one that
+     * holds no title yet keeps none.
+     *
+     * @return Result<int> number of changed connection rows
+     */
+    public function recordServerId(int $connectionId, ConnectionProperty $property, string $serverId): Result
+    {
+        $found = $this->sqliteStatementRunner->fetchOne(
+            'SELECT properties_json FROM connections WHERE id = :id AND deleted_at IS NULL',
+            [':id' => [$connectionId, SQLITE3_INTEGER]],
+            'recordServerId',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $stored = Json::decodeArrayOrEmpty(RowCast::string($found->getValue()['properties_json'] ?? null));
+        $known = Cast::toString($stored[$property->value] ?? '');
+        $changedFrom = Cast::toString($stored[ConnectionProperty::ServerChangedFrom->value] ?? '');
+        $patch = [$property->value => $serverId];
+        if ($changedFrom === $serverId) {
+            $patch[ConnectionProperty::ServerChangedFrom->value] = null;
+        } elseif ($changedFrom === '' && $known !== '' && $known !== $serverId) {
+            $holds = $this->sqliteStatementRunner->fetchScalarInt(
+                'SELECT EXISTS (SELECT 1 FROM mediaserver_titles WHERE connection_id = :id)',
+                [':id' => [$connectionId, SQLITE3_INTEGER]],
+                'recordServerId data',
+                LogCategory::forClass(self::class),
+            );
+            if ($holds->isFailure()) {
+                return $holds;
+            }
+            if ($holds->getValue() > 0) {
+                $patch[ConnectionProperty::ServerChangedFrom->value] = $known;
+            }
+        }
+
+        return $this->mergeProperties($connectionId, $patch);
+    }
+
+    /**
+     * The id of the server a connection's stored data came from while the connection answers as
+     * another one, or '' when it does not. A connection that holds no title answers ''.
+     *
+     * @return Result<string>
+     */
+    public function serverChangedFrom(int $connectionId): Result
+    {
+        $found = $this->sqliteStatementRunner->fetchOne(
+            'SELECT COALESCE(json_extract(properties_json, :path), \'\') AS changed_from,
+                    EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.connection_id = connections.id) AS holds
+               FROM connections
+              WHERE id = :id AND deleted_at IS NULL AND json_valid(properties_json)',
+            [
+                ':id' => [$connectionId, SQLITE3_INTEGER],
+                ':path' => ['$."' . ConnectionProperty::ServerChangedFrom->value . '"', SQLITE3_TEXT],
+            ],
+            'serverChangedFrom',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $row = $found->getValue() ?? [];
+        $from = RowCast::int($row['holds'] ?? null) > 0 ? RowCast::string($row['changed_from'] ?? null) : '';
+
+        return Result::successWithString($from, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The config keys of the live connections that answer as another server than the one their
+     * stored data came from.
+     *
+     * @return Result<list<string>>
+     */
+    public function serverChangedKeys(): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT config_key FROM connections
+              WHERE deleted_at IS NULL AND json_valid(properties_json)
+                AND COALESCE(json_extract(properties_json, :path), \'\') <> \'\'
+                AND EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.connection_id = connections.id)',
+            [':path' => ['$."' . ConnectionProperty::ServerChangedFrom->value . '"', SQLITE3_TEXT]],
+            'serverChangedKeys',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['config_key'] ?? null), $rows->getValue()), 'Changed servers read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The id each live media server connection's server answered with when it was last asked,
+     * by config key, for the connections that have recorded one. Plex records its machine
+     * identifier and Jellyfin and Emby their server id, and a connection holds the one of its type.
+     *
+     * @return Result<array<string, string>>
+     */
+    public function serverIdsByConfigKey(): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            "SELECT config_key, COALESCE(NULLIF(json_extract(properties_json, :plex), ''), NULLIF(json_extract(properties_json, :other), ''), '') AS server_id
+               FROM connections WHERE deleted_at IS NULL AND json_valid(properties_json)",
+            [
+                ':plex'  => ['$."' . ConnectionProperty::PlexMachineIdentifier->value . '"', SQLITE3_TEXT],
+                ':other' => ['$."' . ConnectionProperty::MediaServerId->value . '"', SQLITE3_TEXT],
+            ],
+            'serverIdsByConfigKey',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $ids = [];
+        foreach ($rows->getValue() as $row) {
+            $serverId = trim(RowCast::string($row['server_id'] ?? null));
+            if ($serverId !== '') {
+                $ids[RowCast::string($row['config_key'] ?? null)] = $serverId;
+            }
+        }
+
+        return Result::successWithArray($ids, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<array<string, FolderWatchStatus>> */
+    public function folderWatchStatuses(): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            "SELECT config_key, json_extract(properties_json, '$.watches_folders') AS watches_folders
+               FROM connections WHERE deleted_at IS NULL",
+            [],
+            'folderWatchStatuses',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $statuses = [];
+        foreach ($rows->getValue() as $row) {
+            $statuses[RowCast::string($row['config_key'])] = FolderWatchStatus::tryFrom(RowCast::string($row['watches_folders']))
+                ?? FolderWatchStatus::Unknown;
+        }
+        return Result::successWithArray($statuses);
+    }
+
+    /**
+     * A property's value by the config key of each connection that holds it. A list is decoded.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    public function propertyByConfigKey(ConnectionProperty $property): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT config_key, properties_json -> :path AS held FROM connections WHERE deleted_at IS NULL AND json_valid(properties_json) AND json_extract(properties_json, :path) IS NOT NULL',
+            [':path' => ['$."' . $property->value . '"', SQLITE3_TEXT]],
+            'propertyByConfigKey',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $held = [];
+        foreach ($rows->getValue() as $row) {
+            $held[RowCast::string($row['config_key'] ?? null)] = Json::decodeValue(RowCast::string($row['held'] ?? null), $problem);
+        }
+
+        return Result::successWithArray($held, '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Returns all active connections from the database.
+     *
+     * @return Result<list<array{
+     *     id: int, config_key: string, name: string, type: string, enabled: bool,
+     *     address: string, port: int, ssl: bool, base_url: string, api_key: string, web_url: string
+     * }>>
+     */
+    public function listConnections(): Result
+    {
+        $this->logger->debug('listConnections', LogCategory::forClass(self::class));
+
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id, config_key, name, type, enabled, address, port, ssl, base_url, api_key, web_url
+               FROM connections
+              WHERE deleted_at IS NULL
+              ORDER BY name COLLATE NOCASE ASC',
+            [],
+            'listConnections',
+            LogCategory::forClass(self::class),
+        );
+
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $rows = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $rows[] = [
+                'id'         => RowCast::int($row['id']),
+                'config_key' => RowCast::string($row['config_key']),
+                'name'       => RowCast::string($row['name']),
+                'type'       => RowCast::string($row['type']),
+                'enabled'    => RowCast::bool($row['enabled']),
+                'address'    => RowCast::string($row['address']),
+                'port'       => RowCast::int($row['port']),
+                'ssl'        => RowCast::bool($row['ssl']),
+                'base_url'   => RowCast::string($row['base_url']),
+                'api_key'    => RowCast::string($row['api_key']),
+                'web_url'    => RowCast::string($row['web_url']),
+            ];
+        }
+
+        return Result::successWithArray($rows, 'Connections loaded.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Returns the active database projection for failed-save compensation.
+     * @return Result<list<Connection>>
+     */
+    public function snapshotConfig(): Result
+    {
+        $rowsResult = $this->listConnections();
+        if ($rowsResult->isFailure()) {
+            return $rowsResult;
+        }
+
+        $connections = [];
+        foreach ($rowsResult->getValue() as $row) {
+            $connections[] = new Connection(
+                $row['config_key'],
+                $row['name'],
+                $row['type'],
+                $row['enabled'],
+                $row['address'],
+                $row['port'],
+                $row['ssl'],
+                $row['base_url'],
+                $row['api_key'],
+                $row['web_url'],
+            );
+        }
+
+        return Result::successWithArray($connections, 'Connection database snapshot captured.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Insert or update a single connection row, returning its database id, the name of the
+     * connection that went missing because its key names another service now, and whether the
+     * key changed hands.
+     *
+     * A failing SELECT, INSERT or UPDATE comes back as the originating failure, so the
+     * caller can roll the transaction back. A broken query is never read as "not found"
+     * and re-inserted.
+     *
+     * @return Result<array{id: int, missing: string, retyped: bool}>
+     */
+    private function upsertConnection(Connection $connection, string $configKey): Result
+    {
+        $name = trim($connection->name);
+        if ($name === '') {
+            $name = $configKey;
+        }
+        $type = strtolower(trim($connection->type));
+        $enabled = (int) $connection->enabled;
+        $ssl = (int) $connection->ssl;
+
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            self::SELECT_BY_KEY,
+            [':config_key' => [$configKey, SQLITE3_TEXT]],
+            'upsertConnection select',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return $fetchResult;
+        }
+
+        $row = $fetchResult->getValue();
+        $missing = '';
+        $existingType = strtolower(trim(RowCast::string($row['type'] ?? '')));
+        $retyped = $existingType !== '' && $existingType !== $type;
+        if ($row !== null && $retyped) {
+            $changed = $this->changeType($row, $configKey, $existingType, $type);
+            if ($changed->isFailure()) {
+                return $changed;
+            }
+            ['row' => $row, 'missing' => $missing] = $changed->getValue();
+        }
+
+        if ($row !== null) {
+            $id = RowCast::int($row['id']);
+
+            // A deletion took the data, or a task is taking it, and the key is added again as
+            // another service under the same numeric id. The satellites stamp `service` per row
+            // and their sweeps are connection-scoped, so a row left of the old type would be
+            // immortal. A tag, custom format, or tag link keyed by a remote id would name
+            // something in another app. They are purged now, before the row flips.
+            $existingType = strtolower(trim(RowCast::string($row['type'] ?? '')));
+            if ($existingType !== '' && $existingType !== $type) {
+                $this->logger->warning('Connection ' . $configKey . ' (id ' . $id
+                    . ') changed type ' . $existingType . ' -> ' . $type . '; purging its media-server and media manager satellite rows, its media manager tags and custom formats, and its tag links, skips, and sync settings.', LogCategory::forClass(self::class));
+                $purgeResult = $this->typeChangePurge->purgeConnection($id);
+                if ($purgeResult->isFailure()) {
+                    return Result::databaseFailure($purgeResult->getMessage());
+                }
+            }
+            $updateResult = $this->sqliteStatementRunner->execute(
+                'UPDATE connections SET name = :name, type = :type, enabled = :enabled, address = :address,
+                     port = :port, ssl = :ssl, base_url = :base_url, api_key = :api_key, web_url = :web_url,
+                     properties_json = CASE WHEN json_valid(properties_json) THEN json_remove(properties_json, :missing_path) ELSE properties_json END,
+                     episodes_unread_since = CASE WHEN :enabled = 1 AND (enabled = 0 OR deleted_at IS NOT NULL) THEN CURRENT_TIMESTAMP ELSE episodes_unread_since END,
+                     deleted_at = NULL, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = :id',
+                [
+                    ':missing_path' => [MissingConnectionSql::PATH, SQLITE3_TEXT],
+                    ':id'       => [$id, SQLITE3_INTEGER],
+                    ':name'     => [$name, SQLITE3_TEXT],
+                    ':type'     => [$type, SQLITE3_TEXT],
+                    ':enabled'  => [$enabled, SQLITE3_INTEGER],
+                    ':address'  => [trim($connection->address), SQLITE3_TEXT],
+                    ':port'     => [$connection->port, SQLITE3_INTEGER],
+                    ':ssl'      => [$ssl, SQLITE3_INTEGER],
+                    ':base_url' => [trim($connection->baseUrl), SQLITE3_TEXT],
+                    ':api_key'  => [trim($connection->apiKey), SQLITE3_TEXT],
+                    ':web_url'  => [trim($connection->webUrl), SQLITE3_TEXT],
+                ],
+                'upsertConnection update',
+                LogCategory::forClass(self::class),
+            );
+            if ($updateResult->isFailure()) {
+                return $updateResult;
+            }
+
+            return self::upserted($id, $missing, $retyped);
+        }
+
+        $insertResult = $this->sqliteStatementRunner->execute(
+            'INSERT INTO connections (config_key, name, type, enabled, address, port, ssl, base_url, api_key, web_url, deleted_at, created_at, updated_at)
+             VALUES (:config_key, :name, :type, :enabled, :address, :port, :ssl, :base_url, :api_key, :web_url, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+            [
+                ':config_key' => [$configKey, SQLITE3_TEXT],
+                ':name'       => [$name, SQLITE3_TEXT],
+                ':type'       => [$type, SQLITE3_TEXT],
+                ':enabled'    => [$enabled, SQLITE3_INTEGER],
+                ':address'    => [trim($connection->address), SQLITE3_TEXT],
+                ':port'       => [$connection->port, SQLITE3_INTEGER],
+                ':ssl'        => [$ssl, SQLITE3_INTEGER],
+                ':base_url'   => [trim($connection->baseUrl), SQLITE3_TEXT],
+                ':api_key'    => [trim($connection->apiKey), SQLITE3_TEXT],
+                ':web_url'    => [trim($connection->webUrl), SQLITE3_TEXT],
+            ],
+            'upsertConnection insert',
+            LogCategory::forClass(self::class),
+        );
+        if ($insertResult->isFailure()) {
+            return $insertResult;
+        }
+
+        return self::upserted((int) $this->db->lastInsertRowID(), $missing, $retyped);
+    }
+
+    /** @return Result<array{id: int, missing: string, retyped: bool}> */
+    private static function upserted(int $id, string $missing, bool $retyped): Result
+    {
+        return Result::successWithArray(['id' => $id, 'missing' => $missing, 'retyped' => $retyped], 'Connection upserted.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Makes room for a key that names another service than its row holds.
+     *
+     * The UI rejects re-typing a live connection, so a live row gets here through a hand edit or
+     * an import, which nobody asked about its data. It gives up the key and waits as a missing
+     * connection, and the new service gets a row of its own. Naming the old service again brings
+     * its row back. A row a deletion cleared keeps the key, and the caller purges it.
+     *
+     * @param array<string, mixed> $row the key's row
+     * @return Result<array{row: array<string, mixed>|null, missing: string}> the row the new
+     *         service takes, and the name of the connection that went missing
+     */
+    private function changeType(array $row, string $configKey, string $fromType, string $toType): Result
+    {
+        $heldResult = $this->sqliteStatementRunner->fetchOne(
+            self::SELECT_BY_KEY,
+            [':config_key' => [self::retiredKey($configKey, $toType), SQLITE3_TEXT]],
+            'changeType held',
+            LogCategory::forClass(self::class),
+        );
+        if ($heldResult->isFailure()) {
+            return $heldResult;
+        }
+        $held = $heldResult->getValue();
+        $live = $row['deleted_at'] === null;
+        if (!$live && $held === null && !RowCast::bool($row['is_missing'] ?? null)) {
+            return Result::successWithArray(['row' => $row, 'missing' => ''], 'The connection was deleted before.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $id = RowCast::int($row['id']);
+        $missing = '';
+        if ($live) {
+            $marked = $this->markMissing(new SqlFragment('id = :id', [':id' => [$id, SQLITE3_INTEGER]]));
+            if ($marked->isFailure()) {
+                return Result::databaseFailure($marked->getMessage());
+            }
+            $missing = $marked->getValue()[0] ?? '';
+        }
+        foreach ([[$id, self::retiredKey($configKey, $fromType)], [RowCast::int($held['id'] ?? null), $configKey]] as [$rowId, $key]) {
+            $renamed = $rowId < 1 ? Result::noOp() : $this->sqliteStatementRunner->execute(
+                'UPDATE connections SET config_key = :config_key, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+                [':config_key' => [$key, SQLITE3_TEXT], ':id' => [$rowId, SQLITE3_INTEGER]],
+                'changeType key',
+                LogCategory::forClass(self::class),
+            );
+            if ($renamed->isFailure()) {
+                return Result::databaseFailure($renamed->getMessage());
+            }
+        }
+        $this->logger->warning('Connection ' . $configKey . ' changed type ' . $fromType . ' -> ' . $toType
+            . '. The data of the ' . $fromType . ' connection is kept until someone clears it.', LogCategory::forClass(self::class));
+
+        return Result::successWithArray(['row' => $held, 'missing' => $missing], 'The key names another service.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Soft-deletes the named connections that are not in the active set and owes each a clear of
+     * its data, in the same transaction. One that went missing before is deleted too.
+     *
+     * @param list<int> $activeIds
+     * @param list<string> $deletedKeys
+     * @return Result<null>
+     */
+    private function deleteConnections(array $activeIds, array $deletedKeys): Result
+    {
+        if ($deletedKeys === []) {
+            /** @var Result<null> */
+            return Result::success('No connection is deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $named = SqlFragment::inList('config_key', $deletedKeys, $allocator);
+        $gone = self::notIn($activeIds, $allocator);
+        /* sql-identifier: MissingConnectionSql returns literals, and the fragments bind their values */
+        $deleted = $this->sqliteStatementRunner->executeReturning(
+            'UPDATE connections SET deleted_at = COALESCE(deleted_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
+              WHERE ' . $named->sql . $gone->sql . ' AND ' . MissingConnectionSql::keepsData('connections') . ' RETURNING id',
+            [...$named->bindings, ...$gone->bindings],
+            'syncFromConfig delete',
+            LogCategory::forClass(self::class),
+        );
+        if ($deleted->isFailure()) {
+            return $deleted;
+        }
+        foreach ($deleted->getValue() as $row) {
+            $owed = $this->dataClears->owe(RowCast::int($row['id']), ConnectionDataClearReason::Deleted);
+            if ($owed->isFailure()) {
+                return $owed;
+            }
+        }
+
+        /** @var Result<null> */
+        return Result::success('Connections deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Marks every live connection that is not in the active set missing. When the active set is
+     * empty, config has no connections, and every live row is marked.
+     *
+     * @param list<int> $activeIds
+     * @return Result<list<string>> their names
+     */
+    private function markMissingConnections(array $activeIds): Result
+    {
+        $gone = self::notIn($activeIds, new SqlPlaceholderAllocator());
+
+        return $this->markMissing(new SqlFragment('deleted_at IS NULL' . $gone->sql, $gone->bindings));
+    }
+
+    /**
+     * Takes connections out of use and keeps their data. One whose data is being cleared already
+     * has its answer, so it gets no mark.
+     *
+     * @return Result<list<string>> the names of the ones marked
+     */
+    private function markMissing(SqlFragment $where): Result
+    {
+        /* sql-identifier: the fragment is a literal of this class and binds its values */
+        $marked = $this->sqliteStatementRunner->executeReturning(
+            "UPDATE connections SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,
+                    properties_json = CASE WHEN EXISTS (SELECT 1 FROM connection_data_clears d WHERE d.connection_id = connections.id) THEN properties_json
+                        ELSE json_set(CASE WHEN json_valid(properties_json) THEN properties_json ELSE '{}' END, :missing_path, json('{}')) END
+              WHERE " . $where->sql . ' RETURNING name, ' . MissingConnectionSql::isMissing('connections') . ' AS is_missing',
+            [':missing_path' => [MissingConnectionSql::PATH, SQLITE3_TEXT], ...$where->bindings],
+            'mark connections missing',
+            LogCategory::forClass(self::class),
+        );
+        if ($marked->isFailure()) {
+            return $marked;
+        }
+        $names = [];
+        foreach ($marked->getValue() as $row) {
+            if (RowCast::bool($row['is_missing'] ?? null)) {
+                $names[] = RowCast::string($row['name'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($names, 'Missing connections marked.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @param list<int> $activeIds */
+    private static function notIn(array $activeIds, SqlPlaceholderAllocator $allocator): SqlFragment
+    {
+        if ($activeIds === []) {
+            return new SqlFragment('');
+        }
+        $in = SqlFragment::placeholders(array_values(array_unique($activeIds)), $allocator, SQLITE3_INTEGER);
+
+        return new SqlFragment(' AND id NOT IN (' . $in->sql . ')', $in->bindings);
+    }
+}

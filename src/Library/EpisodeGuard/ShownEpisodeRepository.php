@@ -1,0 +1,673 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\EpisodeGuard;
+
+use App\Config\Model\MediaKind;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\TitleSearch;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\TitleYear;
+use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+
+/**
+ * Reads what the media servers show beside the episode map, and the marks of the files they show
+ * wrong on `mediaserver_entries`.
+ *
+ * A server that is off or gone, or was turned on and not read since, is left out of every read. Its
+ * marks stand as they were, with the events that named them.
+ */
+class ShownEpisodeRepository
+{
+    /** The connection `c` is on and its rows are what it shows now. */
+    public const string JUDGED = 'c.enabled = 1 AND c.deleted_at IS NULL AND c.episodes_unread_since IS NULL';
+
+    private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly MetadataProviderTitlesRegistry $titles,
+    ) {
+        $db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($db, $logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($db, $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The rows of these titles that may be wrong, which are those whose id differs from a sure
+     * match's, those the server matched to nothing, and those marked now. A marked row always
+     * comes back, so its mark goes when the reason does. A special, and an episode of an item that
+     * matched another work, is never wrong.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<list<ShownEpisode>>
+     */
+    public function suspects(array $titleIds): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlFragment::inList('me.media_title_id', $titleIds, $allocator);
+        $of = SqlFragment::inList('ox.media_title_id', $titleIds, $allocator);
+        $tmdb = SqlFragment::inList('m.service', $this->servicesOf(ExternalIdScheme::Tmdb), $allocator);
+        $tvdb = SqlFragment::inList('m.service', $this->servicesOf(ExternalIdScheme::Tvdb), $allocator);
+        $differs = static fn(string $column): string => 's.' . $column . ' IS NOT NULL AND m.provider_id <> CAST(s.' . $column . ' AS TEXT)'
+            . " AND instr(COALESCE(m.provider_ids_json, ''), '\"' || s." . $column . " || '\"') = 0";
+        $item = 'SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = s.connection_id AND t.remote_library_id IS s.remote_library_id';
+        $named = "COALESCE(t.guid, '') NOT LIKE 'local://%' AND (t.tmdb_id IS NOT NULL OR t.tvdb_id IS NOT NULL OR t.imdb_id IS NOT NULL)";
+        $judged = 'mv.number >= 1 AND NOT EXISTS (' . $item . ' AND t.matched_another_work = 1)';
+        $sure = "m.media_entry_id = me.id AND m.joined = 1 AND m.state IN ('sure', 'person') AND m.provider_id IS NOT NULL";
+        /* sql-identifier: the fragments are literals of this method and bound lists */
+        $rows = $this->runner->fetchAll(
+            'WITH identified(media_title_id, connection_id) AS MATERIALIZED (
+                SELECT DISTINCT ox.media_title_id, ix.connection_id FROM media_entries ox CROSS JOIN mediaserver_entries ix ON ix.media_entry_id = ox.id
+                 WHERE ' . $of->sql . ' AND (ix.tmdb_id IS NOT NULL OR ix.tvdb_id IS NOT NULL OR ix.imdb_id IS NOT NULL))
+             SELECT s.id, me.id AS entry_id, s.title, s.originally_available_at, s.shown_episode, mme.title AS manager_name, mme.release_date AS manager_date,
+                    ((s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND ' . $judged . ' AND EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ' AND ((' . $tmdb->sql . ' AND ' . $differs('tmdb_id') . ')
+                        OR (' . $tvdb->sql . ' AND ' . $differs('tvdb_id') . ")))) AS id_contradicts,
+                    ((s.guid LIKE 'local://%' OR (COALESCE(s.guid, '') NOT LIKE 'plex://%' AND s.tmdb_id IS NULL AND s.tvdb_id IS NULL AND s.imdb_id IS NULL AND s.originally_available_at IS NULL
+                            AND (me.media_title_id, s.connection_id) IN (SELECT media_title_id, connection_id FROM identified)))
+                        AND " . $judged . ' AND EXISTS (' . $item . ' AND ' . $named . ') AND NOT EXISTS (' . $item . ' AND NOT (' . $named . '))) AS unidentified,
+                    EXISTS (SELECT 1 FROM metadataprovider_entry_matches m WHERE ' . $sure . ') AS known
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+              WHERE ' . $in->sql . ' AND (s.shown_episode IS NOT NULL OR id_contradicts = 1 OR unidentified = 1)',
+            $in->bindings + $of->bindings + $tmdb->bindings + $tvdb->bindings,
+            'media server episodes that may be wrong',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $entries = array_values(array_unique(array_map(static fn(array $row): int => RowCast::int($row['entry_id'] ?? null), $rows->getValue())));
+        $known = $this->knownEpisodes($entries);
+        if ($known->isFailure()) {
+            return $known;
+        }
+
+        return Result::successWithArray(array_map(static function (array $row) use ($known): ShownEpisode {
+            $isKnown = RowCast::int($row['known'] ?? null) === 1;
+            $episodes = $known->getValue()[RowCast::int($row['entry_id'] ?? null)] ?? ['names' => [], 'dates' => []];
+
+            return new ShownEpisode(
+                RowCast::int($row['id'] ?? null),
+                RowCast::int($row['id_contradicts'] ?? null) === 1,
+                $isKnown && RowCast::int($row['unidentified'] ?? null) === 1,
+                RowCast::string($row['title'] ?? null),
+                RowCast::nullableString($row['originally_available_at'] ?? null),
+                [RowCast::string($row['manager_name'] ?? null), ...$episodes['names']],
+                [RowCast::string($row['manager_date'] ?? null), ...$episodes['dates']],
+                ShownEpisodeKind::tryFrom(RowCast::string($row['shown_episode'] ?? null)),
+                RowCast::int($row['entry_id'] ?? null),
+            );
+        }, $rows->getValue()), 'Media server episodes read.', LogLevel::Debug);
+    }
+
+    /**
+     * Marks rows, or takes the mark off where the kind is null. A row whose mark another merge
+     * changed since it was read is left.
+     *
+     * @param array<int, array{from: ShownEpisodeKind|null, to: ShownEpisodeKind|null}> $marks Keyed by row id.
+     * @return Result<int> The marks written.
+     */
+    public function mark(array $marks): Result
+    {
+        if ($marks === []) {
+            return Result::successWithInt(0, 'No mark to change.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $failure = null;
+        $written = $this->transactions->runImmediate(function () use ($marks, &$failure): int|false {
+            $now = DbClock::now();
+            $written = 0;
+            foreach ($marks as $rowId => ['from' => $from, 'to' => $kind]) {
+                $saved = $this->runner->execute(
+                    'UPDATE mediaserver_entries SET shown_episode = :kind, shown_episode_since = :since, shown_episode_notified_at = NULL, shown_episode_event_id = NULL, shown_episode_hidden_at = NULL WHERE id = :id AND shown_episode IS :from',
+                    [
+                        ':from'  => $from === null ? [null, SQLITE3_NULL] : [$from->value, SQLITE3_TEXT],
+                        ':kind'  => $kind === null ? [null, SQLITE3_NULL] : [$kind->value, SQLITE3_TEXT],
+                        ':since' => $kind === null ? [null, SQLITE3_NULL] : [$now, SQLITE3_TEXT],
+                        ':id'    => [$rowId, SQLITE3_INTEGER],
+                    ],
+                    'media server episode mark',
+                    LogCategory::forClass(self::class),
+                );
+                if ($saved->isFailure()) {
+                    $failure = $saved;
+
+                    return false;
+                }
+                $written += $saved->getValue();
+            }
+
+            return $written;
+        }, 'media server episode marks');
+        if ($failure instanceof Result) {
+            return $failure;
+        }
+
+        return is_int($written)
+            ? Result::successWithInt($written, 'Media server episode marks written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure('The media server episode marks were not written.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many files stand under each kind, hidden ones left out, or only the hidden ones when
+     * `$hidden` is true, which Hidden on Metadata Matches lists. A search counts only the files
+     * of the series whose name, year, or folder holds its text, and a set of series keeps or
+     * leaves out the files of those series.
+     *
+     * @return Result<array<string, int>> Keyed by kind.
+     */
+    public function counts(?int $titleId = null, ?TitleSearch $search = null, ?ShownEpisodeSeries $series = null, bool $hidden = false): Result
+    {
+        $searched = $search?->condition('mt', ':search');
+        $among = $series?->condition('me.media_title_id');
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED is a literal constant of this class, and the search's and the series' conditions are literal SQL over bound values */
+            'SELECT s.shown_episode AS kind, COUNT(*) AS files FROM mediaserver_entries s JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED
+                . ($titleId === null && $searched === null && $among === null ? '' : ' JOIN media_entries me ON me.id = s.media_entry_id')
+                . ($titleId === null ? '' : ' AND me.media_title_id = :media_title_id')
+                . ($among === null ? '' : ' AND ' . $among->sql)
+                . ($searched === null ? '' : ' JOIN media_titles mt ON mt.id = me.media_title_id AND ' . $searched->sql)
+                . ' WHERE s.shown_episode IS NOT NULL AND ' . self::hiddenCondition($hidden) . ' GROUP BY s.shown_episode LIMIT 10',
+            ($titleId === null ? [] : [':media_title_id' => [$titleId, SQLITE3_INTEGER]]) + ($searched->bindings ?? []) + ($among->bindings ?? []),
+            $hidden ? 'hidden media server episode counts' : 'wrong media server episode counts',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $counts = [];
+        foreach ($rows->getValue() as $row) {
+            $counts[RowCast::string($row['kind'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($counts, 'Wrong media server episodes counted.', LogLevel::Debug);
+    }
+
+    /**
+     * The files of these kinds, newest mark first, then by series and number, hidden ones left
+     * out, or only the hidden ones, the latest hidden first, when `$hidden` is true. A negative
+     * limit reads them all.
+     *
+     * Each row carries the name of the file the media server plays for it, from the server's own
+     * file rows, because two files of one episode, such as two copies in two libraries, cannot be
+     * told apart by the episode alone. A row with two files names the first the server listed,
+     * and a row the server names no file for has ''.
+     *
+     * The page is picked first, from what `idx_mediaserver_entries_shown_episode` holds of every
+     * marked row and from the episodes, seasons, and series it sorts by, and the rest of each row
+     * is read only for the rows of the page. The marked rows lie spread over the whole table, so
+     * reading the whole of each one fetches a page of the database from the disk for every marked
+     * row when the database is not in memory, which on a large library makes a page take seconds.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @param int|null $titleId Only those of one series.
+     * @param string|null $eventId Only those one event names.
+     * @param TitleSearch|null $search Only those of the series whose name, year, or folder holds its text.
+     * @param ShownEpisodeSeries|null $series Only those of a set of series, or all but those.
+     * @param bool $hidden Only the files a person hid.
+     * @return Result<list<ShownEpisodeRow>>
+     */
+    public function page(array $kinds, int $limit, int $offset, ?int $titleId = null, ?string $eventId = null, ?TitleSearch $search = null, ?ShownEpisodeSeries $series = null, bool $hidden = false): Result
+    {
+        if ($kinds === []) {
+            return Result::successWithArray([], 'No kind shown.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('s.shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+        $searched = $search?->condition('mt', ':search');
+        $among = $series?->condition('mt.id');
+        $order = ($hidden ? 's.shown_episode_hidden_at DESC, ' : '') . 's.shown_episode_since DESC, mt.title COLLATE NOCASE, mt.id, mv.number, me.number, s.id';
+        /* sql-identifier: the fragments are literals of this method and bound lists */
+        $rows = $this->runner->fetchAll(
+            'WITH page(id, place) AS MATERIALIZED (
+                SELECT s.id, row_number() OVER (ORDER BY ' . $order . ')
+                  FROM mediaserver_entries s
+                 CROSS JOIN media_entries me ON me.id = s.media_entry_id
+                  JOIN media_volumes mv ON mv.id = me.media_volume_id
+                  JOIN media_titles mt ON mt.id = me.media_title_id
+                  JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+                 WHERE s.shown_episode IS NOT NULL AND ' . $in->sql . ' AND ' . self::hiddenCondition($hidden)
+                . ($titleId === null ? '' : ' AND mt.id = :media_title_id')
+                . ($eventId === null ? '' : ' AND s.shown_episode_event_id = :event_id AND s.shown_episode_notified_at IS NULL')
+                . ($searched === null ? '' : ' AND ' . $searched->sql)
+                . ($among === null ? '' : ' AND ' . $among->sql) . '
+                 ORDER BY ' . $order . '
+                 LIMIT :limit OFFSET :offset)
+             SELECT s.id, s.service, s.connection_id, s.remote_library_id, s.remote_id, s.shown_episode, s.shown_episode_since, s.title AS shows, s.originally_available_at,
+                    mt.id AS title_id, mt.title, mt.release_year, c.name AS connection_name, mv.number AS season_number, me.number, COALESCE(mme.title, me.name) AS holds,
+                    (SELECT f.filename FROM mediaserver_files sf JOIN media_files f ON f.id = sf.media_file_id
+                      WHERE sf.connection_id = s.connection_id AND sf.remote_id = s.remote_id ORDER BY sf.id LIMIT 1) AS file_name
+               FROM page p
+              CROSS JOIN mediaserver_entries s ON s.id = p.id
+              CROSS JOIN media_entries me ON me.id = s.media_entry_id
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+               JOIN media_titles mt ON mt.id = me.media_title_id
+               JOIN connections c ON c.id = s.connection_id
+               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+              ORDER BY p.place',
+            $in->bindings + [':limit' => [$limit, SQLITE3_INTEGER], ':offset' => [$offset, SQLITE3_INTEGER]]
+                + ($titleId === null ? [] : [':media_title_id' => [$titleId, SQLITE3_INTEGER]])
+                + ($eventId === null ? [] : [':event_id' => [$eventId, SQLITE3_TEXT]])
+                + ($searched->bindings ?? [])
+                + ($among->bindings ?? []),
+            $hidden ? 'hidden media server episodes' : 'wrong media server episodes',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): ShownEpisodeRow => new ShownEpisodeRow(
+            RowCast::int($row['id'] ?? null),
+            RowCast::int($row['title_id'] ?? null),
+            RowCast::string($row['title'] ?? null),
+            RowCast::nullableInt($row['release_year'] ?? null),
+            RowCast::string($row['service'] ?? null),
+            RowCast::string($row['connection_name'] ?? null),
+            RowCast::int($row['connection_id'] ?? null),
+            RowCast::string($row['remote_library_id'] ?? null),
+            RowCast::string($row['remote_id'] ?? null),
+            ShownEpisodeKind::from(RowCast::string($row['shown_episode'] ?? null)),
+            RowCast::int($row['season_number'] ?? null),
+            RowCast::int($row['number'] ?? null),
+            RowCast::string($row['holds'] ?? null),
+            RowCast::string($row['shows'] ?? null),
+            RowCast::nullableString($row['originally_available_at'] ?? null),
+            RowCast::string($row['shown_episode_since'] ?? null),
+            RowCast::string($row['file_name'] ?? null),
+        ), $rows->getValue()), 'Wrong media server episodes read.', LogLevel::Debug);
+    }
+
+    /**
+     * Hides one file while the server shows it wrong in the same way, or every file of a series that stands
+     * under these kinds.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @return Result<int> The files hidden.
+     */
+    public function hide(array $kinds, ?int $rowId, ?int $titleId): Result
+    {
+        $in = SqlFragment::inList('shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+
+        return $this->runner->execute(
+            /* sql-identifier: JUDGED is a literal constant of this class */
+            'UPDATE mediaserver_entries SET shown_episode_hidden_at = :now WHERE ' . $in->sql . ' AND shown_episode_hidden_at IS NULL AND connection_id IN (SELECT c.id FROM connections c WHERE ' . self::JUDGED . ') AND '
+                . ($rowId !== null ? 'id = :id' : 'media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :id)'),
+            $in->bindings + [':now' => [DbClock::now(), SQLITE3_TEXT], ':id' => [$rowId ?? (int) $titleId, SQLITE3_INTEGER]],
+            'wrong media server episode hide',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Lists one hidden file under its kind again. A file that is not hidden is left.
+     *
+     * @return Result<int> The files unhidden.
+     */
+    public function unhide(int $rowId): Result
+    {
+        return $this->runner->execute(
+            'UPDATE mediaserver_entries SET shown_episode_hidden_at = NULL WHERE id = :id AND shown_episode_hidden_at IS NOT NULL',
+            [':id' => [$rowId, SQLITE3_INTEGER]],
+            'hidden media server episode unhide',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Gives the files marked by an instant that no event names an event each server's share. The id
+     * is kept before the event is, so a process that ends between the two raises the same event.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @param callable(): string $newId
+     * @return Result<int> The files given one.
+     */
+    public function assignEvents(array $kinds, string $markedBy, callable $newId): Result
+    {
+        $in = SqlFragment::inList('shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+        $open = $in->sql . ' AND shown_episode_hidden_at IS NULL AND shown_episode_notified_at IS NULL AND shown_episode_event_id IS NULL AND shown_episode_since <= :marked_by AND connection_id IN (SELECT c.id FROM connections c WHERE ' . self::JUDGED . ')';
+        $bindings = $in->bindings + [':marked_by' => [$markedBy, SQLITE3_TEXT]];
+        /* sql-identifier: $open is literal SQL of this method and a bound list */
+        $servers = $this->runner->fetchColumnList(
+            'SELECT DISTINCT connection_id FROM mediaserver_entries WHERE ' . $open . ' ORDER BY connection_id LIMIT 100',
+            $bindings,
+            'media servers with wrong episodes to announce',
+            LogCategory::forClass(self::class),
+        );
+        if ($servers->isFailure()) {
+            return Result::databaseFailure($servers->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $given = 0;
+        foreach ($servers->getValue() as $connectionId) {
+            /* sql-identifier: $open is literal SQL of this method and a bound list */
+            $done = $this->runner->execute(
+                'UPDATE mediaserver_entries SET shown_episode_event_id = :event_id WHERE ' . $open . ' AND connection_id = :connection_id',
+                $bindings + [':event_id' => [$newId(), SQLITE3_TEXT], ':connection_id' => [RowCast::int($connectionId), SQLITE3_INTEGER]],
+                'wrong media server episodes event',
+                LogCategory::forClass(self::class),
+            );
+            if ($done->isFailure()) {
+                return $done;
+            }
+            $given += $done->getValue();
+        }
+
+        return Result::successWithInt($given, 'Wrong media server episodes given an event.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What each event that is not kept yet says: the files of these kinds one server shows wrong.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @return Result<list<array{eventId: string, server: string, another: int, unmatched: int, titles: int}>>
+     */
+    public function unannounced(array $kinds): Result
+    {
+        $in = SqlFragment::inList('s.shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+        $rows = $this->runner->fetchAll(
+            "SELECT s.shown_episode_event_id AS event_id, c.name, SUM(s.shown_episode = 'another') AS another, SUM(s.shown_episode = 'unmatched') AS unmatched, COUNT(DISTINCT me.media_title_id) AS titles
+               FROM mediaserver_entries s
+              CROSS JOIN media_entries me ON me.id = s.media_entry_id
+               JOIN connections c ON c.id = s.connection_id AND " . self::JUDGED . "
+              WHERE " . $in->sql . ' AND s.shown_episode_hidden_at IS NULL AND s.shown_episode_notified_at IS NULL AND s.shown_episode_event_id IS NOT NULL
+              GROUP BY s.shown_episode_event_id
+              ORDER BY s.shown_episode_event_id',
+            $in->bindings,
+            'wrong media server episodes to announce',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): array => [
+            'eventId'      => RowCast::string($row['event_id'] ?? null),
+            'server'       => RowCast::string($row['name'] ?? null),
+            'another'      => RowCast::int($row['another'] ?? null),
+            'unmatched'    => RowCast::int($row['unmatched'] ?? null),
+            'titles'       => RowCast::int($row['titles'] ?? null),
+        ], $rows->getValue()), 'Wrong media server episodes to announce read.', LogLevel::Debug);
+    }
+
+    /**
+     * Records that a kept event names these files, after it is kept. The event's other files, which
+     * a person hid or whose kind is off, are free for a later event.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @return Result<int>
+     */
+    public function announced(array $kinds, string $eventId): Result
+    {
+        $in = SqlFragment::inList('shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+
+        return $this->runner->execute(
+            'UPDATE mediaserver_entries SET shown_episode_event_id = NULL,
+                    shown_episode_notified_at = CASE WHEN ' . $in->sql . ' AND shown_episode_hidden_at IS NULL THEN :now ELSE shown_episode_notified_at END
+              WHERE shown_episode IS NOT NULL AND shown_episode_event_id = :event_id',
+            $in->bindings + [
+                ':now'      => [DbClock::now(), SQLITE3_TEXT],
+                ':event_id' => [$eventId, SQLITE3_TEXT],
+            ],
+            'wrong media server episodes announced',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The servers that were turned on and not read since, with when.
+     *
+     * @return Result<list<array{id: int, key: string, since: string}>>
+     */
+    public function unreadServers(): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT id, config_key, episodes_unread_since FROM connections WHERE enabled = 1 AND deleted_at IS NULL AND episodes_unread_since IS NOT NULL ORDER BY id LIMIT 100',
+            [],
+            'media servers turned on and not read',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): array => [
+            'id'    => RowCast::int($row['id'] ?? null),
+            'key'   => RowCast::string($row['config_key'] ?? null),
+            'since' => RowCast::string($row['episodes_unread_since'] ?? null),
+        ], $rows->getValue()), 'Media servers read.', LogLevel::Debug);
+    }
+
+    /**
+     * Counts a server again, unless it was turned off and on since.
+     *
+     * @return Result<int>
+     */
+    public function markRead(int $connectionId, string $since): Result
+    {
+        return $this->runner->execute(
+            'UPDATE connections SET episodes_unread_since = NULL WHERE id = :id AND episodes_unread_since = :since',
+            [':id' => [$connectionId, SQLITE3_INTEGER], ':since' => [$since, SQLITE3_TEXT]],
+            'media server read again',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The series a server holds episodes of.
+     *
+     * @return Result<list<int>>
+     */
+    public function seriesOn(int $connectionId): Result
+    {
+        $rows = $this->runner->fetchColumnList(
+            /* bulk-read-allow: one int per series of one server, about 11,000 on the reference library */
+            'SELECT mt.id FROM media_titles mt WHERE mt.kind = :kind
+                AND EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id AND s.connection_id = :connection_id WHERE me.media_title_id = mt.id)
+              ORDER BY mt.id',
+            [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'series on a media server',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series read.', LogLevel::Debug);
+    }
+
+    /**
+     * Each media server that is judged now and holds a series, by name, with the episodes of
+     * series it shows and the files it shows wrong, hidden ones left out.
+     *
+     * The episodes are the servers' own counts of each series' episodes, `leaf_count`, which a
+     * sync keeps, because counting the rows of `mediaserver_entries` that belong to a series takes
+     * about 1.3 s over the 1.7 million rows of the reference library, which also holds the tracks
+     * of albums, and the sum of `leaf_count` takes about 165 ms and differs from it by less than
+     * one in a thousand. {@see \App\Web\Services\WrongEpisodeReview::servers()} keeps the answer
+     * until the database changes.
+     *
+     * @param list<ShownEpisodeKind> $kinds The kinds of wrong file counted.
+     * @return Result<list<array{connectionId: int, name: string, shown: int, wrong: int}>>
+     */
+    public function servers(array $kinds): Result
+    {
+        $shown = $this->runner->fetchAll(
+            /* plan-audit-allow: one pass over the series rows of mediaserver_titles, about 25,000 on the reference library, for the overview of Metadata Matches, which keeps the answer until the database changes */
+            'SELECT c.id, c.name, SUM(x.leaf_count) AS shown FROM mediaserver_titles x JOIN connections c ON c.id = x.connection_id AND ' . self::JUDGED . '
+              WHERE x.library_type = :series GROUP BY c.id, c.name ORDER BY c.name COLLATE NOCASE, c.id LIMIT 100',
+            [':series' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+            'episodes media servers show',
+            LogCategory::forClass(self::class),
+        );
+        if ($shown->isFailure()) {
+            return $shown;
+        }
+        $in = SqlFragment::inList('s.shown_episode', self::values($kinds), new SqlPlaceholderAllocator());
+        $wrong = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED is a literal constant of this class, and the kinds are a bound list */
+            'SELECT s.connection_id, COUNT(*) AS files FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
+               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+              WHERE s.shown_episode IS NOT NULL AND ' . $in->sql . ' AND s.shown_episode_hidden_at IS NULL GROUP BY s.connection_id LIMIT 100',
+            $in->bindings,
+            'wrong episodes by media server',
+            LogCategory::forClass(self::class),
+        );
+        if ($wrong->isFailure()) {
+            return $wrong;
+        }
+        $files = [];
+        foreach ($wrong->getValue() as $row) {
+            $files[RowCast::int($row['connection_id'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): array => [
+            'connectionId' => RowCast::int($row['id'] ?? null),
+            'name'         => RowCast::string($row['name'] ?? null),
+            'shown'        => RowCast::int($row['shown'] ?? null),
+            'wrong'        => $files[RowCast::int($row['id'] ?? null)] ?? 0,
+        ], $shown->getValue()), 'Media servers counted.', LogLevel::Debug);
+    }
+
+    /**
+     * What each media server that is judged now shows of each of these series: how many of the
+     * series' episodes it holds, and how many of them it shows as another episode or as none,
+     * hidden ones left out and only the kinds a person turned on counted. Each episode counts once
+     * for a server that holds the series in two libraries. A series no such server holds is left
+     * out. Episodes' rows read it for the series of one page, through the index on
+     * `media_entry_id`, so it reads only the episodes of those series.
+     *
+     * @param list<int> $titleIds
+     * @param list<ShownEpisodeKind> $kinds The kinds of wrong file counted.
+     * @return Result<array<int, list<array{connectionId: int, name: string, service: string, files: int, another: int, unmatched: int}>>> By series, the servers by name.
+     */
+    public function seriesOnServers(array $titleIds, array $kinds): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series asked about.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $counted = array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds);
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED is a literal constant of this class, and the series are a bound list */
+            /* bulk-read-allow: one row per series and media server, a page of series at a time */
+            'SELECT me.media_title_id, c.id AS connection_id, c.name, c.type, COUNT(DISTINCT me.id) AS files,
+                    COUNT(DISTINCT CASE WHEN s.shown_episode = :another AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS another,
+                    COUNT(DISTINCT CASE WHEN s.shown_episode = :unmatched AND s.shown_episode_hidden_at IS NULL THEN me.id END) AS unmatched
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+              WHERE ' . $in->sql . '
+              GROUP BY me.media_title_id, c.id, c.name, c.type
+              ORDER BY me.media_title_id, c.name COLLATE NOCASE, c.id',
+            $in->bindings + [
+                ':another'   => [in_array(ShownEpisodeKind::Another->value, $counted, true) ? ShownEpisodeKind::Another->value : '', SQLITE3_TEXT],
+                ':unmatched' => [in_array(ShownEpisodeKind::Unmatched->value, $counted, true) ? ShownEpisodeKind::Unmatched->value : '', SQLITE3_TEXT],
+            ],
+            'what media servers show of series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $servers = [];
+        foreach ($rows->getValue() as $row) {
+            $servers[RowCast::int($row['media_title_id'] ?? null)][] = [
+                'connectionId' => RowCast::int($row['connection_id'] ?? null),
+                'name'         => RowCast::string($row['name'] ?? null),
+                'service'      => RowCast::string($row['type'] ?? null),
+                'files'        => RowCast::int($row['files'] ?? null),
+                'another'      => RowCast::int($row['another'] ?? null),
+                'unmatched'    => RowCast::int($row['unmatched'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($servers, 'Media servers of series counted.', LogLevel::Debug);
+    }
+
+    /**
+     * A series' name with its year, '' for one that is gone.
+     *
+     * @return Result<string>
+     */
+    public function seriesName(int $titleId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT title, release_year FROM media_titles WHERE id = :id',
+            [':id' => [$titleId, SQLITE3_INTEGER]],
+            'series name',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $year = RowCast::nullableInt($row->getValue()['release_year'] ?? null);
+
+        return Result::successWithString(TitleYear::name(RowCast::string($row->getValue()['title'] ?? null), $year), 'Series name read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The condition on `s` that keeps the files a person hid, or those nobody hid. */
+    private static function hiddenCondition(bool $hidden): string
+    {
+        return $hidden ? 's.shown_episode_hidden_at IS NOT NULL' : 's.shown_episode_hidden_at IS NULL';
+    }
+
+    /**
+     * @param list<ShownEpisodeKind> $kinds
+     * @return non-empty-list<string> The stored values, or one no row holds.
+     */
+    private static function values(array $kinds): array
+    {
+        return $kinds === [] ? [''] : array_map(static fn(ShownEpisodeKind $kind): string => $kind->value, $kinds);
+    }
+
+    /**
+     * The names and dates the providers hold of what each entry is sure to be.
+     *
+     * @param list<int> $entryIds
+     * @return Result<array<int, array{names: list<string>, dates: list<string>}>>
+     */
+    private function knownEpisodes(array $entryIds): Result
+    {
+        $known = [];
+        foreach (array_chunk($entryIds, 500) as $chunk) {
+            $in = SqlFragment::inList('m.media_entry_id', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                "SELECT m.media_entry_id, e.name, e.air_date
+                   FROM metadataprovider_entry_matches m
+                   JOIN media_entries me ON me.id = m.media_entry_id
+                  CROSS JOIN json_each(COALESCE(m.provider_ids_json, json_array(m.provider_id))) ids
+                   JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service AND e.provider_id = ids.value
+                  WHERE " . $in->sql . " AND m.joined = 1 AND m.state IN ('sure', 'person')",
+                $in->bindings,
+                'known episodes',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $entryId = RowCast::int($row['media_entry_id'] ?? null);
+                $known[$entryId] ??= ['names' => [], 'dates' => []];
+                $known[$entryId]['names'][] = RowCast::string($row['name'] ?? null);
+                $known[$entryId]['dates'][] = RowCast::string($row['air_date'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($known, 'Known episodes read.', LogLevel::Debug);
+    }
+
+    /** @return non-empty-list<string> The provider types of a scheme, or one that names none. */
+    private function servicesOf(ExternalIdScheme $scheme): array
+    {
+        $types = array_values(array_filter($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme));
+
+        return $types === [] ? [''] : $types;
+    }
+}

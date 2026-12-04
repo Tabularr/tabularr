@@ -1,0 +1,481 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Manage;
+
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
+use App\Library\Release\ReleaseFactsParser;
+use App\MediaManager\MediaManagerPathRouter;
+use App\MediaManager\MediaManagerTitleTagger;
+use App\MediaManager\MediaManagerTitleTaggers;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\MetadataChangeFact;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\TaskOptionValidator;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Logging\BatchLogPresenter;
+
+/**
+ * Puts a tag on a file's series or movie in Sonarr or Radarr. Add Release Group Tags tags the
+ * release group Sonarr or Radarr records for the file, and Add Streaming Service Tags tags the
+ * streaming service the file name gives. Each reads only the list it declares, so the other kind
+ * never comes into it.
+ *
+ * The release group comes from Sonarr's or Radarr's own record of the file, which a library scan
+ * keeps in `mediamanager_files`, because a group read from the file name can be wrong, and a
+ * title Sonarr or Radarr does not hold cannot carry a tag anyway.
+ */
+abstract class AbstractFilenameTagTask extends AbstractBatchProcessor implements TaskOptionValidator
+{
+    /** @var list<string> */
+    public const array DEFAULT_TAG_LIST = [];
+
+    /** A title the user tagged with this in Sonarr or Radarr is never auto-tagged. */
+    public const string DEFAULT_OPT_OUT_TAG = 'dont-auto-tag';
+
+    /**
+     * Removing a tag a person may have set by hand is the riskier choice, so a title keeps every
+     * listed group tag it carries unless the run asks for the extra ones to go.
+     */
+    public const bool DEFAULT_REMOVE_DUPLICATES = false;
+
+    #[SkipReason(when: 'No Sonarr or Radarr connection has a root folder over the file\'s path.', blocked: true)]
+    private const string NO_MEDIA_MANAGER = 'No media manager covers this title';
+
+    #[SkipReason(when: 'The title carries the *Opt-Out Tag* in Sonarr or Radarr, compared without regard to case.')]
+    private const string OPTED_OUT = 'The title has the opt-out tag {tag}';
+
+    #[SkipReason(when: 'Sonarr or Radarr answers the first tag change without applying it, as when it finds no title at the file\'s folder. Its answer follows the reason.', blocked: true)]
+    private const string TAG_NOT_TAKEN = 'The media manager did not take the tag change';
+
+    #[SkipReason(when: 'Sonarr or Radarr records no release group for the file, as for a file it does not track or a release whose group it could not tell, so Add Release Group Tags has no group to tag.')]
+    private const string NO_RELEASE_GROUP = '{manager} records no release group for this file';
+
+    public function __construct(
+        Config           $config,
+        LoggerInterface  $logger,
+        ResultHandler    $resultHandler,
+        private readonly MediaManagerPathRouter   $router,
+        private readonly MediaManagerTitleTaggers $taggers,
+        private readonly ReleaseFactsParser $releaseFactsParser,
+        private readonly TaskRunOptions   $taskRunOptions,
+        private readonly BatchLogPresenter $presenter,
+        private readonly MediaManagerSatelliteRepository $mediaManagerFiles,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /** Whether the task tags release groups, rather than streaming services. */
+    abstract protected function tagsReleaseGroups(): bool;
+
+    #[\Override]
+    public function beforeBatch(BatchContext $batch): void
+    {
+        // This task reports per title, so the per-file banner stays off. Banner visibility
+        // is per-run state, and the presenter resets it at every run start.
+        $this->presenter->setShowItemPath(false);
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $filePath = $taskRunFile->getRealPath();
+        $filename = basename($filePath);
+
+        $this->logger->verbose("Processing file: $filename");
+
+        // Fetch the current tags once.
+        $tagger = $this->tagger($filePath, 'getTags');
+        if ($tagger === null) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_MEDIA_MANAGER));
+        }
+        $currentTags = $tagger->tagLabels($filePath);
+
+        $this->logger->debug(sprintf(
+            'Current tags on title (%s): %s',
+            CountFormatter::format(count($currentTags)),
+            implode(', ', $currentTags) ?: '(none)',
+        ));
+
+        $optOutTag = strtolower(trim(Cast::toString(
+            $this->taskRunOptions->get('opt_out_tag', self::DEFAULT_OPT_OUT_TAG),
+            self::DEFAULT_OPT_OUT_TAG,
+        )));
+        foreach ($currentTags as $tag) {
+            $existing = strtolower($tag);
+            if ($optOutTag !== '' && $existing === $optOutTag) {
+                $this->logger->verbose("Found '" . $optOutTag . "'. The title is skipped.");
+                return ItemResult::skipped(TaskSkip::of(self::OPTED_OUT, tag: $optOutTag), null);
+            }
+        }
+
+        // Deduplicate the release-group tags. When more than one is already on the title,
+        // the first one found is kept and the rest are removed. This is a repair step for
+        // tags applied by hand or by a defect, and it does nothing under normal operation.
+        $removedTags = [];
+        if ($this->tagsReleaseGroups() && $this->optionEnabled('remove_duplicate_release_group_tags', self::DEFAULT_REMOVE_DUPLICATES)) {
+            $currentTags = $this->deduplicateReleaseGroupTags($filePath, $currentTags, $removedTags);
+        }
+
+        $releaseGroup = $this->tagsReleaseGroups() ? $this->recordedReleaseGroup($taskRunFile) : null;
+        $added = $this->tagsReleaseGroups()
+            ? $this->processReleaseGroup($releaseGroup, $filePath, $currentTags)
+            : $this->processStreamingService($this->releaseFactsParser->parse($filename, $this->streamingServices())->streamingService, $filePath, $currentTags);
+        $addedTags = $added === null ? [] : [$added];
+
+        if ($addedTags === [] && $removedTags === [] && $this->tagsReleaseGroups() && $releaseGroup === null) {
+            return ItemResult::unchanged(TaskSkip::of(self::NO_RELEASE_GROUP, manager: $this->router->connectionName($filePath)));
+        }
+        if ($addedTags === [] && $removedTags === []) {
+            $this->logger->verbose('No new tag was added for this title.');
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markEvaluated()->report($this->tagReport([], [], $currentTags, $filePath))->build(),
+            );
+        }
+
+        // A dry run wrote nothing to Servarr, so it reports the projection rather than
+        // facts. Recording a fact here would put a change into the durable event log that
+        // never happened.
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markWouldChange()->report($this->tagReport($addedTags, $removedTags, $currentTags, $filePath))->build(),
+            );
+        }
+
+        $builder = new ProcessOutcomeBuilder();
+        $accepted = ['removeTag' => [], 'addTag' => []];
+        foreach (['removeTag' => $removedTags, 'addTag' => $addedTags] as $operation => $tags) {
+            foreach ($tags as $tag) {
+                $result = ($operation === 'addTag' ? $tagger->addTag($filePath, $tag) : $tagger->removeTag($filePath, $tag))
+                    ->log($this->resultHandler, __METHOD__);
+                if ($result->isFailure()) {
+                    if ($accepted['removeTag'] === [] && $accepted['addTag'] === []) {
+                        return Result::commandFailure('Could not update the tags')->withCause($result);
+                    }
+                    return $this->partialTagFailure($result, $builder, $accepted['addTag'], $accepted['removeTag'], $tag, $operation === 'addTag');
+                }
+                if (!$result->getValue()) {
+                    if ($accepted['removeTag'] === [] && $accepted['addTag'] === []) {
+                        return ItemResult::skipped(TaskSkip::of(self::TAG_NOT_TAKEN)->withDetail(FileReportDetail::output($result->getMessage())));
+                    }
+                    return $this->partialTagFailure($result, $builder, $accepted['addTag'], $accepted['removeTag'], $tag, $operation === 'addTag');
+                }
+                $accepted[$operation][] = $tag;
+                $builder->recordMetadataChange($operation === 'addTag'
+                    ? MetadataChangeFact::mediaManagerTagAdded($tag)
+                    : MetadataChangeFact::mediaManagerTagRemoved($tag));
+            }
+        }
+        $this->logger->info('Updated the tags for ' . $filePath . '.');
+
+        // The tags are the change. They leave the file's bytes untouched, so there is no
+        // FileReplacement to show for it. The facts above are this item's evidence, and
+        // without them a run that pinned two tags reports "1 file processed", which is
+        // indistinguishable from a no-op.
+        return Result::successWithObject($builder->report($this->tagReport($addedTags, $removedTags, $currentTags, $filePath))->build());
+    }
+
+    /**
+     * The failed outcome of a tag update that stopped after an accepted change. It lists the
+     * accepted tags and the one that was not applied.
+     *
+     * @param Result<bool> $result
+     * @param list<string> $added
+     * @param list<string> $removed
+     * @return Result<ProcessOutcome>
+     */
+    private function partialTagFailure(Result $result, ProcessOutcomeBuilder $builder, array $added, array $removed, string $tag, bool $adding): Result
+    {
+        $failure = Result::commandFailure('Could not update the tags')->withCause($result)
+            ->log($this->resultHandler, __METHOD__);
+        $report = FileReport::failure($failure);
+        foreach ($this->tagRows($added, $removed, []) as $row) {
+            $report = $report->withDetail($row);
+        }
+        $report = $report->withDetail(FileReportDetail::tags($adding ? 'Not added' : 'Not removed', [['text' => $tag]], FileReportTagTone::Fact));
+
+        return Result::successWithObject($builder->markFailed()->report($report)->build());
+    }
+
+    /**
+     * The release group Sonarr or Radarr records for the file, or null when it records none or
+     * does not track the file. A run of library files names each file's row, and a file a run
+     * reached by path alone is looked up by it.
+     */
+    private function recordedReleaseGroup(TaskRunFile $file): ?string
+    {
+        $mediaFileId = $file->getMediaFileId();
+        if ($mediaFileId === null || $mediaFileId < 1) {
+            $found = $this->mediaManagerFiles->findMediaFileIdByPath($file->getRealPath())->log($this->resultHandler, __METHOD__);
+            $mediaFileId = $found->isSuccess() ? $found->getValue() : 0;
+        }
+        if ($mediaFileId < 1) {
+            return null;
+        }
+        $group = $this->mediaManagerFiles->findFileByMediaFileId($mediaFileId)?->releaseGroup;
+
+        return $group === null || trim($group) === '' ? null : trim($group);
+    }
+
+    /**
+     * Keep the listed release-group tag that comes first in Release Groups to Tag and remove the
+     * other listed ones when the title carries more than one. It returns the updated tag list.
+     *
+     * @param list<string> $currentTags The labels on the title.
+     * @param list<string> $removedTags Out-param: labels removed (or, on a dry run, that would be).
+     * @return list<string>
+     */
+    private function deduplicateReleaseGroupTags(string $filePath, array $currentTags, array &$removedTags = []): array
+    {
+        $releaseGroups = $this->releaseGroups();
+
+        $carried = array_map(strtolower(...), $currentTags);
+        $found = array_values(array_filter($releaseGroups, static fn(string $group): bool => in_array($group, $carried, true)));
+
+        if (count($found) <= 1) {
+            $this->logger->debug(sprintf(
+                'Release group tag check: %s found (%s). No deduplication is needed.',
+                CountFormatter::format(count($found)),
+                implode(', ', $found) ?: 'none',
+            ));
+            return $currentTags;
+        }
+
+        // Keep the first one and remove the rest.
+        $keep = $found[0];
+        $toRemove = array_slice($found, 1);
+
+        $this->logger->info(sprintf(
+            'Found %s release group tags on title: [%s]. Keeping "%s", removing: [%s].',
+            CountFormatter::format(count($found)),
+            implode(', ', $found),
+            $keep,
+            implode(', ', $toRemove),
+        ));
+
+        foreach ($toRemove as $tagLabel) {
+            if ($this->runOptions->isDryRun()) {
+                $this->logger->info("Dry run: would remove duplicate release group tag '$tagLabel'.");
+                $removedTags[] = $tagLabel;
+                continue;
+            }
+            $this->logger->verbose("Removing duplicate release group tag: '$tagLabel'");
+
+            $removedTags[] = $tagLabel;
+        }
+
+        // Rebuild currentTags without the removed labels, so everything downstream sees a
+        // clean state.
+        $removeSet = array_flip($toRemove);
+        return array_values(array_filter(
+            $currentTags,
+            static fn(string $t): bool => !isset($removeSet[strtolower($t)]),
+        ));
+    }
+
+    /**
+     * @param list<string> $currentTags
+     * @return string|null The tag added (or, on a dry run, that would be); null when none was.
+     */
+    private function processReleaseGroup(?string $releaseGroup, string $filePath, array $currentTags): ?string
+    {
+        $releaseGroups = $this->releaseGroups();
+
+        if ($releaseGroup === null) {
+            return null;
+        }
+
+        $tagToAdd = '-' . strtolower($releaseGroup);
+
+        if (!in_array($tagToAdd, $releaseGroups, true)) {
+            $this->logger->debug("Release group '$tagToAdd' not in allowed list (" . implode(', ', $releaseGroups) . ").");
+            return null;
+        }
+
+        $this->logger->verbose("Release group '$tagToAdd' is in the allowed list.");
+
+        if ($this->hasConflictingLockingTag($currentTags, $releaseGroups, $tagToAdd)) {
+            $this->logger->verbose("Title already has a different release group locking tag. Skipping '$tagToAdd'.");
+            return null;
+        }
+
+        return $this->addTagIfNotExists($filePath, $tagToAdd, 'release group', $currentTags);
+    }
+
+    /**
+     * @param list<string> $currentTags
+     * @return string|null The tag added (or, on a dry run, that would be); null when none was.
+     */
+    private function processStreamingService(?string $service, string $filePath, array $currentTags): ?string
+    {
+        $streamingServices = $this->streamingServices();
+
+        if ($service === null) {
+            return null;
+        }
+
+        $tagToAdd = strtolower($service);
+
+        if (!in_array($tagToAdd, $streamingServices, true)) {
+            $this->logger->debug("Streaming service '$tagToAdd' not in allowed list.");
+            return null;
+        }
+
+        $this->logger->verbose("Streaming service '$tagToAdd' is in the allowed list.");
+
+        if ($this->hasConflictingLockingTag($currentTags, $streamingServices, $tagToAdd)) {
+            $this->logger->verbose("Title already has a different streaming service tag. Skipping '$tagToAdd'.");
+            return null;
+        }
+
+        return $this->addTagIfNotExists($filePath, $tagToAdd, 'streaming service', $currentTags);
+    }
+
+    /** @param list<string> $currentTags
+     * @param string[] $allowedList
+     */
+    private function hasConflictingLockingTag(array $currentTags, array $allowedList, string $tagToAdd): bool
+    {
+        foreach ($currentTags as $tag) {
+            $existing = strtolower($tag);
+            if (in_array($existing, $allowedList, true) && $existing !== $tagToAdd) {
+                $this->logger->debug(sprintf(
+                    'Conflict: existing tag "%s" is in the allowed list and differs from "%s".',
+                    $existing,
+                    $tagToAdd,
+                ));
+                return true;
+            }
+        }
+        $this->logger->debug(sprintf('No conflicting locking tag found for "%s".', $tagToAdd));
+        return false;
+    }
+
+    /**
+     * Plans a missing tag for the caller to apply and record after acceptance.
+     * @param list<string> $currentTags
+     */
+    private function addTagIfNotExists(string $filePath, string $tagToAdd, string $type, array $currentTags): ?string
+    {
+        foreach ($currentTags as $tag) {
+            if (strtolower($tag) === $tagToAdd) {
+                $this->logger->debug("Tag '$tagToAdd' already exists on the title, so it is skipped.");
+                return null;
+            }
+        }
+
+        $this->logger->verbose("Adding $type tag: '$tagToAdd'");
+
+        if ($this->runOptions->isDryRun()) {
+            $this->logger->info("Dry run: would add tag '$tagToAdd'");
+            return $tagToAdd; // Reported as a projection by the caller, never as a fact.
+        }
+
+        return $tagToAdd;
+    }
+
+    /**
+     * The tagger of the media manager that covers the file, looked up for each call. `$operation`
+     * names the call in the debug line for a file no media manager covers.
+     */
+    private function tagger(string $filePath, string $operation): ?MediaManagerTitleTagger
+    {
+        return $this->router->serviceFor($this->taggers, $filePath, $operation);
+    }
+
+    /**
+     * The accepted tags, or the same projection on a dry run.
+     *
+     * @param list<string> $added
+     * @param list<string> $removed
+     * @param list<string> $kept
+     */
+    private function tagReport(array $added, array $removed, array $kept, string $path): FileReport
+    {
+        $allowed = $this->tagsReleaseGroups() ? $this->releaseGroups() : $this->streamingServices();
+        $kept = array_values(array_filter($kept, static fn(string $tag): bool => in_array(strtolower($tag), $allowed, true)));
+        $name = $this->router->connectionName($path);
+        $dry = $this->runOptions->isDryRun();
+        $summary = $kept === [] ? 'No tag applies to this file' : 'The title already has its tag';
+        if ($added !== []) {
+            $summary = ($dry ? 'Would add ' : 'Added ') . CountFormatter::withNoun(count($added), 'tag', 'tags') . ' in ' . $name;
+        } elseif ($removed !== []) {
+            $summary = ($dry ? 'Would remove ' : 'Removed ') . CountFormatter::withNoun(count($removed), 'duplicate tag', 'duplicate tags') . ' in ' . $name;
+        }
+        $report = FileReport::summary($summary);
+        foreach ($this->tagRows($added, $removed, $kept) as $row) {
+            $report = $report->withDetail($row);
+        }
+        return $report;
+    }
+
+    /**
+     * The tag rows shared by complete and partial tag updates.
+     *
+     * @param list<string> $added
+     * @param list<string> $removed
+     * @param list<string> $kept
+     * @return list<FileReportDetail>
+     */
+    private function tagRows(array $added, array $removed, array $kept): array
+    {
+        $rows = [];
+        foreach ([['Added', $added, FileReportTagTone::Added], ['Removed', $removed, FileReportTagTone::Removed], ['Tags', $added === [] && $removed === [] ? $kept : [], FileReportTagTone::Kept]] as [$label, $tags, $tone]) {
+            if ($tags !== []) {
+                $rows[] = FileReportDetail::tags($label, array_map(static fn(string $tag): array => ['text' => $tag], $tags), $tone);
+            }
+        }
+        return $rows;
+    }
+
+    private function optionEnabled(string $key, bool $default): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get($key, $default), $default);
+    }
+
+    /** @return list<string> */
+    private function streamingServices(): array
+    {
+        return $this->taskRunOptions->getStringList('streaming_services', self::DEFAULT_TAG_LIST);
+    }
+
+    /**
+     * The listed release groups as tags, in their listed order and in lowercase, each with the
+     * leading hyphen every comparison in this task expects. An entry typed without it gains it here.
+     *
+     * @return list<string>
+     */
+    private function releaseGroups(): array
+    {
+        $groups = $this->taskRunOptions->getStringList('release_groups', self::DEFAULT_TAG_LIST);
+
+        $normalized = [];
+        foreach ($groups as $group) {
+            // Sonarr and Radarr keep a tag in lowercase, so a group typed or picked as NTb is the tag -ntb.
+            $group = strtolower(trim($group));
+            $tag = str_starts_with($group, '-') ? $group : '-' . $group;
+            if ($tag !== '-' && !in_array($tag, $normalized, true)) {
+                $normalized[] = $tag;
+            }
+        }
+
+        return $normalized;
+    }
+}

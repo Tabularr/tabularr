@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Lossy on Remux",
+  "category": "Audio",
+  "description": "Marks the lossy audio tracks of a release with Remux in its quality name with an amber warning icon.",
+  "keywords": [
+    "remux",
+    "lossless",
+    "AC-3",
+    "DTS",
+    "quality",
+    "Only When"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "lossy_on_remux",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          },
+          {
+            "source": "audio",
+            "field": "format_commercial_if_any"
+          },
+          {
+            "source": "audio",
+            "field": "compression_mode"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-triangle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": [
+          {
+            "source": "release",
+            "field": "quality_name",
+            "operator": "contains",
+            "values": [
+              "Remux"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "compression_mode",
+            "operator": "eq",
+            "values": [
+              "Lossy"
+            ],
+            "track": "same",
+            "connector": "and",
+            "enabled": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "title": "The Melancholy of Haruhi Suzumiya",
+  "alternateTitles": [
+    {
+      "title": "Suzumiya Haruhi no Yuuutsu",
+      "sceneSeasonNumber": -1
+    },
+    {
+      "title": "Die Melancholie der Haruhi Suzumiya",
+      "seasonNumber": -1
+    }
+  ],
+  "sortTitle": "melancholy of haruhi suzumiya",
+  "status": "ended",
+  "ended": true,
+  "overview": "A student starts a school club that looks for one strange thing every week.",
+  "network": "Sun Television",
+  "images": [
+    {
+      "coverType": "banner",
+      "url": "/MediaCover/28/banner.jpg?lastWrite=639271099645165556",
+      "remoteUrl": "https://artwork.example.com/series/1001/banner.jpg"
+    },
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/28/poster.jpg?lastWrite=639271099645595566",
+      "remoteUrl": "https://artwork.example.com/series/1001/poster.jpg"
+    },
+    {
+      "coverType": "fanart",
+      "url": "/MediaCover/28/fanart.jpg?lastWrite=639271099646015576",
+      "remoteUrl": "https://artwork.example.com/series/1001/fanart.jpg"
+    },
+    {
+      "coverType": "clearlogo",
+      "url": "/MediaCover/28/clearlogo.png?lastWrite=639271099646385585",
+      "remoteUrl": "https://artwork.example.com/series/1001/clearlogo.png"
+    }
+  ],
+  "originalLanguage": {
+    "id": 8,
+    "name": "Japanese"
+  },
+  "seasons": [
+    {
+      "seasonNumber": 0,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 1,
+        "episodeCount": 1,
+        "totalEpisodeCount": 1,
+        "sizeOnDisk": 5357709,
+        "releaseGroups": [],
+        "percentOfEpisodes": 100
+      }
+    },
+    {
+      "seasonNumber": 1,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 14,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 2,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 14,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    }
+  ],
+  "year": 2006,
+  "path": "/tv/The Melancholy of Haruhi Suzumiya (2006) {tvdb-79414}",
+  "qualityProfileId": 1,
+  "seasonFolder": true,
+  "monitored": true,
+  "monitorNewItems": "all",
+  "useSceneNumbering": true,
+  "runtime": 25,
+  "tvdbId": 79414,
+  "tvRageId": 12494,
+  "tvMazeId": 14120,
+  "tmdbId": 42511,
+  "firstAired": "2006-04-03T00:00:00Z",
+  "lastAired": "2009-09-11T00:00:00Z",
+  "seriesType": "anime",
+  "cleanTitle": "themelancholyharuhisuzumiya",
+  "imdbId": "tt0816407",
+  "titleSlug": "the-melancholy-of-haruhi-suzumiya",
+  "rootFolderPath": "/tv",
+  "certification": "TV-PG",
+  "genres": [
+    "Animation",
+    "Anime",
+    "Comedy",
+    "Fantasy",
+    "Science Fiction"
+  ],
+  "tags": [],
+  "added": "2026-10-09T02:32:38Z",
+  "ratings": {
+    "votes": 10288,
+    "value": 7.7
+  },
+  "statistics": {
+    "seasonCount": 2,
+    "episodeFileCount": 1,
+    "episodeCount": 1,
+    "totalEpisodeCount": 29,
+    "sizeOnDisk": 5357709,
+    "releaseGroups": [],
+    "percentOfEpisodes": 100
+  },
+  "languageProfileId": 1,
+  "id": 28
+}

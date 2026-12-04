@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Connections\Tmdb;
+
+use App\Connections\Registry\Connection;
+use App\Core\Http\HttpClient;
+use App\ImageCache\CoverImage;
+use App\Library\Models\ArtworkKind;
+use App\MetadataProvider\MetadataProviderArtwork;
+use App\MetadataProvider\MetadataProviderImageFetch;
+
+/**
+ * Fetches TMDB's posters, backdrops, stills and profile photos from its image host, which needs
+ * no key.
+ *
+ * The sizes are the smallest `/configuration` lists that still fill the detail panel on a
+ * high-density screen: a poster at `w500`, a backdrop and a still at `w1280` and a photo at
+ * `w185`. TMDB has no banner, so a banner is never asked. Redirects stay disabled, so the fixed
+ * host is the only one ever reached.
+ */
+final readonly class TmdbArtwork implements MetadataProviderArtwork
+{
+    public const string IMAGE_BASE_URL = 'https://image.tmdb.org/t/p/';
+
+    private const string POSTER_SIZE = 'w500';
+    private const string BACKDROP_SIZE = 'w1280';
+    private const string PROFILE_SIZE = 'w185';
+
+    public function __construct(private HttpClient $httpClient) {}
+
+    public function types(): array
+    {
+        return [TmdbModule::TYPE];
+    }
+
+    public function fetchTitleArt(Connection $connection, string $path, ArtworkKind $kind): ?CoverImage
+    {
+        $size = match ($kind) {
+            ArtworkKind::Poster => self::POSTER_SIZE,
+            ArtworkKind::Fanart => self::BACKDROP_SIZE,
+            default             => null,
+        };
+
+        return $size === null ? null : $this->fetch($size, $path);
+    }
+
+    public function fetchEpisodeStill(Connection $connection, string $path): ?CoverImage
+    {
+        return $this->fetch(self::BACKDROP_SIZE, $path);
+    }
+
+    public function fetchPersonPhoto(Connection $connection, string $path): ?CoverImage
+    {
+        return $this->fetch(self::PROFILE_SIZE, $path);
+    }
+
+    /** A bounded raster image from the image host, or null for a refused path or a failed fetch. */
+    /** The image at the size TMDB keeps it, which a player that fetches it scales itself. */
+    public function publicAddress(string $path): ?string
+    {
+        $clean = TmdbTitleMapper::imagePath($path);
+
+        return $clean === '' ? null : self::IMAGE_BASE_URL . 'original' . $clean;
+    }
+
+    private function fetch(string $size, string $path): ?CoverImage
+    {
+        if (TmdbTitleMapper::imagePath($path) === '') {
+            return null;
+        }
+        return MetadataProviderImageFetch::fetch($this->httpClient, self::IMAGE_BASE_URL . $size . $path);
+    }
+}

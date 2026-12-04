@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Release Group Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds files whose parsed release group differs from the media manager release group.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "group",
+    "Sonarr",
+    "Radarr"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "release_group",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "mediamanager_file",
+          "field": "release_group"
+        }
+      },
+      {
+        "source": "release",
+        "field": "release_group",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "mediamanager_file",
+        "field": "release_group",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,77 @@
+name: Feature request
+description: Something Tabularr should be able to do.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Platform requests are welcome here. Name the operating system, NAS or package format
+        you need, and the maintainer decides and tests the port.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: >-
+        What you are trying to get done, and where Tabularr gets in the way today. Describe
+        the situation rather than the solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like it to do
+      description: How you picture it working, if you have a view.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do instead today
+      description: >-
+        The workaround you use now, or the other tool you reach for. This says a lot about
+        how much the gap costs.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: The part of Tabularr this belongs to. The same list the changelog uses.
+      options:
+        - Library
+        - Processing
+        - MediaInfo
+        - Tasks
+        - Connections
+        - UI
+        - Settings
+        - API
+        - Security
+        - Backup
+        - Desktop
+        - Deploy
+        - Performance
+        - Diagnostics
+        - Not sure
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched the existing issues, the closed ones too.
+          required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Working on it
+      description: >-
+        Read "Before you start" in CONTRIBUTING.md first. A feature waits for the
+        maintainer's yes on this issue before a pull request is sent.
+      options:
+        - label: I'd like to work on this myself.

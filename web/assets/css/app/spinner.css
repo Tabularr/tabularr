@@ -1,0 +1,79 @@
+/* The spinner: the busy glyph that turns while work is in flight.
+
+   `App\Web\Presenters\Spinner` and `app/spinner` draw every one, as the busy icon with
+   Font Awesome's `fa-spin` and `.spinner`. It takes the color and the size of the text
+   around it. `.spinner--lg`, which leads the title of a busy whole panel, is the logo instead: its
+   3 by 3 grid with the gold cell walking clockwise around the edge, as the tray icon spins
+   while a task runs. An icon that turns to show a row's or a stage's state is that state's
+   icon, not a spinner. */
+
+.spinner {
+    flex-shrink: 0;
+}
+
+/* The grid keeps the logo's proportions: a cell is a quarter of the mark, a gap an eighth,
+   and a corner a fifth of the cell. The outer rows are the theme's logo ink and the middle row its
+   accent, as the logo kit draws the mark on each ground. */
+.spinner--lg {
+    --spinner-size: 32px;
+
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: calc(var(--spinner-size) / 8);
+    width: var(--spinner-size);
+    height: var(--spinner-size);
+}
+
+.spinner__cell {
+    --spinner-cell: var(--logo-ink);
+
+    border-radius: 20%;
+    background: var(--spinner-cell);
+    animation: spinner-orbit 1.6s linear infinite;
+}
+
+.spinner__cell:nth-child(n + 4):nth-child(-n + 6) {
+    --spinner-cell: var(--accent);
+}
+
+/* The walk starts at the gold cell's own place, the end of the middle row, and each cell is
+   one step later than the one before it. The delays are negative so the first frame already
+   shows the walk under way. The middle cell never takes part. */
+.spinner__cell:nth-child(6) { animation-delay: -1.6s; }
+.spinner__cell:nth-child(9) { animation-delay: -1.4s; }
+.spinner__cell:nth-child(8) { animation-delay: -1.2s; }
+.spinner__cell:nth-child(7) { animation-delay: -1s; }
+.spinner__cell:nth-child(4) { animation-delay: -0.8s; }
+.spinner__cell:nth-child(1) { animation-delay: -0.6s; }
+.spinner__cell:nth-child(2) { animation-delay: -0.4s; }
+.spinner__cell:nth-child(3) { animation-delay: -0.2s; }
+
+.spinner__cell:nth-child(5) {
+    animation: none;
+}
+
+/* A cell turns gold as the walk reaches it and fades back to its own color behind it, which
+   leaves a short trail. */
+@keyframes spinner-orbit {
+    0%,
+    8% {
+        background: var(--accent2);
+    }
+
+    40%,
+    100% {
+        background: var(--spinner-cell);
+    }
+}
+
+/* Without motion the grid is the logo at rest, gold at the end of the middle row. */
+@media (prefers-reduced-motion: reduce) {
+    .spinner__cell {
+        animation: none;
+    }
+
+    .spinner__cell:nth-child(6) {
+        background: var(--accent2);
+    }
+}

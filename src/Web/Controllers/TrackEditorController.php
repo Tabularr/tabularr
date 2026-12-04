@@ -1,0 +1,387 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Config\Config;
+use App\Core\Http\RequestJson;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
+use App\MediaServer\Notify\AskConnectionsOptionsResolver;
+use App\MediaTable\Presets\UiPresetRepository;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Plans\TrackEditPlan;
+use App\Tasks\TrackEdit\StreamKind;
+use App\Tasks\TrackEdit\TrackEditDefaultProjection;
+use App\Tasks\TrackEdit\TrackPresetChain;
+use App\Tasks\TrackEdit\TrackSnapshotService;
+use App\Tasks\TrackEdit\TrackSourceMatcher;
+use App\Tasks\User\Convert\EditTracks;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Services\EditFileLimit;
+use App\Web\Services\MixedEditSelectionResolver;
+use App\Web\Services\PathActionPlanBuilder;
+use App\Web\Services\StagedOutputNote;
+use App\Web\Services\TrackEditor\TrackEditorPresenter;
+use App\Web\Services\TrackEditor\TrackEditorSelectionResolver;
+use App\Web\Services\TrackEditor\TrackEditPreviewService;
+use App\Web\Services\TrackEditor\TrackIssuePresenter;
+use App\Web\Services\TrackEditor\TrackIssueRefreshService;
+use App\Web\Templating\ViewRenderer;
+
+/** HTTP adapter for Edit Tracks dialog, preview, and launch routes. */
+final class TrackEditorController
+{
+    public function __construct(
+        private readonly MediaFileRepository          $mediaFileRepository,
+        private readonly MediaInfoRepository          $mediainfoRepository,
+        private readonly ViewRenderer                 $viewRenderer,
+        private readonly TaskHandler                  $taskHandler,
+        private readonly LoggerInterface              $logger,
+        private readonly ResultHandler                $resultHandler,
+        private readonly TrackEditorSelectionResolver $selectionResolver,
+        private readonly MixedEditSelectionResolver $mixedEditSelectionResolver,
+        private readonly TrackEditorPresenter         $presenter,
+        private readonly TrackEditPreviewService      $previewService,
+        private readonly TrackSnapshotService         $trackSnapshotService,
+        private readonly UiPresetRepository           $uiPresetRepository,
+        private readonly Config                       $config,
+        private readonly AskConnectionsOptionsResolver $askConnectionsOptions,
+        private readonly TrackIssueRefreshService $issueService,
+        private readonly TaskRegistry $taskRegistry,
+        private readonly TrackSourceMatcher $sourceMatcher,
+        private readonly StagedOutputNote $stagedOutputNote,
+    ) {}
+
+    /** POST /partials/ctx-dialog/edit-tracks/title-formats */
+    public function saveTitleFormat(Request $request): Response
+    {
+        $name = Cast::toString($request->getBodyParam('name', ''));
+        $template = Cast::toString($request->getBodyParam('template', ''));
+        $presetIdRaw = $request->getBodyParam('id', null);
+        $presetId = is_scalar($presetIdRaw) && (string) $presetIdRaw !== '' ? (string) $presetIdRaw : null;
+        $result = $this->uiPresetRepository->saveTrackTitleFormat($name, $template, $presetId)
+            ->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+        }
+        $value = $result->getValue();
+        return Response::json(['ok' => true, 'saved_preset_id' => $value['saved_preset_id'], 'formats' => $value['formats']]);
+    }
+
+    /** DELETE /partials/ctx-dialog/edit-tracks/title-formats/{id} */
+    public function deleteTitleFormat(Request $request): Response
+    {
+        $presetId = $request->getRouteId();
+        if ($presetId === null) {
+            $this->logger->notice('deleteTitleFormat missing ID', LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'A title format ID is required.'], 400);
+        }
+        $result = $this->uiPresetRepository->deleteTrackTitleFormat((string) $presetId)
+            ->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
+        }
+        return Response::json(['ok' => true, 'formats' => $result->getValue()['formats']]);
+    }
+
+    /** GET /partials/ctx-dialog/edit-tracks */
+    public function editTracksDialogPartial(Request $request): Response
+    {
+        $selection = $this->mixedEditSelectionResolver->resolve($request, 'Edit Tracks', EditFileLimit::trackFiles())
+            ->log($this->resultHandler, __METHOD__);
+        if ($selection->isFailure()) {
+            return $this->dialogError(ReaderMessage::of($selection));
+        }
+        $fileIds = $selection->getValue();
+        $this->logger->debug('editTracksDialogPartial: ' . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
+        if ($fileIds === []) {
+            return $this->dialogError('No files selected.');
+        }
+        $views = $this->presenter->fileViews($fileIds)->log($this->resultHandler, __METHOD__);
+        if ($views->isFailure()) {
+            return $this->dialogError(ReaderMessage::of($views));
+        }
+        $files = $views->getValue();
+        if ($files === []) {
+            return $this->dialogError('None of the selected files is in the library.');
+        }
+        // The rescan starts checked when available. Rename keeps its own run default.
+        $answers = $this->askConnectionsOptions->resolveWithRename(
+            array_map(static fn(array $f): string => Cast::toString($f['path'] ?? ''), $files),
+        );
+        return Response::html($this->viewRenderer->render('partials/ctx-dialog-edit-tracks.php', [
+            'files' => $files,
+            'languageOptions' => $this->presenter->languageOptions(),
+            'presetOptions' => $this->presenter->presetOptions(),
+            'titleFormatConfig' => $this->presenter->titleFormatConfig(),
+            'selectorShown' => $this->config->settingBool('ui.edit_tracks_selector_shown'),
+            'fileUseDefaultChecked' => $this->config->settingBool('tasks.default_check_file_use'),
+            'askConnectionsData' => $answers['ask'],
+            'askConnectionsDefaultChecked' => $answers['ask']['enabled'],
+            'askConnectionsContext' => 'edit-tracks',
+            'mediaManagerRenameData' => $answers['rename'],
+            'mediaManagerRenameDefaultChecked' => $this->config->settingBool('tasks.default_rename_in_media_manager'),
+            'stagesOutput' => $this->stagedOutputNote->isOn(),
+        ]));
+    }
+
+    /** POST /partials/ctx-dialog/edit-tracks/preview */
+    public function editTracksPreview(Request $request): Response
+    {
+        $body = $this->previewRequest($request);
+        $fileIds = $this->selectionResolver->extractIds($body['file_ids'] ?? $request->getBodyParam('file_ids', []));
+        if ($fileIds === []) {
+            return $this->previewError('No files selected.', 400);
+        }
+        $chain = TrackPresetChain::fromRequest($body['presets'] ?? $request->getBodyParam('presets', []));
+        $compiled = $this->previewService->compile($fileIds, $chain)->log($this->resultHandler, __METHOD__);
+        if ($compiled->isFailure()) {
+            return $this->previewError(ReaderMessage::of($compiled), 400);
+        }
+        $preview = $compiled->getValue();
+        $preview['regions'] = $this->issueRegions($preview['issues']);
+        return Response::html($this->viewRenderer->render('partials/track-edit-preview.php', $preview));
+    }
+
+    /** POST /partials/ctx-dialog/edit-tracks/issues */
+    public function editTracksIssues(Request $request, bool $analyze = false): Response
+    {
+        $raw = $request->getBodyParam('issue_request', '');
+        $body = is_string($raw) ? RequestJson::decodeObjectOrEmpty($raw) : [];
+        $rawPlan = $body['plan'] ?? null;
+        if (!is_array($rawPlan)) {
+            $this->logger->notice('Issue refresh has no projection', LogCategory::forClass(self::class));
+            return Response::html(InlineStatus::error('A track-edit projection is required.'), 400);
+        }
+        $analyzeFileId = isset($body['analyze_file_id']) ? Cast::toInt($body['analyze_file_id']) : null;
+        $result = $this->issueService->evaluate(Cast::toStringKeyedArray($rawPlan), $analyze, $analyzeFileId)->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($result)), 400);
+        }
+        $issues = TrackIssuePresenter::payload($result->getValue()->issues);
+        return Response::html($this->viewRenderer->render('partials/track-issues-response.php', [
+            'issuePayload' => ['revision' => Cast::toInt($body['revision'] ?? 0), 'issues' => $issues, 'regions' => $this->issueRegions($issues), 'analysis' => $result->getValue()->analysis, 'analysis_regions' => $this->analysisRegions($result->getValue()->analysis)],
+        ]));
+    }
+
+    /**
+     * @param list<array<string,mixed>> $issues
+     * @return array<int,string>
+     */
+    private function issueRegions(array $issues): array
+    {
+        $regions = [];
+        foreach ($issues as $issue) {
+            $regions[Cast::toInt($issue['media_file_id'])][] = $issue;
+        }
+        $html = [];
+        foreach ($regions as $fileId => $fileIssues) {
+            $html[$fileId] = $this->viewRenderer->render('partials/track-issues.php', ['issues' => $fileIssues]);
+        }
+        return $html;
+    }
+
+    /**
+     * @param array<int,list<array<string,mixed>>> $analysis
+     * @return array<int,string>
+     */
+    private function analysisRegions(array $analysis): array
+    {
+        $html = [];
+        foreach ($analysis as $fileId => $tracks) {
+            $html[$fileId] = $this->viewRenderer->render('partials/track-analysis.php', ['analysis' => $tracks]);
+        }
+        return $html;
+    }
+
+    /** POST /partials/ctx-dialog/edit-tracks */
+    public function editTracksLaunch(Request $request): Response
+    {
+        $planRaw = $request->getBodyParam('plan', []);
+        if (!is_array($planRaw) || $planRaw === []) {
+            $this->logger->notice('Refused a track-edit launch: no plan', LogCategory::forClass(self::class));
+
+            return Response::json(['ok' => false, 'error' => 'A track-edit plan is required.'], 400);
+        }
+        $chain = TrackPresetChain::fromRequest($request->getBodyParam('presets', []));
+        $recipes = $chain->entries === [] ? Result::success() : $this->previewService->recipes($chain)->log($this->resultHandler, __METHOD__);
+        if ($recipes->isFailure()) {
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($recipes)], 400);
+        }
+        $plan = Cast::toStringKeyedArray($planRaw);
+        $authorization = $this->authorizePlanAgainstCurrentFiles($plan);
+        if ($authorization->isFailure()) {
+            $authorization->log($this->resultHandler, __METHOD__);
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($authorization)], 400);
+        }
+        $rawFileUse = $request->getBodyParam('check_file_use', null);
+        $fileUseChoice = $rawFileUse === null ? null : Cast::toBool($rawFileUse);
+        // The dialog's Ask Connections to Rescan checkbox. Same absence rule as
+        // check_file_use: a body that omits the key sends no option and rides the
+        // task's tier-3 default, which is true and keeps the always-rescan behavior,
+        // rather than opting out.
+        $rawAskConnections = $request->getBodyParam('ask_connections_to_rescan', null);
+        $askConnectionsChoice = $rawAskConnections === null ? null : Cast::toBool($rawAskConnections);
+        $rawRenameInMediaManager = $request->getBodyParam('rename_in_media_manager', null);
+        $renameInMediaManagerChoice = $rawRenameInMediaManager === null ? null : Cast::toBool($rawRenameInMediaManager);
+
+        // edit-tracks mutates in place through mkvpropedit, so the checkbox that skips files
+        // still being written is the flow where a concurrent writer does the most damage,
+        // and equally where a user acting on a file they just added needs to proceed
+        // anyway. Absence sends no option and rides the settings default.
+        $options = [];
+        if ($fileUseChoice !== null) {
+            $options['check_file_use'] = $fileUseChoice;
+        }
+        if ($askConnectionsChoice !== null) {
+            $options['ask_connections_to_rescan'] = $askConnectionsChoice;
+        }
+        if ($renameInMediaManagerChoice !== null) {
+            $options['rename_in_media_manager'] = $renameInMediaManagerChoice;
+        }
+
+        $launch = $this->taskHandler->launch([
+            'task_key' => $this->taskRegistry->keyFor(EditTracks::class),
+            'preset_ids' => $chain->presetIds(),
+            // Names the presets the plan came from in the run's record, an unsaved one with
+            // the recipe it was applied with.
+            'applied_presets' => $chain,
+            'plan' => $plan,
+            ...($options === [] ? [] : ['options' => $options]),
+            'trigger_source' => 'manual',
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            $this->logger->notice('editTracksLaunch failed: ' . $launch->getMessage(), LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($launch)], 400);
+        }
+        return Response::json(['ok' => true, 'job' => $launch->getValue()]);
+    }
+
+    /**
+     * Checks each entry against the file's current tracks, and that a file with video or
+     * audio keeps at least one track of each. Subtitles have no minimum.
+     *
+     * @param array<string, mixed> $rawPlan
+     * @return Result<null>
+     */
+    private function authorizePlanAgainstCurrentFiles(array $rawPlan): Result
+    {
+        $parsed = TrackEditPlan::fromArray($rawPlan)->log($this->resultHandler, __METHOD__);
+        if ($parsed->isFailure()) {
+            return $parsed;
+        }
+        foreach ($parsed->getValue()->entries() as $entry) {
+            $read = $this->mediaFileRepository->findFileById($entry->mediaFileId);
+            if ($read->isFailure()) {
+                return PathActionPlanBuilder::silentWhenFailed($read);
+            }
+            $file = $read->getValue();
+            if ($file === null || $file->deletedAt !== null || !PathNormalizer::equalsOnDisk($file->filePath, $entry->path)) {
+                return Result::invalidArgumentFailure('The file changed after Edit Tracks opened. Close it and open it again.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $recordResult = $this->mediainfoRepository->findRecordByMediaFileId($entry->mediaFileId)
+                ->log($this->resultHandler, __METHOD__);
+            $record = $recordResult->isSuccess() ? $recordResult->getValue() : null;
+            if (!$record instanceof MediaInfoRecord) {
+                return Result::invalidMetadataFailure('The tracks of this file have not been read. Scan it, then open Edit Tracks again.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $snapshotResult = $this->trackSnapshotService
+                ->fromMediaInfo(
+                    $record,
+                    $entry->mediaFileId,
+                    $file->filePath,
+                    $entry->container,
+                    $file->originalLanguage,
+                )
+                ->log($this->resultHandler, __METHOD__);
+            if ($snapshotResult->isFailure()) {
+                return $snapshotResult;
+            }
+            $inventory = [];
+            $sourceCounts = $this->emptyKindCounts();
+            foreach ($snapshotResult->getValue()->tracks as $track) {
+                if (isset($inventory[$track->streamOrder])) {
+                    return Result::invalidMetadataFailure('Two tracks of this file share one position, so it cannot be edited. Scan it, then open Edit Tracks again.')->withCategory(LogCategory::forClass(self::class));
+                }
+                $inventory[$track->streamOrder] = ['uid' => $track->uid, 'kind' => $track->streamKind];
+                $sourceCounts[$track->streamKind->value]++;
+            }
+            $mismatch = $this->sourceMatcher->mismatch($entry->source, $snapshotResult->getValue()->sourceRefs());
+            if ($mismatch !== null) {
+                return Result::invalidArgumentFailure($mismatch)->withCategory(LogCategory::forClass(self::class));
+            }
+            $keptCounts = $this->emptyKindCounts();
+            foreach ($entry->tracks as $spec) {
+                $source = $inventory[$spec->sourceStreamOrder] ?? null;
+                if ($source === null || $source['kind'] !== $spec->streamKind) {
+                    return Result::invalidArgumentFailure('The tracks of this file changed after Edit Tracks opened. Close it and open it again.')->withCategory(LogCategory::forClass(self::class));
+                }
+                if ($spec->uid !== null && $spec->uid !== '' && $source['uid'] !== '' && $spec->uid !== $source['uid']) {
+                    return Result::invalidArgumentFailure('The tracks of this file changed after Edit Tracks opened. Close it and open it again.')->withCategory(LogCategory::forClass(self::class));
+                }
+                $keptCounts[$spec->streamKind->value]++;
+            }
+            $minimums = ['video' => 1, 'audio' => 1, 'text' => 0];
+            foreach (StreamKind::ordered() as $kind) {
+                if ($sourceCounts[$kind->value] > 0 && $keptCounts[$kind->value] < $minimums[$kind->value]) {
+                    return Result::invalidArgumentFailure(sprintf(
+                        'A file keeps at least one %s track. To keep only the %s, run Extract %s.',
+                        $kind->value,
+                        $kind === StreamKind::Audio ? 'video' : 'audio',
+                        $kind === StreamKind::Audio ? 'Video' : 'Audio',
+                    ))->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+            $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));
+            $refusal = Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record));
+            if ($refusal !== null) {
+                return Result::invalidArgumentFailure($refusal)->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+        return Result::success();
+    }
+
+    /** @return array{video:int,audio:int,text:int} */
+    private function emptyKindCounts(): array
+    {
+        return ['video' => 0, 'audio' => 0, 'text' => 0];
+    }
+
+    /** @return array<string, mixed> */
+    private function previewRequest(Request $request): array
+    {
+        $encoded = $request->getBodyParam('preview_request', null);
+        if (!is_string($encoded)) {
+            return [];
+        }
+        $decoded = RequestJson::decodeValue($encoded, $jsonError);
+        return is_array($decoded) ? Cast::toStringKeyedArray($decoded) : [];
+    }
+
+    private function previewError(string $message, int $status): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/track-edit-preview.php', [
+            'error' => $message,
+        ]), $status);
+    }
+
+    private function dialogError(string $message): Response
+    {
+        return Response::html(InlineStatus::error($message));
+    }
+
+}

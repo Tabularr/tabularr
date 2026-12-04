@@ -1,0 +1,104 @@
+---
+title: Rename Files in Media Manager
+description: Rename Files in Media Manager gives each file the name Sonarr or Radarr suggests for it, after a rescan, so a file changed by a task carries the name its new contents call for.
+order: 4
+covers:
+  - task:cff71ed8
+  - src/Tasks/User/Rename/RenameFilesInMediaManager.php
+  - src/Tasks/User/Rename/AbstractMediaManagerRename.php
+  - src/Tasks/User/Rename/MediaManagerRenameLauncher.php
+help:
+  - task:cff71ed8
+---
+
+## When to use it
+
+Use it when Sonarr or Radarr would now name a file differently, such as after a task converted it or after you changed the naming format there. The names come from Sonarr or Radarr, so they match what those apps would write on their next import.
+
+## What it does
+
+Sonarr and Radarr name a file when they import it, from their naming format and what they know about the file. A file changed after that keeps its old name: an episode converted from x264 to x265 still says `[x264]`, and a film whose dub was removed still lists the dub's language. Their own rename screen fixes one title at a time, and only for the files they have read again.
+
+The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads the names they suggest, and renames each file whose name differs. Sonarr or Radarr does the renaming itself, so their records are right straight away.
+
+## How it works
+
+<!-- task:summary cff71ed8 -->
+
+1. It works one title at a time. For each title it finds the Sonarr or Radarr connection whose root folder holds the title folder, and the title there.
+2. With *Rescan Titles First* on, it asks Sonarr or Radarr to rescan the title and waits up to 10 minutes for the rescan to finish. A dry run rescans too, so the names it shows are current.
+3. It reads the title's rename preview: the files Sonarr or Radarr would rename, and the name each would get.
+4. With *Rescan Titles First* on, it checks each file against what Sonarr or Radarr has on record. The size must match the file on disk, and the audio and subtitle languages must match the file's media information. Sonarr and Radarr read a file again only when its size changes, so after an edit that kept the size they still list the old languages, and the name they suggest is out of date. Such a file is skipped, with the languages they still list.
+5. A file with no suggestion already has the name Sonarr or Radarr would give it. A suggestion that leads outside the title folder, such as one that climbs out with `..` or names a drive, is skipped, and the file keeps its name.
+6. It fits the suggested name under *Long Name Handling*, and applies *Replace Special Characters in Filenames* and *Remove Repeated Year*.
+7. It renames each file. When the suggested name is used as it is, Sonarr or Radarr renames the file with its own rename command, and the task waits until the new name appears on disk. When the task changed the name, it renames the file itself and asks Sonarr or Radarr to rescan the title once the batch ends.
+8. Files beside the video that Sonarr or Radarr does not track, such as a subtitle you added, are renamed to match the video. Such a file is never a file of its own in a run of this task, because it goes along with its video, and the task monitor lists the ones Tabularr renamed under the video, in a row called *Sidecars*. A dry run lists every sidecar under the video's old name in that row, those Sonarr or Radarr renames itself too, because each one ends under the new name either way.
+
+### Undo
+
+The task keeps no list of its renames, so it has no *Undo Rename*. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before. Nothing goes to [the trash](/manual/tasks/trash). To go back, change the naming format back in Sonarr or Radarr and run the task again.
+
+## What it needs
+
+<!-- task:needs cff71ed8 -->
+
+It needs a Sonarr connection for series or a Radarr connection for movies, with a root folder that holds the title, and the title added there. Lidarr has no rename preview, so an album is skipped.
+
+## Options
+
+<!-- task:options cff71ed8 -->
+
+### Rescan Titles First
+
+Leave it on unless you know Sonarr or Radarr have read every file since it last changed. When it is off, the names come from what they knew before and the size and language check is skipped, so a file whose languages changed can get a name that lists the old ones.
+
+### Replace Special Characters in Filenames and Remove Repeated Year
+
+With either one on, Tabularr renames the file instead of Sonarr or Radarr, because their rename command cannot be given a name. They learn the new name from the rescan after the batch.
+
+### Long Name Handling
+
+*File Naming Setting* follows {setting:library.long_names}. When a name has to be shortened, Tabularr renames the file itself, as with the two options above.
+
+## What it skips
+
+<!-- task:skips cff71ed8 -->
+
+A title whose rescan or rename preview fails skips every one of its files, and the next title goes on.
+
+## What overrides it
+
+<!-- task:overrides cff71ed8 -->
+
+*Skip Processed Files* starts off, so every run asks for fresh names. *Rename in Media Managers* is hidden, because this task is that rename.
+
+Other tasks start this one when their *Rename in Media Managers* box is on, and {setting:tasks.default_rename_in_media_manager} sets that box for every run. When such a run finishes a title, it queues a run of this task for the title's changed files, with *Rescan Titles First* on.
+
+## Pitfalls and quirks
+
+### A relabeled language leaves the file skipped
+
+A track edit that only changes a language keeps the file's size, so Sonarr and Radarr never read the file again, and it is skipped with "The suggested name is out of date" on every run. Change the language in Sonarr or Radarr's own file editor, or run {task:1d5e6e3f}, then run this task.
+
+### The rename can finish after the run gives up
+
+A busy Sonarr can take longer than the task waits. The file is then skipped with "The rename did not finish", and Sonarr may still rename it a moment later. Scan the folder to see the name it ended up with. The subtitles and other files beside it that Sonarr does not track keep the old name until then, and the next run of any task that changes files gives them the video's new name once Sonarr renamed it. Until then they wait, for up to 30 days. The same holds when Sonarr reports the rename done but this computer does not show the new name yet, as a network share on another computer can show the old name for a while: the file is listed with "The media manager reported the rename complete, but the file is missing", and the files beside it follow at the next run once the new name shows.
+
+### A run stopped between a video and its subtitles
+
+Tabularr renames the files beside the video that Sonarr or Radarr does not track after the video. When Tabularr or the computer stops in between, the video already has its new name and those files still have the old one. Tabularr writes them down before it asks for the rename, so the next run of any task that changes files gives each of them the video's new name before it starts on its own files. A file whose new name another file already has keeps its name, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away at that moment, keeps its old name until a later run can move it, and the log of the first run that cannot move it names the file and says why. When Tabularr still cannot move it after 30 days, it stops trying, and the log of that run names each file it leaves at the old name. Tabularr also changes the names in its library, so the next library scan has nothing to correct.
+
+## Examples
+
+A title in Sonarr whose naming format writes the codec, after one episode was converted to HEVC.
+
+| Before | Suggested by Sonarr | After |
+|---|---|---|
+| `Andor (2022) - S01E01 - Kassa [WEBDL-1080p][EAC3 5.1][x264]-GRP.mkv` | `Andor (2022) - S01E01 - Kassa [WEBDL-1080p][EAC3 5.1][x265]-GRP.mkv` | `Andor (2022) - S01E01 - Kassa [WEBDL-1080p][EAC3 5.1][x265]-GRP.mkv` |
+| `Andor (2022) - S01E02 - That Would Be Me [WEBDL-1080p][EAC3 5.1][x264]-GRP.mkv` | none | Unchanged: Sonarr's file naming format already matches this file |
+
+The same title with *Remove Repeated Year* on, where Sonarr's format writes the year twice. Tabularr writes the name, and Sonarr rescans the title after.
+
+| Suggested by Sonarr | After |
+|---|---|
+| `Andor (2022) (2022) - S01E03 - Reckoning [WEBDL-1080p].mkv` | `Andor (2022) - S01E03 - Reckoning [WEBDL-1080p].mkv` |

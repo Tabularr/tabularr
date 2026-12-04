@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "TV Episode Browser",
+  "category": "Series",
+  "description": "Shows series titles, seasons, episodes, and playback details.",
+  "keywords": ["television", "TV", "browse"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "volume.number",
+      "label": "Season",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.number",
+      "label": "Episode",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.format",
+      "shows_for": "video",
+      "label": "Codec",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.width",
+      "shows_for": "video",
+      "label": "Resolution",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.duration",
+      "label": "Duration",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_size",
+      "label": "Size",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

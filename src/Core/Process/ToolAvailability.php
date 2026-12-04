@@ -1,0 +1,238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Process;
+
+use App\Core\Cache\CacheNamespace;
+use App\Core\Cache\VersionedCache;
+use App\Core\Utils\SettingsPath;
+
+/**
+ * Whether this machine can run a tool, answered cheaply enough to ask before every command.
+ *
+ * {@see ToolLocator} answers the same question for the settings page, one keystroke at a
+ * time. Nothing on the execution path asked it, so a missing binary was discovered by
+ * spawning it: the shell answered 127, and {@see \App\Core\Process\CommandRunner} reported
+ * `Command failed with return code: 127`, which names neither the tool nor the fix, on a
+ * task the user started hours earlier. This class makes checking first affordable.
+ *
+ * All six tools are probed in one pass and stored under
+ * {@see CacheNamespace::CONFIG_GLOBAL}. That is the correct namespace rather than a
+ * convenient one: `tools.*_path` keys are `store => file`, so the only thing inside the app
+ * that can change a verdict is a config.json write, and
+ * {@see \App\Config\Writing\ConfigJsonStore} bumps this namespace on every successful
+ * mutate. A tool path saved in one FrankenPHP worker makes every worker re-probe on its next
+ * request.
+ *
+ * The six are probed together rather than lazily per tool. The health list wants the whole
+ * set, a per-tool key would multiply cache entries by six for no gain, and the expensive
+ * case, an absent tool that walks all of `PATH`, is the one a lazy cache would leave for the
+ * next caller to repeat.
+ *
+ * A found program is then asked for its version once per tool and cache generation, through
+ * {@see ToolIdentityCheck}. A program that runs and is not the tool, such as a wrong file at
+ * the FFmpeg path, counts as unavailable with that reason, so every task that needs the tool
+ * is refused the same way. Each tool is asked only when something needs it, so a process
+ * that uses FFmpeg alone spawns one version check.
+ */
+final class ToolAvailability
+{
+    /**
+     * Where every missing-tool message sends the reader, in one wording and one place. Its path
+     * is `SettingsPath::Tools->then('Custom Executable Paths')` written as a constant, which
+     * `SettingsPathTest` checks.
+     */
+    public const string FIX_HINT = 'Set its location under ' . SettingsPath::Tools->value . SettingsPath::LATER_ARROW . "Custom\u{00A0}Executable\u{00A0}Paths.";
+
+    public function __construct(
+        private readonly ToolLocator      $toolLocator,
+        private readonly ToolPathSettings $toolPaths,
+        private readonly VersionedCache   $cache,
+        private readonly ToolIdentityCheck $identity,
+    ) {}
+
+    public function isAvailable(ExternalTool $tool): bool
+    {
+        return $this->location($tool) !== null;
+    }
+
+    /** Where the tool will run from, or null when it will not run. */
+    public function locate(ExternalTool $tool): ?string
+    {
+        return $this->location($tool)?->path;
+    }
+
+    /**
+     * The same answer with the source attached, which is what {@see ToolPathResolver} builds
+     * a command's program from, because only the source says whether the bare name is a legal
+     * way to name the tool. See {@see ToolSource}.
+     */
+    public function location(ExternalTool $tool): ?ToolLocation
+    {
+        $found = $this->found($tool);
+
+        return $found !== null && $this->identityMismatch($tool, $found) === null ? $found : null;
+    }
+
+    /**
+     * The GUI build found where this tool should be, or null. It is the reason a tool that is
+     * installed still cannot run. See {@see ToolLocator::locateGuiCandidate()}.
+     *
+     * It is answered out of the same cached probe as everything else rather than by searching
+     * on demand. `unavailableReason()` below is on the per-file failure path: with mediainfo
+     * missing, the single-file mediainfo path asks for one message per
+     * pending file, so a `PATH` walk here would be a full walk per file, thousands of them,
+     * on the box that is already broken.
+     */
+    public function guiFoundInstead(ExternalTool $tool): ?string
+    {
+        return $this->probe()[$tool->value]['gui'] ?? null;
+    }
+
+    /**
+     * Why the tool cannot run, as one sentence. It is the shared diagnosis.
+     *
+     * The two faults need opposite fixes and never collapse into one not-found. A tool that
+     * was never configured wants an install or a path, and a configured one that is missing
+     * is a mistake in a value the user is looking at, which is why the configured branch
+     * quotes the path back.
+     *
+     * A caller adds its own context: the health list appends what the tool is for, and a
+     * command failure appends {@see self::FIX_HINT}. Neither restates the diagnosis.
+     */
+    public function unavailableReason(ExternalTool $tool): string
+    {
+        return $this->faultReason($tool) ?? sprintf(
+            '%s is not installed, or not on this machine\'s PATH.',
+            $tool->label(),
+        );
+    }
+
+    /** Whether the tool cannot run because nothing was found and no path is configured, so an install fixes it. */
+    public function isNotInstalled(ExternalTool $tool): bool
+    {
+        return !$this->isAvailable($tool) && $this->faultReason($tool) === null;
+    }
+
+    /** Why a tool that is there, or that a path is configured for, cannot run. Null when it is not installed. */
+    private function faultReason(ExternalTool $tool): ?string
+    {
+        $configured = $this->toolPaths->configured($tool);
+        $refused = $this->probe()[$tool->value]['refused'] ?? null;
+        if ($refused !== null && $configured !== '') {
+            return $refused;
+        }
+
+        // Ahead of both branches below, because it is the one fault whose fix neither
+        // describes. The file is where it should be and the user installed it deliberately,
+        // so neither a missing install nor an empty path is true, and a reader who trusted
+        // either would go looking for a problem that is not there.
+        $gui = $this->guiFoundInstead($tool);
+        if ($gui !== null) {
+            return sprintf(
+                '%s at %s is the desktop application, not the command-line build Tabularr runs'
+                . '. It opens a window instead of writing its output.',
+                $tool->label(),
+                $gui,
+            );
+        }
+
+        $found = $this->found($tool);
+        $mismatch = $found === null ? null : $this->identityMismatch($tool, $found);
+        if ($mismatch !== null) {
+            return $mismatch;
+        }
+
+        return $configured === '' ? null : sprintf(
+            'No executable exists at the path configured for %s (%s).',
+            $tool->label(),
+            $configured,
+        );
+    }
+
+    /**
+     * The full message for a command that could not be attempted, which is the diagnosis plus
+     * the fix.
+     *
+     * It replaces `Command failed with return code: 127` at the one place every tool
+     * invocation passes through.
+     */
+    public function unavailableMessage(ExternalTool $tool): string
+    {
+        return $this->unavailableReason($tool) . ' ' . self::FIX_HINT;
+    }
+
+    /** Where the probe found the tool, before anything asked whether it is the tool. */
+    private function found(ExternalTool $tool): ?ToolLocation
+    {
+        return $this->probe()[$tool->value]['location'] ?? null;
+    }
+
+    /**
+     * Why the found program is not the tool, or null when it is, asked once per tool, path and
+     * cache generation. The path is part of the key, so a verdict never outlives the file it
+     * was about.
+     */
+    private function identityMismatch(ExternalTool $tool, ToolLocation $found): ?string
+    {
+        $stored = $this->cache->get(
+            CacheNamespace::CONFIG_GLOBAL,
+            'external_tool_identity.' . $tool->value . '.' . sha1($found->path),
+            fn(): array => ['mismatch' => $this->identity->mismatch($tool, $found->path)],
+        );
+        $mismatch = is_array($stored) ? ($stored['mismatch'] ?? null) : null;
+
+        return is_string($mismatch) ? $mismatch : null;
+    }
+
+    /**
+     * Every tool's resolved location, plus the refused GUI build for the ones that resolved
+     * to nothing, probed once per cache generation.
+     *
+     * The entries are stored as plain arrays because the cache is a serialized store, and
+     * rebuilt through {@see ToolLocation::fromArray()}, which discards an entry it cannot
+     * read rather than trusting the shape. An entry written by an older build is one PATH
+     * walk to replace and a fatal to keep. The cache key carries `.diagnosed` because it
+     * answers a different question than an earlier key did, so a stale entry of the old shape
+     * misses rather than half-matching, and a location found before the trust rule never answers.
+     *
+     * The GUI search runs only where the location is null. On a healthy box that is never, so
+     * the second walk costs nothing, and on a broken one it runs once per cache generation
+     * rather than once per failing command.
+     *
+     * @return array<string, array{location: ToolLocation|null, gui: string|null, refused: string|null}>
+     */
+    private function probe(): array
+    {
+        /** @var array<string, mixed> $stored */
+        $stored = $this->cache->get(CacheNamespace::CONFIG_GLOBAL, 'external_tool_locations.trust', function (): array {
+            $probed = [];
+            foreach (ExternalTool::cases() as $tool) {
+                $location = $this->toolLocator->locate($tool);
+                $probed[$tool->value] = [
+                    'refused'  => $location === null ? $this->toolLocator->refusal($tool, $this->toolPaths->configured($tool)) : null,
+                    'location' => $location?->toArray(),
+                    'gui'      => $location !== null
+                        ? null
+                        : $this->toolLocator->locateGuiCandidate($tool, $this->toolPaths->configured($tool)),
+                ];
+            }
+
+            return $probed;
+        });
+
+        $probed = [];
+        foreach ($stored as $name => $entry) {
+            $gui = is_array($entry) ? ($entry['gui'] ?? null) : null;
+            $refused = is_array($entry) ? ($entry['refused'] ?? null) : null;
+            $probed[$name] = [
+                'location' => ToolLocation::fromArray(is_array($entry) ? ($entry['location'] ?? null) : null),
+                'gui'      => is_string($gui) ? $gui : null,
+                'refused'  => is_string($refused) ? $refused : null,
+            ];
+        }
+
+        return $probed;
+    }
+}

@@ -1,0 +1,304 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Subtitles\Embedding;
+
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\Models\ResultSubtype;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackProperties;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolPaths;
+use Tests\Support\TrackRewriteFixtures;
+use Tests\Support\UnreadSourceFactory;
+
+#[AllowMockObjectsWithoutExpectations]
+final class EmbeddedTrackRewriterTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private CommandRunner&MockObject $runner;
+    private ContainerLayoutReader&MockObject $reader;
+    private OutputTempPathProvider&MockObject $tempPaths;
+    private SubtitleHelper&MockObject $helper;
+    private EmbeddedTrackRewriter $rewriter;
+    private string $dir;
+    private string $outputPath;
+    private string $contentPath;
+
+    protected function setUp(): void
+    {
+        $this->dir = $this->createTemporaryDirectory('rewrite');
+        $this->outputPath = $this->dir . '/out.mkv';
+        $this->contentPath = $this->dir . '/new.srt';
+        file_put_contents($this->contentPath, "1\n00:00:01,000 --> 00:00:02,000\nHello\n");
+
+        $this->runner = $this->createMock(CommandRunner::class);
+        $this->reader = $this->createMock(ContainerLayoutReader::class);
+        $this->tempPaths = $this->createMock(OutputTempPathProvider::class);
+        $this->helper = $this->createMock(SubtitleHelper::class);
+        $this->rewriter = new EmbeddedTrackRewriter(
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            $this->runner,
+            $this->tempPaths,
+            $this->helper,
+            $this->reader,
+            new RewriteCommandBuilder(ToolPaths::offPath()),
+            new RewriteVerifier(),
+            UnreadSourceFactory::reading(),
+        );
+    }
+
+    public function testOnlyMatroskaAndTheMp4FamilyAreSupported(): void
+    {
+        $this->assertTrue($this->rewriter->supports('mkv'));
+        $this->assertTrue($this->rewriter->supports('M4V'));
+        $this->assertFalse($this->rewriter->supports('avi'));
+    }
+
+    public function testAnotherContainerIsRefusedBeforeAnythingRuns(): void
+    {
+        $this->reader->expects($this->never())->method('read');
+        $this->runner->expects($this->never())->method('run');
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.avi'), [self::subtitleChange($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(ResultSubtype::InvalidArgumentFailure, $result->getSubtype());
+        $this->assertStringContainsString('MKV, MP4, M4V, and MOV', $result->getMessage());
+    }
+
+    public function testAnUnreadableSourceFailsWithTheReadersAnswer(): void
+    {
+        $this->reader->expects($this->once())->method('read')->willReturn(Result::commandFailure('mkvmerge exploded'));
+        $this->runner->expects($this->never())->method('run');
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mkv'), [self::subtitleChange($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('mkvmerge exploded', $result->getMessage());
+    }
+
+    public function testAnMp4WithADataStreamIsRefused(): void
+    {
+        $json = TrackRewriteFixtures::json('mp4-mov-text.before');
+        $json['chapters'] = [];
+        $this->reader->method('read')->willReturn(ContainerLayout::fromFfprobeJson($json));
+        $this->runner->expects($this->never())->method('run');
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mp4'), [TrackRewrite::atSubtitleOrdinal(0)->withContent($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('data stream', $result->getMessage());
+    }
+
+    public function testAPlanForAnotherUidRunsNothing(): void
+    {
+        $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-interleaved.before')));
+        $this->runner->expects($this->never())->method('run');
+        $this->tempPaths->expects($this->never())->method('forSource');
+
+        $result = $this->rewriter->rewrite(
+            new TaskRunFile('/media/film.mkv'),
+            [TrackRewrite::atStreamIndex(5, '1')->withContent($this->contentPath)],
+        );
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('UID', $result->getMessage());
+    }
+
+    public function testAPlanThatChangesNothingIsANoOp(): void
+    {
+        $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-interleaved.before')));
+        $this->runner->expects($this->never())->method('run');
+
+        $result = $this->rewriter->rewrite(
+            new TaskRunFile('/media/film.mkv'),
+            [TrackRewrite::atStreamIndex(5)->withProperties(new TrackProperties(name: 'English'))],
+        );
+
+        $this->assertSame(ResultStatus::NoOp, $result->getStatus());
+    }
+
+    public function testAMissingReplacementFileFailsBeforeAnOutputIsClaimed(): void
+    {
+        $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-interleaved.before')));
+        $this->tempPaths->expects($this->never())->method('forSource');
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mkv'), [self::subtitleChange($this->dir . '/gone.srt')]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(ResultSubtype::FileNotFoundFailure, $result->getSubtype());
+    }
+
+    public function testAMatroskaRewriteWrapsRestoresAndRemuxesThenVerifiesTheOutput(): void
+    {
+        $this->reader->expects($this->exactly(2))->method('read')
+            ->willReturnCallback(fn(string $path, ContainerFormat $format): Result => Result::successWithObject(
+                TrackRewriteFixtures::layout($path === $this->outputPath ? 'mkv-interleaved.after' : 'mkv-interleaved.before'),
+            ));
+        $this->tempPaths->expects($this->once())->method('forSource')->with('/media/film.mkv', 'mkv')
+            ->willReturn(Result::successWithString($this->outputPath));
+        $this->helper->expects($this->once())->method('addTempFile')->with($this->outputPath);
+        $this->helper->expects($this->once())->method('writePlaceholderIfEmpty')->with($this->contentPath)->willReturn(Result::success());
+        $programs = [];
+        $this->runner->expects($this->exactly(3))->method('run')
+            ->willReturnCallback(function (CommandLine $command) use (&$programs): Result {
+                $programs[] = $command->program();
+                $this->writeOutputs($command);
+                return Result::success();
+            });
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mkv'), [
+            self::subtitleChange($this->contentPath),
+            TrackRewrite::atStreamIndex(1)->withProperties(new TrackProperties(language: 'fr', default: true)),
+        ]);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame($this->outputPath, $result->getValue());
+        $this->assertSame(['mkvmerge', 'mkvpropedit', 'mkvmerge'], $programs);
+        $this->assertFileDoesNotExist($this->contentPath . '.track.mkv');
+    }
+
+    /** Blank cues never stand in for a track that could not be read. */
+    public function testATrackThatCannotBeReadFailsTheVideoBeforeAnyToolRuns(): void
+    {
+        $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-interleaved.before')));
+        $this->helper->expects($this->once())->method('writePlaceholderIfEmpty')->willReturn(Result::fileSystemFailure('The subtitle could not be read'));
+        $this->runner->expects($this->never())->method('run');
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mkv'), [self::subtitleChange($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame('The subtitle could not be read', $result->getMessage());
+    }
+
+    /** mkvmerge ends with a warning and FFmpeg with 0, and the tracks they copied are cut short. */
+    #[TestWith(['mkv', 'This usually indicates a damaged file structure. The file will not be processed further.'])]
+    #[TestWith(['mp4', 'Error during demuxing: Input/output error'])]
+    public function testASourceThatCouldNotBeReadToItsEndDiscardsTheOutput(string $extension, string $output): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $layout = TrackRewriteFixtures::layout($extension === 'mkv' ? 'mkv-interleaved.before' : 'mp4-mov-text.before');
+        $this->reader->expects($this->once())->method('read')->willReturn(Result::successWithObject($layout));
+        $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
+        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->writeOutputs($command);
+            file_put_contents($this->outputPath, 'half of the film');
+
+            return Result::success();
+        });
+        $this->runner->method('output')->willReturn($output);
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.' . $extension), [TrackRewrite::atSubtitleOrdinal(0)->withContent($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('could not be read to its end', $result->getMessage());
+        $this->assertFileDoesNotExist($this->outputPath);
+    }
+
+    public function testAFailedRemuxDiscardsTheOutputAndTheTrackFile(): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-interleaved.before')));
+        $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
+        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $this->runner->method('returnCode')->willReturn(2);
+        $this->runner->method('output')->willReturn('Error: no space left');
+        $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->writeOutputs($command);
+            return $command->argv()[2] === $this->outputPath ? Result::commandFailure('mkvmerge failed with exit code 2: Error: no space left') : Result::success();
+        });
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mkv'), [self::subtitleChange($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(ResultSubtype::CommandFailure, $result->getSubtype());
+        $this->assertStringContainsString('Writing the rewritten file failed: mkvmerge failed with exit code 2: Error: no space left', $result->getMessage());
+        $this->assertFileDoesNotExist($this->outputPath);
+        $this->assertFileDoesNotExist($this->contentPath . '.track.mkv');
+    }
+
+    public function testAnOutputThatFailsVerificationIsDiscarded(): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $this->readBeforeThenAfter('mkv-interleaved', 'mkv-ass-first.after');
+        $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
+        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $this->writeOutputs($command);
+            return Result::success();
+        });
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.mkv'), [self::subtitleChange($this->contentPath)]);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame(ResultSubtype::UnexpectedValueFailure, $result->getSubtype());
+        $this->assertFileDoesNotExist($this->outputPath);
+    }
+
+    public function testAnMp4RewriteIsOneFfmpegRunIntoAnOutputOfTheSameContainer(): void
+    {
+        $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
+        $this->outputPath = $this->dir . '/out.mp4';
+        $this->readBeforeThenAfter('mp4-mov-text');
+        $this->tempPaths->expects($this->once())->method('forSource')->with('/media/film.m4v', null)
+            ->willReturn(Result::successWithString($this->outputPath));
+        $this->runner->expects($this->once())->method('run')
+            ->with($this->callback(static fn(CommandLine $command): bool => $command->program() === 'ffmpeg'
+                && array_slice($command->argv(), -3, 2) === ['-f', 'mp4']))
+            ->willReturnCallback(function (CommandLine $command): Result {
+                file_put_contents((string) array_last($command->argv()), 'mp4');
+                return Result::success();
+            });
+
+        $result = $this->rewriter->rewrite(new TaskRunFile('/media/film.m4v'), [TrackRewrite::atSubtitleOrdinal(0)->withContent($this->contentPath)]);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
+        $this->assertSame($this->outputPath, $result->getValue());
+    }
+
+    private static function subtitleChange(string $contentPath): TrackRewrite
+    {
+        return TrackRewrite::atStreamIndex(5, '2805634150003268186')->withContent($contentPath);
+    }
+
+    private function readBeforeThenAfter(string $fixture, ?string $after = null): void
+    {
+        $this->reader->method('read')->willReturnCallback(
+            fn(string $path): Result => Result::successWithObject(
+                TrackRewriteFixtures::layout($path === $this->outputPath ? ($after ?? $fixture . '.after') : $fixture . '.before'),
+            ),
+        );
+    }
+
+    /** Writes the file an mkvmerge call names after `-o`, as the tool would. */
+    private function writeOutputs(CommandLine $command): void
+    {
+        $argv = $command->argv();
+        if ($command->program() === 'mkvmerge' && ($argv[1] ?? '') === '-o') {
+            file_put_contents($argv[2], 'mkv');
+        }
+    }
+}

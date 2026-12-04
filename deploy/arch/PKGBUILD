@@ -1,0 +1,64 @@
+# Tabularr, packaged for Arch Linux.
+#
+# The pacman twin of deploy/debian/control and deploy/rpm/tabularr.spec. It installs the
+# staged payload the other two install: deploy/linux/stage-payload.sh builds it and
+# deploy/arch/build-arch.sh passes its path in as TABULARR_STAGE, with the version as
+# TABULARR_PKGVER. docs/PACKAGING.md "The Linux packages" describes this file.
+#
+# Read deploy/arch/tabularr.install before changing what this installs. It runs the same
+# install sequence as the .deb's postinst, in the same order, for the same reasons.
+
+# Maintainer: Christian Malazarte <contact@tabularr.com>
+
+pkgname=tabularr
+# The stager's spelling, with the channel joined to the build number. pacman sorts a letter
+# run joined to a number before the bare number, so 0.1.0.9177beta upgrades to 0.1.0.9177.
+# A '~' or '_' before the channel sorts it after the release instead, measured with vercmp
+# on the arch-tpl lab guest.
+pkgver="${TABULARR_PKGVER:?build-arch.sh passes the version}"
+pkgrel=1
+pkgdesc='Library manager for movies, series, and music'
+arch=('x86_64')
+url='https://tabularr.com'
+license=('AGPL-3.0-or-later')
+
+# The bundled runtime links libc, libm, libdl, librt, libpthread, libresolv, libutil and
+# libgcc_s, measured with objdump on FrankenPHP 1.13.6. glibc and libgcc carry them, as namcap
+# reported on the arch-tpl lab guest, and the floor is GLIBC_2.28, which every Arch glibc
+# exceeds. run-app.sh and tabularr-ui are bash scripts. systemd runs the service and creates
+# the account, and ca-certificates is what outbound HTTPS verifies against. util-linux
+# carries runuser, which the install script runs provisioning and the render through.
+depends=('glibc' 'libgcc' 'bash' 'systemd' 'ca-certificates' 'util-linux')
+
+# The media tools and the window's engine are optional, because the app runs without them
+# and their paths are configurable in Settings. pacman installs no optional dependency, so a
+# fresh install has none of them until the user adds them. The install report names the
+# missing ones with the pacman command that installs them.
+optdepends=(
+    'ffmpeg: converting files, and playing them in the browser'
+    'mediainfo: reading what is inside each file'
+    'mkvtoolnix-cli: editing and extracting tracks in MKV files'
+    'inotify-tools: noticing a changed file at once'
+    'webkit2gtk-4.1: the desktop window, without which the menu entry opens a browser'
+    'libayatana-appindicator: the tray icon of the desktop window'
+    'polkit: starting and stopping the service from the desktop window'
+)
+
+install=tabularr.install
+
+# Everything makepkg would do to the payload is off. strip and debug rewrite the 167 MB
+# runtime, and a stripped one may not start. lto changes nothing here and is off so the
+# package builds the same under any makepkg.conf. purge deletes every *.pod file, zipman
+# compresses man pages, and leaving out staticlibs and libtool deletes every .a and .la file,
+# any of which can sit inside vendor/. The .deb and the .rpm ship the payload byte for byte,
+# and this package does too.
+options=('!strip' '!debug' '!lto' '!purge' '!zipman' 'staticlibs' 'libtool')
+
+package() {
+    # The stage already has the mode-normalized shape every package wants, so this is a
+    # straight copy. -a keeps the modes the stager set.
+    #
+    # /var/lib/tabularr is never in the stage, so pacman never owns the data root, and a
+    # removal leaves it where it is. ArchPackageTest holds that.
+    cp -a "${TABULARR_STAGE:?build-arch.sh passes the stage}/." "$pkgdir/"
+}

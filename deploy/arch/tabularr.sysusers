@@ -1,0 +1,5 @@
+# The service account, as systemd-sysusers creates it.
+#
+# It has no login shell and no home of its own. The home names the data root without
+# creating it, and tabularr.tmpfiles creates that with the ownership the package wants.
+u tabularr - "Tabularr service account" /var/lib/tabularr

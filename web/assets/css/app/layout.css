@@ -1,0 +1,715 @@
+/* The first tab stop of a page whose menu is long, off the screen until it has the focus. */
+.topbar-skip {
+    position: fixed;
+    top: var(--space-3);
+    left: var(--space-3);
+    z-index: var(--z-popover);
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-lg);
+    background: var(--ctl-active-bg);
+    color: var(--ctl-active-text);
+    text-decoration: none;
+    transform: translateY(-200%);
+}
+
+.topbar-skip:focus {
+    transform: none;
+}
+
+.topbar {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    height: var(--topbar-height);
+    padding: 0 var(--space-8);
+    background: var(--topbar-bg);
+    border-bottom: 1px solid var(--topbar-border);
+    position: sticky;
+    top: 0;
+    z-index: var(--z-topbar);
+    gap: 0;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    min-width: 204px;
+    flex-shrink: 0;
+}
+
+.brand-link {
+    display: flex;
+    align-items: center;
+}
+
+/* The kit's horizontal lockup, 32 px tall, a multiple of 8 that puts its tiles on whole pixels.
+   The bar's bottom border leaves it an odd inner height, so the top margin keeps the lockup on a
+   whole pixel, centered on the whole bar. The theme names the version that suits its bar in
+   `--topbar-logo`, so the bar's lockup never depends on whether the page is light or dark. A
+   relative url in a token resolves the same from themes/ and app/, which sit side by side. */
+.brand-logo {
+    --logo-on-light: var(--topbar-logo);
+    --logo-on-dark: var(--topbar-logo);
+
+    width: 176px;
+    height: 32px;
+    margin-top: 1px;
+}
+
+/* Back, Forward and Reload, which only the desktop app shows. The layout's head script adds
+   `is-desktop-shell` to <html> before the first paint, and a browser keeps its own buttons.
+   They sit against the search field's left edge, and the two are centered as one group, so the
+   search field is where the browser puts it, shifted by half the group's width. */
+.topbar-history {
+    display: none;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+    margin-right: var(--space-4);
+    flex-shrink: 0;
+}
+
+.is-desktop-shell .topbar-history {
+    display: flex;
+}
+
+.topbar-history-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--topbar-control-height);
+    height: var(--topbar-control-height);
+    padding: 0;
+    background: var(--topbar-bg);
+    border: 1px solid var(--topbar-btn-border);
+    border-radius: var(--radius-lg);
+    color: var(--topbar-text);
+    font-size: var(--text-label);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.topbar-history-btn:hover:not(:disabled) {
+    color: var(--topbar-btn-text-hover);
+    background: var(--topbar-btn-bg-hover);
+    border-color: var(--topbar-btn-border-hover);
+}
+
+.topbar-history-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+/* Minimize, Maximize and Close, at the bar's right end while the desktop app draws its own title
+   bar. The negative margin cancels the bar's padding, so Close is in the screen's top right
+   corner when the window is maximized. The left margin keeps a strip that always drags the
+   window, however narrow it gets. */
+.topbar-window-controls {
+    display: none;
+    align-self: stretch;
+    margin-left: var(--space-12);
+    margin-right: calc(-1 * var(--space-8));
+    flex-shrink: 0;
+}
+
+.has-app-title-bar .topbar-window-controls {
+    display: flex;
+}
+
+/* The title bar's band in a dialog's backdrop, which the backdrop would otherwise cover. It moves
+   the window and holds a copy of Minimize, Maximize and Close in the same place as the top bar's,
+   and its negative z-index lays it under the dialog, so a dialog that reaches the top of the window
+   keeps its own buttons. The right padding gives back the negative margin of the copy. See
+   app/desktop-window. */
+.topbar-window-band {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: -1;
+    display: none;
+    justify-content: flex-end;
+    height: var(--topbar-height);
+    padding-right: var(--space-8);
+}
+
+.has-app-title-bar .topbar-window-band {
+    display: flex;
+}
+
+.topbar-window-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--topbar-text);
+    cursor: default;
+}
+
+.topbar-window-btn:hover {
+    background: var(--topbar-btn-bg-hover);
+    color: var(--topbar-btn-text-hover);
+}
+
+.topbar-window-btn--close:hover {
+    background: var(--danger);
+    color: var(--danger-content);
+}
+
+.topbar-window-btn:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 var(--space-1) var(--ctl-focus-border);
+}
+
+/* The glyphs are drawn in one-pixel lines, as the system's own window buttons are. */
+.topbar-window-glyph {
+    position: relative;
+    box-sizing: border-box;
+    width: 10px;
+    height: 10px;
+}
+
+.topbar-window-glyph--minimize {
+    height: 1px;
+    background: currentcolor;
+}
+
+.topbar-window-glyph--maximize {
+    border: 1px solid currentcolor;
+}
+
+.topbar-window-glyph--restore {
+    display: none;
+    width: 8px;
+    height: 8px;
+    margin: 2px 2px 0 0;
+    border: 1px solid currentcolor;
+}
+
+.topbar-window-glyph--restore::before {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    box-sizing: border-box;
+    border-top: 1px solid currentcolor;
+    border-right: 1px solid currentcolor;
+    content: "";
+}
+
+.topbar-window-controls.is-maximized .topbar-window-glyph--maximize {
+    display: none;
+}
+
+.topbar-window-controls.is-maximized .topbar-window-glyph--restore {
+    display: block;
+}
+
+.topbar-window-glyph--close::before,
+.topbar-window-glyph--close::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 14px;
+    height: 1px;
+    background: currentcolor;
+    content: "";
+}
+
+.topbar-window-glyph--close::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.topbar-window-glyph--close::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+}
+
+.topbar-actions {
+    --topbar-icon-width: 1.25em;
+
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* The system health badge in the topbar.
+   It is visible only while something is wrong or a reminder waits. A hidden #topbar-health span holds
+   the id while the app is healthy, so that an HTMX out-of-band swap from Status has
+   a node to replace. It is the bar's own control, like Tasks and Settings beside it, and
+   carries only its count, with no icon or name. The edge and the count chip carry the
+   severity in the neon of the warning or the danger, and the edge keeps it on hover.
+   Dismiss lives on the Status row rather than here. */
+.topbar-health--warning {
+    --topbar-btn-border: var(--warning-highlight);
+    --topbar-btn-border-hover: var(--warning-highlight);
+}
+
+.topbar-health--error {
+    --topbar-btn-border: var(--danger-highlight);
+    --topbar-btn-border-hover: var(--danger-highlight);
+}
+
+.topbar-health-count {
+    background: var(--warning-highlight);
+    color: var(--warning-highlight-content);
+    box-shadow: var(--topbar-count-glow-warning);
+}
+
+.topbar-health--error .topbar-health-count {
+    background: var(--danger-highlight);
+    color: var(--danger-highlight-content);
+    box-shadow: var(--topbar-count-glow-danger);
+}
+
+/* Only reminders, such as no password set: no problem, so the edge is a muted information blue
+   rather than a neon, and the count chip is the bar's own light text on a wash of that blue with
+   no glow. The bar is dark in both themes, which keeps the text legible on the wash. */
+.topbar-health--reminder {
+    --topbar-btn-border: var(--info-border);
+    --topbar-btn-border-hover: var(--info-border);
+}
+
+.topbar-health--reminder .topbar-health-count {
+    background: var(--info-bg-emphasis);
+    color: var(--topbar-btn-text-hover);
+    box-shadow: none;
+}
+
+/* An alert: a link to a page of Tabularr's own, such as Staged Files, shown only while something
+   waits there. It is the bar's own control with a count chip, like Tasks, and the chip is the
+   mint highlight, because what waits is the reader's own unfinished work. */
+.topbar-alert[hidden] {
+    display: none;
+}
+
+/* The alerts and the Pages button are one live region, which lays its children out in the bar's
+   own row. The wrapper around the region and the Pages menu is the box the menu hangs from, so
+   the menu's end lines up with the Pages button's. */
+.topbar-pages {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.topbar-alerts {
+    display: contents;
+}
+
+.topbar-alert-num,
+.topbar-pages-num,
+.topbar-pages-count {
+    background: var(--accent-highlight);
+    color: var(--accent-highlight-content);
+    box-shadow: var(--topbar-count-glow-accent);
+}
+
+/* The Pages button carries the sum of the alerts' counts only once they fold into it, so a count
+   never shows twice. */
+.topbar-pages-btn .topbar-pages-num {
+    display: none;
+}
+
+.topbar[data-fit-steps~="alerts-folded"] .topbar-pages-num:not(:empty) {
+    display: inline-flex;
+}
+
+.topbar-pages-btn {
+    font: inherit;
+    cursor: pointer;
+}
+
+.topbar-pages-menu {
+    min-width: 260px;
+}
+
+/* A count in a menu row is a chip at the row's end, with no glow. */
+.topbar-pages-count {
+    font-size: var(--text-micro);
+    box-shadow: none;
+}
+
+/* The read-only indicator in the topbar.
+   It takes the control shape and the topbar tokens the memory widget beside it uses, and
+   none of the health badge's color, because library access being read only is a state the
+   user chose rather than a fault. Coloring it would put a permanent alert in the bar. */
+.topbar-lock {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--topbar-control-height);
+    gap: var(--space-3);
+    padding: 5px var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--topbar-bg);
+    border: 1px solid var(--topbar-btn-border);
+    color: var(--topbar-text);
+    font-size: var(--text-label);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.topbar-lock:hover {
+    color: var(--topbar-btn-text-hover);
+    background: var(--topbar-btn-bg-hover);
+    border-color: var(--topbar-btn-border-hover);
+}
+
+.topbar-lock-icon {
+    width: var(--topbar-icon-width);
+    line-height: 1;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* The topbar's navigation controls: Settings, Tasks, the alerts, Pages, and the health badge. */
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health) {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--topbar-control-height);
+    gap: var(--space-3);
+    background: var(--topbar-bg);
+    border: 1px solid var(--topbar-btn-border);
+    border-radius: var(--radius-lg);
+    padding: 5px var(--space-5);
+    font-size: var(--text-label);
+    line-height: 1;
+    color: var(--topbar-text);
+    text-decoration: none;
+    -webkit-user-select: none;
+    user-select: none;
+    white-space: nowrap;
+}
+
+/* A fixed box, because an icon's own width is unknown until the icon font arrives. */
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health) i {
+    width: var(--topbar-icon-width);
+    line-height: 1;
+    text-align: center;
+    vertical-align: middle;
+}
+
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health):hover,
+.topbar-pages-btn[aria-expanded="true"] {
+    color: var(--topbar-btn-text-hover);
+    background: var(--topbar-btn-bg-hover);
+    border-color: var(--topbar-btn-border-hover);
+}
+
+/* The current page is the neon on a faint wash of it, under the pointer too. */
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert).is-active {
+    color: var(--topbar-btn-text-active);
+    background: var(--topbar-btn-bg-active);
+}
+
+/* Keyboard focus is a ring outside the control, because the controls have no edge to color. */
+:is(.topbar-settings-btn, .topbar-tasks-btn, .topbar-alert, .topbar-pages-btn, .topbar-health, .topbar-lock, .topbar-history-btn, .topbar-help-btn):focus-visible {
+    outline: 2px solid var(--topbar-btn-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Help, an icon alone beside the system menu's. */
+.topbar-help-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 28px;
+    height: var(--topbar-control-height);
+    padding: 0;
+    background: var(--topbar-bg);
+    border: 1px solid var(--topbar-btn-border);
+    border-radius: var(--radius-lg);
+    color: var(--topbar-text);
+    font-size: var(--text-label);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.topbar-help-btn:hover {
+    color: var(--topbar-btn-text-hover);
+    background: var(--topbar-btn-bg-hover);
+    border-color: var(--topbar-btn-border-hover);
+}
+
+.app-layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    scrollbar-gutter: auto;
+}
+
+.content {
+    padding: var(--space-8) 16px var(--space-8) var(--space-8);
+    min-width: 0;
+}
+
+/* Media Table: no sidebar, full-width layout, no top padding */
+body[data-layout="media-table"] :where(.app-layout) > .sidebar {
+    display: none;
+}
+
+body[data-layout="media-table"] .content {
+    padding-top: 0;
+}
+
+/* Task dashboard: full-bleed, no sidebar */
+body[data-layout="task-dashboard"] :where(.app-layout) > .sidebar {
+    display: none;
+}
+
+body[data-layout="task-dashboard"] .app-layout {
+    grid-template-columns: 1fr;
+}
+
+body[data-layout="task-dashboard"] .content {
+    padding: 0;
+    overflow-y: auto;
+}
+
+/* Staged files, New subtitles, and Setup: full-bleed like the dashboard, with the page padding on
+   the page's own box */
+body:is([data-layout="staged-files"], [data-layout="new-subtitles"], [data-layout="setup"]) .app-layout {
+    grid-template-columns: 1fr;
+}
+
+body:is([data-layout="staged-files"], [data-layout="new-subtitles"], [data-layout="setup"]) .content {
+    padding: 0;
+}
+
+/* Settings pages: the page canvas. The chrome sits on it with no frame, and the content sits
+   in cards. The sidebar and the page are centered as one body as wide as --page-body-width,
+   which the dashboard body matches, so switching between the two moves nothing. The scroll
+   container stays full width, so its scrollbar sits at the window's right edge.
+
+   The content track is the smaller of that width and what the viewport leaves. A bare
+   `calc(--page-body-width - 220px)` carries no `fr`, so under the page width the two tracks
+   would still total the page width, `justify-content: center` would center that overflow,
+   and the page would gain a horizontal scrollbar. */
+body[data-layout="canvas"] .app-layout {
+    grid-template-columns: 220px minmax(0, min(calc(var(--page-body-width) - 220px), calc(100% - 220px)));
+    justify-content: center;
+    background: var(--bg-main);
+}
+
+main.page-canvas {
+    padding: 0 var(--space-9) var(--space-14);
+    background: var(--bg-main);
+}
+
+/* Media Table: lock the viewport so only the table scrolls */
+body[data-layout="media-table"] .app-layout {
+    grid-template-columns: 1fr;
+    height: calc(100vh - 56px);
+    min-height: unset;
+    overflow: hidden;
+    scrollbar-gutter: auto;
+}
+
+main.page-media-table {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    padding-bottom: var(--space-6);
+}
+
+/* Table wrapper grows to fill whatever vertical space remains */
+main.page-media-table :where(#media-table-wrapper) {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Outer card with path-nav also grows to fill remaining space */
+main.page-media-table .media-table-frame {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+/* The grid's scroll shell fills the wrapper. */
+main.page-media-table .virtual-table-shell {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+}
+
+/* The first scan notice keeps its height and the gap the library band keeps below itself. */
+main.page-media-table :where(#first-scan-notice) {
+    flex-shrink: 0;
+    margin-bottom: var(--space-6);
+}
+
+/* content-header: no sticky positioning inside the locked Media Table flex layout */
+main.page-media-table .content-header {
+    position: static;
+    flex-shrink: 0;
+}
+
+/* The steps the bar gives way in when it is short of room, which the script after the bar in
+   layout.php takes in order, keeping the steps before each one, until the search field has the
+   room it needs. The bar's `data-fit-steps` lists the steps it took. Each control keeps its name as its
+   tooltip and its accessible name. */
+
+/* 1. The alerts drop their names and keep their icons and counts. */
+.topbar[data-fit-steps~="alert-icons"] .topbar-alert .topbar-btn-label,
+
+/* 2. The Read only and Not encrypted marks drop their words and keep their icons. */
+.topbar[data-fit-steps~="mark-icons"] .topbar-lock-text,
+
+/* 3. The alerts fold into the Pages button, which shows their sum. */
+.topbar[data-fit-steps~="alerts-folded"] .topbar-alert {
+    display: none;
+}
+
+/* 4. Tasks, Settings, and Pages drop their names from the screen. A name stays in the page,
+   where it is the link's accessible name, because Tasks and Settings have no other. */
+.topbar[data-fit-steps~="control-icons"] :is(.topbar-tasks-btn, .topbar-settings-btn, .topbar-pages-btn) .topbar-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* 5. The brand shows the lockup's mark alone, as it does below 800px. */
+.topbar[data-fit-steps~="brand-mark"] .brand {
+    min-width: 0;
+    margin-right: var(--space-6);
+}
+
+.topbar[data-fit-steps~="brand-mark"] .brand-logo {
+    width: 32px;
+}
+
+.topbar[data-fit-steps~="brand-mark"] .brand-logo::before,
+.topbar[data-fit-steps~="brand-mark"] .brand-logo::after {
+    background-position: left center;
+    background-size: auto 100%;
+}
+
+/* 6. The memory widget shows its icon alone. The figure leaves the screen but stays in the
+   button's accessible name, and the button's tooltip names the widget. */
+.topbar[data-fit-steps~="memory-icon"] .mem-widget-summary {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Compact: tighten the brand so the search field keeps its usable width. The logo then fills
+   the brand, so the desktop app's Back button keeps its own space from it. */
+@media (width < 1200px) {
+    .topbar .brand {
+        min-width: 150px;
+    }
+
+    .is-desktop-shell .topbar-history {
+        padding-left: var(--space-6);
+    }
+}
+
+/* Narrow: the settings sidebar is an icon rail. sidebar.css hides the labels and every
+   link carries its name as a `title`, which keeps the destinations reachable under
+   STYLE_GUIDELINES §12 invariant 6. The bar's own controls give way by the steps above. The
+   desktop app's Back, Forward and Reload leave, because Alt+Left, Alt+Right and F5 still do
+   what they do, and the search field takes their room. */
+@media (width < 960px) {
+    .is-desktop-shell .topbar-history {
+        display: none;
+    }
+
+    /* The desktop app's window buttons take the room the wordmark had, so the brand shows the
+       lockup's mark alone, as a browser's does below 800px. */
+    .has-app-title-bar .topbar .brand {
+        min-width: 0;
+        margin-right: var(--space-6);
+    }
+
+    .has-app-title-bar .brand-logo {
+        width: 32px;
+    }
+
+    .has-app-title-bar .brand-logo::before,
+    .has-app-title-bar .brand-logo::after {
+        background-position: left center;
+        background-size: auto 100%;
+    }
+
+    body[data-layout="canvas"] .app-layout {
+        grid-template-columns: 56px minmax(0, 1fr);
+    }
+
+    main.page-canvas {
+        padding: 0 var(--space-5) var(--space-14);
+    }
+
+    /* The help's menu has no icons to make a rail of, and the Help page lists the same pages. The
+       Matches list has none either, and each Metadata Matches page draws it as tabs above itself. */
+    body:is([data-page="help"], [data-page="review-matches"]) .app-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body:is([data-page="help"], [data-page="review-matches"]) :where(.app-layout) > .sidebar {
+        display: none;
+    }
+}
+
+/* The search field has room beside the wordmark down to 800px. Below it the brand shows the
+   lockup's mark alone. The mark is a square at the lockup's left end, so a box as wide as it is
+   tall, with the lockup drawn at its height from the left, shows the mark and no more. The logo's
+   label still names the app. */
+@media (width < 800px) {
+    .topbar .brand {
+        min-width: 0;
+        margin-right: var(--space-6);
+    }
+
+    .topbar .brand-logo {
+        width: 32px;
+    }
+
+    .topbar .brand-logo::before,
+    .topbar .brand-logo::after {
+        background-position: left center;
+        background-size: auto 100%;
+    }
+}
+
+/* A help page prints as a document. The app scrolls inside its own box, which would print one
+   sheet, so the box takes the page's height and the bar, the menu, and what floats over the page
+   stay off the paper. */
+@media print {
+    body[data-page="help"] .app-layout,
+    body[data-page="help"] .content {
+        background: none;
+    }
+
+    body[data-page="help"] .app-layout {
+        display: block;
+        height: auto;
+        overflow: visible;
+    }
+
+    body[data-page="help"] > :not(.app-layout),
+    body[data-page="help"] .app-layout > :not(.content) {
+        display: none;
+    }
+
+    body[data-page="help"] .content {
+        padding: 0;
+    }
+}

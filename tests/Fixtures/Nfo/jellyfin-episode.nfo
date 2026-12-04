@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <plot>NFO plot 1x1 (edited)</plot>
+  <customrating>LabRating</customrating>
+  <lockdata>false</lockdata>
+  <dateadded>2001-01-01 00:00:00</dateadded>
+  <title>Full episode</title>
+  <originaltitle>Orig title</originaltitle>
+  <director>Dana Director</director>
+  <writer>Wes Writer</writer>
+  <writer>Wren Writer</writer>
+  <credits>Wes Writer</credits>
+  <credits>Wren Writer</credits>
+  <rating>6.6</rating>
+  <year>2011</year>
+  <sorttitle>Sort title</sorttitle>
+  <mpaa>Australia:MA</mpaa>
+  <tvdbid>99910001</tvdbid>
+  <tmdbid>99910002</tmdbid>
+  <language>en</language>
+  <countrycode>CA</countrycode>
+  <criticrating>88</criticrating>
+  <runtime>20</runtime>
+  <tagline>The tagline</tagline>
+  <country>Canada</country>
+  <genre>One</genre>
+  <genre>Two</genre>
+  <studio>StudioA</studio>
+  <studio>StudioB</studio>
+  <tag>NfoTag</tag>
+  <art />
+  <actor>
+    <name>Ann Actor</name>
+    <role>Pilot</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Bo Guest</name>
+    <role>Cook</role>
+    <type>GuestStar</type>
+  </actor>
+  <showtitle>Lab Show</showtitle>
+  <episode>1</episode>
+  <season>1</season>
+  <aired>2011-01-01</aired>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>711</bitrate>
+        <width>128</width>
+        <height>72</height>
+        <aspect>16:9</aspect>
+        <aspectratio>16:9</aspectratio>
+        <framerate>0.2</framerate>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+        <duration>20</duration>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <micodec>aac</micodec>
+        <bitrate>192000</bitrate>
+        <scantype>progressive</scantype>
+        <channels>1</channels>
+        <samplingrate>8000</samplingrate>
+        <default>False</default>
+        <forced>False</forced>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+  <uniqueid type="tvdb" default="true">99910001</uniqueid>
+  <uniqueid type="tmdb">99910002</uniqueid>
+  <ratings>
+    <rating name="imdb" max="10" default="true">
+      <value>7.5</value>
+      <votes>100</votes>
+    </rating>
+    <rating name="themoviedb" max="10">
+      <value>6.1</value>
+    </rating>
+  </ratings>
+  <producer>Pru Producer</producer>
+  <x-unknown>kept?</x-unknown>
+</episodedetails>

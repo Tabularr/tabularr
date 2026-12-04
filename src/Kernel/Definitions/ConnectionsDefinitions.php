@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Kernel\Definitions;
+
+use App\Config\Config;
+use App\Connections\Bazarr\BazarrModule;
+use App\Connections\FileFlows\FileFlowsModule;
+use App\Connections\FileFlows\FileFlowsQueueProbe;
+use App\Connections\Jellyfin\JellyfinModule;
+use App\Connections\Jellyfin\Probes\JellyfinFamilyPlaybackProbe;
+use App\Connections\Plex\PlexModule;
+use App\Connections\Plex\Probes\PlexPlaybackProbe;
+use App\Connections\Registry\ConnectionDataPurge;
+use App\Connections\Registry\ConnectionDataPurges;
+use App\Connections\Registry\ConnectionLibraryFileCounts;
+use App\Connections\Registry\ConnectionLibraryFileCountsRegistry;
+use App\Connections\Registry\ConnectionMonitoringDuty;
+use App\Connections\Registry\ConnectionProbe;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionRootFolders;
+use App\Connections\Registry\ConnectionRootFoldersRegistry;
+use App\Connections\Registry\ConnectionTester;
+use App\Connections\Registry\ConnectionTesterRegistry;
+use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Connections\Registry\ConnectionTypeChangePurges;
+use App\Connections\Registry\ConnectionTypes;
+use App\Connections\Registry\ConnectionUseChange;
+use App\Connections\Registry\ConnectionWebIdentity;
+use App\Connections\Registry\ConnectionWebIdentityRegistry;
+use App\Connections\Registry\Detection\ConnectionDetector;
+use App\Connections\Registry\Detection\ConnectionDetectorRegistry;
+use App\Connections\Registry\SignIn\ConnectionPasswordSignIn;
+use App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry;
+use App\Connections\Registry\SignIn\ConnectionSignIn;
+use App\Connections\Registry\SignIn\ConnectionSignInRegistry;
+use App\Connections\Servarr\ServarrModule;
+use App\Connections\Tdarr\TdarrModule;
+use App\Connections\Tdarr\TdarrQueueProbe;
+use App\Connections\Tmdb\TmdbModule;
+use App\Connections\Tvdb\TvdbModule;
+use App\Connections\Unmanic\UnmanicModule;
+use App\Connections\Unmanic\UnmanicQueueProbe;
+use App\Library\Merge\ConnectionUseOwedMerges;
+use App\Library\Merge\TypeChangeOwedMerges;
+use App\Library\TitleTags\TitleTagConnectionPurge;
+use App\MediaManager\Repositories\MediaManagerConnectionPurge;
+use App\MediaManager\Repositories\MediaManagerDataPurge;
+use App\MediaServer\Repositories\MediaServerDataPurge;
+use App\MediaServer\Repositories\MediaServerSweepRepository;
+
+use function DI\autowire;
+
+use DI\Container;
+
+use function DI\factory;
+use function DI\get;
+
+/**
+ * The connection modules, and the DI definitions for the connection registries.
+ *
+ * {@see MODULES} is the one list of adapters. Its order, and each module's descriptor order,
+ * is the order the connection dialog lists the types: media managers, then Tdarr, then the
+ * media servers, then the metadata providers. `Bootstrap` installs it into {@see ConnectionTypes}, and the registries
+ * collect their services from the modules installed there.
+ */
+final class ConnectionsDefinitions
+{
+    use ResolvesFromContainer;
+
+    /** @var list<class-string<\App\Connections\Registry\ConnectionModule>> */
+    public const array MODULES = [
+        ServarrModule::class,
+        BazarrModule::class,
+        TdarrModule::class,
+        UnmanicModule::class,
+        FileFlowsModule::class,
+        PlexModule::class,
+        JellyfinModule::class,
+        TvdbModule::class,
+        TmdbModule::class,
+    ];
+
+    /** @return array<string, mixed> */
+    public static function definitions(): array
+    {
+        return [
+            ConnectionMonitoringDuty::class => autowire(),
+            ConnectionProbe::class      => autowire(),
+            // App\Connections\Registry declares the port a connection taken into use or out of it
+            // tells, and a metadata provider connection's titles are owed a merge by it. PHP-DI skips
+            // the optional parameter, so production binds it here.
+            ConnectionUseChange::class => autowire(ConnectionUseOwedMerges::class),
+            ConnectionRepository::class => autowire()
+                ->constructorParameter('useChange', get(ConnectionUseChange::class)),
+            // App\Connections\Registry declares the purge a deletion and Clear Data need. The trash
+            // restore records, the tag settings, and the confirmed metadata provider matches stay.
+            ConnectionDataPurge::class => factory(
+                static fn(Container $container): ConnectionDataPurge => new ConnectionDataPurges(
+                    self::resolve($container, MediaServerDataPurge::class),
+                    self::resolve($container, MediaManagerDataPurge::class),
+                    self::resolve($container, \App\MetadataProvider\MetadataProviderDataPurge::class),
+                    self::resolve($container, \App\Library\RecentChanges\ConnectionReadPurge::class),
+                    self::resolve($container, \App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadDataPurge::class),
+                ),
+            ),
+            // App\Connections\Registry declares the purge a connection type change needs. It
+            // deletes the media-server satellites, the media manager satellites, tags and
+            // custom formats, then the connection's tag links, skips and settings.
+            ConnectionTypeChangePurge::class => factory(
+                static fn(Container $container): ConnectionTypeChangePurge => new ConnectionTypeChangePurges(
+                    self::resolve($container, TypeChangeOwedMerges::class),
+                    self::resolve($container, MediaServerSweepRepository::class),
+                    self::resolve($container, MediaManagerConnectionPurge::class),
+                    self::resolve($container, TitleTagConnectionPurge::class),
+                    self::resolve($container, \App\MetadataProvider\MetadataProviderConnectionPurge::class),
+                ),
+            ),
+            // PHP-DI skips optional parameters, so production binds the live settings.
+            TdarrQueueProbe::class   => autowire()
+                ->constructorParameter('config', get(Config::class)),
+            UnmanicQueueProbe::class => autowire()
+                ->constructorParameter('config', get(Config::class)),
+            FileFlowsQueueProbe::class => autowire()
+                ->constructorParameter('config', get(Config::class)),
+            PlexPlaybackProbe::class => autowire()
+                ->constructorParameter('config', get(Config::class)),
+            JellyfinFamilyPlaybackProbe::class => autowire()
+                ->constructorParameter('config', get(Config::class)),
+            ConnectionTesterRegistry::class => factory(
+                static fn(Container $container): ConnectionTesterRegistry => new ConnectionTesterRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionTester::class),
+                    static fn(ConnectionTester $tester): array => $tester->types(),
+                )),
+            ),
+            ConnectionRootFoldersRegistry::class => factory(
+                static fn(Container $container): ConnectionRootFoldersRegistry => new ConnectionRootFoldersRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionRootFolders::class),
+                    static fn(ConnectionRootFolders $reader): array => $reader->types(),
+                )),
+            ),
+            ConnectionLibraryFileCountsRegistry::class => factory(
+                static fn(Container $container): ConnectionLibraryFileCountsRegistry => new ConnectionLibraryFileCountsRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionLibraryFileCounts::class),
+                    static fn(ConnectionLibraryFileCounts $counter): array => $counter->types(),
+                )),
+            ),
+            ConnectionWebIdentityRegistry::class => factory(
+                static fn(Container $container): ConnectionWebIdentityRegistry => new ConnectionWebIdentityRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionWebIdentity::class),
+                    static fn(ConnectionWebIdentity $check): array => $check->types(),
+                )),
+            ),
+            ConnectionDetectorRegistry::class => factory(
+                static fn(Container $container): ConnectionDetectorRegistry => new ConnectionDetectorRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionDetector::class),
+                    static fn(ConnectionDetector $detector): array => $detector->types(),
+                )),
+            ),
+            ConnectionSignInRegistry::class => factory(
+                static fn(Container $container): ConnectionSignInRegistry => new ConnectionSignInRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionSignIn::class),
+                    static fn(ConnectionSignIn $signIn): array => $signIn->types(),
+                )),
+            ),
+            ConnectionPasswordSignInRegistry::class => factory(
+                static fn(Container $container): ConnectionPasswordSignInRegistry => new ConnectionPasswordSignInRegistry(self::keyedByType(
+                    self::servicesImplementing($container, ConnectionPasswordSignIn::class),
+                    static fn(ConnectionPasswordSignIn $signIn): array => $signIn->types(),
+                )),
+            ),
+        ];
+    }
+
+    /**
+     * Resolves every class an installed module's `services()` lists that implements `$port`,
+     * in {@see ConnectionTypes::modules()} order and then in `services()` order. Production
+     * installs {@see MODULES}, and a test that installs a fake module beside them reaches its
+     * services through the same factories.
+     *
+     * @template T of object
+     * @param class-string<T> $port
+     * @return list<T>
+     */
+    public static function servicesImplementing(Container $container, string $port): array
+    {
+        $services = [];
+        foreach (ConnectionTypes::modules() as $module) {
+            foreach ($module::services() as $service) {
+                if (is_a($service, $port, true)) {
+                    /** @var T $resolved */
+                    $resolved = $container->get($service);
+                    $services[] = $resolved;
+                }
+            }
+        }
+
+        return $services;
+    }
+
+    /**
+     * Keys a port's services by the connection types each serves.
+     *
+     * A type two services serve throws, naming the type and both classes, because a dispatch
+     * that picked either would hide a defect in a module.
+     *
+     * @template T of object
+     * @param list<T> $services
+     * @param \Closure(T): list<string> $typesOf
+     * @return array<string, T>
+     */
+    public static function keyedByType(array $services, \Closure $typesOf): array
+    {
+        $byType = [];
+        foreach ($services as $service) {
+            foreach ($typesOf($service) as $type) {
+                if (isset($byType[$type])) {
+                    throw new \LogicException(sprintf(
+                        'The connection type "%s" is served by both %s and %s.',
+                        $type,
+                        $byType[$type]::class,
+                        $service::class,
+                    ));
+                }
+                $byType[$type] = $service;
+            }
+        }
+
+        return $byType;
+    }
+}

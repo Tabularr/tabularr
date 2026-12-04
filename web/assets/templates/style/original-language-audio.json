@@ -1,0 +1,2175 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Original Language Audio",
+  "category": "Audio",
+  "description": "Marks the audio tracks in the title's original language with a gold star.",
+  "keywords": [
+    "native",
+    "dub",
+    "dubbed",
+    "VO",
+    "gold",
+    "Only When"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "original_language_audio",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "language"
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-star",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": [
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Afrikaans"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "AF"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Albanian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SQ"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Amharic"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "AM"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Arabic"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "AR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Armenian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "HY"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Azerbaijani"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "AZ"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Bambara"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BM"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Basque"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "EU"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Belarusian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BE"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Bengali"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BN"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Bosnian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BS"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Breton"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Bulgarian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BG"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Burmese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MY"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Catalan"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "CA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Chinese",
+              "Cantonese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ZH"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Croatian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "HR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Czech"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "CS"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Danish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "DA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Dutch",
+              "Flemish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "NL"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Dzongkha"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "DZ"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "English"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "EN"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Esperanto"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "EO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Estonian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ET"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Finnish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "FI"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "French"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "FR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Fulah"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "FF"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Galician"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "GL"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Georgian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "German"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "DE"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Greek"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "EL"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Gujarati"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "GU"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Haitian Creole"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "HT"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Hebrew"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "HE"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Hindi"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "HI"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Hungarian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "HU"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Icelandic"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "IS"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Indonesian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ID"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Irish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "GA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Italian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "IT"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Japanese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "JA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Kannada"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KN"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Kazakh"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KK"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Khmer"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KM"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Kongo"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KG"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Korean"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Kurdish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KU"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Kyrgyz"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "KY"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Lao"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "LO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Latin"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "LA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Latvian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "LV"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Lithuanian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "LT"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Macedonian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MK"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Malay"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MS"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Malayalam"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ML"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Maltese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MT"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Maori"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MI"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Marathi"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Mongolian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "MN"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Nepali"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "NE"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Northern Sami"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SE"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Norwegian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "NB",
+              "NN",
+              "NO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Norwegian Bokmal"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "NB",
+              "NO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Norwegian Nynorsk"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "NN",
+              "NO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Ossetian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "OS"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Persian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "FA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Polish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "PL"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Portuguese",
+              "Portuguese (Brazil)"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "PT"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Punjabi"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "PA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Romanian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "RO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Romansh"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "RM"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Russian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "RU"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Samoan"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SM"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Sanskrit"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Serbian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Serbo-Croatian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BS",
+              "HR",
+              "SR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Sinhala"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SI"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Slovak"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SK"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Slovenian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SL"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Southern Sotho"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ST"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Spanish",
+              "Spanish (Latino)"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ES"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Sundanese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SU"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Swahili"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SW"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Swedish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "SV"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Tagalog"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "TL"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Tajik"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "TG"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Tamil"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "TA"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Telugu"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "TE"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Thai"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "TH"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Tibetan"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "BO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Turkish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "TR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Ukrainian"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "UK"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Urdu"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "UR"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Uzbek"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "UZ"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Vietnamese"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "VI"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Welsh"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "CY"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Wolof"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "WO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Xhosa"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "XH"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Yiddish"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "YI"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Yoruba"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "YO"
+            ],
+            "track": "same",
+            "connector": "or",
+            "enabled": true
+          },
+          {
+            "source": "title",
+            "field": "original_language",
+            "operator": "eq",
+            "values": [
+              "Zulu"
+            ],
+            "connector": "and",
+            "enabled": true
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "ZU"
+            ],
+            "track": "same",
+            "connector": "and",
+            "enabled": true
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "eventType": "rename",
+  "instanceName": "Fixture Lidarr",
+  "applicationUrl": "",
+  "artist": {
+    "id": 1,
+    "name": "Example Artist",
+    "path": "/music/Example Artist"
+  },
+  "renamedTrackFiles": [
+    {
+      "id": 1,
+      "path": "/music/Example Artist/Example Album/01.flac",
+      "previousPath": "/music/Example Artist/Example Album/old.flac"
+    },
+    {
+      "id": 2,
+      "path": "/music/Example Artist/Example Album/02.flac",
+      "previousPath": "/music/Example Artist/Example Album/old-2.flac"
+    }
+  ]
+}

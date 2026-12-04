@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "People and Ratings",
+  "category": "Metadata",
+  "description": "Shows genres, people, studios, and ratings alongside title information.",
+  "keywords": ["cast", "director", "IMDb"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.kind",
+      "label": "Kind",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.release_year",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.certification",
+      "label": "Certification",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.genres",
+      "label": "Genres",
+      "width": "200px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.studio",
+      "label": "Studio",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.rating_imdb",
+      "label": "IMDb",
+      "width": "100px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.rating_tmdb",
+      "label": "TMDB",
+      "width": "100px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.rating_rt_critic",
+      "label": "RT critic",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.rating_rt_audience",
+      "label": "RT audience",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.rating_metacritic",
+      "label": "Metacritic",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.director",
+      "label": "Director",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.actor",
+      "label": "Cast",
+      "width": "240px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.writer",
+      "label": "Writer",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.genre_count",
+      "label": "Genre count",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

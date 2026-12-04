@@ -1,0 +1,1573 @@
+/* Metadata Matches and the detail panel's Metadata Matches block.
+   A candidate is a row of poster, facts and Confirm, drawn alike on the page, in Search Match and
+   in the panel, so a person compares candidates the same way wherever they meet them. */
+
+/* A page of Metadata Matches in the settings pages' canvas, beside the Matches list, so the canvas
+   gives its width and its sides. */
+.pm-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-10);
+    padding: var(--space-11) 0 var(--space-13);
+}
+
+/* An area's view and its toolbar, list, and pager, under the area's heading. */
+.pm-view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.pm-title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--text-emphasis);
+}
+
+.pm-sub {
+    margin: var(--space-2) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The heading of the overview and of each area: the name, what it is for, and the suggestion. */
+.pm-area-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.pm-purpose {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-base);
+}
+
+/* The Suggested line, a callout that holds one sentence of what to do first. */
+.pm-area-head .callout {
+    margin-top: var(--space-3);
+}
+
+.pm-suggestion {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    padding: var(--space-1) var(--space-3);
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+}
+
+.pm-suggestion__text {
+    flex: 1 1 24ch;
+    font-weight: 600;
+}
+
+.pm-suggested-label {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* A view's name with its count, and what it lists. */
+.pm-view-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-10);
+}
+
+.pm-view-head > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pm-view-name {
+    margin: 0 0 var(--space-3);
+    color: var(--text-emphasis);
+    font-size: var(--text-lg);
+    font-weight: 700;
+}
+
+.pm-view-count {
+    margin-left: var(--space-3);
+    color: var(--text-muted);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.pm-view-sub {
+    max-width: 110ch;
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* One line for the view or the block, never one per candidate. */
+.pm-credit {
+    margin: var(--space-2) 0 0;
+}
+
+/* The toolbar: the toggles on the left, the kind of title before Details, and the search on the
+   right with Search Missing, as the task dashboard has them. */
+.pm-toolbar__start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.pm-toolbar .list-toolbar__end {
+    margin-left: auto;
+}
+
+/* Search Missing's line sits before its button in the toolbar's end group. */
+.pm-missing-action {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+/* A label over a part of the page: the title being matched and its candidates. */
+.pm-label {
+    margin: 0;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+/* The title being matched is labeled in the accent, the color of what a person acts on. */
+.pm-label--needs {
+    color: var(--accent-text);
+}
+
+/* How many rows the search field's text finds, the line between the toolbar and the rows. */
+.pm-found {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* A search that finds nothing, which the empty state below already says on screen, so the line is read aloud alone. */
+.pm-found--unseen {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The search field of the toolbar, wider than a toolbar's own field so its placeholder fits whole. */
+.pm-toolbar .search-field.pm-search {
+    flex-basis: 280px;
+    width: 280px;
+    max-width: 100%;
+}
+
+/* The one series a view is narrowed to, whose chip takes the filter off. */
+.pm-narrowed {
+    margin: var(--space-6) 0 0;
+}
+
+/* The season table: the row names in a column of one width that stays in place while the table
+   scrolls sideways inside its own box, then every season in a column of one width, packed to the
+   left. The comparison picker marks a cell that differs in teal, the color of what needs a look. */
+.pm-season-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+/* The series' fit chips and the comparison's marks share one line while they fit. */
+.pm-season-marks,
+.pm-season-marks__pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin: 0;
+}
+
+.pm-season-marks:empty,
+.pm-season-marks__pair:empty {
+    display: none;
+}
+
+.pm-seasons-box {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.pm-seasons {
+    width: max-content;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.pm-seasons th,
+.pm-seasons td {
+    box-sizing: border-box;
+    width: 3.75rem;
+    min-width: 3.75rem;
+    max-width: 3.75rem;
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--border-muted);
+    font-weight: 400;
+    text-align: end;
+    white-space: nowrap;
+}
+
+.pm-seasons thead th {
+    border-top: 0;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.pm-seasons .pm-seasons__name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 16rem;
+    min-width: 16rem;
+    max-width: 16rem;
+    padding-left: 0;
+    overflow: hidden;
+    background: var(--bg-elevated);
+    color: var(--text);
+    text-align: start;
+    text-overflow: ellipsis;
+}
+
+/* A line beside the names only while the seasons pass under them, which app/review-matches-seasons
+   marks, so half a value cut at their edge never reads as a word of its own, and a table that is
+   not scrolled draws no line. */
+.pm-seasons-box.is-scrolled .pm-seasons__name {
+    box-shadow: inset -1px 0 0 var(--border-emphasis);
+}
+
+.pm-seasons thead .pm-seasons__name {
+    color: var(--text-muted);
+}
+
+.pm-seasons tbody tr:first-child .pm-seasons__name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.pm-seasons small {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 400;
+}
+
+.pm-seasons .pm-seasons__tag {
+    color: var(--accent-text);
+}
+
+/* The name of an order Plex can set, which opens Set Episode Order in Plex with it chosen. It reads
+   as the plain name until a pointer or the keyboard reaches it, which turns it the accent color. */
+.pm-seasons__pick {
+    max-width: 100%;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    cursor: pointer;
+}
+
+.pm-seasons__pick:hover,
+.pm-seasons__pick:focus-visible {
+    color: var(--accent-text);
+}
+
+.pm-seasons td.is-none {
+    color: var(--text-muted);
+}
+
+.pm-seasons td.is-mark {
+    background: var(--accent-bg-muted);
+    color: var(--accent-text);
+    font-weight: 700;
+}
+
+/* The comparison picker: what to compare against, the button that swaps them, what gets marked. */
+.pm-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.pm-picker__label {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.pm-picker__select {
+    width: 15.5rem;
+}
+
+/* The ways out of a series, in the order to try them, each led by its own icon in a ring. The best
+   is tinted in teal, and a way that is not needed or not offered is muted with a dashed ring. A
+   heading sits closer to the part it introduces than to the part above it. */
+.pm-row--episodes {
+    gap: var(--space-8);
+}
+
+.pm-ways-head {
+    margin: var(--space-4) 0 calc(var(--space-3) - var(--space-8));
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.pm-ways {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-lg);
+    list-style: none;
+}
+
+.pm-way {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    gap: var(--space-5);
+    align-items: start;
+    padding: var(--space-5) var(--space-6);
+}
+
+.pm-way + .pm-way {
+    border-top: 1px solid var(--border-muted);
+}
+
+.pm-way__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.pm-way.is-best {
+    background: var(--accent-bg-muted);
+}
+
+.pm-way.is-best .pm-way__mark {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.pm-way.is-out {
+    color: var(--text-muted);
+}
+
+.pm-way.is-out .pm-way__mark {
+    border-style: dashed;
+}
+
+.pm-way__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.pm-way.is-out .pm-way__name {
+    color: var(--text-muted);
+}
+
+.pm-way__why {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+}
+
+.pm-way__act {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
+.pm-way__status:empty {
+    display: none;
+}
+
+/* What each media server shows of a series. Orange marks the one thing to worry about, a server
+   that shows files as the wrong episode. */
+.pm-shows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+}
+
+.pm-shows li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.pm-shows__wrong {
+    color: var(--warning-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.pm-shows__wrong:hover {
+    text-decoration: underline;
+}
+
+.pm-shows__right {
+    color: var(--text-muted);
+}
+
+/* The check of a server that shows every file right is the color of a good result. */
+.pm-shows__check {
+    color: var(--success-icon);
+}
+
+.pm-server-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The files of Media Server Episodes and of Hidden. The table is a fixed one, so a long value
+   wraps inside its column, but the file's name stays on one line, cut in the middle, with its
+   whole name in the cell's tooltip. Every column keeps a set width but File, which takes the
+   room the others leave, so the table fits its card at 1366 pixels with each row's buttons in
+   view, Series has room for a usual name and year on one line, and a wider window shows more of
+   each file's name. File Holds and It Shows both name an episode, so they keep one share of the
+   width, which at the table's narrowest is narrower than Status, because an episode's name wraps and the badge of Shows Another
+   Episode does not, so a narrower Status would let the badge run over the row's buttons. The
+   time Tabularr found the file is in the Status badge's tooltip, so a usual row is one line.
+   Below its narrowest width, where File keeps 8rem, the table scrolls sideways inside its card. */
+.pm-table-card {
+    overflow-x: auto;
+}
+
+.pm-wrong-table {
+    min-width: calc(12rem + 5rem + 8rem + 8.84rem + 6rem + 8.84rem + 10rem + 9.25rem);
+}
+
+/* A usual series name with its year fits on one line. */
+.pm-wrong-col--series {
+    width: 12rem;
+}
+
+.pm-wrong-col--episode {
+    width: 5rem;
+}
+
+/* File Holds and It Shows each take a share of the table, so a wider window gives a usual episode
+   name room for one line, rather than giving all of its room to File. */
+.pm-wrong-col--holds {
+    width: 13%;
+}
+
+.pm-wrong-col--shows {
+    width: 13%;
+}
+
+.pm-wrong-col--server {
+    width: 6rem;
+}
+
+.pm-wrong-col--status {
+    width: 10rem;
+}
+
+.pm-wrong-col--act {
+    width: 9.25rem;
+}
+
+/* The file name is cut in the middle, see MiddleCut, so the end that tells two files of one
+   episode apart, such as a quality or a release group, always shows. */
+.pm-wrong-file {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pm-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.pm-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+/* The title's own poster, what it is, and its action, laid out as a candidate is. The accent
+   rule under it parts the title being matched from its candidates. */
+.pm-row-head {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-6);
+    padding-bottom: var(--space-6);
+    border-bottom: 2px solid var(--accent-border);
+}
+
+.pm-row-id {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.pm-row-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+/*
+ * In a narrow window the buttons take a line of their own under the title, because up to four
+ * of them beside it leave the title a column so narrow that it wraps word by word.
+ */
+@media (width < 960px) {
+    .pm-row-head {
+        grid-template-columns: 60px minmax(0, 1fr);
+    }
+
+    .pm-row-actions {
+        flex-wrap: wrap;
+        grid-column: 1 / -1;
+    }
+}
+
+/* The files' runtime, languages and episodes, then the ids, separated by a dot. */
+.pm-row-facts {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.pm-row-facts > * + *::before {
+    content: "·";
+    padding-inline: var(--space-3);
+    color: var(--text-muted);
+}
+
+.pm-row-names {
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A link to a title's page on a provider's or IMDb's site. */
+a.pm-link,
+a.pm-link:visited {
+    color: var(--accent-text);
+    text-decoration: none;
+}
+
+a.pm-link:hover {
+    color: var(--accent-text-emphasis);
+}
+
+/* What the title waits for, and on a Missing view why it has no match, over its name. */
+.pm-row-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+}
+
+.pm-row-title {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.pm-row-folder {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+}
+
+/*
+ * The bar over each title's box says what the title waits for, in white on the filled teal of a
+ * primary button, so a person who scrolls sees where one title's possible matches end and the
+ * next title begins. It spans the card from edge to edge, inside its border.
+ */
+.pm-row-bar {
+    margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-7)) 0;
+    padding: var(--space-2) var(--space-7);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    background: var(--ctl-primary-bg);
+    color: var(--ctl-primary-text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+/* The candidates: poster, facts, Confirm. */
+.pm-candidates {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/*
+ * Each candidate is a row of fixed columns: the poster, the summary, the score, the Details
+ * toggle, and Confirm. Every column but the summary has one width in every box, so the score and
+ * Confirm stand in the same place all the way down the page. Each part names its column, so a
+ * candidate with no toggle, as one whose Details could not be read, keeps Confirm in its own column.
+ */
+.pm-candidate {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr) 6.5rem var(--ctl-height-sm) 6.5rem;
+    align-items: start;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-5);
+    border-top: 1px solid var(--border-muted);
+}
+
+/* The score stands as tall as the chevron and Confirm beside it, so its text lines up with theirs. */
+.pm-candidate > .pm-score {
+    display: inline-flex;
+    align-items: center;
+    grid-column: 3;
+    justify-self: end;
+    min-height: var(--ctl-height-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pm-candidate > .pm-candidate-toggle {
+    grid-column: 4;
+}
+
+.pm-candidate > .pm-confirm {
+    grid-column: 5;
+    justify-self: stretch;
+}
+
+/* What a candidate was scored on opens under its summary and spans the columns after the poster. */
+.pm-candidate > .pm-details {
+    grid-column: 2 / -1;
+}
+
+/*
+ * A candidate's own Details toggle is a dimmed double chevron with no text and no border, the
+ * size of a small button, which shows the ghost button's border and brighter text under the
+ * pointer and points up while its Details are open.
+ */
+.pm-candidate-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: var(--ctl-height-sm);
+    height: var(--ctl-height-sm);
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    cursor: pointer;
+}
+
+.pm-candidate-toggle:hover {
+    border-color: var(--ctl-ghost-border-hover);
+    color: var(--text-emphasis);
+}
+
+.pm-candidate-toggle:focus-visible {
+    outline: none;
+    border-color: var(--ctl-focus-border);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+.pm-candidate-toggle[aria-expanded="true"] > i {
+    transform: rotate(180deg);
+}
+
+/* A candidate's name, then Edit on TMDB or Edit on TVDB, a quiet button that shows its border only
+   under the pointer and wraps under the name in a narrow box. */
+.pm-candidate-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+}
+
+/* The other names Search Match offers just under its field, each with room around it and a faint
+   background under the pointer, with no dot between them. */
+.pm-try {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* Each name is a button that reads as a link, with a little room around it for its background. */
+.pm-try-name {
+    padding: var(--space-1) var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.pm-try-name:hover {
+    background: var(--bg-hover);
+    color: var(--accent-text-emphasis);
+}
+
+.pm-try-name:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 1px;
+}
+
+.pm-candidate:first-child {
+    border-top: 0;
+}
+
+/* The poster is the media panel's 2:3 frame at a candidate's width. */
+.pm-poster {
+    width: 60px;
+}
+
+.pm-candidate-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.pm-candidate-title {
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.pm-score {
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+}
+
+.pm-candidate-meta {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.pm-signals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.pm-signal.is-unknown {
+    color: var(--text-muted);
+}
+
+/* Details: drawn with every candidate on Metadata Matches and in its dialog, shown while the candidate is open. */
+.pm-candidate:not(.is-details) .pm-details-only {
+    display: none;
+}
+
+/*
+ * Each signal with what Tabularr knows, the candidate's side, and the value it scored. Every
+ * Details table on the page, a possible match's signals, a Matched title's comparison, and the
+ * table after Confirm, has the same columns: the name of the row, each side, the narrow marks
+ * between them, the score, and the Edit button keep one width, so the columns stand at the same
+ * place for every candidate of every title, close together at the start of the box rather than
+ * spread across it. A side is 15rem, which holds nine titles in ten of a large library on one line
+ * and every other value measured on it, and a box narrower than a table shrinks its sides alike.
+ */
+.pm-details {
+    --pm-details-what: 9rem;
+    --pm-details-side: 15rem;
+    --pm-details-mark: 2rem;
+    --pm-details-match: 4.5rem;
+    --pm-details-fix: 8.5rem;
+
+    width: min(100%, calc(var(--pm-details-what) + 2 * var(--pm-details-side) + 2 * var(--pm-details-mark) + var(--pm-details-match)));
+    margin: var(--space-2) 0 0;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: var(--text-caption);
+}
+
+/* The table after Confirm adds the Edit column. */
+.pm-differences {
+    width: min(100%, calc(var(--pm-details-what) + 2 * var(--pm-details-side) + 2 * var(--pm-details-mark) + var(--pm-details-match) + var(--pm-details-fix)));
+}
+
+/* A comparison has a side for Tabularr and one for each record Tabularr holds, with a gap between
+   each two, so a title with no record has Tabularr's side alone. */
+.pm-comparison--one {
+    width: min(100%, calc(var(--pm-details-what) + var(--pm-details-side)));
+}
+
+.pm-comparison--two {
+    width: min(100%, calc(var(--pm-details-what) + 2 * var(--pm-details-side) + var(--pm-details-mark)));
+}
+
+.pm-comparison--three {
+    width: min(100%, calc(var(--pm-details-what) + 3 * var(--pm-details-side) + 2 * var(--pm-details-mark)));
+}
+
+.pm-details-col--what {
+    width: var(--pm-details-what);
+}
+
+.pm-details-col--mark {
+    width: var(--pm-details-mark);
+}
+
+.pm-details-col--match {
+    width: var(--pm-details-match);
+}
+
+.pm-details-col--fix {
+    width: var(--pm-details-fix);
+}
+
+/* An ID on another site, one on each line, in the IDs on Other Sites row. */
+.pm-id-line {
+    display: block;
+}
+
+.pm-details th,
+.pm-details td {
+    padding: var(--space-2) var(--space-8) var(--space-2) 0;
+    text-align: start;
+    vertical-align: top;
+}
+
+/* A rule under the headings marks where the rows start. */
+.pm-details thead th {
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pm-details tbody tr:first-child > * {
+    padding-top: var(--space-3);
+}
+
+/* The provider's mark beside its name, smaller than Tabularr's own, as TMDB's terms ask. */
+.pm-details-logo {
+    height: 9px;
+    width: auto;
+    margin-inline-end: var(--space-3);
+    vertical-align: baseline;
+}
+
+/* A provider's own logo in the same place, TheTVDB's, which fills the middle 54% of its square's
+   height. A square of 16.6px draws it 9px tall, as tall as TMDB's logo, and lowering the square by
+   the 3.8px below the drawing sets the drawing's foot on the baseline, as the logo's is, so the two
+   columns' marks look even. */
+.pm-details-mark {
+    width: 16.6px;
+    height: 16.6px;
+    vertical-align: -3.8px;
+}
+
+.pm-details tbody th {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.pm-details td {
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+/* The line under a comparison that names each provider whose record Tabularr does not hold, set
+   apart from the rows by a rule, as the headings are, and in the muted color of the row names. */
+.pm-details td.pm-comparison-note {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-muted);
+}
+
+/* A value other than a title or an ID ends in an ellipsis where it is longer than its column, with its whole text in the tooltip. */
+.pm-details td.pm-details-cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The arrow between the two sides and the sign before the score: narrow, muted columns. */
+.pm-details .pm-details-gap,
+.pm-details .pm-details-arrow,
+.pm-details .pm-details-sign {
+    padding-inline-end: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+}
+
+.pm-details-match {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/*
+ * Sides that match keep the ordinary text color of every value, which stays easy to read, and
+ * sides that differ stand out a little in the emphasis color of the text's own hue.
+ */
+.pm-details tr.is-differs > .pm-details-side,
+.pm-details tr.is-differs > .pm-details-match,
+.pm-details td.is-differs {
+    color: var(--text-emphasis);
+    font-weight: 500;
+}
+
+.pm-details-missing {
+    color: var(--text-muted);
+}
+
+/* After Confirm, the line over the table of where the record and the title disagree, or the line that says they agree
+   or why the record could not be compared. */
+.pm-differences-lead,
+.pm-differences-none {
+    margin: var(--space-4) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The Fix It column holds one small button on each row. It stands at the top of the row with no
+   padding, which centers it on the row's first line, so in a row whose value wraps it stays beside
+   the row's name rather than dropping to the middle of the row. */
+.pm-details .pm-details-fix {
+    padding-block: 0;
+    vertical-align: top;
+}
+
+/* The first row starts lower than the others, so its button moves down by the difference. */
+.pm-details tbody tr:first-child > .pm-details-fix {
+    padding-top: calc(var(--space-3) - var(--space-2));
+}
+
+/* Two lines of the overview, and the whole of it on hover. */
+.pm-overview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: var(--text-sm);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+/* A matched title's rule under its heading parts it from what opens below, so it shows only while Details or Rematch is open. */
+.pm-row--matched:not(.is-details, .is-rematch) > .pm-row-head {
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
+/* A Matched view's comparison stays closed until the title's Details button or the page's switch opens it. */
+.pm-row:not(.is-details) > .pm-comparison {
+    display: none;
+}
+
+/* Rematch opens what a person needs to choose another match: the candidates, Mark as Not on, and
+   Search Match, under a line that parts them from the comparison. */
+.pm-rematch-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border-muted);
+}
+
+.pm-rematch-panel[hidden] {
+    display: none;
+}
+
+.pm-rematch-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+}
+
+/* The icon of what a view's titles wait for, before its name and on each title's bar. */
+.pm-view-icon,
+.pm-row-bar__icon {
+    margin-inline-end: var(--space-2);
+}
+
+/* Search Match: a search field and its button, with the candidates it finds under it. */
+.pm-rematch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.pm-rematch-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* While the search waits on the provider, its button is the busy indicator: it shows the busy
+   spinner in place of the search icon, and htmx keeps it disabled until the answer arrives. */
+.pm-rematch-busy,
+.htmx-request > .pm-rematch-icon {
+    display: none;
+}
+
+.htmx-request > .pm-rematch-busy {
+    display: inline-block;
+}
+
+.pm-rematch-results:empty {
+    display: none;
+}
+
+/* The detail panel's block: one section per provider. */
+.pm-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+.pm-service {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.pm-service-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.pm-service-name {
+    color: var(--text-emphasis);
+}
+
+.pm-service-actions {
+    margin-left: auto;
+}
+
+.pm-state-text {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The Matches list, in the settings pages' sidebar. A view has no icon, so its name starts at the
+   edge and its count sits at the end of the row. */
+.pm-nav__list {
+    display: flex;
+    flex-direction: column;
+}
+
+/* A long name takes a second line rather than losing words to an ellipsis. */
+.pm-nav__label {
+    min-width: 0;
+}
+
+.pm-nav__count {
+    flex: none;
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Each area's views are a group whose heading starts where the names of its views start, with no
+ * indent of its own, and the space between two groups parts them, so the list reads as groups
+ * rather than one long list. The last group has none after it.
+ */
+
+.pm-nav__group + .pm-nav__group {
+    margin-top: var(--space-10);
+}
+
+/*
+ * An area's name over its views is a heading, not a place to go, so it is a little smaller than
+ * the settings sidebar's headings, stays in the muted text color, never the accent, which reads
+ * as a link or a selected item, and has a thin rule under it that holds its views together.
+ */
+.pm-nav__heading {
+    margin: 0 var(--space-5) var(--space-3);
+    padding: var(--space-6) 0 var(--space-2);
+    border-bottom: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: calc(var(--text-micro) * 0.94);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* A count in a row of tabs, after the name of its area or view. */
+.pm-count {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Teal is the highlight for what waits, and orange is only for files a media server shows wrong. */
+:is(.pm-nav__count, .pm-count).is-wait {
+    color: var(--accent-text);
+    font-weight: 700;
+}
+
+:is(.pm-nav__count, .pm-count).is-worry {
+    color: var(--warning-text);
+    font-weight: 700;
+}
+
+.nav-link.is-active .pm-nav__count {
+    color: inherit;
+}
+
+.pm-nav__hidden,
+.pm-hidden-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    text-decoration: none;
+}
+
+.pm-nav__hidden {
+    margin-top: var(--space-6);
+    padding: var(--space-2) var(--space-5);
+}
+
+:is(.pm-nav__hidden, .pm-hidden-link):hover,
+:is(.pm-nav__hidden, .pm-hidden-link).is-active {
+    color: var(--text-emphasis);
+}
+
+/* Below 960 pixels the list becomes two rows of strips above the page: the areas, then the
+   current area's views. */
+.pm-switcher {
+    display: none;
+}
+
+.pm-switcher__views {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-6);
+}
+
+.pm-switcher__views .tabs {
+    flex: 1;
+    min-width: 0;
+}
+
+.pm-hidden-link {
+    flex: none;
+    padding-bottom: var(--space-3);
+    font-size: var(--text-caption);
+}
+
+@media (width < 960px) {
+    .pm-switcher {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-5);
+    }
+
+    .pm-page {
+        padding-top: var(--space-8);
+    }
+}
+
+/* The overview's cards, stacked down the page. */
+.pm-over,
+.pm-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-7);
+}
+
+/* A card's circle has a column of its own, and every line below the heading starts where the
+   heading starts. */
+.pm-step {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+}
+
+.pm-step__main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.pm-step__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+}
+
+.pm-step__num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+.pm-step--suggested .pm-step__num {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.pm-step__name {
+    flex: 1;
+    min-width: 0;
+}
+
+.pm-step__name h2 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-lg);
+    font-weight: 700;
+}
+
+.pm-question {
+    margin: var(--space-1) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.pm-step__cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 32%);
+    gap: var(--space-10);
+}
+
+.pm-step__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+.pm-step__side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-6);
+}
+
+.pm-step__foot {
+    display: flex;
+    justify-content: flex-end;
+}
+
+@media (width < 960px) {
+    .pm-step__cols {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pm-step__foot {
+        justify-content: flex-start;
+    }
+}
+
+/* Every count sits right-aligned in one column of one width, whatever its color, in every card. */
+.pm-counts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pm-counts li {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: baseline;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.pm-counts b {
+    color: var(--text-muted);
+    font-size: var(--text-base);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
+
+.pm-counts li:is(.is-wait, .is-worry) {
+    color: var(--text-emphasis);
+}
+
+.pm-counts li.is-wait b {
+    color: var(--accent-text);
+    font-weight: 700;
+}
+
+.pm-counts li.is-worry b {
+    color: var(--warning-text);
+    font-weight: 700;
+}
+
+.pm-nothing {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.pm-servers {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.pm-step__progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.pm-step__progress p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The bar of a card: what is right in the accent, and what waits on something else in a tint of it. */
+.pm-part--right {
+    --progress-color: var(--accent);
+}
+
+.pm-part--later {
+    --progress-color: var(--accent-border);
+}
+
+/* Compare Providers: the switch between its two sides, with the line that it holds nothing up. */
+.pm-compare-sides {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+}
+
+.pm-aside {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.pm-aside i {
+    margin-right: var(--space-2);
+}
+
+.pm-aside a {
+    color: var(--accent-text);
+}
+
+/* The table of Unlinked Records runs across the page, because it has many columns. Every column
+   keeps a set width but the title's, which grows, and the frame around the table never gets
+   narrower than its columns, so a narrow window scrolls the table inside its `.pm-table-card`
+   while its button stays at the right edge. Each link is a tight group of three columns, the
+   record's ID, the arrow, and the ID it names, under a heading with each site's logo, and an empty
+   column parts the two links. */
+.pm-table-frame {
+    --pm-w-title: 18rem;
+    --pm-w-kind: 5rem;
+    --pm-w-id: 6.5rem;
+    --pm-w-arrow: 2rem;
+    --pm-w-gap: 2.5rem;
+    --pm-w-act1: 12rem;
+}
+
+.pm-table-frame--records {
+    min-width: calc(var(--pm-w-title) + var(--pm-w-kind) + 4 * var(--pm-w-id) + 2 * var(--pm-w-arrow) + var(--pm-w-gap) + var(--pm-w-act1));
+}
+
+/* Below the Compact tier's 1,200 pixels a table's buttons show only their icons, so its button column narrows. */
+@media (width < 1200px) {
+    .pm-table-frame {
+        --pm-w-act1: 4.5rem;
+    }
+}
+
+.pm-w-title { width: var(--pm-w-title); }
+.pm-w-kind { width: var(--pm-w-kind); }
+.pm-w-id { width: var(--pm-w-id); }
+.pm-w-arrow { width: var(--pm-w-arrow); }
+.pm-w-gap { width: var(--pm-w-gap); }
+.pm-w-act1 { width: var(--pm-w-act1); }
+
+col.pm-w--grow {
+    width: auto;
+}
+
+.pm-nowrap {
+    white-space: nowrap;
+}
+
+.pm-links-pair {
+    text-align: center;
+}
+
+.pm-links-site .pm-details-logo {
+    margin-inline-end: 0;
+}
+
+.pm-links-id {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The small button after a record's own ID in Unlinked Records, which opens the record's page on
+   its site, so the number beside it stays text a person can select and copy. */
+.pm-links-open {
+    margin-inline-start: var(--space-1);
+}
+
+.pm-links-none {
+    color: var(--text-muted);
+}
+
+/* The cell holds the hidden name of its column, which is placed absolutely, so the cell is its
+   containing block and the name stays inside the card that scrolls rather than widening the page. */
+.data-table .pm-links-arrow {
+    position: relative;
+    padding-inline: 0;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.data-table .pm-links-gap {
+    padding: 0;
+    border-bottom-color: transparent;
+}
+
+/* The gap is a plain cell in the head, so it takes the head's color and its line under the head,
+   and the head reads as one band over both pairs. */
+.data-table thead .pm-links-gap {
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
+}
+
+/* What Tabularr knows of why a site lacks a title, on a card of Missing Titles, under the title's facts. */
+.pm-row-knows {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* Compare Providers' card on the overview: its icon in a dashed circle in the column of the
+   number, because nothing in it waits, and each side's counts side by side. */
+.pm-step--beside .pm-step__main {
+    gap: var(--space-5);
+}
+
+.pm-step__num--icon {
+    border-style: dashed;
+    border-color: var(--border-emphasis);
+    font-size: var(--text-caption);
+}
+
+.pm-beside-for {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The quiet line below the overview's cards that points to the guide in the help. */
+.pm-guide {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.pm-guide i {
+    margin-right: var(--space-2);
+}
+
+.pm-compare-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--space-6) var(--space-10);
+}
+
+.pm-compare-cols h3 {
+    margin: 0 0 var(--space-4);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}

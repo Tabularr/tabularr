@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--created on 2026-11-23 12:00:00 by tinyMediaManager 5.2 for KODI-->
+<movie>
+  <title>Lab Invented Movie</title>
+  <originaltitle>Lab Invented Original</originaltitle>
+  <sorttitle/>
+  <epbookmark/>
+  <year>2001</year>
+  <ratings>
+    <rating default="true" max="10" name="themoviedb">
+      <value>7.5</value>
+      <votes>100</votes>
+    </rating>
+  </ratings>
+  <userrating>0.0</userrating>
+  <set>
+    <name>Lab Set</name>
+    <overview>About the set</overview>
+  </set>
+  <plot>Plot</plot>
+  <outline>Plot</outline>
+  <tagline/>
+  <runtime>100</runtime>
+  <thumb aspect="poster">https://image.tmdb.org/lab/image.jpg</thumb>
+  <fanart>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </fanart>
+  <mpaa>US:R / US:Rated R</mpaa>
+  <certification>US:R / US:Rated R</certification>
+  <id>tt9992002</id>
+  <tmdbid>99920001</tmdbid>
+  <uniqueid default="true" type="imdb">tt9992002</uniqueid>
+  <uniqueid default="false" type="tmdb">99920001</uniqueid>
+  <country>US</country>
+  <status/>
+  <code/>
+  <premiered>2001-02-03</premiered>
+  <watched>false</watched>
+  <playcount>0</playcount>
+  <genre>Drama</genre>
+  <studio>Lab Studio</studio>
+  <credits tmdbid="5">Wren Writer</credits>
+  <director tmdbid="4">Dana Director</director>
+  <tag>LabTag</tag>
+  <actor>
+    <name>Ann Actor</name>
+    <role>Pilot</role>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+    <profile>https://www.themoviedb.org/person/1</profile>
+    <tmdbid>1</tmdbid>
+  </actor>
+  <actor>
+    <name>Bo Guest</name>
+    <role>Cook</role>
+    <type>GuestStar</type>
+    <tmdbid>2</tmdbid>
+  </actor>
+  <producer tmdbid="6">
+    <name>Pru Producer</name>
+    <role>Producer</role>
+  </producer>
+  <trailer/>
+  <languages>English, French</languages>
+  <dateadded>2026-11-23 12:00:00</dateadded>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <aspect>1.78</aspect>
+        <width>1920</width>
+        <height>1080</height>
+        <resolution>1080p</resolution>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>AAC</codec>
+        <language>eng</language>
+        <channels>2</channels>
+      </audio>
+      <subtitle>
+        <language>eng</language>
+      </subtitle>
+    </streamdetails>
+  </fileinfo>
+  <!--tinyMediaManager meta data-->
+  <source>BLURAY</source>
+  <edition>DIRECTORS_CUT</edition>
+  <original_filename>lab.invented.movie.mkv</original_filename>
+  <user_note/>
+  <english_title>Lab Invented Movie</english_title>
+  <crew>
+    <name>Cas Crew</name>
+    <role subrole="Editor">Editing</role>
+    <tmdbid>3</tmdbid>
+  </crew>
+  <tmm_locked>true</tmm_locked>
+</movie>

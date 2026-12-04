@@ -1,0 +1,19 @@
+#!/bin/sh
+#
+# Runs the three commit-time guards: the trunk guard, the CSS class ownership guard, then the
+# changelog guard.
+#
+# `trunk-guard.sh` refuses a commit made directly on master, so work reaches master only as
+# a merge. It lets a merge through.
+#
+# The changelog guard acts when a commit is finishing a merge by hand, and returns at once
+# otherwise. `pre-merge-commit` refuses a merge git completes on its own. A merge that stopped on
+# a conflict is finished by the user with `git commit`, which runs this hook and not that one.
+#
+# `css-ownership-guard.sh` runs `tools/css-class-ownership.mjs` on the staged files when the
+# commit stages a stylesheet, markup, a script or the ownership manifest.
+#
+# Bypass all three with `git commit --no-verify`.
+sh "$(dirname "$0")/trunk-guard.sh" || exit 1
+sh "$(dirname "$0")/css-ownership-guard.sh" || exit 1
+exec sh "$(dirname "$0")/changelog-guard.sh"

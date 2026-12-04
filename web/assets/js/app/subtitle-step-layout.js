@@ -1,0 +1,184 @@
+/**
+ * Step 2's frame around the video: the size switch, Hidden, Small or Large, and the list on
+ * the left that folds to a rail.
+ *
+ * Clean, Fix, Basic Sync and Convert share one size, and Cover keeps its own, because its box
+ * is dragged on the picture. Until a size is picked each action opens at the size it suits. A
+ * panel with room for fewer than four cues opens Hidden, except Cover, and its counts take one
+ * line.
+ * The modal's root holds both sizes and the server remembers them. The list opens folded when
+ * it holds one subtitle or the window is narrow, and a fold the user makes holds across the
+ * redraws of one step 2.
+ */
+
+import {registerActions} from "app/actions";
+import {postForm} from "app/csrf";
+import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
+import {showVideo} from "app/subtitle-step-player";
+import {stepAction} from "app/subtitle-step-table";
+
+/** @typedef {"hidden" | "small" | "large"} VideoSize */
+
+/** The size each action with a video opens at until a size is picked. @type {Record<string, VideoSize>} */
+const OPENING_SIZES = {clean: "hidden", fix: "small", sync: "hidden", convert: "small", cover: "large"};
+
+/** How many cues a panel has room for before it gives its height to them. */
+const CUES = 4;
+
+/** The height of a cue and its reason, in px, and of one line of Basic Sync's list. */
+const CUE_HEIGHT = 64;
+const SYNC_CUE_HEIGHT = 34;
+
+/** The height of the heads over the cues, in px. */
+const HEAD_HEIGHT = 30;
+
+/** The fold the user made, or null for the one the list's length gives. @type {boolean | null} */
+let folded = null;
+
+/** Whether the panel has room for fewer cues than it should show. */
+let short = false;
+
+/** Forgets the fold, for a new step 2. */
+export function resetLayout() {
+    folded = null;
+    short = false;
+}
+
+/** The size the user picked, or "" until one is. @param {HTMLElement} root @returns {VideoSize | ""} */
+function pickedSize(root) {
+    const picked = stepAction() === "cover" ? root.dataset.coverVideoSize : root.dataset.videoSize;
+
+    return picked === "hidden" || picked === "small" || picked === "large" ? picked : "";
+}
+
+/**
+ * The size of the panel's video. One nobody picked is Hidden in a short panel, except in Cover,
+ * whose box is dragged on the picture.
+ *
+ * @param {HTMLElement} root the modal
+ * @returns {VideoSize}
+ */
+export function videoSize(root) {
+    const action = stepAction();
+
+    return pickedSize(root) || (short && action !== "cover" ? "hidden" : OPENING_SIZES[action] ?? "hidden");
+}
+
+/**
+ * Whether the panel, at a size, has room for fewer than four cues under what stands above them.
+ *
+ * @param {HTMLElement} layout
+ * @param {VideoSize} size
+ * @returns {boolean}
+ */
+function isShort(layout, size) {
+    const cues = layout.querySelector(".sm-vl-cues");
+    const frame = layout.parentElement;
+    if (!cues || !frame || frame.clientHeight === 0) {
+        return false;
+    }
+    layout.dataset.videoSize = size;
+    paintShort(layout, false);
+    const room = frame.getBoundingClientRect().bottom - cues.getBoundingClientRect().top - layout.scrollTop;
+
+    return room < HEAD_HEIGHT + CUES * (stepAction() === "sync" ? SYNC_CUE_HEIGHT : CUE_HEIGHT);
+}
+
+/**
+ * Gives a short panel's height to the cues: the counts on one line that scrolls.
+ *
+ * @param {HTMLElement} layout
+ * @param {boolean} on
+ */
+function paintShort(layout, on) {
+    layout.toggleAttribute("data-short", on);
+    layout.querySelector(".sm-vl-kinds > .diff-kinds")?.classList.toggle("diff-kinds--line", on);
+}
+
+/**
+ * Takes a size for the panel's video, shows it and remembers it.
+ *
+ * @param {HTMLElement} root the modal
+ * @param {VideoSize} size
+ */
+export function setVideoSize(root, size) {
+    const cover = stepAction() === "cover";
+    root.dataset[cover ? "coverVideoSize" : "videoSize"] = size;
+    paintLayout(root);
+    void postForm("/ui/subtitles/view", {field: cover ? "cover_video_size" : "video_size", value: size}).catch(() => {});
+}
+
+/**
+ * Marks the size and the fold on a drawn step 2, and shows or hides its video.
+ *
+ * @param {HTMLElement} root the modal
+ */
+export function paintLayout(root) {
+    const layout = root.querySelector("[data-step-layout]");
+    const empty = layout?.classList.contains("is-empty") === true;
+    if (layout instanceof HTMLElement && !empty) {
+        short = isShort(layout, pickedSize(root) || (OPENING_SIZES[stepAction()] ?? "hidden"));
+    }
+    const size = videoSize(root);
+    if (layout instanceof HTMLElement) {
+        layout.dataset.videoSize = empty ? "hidden" : size;
+        paintShort(layout, short && !empty);
+    }
+    root.querySelectorAll("[data-action=\"subtitles.video-size\"]").forEach((button) => {
+        const on = button.getAttribute("data-size") === size;
+        button.classList.toggle("is-active", on);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    showVideo(root, size !== "hidden");
+    paintFold(root);
+}
+
+/** @param {ParentNode} root */
+function paintFold(root) {
+    const step = root.querySelector(".sm-step");
+    const single = root.querySelectorAll(".sm-step-list .sm-si").length === 1;
+    step?.classList.toggle("is-list-folded", folded ?? (single || isNarrowWindow()));
+}
+
+onNarrowChange(() => {
+    const root = document.getElementById("subtitle-manager");
+    if (root) {
+        folded = null;
+        paintFold(root);
+    }
+});
+
+let resizing = 0;
+
+addEventListener("resize", () => {
+    cancelAnimationFrame(resizing);
+    resizing = requestAnimationFrame(() => {
+        const root = document.getElementById("subtitle-manager");
+        if (root?.querySelector("[data-step-layout]")) {
+            paintLayout(root);
+        }
+    });
+});
+
+registerActions({
+    "subtitles.video-size": (element) => {
+        const root = element.closest("#subtitle-manager");
+        const size = element.dataset.size;
+        if (root instanceof HTMLElement && (size === "hidden" || size === "small" || size === "large")) {
+            setVideoSize(root, size);
+        }
+    },
+    "subtitles.step-list": (element) => {
+        const root = element.closest("#subtitle-manager");
+        if (!(root instanceof HTMLElement)) {
+            return;
+        }
+        folded = element.dataset.fold === "1";
+        paintFold(root);
+        // The button pressed is hidden now, so its counterpart takes the focus.
+        const other = root.querySelector(`[data-action="subtitles.step-list"][data-fold="${folded ? "0" : "1"}"]`);
+        if (other instanceof HTMLElement) {
+            other.focus();
+        }
+    },
+});

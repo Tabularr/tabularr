@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing from Plex",
+  "category": "Plex",
+  "description": "Finds titles with no linked Plex title.",
+  "keywords": ["unmatched", "media server", "library"],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "missing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

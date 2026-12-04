@@ -1,0 +1,83 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+/**
+ * The groups of Metadata Matches' Episode Matching area, in the order the Matches list shows them: first the
+ * two that wait for a person, the one a click finishes before the one that needs a choice, then
+ * the series that need nothing now, and last Hidden and Changed in Plex. A series in Changed in
+ * Plex is in its other group too.
+ */
+enum EpisodeOrderGroup: string
+{
+    case Switch = 'switch';
+    case Needs = 'needs';
+    case Ended = 'ended';
+    case NotMatched = 'unmatched';
+    case NotFetched = 'unfetched';
+    case NotOnTmdb = 'not';
+    case Fits = 'fits';
+    case Hidden = 'hidden';
+    case Changed = 'changed';
+
+    /** Whether the view lists the group only while it holds a series. */
+    public function whileFilled(): bool
+    {
+        return $this === self::NotMatched || $this === self::NotFetched || $this === self::Hidden || $this === self::Changed;
+    }
+
+    /** Whether the app holds none of TMDB's episodes of the group's series. */
+    public function withoutEpisodes(): bool
+    {
+        return $this === self::NotOnTmdb || $this === self::NotMatched || $this === self::NotFetched;
+    }
+
+    /** Whether each series of the group lists its ways out, because a person has something to do for it. */
+    public function offersWays(): bool
+    {
+        return $this === self::Switch || $this === self::Needs;
+    }
+
+    /**
+     * The groups that wait for a person, which the view's count adds up. The app fetches the
+     * episodes of the ones it left out, and Missing TMDB lists a series whose fetch failed.
+     *
+     * @return list<self>
+     */
+    public static function waiting(): array
+    {
+        return [self::Switch, self::Needs, self::Ended, self::NotMatched, self::NotOnTmdb];
+    }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Switch     => 'Ready to Switch',
+            self::Needs      => 'Needs You',
+            self::Ended      => 'Ended, Shows Right',
+            self::NotMatched => 'Waiting for Title Matching',
+            self::NotFetched => 'Not Fetched Yet',
+            self::NotOnTmdb  => 'Not on TMDB',
+            self::Fits       => 'Fits',
+            self::Hidden     => 'Hidden',
+            self::Changed    => 'Changed in Plex',
+        };
+    }
+
+    public function description(): string
+    {
+        return match ($this) {
+            self::Switch     => 'Each series listed here has a TMDB order that holds every file at its own number. Set in Plex… sets that order in Plex where Plex offers it.',
+            self::Needs      => 'Each series listed here fits no TMDB order. A media server that numbers it by TMDB shows some of its files as the wrong episode. Each row lists the ways out in the order to try them.',
+            self::Ended      => 'Each series listed here has ended, and Plex shows its files as the right episodes under TVDB\'s order. No TMDB order fits it, and nothing new will air, so it can stay on TVDB\'s order. Pin to TVDB… sets that order on each series, so a change to the library\'s default order does not reach it.',
+            self::NotMatched => 'Each series listed here waits for its TMDB match under Title Matching. Choose its match on Missing TMDB, or add the series on TMDB if it is not there.',
+            self::NotFetched => 'Each series listed here is matched to a TMDB series whose episodes are not fetched yet, and a scan fetches them. When the last fetch failed, the row says why, and Missing TMDB lists the series so you can choose another match.',
+            self::NotOnTmdb  => 'Each series listed here has no episodes on its TMDB page, or you marked it as not on TMDB. Add the episodes on TMDB, or choose Clear Decision on the Overview tab of the series.',
+            self::Fits       => 'Each series listed here fits the order its media server uses. Nothing needs to be done.',
+            self::Hidden     => 'Each series listed here is one you hid from its group. Unhide a series to list it in its group again.',
+            self::Changed    => 'Each series listed here has an order that Tabularr set in Plex. Undo… sets the order it had before.',
+        };
+    }
+}

@@ -1,0 +1,41 @@
+{
+    "_hash": "8de4555a2e1f1baecc7b996e430ad3114c6edd77045fc9c4e96aad7d86935518",
+    "patches": {
+        "brianium/paratest": [
+            {
+                "package": "brianium/paratest",
+                "description": "Write each test line straight to the worker's stdin, which Windows select() can leave unwritable",
+                "url": "tools/patches/paratest-wrapper-worker-stdin.patch",
+                "sha256": "4557af593dabb8ff90c6465e20cc1660151fa581550bd04b843c08e157693376",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ],
+        "infection/infection": [
+            {
+                "package": "infection/infection",
+                "description": "Windows: bound complete PHPUnit commands to 7000 bytes and optimize filters within that budget",
+                "url": "tools/patches/infection-windows-filter-limit.patch",
+                "sha256": "fd4a890dcfcc7e67fd35261f4fe6f8f142dd02c8b5db8d510e7cd32719e74f62",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ],
+        "infection/include-interceptor": [
+            {
+                "package": "infection/include-interceptor",
+                "description": "Pass stream lock operations and nonblocking flags through to flock",
+                "url": "tools/patches/infection-include-interceptor-lock.patch",
+                "sha256": "63b8953c5e33deaffdd1a96b14c60709d2f8c3278b1134da04dd5b533cb678f1",
+                "depth": 1,
+                "extra": {
+                    "provenance": "root"
+                }
+            }
+        ]
+    }
+}

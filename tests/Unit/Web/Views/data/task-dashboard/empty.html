@@ -1,0 +1,280 @@
+<div id="task-activity-content">
+    <input type="hidden" name="trigger_source" value="">
+
+        <div id="td-active-results"
+         hx-disinherit="*"
+         hx-get="/partials/task-dashboard"
+         hx-trigger="refresh"
+         hx-target="this"
+         hx-select="#td-active-results"
+         hx-swap="outerHTML"
+         hx-include="#task-activity-content"
+         hx-sync="this:replace"
+         data-live-morph>
+            </div>
+
+        <div class="td-history-section">
+        <div class="list-toolbar">
+            <div class="td-history-head">
+                <div class="td-range" role="group" aria-label="History range">
+                    <span class="td-range-label">History</span>
+                    <div class="segmented-control segmented-control--sm td-range-options">
+                                                    <input type="radio" class="segmented-control__input" id="td-range-day" name="date_range"
+                                   value="day"
+                                                                      data-action-change="task-dashboard.remember"
+                                   hx-get="/partials/task-dashboard"
+                                   hx-target="#task-activity-content"
+                                   hx-swap="outerHTML"
+                                   hx-include="#task-activity-content"
+                                   hx-sync="#task-activity-content:replace"
+                                   hx-trigger="change"
+                                   hx-vals='{"page":"1"}'>
+                            <label class="segmented-control__item td-range-option" for="td-range-day" title="Last 24 hours">
+                                Day                            </label>
+                                                    <input type="radio" class="segmented-control__input" id="td-range-week" name="date_range"
+                                   value="week"
+                                                                      data-action-change="task-dashboard.remember"
+                                   hx-get="/partials/task-dashboard"
+                                   hx-target="#task-activity-content"
+                                   hx-swap="outerHTML"
+                                   hx-include="#task-activity-content"
+                                   hx-sync="#task-activity-content:replace"
+                                   hx-trigger="change"
+                                   hx-vals='{"page":"1"}'>
+                            <label class="segmented-control__item td-range-option" for="td-range-week" title="Last 7 days">
+                                Week                            </label>
+                                                    <input type="radio" class="segmented-control__input" id="td-range-month" name="date_range"
+                                   value="month"
+                                                                      data-action-change="task-dashboard.remember"
+                                   hx-get="/partials/task-dashboard"
+                                   hx-target="#task-activity-content"
+                                   hx-swap="outerHTML"
+                                   hx-include="#task-activity-content"
+                                   hx-sync="#task-activity-content:replace"
+                                   hx-trigger="change"
+                                   hx-vals='{"page":"1"}'>
+                            <label class="segmented-control__item td-range-option" for="td-range-month" title="Last 30 days">
+                                Month                            </label>
+                                                    <input type="radio" class="segmented-control__input" id="td-range-year" name="date_range"
+                                   value="year"
+                                                                      data-action-change="task-dashboard.remember"
+                                   hx-get="/partials/task-dashboard"
+                                   hx-target="#task-activity-content"
+                                   hx-swap="outerHTML"
+                                   hx-include="#task-activity-content"
+                                   hx-sync="#task-activity-content:replace"
+                                   hx-trigger="change"
+                                   hx-vals='{"page":"1"}'>
+                            <label class="segmented-control__item td-range-option" for="td-range-year" title="Last 365 days">
+                                Year                            </label>
+                                                    <input type="radio" class="segmented-control__input" id="td-range-all" name="date_range"
+                                   value="all"
+                                   checked                                   data-action-change="task-dashboard.remember"
+                                   hx-get="/partials/task-dashboard"
+                                   hx-target="#task-activity-content"
+                                   hx-swap="outerHTML"
+                                   hx-include="#task-activity-content"
+                                   hx-sync="#task-activity-content:replace"
+                                   hx-trigger="change"
+                                   hx-vals='{"page":"1"}'>
+                            <label class="segmented-control__item td-range-option" for="td-range-all" title="All task history">
+                                All                            </label>
+                                            </div>
+                </div>
+                                <div class="segmented-control segmented-control--sm td-kind-options" role="group" aria-label="Task Kind">
+                                            <input type="radio" class="segmented-control__input" id="td-kind-all" name="kind"
+                               value="all"
+                               checked                               data-action-change="task-dashboard.remember"
+                               hx-get="/partials/task-dashboard"
+                               hx-target="#task-activity-content"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#task-activity-content:replace"
+                               hx-trigger="change"
+                               hx-vals='{"page":"1"}'>
+                        <label class="segmented-control__item" for="td-kind-all">All Tasks</label>
+                                            <input type="radio" class="segmented-control__input" id="td-kind-user" name="kind"
+                               value="user"
+                                                              data-action-change="task-dashboard.remember"
+                               hx-get="/partials/task-dashboard"
+                               hx-target="#task-activity-content"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#task-activity-content:replace"
+                               hx-trigger="change"
+                               hx-vals='{"page":"1"}'>
+                        <label class="segmented-control__item" for="td-kind-user">User Tasks</label>
+                                            <input type="radio" class="segmented-control__input" id="td-kind-system" name="kind"
+                               value="system"
+                                                              data-action-change="task-dashboard.remember"
+                               hx-get="/partials/task-dashboard"
+                               hx-target="#task-activity-content"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#task-activity-content:replace"
+                               hx-trigger="change"
+                               hx-vals='{"page":"1"}'>
+                        <label class="segmented-control__item" for="td-kind-system">System Tasks</label>
+                                    </div>
+            </div>
+
+            <div class="td-filters">
+                <div class="td-filter-chips" id="td-filter-chips">
+                                                                    <input type="radio" class="chip__input" name="status"
+                               id="td-status-all"
+                               value=""
+                               checked                               hx-get="/partials/task-dashboard"
+                               hx-target="#td-history-results"
+                               hx-select="#td-history-results"
+                               hx-select-oob="#td-filter-chips,#td-review-controls"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#td-history-results:replace"
+                               hx-trigger="change"
+                               hx-vals="{&quot;page&quot;:&quot;1&quot;,&quot;show_reviewed&quot;:&quot;0&quot;,&quot;status&quot;:&quot;&quot;}">
+                        <label class="chip chip--wash td-status-filter" for="td-status-all">
+                                                        All                            <span class="chip__count">0</span>
+                        </label>
+                                                                    <input type="radio" class="chip__input" name="status"
+                               id="td-status-active"
+                               value="active"
+                                                              hx-get="/partials/task-dashboard"
+                               hx-target="#td-history-results"
+                               hx-select="#td-history-results"
+                               hx-select-oob="#td-filter-chips,#td-review-controls"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#td-history-results:replace"
+                               hx-trigger="change"
+                               hx-vals="{&quot;page&quot;:&quot;1&quot;,&quot;show_reviewed&quot;:&quot;0&quot;,&quot;status&quot;:&quot;active&quot;}">
+                        <label class="chip chip--wash td-status-filter td-is-running" for="td-status-active">
+                            <span class="state-dot state-dot--data" aria-hidden="true"></span>                            Active                            <span class="chip__count">0</span>
+                        </label>
+                                                                    <input type="radio" class="chip__input" name="status"
+                               id="td-status-completed"
+                               value="completed"
+                                                              hx-get="/partials/task-dashboard"
+                               hx-target="#td-history-results"
+                               hx-select="#td-history-results"
+                               hx-select-oob="#td-filter-chips,#td-review-controls"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#td-history-results:replace"
+                               hx-trigger="change"
+                               hx-vals="{&quot;page&quot;:&quot;1&quot;,&quot;show_reviewed&quot;:&quot;0&quot;,&quot;status&quot;:&quot;completed&quot;}">
+                        <label class="chip chip--wash td-status-filter td-is-completed" for="td-status-completed">
+                            <span class="state-dot state-dot--data" aria-hidden="true"></span>                            Completed                            <span class="chip__count">0</span>
+                        </label>
+                                                                    <input type="radio" class="chip__input" name="status"
+                               id="td-status-completed_with_errors"
+                               value="completed_with_errors"
+                                                              hx-get="/partials/task-dashboard"
+                               hx-target="#td-history-results"
+                               hx-select="#td-history-results"
+                               hx-select-oob="#td-filter-chips,#td-review-controls"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#td-history-results:replace"
+                               hx-trigger="change"
+                               hx-vals="{&quot;page&quot;:&quot;1&quot;,&quot;show_reviewed&quot;:&quot;0&quot;,&quot;status&quot;:&quot;completed_with_errors&quot;}">
+                        <label class="chip chip--wash td-status-filter td-is-completed_with_errors" for="td-status-completed_with_errors">
+                            <span class="state-dot state-dot--data" aria-hidden="true"></span>                            With errors                            <span class="chip__count">0</span>
+                        </label>
+                                                                    <input type="radio" class="chip__input" name="status"
+                               id="td-status-failed"
+                               value="failed"
+                                                              hx-get="/partials/task-dashboard"
+                               hx-target="#td-history-results"
+                               hx-select="#td-history-results"
+                               hx-select-oob="#td-filter-chips,#td-review-controls"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#td-history-results:replace"
+                               hx-trigger="change"
+                               hx-vals="{&quot;page&quot;:&quot;1&quot;,&quot;show_reviewed&quot;:&quot;0&quot;,&quot;status&quot;:&quot;failed&quot;}">
+                        <label class="chip chip--wash td-status-filter td-is-failed" for="td-status-failed">
+                            <span class="state-dot state-dot--data" aria-hidden="true"></span>                            Failed                            <span class="chip__count">0</span>
+                        </label>
+                                                                    <input type="radio" class="chip__input" name="status"
+                               id="td-status-canceled"
+                               value="canceled"
+                                                              hx-get="/partials/task-dashboard"
+                               hx-target="#td-history-results"
+                               hx-select="#td-history-results"
+                               hx-select-oob="#td-filter-chips,#td-review-controls"
+                               hx-swap="outerHTML"
+                               hx-include="#task-activity-content"
+                               hx-sync="#td-history-results:replace"
+                               hx-trigger="change"
+                               hx-vals="{&quot;page&quot;:&quot;1&quot;,&quot;show_reviewed&quot;:&quot;0&quot;,&quot;status&quot;:&quot;canceled&quot;}">
+                        <label class="chip chip--wash td-status-filter td-is-canceled" for="td-status-canceled">
+                            <span class="state-dot state-dot--data" aria-hidden="true"></span>                            Canceled                            <span class="chip__count">0</span>
+                        </label>
+                                    </div>
+
+                <div class="list-toolbar__end">
+                <div class="search-field search-field--sm"><i class="fa-solid fa-magnifying-glass search-field-icon" aria-hidden="true"></i>                    <input class="search-field-input" type="search" name="search"
+                           id="td-history-search"
+                           value=""
+                           placeholder="Search task, #id, path, error…"
+                           autocomplete="off"
+                           hx-get="/partials/task-dashboard"
+                           hx-target="#td-history-results"
+                           hx-select="#td-history-results"
+                           hx-select-oob="#td-review-controls"
+                           hx-swap="outerHTML"
+                           hx-include="#task-activity-content"
+                           hx-sync="#td-history-results:replace"
+                           hx-trigger="input changed delay:400ms, search"
+                           hx-vals='{"page":"1"}'>
+                </div>                                <div class="td-review-controls" id="td-review-controls">
+                                                        </div>
+                </div>
+            </div>
+        </div>
+
+        
+        <div id="td-history-results"
+             hx-disinherit="*"
+             hx-get="/partials/task-dashboard"
+             hx-trigger="refresh"
+             hx-target="this"
+             hx-select="#td-history-results"
+             hx-select-oob="#td-filter-chips,#td-review-controls"
+             hx-swap="outerHTML"
+             hx-include="#task-activity-content"
+             hx-sync="this:replace"
+             data-live-morph>
+            <input type="hidden" name="page" id="task-activity-page" value="1">
+            <input type="hidden" name="show_reviewed" value="0">
+            <div class="card card--flush td-history-list">
+                            <div class="empty-state empty-state--sm"><span>No matching tasks.</span></div>                                                </div>
+
+                
+                        <div class="bulk-bar" id="td-bulk-bar" data-toast-host hidden
+             data-matching-count="0" data-matching-unfinished="0">
+            <strong><span id="td-bulk-count-num">0</span> selected</strong>
+            <button class="btn btn--link" type="button" data-action="dashboard.select-matching" hidden>
+                Select All 0            </button>
+            <span class="bulk-bar-spacer"></span>
+            <button class="btn" type="button" data-action="dashboard.bulk-review" data-reviewed="1">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i> Mark Reviewed
+            </button>
+            <button class="btn" type="button" data-action="dashboard.bulk-review" data-reviewed="0">
+                <i class="fa-regular fa-circle-check" aria-hidden="true"></i> Mark Unreviewed
+            </button>
+                        <button class="btn" type="button" data-action="dashboard.bulk-status" data-status="completed" hidden>
+                <i class="fa-solid fa-check"></i> Mark Completed
+            </button>
+            <button class="btn" type="button" data-action="dashboard.bulk-status" data-status="failed" hidden>
+                <i class="fa-solid fa-xmark"></i> Mark Failed
+            </button>
+            <button class="btn" type="button" data-action="dashboard.bulk-status" data-status="canceled" hidden>
+                <i class="fa-solid fa-ban"></i> Mark Canceled
+            </button>
+            <button class="btn bulk-bar-danger" type="button" data-action="dashboard.bulk-delete">
+                <i class="fa-solid fa-trash"></i> Delete
+            </button>
+            <button class="btn" type="button" data-action="dashboard.clear">Clear</button>
+        </div>
+        </div>    </div></div>

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Classic Films",
+  "category": "Movies",
+  "description": "Finds movies released from 1900 through 1979.",
+  "keywords": ["old", "vintage", "year"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "lt",
+        "values": [
+          "1980"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "gte",
+        "values": [
+          "1900"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

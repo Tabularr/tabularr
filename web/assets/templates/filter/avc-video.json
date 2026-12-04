@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "AVC Video",
+  "category": "Video",
+  "description": "Finds video encoded with AVC.",
+  "keywords": ["H.264", "h264", "codec"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "AVC"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

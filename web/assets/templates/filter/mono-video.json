@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Mono Video",
+  "category": "Audio",
+  "description": "Finds video whose maximum audio channel count is one.",
+  "keywords": ["monophonic", "1.0", "sound"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_audio",
+        "field": "max_channels",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

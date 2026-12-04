@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "English Audio No Subs",
+  "category": "Subtitles",
+  "description": "Finds video with English audio and no English subtitle tracks.",
+  "keywords": ["EN", "captions", "missing"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "language_normalized",
+        "operator": "eq",
+        "values": [
+          "EN"
+        ]
+      },
+      {
+        "source": "text",
+        "field": "language_normalized",
+        "operator": "neq",
+        "values": [
+          "EN"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Release Details",
+  "category": "Releases",
+  "description": "Shows release sources, editions, groups, and release flags.",
+  "keywords": ["Blu-ray", "WEB-DL", "proper", "repack"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.kind",
+      "label": "Kind",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.source",
+      "label": "Source",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.quality_name",
+      "label": "Quality",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.streaming_service",
+      "label": "Service",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.release_group",
+      "label": "Group",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.edition",
+      "label": "Edition",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.proper",
+      "label": "Proper",
+      "width": "90px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.repack",
+      "label": "Repack",
+      "width": "90px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.version",
+      "label": "Version",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.quality_name",
+      "label": "Media manager quality",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.quality_source",
+      "label": "Media manager source",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.custom_formats",
+      "label": "Custom formats",
+      "width": "200px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.custom_format_score",
+      "label": "Score",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.quality_cutoff_not_met",
+      "label": "Below cutoff",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

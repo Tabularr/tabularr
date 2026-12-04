@@ -1,0 +1,240 @@
+---
+title: Split Multi-Episode Files
+description: Split Multi-Episode Files cuts a file that holds two or more episodes into one file per episode, at the black screen between them, and names each part for its episode.
+order: 1
+covers:
+  - task:0dd0c39e
+  - src/Tasks/User/Manage/SplitMultiEpisodeFile.php
+  - src/MediaProcessing/Splitting
+  - src/Tasks/Staging/StagedOutputInstaller.php
+  - src/MediaProcessing/Subtitles/Timing
+help:
+  - task:0dd0c39e
+---
+
+## When to use it
+
+Use it when a release packs two or more episodes into one file, as many children's shows do, and you want each episode separate:
+
+- listed separately in your media server
+- watched separately
+- tracked as its own file
+
+## What it does
+
+A file named like `Show (2020) - S01E01-E02 - Pilot and Second Wind.mkv` holds two episodes back to back. A media server lists it as one item that plays both, Sonarr counts one file for two episodes, and a search for one episode finds both.
+
+The task cuts the file where one episode ends and the next begins, which is usually a moment of black screen, and writes one file per episode. Each part keeps the source's name with its own episode number and title, and keeps the source's tracks, track titles, flags, cover, and attachments, plus the chapters of its own stretch. Each subtitle file beside the original is cut at the same points, so each part gets the stretch of the subtitle that plays over it. The original goes to the trash once the parts are in the library, with its subtitle files and the other files named after it, such as its NFO file and its thumbnail, because those describe the original alone.
+
+## How it works
+
+<!-- task:summary 0dd0c39e -->
+
+1. It finds out which episodes the file holds from what the library scan recorded, which includes the episodes Sonarr matched. When the scan recorded none, such as for a file a run names before any scan has read it, it reads them from the file name. It leaves alone a file with fewer than two episodes, one whose episodes belong to no season, and one whose name has no episode number to build the parts' names from. With *Split Only Multi-Episode Filenames* on, which it is by default, it also leaves alone a file whose name names one episode, as [Multi-episode names it reads](#multi-episode-names-it-reads) describes. When the database does not answer while it reads what the scan recorded, the file fails with that reason and nothing is cut, rather than being split by part of its episodes.
+2. Before it cuts anything, it checks that the trash can take the original. If not, the file fails with "The trash is unavailable for the original file", with the reason on the next line.
+3. It reads the runtime from the file's media information, or reads the file itself when no scan has.
+4. It works out where each cut should be. With two episodes that is half the runtime, with three a third and two thirds, and so on, each moved later by *Expected Intro Length*, because the next episode often opens with credits.
+5. It looks for black screens with FFmpeg in a window around each expected cut, reaching *Cut Search Window* times the runtime on either side. To go faster it shrinks the picture by *Black Detection Downscale* first, and the three *Black Detection* options decide what counts as black.
+6. For each cut it takes the black screen whose middle is nearest the expected cut. When there is no black screen in the window, it reads the file's chapters with FFprobe and takes the chapter mark nearest the expected cut, within the same window. When there is no chapter mark there either, the cut falls at the exact share of the runtime, without the intro padding.
+7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. FFmpeg is asked to cut at whole seconds, rounded down, and a stream copy can only start a part on a keyframe, so each part starts at the first keyframe at or after its cut. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
+8. It names each part after the source, with the part's episode number and title in place of the episode range and the titles. Each title is the one the scan stored for that episode from Sonarr or Plex, cleaned the way Sonarr cleans a title for a file name. A part whose episode has no stored title takes its title from the file name, split at each " and ". An absolute range right after the episode range, such as `013-014`, gives each part its own absolute number. A trailing part of the last title that names a version, such as ` - Extended`, belongs to the whole file, so every part gets it, as [A trailing part of the name goes on every part](#a-trailing-part-of-the-name-goes-on-every-part) describes.
+9. It cuts each subtitle file of the original at the same points, beside it or in its `Subs` folder, as [Subtitle files of the original](#subtitle-files-of-the-original) describes, and names each piece after its part, with the subtitle's own language and labels, such as `.en.forced.srt`.
+10. With *Auto-accept Output* off, this task's default, the parts wait in [Staged Files](/manual/tasks/staged-files). *Accept* moves them and their subtitle files into the folder, and the original, the files named after it, and its Jellyfin `.trickplay` folder to the trash. With *Auto-accept Output* on, that happens straight away. When a run with *Auto-accept Output* on stops while it moves the parts into the folder, the split waits in *Staged Files*, where *Accept* puts the rest in place, as [A split that stopped partway](#a-split-that-stopped-partway) describes.
+
+Steps 5 and 6 follow [ffmpeg-black-split](https://github.com/slhck/ffmpeg-black-split) by Werner Robitza, which {page:Settings.About} credits.
+
+When the task is unsure of a cut, the parts wait in *Staged Files* for you to check, even with *Auto-accept Output* on. A cut is unsure when it came from a chapter mark, when it fell back to the exact share, or when its black screen is farther from the expected cut than half the search window. A chapter mark counts as unsure because some files mark a chapter every few minutes rather than at each episode. The *Staged Files* row says which cut and where to play from, such as "No black screen near 12:17, so the cut is at the chapter mark at 12:20. Play from the cut to check where episode 2 starts."
+
+The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. When the split waits for a check, the same sentence the Staged Files row shows follows the parts.
+
+A dry run stops before the cut. It still searches for black screens, so it takes about as long as that search, and reports "Would split into 2 parts" with the doubt about any unsure cut below it. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
+
+### Multi-episode names it reads
+
+A file's episodes come from the library, and the library learns them two ways:
+
+- From the file's name, when the library scan reads it. The scan reads one multi-episode form, a range such as `S01E01-E03`, which names episodes 1, 2, and 3 of season 1. The season may have up to four digits, as in `S2009E01-E02`, and small letters work too, as in `s01e01-e02`.
+- From Sonarr, which matches a file to its episodes itself. A file Sonarr matches to two or more episodes holds them in the library whatever its name says.
+
+With *Split Only Multi-Episode Filenames* on, the file's name must also name two or more episodes, in one of these forms:
+
+| Form | Example | The episodes it names |
+|---|---|---|
+| A range with `E` | `Show - S01E01-E02.mkv` | Episodes 1 and 2 of season 1, and every episode between the first and the last, as in `S01E01-E03` |
+| A range without `E` | `Show - S01E01-02.mkv` | Episodes 1 and 2 of season 1 |
+| Episodes one after another | `Show - S01E01E02.mkv` | Episodes 1 and 2 of season 1 |
+| Season by episode | `Show - 1x01-1x02.mkv` | Episodes 1 and 2 of season 1 |
+
+The scan reads only the first of these forms by itself, so a file named in another form is split when Sonarr has matched it to its episodes. A name such as `Show - E01-E02.mkv` or `Show - Episodes One and Two.mkv` names no season, so it is not a multi-episode format. Turn *Split Only Multi-Episode Filenames* off to split a file whose name names one episode, such as `S01E01`, when Sonarr matches it to two or more. Each part's name then takes its own episode's number in place of the one the name holds.
+
+### Subtitle files of the original
+
+A subtitle file belongs to the video in these places:
+
+- Beside the video, when its name starts with the video's name, such as `Show (2020) - S01E01-E02 - Pilot and Second Wind.en.srt`.
+- In the video's own folder inside a `Subs` folder beside it, such as `Subs/Show (2020) - S01E01-E02 - Pilot and Second Wind/2_English.srt`, as some downloads arrive.
+- When the video is the only video in its folder, beside it with another name, such as `English.srt`, or right inside the `Subs` folder, unless the name names another episode, such as `S01E03`.
+
+Each part's piece goes where the original's subtitle was. A subtitle in a `Subs` folder goes to the part's own folder there, such as `Subs/Show (2020) - S01E01 - Pilot/2_English.srt`, and the original's own folder there is removed once its subtitles have gone to the trash with the original and it holds nothing else, and so is the `Subs` folder when nothing is left in it. A subtitle of another name beside the video gets the part's name in front of its own, such as `Show (2020) - S01E01 - Pilot.English.srt`. The task treats each one by its format:
+
+| Format | What the task does |
+|---|---|
+| SubRip (`.srt`), WebVTT (`.vtt`), and Advanced SubStation Alpha (`.ass` and `.ssa`) | It cuts the file at the parts' real starts, as FFmpeg reports them, and moves each cue's times so the part's subtitle starts at the part's start. A cue that runs across a cut is in both parts, ending at the cut in the first and starting at the cut in the second. A part whose stretch holds no cue gets no subtitle file. The styles of an ASS file are kept in each part. |
+| Blu-ray PGS (`.sup`) | It cuts the file at the same starts and moves each picture's time the same way, and keeps every picture's bytes as they are. A picture on screen at a cut is in both parts, shown from the first moment of the second. A part whose stretch holds no picture gets no subtitle file. |
+| VobSub (an `.idx` with its `.sub`) | It cuts the pair the same way, so each part gets an `.idx` and a `.sub` of the pictures of its stretch, every language included, even when the `.sub` mixes the languages' pictures. A picture on screen at a cut shows from the first moment of the second part for as long as the original showed it. An `.idx` whose `.sub` is missing is treated as the next row describes. |
+| MicroDVD (`.sub` with no `.idx` beside it), and any other format | It cannot move the times of the format, so it treats the file like the original video: the file goes to the trash whole with the original, and no part gets it. The split waits in *Staged Files* for a check, even with *Auto-accept Output* on, and the row says which file goes and why. |
+| A text file with none of the cue times above | It goes to the trash whole too, and the split waits for a check. |
+
+Each part's subtitle file arrives on the {page:NewSubtitles} page the way the original's row stood:
+
+- A subtitle you marked as checked waits for a check again, because its cue times moved.
+- An ignored subtitle stays ignored.
+- A subtitle the page never listed is listed as new when its language is one you list.
+
+### Undo
+
+Until you accept the split, nothing in the library has changed. An NFO file, a thumbnail, or a Jellyfin `.trickplay` folder that arrives for the original while the parts wait goes to the trash with the original when you accept, because *Accept* looks for those files again. A `.trickplay` folder of any other name stays where it is. A subtitle file that arrives beside the original while the parts wait, or one that changes, belongs to no part, so *Accept* fails and says which file it is. *Reject* the parts and run the task again, and the new split cuts that subtitle with the others. The parts wait in [Staged Files](/manual/tasks/staged-files), and *Reject* moves them to [the trash](/manual/tasks/trash), or deletes them when the library has no trash, and leaves the original where it is.
+
+After *Accept*, the original is in the trash, and its [File History](/manual/tasks/file-history) shows it was split. *Restore* puts it back at its old path and moves the parts to the trash, as it moves a joined file after a join, and a part you renamed since goes too, and so does a part Sonarr replaced since with a better release of that episode. A part you already deleted stays deleted. To keep a part as well, restore it from {page:Settings.Trash} afterwards, and the subtitle files that went to the trash with it come back with it.
+
+*Restore* of the video also undoes the split of its subtitle files and the files named after it. Each part's subtitle files, NFO file, and thumbnail go to the trash with the part, one that Tabularr has not read yet among them, such as a subtitle downloaded for the part since the last scan, and the original's subtitle files, NFO file, thumbnail, and `.trickplay` folder come back from the trash with the video, one that was downloaded after the last scan among them. Each of them is listed on the {page:NewSubtitles} page again as it was before the split: a subtitle you marked as checked is checked again, an ignored one stays ignored, and one that waited waits again. A file whose name another file has taken since stays in the trash, and the restore's message in the task monitor names it, so you can restore it from {page:Settings.Trash} once its name is free.
+
+## What it needs
+
+<!-- task:needs 0dd0c39e -->
+
+The trash has to be able to take the original, because the original goes there once the parts are in place. If it cannot after all, such as when its disk fills during the split, the original and the files named after it stay in the folder beside the parts, and the run says so. The folder needs free space for a second copy of the file, because the parts are written in full before the original leaves. A file with chapters, or an MP4 with a cover, needs room for its longest part once more while that part is copied.
+
+A run on a library or a folder finds its files in the library: the ones the scan linked to two or more episodes. A file the scan linked to no episode, such as one copied in since the last scan, is split only by a run that reads the disk: one that names the file, or one with *File List Source* set to *Disk*. Such a run reads the episodes from a range in the name, such as `S01E01-E02`. No connection is needed, though the episode titles a Sonarr or Plex sync stores give the parts their full titles.
+
+The task reads only video files, and it cuts the subtitle files of each video it splits with that video, as [Subtitle files of the original](#subtitle-files-of-the-original) describes. A subtitle file whose name does not start with the video's name, in a folder of several videos, is not cut and stays where it is, because Tabularr cannot tell which video it belongs to.
+
+## Options
+
+<!-- task:options 0dd0c39e -->
+
+### Split Only Multi-Episode Filenames
+
+It is on by default. A file is split only when its name names two or more episodes, in a form [Multi-episode names it reads](#multi-episode-names-it-reads) lists, so a run over a whole library touches only the files that say they hold several episodes. Turn it off to split a file whose name names one episode, such as `S01E01`, when Sonarr has matched it to two or more episodes.
+
+### Expected Intro Length
+
+Many episodes open with a minute of credits, so the black screen between two episodes sits a little after the exact half. This padding moves each expected cut later by that many seconds before the search, but never by more than half the *Cut Search Window*, so a black screen at the exact half is always searched and never counts as far from the cut. On a file shorter than about ten minutes the padding is therefore smaller than you set it. Set it to 0 for a show whose episodes start without credits. *Allow Unconfirmed Cuts* ignores it.
+
+### Cut Search Window
+
+The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. A wider window finds a black screen in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, but holds the split for a check.
+
+### Black Detection
+
+*Minimum Black Duration*, *Dark Pixel Share*, and *Dark Pixel Brightness* are passed straight to FFmpeg's black detection. Raise *Minimum Black Duration* when a quick fade inside a scene gets picked. Lower *Dark Pixel Share* when the black between episodes shows a channel logo. Raise *Dark Pixel Brightness* when the black of an old or washed-out source is really gray.
+
+## What it skips
+
+<!-- task:skips 0dd0c39e -->
+
+A file the task leaves alone for one of its own reasons was read and found unfit to split, so the task monitor lists it as unchanged, not skipped. A file whose trash or runtime cannot be read fails instead, with the cause.
+
+## What overrides it
+
+<!-- task:overrides 0dd0c39e -->
+
+*Auto-accept Output* starts off for this task, whatever {setting:tasks.default_auto_accept} says, because a cut placed by black screen detection is worth a look before the original leaves the library. *Skip Processed Files* starts off too.
+
+*Allow Unconfirmed Cuts*, under *Advanced* in the task's own options, changes where the task looks. It ignores *Expected Intro Length* and searches around the exact share of the runtime. It still takes the nearest black screen when it finds one, then the nearest chapter mark, and a cut with neither falls at the exact share without holding the parts for a check. A cut at a chapter mark, or at a black screen far from the exact share, still holds them.
+
+Some settings outside the options affect a split too:
+
+- {setting:tools.ffmpeg_path} names the FFmpeg it runs.
+- {setting:trash_dir} names where the original goes.
+- {setting:library.long_names} says what happens to a part's name that is too long.
+- {setting:library_read_only} says whether it may write at all.
+
+*Run Task* also fills the options from your last run of the task in this browser.
+
+## Pitfalls and quirks
+
+### A part starts on the keyframe after its cut
+
+A stream copy can only start a part on a keyframe, so each part starts at the first keyframe at or after its cut, and the *Parts* row shows where that is. How far it lands from the cut depends on how often the source has a keyframe. In the two examples below it was 0.07 seconds at a DVD encode's chapter mark, which sits on a keyframe, and 9.6 and 7.1 seconds in a WEB-DL with a keyframe about every 10 seconds. The previous part runs up to the same keyframe, so nothing is lost: the seconds before it play at the end of the previous part.
+
+### Cuts less than a minute apart leave the file whole
+
+Each cut has to fall at least a minute after the one before it. Two black screens or chapter marks on the same spot, or within a minute of each other, would give a part too short to be an episode and shift every later name by one episode. So the file is skipped instead, with "Two cuts fall less than a minute apart, at 11:40 and 11:40, so the file is not split". Split it by hand, or check its chapters.
+
+### Episodes with no black screen between them
+
+Some shows run one episode straight into the next. With no black screen in the window, each cut falls at a nearby chapter mark if there is one, and at the exact share of the runtime if not. Either way the parts wait in *Staged Files* for a check, even with *Auto-accept Output* on. In a file with a chapter every few minutes, a cut can land on a scene change, so play each part from its start to check where the episode begins before you accept.
+
+### Titles come from the file name when none is stored
+
+A file whose episodes have no stored title, such as in a library with no Sonarr or Plex connection, takes the titles from its name. The task splits the titles in the name at each " and ", and when there are more pieces than episodes, the extra pieces go to the first title. So a second title that contains "and" is cut apart:
+
+| Source | Part 1 title | Part 2 title |
+|---|---|---|
+| `Barnyard Pup (2023) - S01E11-E12 - [DSNP][WEBDL-1080p][EAC3 5.1][x265] - Adventures in Mud Racing and Dogs and Boots -TEAM.mkv` | Adventures in Mud Racing and Dogs | Boots |
+
+When Sonarr shortened the list of titles with `...`, the last parts get only their episode number. Rename them after *Accept*, or let Sonarr rename them.
+
+### A trailing part of the name goes on every part
+
+A name such as `Show (2017) - S01E01-E02 - First and Second - Extended.mkv` ends in a part that names a version of the whole file, so each part keeps it: `Show (2017) - S01E01 - First - Extended.mkv` and `Show (2017) - S01E02 - Second - Extended.mkv`. That keeps the parts of two versions of one double episode apart, so the second split does not stop on a name the first one took. When the scan stored the last title, the part after it is the trailing part, whatever it says. When no title is stored, the task knows a trailing part by the words a version uses, such as Extended, Director's Cut, Theatrical, Uncut, Unrated, Remastered, or IMAX, so a last title with a dash in it stays whole.
+
+### A split that stopped partway
+
+With *Auto-accept Output* on, the split records itself in *Staged Files* before it moves anything, and takes the row away once every part is in the folder and the original in the trash. A run that stops in between, because Tabularr was stopped or the computer went off, leaves the row, which says that the run stopped while it put the output in place. *Accept* puts the rest in place and sends the original to the trash. When the run had already sent the original to the trash, *Accept* sends the files that were still beside the parts, such as the NFO file, after it, leaves the original in the trash, and lists the original in its [File History](/manual/tasks/file-history) as a file in the trash, so *Restore* can still bring it back. *Reject* puts the folder back as it was before the split: it takes the parts already in the folder back out, removes each part's folder in the `Subs` folder that is left empty, brings the original and the files named after it back from the trash if the run had moved them there, and then moves every part to the trash, or deletes the parts when the library has no trash. The original, its subtitle files, its NFO file, and its pictures come back with the modified times they had before the split, also from a trash on another disk. When the run was stopped while it copied a file to a trash on another disk, *Reject* also removes the unfinished copy it left there. When a part in the folder is no longer the file the split made, because something else put a file under that part's name, *Reject* moves nothing, keeps the row, and names the parts, so you can move that file away and reject again. A run of the task over the same file skips it while the row waits. While the run that recorded the row is still working, the row is marked *Installing*, and neither *Accept* nor *Reject* touches it.
+
+### A part whose name is taken stops the Accept
+
+*Accept* installs the parts only when every part's name is free. When a file already has one of the names, such as a single episode downloaded beside the double one, *Accept* installs nothing, the original stays, and the row says which name is taken. Move or delete that file, then accept again.
+
+### Black between scenes can win
+
+In a show that fades to black within its episodes, such a fade can be picked as the cut when it lies nearer the expected cut than the real gap between episodes. Narrow *Cut Search Window*, raise *Minimum Black Duration*, or check the parts in *Staged Files* before you accept them.
+
+### A chapter over a cut is in both parts
+
+Each part has the chapters of its own stretch, with their titles, timed from the part's start. A chapter that spans a cut appears in both the part before and the part after. A sliver of a chapter shorter than half a second at a cut is left out.
+
+### What a stream copy cannot carry
+
+FFmpeg keeps a Matroska track's language as three letters, so `pt-BR` becomes `por` in the parts. AVI, TS, and WMV files hold no chapters, and a WMV file's cover is not written. The statistics mkvmerge measured over the whole file, such as its bit rate and frame count, are removed, because they are not true for a part.
+
+## Examples
+
+Both examples are real runs on copies of real files, with the task's defaults. Neither file has a black screen between its episodes. The first has chapter marks and the second has none, so the parts of both wait for a check. The Keyframes line is where FFmpeg reports each later part starts.
+
+A two-episode anime file from a DVD. The cut is expected 30 seconds after the halfway point, at 12:47, and there is no black screen in the window. There are two chapter marks, at 12:10 and 12:20, and the cut takes 12:20, the nearer one. That is where episode 14's title card opens, and FFmpeg's part starts 0.07 seconds after it. The scan stored both titles, and each part gets its own absolute number.
+
+```text title="Before"
+File:          Ho Ri Kazane Nyo! (2003) - S01E13-E14 - 013-014 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Midorigawa no Asagohan da yo and Asagohan no Kayou Time da yo -TEAM.mkv
+Runtime:       24:35.88
+Black screens: none
+Chapters:      0:00, 1:30.19, 12:10.13, 12:20.14, 22:45.17, 24:15.28
+Keyframes:     12:20.073
+Stored titles: Midorigawa no Asagohan da yo; Asagohan no Kayou Time da yo
+```
+
+```text title="After"
+Ho Ri Kazane Nyo! (2003) - S01E13 - 013 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Midorigawa no Asagohan da yo -TEAM.mkv    Starts at 00:00:00, 00:12:20 long
+Ho Ri Kazane Nyo! (2003) - S01E14 - 014 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Asagohan no Kayou Time da yo -TEAM.mkv    Starts at 00:12:20, 00:12:15 long
+Waits for a look: No black screen near 12:17, so the cut is at the chapter mark at 12:20. Play from the cut to check where episode 2 starts.
+```
+
+A three-episode, 7-minute WEB-DL with no chapters. Neither cut has a black screen near it, so they fall at 2:20 and 4:40, and the keyframes land 9.6 and 7.1 seconds later. The file name dropped the apostrophe from the second title, and the part takes the stored title, apostrophe included.
+
+```text title="Before"
+File:          Otter Creek (2015) - S02E13-E15 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - The Pond Skater and Idas Big Boat Trip and Spot The Kestrels -G.R.P.mkv
+Runtime:       7:01.02
+Black screens: none
+Chapters:      none
+Keyframes:     2:29.56, 4:47.12
+Stored titles: The Pond Skater; Ida's Big Boat Trip; Spot The Kestrels
+```
+
+```text title="After"
+Otter Creek (2015) - S02E13 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - The Pond Skater -G.R.P.mkv        Starts at 00:00:00, 00:02:29 long
+Otter Creek (2015) - S02E14 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - Ida's Big Boat Trip -G.R.P.mkv    Starts at 00:02:29, 00:02:17 long
+Otter Creek (2015) - S02E15 - [AMZN CMv3][WEBDL-1080p][EAC3 2.0][x265] - Spot The Kestrels -G.R.P.mkv      Starts at 00:04:47, 00:02:13 long
+Waits for a look: No black screen near 2:20, so the cut is at an even share of the runtime. No black screen near 4:40, so the cut is at an even share of the runtime. Play from each cut to check where the episodes start.
+```

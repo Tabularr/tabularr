@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Core\Models\Result;
+use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
+use App\Library\TitleTags\Remote\RemoteTagConnection;
+use App\Library\TitleTags\Remote\RemoteTagGateway;
+use App\Library\TitleTags\Remote\RemoteTagIdentity;
+use App\Library\TitleTags\Remote\RemoteTagItemState;
+use App\Library\TitleTags\Remote\RemoteTagOperation;
+use App\Library\TitleTags\Remote\RemoteTagSnapshot;
+use Override;
+
+/**
+ * A {@see RemoteTagGateway} that records what it was asked to do and answers as
+ * instructed.
+ *
+ * `refuseTitleIds` names the titles the remote rejects, and `refuseOnConnectionIds`
+ * the connections it rejects everything on. The gateway then answers the way a real one
+ * does when part of a chunk lands: a successful `Result` carrying the accepted titles
+ * alongside the refusal. `reportTagsByTitle` names the titles whose post-write tags it answers,
+ * and a title whose answered tags contradict the operation is reported as reverted.
+ */
+final class RecordingRemoteTagGateway implements RemoteTagGateway
+{
+    /** @var list<array{operation: string, tag: string, title_ids: list<int>, connection_id: int}> */
+    public array $applied = [];
+
+    /** @var list<int> */
+    public array $refuseTitleIds = [];
+
+    /**
+     * Connections the remote refuses every item on, for a two-instance mapping.
+     *
+     * @var list<int>
+     */
+    public array $refuseOnConnectionIds = [];
+
+    /**
+     * The tag keys the remote answers for a title after a write, the way a Servarr editor does.
+     *
+     * @var array<int, list<string>>
+     */
+    public array $reportTagsByTitle = [];
+
+    /**
+     * The copies the remote holds at another folder, with the reason, the way the Servarr
+     * gateway leaves them out of a request.
+     *
+     * @var array<int, string>
+     */
+    public array $heldElsewhere = [];
+
+    public bool $failEnsure = false;
+
+    /**
+     * The key each label resolves to when a caller names a tag by label alone, the way a
+     * Servarr app finds or creates it. A label with no entry resolves to itself. A label of
+     * digits alone becomes an integer key, as PHP makes every such array key.
+     *
+     * @var array<int|string, string>
+     */
+    public array $keysByLabel = [];
+
+    /**
+     * The name the app answers for a tag id, the way a Servarr app answers after another
+     * instance took its address. An id with no entry answers the label it was asked for.
+     *
+     * @var array<int|string, string>
+     */
+    public array $labelsByKey = [];
+
+    /**
+     * Every `ensureRemoteTag` call as `[key, label]`.
+     *
+     * @var list<array{0: string, 1: string}>
+     */
+    public array $ensured = [];
+
+    /**
+     * Connections whose writes fail outright, the way an unreachable app answers.
+     *
+     * @var list<int>
+     */
+    public array $failApplyOnConnectionIds = [];
+
+    /** Answers a failed snapshot, the way an unreachable connection does. */
+    public bool $failSnapshot = false;
+
+    /**
+     * Connections whose snapshot fails, for one unreachable instance beside a working one.
+     *
+     * @var list<int>
+     */
+    public array $failSnapshotOnConnectionIds = [];
+
+    /**
+     * A snapshot per connection id, for two instances whose tag ids collide. A connection
+     * with no entry reads the constructor's snapshot.
+     *
+     * @var array<int, RemoteTagSnapshot>
+     */
+    public array $snapshotsByConnection = [];
+
+    /**
+     * The connection id of each snapshot read.
+     *
+     * @var list<int>
+     */
+    public array $reads = [];
+
+    /**
+     * Every `apply` and `readSnapshot` in call order, for a caller asserting the order
+     * its steps run in.
+     *
+     * @var list<string>
+     */
+    public array $calls = [];
+
+    private RemoteTagSnapshot $snapshot;
+
+    /** @param list<string> $servedTypes */
+    public function __construct(?RemoteTagSnapshot $snapshot = null, private readonly array $servedTypes = ['radarr', 'sonarr', 'lidarr', 'plex'])
+    {
+        $this->snapshot = $snapshot ?? new RemoteTagSnapshot([], [], false);
+    }
+
+    #[Override]
+    public function types(): array
+    {
+        return $this->servedTypes;
+    }
+
+    #[Override]
+    public function membershipComesFromLibrarySync(): bool
+    {
+        return false;
+    }
+
+    /** @return Result<RemoteTagIdentity> */
+    #[Override]
+    public function ensureRemoteTag(RemoteTagConnection $target, string $remoteKey, string $remoteLabel): Result
+    {
+        $this->ensured[] = [$remoteKey, $remoteLabel];
+        if ($this->failEnsure) {
+            return Result::commandFailure('The remote refused to resolve the tag.');
+        }
+        if ($remoteKey === '') {
+            return Result::successWithObject(new RemoteTagIdentity($this->keysByLabel[$remoteLabel] ?? $remoteLabel, $remoteLabel));
+        }
+
+        return Result::successWithObject(new RemoteTagIdentity($remoteKey, $this->labelsByKey[$remoteKey] ?? ($remoteLabel !== '' ? $remoteLabel : $remoteKey)));
+    }
+
+    /**
+     * @param list<\App\Library\TitleTags\Remote\RemoteTagItem> $items
+     * @return Result<RemoteTagApplyOutcome>
+     */
+    #[Override]
+    public function apply(
+        RemoteTagConnection $target,
+        RemoteTagIdentity $tag,
+        array $items,
+        RemoteTagOperation $operation,
+    ): Result {
+        if (in_array($target->connectionId, $this->failApplyOnConnectionIds, true)) {
+            $this->calls[] = 'apply';
+
+            return Result::commandFailure($target->name . ' could not be reached.');
+        }
+        $accepted = [];
+        $reported = [];
+        $reverted = [];
+        $refused = 0;
+        $refuseAll = in_array($target->connectionId, $this->refuseOnConnectionIds, true);
+        $copies = [];
+        foreach ($items as $item) {
+            if (isset($this->heldElsewhere[$item->mediaTitleId])) {
+                $copies[$item->mediaTitleId] = $this->heldElsewhere[$item->mediaTitleId];
+                continue;
+            }
+            if ($refuseAll || in_array($item->mediaTitleId, $this->refuseTitleIds, true)) {
+                $refused++;
+                continue;
+            }
+            $accepted[] = $item->mediaTitleId;
+            if (isset($this->reportTagsByTitle[$item->mediaTitleId])) {
+                $state = new RemoteTagItemState($item->mediaTitleId, $item->remoteId, $this->reportTagsByTitle[$item->mediaTitleId]);
+                $reported[] = $state;
+                if ($state->carries($tag->key) !== ($operation === RemoteTagOperation::Add)) {
+                    $reverted[] = $item->mediaTitleId;
+                }
+            }
+        }
+
+        $this->calls[] = 'apply';
+        $this->applied[] = [
+            'operation' => $operation->value,
+            'tag' => $tag->key,
+            'title_ids' => $accepted,
+            'connection_id' => $target->connectionId,
+        ];
+
+        return Result::successWithObject(new RemoteTagApplyOutcome(
+            $accepted,
+            $refused === 0 ? null : $refused . ' item(s) were refused.',
+            $reported,
+            $reverted,
+            $copies,
+        ));
+    }
+
+    /** @return Result<RemoteTagSnapshot> */
+    #[Override]
+    public function readSnapshot(RemoteTagConnection $target): Result
+    {
+        $this->calls[] = 'readSnapshot';
+        $this->reads[] = $target->connectionId;
+        if ($this->failSnapshot || in_array($target->connectionId, $this->failSnapshotOnConnectionIds, true)) {
+            return Result::commandFailure('The remote could not be read.');
+        }
+
+        return Result::successWithObject($this->snapshotsByConnection[$target->connectionId] ?? $this->snapshot);
+    }
+}

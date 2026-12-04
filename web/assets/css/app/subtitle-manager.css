@@ -1,0 +1,906 @@
+/* Edit Subtitles, the subtitle manager modal. Step 1 is a tree of files and subtitles with a
+   preview column beside it. It renders on the shared modal shell as
+   .modal-content.modal-size--wide, which modals.css owns, and every .sm-* style lives here.
+   The preview column's content belongs to the preview partial, so this file styles only the
+   column, its rail and its empty state. */
+
+.sm-modal {
+    --sm-preview-width: clamp(380px, 42%, 600px);
+    --sm-col-check: 22px;
+    --sm-col-chevron: 18px;
+    --sm-col-language: 150px;
+    --sm-col-flags: 70px;
+    --sm-col-format: 106px;
+    --sm-col-cues: 56px;
+    --sm-col-status: 118px;
+    --sm-tree-min: 740px;
+}
+
+/* Header */
+
+.sm-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    margin-right: auto;
+}
+
+.sm-title-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.sm-status {
+    color: var(--text);
+    font-size: var(--text-xs);
+}
+
+/* Body: the tree pane and the preview column */
+
+/* The tree keeps --sm-tree-min, its fixed columns and a readable name. Below Compact its
+   columns narrow instead, and below Narrow the preview opens over it, at the end of this
+   file. */
+.sm-body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(var(--sm-tree-min), 1fr) var(--sm-preview-width);
+    min-height: 0;
+    overflow: auto hidden;
+}
+
+.sm-body.is-preview-collapsed {
+    grid-template-columns: minmax(var(--sm-tree-min), 1fr) 44px;
+}
+
+.sm-tree-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+}
+
+.sm-spacer {
+    flex: 1;
+}
+
+.sm-muted {
+    color: var(--text-muted);
+}
+
+/* The drop strip is a small `drop-zone`. The whole pane takes a drop, and the strip shows
+   `is-drag-over` while a file is dragged over the pane. */
+
+.sm-drop {
+    display: flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: calc(100% - 2 * var(--space-5));
+    margin: var(--space-4) var(--space-5) 0;
+}
+
+.sm-browse {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.sm-file-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.sm-drop:focus-within .sm-browse {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Filter bar */
+
+.sm-tree-region {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.sm-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--border);
+}
+
+/* The search and the language give up width so the kind toggles and their counts keep one row
+   with them, and take it back where the pane is wide. */
+.sm-tools > .search-field {
+    flex: 4 1 100px;
+    max-width: 170px;
+}
+
+.sm-language {
+    flex: 4 1 140px;
+    max-width: 150px;
+}
+
+/* A kind toggle with the word that ties it to the ones before it. */
+.sm-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+/* What the filters hide. It takes the second row of a pane too narrow for it, and the buttons
+   after it follow it there. */
+.sm-hidden-note {
+    padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--sm-col-check) + var(--sm-col-chevron) + var(--space-3) * 3);
+    border-top: 1px solid var(--border-muted);
+}
+
+/* An embedded track takes the accent, as every track does. A subtitle file draws its
+   extension's icon in that extension's color, as the media table does. */
+.sm-origin--embedded {
+    color: var(--accent-icon);
+}
+
+/* A note about the list is a small callout from base.css, inset to the list's gutter. */
+.sm-note {
+    margin: var(--space-3) var(--space-5) 0;
+}
+
+/* The tree. Every row shares one grid, and a hidden column keeps its track at zero width. */
+
+.sm-tree {
+    --sm-cols: var(--sm-col-check) var(--sm-col-chevron) minmax(0, 1fr) var(--sm-col-language)
+        var(--sm-col-flags) var(--sm-col-format) var(--sm-col-cues) var(--sm-col-status);
+
+    flex: 1 0 120px;
+    min-height: 120px;
+    padding: 0 var(--space-3) var(--space-3);
+    overflow: auto;
+}
+
+.sm-tree.sm-hide-language {
+    --sm-col-language: 0px;
+}
+
+.sm-tree.sm-hide-flags {
+    --sm-col-flags: 0px;
+}
+
+.sm-tree.sm-hide-format {
+    --sm-col-format: 0px;
+}
+
+.sm-tree.sm-hide-cues {
+    --sm-col-cues: 0px;
+}
+
+.sm-tree.sm-hide-status {
+    --sm-col-status: 0px;
+}
+
+.sm-tree.sm-hide-language [data-col="language"],
+.sm-tree.sm-hide-flags [data-col="flags"],
+.sm-tree.sm-hide-format [data-col="format"],
+.sm-tree.sm-hide-cues [data-col="cues"],
+.sm-tree.sm-hide-status [data-col="status"] {
+    visibility: hidden;
+    overflow: hidden;
+}
+
+.sm-tree-head,
+.sm-row {
+    display: grid;
+    grid-template-columns: var(--sm-cols);
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.sm-tree-head {
+    --list-head-inset: var(--space-3);
+
+    position: sticky;
+    top: 0;
+    z-index: 3;
+}
+
+.sm-row[hidden],
+.sm-video[hidden] {
+    display: none;
+}
+
+.sm-num {
+    text-align: right;
+}
+
+.sm-video {
+    margin-top: var(--space-2);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+}
+
+.sm-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.sm-row-video {
+    padding: var(--space-3);
+    border-radius: var(--radius-lg);
+}
+
+.sm-chev {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+
+.sm-video.is-open .sm-chev {
+    transform: rotate(90deg);
+}
+
+.sm-vn {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.sm-ep {
+    flex-shrink: 0;
+    color: var(--text);
+    font: 600 var(--text-micro) var(--font-ui);
+    font-variant-numeric: tabular-nums;
+}
+
+.sm-ttl {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sm-chips {
+    display: flex;
+    grid-column: 4 / 8;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sm-row-video > .sm-stt {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    text-align: right;
+}
+
+.sm-tree-head .sm-num[data-col="status"],
+.sm-row .sm-stt {
+    padding-right: var(--space-5);
+}
+
+.sm-row-track {
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--border-muted);
+    font-size: var(--text-xs);
+    cursor: pointer;
+}
+
+.sm-row-track:hover {
+    background: var(--bg-hover);
+}
+
+.sm-row-track[aria-checked="true"]:not(.is-focused) {
+    background: var(--bg-selected);
+    color: var(--text-selected);
+}
+
+.sm-row-track.is-focused {
+    background: var(--bg-selected);
+    color: var(--text-selected);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sm-nm {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.sm-origin {
+    flex-shrink: 0;
+    width: 18px;
+    text-align: center;
+}
+
+.sm-t,
+.sm-sfx {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sm-sfx {
+    color: var(--text-muted);
+    font: var(--text-xs) var(--font-ui);
+}
+
+.sm-t.is-none {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.sm-tn {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    width: 26px;
+    height: 19px;
+    padding: 0 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font: 600 var(--text-micro) var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    line-height: 17px;
+    text-align: center;
+}
+
+/* A subtitle file's chip holds a file icon where a track's holds its number, in the same box, so
+   the names after it line up with the tracks' names. */
+.sm-tn--file {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+.sm-lg {
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sm-ty {
+    display: flex;
+    gap: 7px;
+    font-size: var(--text-micro);
+}
+
+/* A flag that is off is fainter than disabled text in both themes, so the flags that are on are
+   what a row shows first. New Subtitles draws its rows' flags with the same classes. */
+.sm-flag {
+    color: var(--flag-off-icon);
+}
+
+/* A flag that is on lights in the teal, as Edit Tracks draws it. */
+.sm-flag.is-on {
+    color: var(--accent-icon);
+}
+
+/* Forced lights in the gold, the color Edit Tracks and a title's Tracks tab draw it in, so it
+   reads apart from the other flags. */
+.sm-flag.sm-flag--forced.is-on {
+    color: var(--accent2-icon);
+}
+
+/* A selected row's wash takes the light theme's teal and gold below 3 to 1, so on it the flags
+   take the deeper shades a selected row's icons take. */
+.sm-row-track.is-focused .sm-flag.is-on,
+.sm-row-track[aria-checked="true"] .sm-flag.is-on {
+    color: var(--accent-icon-selected);
+}
+
+.sm-row-track.is-focused .sm-flag--forced.is-on,
+.sm-row-track[aria-checked="true"] .sm-flag--forced.is-on {
+    color: var(--accent2-icon-selected);
+}
+
+.sm-fm,
+.sm-cu {
+    color: var(--text);
+    font: var(--text-micro) var(--font-ui);
+    white-space: nowrap;
+}
+
+.sm-cu {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.sm-row-track > .sm-stt {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    overflow: hidden;
+}
+
+/* Language chips. On a file row the border says the origin and the fill says checked. A
+   chip whose subtitle a filter hides is dimmed and stays in place, with its check mark. */
+
+.sm-lc {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 25px;
+    height: 19px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-emphasis);
+    font: 600 calc(var(--text-micro) * 0.95)/1 var(--font-ui);
+    cursor: pointer;
+}
+
+.sm-lc i {
+    font-size: calc(var(--text-micro) * 0.75);
+    opacity: 0.8;
+}
+
+.sm-lc--external {
+    border-color: color-mix(in oklab, var(--file-subtitle) 55%, transparent);
+}
+
+.sm-lc--embedded {
+    border-color: var(--accent-border);
+}
+
+.sm-lc.is-warn {
+    border-color: var(--warning-border);
+    color: var(--warning-text);
+}
+
+.sm-lc.is-warn > i {
+    color: var(--warning-icon);
+}
+
+.sm-lc.is-unknown {
+    color: var(--text-muted);
+}
+
+.sm-lc.is-filtered {
+    opacity: 0.32;
+}
+
+.sm-lc.is-filtered.is-on {
+    opacity: 0.5;
+}
+
+.sm-menu > .is-filtered {
+    opacity: 0.6;
+}
+
+.sm-lc.is-on {
+    border-color: var(--ctl-active-border);
+    background: var(--ctl-active-bg);
+    color: var(--ctl-active-text);
+}
+
+.sm-lc--plain {
+    background: transparent;
+    color: var(--text);
+    cursor: default;
+}
+
+.sm-lc--more {
+    background: transparent;
+    color: var(--text);
+}
+
+.sm-lc--more.has-on {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+/* The menus of a file row's +N, the Columns button and the action bar's More. Each is a
+   `menu--sm`, and opened, each is a manual popover in the top layer, pinned to its button,
+   so the scrolling tree cannot clip it and the preview column's sticky head and video
+   cannot cover it. A popover takes no z-index, and its margin is the menu's, not the
+   centered one the browser gives a popover. */
+
+.sm-more,
+.sm-columns,
+.sm-bar-more {
+    position: relative;
+}
+
+.sm-menu {
+    margin: 0;
+}
+
+/* Subtitle files no video claims, on disk or received in this modal. The received tray also
+   carries `sm-received-unmatched`, and its rows `sm-received-unmatched-row`, which add the
+   video picker's column and the grab cursor. */
+
+.sm-unmatched {
+    margin-top: var(--space-5);
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    border: 1px dashed var(--warning-border);
+    border-radius: var(--radius-lg);
+    background: var(--warning-bg);
+}
+
+.sm-unmatched-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+}
+
+.sm-unmatched-head > i {
+    color: var(--warning-icon);
+}
+
+.sm-unmatched-row {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    margin-top: var(--space-2);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    font-size: var(--text-xs);
+}
+
+.sm-unmatched-row.is-opened {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sm-unmatched-name {
+    overflow: hidden;
+    font: var(--text-xs) var(--font-ui);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Files received in this modal are staged; they are not selectable inventory tracks. */
+
+.sm-row-received {
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px dashed var(--accent);
+    background: var(--accent-bg);
+    font-size: var(--text-xs);
+}
+
+.sm-row-received .sm-nm {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sm-row-received .sm-nm > .sm-t {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sm-row-received .sm-origin,
+.sm-row-received > .sm-stt,
+.sm-has-received {
+    color: var(--accent-text);
+}
+
+.sm-lc--received {
+    border-style: dashed;
+    border-color: var(--accent);
+    color: var(--accent-text);
+    cursor: default;
+}
+
+.sm-video.is-received-target {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+}
+
+.sm-received-unmatched-row {
+    grid-template-columns: 16px minmax(0, 1fr) minmax(110px, 170px);
+    cursor: grab;
+}
+
+.sm-received-unmatched-name {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.sm-received-unmatched-name > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sm-received-unmatched-name > small {
+    display: block;
+    color: var(--text-muted);
+}
+
+.sm-received-picker {
+    min-width: 0;
+}
+
+.sm-received {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-5);
+    border-top: 1px solid var(--border);
+    background: var(--accent-bg-muted);
+    font-size: var(--text-xs);
+}
+
+.sm-received > button:first-of-type {
+    margin-left: auto;
+}
+
+/* The action bar under the tree */
+
+/* The notice that Library Access turned the actions that change files off. */
+.sm-access-notice {
+    margin: var(--space-4) var(--space-5) 0;
+}
+
+.sm-select-hint {
+    align-self: flex-end;
+    margin: 0 0 var(--space-2);
+}
+
+/* The tree pane scrolls in a short window, and the bar stays pinned under it so its actions
+   are never half hidden. */
+.sm-select-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5);
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+}
+
+.sm-select-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.sm-sum {
+    margin-right: var(--space-2);
+    font-size: var(--text-xs);
+}
+
+/* The preview column. Before a subtitle is focused it holds an empty state and this file's
+   rail. The preview partial then fills #subtitle-preview with a column that draws its own
+   rail, and the modal only sizes the grid track, 44 px while folded. */
+
+.sm-preview {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.sm-preview-rail {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    color: var(--text-muted);
+}
+
+.sm-preview-rail-label {
+    font-size: var(--text-xs);
+    letter-spacing: 0.05em;
+    writing-mode: vertical-rl;
+}
+
+.is-preview-collapsed .sm-preview:not(.has-preview) .sm-preview-rail {
+    display: flex;
+}
+
+.is-preview-collapsed .sm-preview:not(.has-preview) .sm-preview-body {
+    display: none;
+}
+
+.sm-preview-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* The empty state anchors the hide button in its corner. */
+.sm-preview-placeholder {
+    position: relative;
+}
+
+.sm-preview-hide {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+}
+
+/* Footer */
+
+/* The note of the footer is drawn in the theme's text color, because the muted color reads at 4.1
+   to 1 on the dialog in the dark theme and 3.4 to 1 in the light one. */
+.sm-foot-note {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font-size: var(--text-xs);
+}
+
+.sm-foot-note.is-warning {
+    color: var(--warning-text);
+}
+
+.sm-foot-note.is-warning > i {
+    color: var(--warning-icon);
+}
+
+/* While a task the dialog started runs, the note says so with Refresh at its end. On its own it
+   is a callout bar that takes the width the footer leaves beside its buttons, and in the New
+   Subtitles strip's callout it follows the callout's sentence, in that callout's size, without an
+   icon of its own, and the callout takes `callout--centered` meanwhile. */
+.sm-foot-note.is-running {
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+}
+
+.sm-foot-note.is-in-callout {
+    gap: var(--space-4);
+    font-size: inherit;
+}
+
+.sm-foot-note.is-in-callout > i {
+    display: none;
+}
+
+.sm-foot-note > [data-subtitle-refresh] {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+/* Opened from a New Subtitles row, the footer holds the row's strip, with the note on a line above
+   the strip's buttons that takes no room until it shows. */
+.sm-foot-strip {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sm-foot-strip-note {
+    display: flex;
+    order: -1;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.sm-foot-strip-note > :not([hidden]) {
+    margin-bottom: var(--space-3);
+}
+
+/* Its explicit display outranks the bare [hidden] of the browser. */
+.sm-foot-note[hidden] {
+    display: none;
+}
+
+/* The columns give up width before the name does, and a file's origin is its icon alone. */
+@media (width < 1200px) {
+    .sm-modal {
+        --sm-preview-width: 360px;
+        --sm-col-language: 108px;
+        --sm-col-flags: 64px;
+        --sm-col-format: 58px;
+        --sm-col-cues: 40px;
+        --sm-col-status: 92px;
+        --sm-tree-min: 0px;
+    }
+
+    .sm-ty {
+        gap: 5px;
+    }
+
+    .sm-fm > .sm-muted {
+        display: none;
+    }
+
+    .sm-chips {
+        flex-wrap: wrap;
+    }
+}
+
+/* Narrow keeps the list its width. The preview is a rail that opens over the list from the
+   end, with the names beside it still in reach. `app/subtitle-manager` opens it folded. */
+@media (width < 960px) {
+    .sm-body {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .sm-body:not(.is-preview-collapsed) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sm-body:not(.is-preview-collapsed) .sm-preview {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 0;
+        z-index: 4;
+        width: min(480px, 100%);
+        border-left: 1px solid var(--border);
+        background: var(--bg-surface);
+        box-shadow: 0 0 24px var(--shadow);
+    }
+
+    .sm-drop {
+        margin-top: var(--space-3);
+    }
+
+    .sm-tools {
+        flex-wrap: nowrap;
+        padding: var(--space-3) var(--space-5);
+    }
+
+    .sm-tools > .search-field {
+        flex: 1 1 4rem;
+        min-width: 4rem;
+        max-width: none;
+    }
+
+    .sm-language {
+        flex: 1 1 7rem;
+        min-width: 0;
+    }
+
+    .sm-kind > .sm-muted,
+    .sm-kind--pictures .sm-kind-label,
+    .sm-columns-label,
+    .sm-tools > .sm-spacer {
+        display: none;
+    }
+
+    .sm-hidden-note {
+        padding-inline-start: var(--space-5);
+    }
+
+    .sm-select-bar {
+        padding-block: var(--space-3);
+    }
+
+    .sm-select-hint {
+        align-self: stretch;
+    }
+}

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Country Flags",
+  "category": "Metadata",
+  "description": "Adds a flag to every country a title comes from.",
+  "keywords": [
+    "origin",
+    "nationality",
+    "foreign",
+    "international"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "country_flags",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "origin_countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "production_countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "asked_country"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "origin_countries"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "production_countries"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "asked_country"
+          },
+          {
+            "source": "nfo_title",
+            "field": "countries"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "decoration": {
+          "icon": "auto:country-flag",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      }
+    ]
+  }
+}

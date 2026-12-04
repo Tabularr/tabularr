@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Fill Missing Languages",
+  "category": "Language",
+  "description": "Gives video and audio tracks with no language the title's original language, and subtitles with none English.",
+  "keywords": [
+    "undefined",
+    "undetermined",
+    "und",
+    "unknown",
+    "tag",
+    "original",
+    "english"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "missing_language": {
+        "mode": "original_language"
+      }
+    },
+    "text": {
+      "missing_language": {
+        "mode": "language",
+        "language": "en"
+      }
+    },
+    "video": {
+      "missing_language": {
+        "mode": "original_language"
+      }
+    }
+  }
+}

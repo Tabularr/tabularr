@@ -1,0 +1,450 @@
+/* The Move, Copy and Rename dialogs.
+   They render on the shared modal shell, which modals.css owns: .modal-backdrop,
+   .modal-content, .modal-header, .modal-body and .modal-footer. The rules below
+   style the fields inside the body alone: the label and input, the affected-items
+   disclosure, the media manager toggle, and the destination picker. */
+
+.ctx-dialog-label {
+    display: block;
+    font-size: var(--ctl-label-size);
+    font-weight: 600;
+    color: var(--ctl-label-color);
+    margin-bottom: var(--ctl-gap);
+    text-transform: none;
+}
+
+.ctx-dialog-input {
+    width: 100%;
+}
+
+/* The question a dialog asks above its list, a sentence rather than a field's label. */
+.ctx-dialog-question {
+    margin: 0 0 var(--ctl-gap);
+    font-weight: 600;
+    color: var(--ctl-label-color);
+}
+
+
+.ctx-dialog-note {
+    margin-top: var(--space-4);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    opacity: 0.9;
+}
+
+/* Move mode and before/after paths */
+
+.ctx-dialog-move-scope {
+    margin-bottom: var(--space-10);
+}
+
+.ctx-dialog-move-mode {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.ctx-dialog-mode-reason {
+    margin-top: var(--space-2);
+}
+
+.ctx-dialog-move-mode-label {
+    color: var(--text);
+    font-size: var(--text-label);
+    font-weight: 600;
+}
+
+.ctx-dialog-operation-mode {
+    min-width: 68px;
+}
+
+.ctx-dialog-move-source-name {
+    min-width: 0;
+    overflow: hidden;
+    padding: var(--space-4) var(--space-6);
+    border: 1px solid var(--accent-border-muted);
+    border-radius: var(--radius-md);
+    background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--bg-elevated);
+    color: var(--text-emphasis);
+    font-size: var(--text-label);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: fit-content;
+}
+
+.ctx-dialog-move-paths {
+    display: grid;
+    gap: 3px;
+    margin: var(--space-10) 0 0;
+    color: var(--text);
+    font-size: var(--text-micro);
+}
+
+.ctx-dialog-move-paths > div {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: var(--space-2);
+}
+
+.ctx-dialog-move-paths dt {
+    color: var(--text-muted);
+    font-size: inherit;
+    font-weight: 600;
+}
+
+.ctx-dialog-move-paths dd {
+    min-width: 0;
+    margin: 0;
+}
+
+.ctx-dialog-move-paths code {
+    display: block;
+    overflow: hidden;
+    color: var(--text);
+    font: inherit;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The move and copy dialogs are `modal-size--lg`, which is 883px wide even at the
+   960px Narrow boundary, so a sub-floor reflow at 640px could fire only below the
+   720px supported floor. It is removed rather than promoted, because at Narrow the
+   grid still has its full design width. See STYLE_GUIDELINES §12. */
+
+/* Affected-items disclosure (universal move/copy dialogs) */
+
+/* The disclosure and the safety toggles sit side by side while there is room for
+   both.
+   It is flex rather than a two-column grid. That grid put the disclosure at
+   `grid-column: 1 / -1` and the toggles at `grid-column: 2` in the same row, so the
+   two overlapped and the toggles carried a `z-index` to win. It reads correctly at
+   the design width and falls apart at the modal's 480px resize floor, where the
+   toggles sit on top of the file-count summary and, once the disclosure is open, on
+   top of the file list under it.
+
+   Wrapping is the point. These dialogs are resizable by the user, through
+   modal-resize.js, so the reflow answers to the modal's width, which no viewport
+   media query can see. When the two no longer fit on one line the toggles drop to a
+   line of their own and take the full width, with no breakpoint and no overlap at
+   any size. */
+.ctx-dialog-operation-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
+    align-items: flex-start;
+    margin-top: var(--space-6);
+    padding: var(--space-5);
+    border-block: 1px solid var(--border);
+    background: var(--bg-elevated);
+}
+
+/* `1 1 16rem` takes the free width and gives the toggles the line to themselves
+   rather than shrinking the file list below a readable width. */
+.ctx-dialog-operation-affected {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.ctx-dialog-affected {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+}
+
+.ctx-dialog-affected-summary {
+    padding: 0;
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    list-style: none;
+}
+
+.ctx-dialog-affected-summary::-webkit-details-marker {
+    display: none;
+}
+
+.ctx-dialog-affected-summary::before {
+    content: "\25b8";
+    display: inline-block;
+    margin-right: var(--space-2);
+    transition: transform 0.1s;
+}
+
+.ctx-dialog-affected[open] > .ctx-dialog-affected-summary::before {
+    transform: rotate(90deg);
+}
+
+.ctx-dialog-affected-list {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    max-height: 200px;
+    overflow: hidden auto;
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-4) var(--space-3);
+    color: var(--text);
+}
+
+.ctx-dialog-affected-group {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) 0 var(--space-1);
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.ctx-dialog-affected-group-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ctx-dialog-affected-group-count {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.ctx-dialog-affected-item {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 2px 0 2px var(--space-8);
+    font-size: var(--text-xs);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* One mode of the Delete dialog. A fieldset groups the mode's inputs so disabling it keeps
+   them out of the post, and it draws none of the UA's frame. */
+.ctx-dialog-trash-mode {
+    min-width: 0;
+    margin: var(--space-5) 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.ctx-dialog-trash-mode[hidden] {
+    display: none;
+}
+
+/* Compact safety toggles (universal move/copy/rename dialogs) */
+
+.ctx-dialog-operation-options {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    align-self: start;
+    align-items: center;
+}
+
+/* The single-column reflow below the 640px sub-floor is removed for the reason the
+   note on the move-mode grid above records. */
+
+.ctx-dialog-operation-options--standalone {
+    margin-top: var(--space-5);
+    padding-block: var(--space-4);
+    border-block: 1px solid var(--border);
+}
+
+/* The Delete dialog stacks its options instead of running them along one line. It renders
+   straight into the modal body, not into `.ctx-dialog-operation-status`, so this owns
+   its own box entirely. */
+.ctx-dialog-operation-options--stack {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+}
+
+.ctx-dialog-option-tree {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+}
+
+/* An option and the line under it, which says what it does where that must be read, or why it
+   is off. The line starts under the option's words and runs to the column's edge, as the
+   dialog's other text does. */
+.ctx-dialog-option {
+    --ctx-option-indent: calc(var(--ctl-check-size) + var(--space-2));
+
+    display: grid;
+    justify-items: start;
+}
+
+.ctx-dialog-option > .field-help {
+    margin-left: var(--ctx-option-indent);
+}
+
+.ctx-dialog-option-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ctx-dialog-option--nested {
+    margin-left: calc(var(--ctl-check-size) / 2);
+}
+
+.ctx-dialog-option--nested > .field-help {
+    margin-left: calc(var(--space-6) + var(--space-2) + var(--ctx-option-indent));
+}
+
+.ctx-dialog-option-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font-size: var(--text-label);
+    cursor: pointer;
+    margin-right: var(--space-2);
+}
+
+.ctx-dialog-option-branch {
+    width: var(--space-6);
+    height: var(--space-6);
+    flex-shrink: 0;
+    border-left: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    border-bottom-left-radius: var(--radius-xs);
+    margin-top: calc(var(--space-6) * -1);
+    align-self: center;
+}
+
+.ctx-dialog-option-toggle input[type="checkbox"] {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.ctx-dialog-option-toggle.is-disabled {
+    opacity: var(--ctl-disabled-opacity);
+    cursor: not-allowed;
+}
+
+/* The after options of a footer: the line saying what follows the action, and the Options
+   button whose popover holds the checkboxes. The line takes what room the footer has and
+   gives way first. */
+.ctx-dialog-after {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.ctx-dialog-after-summary {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ctx-dialog-after-summary:empty {
+    display: none;
+}
+
+/* The reason under a box that is off can be a long sentence, which wraps at a reading width
+   rather than stretching the popover across the dialog. */
+.ctx-dialog-after-popover {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    max-width: 26rem;
+}
+
+.ctx-dialog-after-popover[hidden] {
+    display: none;
+}
+
+.er-selected-file {
+    padding-block: var(--space-2);
+    font-size: var(--text-xs);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.er-section {
+    --modal-form-key-width: 140px;
+}
+
+.er-section > .modal-form-section {
+    margin-bottom: var(--space-5);
+}
+
+.er-derived {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-2);
+    color: var(--text);
+    font-size: var(--text-xs);
+}
+
+.er-field-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+}
+
+.er-derived-cue {
+    color: var(--text-muted);
+}
+
+.er-derived-fact {
+    display: inline-flex;
+    gap: var(--space-2);
+}
+
+.er-derived-fact output {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.er-availability {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+    color: var(--text);
+    font-size: var(--text-xs);
+}
+
+/* Browse in the move and copy dialogs: the inline folder picker, swapped in place
+   of the quick picks. */
+
+.ctx-dialog-browse-region {
+    margin-top: var(--space-3);
+}
+
+.ctx-dialog-browse-region[hidden] {
+    display: none;
+}
+
+/* Saved path lists open under the destination field. The list scrolls inside its own body,
+   and an open favorite form shows in full, so the card itself never scrolls. */
+.ctx-dialog-dest-panel {
+    margin-top: var(--space-3);
+}
+
+.ctx-dialog-dest-panel .jump-list-body {
+    max-height: min(32vh, 280px);
+}

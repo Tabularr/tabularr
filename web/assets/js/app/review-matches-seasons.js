@@ -1,0 +1,315 @@
+/**
+ * Metadata Matches' comparison picker and the season tables it marks.
+ *
+ * The picker's first dropdown is what every season table on the page compares against, and the
+ * second is what gets marked where it differs. Each table row names the picker's keys it answers
+ * to, `disk`, `tvdb`, `tmdb`, and `best`, and each cell carries its count, so the marks and the
+ * counts above each table are drawn here without a request. The pair is remembered in this browser
+ * and held in this module for the visit, so a view, a search, or a row swapped in later draws
+ * with the same pair even where the browser refuses storage.
+ */
+import {registerActions} from "app/actions";
+import {badgeHtml} from "app/badge";
+import {countNoun, formatCount} from "app/count-formatter";
+
+const STORAGE_KEY = "review_matches_compare";
+
+/** What the picker offers, by key, as the dropdowns name them. */
+export const PICKS = {
+    disk: "On Disk",
+    tvdb: "TVDB Aired",
+    tmdb: "TMDB Aired",
+    best: "TMDB Order That Fits Best",
+};
+
+/**
+ * What a table says when the series has no row for a choice. On Disk always has one.
+ *
+ * @type {Record<string, string>}
+ */
+const LACKING = {
+    tvdb: "Tabularr holds no TVDB Aired order for this series",
+    tmdb: "Tabularr holds no TMDB Aired order for this series",
+    best: "No TMDB order of this series is counted yet",
+};
+
+/** The pair the picker starts on: TheTVDB Aired against the TMDB order that fits best. */
+export const DEFAULT_PAIR = Object.freeze({base: "tvdb", target: "best"});
+
+/** @type {{base: string, target: string}|null} */
+let held = null;
+
+/**
+ * @param {unknown} value
+ * @returns {value is keyof typeof PICKS}
+ */
+function isPick(value) {
+    return typeof value === "string" && Object.hasOwn(PICKS, value);
+}
+
+/** @returns {{base: string, target: string}} The pair of this visit, else the one this browser remembered, else the default. */
+export function currentPair() {
+    if (held) {
+        return held;
+    }
+    try {
+        const [base, target] = String(localStorage.getItem(STORAGE_KEY) || "").split(":");
+        if (isPick(base) && isPick(target)) {
+            return {base, target};
+        }
+    } catch {
+        // A browser that refuses storage starts on the default pair.
+    }
+    return {...DEFAULT_PAIR};
+}
+
+/** @param {{base: string, target: string}} pair */
+export function choosePair(pair) {
+    held = {base: pair.base, target: pair.target};
+    try {
+        localStorage.setItem(STORAGE_KEY, `${pair.base}:${pair.target}`);
+    } catch {
+        // The pair still holds for this visit.
+    }
+    for (const block of document.querySelectorAll("[data-season-block]")) {
+        if (block instanceof HTMLElement) {
+            markSeasons(block, held);
+        }
+    }
+    for (const picker of document.querySelectorAll("[data-season-picker]")) {
+        if (picker instanceof HTMLElement) {
+            showPair(picker, held);
+        }
+    }
+}
+
+/** Forgets the pair of this visit, for a test. */
+export function forgetPair() {
+    held = null;
+}
+
+/**
+ * @param {HTMLElement} picker
+ * @param {{base: string, target: string}} pair
+ */
+function showPair(picker, pair) {
+    for (const select of picker.querySelectorAll("select[data-season-pick]")) {
+        if (select instanceof HTMLSelectElement) {
+            select.value = select.dataset.seasonPick === "target" ? pair.target : pair.base;
+        }
+    }
+}
+
+/**
+ * The row a key names: the first row that answers to it.
+ *
+ * @param {HTMLElement} block
+ * @param {string} key
+ * @returns {HTMLTableRowElement|null}
+ */
+function rowOf(block, key) {
+    for (const row of block.querySelectorAll("tr[data-season-row]")) {
+        if (row instanceof HTMLTableRowElement && String(row.dataset.seasonRow || "").split(" ").includes(key)) {
+            return row;
+        }
+    }
+    return null;
+}
+
+/**
+ * @param {HTMLTableRowElement} row
+ * @returns {Map<number, number>} The count of each season.
+ */
+function countsOf(row) {
+    const counts = new Map();
+    for (const cell of row.querySelectorAll("td[data-season]")) {
+        if (cell instanceof HTMLElement) {
+            counts.set(Number(cell.dataset.season), Number(cell.dataset.count || 0));
+        }
+    }
+    return counts;
+}
+
+/**
+ * Whether a season differs between the two rows. Two orders differ where they count a season
+ * differently. Against On Disk, a season differs where it holds more files than the order lists,
+ * because a count of files is lower than the order's wherever an episode is missing.
+ *
+ * @param {number} base The count the row compared against holds.
+ * @param {number} target The count the marked row holds.
+ * @param {"base"|"target"|""} disk Which of the two is On Disk, or "" for neither.
+ * @returns {boolean}
+ */
+export function seasonDiffers(base, target, disk) {
+    if (disk === "base") {
+        return base > target;
+    }
+    if (disk === "target") {
+        return target > base;
+    }
+    return base !== target;
+}
+
+/**
+ * What the badges above a table say for one pair, from the counts of its two rows.
+ *
+ * `onlyIn` names TheTVDB's row and the row of the TMDB order Tabularr uses when the pair holds
+ * TheTVDB's row, the other row is not the one Tabularr uses, and that order differs from TheTVDB
+ * in a numbered season. Different Seasons lists a series by that order, so where the pair finds
+ * no season that differs, the table says the seasons differ only in that order.
+ *
+ * @param {{baseName: string, targetName: string, base: Map<number, number>, target: Map<number, number>, disk: "base"|"target"|"", onlyIn?: {tvdb: string, used: string}|null}} pair
+ * @returns {{text: string, marked: boolean}[]}
+ */
+export function marksText({baseName, targetName, base, target, disk, onlyIn = null}) {
+    const seasons = [...new Set([...base.keys(), ...target.keys()])].sort((a, b) => a - b);
+    const real = seasons.filter((season) => season > 0);
+    const differs = (season) => seasonDiffers(base.get(season) ?? 0, target.get(season) ?? 0, disk);
+    const differ = real.filter(differs);
+    const specials = seasons.includes(0) && differs(0);
+    const order = disk === "base" ? targetName : baseName;
+    const badges = [];
+    if (disk !== "") {
+        if (differ.length === 0 && !specials) {
+            badges.push({text: `Every season has room for its files in ${order}`, marked: false});
+        } else if (differ.length === 1) {
+            badges.push({text: `Season ${differ[0]} holds more files than ${order} lists`, marked: true});
+        } else if (differ.length > 1) {
+            badges.push({text: `${formatCount(differ.length)} seasons hold more files than ${order} lists`, marked: true});
+        }
+        if (specials) {
+            badges.push({text: `The specials hold more files than ${order} lists`, marked: true});
+        }
+        return badges;
+    }
+    if (differ.length === 0 && onlyIn) {
+        badges.push({text: `The seasons differ from ${onlyIn.tvdb} only in ${onlyIn.used}, the TMDB order Tabularr uses for this series`, marked: false});
+    } else if (differ.length === 0 && !specials) {
+        badges.push({text: "No season differs", marked: false});
+    } else if (differ.length > 0) {
+        badges.push({
+            text: `${formatCount(differ.length)} of ${formatCount(real.length)} ${countNoun(real.length, "season", "seasons")} ${differ.length === 1 ? "differs" : "differ"}`,
+            marked: true,
+        });
+    }
+    if (specials) {
+        badges.push({text: "The specials differ", marked: true});
+    }
+    return badges;
+}
+
+/**
+ * TheTVDB's row and the row of the TMDB order Tabularr uses, by name, when the pair compares
+ * TheTVDB's row with another TMDB row and the order Tabularr uses differs from TheTVDB in a
+ * numbered season, which is the comparison that lists a series in Different Seasons. Specials
+ * are left out, as that list leaves them out. Null otherwise, and always in a table without a
+ * row for the order Tabularr uses, such as the Episode Orders area's.
+ *
+ * @param {HTMLElement} block
+ * @param {{base: string, target: string}} pair
+ * @param {HTMLTableRowElement} baseRow
+ * @param {HTMLTableRowElement} targetRow
+ * @returns {{tvdb: string, used: string}|null}
+ */
+function onlyInUsed(block, pair, baseRow, targetRow) {
+    const tvdbRow = pair.base === "tvdb" ? baseRow : pair.target === "tvdb" ? targetRow : null;
+    const otherRow = tvdbRow === baseRow ? targetRow : baseRow;
+    const usedRow = rowOf(block, "used");
+    if (!tvdbRow || !usedRow || usedRow === otherRow || usedRow === tvdbRow || pair.base === "disk" || pair.target === "disk") {
+        return null;
+    }
+    const tvdb = countsOf(tvdbRow);
+    const used = countsOf(usedRow);
+    const seasons = [...new Set([...tvdb.keys(), ...used.keys()])].filter((season) => season > 0);
+    if (!seasons.some((season) => seasonDiffers(tvdb.get(season) ?? 0, used.get(season) ?? 0, ""))) {
+        return null;
+    }
+    return {tvdb: tvdbRow.dataset.seasonName || "", used: usedRow.dataset.seasonName || ""};
+}
+
+/**
+ * Marks one table's cells for a pair and writes the counts above it.
+ *
+ * @param {HTMLElement} block
+ * @param {{base: string, target: string}} pair
+ */
+export function markSeasons(block, pair) {
+    for (const cell of block.querySelectorAll("td.is-mark")) {
+        cell.classList.remove("is-mark");
+    }
+    for (const tag of block.querySelectorAll("[data-season-tag]")) {
+        tag.textContent = "";
+    }
+    const marks = block.querySelector("[data-season-marks]");
+    const baseRow = rowOf(block, pair.base);
+    const targetRow = rowOf(block, pair.target);
+    /** @type {{text: string, marked: boolean}[]} */
+    let badges;
+    if (!baseRow || !targetRow) {
+        badges = [{text: LACKING[baseRow ? pair.target : pair.base] || "", marked: false}];
+    } else if (baseRow === targetRow) {
+        badges = [{text: `Both choices are ${baseRow.dataset.seasonName || ""} for this series`, marked: false}];
+    } else {
+        const disk = pair.base === "disk" ? "base" : pair.target === "disk" ? "target" : "";
+        const base = countsOf(baseRow);
+        const target = countsOf(targetRow);
+        badges = marksText({baseName: baseRow.dataset.seasonName || "", targetName: targetRow.dataset.seasonName || "", base, target, disk, onlyIn: onlyInUsed(block, pair, baseRow, targetRow)});
+        for (const cell of targetRow.querySelectorAll("td[data-season]")) {
+            if (cell instanceof HTMLElement) {
+                const season = Number(cell.dataset.season);
+                cell.classList.toggle("is-mark", seasonDiffers(base.get(season) ?? 0, target.get(season) ?? 0, disk));
+            }
+        }
+        const baseTag = baseRow.querySelector("[data-season-tag]");
+        const targetTag = targetRow.querySelector("[data-season-tag]");
+        if (baseTag) {
+            baseTag.textContent = "Compared Against";
+        }
+        if (targetTag) {
+            targetTag.textContent = "Marked";
+        }
+    }
+    if (marks) {
+        marks.innerHTML = badges.map(({text, marked}) => badgeHtml(text, {small: true, tone: marked ? "accent" : ""})).join("");
+    }
+}
+
+/**
+ * Marks a season table's box while it is scrolled sideways. The names of its rows stay in place
+ * while the seasons pass under them, so a line beside the names shows then, where half a value
+ * cut at their edge would otherwise read as a word of its own, and no line shows while nothing
+ * passes under them.
+ *
+ * @param {HTMLElement} box
+ */
+export function markScrolled(box) {
+    box.classList.toggle("is-scrolled", box.scrollLeft > 0);
+}
+
+// A scroll does not bubble, so one listener in the capture phase serves every table, including
+// those a view, a search, or a page swaps in later.
+document.addEventListener("scroll", (event) => {
+    const box = event.target;
+    if (box instanceof HTMLElement && box.classList.contains("pm-seasons-box")) {
+        markScrolled(box);
+    }
+}, {capture: true, passive: true});
+
+registerActions({
+    "review-matches.season-picker-mount": (picker) => showPair(picker, currentPair()),
+    "review-matches.season-pick": (select) => {
+        const picker = select.closest("[data-season-picker]");
+        const pair = {...currentPair()};
+        for (const each of picker?.querySelectorAll("select[data-season-pick]") ?? []) {
+            if (each instanceof HTMLSelectElement && isPick(each.value)) {
+                pair[each.dataset.seasonPick === "target" ? "target" : "base"] = each.value;
+            }
+        }
+        choosePair(pair);
+    },
+    "review-matches.season-swap": () => {
+        const pair = currentPair();
+        choosePair({base: pair.target, target: pair.base});
+    },
+    "review-matches.seasons-mount": (block) => markSeasons(block, currentPair()),
+});

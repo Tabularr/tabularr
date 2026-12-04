@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Menus and Chapters",
+  "category": "Tracks",
+  "description": "Finds files with a menu track. MediaInfo counts the chapters of a file as a menu track too.",
+  "keywords": ["chapters", "DVD", "Blu-ray"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "menu_count",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

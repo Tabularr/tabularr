@@ -1,0 +1,849 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Video Quality",
+  "category": "Packs",
+  "description": "Bitrate bars, height and codec colors, HDR and release source colors, a custom format score scale, and a size deviation in one preset.",
+  "keywords": [
+    "pack",
+    "quality",
+    "upgrade",
+    "HDR",
+    "HEVC",
+    "TRaSH"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "bb_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "20Mbps",
+            "color": "style-blue"
+          }
+        }
+      },
+      {
+        "id": "bb_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "10Mbps",
+            "color": "style-blue"
+          }
+        }
+      },
+      {
+        "id": "bb_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "1Mbps",
+            "color": "style-blue"
+          }
+        }
+      },
+      {
+        "id": "ht_8k",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "4320"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-purple",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ht_5k",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "2880"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-purple",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_4k",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "2160"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ht_1440",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1440"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-blue",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_1080",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1080"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_900",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "900"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_720",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "720"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_576",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "576"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_480",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "480"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_sd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "480"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_hevc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "HEVC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_av1",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AV1"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_avc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AVC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_vp9",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VP9"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_mpeg4",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG-4 Visual"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_mpeg",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG Video"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_vc1",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VC-1"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-rose"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_mjpeg",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "V_MJPEG"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-gray"
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_dv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "Dolby Vision"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-purple",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_plus",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "2094"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-pink",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_10",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "2086"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-amber",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_hlg",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "HLG"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_pq",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "transfer_characteristics"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PQ"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_bluray",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "bluray"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_remux",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "remux"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_webdl",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "webdl"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_webrip",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "webrip"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_hdtv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "hdtv"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_dvd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "dvd"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_sdtv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "sdtv"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cfs",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "custom_format_score"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "value",
+            "from": "-5000",
+            "to": "5000",
+            "scale": [
+              "style-red",
+              "style-slate",
+              "style-green"
+            ],
+            "on": "text"
+          }
+        }
+      },
+      {
+        "id": "sd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "file_size_deviation_pct"
+          },
+          {
+            "source": "calc_volume",
+            "field": "file_size_deviation_pct"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "value",
+            "from": "-100",
+            "to": "100",
+            "scale": [
+              "style-blue",
+              "style-slate",
+              "style-red"
+            ],
+            "on": "pill"
+          }
+        }
+      }
+    ]
+  }
+}

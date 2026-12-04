@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Extraction;
+
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\StillImageFormat;
+use App\MediaProcessing\Extraction\ExtractionTrack;
+use App\Tasks\TrackEdit\AudioCodecMatcher;
+use App\Tasks\TrackEdit\StreamKind;
+use App\Tasks\TrackEdit\TrackFileSnapshot;
+use App\Tasks\TrackEdit\TrackRoleDetector;
+use App\Tasks\TrackEdit\TrackSnapshot;
+use App\Tasks\TrackSelection\TrackSelectionMatch;
+use App\Tasks\TrackSelection\TrackSelectionRule;
+use App\Tasks\TrackSelection\TrackSelector;
+
+/** Selects stored tracks and confirms their current container identities before extraction. */
+final class TrackExtractionSelection
+{
+    public const string RESCAN_MESSAGE = "The file's tracks differ from its MediaInfo. Rescan the file, then run the task again.";
+
+    public function __construct(
+        private readonly LanguageMatcher $languages,
+        private readonly LanguageUtils $languageUtils,
+        private readonly TrackRoleDetector $roles,
+        private readonly TrackSelector $selector,
+    ) {}
+
+    /**
+     * @param list<string> $languages
+     * @param list<string> $codecs
+     * @return list<TrackSnapshot>
+     */
+    public function select(TrackFileSnapshot $snapshot, bool $video, array $languages, array $codecs, bool $commentary, TrackSelectionRule $rule = new TrackSelectionRule()): array
+    {
+        $kind = $video ? StreamKind::Video : StreamKind::Audio;
+        $kindCount = count(array_filter($snapshot->tracks, static fn(TrackSnapshot $track): bool => $track->streamKind === $kind));
+        return array_values(array_filter($snapshot->tracks, function (TrackSnapshot $track) use ($kind, $video, $languages, $codecs, $commentary, $rule, $kindCount): bool {
+            if ($track->streamKind !== $kind || ($video && StillImageFormat::isImage($track->format))) {
+                return false;
+            }
+            if ($video) {
+                return true;
+            }
+            return $this->decision($track, $kindCount, $languages, $codecs, $commentary, $rule)->selected;
+        }));
+    }
+
+    /**
+     * Decides one audio track and names the choice that decided it, for the file report.
+     *
+     * @param list<string> $languages
+     * @param list<string> $codecs
+     */
+    public function decision(TrackSnapshot $track, int $kindCount, array $languages, array $codecs, bool $commentary, TrackSelectionRule $rule): TrackSelectionMatch
+    {
+        if (!$commentary && ($this->roles->isCommentary($track) || $this->roles->isDescriptiveAudio($track))) {
+            return new TrackSelectionMatch(false, 'Extract commentary tracks is off');
+        }
+        if ($languages !== [] && !$this->languages->matches($track->rawLanguage, $languages)) {
+            return new TrackSelectionMatch(false, 'Outside Track Languages to Extract: ' . implode(', ', $languages));
+        }
+        if ($codecs !== [] && !AudioCodecMatcher::matches($track, $codecs)) {
+            return new TrackSelectionMatch(false, 'Outside Audio Codecs to Extract: ' . implode(', ', $codecs));
+        }
+        $match = $this->selector->match($track, $kindCount, $rule);
+        return new TrackSelectionMatch($match->selected, $match->reason
+            . ($languages === [] ? '' : '; Track Languages to Extract: ' . implode(', ', $languages))
+            . ($codecs === [] ? '' : '; Audio Codecs to Extract: ' . implode(', ', $codecs)));
+    }
+
+    /**
+     * @param list<TrackSnapshot> $selected
+     * @param array<array-key, mixed> $metadata
+     * @return Result<list<ExtractionTrack>>
+     */
+    public function confirm(TrackFileSnapshot $snapshot, array $selected, MediaInfoRecord $record, array $metadata): Result
+    {
+        $rawTracks = $metadata['tracks'] ?? null;
+        if (!is_array($rawTracks)) {
+            return Result::invalidMetadataFailure(self::RESCAN_MESSAGE);
+        }
+        $matroska = in_array($snapshot->container, ['mkv', 'mka', 'webm', 'matroska'], true);
+        $confirmed = [];
+        foreach ($selected as $source) {
+            $kind = $source->streamKind === StreamKind::Audio ? 'audio' : 'video';
+            $stored = array_values(array_filter($snapshot->tracks, static fn(TrackSnapshot $track): bool => $track->streamKind === $source->streamKind && !StillImageFormat::isImage($track->format)));
+            $current = array_values(array_filter($rawTracks, static fn(mixed $raw): bool => is_array($raw) && ($raw['type'] ?? null) === $kind && !StillImageFormat::isImage(Cast::toString($raw['codec'] ?? null))));
+            if (!$matroska && count($stored) !== count($current)) {
+                return Result::invalidMetadataFailure(self::RESCAN_MESSAGE);
+            }
+            $match = null;
+            if ($matroska) {
+                foreach ($current as $raw) {
+                    if (is_array($raw) && Cast::toIntOrNull($raw['id'] ?? null) === $source->streamOrder) {
+                        $match = $raw;
+                        break;
+                    }
+                }
+            } else {
+                foreach ($stored as $position => $track) {
+                    if ($track->streamOrder === $source->streamOrder) {
+                        $match = $current[$position] ?? null;
+                        break;
+                    }
+                }
+            }
+            if (!is_array($match) || !is_array($match['properties'] ?? null)) {
+                return Result::invalidMetadataFailure(self::RESCAN_MESSAGE);
+            }
+            $properties = $match['properties'];
+            $uid = Cast::toStringOrNull($properties['uid'] ?? null);
+            $id = Cast::toIntOrNull($match['id'] ?? null);
+            $codec = Cast::toString($properties['codec_id'] ?? null);
+            $codecName = Cast::toString($match['codec'] ?? null);
+            if ($id === null || $id < 0 || ($codec === '' && $codecName === '') || ($source->uid !== null && $uid !== null && $source->uid !== $uid)) {
+                return Result::invalidMetadataFailure(self::RESCAN_MESSAGE);
+            }
+            $models = $kind === 'audio' ? $record->audioTracks : $record->videoTracks;
+            $duration = array_values($models)[$source->streamKindOrder]->duration ?? null;
+            $language = Cast::toString($properties['language_ietf'] ?? $properties['language'] ?? 'und');
+            $label = 'Track ' . $source->streamOrder;
+            if ($kind === 'audio') {
+                $label .= ' · ' . $this->languageUtils->displayName($source->rawLanguage);
+            }
+            $label .= ' · ' . $source->format;
+            if ($kind === 'audio' && $source->channels !== null) {
+                $label .= ' · ' . ($source->channelLayout !== '' ? $source->channelLayout : $source->channels . ' channels');
+            }
+            if ($kind === 'video' && $source->height !== null) {
+                $label .= ' · ' . $source->height . 'p';
+            }
+            $confirmed[] = new ExtractionTrack($id, $source->streamOrder, $kind, $uid, $codec, $language, $duration, $label, $source->rawLanguage, $codecName);
+        }
+        return Result::successWithArray($confirmed);
+    }
+}

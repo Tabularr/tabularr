@@ -1,0 +1,216 @@
+{
+    "thanks": [
+        {
+            "name": "FFmpeg",
+            "url": "https://ffmpeg.org",
+            "license": "GNU LGPL 2.1 or later, GNU GPL in most builds",
+            "role": "Converts, cuts, and remuxes video and audio, and finds the black screens a split cuts at.",
+            "homepage": true
+        },
+        {
+            "name": "MKVToolNix",
+            "url": "https://mkvtoolnix.download",
+            "license": "GNU GPL 2.0",
+            "role": "Edits Matroska tracks, flags, and tags in place, and extracts and merges tracks.",
+            "homepage": true
+        },
+        {
+            "name": "MediaInfo",
+            "url": "https://mediaarea.net/MediaInfo",
+            "license": "BSD 2-Clause",
+            "role": "Reads the codec, language, and format of every track, which fills the Media Table.",
+            "homepage": true
+        },
+        {
+            "name": "FrankenPHP",
+            "url": "https://frankenphp.dev",
+            "license": "MIT",
+            "role": "Runs Tabularr, serves its pages, and keeps its PHP workers warm between requests.",
+            "homepage": true
+        },
+        {
+            "name": "PHP",
+            "url": "https://www.php.net",
+            "license": "BSD 3-Clause",
+            "role": "Runs every line of Tabularr's own code.",
+            "homepage": false
+        },
+        {
+            "name": "Caddy",
+            "url": "https://caddyserver.com",
+            "license": "Apache 2.0",
+            "role": "Serves Tabularr over HTTP and HTTPS from inside FrankenPHP, and compresses its responses.",
+            "homepage": false
+        },
+        {
+            "name": "Mercure",
+            "url": "https://mercure.rocks",
+            "license": "GNU AGPL 3.0 or later",
+            "role": "Pushes live updates, such as task progress, to every open tab.",
+            "homepage": true
+        },
+        {
+            "name": "SQLite",
+            "url": "https://sqlite.org",
+            "license": "Public domain",
+            "role": "Holds the library index, the settings, and the history in one file.",
+            "homepage": true
+        },
+        {
+            "name": "htmx",
+            "url": "https://htmx.org",
+            "license": "BSD Zero-Clause",
+            "role": "Swaps parts of a page in place, so Tabularr answers without reloading.",
+            "homepage": true
+        },
+        {
+            "name": "Shaka Player",
+            "url": "https://github.com/shaka-project/shaka-player",
+            "license": "Apache 2.0",
+            "role": "Plays video and audio in the browser.",
+            "homepage": true
+        },
+        {
+            "name": "JASSUB and libass",
+            "url": "https://github.com/ThaUnknown/jassub",
+            "license": "MIT and ISC",
+            "role": "Draw ASS and SSA subtitles over the player and in subtitle previews.",
+            "homepage": true
+        },
+        {
+            "name": "libbitsub",
+            "url": "https://github.com/altqx/libbitsub",
+            "license": "MIT",
+            "role": "Draws PGS and VobSub image subtitles over the player.",
+            "homepage": false
+        },
+        {
+            "name": "Tauri",
+            "url": "https://tauri.app",
+            "license": "MIT or Apache 2.0",
+            "role": "Builds the optional desktop window.",
+            "homepage": true
+        },
+        {
+            "name": "PHP-DI",
+            "url": "https://php-di.org",
+            "license": "MIT",
+            "role": "Wires Tabularr's services together.",
+            "homepage": false
+        },
+        {
+            "name": "ForceUTF8",
+            "url": "https://github.com/neitanod/forceutf8",
+            "license": "BSD 3-Clause",
+            "role": "Repairs subtitle text that mixes UTF-8 with older encodings.",
+            "homepage": false
+        },
+        {
+            "name": "Font Awesome Free",
+            "url": "https://fontawesome.com",
+            "license": "CC BY 4.0, SIL OFL 1.1, and MIT",
+            "role": "Draws Tabularr's icons.",
+            "homepage": false
+        },
+        {
+            "name": "IBM Plex",
+            "url": "https://github.com/IBM/plex",
+            "license": "SIL OFL 1.1",
+            "role": "Sets Tabularr's text and its tables.",
+            "homepage": false
+        },
+        {
+            "name": "Twemoji",
+            "url": "https://github.com/twitter/twemoji",
+            "license": "CC BY 4.0",
+            "role": "Draws the country flags beside track languages.",
+            "homepage": false
+        },
+        {
+            "name": "Liberation, Noto, and DejaVu fonts",
+            "url": "https://github.com/liberationfonts/liberation-fonts",
+            "license": "SIL OFL 1.1 and the Bitstream Vera license",
+            "role": "Draw subtitle previews at the size a player draws them.",
+            "homepage": false
+        },
+        {
+            "name": "7-Zip",
+            "url": "https://www.7-zip.org",
+            "license": "GNU LGPL 2.1 or later, with BSD parts",
+            "role": "Unpacks the media tools a Windows install downloads.",
+            "homepage": false
+        },
+        {
+            "name": "WinSW",
+            "url": "https://github.com/winsw/winsw",
+            "license": "MIT",
+            "role": "Runs Tabularr as a Windows service.",
+            "homepage": false
+        },
+        {
+            "name": "Probable-Wordlists",
+            "url": "https://github.com/berzerk0/Probable-Wordlists",
+            "license": "CC BY-SA 4.0",
+            "role": "Lists the common passwords Tabularr refuses as a new sign-in password.",
+            "homepage": false
+        }
+    ],
+    "inspired_by": [
+        {
+            "name": "Sonarr",
+            "url": "https://sonarr.tv",
+            "license": "GNU GPL 3.0",
+            "role": "Shows how a self-hosted app manages a TV library from a browser tab, and Tabularr follows its lead.",
+            "homepage": false
+        },
+        {
+            "name": "Radarr",
+            "url": "https://radarr.video",
+            "license": "GNU GPL 3.0",
+            "role": "Does for movies what Sonarr does for TV, and Tabularr follows its lead too.",
+            "homepage": false
+        },
+        {
+            "name": "Plex",
+            "url": "https://www.plex.tv",
+            "license": "Proprietary",
+            "role": "Started the media management Tabularr grew from: making each file play better in Plex.",
+            "homepage": false
+        },
+        {
+            "name": "Tdarr",
+            "url": "https://tdarr.io",
+            "license": "Proprietary",
+            "role": "Transcodes and checks the video files of a whole library from a browser tab, with plugins and flows. Tabularr was inspired by Tdarr.",
+            "homepage": false
+        },
+        {
+            "name": "Directory Opus",
+            "url": "https://www.gpsoft.com.au",
+            "license": "Commercial",
+            "role": "Shows how far columns, groups, and filters over a file list can take a library.",
+            "homepage": false
+        },
+        {
+            "name": "ffmpeg-black-split",
+            "url": "https://github.com/slhck/ffmpeg-black-split",
+            "license": "MIT",
+            "role": "Cuts a video at its black screens, written by Werner Robitza. The black-screen detection in Split Multi-Episode Files is a PHP port of it.",
+            "homepage": false
+        },
+        {
+            "name": "CuMediaExtenders",
+            "url": "https://github.com/cy-gh/DOpus_CuMediaExtenders",
+            "license": "CC BY-SA 4.0",
+            "role": "Shows MediaInfo fields as file list columns in Directory Opus, by cuneytyilmaz.com. It showed what a library looks like with a column for every track fact.",
+            "homepage": false
+        },
+        {
+            "name": "subcleaner",
+            "url": "https://github.com/KBlixt/subcleaner",
+            "license": "MIT",
+            "role": "Removes ads from subtitle files, written in Python by KBlixt. Clean Subtitle Files began as a PHP port of its scoring and its English regex profile.",
+            "homepage": false
+        }
+    ]
+}

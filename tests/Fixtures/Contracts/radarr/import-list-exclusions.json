@@ -1,0 +1,43 @@
+{
+    "product": "radarr",
+    "case": "import-list-exclusions",
+    "product_version": "6.3.0.10514",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The exclusion collection a delete-with-exclusion is supposed to create a row in. Route AND entity differ per product — measured 2026-09-01: Sonarr /importlistexclusion {id,title,tvdbId}; Radarr /exclusions (404 on the Sonarr route) {id,movieTitle,movieYear,tmdbId}; Lidarr /importlistexclusion {id,artistName,foreignId}. LidarrAlbumClient::deleteAlbum() reads foreignId here.",
+    "trimmed": {
+        "/": 991
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://radarr.fixture/api/v3/exclusions",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:59 GMT"
+        },
+        "body": [
+            {
+                "tmdbId": 27057,
+                "movieTitle": "4 Iepsyq",
+                "movieYear": 2009,
+                "id": 1
+            },
+            {
+                "tmdbId": 613600,
+                "movieTitle": "Bzx Agowqsnhxd",
+                "movieYear": 2022,
+                "id": 2
+            },
+            {
+                "tmdbId": 452652,
+                "movieTitle": "Fkp 2018 Bvkq Bmepsk Hvvemn mn Lfkp & Mfzb",
+                "movieYear": 2018,
+                "id": 3
+            }
+        ]
+    }
+}

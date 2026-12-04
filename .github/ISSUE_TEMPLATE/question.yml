@@ -1,0 +1,39 @@
+name: Question
+description: How something works, or how to set something up.
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [manual](https://tabularr.com/manual) describes every page and task, and the
+        [guides](https://tabularr.com/guides) have the steps for each install. If neither answers
+        it, ask here. The answer often becomes a sentence in one of them.
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you want to do, what you tried, and where you looked. Anyone can read what you post here.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → Status shows it.
+      placeholder: 0.1.0.1845-beta
+
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and install
+      placeholder: Debian 13, the .deb
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you ask
+      options:
+        - label: I searched the existing issues, the closed ones too.
+          required: true

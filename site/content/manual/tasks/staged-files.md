@@ -1,0 +1,122 @@
+---
+title: Staged Files
+description: Staged Files lists the new files a task holds for you to check before they replace the originals. Play each one, see what changed, and Accept or Reject it.
+order: 4
+where:
+  - Staged Files
+covers:
+  - src/Web/Views/pages/staged/index.php
+  - src/Web/Views/partials/staged-files-content.php
+  - src/Web/Views/partials/staged-changes.php
+  - src/Web/Views/partials/topbar-alerts.php
+  - web/assets/js/app/staged-files.js
+  - src/Web/Controllers/StagedFilesController.php
+  - src/Web/Controllers/StagedFilesPageController.php
+  - src/Tasks/Staging
+  - src/Tasks/User/Manage/AcceptStagedOutput.php
+  - src/Tasks/Staging/StagedOutputReturner.php
+  - src/Tasks/Execution/Models/MasterOptions.php
+  - page:Staged
+  - page:Tasks
+  - page:Settings.Tasks
+  - page:Settings.Status
+  - setting:tasks.default_auto_accept
+  - setting:tasks.staged.size_warning_gb
+  - setting:library_read_only
+  - task:484d8c6c
+  - task:0dd0c39e
+  - task:5819ec84
+help:
+  - page:Staged
+buttons:
+  - Changes
+  - Outputs
+---
+
+## What it is for
+
+A task that converts or edits a file writes a whole new file first. Then it either puts the new file in the original's place right away, or leaves it beside the original and asks you. {page:Staged} lists the ones waiting for an answer. Until you answer, your original stays where it is, and it is still the file your media server plays. A change of only the languages, titles, or flags of an MKV file's tracks, as {task:c89a360c} and {task:247a092a} make, is the exception: it is written into the file's header where the file stands, so it never waits here.
+
+Use it the first time you run a task, or whenever you want to see a task's result before it goes live. Play the new file, look at what changed, then choose *Accept* or *Reject*.
+
+<!-- fold What happens if I do nothing? -->
+Nothing. The new file waits as long as you leave it, and the original stays in use. It only takes up disk space, about as much as the original.
+<!-- /fold -->
+
+## Hold a task's output
+
+1. Open [Run Task](run-task.md) and choose a task that changes files.
+2. On *Run Options*, turn *Auto-accept Output* off.
+3. Choose *Run*. Each new file shows up here once it passes its checks.
+
+*Auto-accept Output* applies to one run. {setting:tasks.default_auto_accept} on {page:Settings.Tasks} sets the default for every task, and starts on. {task:0dd0c39e} holds its parts for you by default whatever the setting says, and {task:5819ec84} does the same with its joined file. The option only shows on tasks that write a new file over the original, such as a conversion, a remux, or a track edit. A [dry run](../../guides/tasks/dry-runs.md) writes nothing, so it stages nothing.
+
+While a new file waits, the things that normally follow a change are held back:
+
+- Sonarr, Radarr, and your media servers are not asked to rescan.
+- The task doesn't count the file as processed yet, and a later run of the same task skips the file with "Output is waiting in Staged Files".
+
+A task can also hold back a new file it isn't sure about, even with *Auto-accept Output* on. That file is marked *Needs a look*, with the task's reason.
+
+A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing*, neither *Accept* nor *Reject* touches it, and the *Staged* button and *Needs a look* do not count it.
+
+## The page
+
+*Staged* in the top bar opens {page:Staged} and shows how many files are waiting. The button only appears while something is waiting. The *Pages* button in the top bar lists {page:Staged} at any time, with the number of files waiting or *None waiting*. A run's [task monitor](task-monitor.md) lists its staged files on the *Staged* tab, and *View Staged Files* in its footer opens this page on that run. So does the link under the run's results on the [Task Dashboard](task-dashboard.md).
+
+![Staged Files with the outputs of four tasks waiting](shot:staged "Each original with its new file, their sizes, and what the task changed.")
+
+The top of the page adds up what is waiting: the number of files, the size of the originals and of the new files, and the difference. The chips under it show one task's files, or the ones that need a look. *All Runs* narrows the list to one run, the search box finds a file by name, and the column headings sort the list.
+
+Each row shows the task and its run, the file, what the task changed, and the size before and after.
+
+| Control | Does |
+|---|---|
+| *Outputs* | Lists the new files, so you can watch one before you decide. *Original* plays the original, also from [the trash](trash.md) when a split that stopped partway already sent it there, and each new file has its own button: *Output*, or for a split file one per part, named by its number, with *Last 30 s* on the first part to show where its cut falls. A later part starts at its cut, so its own button plays from there. A new file plays as it would on the Media page: the *Subs* list offers the subtitles inside it and a subtitle file the task wrote beside it, and audio the browser cannot decode, such as DTS, is converted while it plays. The conversion stops when you close the player, *Accept*, or *Reject*. The copy button after a file's name copies its full path |
+| *Changes* | Compares the new file with the original, showing *Only what differs from the original*: the container, the tracks removed, added, and changed, and the size. For a split file it also lists the parts, the subtitle files cut for them, and, under *Subtitles moved to the trash*, each subtitle file that cannot be cut and that no part gets, such as a MicroDVD file, and under *Files that go to the trash with the original*, its NFO file, thumbnail, and the other files named after it. A track re-encoded in the same language shows as one line, from the old format to the new. *Compare in Full* opens every track and field side by side, and a subtitle shows each cue the task changed, both as [Compare](file-history.md#compare-two-versions) in *File History* does |
+| *Accept* | Installs the new file over its original |
+| *Reject* | Moves the new file to the trash, or deletes it when the trash can't take it, and keeps the original |
+
+![The Changes panel of a staged file](shot:staged-changes "Changes lists only what differs from the original, here the container and the size.")
+
+A right click on a row opens its *Outputs*, *Changes*, *Accept*, and *Reject* in a menu at the mouse. The menu ends with *Copy Full Path*, which copies the original's path, and *Copy Folder Path*, which copies the folder that holds it. When *Client Path Translation* names client mounts, both follow again under a heading that names your computer, and copy the paths as your computer reaches them, as [the Media Table's menu](../media-table/views.md#the-right-click-menu) describes. The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
+
+Check rows to accept or reject many files at once, with the bar at the bottom.
+
+## Accept
+
+*Accept* runs {task:484d8c6c}, which shows on the {page:Tasks} with its own task monitor. The row says *Being accepted* until it finishes.
+
+It first checks that the original is still the file the task read, with the same size and modification time, and on a share whose file numbers do not last, such as a Windows share a Linux computer mounted without `serverino` or an sshfs or rclone mount, with the same first and last 64 KB. If the original changed after the new file was staged, the accept fails with "The original changed after its output was staged", and the original is left alone. To get a fresh one, reject the new file and run the task again. The task won't touch a file while its output is waiting here.
+
+Otherwise the new file takes the original's place and the original goes to [the trash](trash.md), into the folder of the task that made the new file, as it would in a run of that task with *Auto-accept Output* on. What the run held back happens now: the rescans, and the task's record of the file. For {task:48523bc2}, that record covers the new file too, so its next run passes over the new file as "Already processed by this task". If the install fails, for example because the trash is full or the folder can't be written to, the new file stays here and the original stays in place, so you can try again. A file split into parts is only installed when every part's name is free, and its parts are installed with the subtitle files cut for them, while the original's subtitle files, NFO file, thumbnail, and Jellyfin `.trickplay` folder go to the trash with the original. *Accept* looks for those files again, so one that arrived while the parts waited goes too. Parts joined into one file are only installed when no part has changed since the join, and the other parts go to the trash along with the first.
+
+*Accept* changes files, so it is refused while {setting:library_read_only} is *Read Only*.
+
+## Reject
+
+*Reject* asks once for all the files you chose. The new file moves to [the trash](trash.md), into the folder of the task that made it, and the original stays as it is. When the trash can't take the new file, because no trash folder is set, or the trash folder is missing, not answering, or can't be written to, the new file is deleted instead. The button and its question are orange when the new files go to the trash, which you can undo, and red when one of them would be deleted. A red question says why, and when you chose files of both kinds, it says how many are deleted and how many go to the trash. If the trash folder goes away after the page is drawn, an orange *Reject* keeps the new file, says why, and the page turns red.
+
+With *Skip on Later Runs* checked, the task passes over that file on every later run. To let it process the file again:
+
+1. Open the run on the {page:Tasks}.
+2. Go to its *Skipped* tab.
+3. Choose *Allow Again* on the file.
+
+## Return to Staged Files
+
+*Return to Staged Files* on a rejected file's row on {page:Settings.Trash} brings it back here, so you can accept it without running the task again. It runs {task:7a631241}, brings back every file of that output together, and undoes *Skip on Later Runs*.
+
+The button is dimmed, with a tooltip saying why, in three cases.
+
+- A file of that output has left the trash, because a partial output cannot be accepted.
+- Another output of that task and file is waiting here. Accept or reject that one first.
+- The original has changed since the output was made, so the output belongs to a version that is gone.
+
+---
+
+## Space and history
+
+A waiting file takes as much room as the file it would replace. {setting:tasks.staged.size_warning_gb} raises a warning on {page:Settings.Status} and in the top bar once the waiting files pass that size. It starts at 0, which turns the warning off.
+
+A run with files still waiting keeps its record and file list whatever the retention settings say, and *Delete* on the {page:Tasks} skips it, until every one of its files is accepted or rejected. A run is also kept while a file you rejected can still come back, until that copy leaves the trash.

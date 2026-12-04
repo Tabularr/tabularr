@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Track Inventory",
+  "category": "Tracks",
+  "description": "Shows video, audio, subtitle, image, and menu track counts.",
+  "keywords": ["streams", "attachments", "chapters"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.video_count",
+      "label": "Video",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.audio_count",
+      "label": "Audio",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.text_count",
+      "label": "Subtitles",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.image_count",
+      "label": "Images",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.menu_count",
+      "label": "Menus",
+      "width": "80px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_general.track_count_total",
+      "label": "All tracks",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_video.track_count",
+      "shows_for": "video",
+      "label": "Video tracks",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_video.hdr_track_count",
+      "shows_for": "video",
+      "label": "HDR tracks",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_audio.language_count",
+      "label": "Audio languages",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_audio.format_count",
+      "label": "Audio formats",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_text.language_count",
+      "label": "Subtitle languages",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_text.format_count",
+      "label": "Subtitle formats",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_general.language_count_all",
+      "label": "Languages",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_general.container_overhead_bytes",
+      "label": "Overhead",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

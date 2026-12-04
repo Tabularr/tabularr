@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Albums Not in Lidarr",
+  "category": "Music",
+  "description": "Finds albums with no linked media manager title.",
+  "keywords": ["missing", "Lidarr", "unmatched"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "album"
+        ]
+      },
+      {
+        "source": "mediamanager_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "missing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

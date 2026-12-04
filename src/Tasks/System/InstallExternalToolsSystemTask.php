@@ -1,0 +1,321 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\Cache\CacheNamespace;
+use App\Core\Cache\VersionedCache;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\FailureCause;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\StepStages;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tools\Provisioning\ToolDownloadCatalog;
+use App\Tools\Provisioning\ToolInstaller;
+use App\Tools\Provisioning\ToolInventory;
+use App\Tools\Provisioning\ToolPackage;
+use Override;
+
+/**
+ * Downloads and installs one pinned external tool package, or every one of them.
+ *
+ * This is the task behind the Install button on Settings, Media Tools. The same
+ * {@see ToolInstaller} runs from `bin/install-tool.php` during setup.exe, and that is the
+ * point: three entry points, one installer, one idea of what "installed" means. Nothing
+ * here coordinates with the other two, because it does not have to. The installer is
+ * idempotent, activation is an atomic rename, and the marker is written last.
+ *
+ * The cache bump below is not housekeeping.
+ * {@see \App\Core\Process\ToolAvailability} caches all six tool locations under
+ * `CONFIG_GLOBAL`, a namespace that is otherwise only ever bumped by a config.json write.
+ * A tool that appears on disk changes no setting, so without the bump below the freshly
+ * installed binary stays invisible. The settings row keeps saying "Not on PATH", the
+ * health list keeps warning, and every task keeps refusing pre-flight, until something
+ * unrelated happens to write config.json. The install would look like it did nothing.
+ *
+ * It is bumped here rather than inside the installer because the installer is used by the
+ * boot-free CLI, which has no database and therefore no version store.
+ *
+ * That is affordable only because of when the CLI runs. `post-install.ps1` installs the
+ * checked tools before it starts the service, so there is no process alive to cache a "not
+ * installed" verdict and the app probes fresh on its first request. The step used to run
+ * after post-install returned, once the service was up, which on an upgrade left an
+ * already-open browser tab free to poison a long-lived worker's cache with a miss that
+ * nothing would ever clear. If that ordering is ever revisited, this bump is the reason it
+ * cannot be.
+ */
+class InstallExternalToolsSystemTask implements ExecutableTask
+{
+    /**
+     * Install every package. It is the default because the button that offers "all" is the
+     * one a user with none of the three wants, and naming no package is the only way to say
+     * it.
+     */
+    public const string ALL_PACKAGES = '';
+
+    public function __construct(
+        private readonly ToolInstaller       $toolInstaller,
+        private readonly ToolDownloadCatalog $catalog,
+        private readonly ToolInventory       $inventory,
+        private readonly VersionedCache      $cache,
+        private readonly ByteFormatter       $byteFormatter,
+        private readonly LoggerInterface     $logger,
+        private readonly ResultHandler       $resultHandler,
+        private readonly TaskDeadline $deadline,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        if (!$this->inventory->supportsThisPlatform()) {
+            return Result::invalidArgumentFailure(
+                'Tabularr only installs external tools on Windows. '
+                . 'Install them with your package manager instead.',
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $requested = $this->requestedPackage($context);
+        if ($requested === false) {
+            return Result::invalidArgumentFailure(
+                'Unknown package: '
+                . Cast::toString($context->getConfig()['package'] ?? ''),
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $requested = $this->requestedPackage($context);
+        if ($requested === false) {
+            return Result::invalidArgumentFailure('Unknown package.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $packages = $requested === null ? ToolPackage::cases() : [$requested];
+        $this->logger->debug('execute: jobId=' . $context->getJobId()
+            . ' packages=' . count($packages), LogCategory::forClass(self::class));
+
+        $installed = [];
+        $skipped = [];
+        $systemProvided = [];
+        $failures = [];
+        $failureLevel = LogLevel::Notice;
+        // Whether every failure so far is one only the internet explains.
+        $onlyInternet = true;
+        $step = 0;
+        $total = count($packages);
+        $steps = StepStages::declare(array_map(static fn(ToolPackage $package): string => $package->label(), $packages), $reporter);
+
+        foreach ($packages as $package) {
+            $stopped = $this->deadline->runLimitFailure();
+            if ($stopped !== null) {
+                return $stopped;
+            }
+
+            $download = $this->catalog->for($package);
+            $base = (int) (($step / $total) * 100);
+            $span = (int) (100 / $total);
+            $step++;
+
+            // "Install Everything Missing" must not install what is not missing. Discovery
+            // prefers a managed copy over anything on PATH, so downloading here would
+            // shadow the user's own install. On a machine where all three came from their
+            // own installers the button would fetch 68 MB and take over three working
+            // tools while its label said "missing".
+            //
+            // This applies in all-mode alone. A named package is an explicit request for a
+            // managed copy, which is what that button is for when the user's own copy is
+            // broken, and refusing it would leave the user no way to say so.
+            if ($requested === null && $this->inventory->status($package)->isProvidedBySystem()) {
+                $systemProvided[] = $package->label();
+                $steps->leftOut('Provided by this system');
+                $reporter->emit(
+                    'running',
+                    $base + $span,
+                    $package->label() . ' is already provided by this system, so it was skipped.',
+                    null,
+                    'info',
+                );
+                continue;
+            }
+
+            $reporter->emit('running', max(1, $base), sprintf(
+                'Installing %s %s (%s)...',
+                $package->label(),
+                $download->version,
+                $this->byteFormatter->format($download->bytes),
+            ), null, 'info');
+
+            $result = $this->toolInstaller->install(
+                $download,
+                $this->progressReporter($reporter, $package, $base, $span),
+            )->log($this->resultHandler, __METHOD__);
+
+            if ($result->isFailure()) {
+                $failures[] = $result->getLogLevel() === LogLevel::Notice
+                    ? ReaderMessage::of($result)
+                    : $package->label() . ': ' . ReaderMessage::of($result);
+                if ($result->getLogLevel() !== LogLevel::Notice) {
+                    $failureLevel = LogLevel::Error;
+                }
+                $onlyInternet = $onlyInternet && $result->getFailureReason() === FailureCause::Internet;
+                $steps->leftOut('Failed: ' . ReaderMessage::of($result));
+                $reporter->emit('running', $base + $span, $package->label() . ' failed: ' . ReaderMessage::of($result), null, 'warning');
+                continue;
+            }
+
+            // A no-op is the installer saying the pinned version is already there. It is a
+            // success, and reporting it as one is what makes "install all three" safe to
+            // press with two of them already present.
+            //
+            // This reads getStatus() rather than isNoOp() because the isFailure() guard
+            // above narrows the type past `never`, so PHPStan reads a later isNoOp() as
+            // impossible. It is the same workaround, for the same reason, as
+            // AbstractBatchProcessor.
+            if ($result->getStatus() === ResultStatus::NoOp) {
+                $skipped[] = $package->label();
+                $steps->leftOut('Already up to date');
+                $reporter->emit('running', $base + $span, $package->label() . ' is already up to date.', null, 'info');
+                continue;
+            }
+
+            $installed[] = $package->label() . ' ' . $download->version;
+            $steps->done($download->version);
+            $reporter->emit('running', $base + $span, 'Installed ' . $package->label() . ' ' . $download->version . '.', null, 'info');
+        }
+
+        // This runs only when something landed. A bump costs every worker its whole
+        // CONFIG_GLOBAL cache, and a run that installed nothing changed nothing to see.
+        if ($installed !== []) {
+            $this->cache->bump(CacheNamespace::CONFIG_GLOBAL)->log($this->resultHandler, __METHOD__);
+        }
+
+        if ($failures !== []) {
+            $message = $failureLevel === LogLevel::Notice
+                ? implode(' ', $failures)
+                : 'Tool install finished with failures. ' . implode('; ', $failures) . '.';
+            $reporter->emit('failed', 100, $message, null, 'error');
+
+            if ($onlyInternet) {
+                return Result::runtimeFailure($message, $failureLevel)
+                    ->withCategory(LogCategory::forClass(self::class))
+                    ->withFailureReason(FailureCause::Internet);
+            }
+
+            return Result::runtimeFailure($message, $failureLevel)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $summary = $this->summary($installed, $skipped, $systemProvided);
+
+        return Result::successWithObject(
+            new SystemTaskOutcome($summary),
+            $summary,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The package this run asked for. It returns a case, null for "all", or false for a
+     * value that names nothing.
+     *
+     * It returns false rather than throwing or swallowing an error because a mistyped
+     * package must fail the run loudly. Installing all three instead, with no word to the
+     * caller, would be a 68 MB surprise, and installing none would report success over
+     * work that never happened.
+     */
+    private function requestedPackage(TaskExecutionContext $context): ToolPackage|false|null
+    {
+        $raw = trim(Cast::toString($context->getConfig()['package'] ?? self::ALL_PACKAGES));
+        if ($raw === self::ALL_PACKAGES) {
+            return null;
+        }
+
+        return ToolPackage::tryFrom($raw) ?? false;
+    }
+
+    /**
+     * Turn byte counts into progress the user can watch, without flooding the reporter.
+     *
+     * Every emit is a database write plus a Mercure publish, and curl calls back on every
+     * buffer. Reporting only when the whole-number percent inside this package's slice
+     * moves caps a 34 MB download at one update per percent of the overall bar.
+     *
+     * @return callable(int, int): void
+     */
+    private function progressReporter(
+        TaskProgressReporter $reporter,
+        ToolPackage $package,
+        int $base,
+        int $span,
+    ): callable {
+        $last = -1;
+
+        return function (int $received, int $expected) use ($reporter, $package, $base, $span, &$last): void {
+            if ($expected <= 0) {
+                return;
+            }
+
+            $percent = $base + (int) (($received / $expected) * $span);
+            if ($percent <= $last) {
+                return;
+            }
+            $last = $percent;
+
+            $reporter->emit('running', min(99, max(1, $percent)), sprintf(
+                'Downloading %s: %s of %s.',
+                $package->label(),
+                $this->byteFormatter->format($received),
+                $this->byteFormatter->format($expected),
+            ), null, 'debug');
+        };
+    }
+
+    /**
+     * The closing sentence. It keeps three outcomes apart because they mean different
+     * things to the reader.
+     *
+     * "Already up to date" is about a managed copy this app installed. "Already provided by
+     * this system" is about one it deliberately did not touch. Folding the second into the
+     * first would tell a user their managed install is current when there is no managed
+     * install at all.
+     *
+     * @param list<string> $installed
+     * @param list<string> $skipped
+     * @param list<string> $systemProvided
+     */
+    private function summary(array $installed, array $skipped, array $systemProvided): string
+    {
+        $parts = [];
+        if ($installed !== []) {
+            $parts[] = 'installed ' . implode(', ', $installed);
+        }
+        if ($skipped !== []) {
+            $parts[] = implode(', ', $skipped) . ' already up to date';
+        }
+        if ($systemProvided !== []) {
+            $parts[] = implode(', ', $systemProvided) . ' already provided by this system';
+        }
+
+        return $parts === []
+            ? 'Tool install completed: nothing to do.'
+            : 'Tool install completed: ' . implode('; ', $parts) . '.';
+    }
+}

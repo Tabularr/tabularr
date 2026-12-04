@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Core\Files;
+
+use App\Core\Files\FittedFileName;
+use App\Core\Files\NameLengthUnit;
+use App\Core\Files\TempDirectoryNames;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The one name, and the segment-wise matching that keeps it from over-reaching.
+ *
+ * This is the predicate the disk walk, the scan exclusions and the watcher all consult,
+ * so a `str_contains()` here would make a user's own `tmp` folder. Or any file whose
+ * name merely starts with `.tmp`. Invisible to the library. Both near-misses are
+ * pinned below.
+ */
+final class TempDirectoryNamesTest extends TestCase
+{
+    /** @return list<array{string, bool}> */
+    public static function paths(): array
+    {
+        return [
+            ['/media/Movies/Movie (2020)/.tmp/Movie.a1b2c3d4.mkv', true],
+            ['C:\\media\\Movies\\Movie\\.tmp\\Movie.a1b2c3d4.mkv', true],
+            ['/media/.tmp', true],
+            ['/media/Movies/tmp/Movie.mkv', false],
+            ['/media/Movies/.tmpx/Movie.mkv', false],
+            ['/media/Movies/x.tmp/Movie.mkv', false],
+            ['/media/Movies/Movie.tmp.mkv', false],
+            ['/media/Movies/Movie.mkv', false],
+        ];
+    }
+
+    #[DataProvider('paths')]
+    public function testOnlyAWholeSegmentCountsAsTheOutputTempDirectory(string $path, bool $expected): void
+    {
+        self::assertSame($expected, TempDirectoryNames::isInsideOutputTemp($path));
+    }
+
+    public function testTheDirectoryItselfIsRecognizedOnEitherSeparatorAndWithATrailingOne(): void
+    {
+        self::assertTrue(TempDirectoryNames::isOutputTempDirectory('/media/Movies/.tmp'));
+        self::assertTrue(TempDirectoryNames::isOutputTempDirectory('/media/Movies/.tmp/'));
+        self::assertTrue(TempDirectoryNames::isOutputTempDirectory('C:\\media\\Movies\\.tmp\\'));
+        self::assertFalse(TempDirectoryNames::isOutputTempDirectory('/media/Movies/tmp'));
+    }
+
+    /** @return list<array{string, bool}> */
+    public static function probePaths(): array
+    {
+        return [
+            ['/media/Series/ANIME/.write-probe-1093034-360c10d5', true],
+            ['C:\\media\\Series\\.write-probe-1-deadbeef', true],
+            ['/media/Series/.write-probe-folder/Show.mkv', false],
+            ['/media/Series/write-probe-1-deadbeef', false],
+            ['/media/Series/Show/.write-prob', false],
+        ];
+    }
+
+    #[DataProvider('probePaths')]
+    public function testOnlyTheFinalSegmentIsReadAsAWriteProbe(string $path, bool $expected): void
+    {
+        self::assertSame($expected, TempDirectoryNames::isWriteProbe($path));
+    }
+
+    public function testTheDirectoryIsBuiltBesideTheFolderItBelongsTo(): void
+    {
+        self::assertSame(
+            '/media/Movies/Movie (2020)' . DIRECTORY_SEPARATOR . '.tmp',
+            TempDirectoryNames::outputTempDirectoryFor('/media/Movies/Movie (2020)'),
+        );
+        self::assertSame(
+            '/media/Movies' . DIRECTORY_SEPARATOR . '.tmp',
+            TempDirectoryNames::outputTempDirectoryFor('/media/Movies/'),
+        );
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function outputNames(): iterable
+    {
+        yield 'an output' => ['Heat.a1b2c3d4.mkv', true];
+        yield 'one of several' => ['Show.S01E01-E02.a1b2c3d4.part1.mkv', true];
+        yield 'a file being copied' => ['Heat (1995).mkv.0000000f', true];
+        yield 'a date' => ['Home.20230115.mkv', false];
+        yield 'a plain name' => ['Heat.mkv', false];
+        yield 'capitals' => ['Show.A1B2C3D4.mkv', false];
+        yield 'nine characters' => ['Show.a1b2c3d4e.mkv', false];
+    }
+
+    #[DataProvider('outputNames')]
+    public function testAnOutputIsKnownByItsUniqueSegment(string $name, bool $expected): void
+    {
+        self::assertSame($expected, TempDirectoryNames::isAppOutputName($name));
+    }
+
+    /** @return iterable<string, array{string, bool, bool}> The name, whether it is a staging copy's, and whether it is a set-aside source's. */
+    public static function namesAMoveMakes(): iterable
+    {
+        yield 'a staging copy' => ['Heat (1995).mkv.0000000f', true, false];
+        yield 'a set-aside source' => ['Heat (1995).mkv.1a2b3c4d.move-finishing', false, true];
+        yield 'an output' => ['Heat (1995).1a2b3c4d.mkv', false, false];
+        yield 'a plain name' => ['Heat (1995).mkv', false, false];
+        yield 'a date at the end' => ['Home.20230115', false, false];
+        yield 'a date before the suffix' => ['Home.20230115.move-finishing', false, false];
+        yield 'the suffix alone' => ['Heat.mkv.move-finishing', false, false];
+        yield 'the suffix in the middle' => ['Heat.1a2b3c4d.move-finishing.mkv', false, false];
+    }
+
+    #[DataProvider('namesAMoveMakes')]
+    public function testAStagingCopyAndASetAsideSourceAreKnownByTheirNames(string $name, bool $staging, bool $setAside): void
+    {
+        self::assertSame($staging, TempDirectoryNames::isStagingCopyName($name));
+        self::assertSame($setAside, TempDirectoryNames::isMoveFinishingName($name));
+    }
+
+    public function testASetAsideNameGivesBackTheNameItCameFrom(): void
+    {
+        $aside = TempDirectoryNames::moveFinishingName('Heat (1995).mkv');
+
+        self::assertTrue(TempDirectoryNames::isMoveFinishingName($aside));
+        self::assertTrue(TempDirectoryNames::isMoveFinishingNameOf($aside, 'Heat (1995).mkv'));
+        self::assertFalse(TempDirectoryNames::isMoveFinishingNameOf($aside, 'Heat (1995).mk'));
+        self::assertFalse(TempDirectoryNames::isMoveFinishingNameOf($aside, 'Heat (1996).mkv'));
+        self::assertSame('Heat (1995).mkv', TempDirectoryNames::nameBeforeMoveFinishing($aside));
+        self::assertNull(TempDirectoryNames::nameBeforeMoveFinishing('Heat (1995).mkv'));
+    }
+
+    /** A name past the limit is cut and hashed, so it still pairs with its file and no longer spells it. */
+    public function testASetAsideNameThatWasCutStillPairsWithItsFileAndGivesNoNameBack(): void
+    {
+        // Past the limit on every host: 600 bytes, and 300 UTF-16 units on Windows.
+        $long = str_repeat('é', 296) . '.mkv';
+        $aside = TempDirectoryNames::moveFinishingName($long);
+
+        self::assertLessThanOrEqual(255, FittedFileName::length($aside, NameLengthUnit::Bytes));
+        self::assertTrue(TempDirectoryNames::isMoveFinishingNameOf($aside, $long));
+        self::assertFalse(TempDirectoryNames::isMoveFinishingNameOf($aside, str_repeat('é', 296) . '.mp4'));
+        self::assertNull(TempDirectoryNames::nameBeforeMoveFinishing($aside));
+    }
+
+    /** The longest name that is not cut is 231 bytes, and it gives its whole name back. */
+    public function testTheLongestNameThatFitsGivesItsNameBack(): void
+    {
+        $name = str_repeat('n', 227) . '.mkv';
+        $aside = TempDirectoryNames::moveFinishingName($name);
+
+        self::assertSame(255, strlen($aside));
+        self::assertSame($name, TempDirectoryNames::nameBeforeMoveFinishing($aside));
+    }
+
+    public function testEveryUniqueSegmentIsOneTheNameRuleKnows(): void
+    {
+        for ($i = 0; $i < 500; $i++) {
+            $segment = TempDirectoryNames::uniqueSegment();
+            self::assertTrue(TempDirectoryNames::isAppOutputName('Heat.' . $segment . '.mkv'), $segment);
+        }
+    }
+
+    public function testAScratchFolderIsKnownByItsNameAndNamesItsProcess(): void
+    {
+        self::assertTrue(TempDirectoryNames::isScratchDirectoryName(TempDirectoryNames::scratchDirectoryName('4711')));
+        self::assertSame(4711, TempDirectoryNames::scratchDirectoryProcess('scratch-4711'));
+        self::assertSame(4711, TempDirectoryNames::scratchDirectoryProcess('scan-enrich-lanes-4711.6a1b2c3d4e5f6.12345678'));
+        self::assertTrue(TempDirectoryNames::isScratchDirectoryName('scratch-0123456789ab'));
+        self::assertNull(TempDirectoryNames::scratchDirectoryProcess('scratch-a123456789ab'));
+        foreach (['1917', 'scratch-', 'scratch-pad', 'scratch-12 Angry Men', 'scan-enrich-lanes-', 'scan-enrich-lanes-x', 'my scratch-12'] as $name) {
+            self::assertFalse(TempDirectoryNames::isScratchDirectoryName($name), $name);
+        }
+    }
+}

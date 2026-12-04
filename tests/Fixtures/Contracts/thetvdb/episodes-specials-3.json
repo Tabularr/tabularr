@@ -1,0 +1,29 @@
+{
+    "product": "thetvdb",
+    "case": "episodes-specials-3",
+    "product_version": "4",
+    "recorded_at": "2026-11-29T07:41:30+00:00",
+    "why": "A short series in its official order answers each episode's finale type, a special's airsAfterSeason, and isMovie, and each season's translation answers its name beside its plot. The series record comes first, because it names the seasons whose plot is asked.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/seasons/15791/translations/eng",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 29 Nov 2026 07:41:31 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "overview": "Oa g vyoofn djiaq wxc Uxruicjc poamgx yoo nvdjiaqu xchuxru cjc poamgxv, Ofnvdji Quwxchu Ruicjcnp amgxv o fnvdjiaqu xchu ruicjc Poamgxvy, fnvdjiaq wx hu rui jcnpo mgx. Oofn djiaquwxc, xruicjcnp-am-xv, ofn djia-uwxchux uicjcn oamgxv空fnvd iaq wxchuxru Cjcnp am xvy ofnvdji Quwxchux Uicj山oamg vyoo nvdj aquw-chuxr icj npoamgx yoofn. Jiaqu xchuxru cjcnpoa gx yoofnvdj aquwx huxr icjcnp amg vyoofn dj aquw …",
+                "language": "eng",
+                "isPrimary": true
+            }
+        }
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Audio Files",
+  "category": "Files",
+  "description": "Finds music and the other audio files, which are the files whose extension is in the Audio group of the Extension Groups section on the Scanning settings page.",
+  "keywords": [
+    "music",
+    "songs",
+    "FLAC",
+    "MP3"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "@audio"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,598 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Connections\Servarr\Updates;
+
+use App\Config\Model\PathMapper;
+use App\Connections\Servarr\Clients\ServarrFilesClient;
+use App\Connections\Servarr\Clients\ServarrLanguageClient;
+use App\Connections\Servarr\Models\ServarrApiFile;
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrLanguageMapper;
+use App\Connections\Servarr\Models\ServarrQualityProfile;
+use App\Connections\Servarr\Models\ServarrTitleRef;
+use App\Connections\Servarr\Resolution\ServarrTitleHolder;
+use App\Connections\Servarr\Resolution\ServarrTitleResolver;
+use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Connections\Servarr\Services\ServarrCustomFormatProcessor;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\ResultHandler;
+use App\MediaManager\MediaManagerNoItemReason;
+use App\MediaManager\Models\MediaManagerFolderRename;
+use App\MediaManager\Models\MediaManagerFolderSuggestion;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+
+class ServarrProcessor
+{
+    public function __construct(
+        private readonly LoggerInterface              $logger,
+        private readonly ServarrContextProcessor      $servarrContextProcessor,
+        private readonly ServarrTitleResolver         $titleResolver,
+        private readonly ServarrCommandProcessor      $servarrCommandProcessor,
+        private readonly ServarrTagProcessor          $servarrTagProcessor,
+        private readonly ServarrFolderRenameProcessor $servarrFolderRenameProcessor,
+        private readonly ServarrCustomFormatProcessor $servarrCustomFormatProcessor,
+        private readonly ServarrFilesClient           $servarrFilesClient,
+        private readonly ServarrFileEditorProcessor   $servarrFileEditorProcessor,
+        private readonly MediaManagerSatelliteRepository       $mediaManagerSatelliteRepository,
+        private readonly LidarrUpdateProcessor        $lidarrUpdateProcessor,
+        private readonly ResultHandler                $resultHandler,
+        private readonly ServarrTitleHolder           $servarrTitleHolder,
+        private readonly ServarrOwedPathSender        $owedPaths,
+        private readonly ServarrLanguageClient        $servarrLanguageClient,
+    ) {}
+
+    /**
+     * Points a Servarr title's stored path at its new location after an on-disk folder move
+     * or rename, without asking Servarr to move the files again, because the move or rename
+     * task has moved them. It then optionally rescans, so Servarr re-verifies the files are
+     * present at the new path.
+     *
+     * A plain {@see rescan()} cannot recover this case on its own, because Servarr looks
+     * inside the folder it knows about, so after an external move it sees every file missing
+     * rather than relocated. This method fixes the pointer.
+     *
+     * The local media_titles path is updated first and never depends on the external checkbox
+     * or on API availability. With external updates enabled, the same product-neutral PUT
+     * serves Sonarr and Radarr. A title the service holds at another folder moves only here.
+     * A path write the service does not take is owed, and {@see ServarrOwedPathSender} sends it
+     * when the service answers, so the title is not refused as a copy of the folder it left.
+     * Returns true when the local title was relocated and every requested external action
+     * succeeded.
+     */
+    public function syncTitleFolderPath(
+        string $oldTitlePath,
+        string $newTitlePath,
+        bool $updateServarr = true,
+        bool $rescan = true,
+    ): bool {
+        $pathContext = $this->servarrContextProcessor->create($oldTitlePath)
+            ?? $this->servarrContextProcessor->create($newTitlePath);
+        if ($pathContext?->isLidarr()) {
+            return $this->lidarrUpdateProcessor->syncFolderPath(
+                $pathContext,
+                $oldTitlePath,
+                $newTitlePath,
+                $updateServarr && $pathContext->notifiesOnChanges(),
+            );
+        }
+
+        $connectionId = $pathContext?->getDbId();
+        $titleResult = $this->mediaManagerSatelliteRepository->findTitleByPath($oldTitlePath, $connectionId);
+        $this->resultHandler->log($titleResult, __METHOD__);
+        if ($titleResult->isFailure()) {
+            return false;
+        }
+
+        $title = $titleResult->getValue();
+        $localPathAlreadyUpdated = false;
+        if ($title === null) {
+            $currentTitleResult = $this->mediaManagerSatelliteRepository->findTitleByPath($newTitlePath, $connectionId);
+            $this->resultHandler->log($currentTitleResult, __METHOD__);
+            if ($currentTitleResult->isFailure()) {
+                return false;
+            }
+            $title = $currentTitleResult->getValue();
+            $localPathAlreadyUpdated = $title !== null;
+        }
+
+        if ($title === null) {
+            $this->logger->debug(
+                'syncTitleFolderPath: no local title found at path: ' . $oldTitlePath,
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        if (!$localPathAlreadyUpdated) {
+            $localUpdate = $this->mediaManagerSatelliteRepository->updateTitlePathById($title['id'], $newTitlePath, DbClock::now());
+            $this->resultHandler->log($localUpdate, __METHOD__);
+            if ($localUpdate->isFailure()) {
+                return false;
+            }
+        }
+
+        if (!$updateServarr || ($pathContext !== null && !$pathContext->notifiesOnChanges())) {
+            $this->logger->info('Updated local title path after folder move.', LogCategory::forClass(self::class));
+            return true;
+        }
+
+        if ($connectionId === null || $connectionId < 1) {
+            $this->logger->warning(
+                'Refusing to update an external title path without a connection-scoped satellite identity: '
+                . $oldTitlePath . ' → ' . $newTitlePath,
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        if ($title['connection_id'] !== $connectionId) {
+            $this->logger->warning(
+                'The title path update was refused because this connection has no matching satellite identity.',
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        if ($title['servarr_title_id'] < 1) {
+            $this->logger->debug(
+                'syncTitleFolderPath: title was never synced to Servarr at path: ' . $oldTitlePath,
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        $context = $this->resolveContext($newTitlePath, __FUNCTION__);
+        if ($context === null) {
+            return false;
+        }
+        if ($context->getDbId() !== $connectionId || $title['connection_id'] !== $context->getDbId()) {
+            $this->logger->warning(
+                'Refusing to send Servarr title ID ' . $title['servarr_title_id']
+                . ' to a different connection after a cross-library move: '
+                . $oldTitlePath . ' → ' . $newTitlePath,
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        $mapper = new PathMapper($context->getPathMappings());
+        $remotePath = $mapper->toUniqueRemote($newTitlePath);
+        if ($remotePath === null) {
+            $this->logger->warning(
+                'Refusing to update the title path from ' . $oldTitlePath . ' to ' . $newTitlePath
+                . '. Remote path candidates: ' . implode(', ', $mapper->toNormalizedRemoteCandidates($newTitlePath)) . '.',
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        // A copy of the item in another root folder keeps its id, and pointing the item at the
+        // copy's new folder would leave the folder the service holds behind.
+        $held = $this->servarrTitleHolder->readHeldItem($context, $title['servarr_title_id'], [$oldTitlePath, $newTitlePath]);
+        if ($held->isFailureOrNoOp()) {
+            if ($held->getStatus() === ResultStatus::Failure) {
+                $this->owedPaths->owe($context, $title['id'], $title['servarr_title_id'], $oldTitlePath, $newTitlePath, $held->getMessage());
+                return false;
+            }
+            $this->logger->info(
+                $held->getMessage() . ' Only the path here moved, to ' . $newTitlePath . '.',
+                LogCategory::forClass(self::class),
+            );
+            return true;
+        }
+
+        $updated = $this->servarrFolderRenameProcessor->updateItemPath($context, $title['servarr_title_id'], $remotePath, moveFiles: false);
+        if (!$updated) {
+            $this->owedPaths->owe($context, $title['id'], $title['servarr_title_id'], $oldTitlePath, $newTitlePath, 'It did not accept the path update.');
+            return false;
+        }
+
+        $this->logger->info('Synced Servarr title path: ' . $oldTitlePath . ' → ' . $newTitlePath, LogCategory::forClass(self::class));
+
+        if ($rescan) {
+            return $this->rescan($newTitlePath);
+        }
+
+        return true;
+    }
+
+    /**
+     * Sends a rescan command when the connection covers the path and enables change notifications.
+     * Returns false when a required identity is missing or the requested command fails.
+     */
+    public function rescan(string $titlePath): bool
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return true;
+        }
+        if (!$context->notifiesOnChanges()) {
+            $this->logger->debug(
+                'Skipping *arr rescan; connection has Scan Requests set to Off.',
+                LogCategory::forClass(self::class),
+            );
+            return true;
+        }
+
+        if ($context->isLidarr()) {
+            return $this->lidarrUpdateProcessor->rescanPath($context, $titlePath);
+        }
+
+        $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
+        if ($itemId === null) {
+            return false;
+        }
+
+        $commandName = $context->getRescanCommand();
+        if (!$this->servarrCommandProcessor->sendRescanCommand($context, $itemId, $commandName)) {
+            return false;
+        }
+
+        $dash = '----------------------------';
+        $this->logger->debug($dash);
+        $this->logger->info(
+            'Rescan command sent successfully for '
+            . $context->getEntityLabel()
+            . ' ID ' . $itemId . ' (path: ' . $titlePath . ')',
+        );
+        $this->logger->debug($dash);
+        return true;
+    }
+
+    /**
+     * The Sonarr series or Radarr movie a title folder belongs to.
+     *
+     * A folder no Sonarr or Radarr connection covers, and a Lidarr folder, are a no-op,
+     * because the caller has nothing to ask. A title the connection has not matched is a
+     * failure logged as a warning.
+     *
+     * @return Result<ServarrTitleRef>
+     */
+    public function resolveTitle(string $titlePath): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::noOp('No Sonarr or Radarr connection covers "' . $titlePath . '".');
+        }
+        if ($context->isLidarr()) {
+            return Result::noOp('Lidarr suggests no file names, so "' . $titlePath . '" is left alone.');
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if (self::isCopy($found)) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug);
+        }
+        if ($found->isInvalidArgumentFailure()) {
+            return Result::invalidArgumentFailure($found->getMessage(), LogLevel::Warning);
+        }
+        if (!$found->isSuccess()) {
+            return $found->getFailureReason() === MediaManagerNoItemReason::NotMatched
+                ? Result::commandFailure($found->getMessage(), LogLevel::Warning)->withFailureReason(MediaManagerNoItemReason::NotMatched)
+                : Result::commandFailure($found->getMessage(), LogLevel::Warning);
+        }
+
+        return Result::successWithObject(new ServarrTitleRef($context, Cast::toInt($found->getValue()['id'])));
+    }
+
+    /** @return Result<bool> */
+    public function addTag(string $titlePath, string $tag): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::successWithBool(false, 'No media manager covers this title');
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if ($found->isInvalidArgumentFailure()) {
+            return Result::successWithBool(false, $found->getMessage());
+        }
+        if (self::isCopy($found)) {
+            return Result::successWithBool(false, $found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::commandFailure($found->getMessage(), LogLevel::Warning);
+        }
+        $item = $found->getValue();
+        $itemId = Cast::toInt($item['id']);
+
+        $this->logger->debug(sprintf('addTag("%s") → %s ID %d', $tag, $context->getEndpoint(), $itemId), LogCategory::forClass(self::class));
+        return $this->servarrTagProcessor->addTag($context, $itemId, $tag);
+    }
+
+    /** @return Result<bool> */
+    public function removeTag(string $titlePath, string $tag): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::successWithBool(false, 'No media manager covers this title');
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if ($found->isInvalidArgumentFailure()) {
+            return Result::successWithBool(false, $found->getMessage());
+        }
+        if (self::isCopy($found)) {
+            return Result::successWithBool(false, $found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::commandFailure($found->getMessage(), LogLevel::Warning);
+        }
+        $item = $found->getValue();
+        $itemId = Cast::toInt($item['id']);
+
+        $this->logger->debug(sprintf('removeTag("%s") → %s ID %d', $tag, $context->getEndpoint(), $itemId), LogCategory::forClass(self::class));
+        return $this->servarrTagProcessor->removeTag($context, $itemId, $tag);
+    }
+
+    /**
+     * @return array<array{id: int, label: string, tag: array<string, mixed>}>
+     */
+    public function getTags(string $titlePath): array
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return [];
+        }
+
+        $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
+        if ($itemId === null) {
+            return [];
+        }
+
+        return $this->servarrTagProcessor->getTags($context, $itemId);
+    }
+
+    /**
+     * The file paths the Servarr API holds for a title path. Sonarr answers relative paths such
+     * as "Season 01/Show - S01E01.mkv", and Radarr and Lidarr answer absolute ones.
+     *
+     * An unheld title is a no-op. A missing identity or unanswered request is a failure.
+     *
+     * @return Result<list<string>>
+     */
+    public function getKnownFilePathsByTitlePath(string $titlePath): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::successWithArray([], 'No media manager covers "' . $titlePath . '".', LogLevel::Debug);
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailureOrNoOp()) {
+            return $found;
+        }
+
+        return Result::successWithArray(array_values($this->servarrFilesClient->getPaths($context, Cast::toInt($found->getValue()['id']))));
+    }
+
+    /**
+     * The language names by id of the connection that holds the path, or null when none holds
+     * it or it did not answer. A language edit sends only these ids, because each version
+     * numbers its own; see {@see ServarrLanguageMapper}.
+     *
+     * @return array<int, string>|null
+     */
+    public function languageIds(string $titlePath): ?array
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return null;
+        }
+
+        $read = $this->servarrLanguageClient->listLanguageNames($context)->log($this->resultHandler, __METHOD__);
+
+        return $read->isSuccess() ? $read->getValue() : null;
+    }
+
+    /**
+     * The files the service tracks for the title, or null when it could not be asked. A copy of
+     * a title the service holds at another folder has none of its files tracked, so it is empty.
+     *
+     * @return array<int, ServarrApiFile>|null
+     */
+    public function getFilesByTitlePath(string $titlePath): ?array
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return null;
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if (self::isCopy($found)) {
+            return [];
+        }
+        if (!$found->isSuccess()) {
+            return null;
+        }
+
+        return $this->servarrFilesClient->getFiles($context, Cast::toInt($found->getValue()['id']));
+    }
+
+    /**
+     * @param array<int, array{id: int, fields: array<string, mixed>}> $changes
+     * @return array<int, array{fileIds: array<int>, fields: array<string, mixed>, success: bool}>|null
+     */
+    public function editFiles(string $titlePath, array $changes): ?array
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return null;
+        }
+
+        $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
+        if ($itemId === null) {
+            return null;
+        }
+
+        if ($changes === []) {
+            return [];
+        }
+
+        $fileIds = array_fill_keys(array_map(
+            static fn(ServarrApiFile $file): int => $file->id,
+            $this->servarrFilesClient->getFiles($context, $itemId),
+        ), true);
+        foreach ($changes as $change) {
+            if (!isset($fileIds[$change['id']])) {
+                $this->logger->warning('The file update was refused because the connection does not list that file for this title.', LogCategory::forClass(self::class));
+                return null;
+            }
+        }
+
+        $results = $this->servarrFileEditorProcessor->updateFiles($context, $changes);
+        foreach ($results as $result) {
+            if ($result['success']) {
+                $this->servarrFilesClient->invalidate($context, $itemId);
+                break;
+            }
+        }
+
+        return $results;
+    }
+
+
+    /**
+     * @param TaskRunFile[]|null $taskRunFiles
+     * @return Result<MediaManagerFolderRename>
+     */
+    public function renameTitleDirectory(string $titlePath, ?array $taskRunFiles = null): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::dependencyFailure('No media manager owns this title');
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, __METHOD__);
+        if (self::isCopy($found)) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::dependencyFailure($found->getMessage(), LogLevel::Warning);
+        }
+        $item = $found->getValue();
+
+        return $this->servarrFolderRenameProcessor->renameTitleDirectory($context, $item, $taskRunFiles);
+    }
+
+    /**
+     * Waits for the move Sonarr or Radarr made of the item's folder to its new path.
+     *
+     * @return Result<mixed>
+     */
+    public function awaitTitleFolderMove(string $newTitlePath, int $itemId): Result
+    {
+        $context = $this->resolveContext($newTitlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::dependencyFailure('No media manager owns this title');
+        }
+
+        return $this->servarrCommandProcessor->awaitMove($context, $itemId);
+    }
+
+    /**
+     * The folder the media manager suggests for a title, read without sending it anything.
+     *
+     * A copy the service holds at another folder is a no-op with
+     * {@see MediaManagerNoItemReason::HeldAtAnotherFolder}. A title the service does not hold
+     * is a no-op or an invalid argument, and a request that went unanswered is a failure.
+     *
+     * @return Result<MediaManagerFolderSuggestion>
+     */
+    public function suggestTitleDirectory(string $titlePath): Result
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return Result::noOp('No media manager covers this title', LogLevel::Debug);
+        }
+
+        $found = $this->titleResolver->resolve($context, $titlePath, sendOwedFolder: false)->log($this->resultHandler, __METHOD__);
+        if (self::isCopy($found)) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug)->withFailureReason(MediaManagerNoItemReason::HeldAtAnotherFolder);
+        }
+        if ($found->isNoOp() || $found->isInvalidArgumentFailure()) {
+            return Result::noOp($found->getMessage(), LogLevel::Debug);
+        }
+        if (!$found->isSuccess()) {
+            return Result::dependencyFailure($found->getMessage(), LogLevel::Warning);
+        }
+
+        return $this->servarrFolderRenameProcessor->suggestFolder($context, $found->getValue());
+    }
+
+    /**
+     * @return array<string, array{totalScore: int, breakdown: array<int, array{id: int, name: string, score: int}>}>|null
+     */
+    public function getEpisodeFilesCustomFormatScores(string $titlePath): ?array
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return null;
+        }
+
+        $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
+        if ($itemId === null) {
+            return null;
+        }
+
+        return $this->servarrCustomFormatProcessor->getItemFilesCustomFormatScores($context, $itemId);
+    }
+
+    public function getQualityProfile(string $titlePath): ?ServarrQualityProfile
+    {
+        $context = $this->resolveContext($titlePath, __FUNCTION__);
+        if ($context === null) {
+            return null;
+        }
+
+        $itemId = $this->resolvedItemId($context, $titlePath, __METHOD__);
+        if ($itemId === null) {
+            return null;
+        }
+
+        return $this->servarrCustomFormatProcessor->getItemQualityProfile($context, $itemId);
+    }
+
+    /**
+     * Whether the resolver refused a copy of a title the service holds at another folder. The
+     * resolver logged that at info, and the copy is skipped rather than reported as a failure.
+     *
+     * @param Result<mixed> $found
+     */
+    private static function isCopy(Result $found): bool
+    {
+        return $found->isNoOp() && $found->getFailureReason() === MediaManagerNoItemReason::HeldAtAnotherFolder;
+    }
+
+    /** The item id the resolver finds for a path inside the title, or null after it logs why not. */
+    private function resolvedItemId(ServarrContext $context, string $titlePath, string $origin): ?int
+    {
+        $found = $this->titleResolver->resolve($context, $titlePath)->log($this->resultHandler, $origin);
+
+        return $found->isSuccess() ? Cast::toInt($found->getValue()['id']) : null;
+    }
+
+    private function resolveContext(string $titlePath, string $operation): ?ServarrContext
+    {
+        $context = $this->servarrContextProcessor->create($titlePath);
+        if ($context !== null) {
+            return $context;
+        }
+
+        $this->logger->debug(sprintf(
+            'Skipping %s for unsupported media path: %s',
+            $operation,
+            $titlePath,
+        ), LogCategory::forClass(self::class));
+
+        return null;
+    }
+}

@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Series Status Colors",
+  "category": "Series",
+  "description": "Colors series status: green for continuing, amber for upcoming, and gray for ended.",
+  "keywords": [
+    "airing",
+    "continuing",
+    "ended",
+    "upcoming",
+    "returning",
+    "canceled"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ss_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_mediamanager_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_mediamanager_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_mediamanager_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_thetvdb_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_thetvdb_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_thetvdb_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_themoviedb_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_themoviedb_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_themoviedb_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      }
+    ]
+  }
+}

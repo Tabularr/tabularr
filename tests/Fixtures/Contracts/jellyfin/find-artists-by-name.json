@@ -1,0 +1,58 @@
+{
+    "product": "jellyfin",
+    "case": "find-artists-by-name",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Two lookups, because neither alone is correct: NameStartsWith matches the server's SORT name, which drops a leading article, so an invented band filed as \"Quarry Lights, The\" is not found under \"The Quarry Lights\"; searchTerm finds it and buries an exact match under hundreds of near misses on Emby. Whichever the live name needed, the request(s) the client actually made are here.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/Items?ParentId=a5c0f776078ebb20c98aae6919b66581&Recursive=true&IncludeItemTypes=MusicArtist&NameStartsWith=Memixjpxj&Limit=50&Fields=Path&UserId=00000000000000000000000000000001",
+        "query": {
+            "ParentId": "a5c0f776078ebb20c98aae6919b66581",
+            "Recursive": "true",
+            "IncludeItemTypes": "MusicArtist",
+            "NameStartsWith": "Memixjpxj",
+            "Limit": "50",
+            "Fields": "Path",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:15 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "Memixjpxj",
+                    "ServerId": "[redacted]",
+                    "Id": "a841b397e25b7e6b52f585ffde0d458b",
+                    "Path": "/fixtures/media/Todip/Memixjpxj",
+                    "ChannelId": null,
+                    "RunTimeTicks": 0,
+                    "IsFolder": true,
+                    "Type": "MusicArtist",
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "Rcsbkm-Cfzvbzlia",
+                        "ItemId": "a841b397e25b7e6b52f585ffde0d458b"
+                    },
+                    "ImageTags": [],
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                }
+            ],
+            "TotalRecordCount": 1,
+            "StartIndex": 0
+        }
+    }
+}

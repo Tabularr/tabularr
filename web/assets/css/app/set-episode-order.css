@@ -1,0 +1,357 @@
+/* The Set Episode Order, Pin to TheTVDB, and Undo Episode Order dialogs, and the table of the
+   orders the app set on Metadata Matches. */
+
+.so-stack,
+.so-box {
+    container-type: inline-size;
+}
+
+.so-stack {
+    display: grid;
+    gap: var(--space-7);
+}
+
+.so-stack > * {
+    min-width: 0;
+}
+
+.so-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--space-6);
+    margin: 0;
+}
+
+.so-facts dt {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.so-facts dd {
+    margin: 2px 0 0;
+    color: var(--text-emphasis);
+}
+
+.so-new {
+    width: 100%;
+}
+
+/* The new order takes two columns of the facts, so the name of a long order fits its menu. */
+.so-facts__new {
+    grid-column: span 2;
+}
+
+/* Scoped to the toolbar, so it outranks the full width every list in a dialog has. The menu is as
+   wide as its longest order, and its text stops as far from the arrow's cell as it starts from the
+   menu's left edge, so Best Fit of Each Series does not run into the arrow. */
+.list-toolbar .so-wish {
+    flex: none;
+    width: auto;
+    max-width: 100%;
+}
+
+/* It names the select and both of its classes, so it outranks the small select's own padding. */
+.list-toolbar select.control.so-wish {
+    padding-right: calc(var(--ctl-chevron-cell) + var(--ctl-padding-x-compact));
+}
+
+/* Buttons that do not fit beside each other go on a row below, under a line of their own. */
+.so-filter {
+    flex-wrap: wrap;
+}
+
+.so-filter > .segmented-control__item {
+    flex: 1 0 auto;
+    box-shadow: 0 -1px 0 var(--ctl-border);
+}
+
+.so-sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+    align-items: center;
+}
+
+.so-checks:not([hidden]) {
+    display: grid;
+    gap: var(--space-5);
+}
+
+/* The box and the link that answers why, on one line while they fit. */
+.so-preserve {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    align-items: baseline;
+}
+
+/* The accounts on one line, cut where they do not fit, and each mix as a badge on a line of its
+   own, so every row of one kind is as tall as the next. */
+.so-watch {
+    min-width: 190px;
+    font-size: var(--text-caption);
+}
+
+.so-watch__stack {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    max-width: 260px;
+}
+
+.so-watch__names {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.so-name {
+    min-width: 190px;
+    white-space: nowrap;
+}
+
+/* The libraries of a series read as a list where the columns do not fit, and each stands on a line
+   of its own where they do. */
+.so-library + .so-library::before {
+    content: ", ";
+}
+
+/* The list of series shares the dialog's width in fixed parts, so each column keeps its width from
+   page to page whatever the names on the page, and a long name or order is cut, with the whole of
+   it on hover, rather than squeezing the columns beside it. Watch History takes what is left. */
+@container (width >= 960px) {
+    .so-series {
+        table-layout: fixed;
+    }
+
+    .so-series__check {
+        width: 2.75rem;
+    }
+
+    .so-series__name {
+        width: 18%;
+    }
+
+    .so-series__now {
+        width: 15%;
+    }
+
+    .so-series__new {
+        width: 21%;
+    }
+
+    .so-series__libraries {
+        width: 10%;
+    }
+
+    .so-series__episodes {
+        width: 12%;
+    }
+
+    /* The button that reads a series again from Plex, with the Out of Date marker above it when the
+       read is more than a week old, under a header that takes two lines where it must. */
+    .so-series__again {
+        width: 5.5rem;
+    }
+
+    /* Only the name is cut, beside the button that opens the episodes, because a cell that
+       clipped would scroll sideways when a button in it takes the focus. */
+    .so-series > tbody > tr > .so-name {
+        white-space: normal;
+    }
+
+    .so-series .so-name__text {
+        display: inline-block;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+
+    .so-series .so-name > .btn + .so-name__text {
+        max-width: calc(100% - var(--ctl-height-sm) - var(--space-2));
+    }
+
+    .so-series > tbody > tr > .so-now {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Each library stands on a line of its own and is cut as Order Now is, so a name such as
+       Series TV-4K is never broken at its hyphen into two pieces. */
+    .so-series .so-library {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .so-series .so-library + .so-library::before {
+        content: none;
+    }
+
+    .so-series > tbody > tr > td > select {
+        width: 100%;
+    }
+
+    .so-series .so-again {
+        white-space: normal;
+        text-align: center;
+    }
+
+    .so-series .so-again > .so-read {
+        justify-content: center;
+    }
+}
+
+.so-open > td {
+    padding: 0;
+    background: var(--bg-surface);
+}
+
+.so-inner {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-8) var(--space-8);
+}
+
+/* Where the columns do not fit, a row is a block with the name of each column before its value. */
+@container (width < 960px) {
+    .so-list,
+    .so-list > tbody:not([hidden]) {
+        display: block;
+    }
+
+    .so-list > thead {
+        display: none;
+    }
+
+    /* The list of series keeps only the box in its header, which checks every series of the filter. */
+    .so-series > thead {
+        display: block;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .so-series > thead > tr > th:not(.so-check) {
+        display: none;
+    }
+
+    .so-list > tbody > tr:not([hidden], .so-open) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: var(--space-4);
+        padding: var(--space-4) 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .so-list > tbody > .so-open:not([hidden]),
+    .so-list > tbody > tr > td {
+        display: block;
+    }
+
+    .so-list > tbody > tr > td {
+        grid-column: 1 / -1;
+        width: auto;
+        min-width: 0;
+        height: auto;
+        padding-block: var(--space-2);
+        border: 0;
+        text-align: start;
+        white-space: normal;
+    }
+
+    .so-list > tbody > tr > .data-table__actions {
+        text-align: start;
+    }
+
+    .so-list > tbody > tr > .so-name {
+        color: var(--text-emphasis);
+        font-weight: 600;
+    }
+
+    .so-list > tbody > tr > .so-check {
+        grid-column: 1;
+    }
+
+    .so-list > tbody > tr > .so-check + td {
+        grid-column: 2;
+    }
+
+    .so-list > tbody > tr > [data-so-label]::before {
+        display: block;
+        color: var(--text-muted);
+        content: attr(data-so-label);
+        font-family: var(--font-ui);
+        font-size: var(--text-caption);
+    }
+
+    .so-list .so-inner {
+        padding-inline: 0;
+    }
+}
+
+/* When a series was read from Plex, the marker of an old read, and the button that reads it again. */
+.so-read {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    align-items: center;
+    font-size: var(--text-caption);
+}
+
+.so-read-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-6);
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* The progress of the shown page stays on one line, so the toolbar keeps its height while it changes. */
+.so-progress {
+    white-space: nowrap;
+}
+
+/* While another order of a series is read, what it replaces stays in sight under a dimmed cover
+   with the busy spinner and the words that say so, near the top, where the order was chosen. A
+   row of the list is only dimmed, because a table part holds only rows. */
+.so-busy {
+    position: relative;
+}
+
+.so-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: var(--space-12);
+    border-radius: var(--radius-md);
+    background: var(--overlay-loading);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+}
+
+/* The words sit on a surface of their own, so the dimmed labels under them do not show through. */
+.so-loading__note {
+    display: inline-flex;
+    gap: var(--space-4);
+    align-items: center;
+    padding: var(--space-3) var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+tbody.so-busy > tr {
+    opacity: 0.55;
+}
+
+/* The busy spinner beside "Reading…" in a row of the list. */
+.so-list [data-set-order-waiting] > .spinner {
+    margin-inline-end: var(--space-3);
+}

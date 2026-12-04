@@ -1,0 +1,198 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Track Flag Dots",
+  "category": "Tracks",
+  "description": "Replaces audio and subtitle default and forced values with a green dot for yes and a red dot for no.",
+  "keywords": [
+    "streams",
+    "captions",
+    "flags",
+    "default",
+    "forced",
+    "yes",
+    "no",
+    "icon only"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "tfd_audio_default_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_audio_default_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_audio_forced_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_audio_forced_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_text_default_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_text_default_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_text_forced_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tfd_text_forced_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "utf:⏺",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

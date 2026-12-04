@@ -1,0 +1,32 @@
+{
+    "product": "jellyfin",
+    "case": "items-count-probe",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Limit=0, the count without paying for an item, plus the server own clock from the HTTP Date header. The watermark has to be in the SERVER clock domain, so the header is part of the contract rather than decoration.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/Items?ParentId=b0b6c93c185f583dbfc39c45b4e17951&Recursive=true&IncludeItemTypes=Movie&StartIndex=0&Limit=0",
+        "query": {
+            "ParentId": "b0b6c93c185f583dbfc39c45b4e17951",
+            "Recursive": "true",
+            "IncludeItemTypes": "Movie",
+            "StartIndex": "0",
+            "Limit": "0"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:13 GMT"
+        },
+        "body": {
+            "Items": [],
+            "TotalRecordCount": 21128,
+            "StartIndex": 0
+        }
+    }
+}

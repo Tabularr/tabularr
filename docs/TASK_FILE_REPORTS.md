@@ -1,0 +1,260 @@
+---
+covers:
+  - src/Tasks/Batch/Contracts/HasReportMode.php
+  - src/Tasks/Batch/Results/FileReport.php
+  - src/Tasks/Batch/Results/FileReportDetail.php
+  - src/Tasks/Batch/Results/FileReportTagTone.php
+  - src/Tasks/Batch/Results/ItemResult.php
+  - src/Tasks/Batch/Results/SkipReason.php
+  - src/Tasks/Batch/Results/TaskSkip.php
+  - src/Tasks/Execution/History/JobListedFileRepository.php
+  - src/Tasks/Execution/History/JobFileResult.php
+  - src/Tasks/Execution/History/JobFileState.php
+  - src/Tasks/Execution/History/TaskRunHistory.php
+  - src/Tasks/Execution/History/TaskFileHistoryRepository.php
+  - src/Tasks/Housekeeping/TaskHistoryPruner.php
+  - src/Tasks/Housekeeping/TaskResultRetention.php
+  - src/Web/Views/partials/task-monitor-row.php
+  - tests/PHPStan/Rules/TaskResultMustCarryReportRule.php
+  - tests/PHPStan/Rules/TaskSkipReasonMustBeDeclaredRule.php
+---
+
+# Task File Reports
+
+Every per-file result a task records says in words what happened to the file, including
+when nothing changed. The task monitor shows that report under the file's name, so a reader
+never opens a per-file log to learn why a file shows "No Change". A run keeps a narrow list
+of every file it looked at and a wide row only for a file with more to say, and both expire
+on their own schedules. [TASK_OUTCOMES.md](TASK_OUTCOMES.md) covers the resolution and effects
+a report accompanies.
+
+## The contract
+
+[CODING_STANDARDS "File reports"](CODING_STANDARDS.md#file-reports--every-result-says-what-happened-to-the-file)
+is the binding statement. It lists what each result type's report says, the builder for
+each, and the wording rule.
+
+- A failure's first line is its cause, as fixed text. The failures box groups files by that
+  line, so "Could not read the subtitle tracks" groups and "Failed to read /tv/Show/ep1.mkv"
+  never does. A path, an ID, or a tool's output follows it.
+- A Find report puts the measured value beside its threshold, as "Bitrate 2.1 Mb/s, under
+  3 Mb/s". A Check report names the problem it found.
+- A dry run writes the report a real run would, worded with "Would".
+- A tag row names its `FileReportTagTone`, which `FileReportDetail::tags()` requires:
+  `Removed`, `Added`, `Changed`, `Kept`, `Found`, or `Fact`. `BadgeTone::forReportTag()` draws
+  it, and the Staged Files changes view puts a removed row in its removed column and an
+  added row in its added column. The task monitor draws every tag so that it wraps, because a
+  tag can be a whole file name, such as a sidecar that Rename Files renamed.
+- `subject` names what a row stands for when that is more than its file, such as the series a
+  `tvshow.nfo` or a Plex lock speaks for. A task that works on whole titles implements
+  `NamesRowSubjectInterface`, and `BatchItemProcessor::countAndPersistOutcome()` puts its
+  `rowSubject()` answer on the report, so the task monitor names the row after the title and
+  shows its folder under Full paths. Rename Title Folders to Match Media Manager sets the
+  subject itself on the one row of a title it asks Sonarr or Radarr about, and a
+  `RenameReport::NEW_NAME` tag on that report shows the folder's new name in place of the
+  title. The column keeps the field only when it is not empty.
+- `written` is the time and size of the file a row that stands for no library file wrote, such
+  as Write NFO Files' row of a `tvshow.nfo`, read right after the write as a `WrittenStamp`. The
+  Written File dialog compares the file with it, and the column keeps the field only when a run
+  set it.
+
+## How a result carries its report
+
+- `ItemResult::unchanged()` and `ItemResult::skipped()` in `App\Tasks\Batch\Results` return
+  a success `Result` carrying the evaluated or skipped `ProcessOutcome` with its report. The
+  report is what a person reads and the `Result` message is what the per-file log records,
+  so each keeps its own voice and level. An empty log message logs the report's line.
+- `App\Core\Models\Result` knows nothing about reports, which the layer rule requires.
+  Shared code that leaves a file as it was returns a typed outcome naming what it left and
+  why, as `SubtitleConversionOutcome::$left` does with a `TrackLeftReason`, and the task words
+  it. Copying the shared code's log message into the summary would put a path in it and tie
+  the report to a log line.
+- `FileReport::failure()` makes a failure's first line the summary and turns the later lines
+  and the cause chain into one `output` detail. A task wraps a shared failure in its own
+  cause with `->withCause($inner)`, so the monitor reads "Could not read the subtitle tracks"
+  and Details shows what the tool said. A copy that failed because a share stopped answering
+  is the exception: `FileTransfer` gives it `TransferFailure::ShareStoppedAnswering`, and the
+  engine finds that reason anywhere in the cause chain and reports `TransferFailure::SUMMARY`,
+  with the copy's sentence that names the share and says what to do, and the system's own words
+  as output. `BatchItemProcessor::checkItem()` reports a file it does not find the same way when
+  `HoldingShare::notAnswering()` says that the share holding it does not answer, because such a
+  file is not known to be gone. That file fails rather than being skipped as "File not found", and
+  a share found silent stays silent for the rest of the run, so the share is not waited for once
+  per file.
+- The engine words its own refusals, and a task returns them as they are: the mutation claim
+  finding the file gone, `FileReport::REASON_GONE_BEFORE_CHANGE`, a claim timeout, the
+  file-in-use deferral with the program that holds the file, the read only refusal, the safety
+  policy that protects the file, and the time limits.
+- A bare no-op that still reaches the engine records an evaluated outcome with no report, and
+  the monitor falls back to the profile's "No Change".
+
+`DeferredOutcomeClassifier` keeps an evaluated outcome with a report deferrable, because a
+report is not an effect, and `DeferredResolutionBuffer` hands the report to
+`TaskRunHistory::addResolvedBatch()` with the rest of the batch.
+
+## Surfaces that show a per-file result
+
+| Surface | Reads the report | Notes |
+|---|---|---|
+| Task monitor row, `task-monitor-row.php` | Yes | The summary is the result line under the name, and the details render with Details on |
+| Failures box, `TaskFileHistoryRepository::getFailureGroupsForJob()` | Yes | Groups failed files by summary |
+| Staged Files list, `StagedFilesPresenter` | Yes | The chips under a name are the report's tag labels, or the summary when it has none |
+| Staged Files changes view, `StagedChangesPresenter` | Yes | The report's tag rows, then the output's probe compared with the stored MediaInfo |
+| Task log line, `FileReport::toLogLine()` | For changed and would-change results | `AbstractBatchProcessor::reportLine()` logs the report as the file's one result line |
+| Media detail panel task history, `MediaHistoryPresenter` | Yes, while the run data lives | `FileHistoryRepository` reads the report from the run, and a change keeps its summary on its `media_file_events` row after that |
+| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md)'s own row and the staging run's row | Yes | `StagedDecisionReport` keeps the task's report and adds the decision |
+| Dashboard and the run's closing sentence | No | They are counts from `TaskRunSummary` |
+| Events page | No | It holds warning and error log lines, which come from the `Result` messages |
+
+## The guard
+
+`TaskResultMustCarryReportRule` checks every class under `App\Tasks\User\` and
+`App\Tasks\Extraction\` that extends `AbstractBatchProcessor`. It reports six shapes, each
+with its own identifier.
+
+| Identifier | Flags | The fix |
+|---|---|---|
+| `taskReport.noOp` | `Result::noOp()` | `ItemResult::unchanged()` with the reason |
+| `taskReport.dryRunNoOp` | `Result::dryRunNoOp()` | `markWouldChange()->report()` with the real run's report |
+| `taskReport.outcomeWithoutReport` | A `ProcessOutcome` constructor without `withReport()`, or a builder built without `report()` | Attach the report |
+| `taskReport.bareSuccess` | `return Result::success()` from `processItem()` | Return a `ProcessOutcome` with its report |
+| `taskReport.passthrough` | `if ($r->isFailure()) { return $r; }` and its no-op siblings | Wrap the failure with `->withCause($r)`, or translate the no-op |
+| `taskReport.failureCause` | A failure whose first line is not literal text | Put the cause first, and the path or message after it |
+
+The allowlist in `phpstan.neon` maps a class to the checks it does not pass yet, and holds
+only the [Rename Files](../site/content/manual/manage-tasks/rename-files.md) passthrough, which the rule cannot tell from the engine's claim. A
+class that passes a listed check fails the build with `taskReport.staleAllowlist`. A claim
+from `claimFileForMutation()` is exempt from the passthrough check, and `prepareDiscovery()`
+is exempt from every check, because its `Result` describes the run.
+
+The rule cannot see a task with no `processItem()`, whose base class answers every file, a
+service that builds outcomes outside a processor, or whether a tag row's tone fits what it
+names. A reviewer checks those.
+
+`TaskSkipReasonMustBeDeclaredRule` holds a task's own reasons to the constants it declares,
+as [CODING_STANDARDS "Skip reasons"](CODING_STANDARDS.md#skip-reasons--declared-on-the-task)
+states. A reason given as text is `taskSkip.undeclared`, and a malformed declaration has
+its own identifier.
+
+## Blocked reasons
+
+A file is blocked when the task would have worked on it and something stopped the task, such as a
+name that is taken. The constant of such a reason is declared as
+`#[SkipReason(when: '…', blocked: true)]`. A reason that comes from an option the person set, such as
+Convert Video to MKV off, is an ordinary skip, and so is one for a file that needed nothing. A file
+the run found a fault in and left is blocked even where an option kept the fix from it. A run stores the reason as text, so
+`BlockedReasons::contain()` matches the text to the task's declarations, with each placeholder
+standing for any text. A second sentence is advice that names an option, so only the first has to
+match. An earlier run reads the same unless the first sentence has been reworded since, and nothing
+more is stored. `BlockedReasonsTest` holds that no ordinary reason matches. The engine's own blocked reasons and a
+read only refusal hold for every task.
+
+The task monitor and the row lane draw a blocked file in the warning tone with
+`Icon::StatusBlocked`, whether its outcome is a skip or unchanged. `BlockedReasons::condition()` is
+the same answer as SQL, so the monitor's Blocked tab and the count beside a result read the stored
+reasons and nothing else is stored. The no-op prune clears them, so an older run counts no blocked
+file.
+
+## The run's file list
+
+A run keeps three runtime.db tables about its files, and the main database keeps two durable
+ones.
+
+| Table | Holds | Lives |
+|---|---|---|
+| `runtime.job_listed_files` | One row per file in the run: its `seq`, `media_file_id`, `state`, `reason_id`, and `job_file_id` | Until a retention period clears it |
+| `runtime.job_file_reasons` | Each distinct reason the run gave for leaving a file alone, once per run | With the list |
+| `runtime.job_files` | A detail row for a file with more to say | Until the result period, except a trash ledger and a track edit whose version is live |
+| `media_file_events` | One row per durable change, with the report summary in `details_json` | Never pruned |
+| `task_processed_files` | The skip-processed memory and the rejection skips | Never pruned by age |
+
+A list row's `state` is a `JobFileState` code, stored and never renumbered: queued 0,
+processing 1, changed 2, unchanged 3, skipped 4, failed 5, and staged 6. Each resolved state is
+one monitor tab, and queued and processing show under All only. `JobFileState::fromResult()`
+maps a resolution and effect to a state: a failure and a skip outrank every effect, so a
+deferral stays a skip, and an evaluated file is staged, changed when the run changed it,
+would change it, matched it, or produced a file, and unchanged otherwise.
+
+The monitor lists files by `seq`, the order discovery seeded them. Discovery sorts by full
+path, so `seq` order is show, then season, then episode, and a file added later appends.
+Alphabetical filename order would cost a stored sort name in every row and its indexes.
+
+A report's `code` names an action the task monitor offers on the file, or a way it draws the
+row. A skip carries one with `TaskSkip::withCode()`, and a dry run of Write NFO Files carries
+`CODE_NFO_COMPARE`, which opens Compare. `CODE_WHOLE_NAME` shows the file's whole name, wrapping
+rather than cut at the row's edge, with the report's details shown without the Details toggle,
+which Shorten Long Filenames uses for a name it shortened or could not shorten enough.
+
+A `.plexmatch` or NFO file a run wrote opens read only from the row, through
+`WrittenFileReader`. A file beside a library file is the `sidecar_written` event the run recorded,
+whose `details_json` keeps the `path` it wrote, and the row's `written_files` names each such
+event. A series' `tvshow.nfo` or an album's `album.nfo` has a row of its own with no
+`media_file_id`, which opens when the run changed it. The request names only the run and the event
+or the row, never a path, and the reader opens neither a link nor a file that is not a
+`.plexmatch` or NFO file, so the view can show no file the run did not write.
+
+The view says the file changed after the run wrote it when its size or its time, within two
+seconds, no longer matches the `WrittenStamp` the run read right after the write, which the event
+keeps as `written` in its `details_json` and the row of a `tvshow.nfo` keeps on its report. The
+file's own time is compared with itself, so a file server whose clock runs ahead of Tabularr's no
+longer makes a file nothing touched look changed. A record from before runs kept the stamp falls
+back on the run's own time of the write.
+
+A skipped or unchanged file whose report is one sentence, with no details, no code, and no
+subject, keeps that sentence as a reason ID, and readers rebuild the report from it.
+`JobFileResult::needsDetail()` decides when a file also gets a `job_files` row:
+
+- Its state is changed, failed, or staged, or it carries an effect.
+- Its report has details, a code, or a subject, so it is not a reason.
+- It wrote a per-file log, put backup copies in the trash, or stored Finder data.
+- It produced a new media file.
+- It has no `media_files` row yet, so the detail row holds its path.
+
+A result that names its file by path, as one past the run's time limit does, lands on the row the
+run lists that file's ID on.
+
+Most files in a whole-library run are skipped or unchanged, so the narrow list keeps a large
+run small and fast to page.
+
+Finalization moves every list row still queued or processing to a resolution. A canceled
+run's unreached files become skipped with "Not reached before the run was canceled", and the
+same sweep runs where a cancel is recorded, because a terminated worker never reaches its
+own.
+
+## A run that only reports
+
+`task_processed_files` is what Skip Processed Files reads, so a file it holds is passed over by
+the task's next run. A dry run writes none. A run that only reports, of a task that changes files
+on other runs, writes none either, so a run that changes files reaches every file a report named.
+Such a task implements `HasReportMode`, whose `runOnlyReports()` answers from the run's options,
+and `BatchItemProcessor` asks it before it keeps a file's result. Repair Files Missing Audio or Video
+with Rebuild Unreadable Containers off is the one. The run's file list still holds every result.
+
+A task that only ever reports writes no files and keeps marking what it checked, so a finder
+passes over a file it has looked at. `TaskReportModeInventoryTest` holds the tasks with a report
+mode, and fails a writing task whose option says that without it the task only reports.
+
+## Retention
+
+| Setting | Default | Clears |
+|---|---|---|
+| `tasks.prune.noop_age_days` | 30 days | The skipped and unchanged list rows, and their reasons, of runs finished before the cutoff |
+| `tasks.prune.age_days` | 30 days | Every list row, reason, and detail row of runs finished before the cutoff, except a trash ledger |
+| `jobs.prune.age_days` | 90 days | The job row |
+
+`tasks.prune.enabled` governs both result prunes, and `TaskHistoryPruner` runs them from
+[Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md). The settings save refuses a no-op period longer than the result period,
+and a result period longer than the record period. The job keeps its counts, so the monitor
+reads a pruned run's tab counts from the job and says the list was cleared.
+
+Every `job_files` row prunes at its cutoff. The records an undo reads live in the main
+database: the backup copies a run kept in `task_trash_copies`, which retention and Empty
+remove with their copies, and a track edit's old properties in `task_track_reverts`, which
+the same pass deletes once the edit's output is no longer live, because
+[Restore](FILE_RESTORE.md) refuses it then.
+
+File history outlives the run data through `media_file_events`. `TaskRunHistory` copies a
+change's report summary into the event's `details_json` under `summary`, and only that
+sentence, so the media detail panel still says what a task did after the run is pruned. An
+unchanged file's report is never copied to the main database, which the change log keeps to
+changes.

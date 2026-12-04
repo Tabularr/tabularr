@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Loose Titles",
+  "category": "Metadata",
+  "description": "Finds files that became a title of their own, with no title folder.",
+  "keywords": ["unmatched", "classification", "identity"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_file",
+        "field": "parse_state",
+        "operator": "eq",
+        "values": [
+          "Loose title"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

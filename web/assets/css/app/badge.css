@@ -1,0 +1,186 @@
+/* The badge: a read-only label that names a state, a count or a fact.
+
+   `App\Web\Presenters\Badge` and `app/badge` draw every one. The box is `.badge`, a pill
+   with a hairline edge in sentence case, holding text, an optional leading icon and an
+   optional live `state-dot`, whose green is the state's rather than the text's. A lone number reads as a circle, because the
+   minimum width equals the height. A badge never shrinks below its label, so a row too
+   narrow for its badges clips them rather than overlapping their text, unless it is `--fit`,
+   which shrinks and ends its label with an ellipsis.
+
+   The default is 20px at the caption size. `--sm` is 17px at the micro size for a dense
+   row. The tones `--accent`, `--accent2`, `--info`, `--success`, `--warning` and `--danger` tint the fill
+   and the edge, `--accent-highlight` marks the reader's own unsaved edits, a changed value or a
+   count of them, on an opaque fill that keeps its tint on a selected row, and `--muted`
+   dims the text. `--tone` takes its wash, edge and text from `--badge-tone-bg`,
+   `--badge-tone-border` and `--badge-tone-text`, which a feature sets on an ancestor to a
+   tone's roles when the tone is data, such as a run's state, and a row that tints itself sets
+   `--badge-tone-fill` to the wash over a ground of its own. `--mono` sets a codec, a
+   language or a path in the code font, `--wrap` lets a long value break onto a second line,
+   `--fit` lets a label of text alone shrink to its row and end with an ellipsis,
+   and `--overlay` is the translucent fill for a badge on artwork. */
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.badge[hidden] {
+    display: none;
+}
+
+/* A badge that is a link says so by its edge on hover rather than by an underline. */
+a.badge {
+    text-decoration: none;
+}
+
+a.badge:hover,
+a.badge:focus-visible {
+    border-color: currentcolor;
+    text-decoration: none;
+}
+
+.badge > i {
+    flex: 0 0 auto;
+}
+
+.badge--sm {
+    min-width: 17px;
+    height: 17px;
+    padding: 0 var(--space-3);
+    font-size: var(--text-micro);
+}
+
+.badge--mono {
+    font-family: var(--font-mono);
+    font-weight: 400;
+}
+
+/* A value long enough to wrap, such as a pair of paths, breaks inside the badge rather
+   than overflowing its row. */
+.badge--wrap {
+    flex-shrink: 1;
+    justify-content: flex-start;
+    max-width: 100%;
+    height: auto;
+    min-height: 20px;
+    padding-block: 1px;
+    line-height: 1.3;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.badge--sm.badge--wrap {
+    min-height: 17px;
+}
+
+/* A label in a row that may be too narrow for it, such as a track's last fact in a narrow Edit
+   Tracks list, shrinks to the room left and ends with an ellipsis, so a reader sees that it was
+   cut rather than a word that stops at the edge. It holds a label of text alone, because a block
+   box is what draws an ellipsis, and it keeps room for a letter and the ellipsis. */
+.badge--fit {
+    display: inline-block;
+    flex-shrink: 1;
+    min-width: calc(2 * var(--space-4) + 2ch);
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 18px;
+    text-overflow: ellipsis;
+}
+
+.badge--sm.badge--fit {
+    line-height: 15px;
+}
+
+.badge--muted {
+    color: var(--text-muted);
+}
+
+.badge--accent {
+    border-color: var(--accent-border);
+    background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--bg-elevated);
+    color: var(--accent-text);
+}
+
+/* The gold, for a badge that has to read apart from a teal one beside it, such as a track's
+   Forced flag beside its Default flag. */
+.badge--accent2 {
+    border-color: var(--accent2-border);
+    background: linear-gradient(var(--accent2-bg), var(--accent2-bg)), var(--bg-elevated);
+    color: var(--accent2-text);
+}
+
+.badge--info {
+    border-color: var(--info-border);
+    background: linear-gradient(var(--info-bg), var(--info-bg)), var(--bg-elevated);
+    color: var(--info-text);
+}
+
+.badge--success {
+    border-color: var(--success-border);
+    background: linear-gradient(var(--success-bg), var(--success-bg)), var(--bg-elevated);
+    color: var(--success-text);
+}
+
+.badge--success > i {
+    color: var(--success-icon);
+}
+
+.badge--warning {
+    border-color: var(--warning-border);
+    background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated);
+    color: var(--warning-text);
+}
+
+.badge--warning > i {
+    color: var(--warning-icon);
+}
+
+.badge--danger {
+    border-color: var(--danger-border);
+    background: linear-gradient(var(--danger-bg), var(--danger-bg)), var(--bg-elevated);
+    color: var(--danger-text);
+}
+
+.badge--danger > i {
+    color: var(--danger-icon);
+}
+
+.badge--accent-highlight {
+    border-color: var(--accent-highlight-border);
+    background: var(--modified-bg);
+    color: var(--modified-text);
+}
+
+.badge--tone {
+    border-color: var(--badge-tone-border, var(--border));
+    background: var(--badge-tone-fill, var(--badge-tone-bg, var(--bg-elevated)));
+    color: var(--badge-tone-text, var(--text));
+}
+
+/* On artwork a tint takes the picture's color, so the fill is opaque and the text is the
+   header's. `--badge-overlay-bg` sets a lighter tint where the badge is a fact rather than a
+   label, such as the detail band's type and year. */
+.badge--overlay {
+    border-color: transparent;
+    background: var(--badge-overlay-bg, var(--header-chip-bg));
+    color: var(--header-text);
+    font-weight: 500;
+}

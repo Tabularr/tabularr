@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Series Not in Sonarr",
+  "category": "Series",
+  "description": "Finds series with no linked media manager title.",
+  "keywords": ["missing", "Sonarr", "unmatched"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "mediamanager_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "missing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

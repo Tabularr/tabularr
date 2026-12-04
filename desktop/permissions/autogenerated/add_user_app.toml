@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-user-app"
+description = "Enables the add_user_app command without any pre-configured scope."
+commands.allow = ["add_user_app"]
+
+[[permission]]
+identifier = "deny-add-user-app"
+description = "Denies the add_user_app command without any pre-configured scope."
+commands.deny = ["add_user_app"]

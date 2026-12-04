@@ -1,0 +1,268 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskQueueRepository;
+
+/**
+ * Central authority for which queued job may run next, and for claiming it.
+ *
+ * Two independent drain paths depend on it, so their eligibility rules cannot drift apart:
+ *
+ *  - {@see TaskWorkerService}, where a finishing worker chains into the next eligible queued
+ *    job and runs it in-process.
+ *  - {@see TaskHandler}, which after queueing a job, and on any launch, first reconciles
+ *    orphaned jobs and then bootstraps a fresh worker subprocess for each eligible queued
+ *    job. That also self-heals a job stranded behind a crashed worker, because
+ *    reconciliation frees the dead worker's path first.
+ *
+ * Eligibility mirrors the launch-time gates in {@see TaskHandler::launch()}:
+ *   - allowDuplicateWhileRunning;
+ *   - the per-task parallelLimit;
+ *   - the global tasks.max_parallel_workers cap, which a task that runs beside every other
+ *     task neither counts toward nor waits for, see {@see TaskRegistry::keysBesideEveryTask()};
+ *   - per-file exclusivity among mutating tasks only. Two tasks that edit or rename the same
+ *     file may not run at once, because they would clobber each other's output. A file-safe
+ *     task never contends. The match is on the exact file, so a directory-scoped job never
+ *     blocks other tasks on files under it.
+ *
+ * The claim is an atomic `UPDATE ... WHERE status = 'queued'`, so two workers cannot claim
+ * the same job. A transient overshoot of a parallelLimit is possible when two workers pass
+ * the count check for different jobs at the same instant, which matches the system-task
+ * behavior and self-corrects as jobs finish.
+ */
+class QueuedJobGate
+{
+    public function __construct(
+        private readonly TaskQueueRepository $taskQueueRepository,
+        private readonly TaskRegistry        $taskRegistry,
+        private readonly Config            $config,
+        private readonly ResultHandler     $resultHandler,
+        private readonly LoggerInterface   $logger,
+    ) {}
+
+    /** @return string[] Every registered task key, system and user, which is the natural draining set. */
+    public function allTaskKeys(): array
+    {
+        return array_keys($this->taskRegistry->all());
+    }
+
+    /**
+     * Find the oldest queued job among $taskKeys that is eligible to run right now and claim
+     * it atomically, moving it from queued to starting. It returns the claimed job, or null
+     * when nothing is eligible or claimable.
+     *
+     * The queue is read a page at a time to its end, because the oldest waiting runs can all
+     * be runs that must wait, such as the imports of a whole series behind the one run their
+     * task allows at a time, and a run behind them that can start must still be found. A task
+     * that cannot start now is judged once and left out of the later pages, so a long line of
+     * its runs costs one page.
+     *
+     * @param string[] $taskKeys
+     */
+    public function claimNextEligible(array $taskKeys, int $workerPid): ?TaskJob
+    {
+        // Running counts grouped by task key, fetched once before the loop rather than with a
+        // countRunningByTaskKey call per queued job, which produced 90 identical queries in
+        // one request. The map may be a few milliseconds stale, and the atomic claim below
+        // remains the authority. A failed fetch makes every job ineligible for this sweep
+        // rather than reading as zero running, because treating an error as an empty map
+        // could launch a duplicate of a running task.
+        $runningByTaskKey = $this->fetchRunningCountsByTaskKey();
+        if ($runningByTaskKey === null) {
+            return null;
+        }
+
+        // Conflicts are resolved once per task key for this sweep. Each lookup rebuilds the
+        // registry, about 1.6 ms, and a sweep reads every queued job.
+        /** @var array<string, list<string>> $conflictsByTaskKey */
+        $conflictsByTaskKey = [];
+        /** @var array<string, bool> $mayStartByTaskKey Whether the task's own limits let one more run start. */
+        $mayStartByTaskKey = [];
+        $capHasRoom = null;
+        $besideKeys = $this->taskRegistry->keysBesideEveryTask();
+        $launcher = null;
+        $remainingTaskKeys = array_values($taskKeys);
+        $afterId = 0;
+
+        while ($remainingTaskKeys !== []) {
+            $queuedResult = $this->taskQueueRepository->listQueuedJobsByTaskKeys($remainingTaskKeys, SettingsRegistry::QUEUE_DRAIN_PAGE_SIZE, $afterId)
+                ->log($this->resultHandler, __METHOD__);
+            if ($queuedResult->isFailure()) {
+                return null;
+            }
+            $page = $queuedResult->getValue();
+
+            foreach ($page as $job) {
+                if (!$job instanceof TaskJob) {
+                    continue;
+                }
+                $afterId = max($afterId, $job->id);
+
+                $definition = $this->taskRegistry->get($job->taskKey);
+                if ($definition === null) {
+                    continue;
+                }
+                $conflictingTaskKeys = $conflictsByTaskKey[$job->taskKey] ??= $this->taskRegistry->conflictingTaskKeys($definition);
+
+                $mayStartByTaskKey[$job->taskKey] ??= $this->taskMayStart($job->taskKey, $definition, $runningByTaskKey, $conflictingTaskKeys);
+                if (!$mayStartByTaskKey[$job->taskKey]) {
+                    continue;
+                }
+
+                // The global cap holds for every task but one that runs beside every other
+                // task, so under a full cap the sweep goes on only for the runs of such a task.
+                $capHasRoom ??= $this->workerCapHasRoom($besideKeys);
+                if (!$capHasRoom && !in_array($job->taskKey, $besideKeys, true)) {
+                    $remainingTaskKeys = array_values(array_intersect($remainingTaskKeys, $besideKeys));
+                    if ($remainingTaskKeys === []) {
+                        return null;
+                    }
+                    continue;
+                }
+
+                if (!$this->filesAreFree($job, $definition)) {
+                    continue;
+                }
+
+                // A mutating task claims the job and the per-file lock in one atomic
+                // transaction, so two workers cannot both start on the same file. The path
+                // check above is a cheap pre-filter, and this claim is the arbiter that
+                // closes the check-then-act race. A file-safe task never contends, so it takes
+                // the plain row claim.
+                //
+                // The claim records this process as the run's launcher, so a run whose
+                // launcher stops before it starts a worker is queued again at the next sweep of
+                // orphaned runs. The mark is read once per drain, because on macOS it costs a
+                // subprocess.
+                $launcher ??= ProcessIdentity::current();
+                $claimResult = $definition->mutatesFiles()
+                    ? $this->taskQueueRepository->claimQueuedJobWithPathLocks($job->id, $workerPid, $job->targetPaths, $conflictingTaskKeys, $launcher)
+                        ->log($this->resultHandler, __METHOD__)
+                    : $this->taskQueueRepository->claimQueuedJob($job->id, $workerPid, $conflictingTaskKeys, $launcher)
+                        ->log($this->resultHandler, __METHOD__);
+                if ($claimResult->isFailure() || !$claimResult->getValue()) {
+                    // The race went to another worker, or a live mutating job holds the file by
+                    // database arbitration, so the next queued job is tried.
+                    continue;
+                }
+
+                $this->logger->debug(sprintf(
+                    'Claimed queued job #%d for task %s (worker_pid=%d).',
+                    $job->id,
+                    $job->taskKey,
+                    $workerPid,
+                ), LogCategory::forClass(self::class));
+
+                return $job;
+            }
+
+            if (count($page) < SettingsRegistry::QUEUE_DRAIN_PAGE_SIZE) {
+                break;
+            }
+            $remainingTaskKeys = array_values(array_filter(
+                $remainingTaskKeys,
+                static fn(string $taskKey): bool => $mayStartByTaskKey[$taskKey] ?? true,
+            ));
+        }
+
+        return null;
+    }
+
+    /**
+     * Running worker counts by task key, or null on failure so the caller skips the whole
+     * sweep. A failure means not eligible, decided once rather than per job.
+     *
+     * @return array<string, int>|null
+     */
+    private function fetchRunningCountsByTaskKey(): ?array
+    {
+        $result = $this->taskQueueRepository->summarizeRunningByTaskKey()
+            ->log($this->resultHandler, __METHOD__);
+        return $result->isSuccess() ? $result->getValue() : null;
+    }
+
+    /**
+     * Whether the task's own limits let one more of its runs start now, under the same rules
+     * TaskHandler applies at launch time: no conflicting task runs, no other run of it is
+     * active unless it allows that, and its parallel limit has room. The answer holds for
+     * every queued run of the task in one sweep.
+     *
+     * @param array<string, int> $runningByTaskKey Pre-fetched grouped running counts, so the
+     *        check reads from a map instead of issuing a query per queued job.
+     * @param list<string> $conflictingTaskKeys Tasks whose starting or running jobs block this one.
+     */
+    private function taskMayStart(string $taskKey, TaskDefinition $definition, array $runningByTaskKey, array $conflictingTaskKeys): bool
+    {
+        foreach ($conflictingTaskKeys as $conflictingTaskKey) {
+            if (($runningByTaskKey[$conflictingTaskKey] ?? 0) > 0) {
+                return false;
+            }
+        }
+
+        $runningCount = $runningByTaskKey[$taskKey] ?? 0;
+
+        if (!$definition->allowDuplicateWhileRunning() && $runningCount > 0) {
+            return false;
+        }
+
+        return $runningCount < $definition->getParallelLimit();
+    }
+
+    /**
+     * Whether `tasks.max_parallel_workers` leaves room for one more worker. A count that
+     * cannot be read answers no, so a transient error never starts a worker past the cap.
+     *
+     * @param list<string> $besideKeys The tasks whose runs take no place under the cap.
+     */
+    private function workerCapHasRoom(array $besideKeys): bool
+    {
+        $maxWorkers = $this->config->maxParallelTasks();
+        if ($maxWorkers <= 0) {
+            return true;
+        }
+        $totalResult = $this->taskQueueRepository->countTotalRunningWorkers($besideKeys)
+            ->log($this->resultHandler, __METHOD__);
+
+        return $totalResult->isSuccess() && $totalResult->getValue() < $maxWorkers;
+    }
+
+    /**
+     * Per-file exclusivity, mirroring the launch-time check in TaskHandler. Only a mutating
+     * task contends, and only on the exact same file. A file-safe task neither gates nor gets
+     * gated, so a library scan is unaffected and pays no cost here. runningOnly is true and
+     * this job's own id is excluded, so two queued mutating jobs on one file cannot deadlock:
+     * FIFO lets the oldest start and the rest wait for the file. A repository failure counts as
+     * not free, so a transient error never causes a premature or duplicate launch.
+     *
+     * Keep this scoped to mutatesFiles(). A file-safe task is meant to run concurrently,
+     * including against the same file as a mutating job, so widening this to serialize every
+     * task would throw that away. See TaskDefinition::mutatesFiles().
+     */
+    private function filesAreFree(TaskJob $job, TaskDefinition $definition): bool
+    {
+        if (!$definition->mutatesFiles()) {
+            return true;
+        }
+        $mutatingTaskKeys = $this->taskRegistry->mutatingTaskKeys();
+        foreach ($job->targetPaths as $path) {
+            $pathResult = $this->taskQueueRepository->hasActiveJobForPath($path, $mutatingTaskKeys, [$job->id], true, true)
+                ->log($this->resultHandler, __METHOD__);
+            if ($pathResult->isFailure() || $pathResult->getValue()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

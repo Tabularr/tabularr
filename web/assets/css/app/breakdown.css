@@ -1,0 +1,74 @@
+/* The breakdown: every value of one field with its count and share, in a scrolling data
+   table under a line of totals.
+
+   The library statistics' Show all dialog and the Tags page's title list render it. The
+   table is `.data-table--sm --sticky`, and this file holds the frame around it and the
+   breakdown's own columns. */
+
+.breakdown-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.breakdown-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* Bleeds through the modal body's padding so the scrollbar rides the modal's own
+   right edge instead of floating in a 16px gutter, which reads as a stray bar
+   parked short of the frame. The padding is re-applied inside the scroller: a
+   scrollbar sits outside the padding box, so the table keeps its inset while the
+   bar sits flush. It has no top padding, so its table's head sticks at its top edge. */
+.breakdown-scroll {
+    --sticky-top: 0px;
+
+    max-height: 60vh;
+    margin-inline: calc(-1 * var(--space-8));
+    padding-inline: var(--space-8);
+    overflow: auto;
+}
+
+/* The table is `data-table--fixed`, so the head row's widths are the column widths. They
+   are sized for the widest number each column can hold: a count is bounded by the
+   library's file total, so nine grouped digits leave room to spare, and a share reaches
+   100%. Everything left over goes to the value column, which clips with an ellipsis. */
+.data-table .breakdown-num {
+    width: 6.5rem;
+}
+
+.data-table .breakdown-pct {
+    width: 4rem;
+}
+
+/* The value links take the affordance the chip tooltip's links do, so that a row
+   reads as clickable in either place. */
+.breakdown-filter-link {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: color 0.12s ease, background-color 0.12s ease;
+}
+
+.breakdown-filter-link:hover,
+.breakdown-filter-link:focus-visible {
+    color: var(--accent-text);
+    background-color: var(--bg-hover);
+}
+
+.breakdown-limit-row td {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    text-align: center;
+}

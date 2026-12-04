@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools\Provisioning;
+
+use App\Core\Health\HealthCheck;
+use App\Core\Health\HealthIssue;
+use App\Core\Health\HealthSeverity;
+use App\Core\Platform\HostPlatform;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolAvailability;
+
+/**
+ * Reports the external binaries this installation cannot run.
+ *
+ * Without it a missing tool announces itself as `Command failed with return code: 127` on a
+ * task the user ran hours later, naming neither the tool nor the fix. {@see ToolAvailability}
+ * could always answer the question, and nothing asked it outside the settings field the user
+ * was typing into.
+ *
+ * Every issue here is a warning. A box with no mkvpropedit is an installation that cannot do
+ * in-place MKV property edits, and the app still starts, browses and scans. Only the feature
+ * that needs the binary refuses, and it names the binary, in {@see ToolAvailability} and the
+ * task pre-flight. Promoting one of these to an error would make the badge red on a serviceable
+ * setup and teach its owner to ignore red.
+ *
+ * The tools of one {@see ToolPackage} that are not installed are one issue, because one install
+ * brings them all, and on Windows its action opens the page with that install. A tool that is there and cannot
+ * run, or whose configured path is wrong, is an issue of its own, because its fix is the path.
+ */
+final class ExternalToolHealthCheck implements HealthCheck
+{
+    /** The card on Settings, Media Tools that installs and updates the tools. */
+    public const string TOOLS_PAGE = '/settings/tools#external-tools';
+
+    public function __construct(private readonly ToolAvailability $toolAvailability) {}
+
+    /** @return list<HealthIssue> */
+    public function issues(): array
+    {
+        $issues = [];
+
+        foreach (ToolPackage::cases() as $package) {
+            $absent = [];
+            foreach ($package->tools() as $tool) {
+                if ($this->toolAvailability->isAvailable($tool)) {
+                    continue;
+                }
+                if ($this->toolAvailability->isNotInstalled($tool)) {
+                    $absent[] = $tool;
+                    continue;
+                }
+                $issues[] = new HealthIssue(
+                    key: 'tool.' . $tool->value,
+                    severity: HealthSeverity::Warning,
+                    title: $tool->label() . ' cannot run',
+                    message: $this->toolAvailability->unavailableReason($tool) . self::neededFor([$tool]),
+                    actionUrl: self::TOOLS_PAGE,
+                    actionLabel: 'Set its location',
+                );
+            }
+            if ($absent !== []) {
+                $issues[] = $this->notInstalled($package, $absent);
+            }
+        }
+
+        return $issues;
+    }
+
+    /** @param non-empty-list<ExternalTool> $absent */
+    private function notInstalled(ToolPackage $package, array $absent): HealthIssue
+    {
+        // The project's name when all of it is missing, and else the programs that are.
+        $names = count($absent) === count($package->tools())
+            ? [$package->label()]
+            : array_map(static fn(ExternalTool $tool): string => $tool->label(), $absent);
+        $subject = implode(' and ', $names);
+
+        return new HealthIssue(
+            key: 'tools.' . $package->value,
+            severity: HealthSeverity::Warning,
+            title: $subject . ' cannot run',
+            message: $subject . (count($names) === 1 ? ' is' : ' are') . ' not installed, or not on this machine\'s PATH.'
+                . self::neededFor($absent),
+            actionUrl: self::TOOLS_PAGE,
+            actionLabel: HostPlatform::current()->isWindows() ? 'Install ' . $package->label() : 'Set its location',
+        );
+    }
+
+    /**
+     * What stops working without the tools. Whatever needs one refuses by its name, in
+     * CommandRunner's pre-flight.
+     *
+     * @param non-empty-list<ExternalTool> $tools
+     */
+    private static function neededFor(array $tools): string
+    {
+        return ' It is needed for this: '
+            . implode(' ', array_map(static fn(ExternalTool $tool): string => $tool->purpose(), $tools));
+    }
+}

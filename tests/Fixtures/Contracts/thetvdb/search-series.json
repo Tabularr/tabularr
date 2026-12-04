@@ -1,0 +1,136 @@
+{
+    "product": "thetvdb",
+    "case": "search-series",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "A series search by name and year answers candidates with tvdb_id, year and translations.",
+    "trimmed": {
+        "/data/0/aliases": 8,
+        "/data/0/remote_ids": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/search?query=Game%20of%20Thrones&type=series&year=2011",
+        "query": {
+            "query": "Game of Thrones",
+            "type": "series",
+            "year": "2011"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:17 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": [
+                {
+                    "objectID": "series-121361",
+                    "aliases": [
+                        "GoT",
+                        "Le Trône de fer",
+                        "GAME OF THRONES"
+                    ],
+                    "country": "usa",
+                    "id": "series-121361",
+                    "image_url": "https://artworks.thetvdb.com/banners/posters/121361-4.jpg",
+                    "name": "Game of Thrones",
+                    "first_air_time": "2011-04-17",
+                    "overview": "Anqup pzrcq jjimkczh pmqxa jez janqupy zr qgj imkczhwp qxad ez Janqupyp. Cqgjjimk zhwpmqx dje rjanqu ypzrc gj imkc-hwpmq adj. Rja qupyp r qgjj mkczhwp qxad ezrjanq py zrc gjjimkcz wpmqx. Jezrja qup pzr, g jimkczhwp qxadjezr anqup pz cqgjjim, zhw Mqxad'e Rjanq, yp rcq jjim czhwpm xadjezr anq pypzrc gj imk zhw mqx dje rjanqup pzrcqg.",
+                    "primary_language": "eng",
+                    "primary_type": "series",
+                    "status": "Ended",
+                    "type": "series",
+                    "tvdb_id": "493770",
+                    "year": "2011",
+                    "slug": "zyiu-ip-amjhgwb",
+                    "overviews": "[redacted]",
+                    "translations": {
+                        "ara": "لعبة العروش",
+                        "bul": "Игра на тронове",
+                        "ces": "Hra o trůny",
+                        "dan": "Game of Thrones",
+                        "deu": "Game of Thrones",
+                        "ell": "Το Παιχνίδι του Στέμματος",
+                        "eng": "Game of Thrones",
+                        "est": "Troonide mäng",
+                        "fas": "بازی تاج و تخت",
+                        "fin": "Game of Thrones",
+                        "fra": "Game of Thrones",
+                        "heb": "משחקי הכס",
+                        "hrv": "Igra prijestolja",
+                        "hun": "Trónok harca",
+                        "ita": "Il Trono di Spade",
+                        "jpn": "ゲーム・オブ・スローンズ",
+                        "kor": "왕좌의 게임",
+                        "kur": "یاری شاکان",
+                        "nld": "Game of Thrones",
+                        "pol": "Gra o tron",
+                        "por": "A Guerra dos Tronos",
+                        "pt": "Game of Thrones",
+                        "rus": "Игра престолов",
+                        "slk": "Hra o Tróny",
+                        "spa": "Juego de Tronos",
+                        "swe": "Game of Thrones",
+                        "tur": "Game of Thrones",
+                        "vie": "Trò Chơi Vương Quyền",
+                        "yue": "权力的游戏",
+                        "zho": "冰與火之歌 : 權力的遊戲",
+                        "zhtw": "权力的游戏"
+                    },
+                    "network": "WOA",
+                    "remote_ids": [
+                        {
+                            "id": "10.5240/C1B5-3BA1-8991-A571-8472-W",
+                            "type": 13,
+                            "sourceName": "EIDR"
+                        },
+                        {
+                            "id": "tt0944947",
+                            "type": 2,
+                            "sourceName": "IMDB"
+                        },
+                        {
+                            "id": "1399",
+                            "type": 12,
+                            "sourceName": "TheMovieDB.com"
+                        }
+                    ],
+                    "thumbnail": "https://artworks.thetvdb.com/banners/posters/121361-4_t.jpg"
+                },
+                {
+                    "objectID": "series-311939",
+                    "country": "usa",
+                    "id": "series-311939",
+                    "image_url": "https://artworks.thetvdb.com/banners/v4/series/311939/posters/64d31ad4cfd28.jpg",
+                    "name": "Game of Thrones Cartoon Parody",
+                    "first_air_time": "2011-05-07",
+                    "overview": "C bltdk/brinvu Gsgcx lb PTB'j lpc bltdkm \"I Vuyg gc Ulbuptb\" qlp Vbltdk BR Nvuygs'c U Bupt tj Lpc blt Kmbr",
+                    "primary_language": "eng",
+                    "primary_type": "series",
+                    "status": "Ended",
+                    "type": "series",
+                    "tvdb_id": "961730",
+                    "year": "2011",
+                    "slug": "igao-ax-buctidw-iienoii-dwhnlb",
+                    "overviews": "[redacted]",
+                    "translations": {
+                        "eng": "Game of Thrones Cartoon Parody"
+                    },
+                    "network": "KtqRbid",
+                    "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/311939/posters/64d31ad4cfd28_t.jpg"
+                }
+            ],
+            "links": {
+                "prev": null,
+                "self": "http://thetvdb.fixture/search?query=Game of Thrones&type=series&year=2011&limit=50&page=0",
+                "next": null,
+                "total_items": 2,
+                "page_size": 50
+            }
+        }
+    }
+}

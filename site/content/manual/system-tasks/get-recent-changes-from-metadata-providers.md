@@ -1,0 +1,103 @@
+---
+title: Get Recent Changes from Metadata Providers
+description: Get Recent Changes from Metadata Providers fetches again the titles TVDB and TMDB changed since the last refresh, from each provider's list of changes.
+order: 42
+covers:
+  - task:dd26fdf5
+  - src/Tasks/System/LibraryScanSystemTask.php
+  - src/Library/ValueObjects/ScanGates.php
+  - src/MetadataProvider/MetadataProviderTitleSync.php
+help:
+  - task:dd26fdf5
+---
+
+## When to use it
+
+It runs by itself every morning, so TVDB's and TMDB's corrections reach the library without a full update. [How the scan tasks work](/manual/system-tasks/scan-tasks) covers what it shares with the other scans.
+
+## What it does
+
+A provider's data keeps changing after a title is first fetched: a new season, a corrected date, a new certification. This task fetches only the titles each provider says changed, which keeps the daily number of requests small.
+
+## How it works
+
+<!-- task:summary dd26fdf5 -->
+
+1. It reads each enabled provider's list of changed movies and series one day at a time, starting from the day the last refresh ran. The first refresh starts from the day the provider's data was fetched, because nothing changed in your copy before then. TVDB's list names a series when any of its episodes changed. A day whose list could not be read, because a request timed out, is read again by the next refresh.
+2. It fetches again every title in your library that the list names, unless the title was fetched after the end of the day the list names it, and every title still owed a fetch: because a source gave it a new ID, a scan could not reach the provider for it or for its episodes, the provider sent an answer about it that Tabularr could not read, or its Plex match turned out to be a different work and took Plex's cast along. Such a title is read with its cast, even when nothing else about it changed. After an error from the provider, a title waits 1, 4, and then 16 hours before the next try, and after the fourth error it waits for {task:df67aee3}. A refetched page that turns out to be about a different title is set aside, and the next scan of that title's folder or of every library searches for that title by name, because this refresh never searches.
+3. When the last refresh is more than 60 days old, it reads the last 60 days and fetches every title last fetched before then, rather than reading further back. TVDB keeps its list for 90 days.
+4. It fetches every title last fetched 150 days ago or more, with a series' seasons and episodes, because TMDB's terms allow its data to be kept for six months. TVDB's data follows the same rule. A title a provider no longer answers for loses that provider's data once the data is six months old. It also asks again about an ID from an [NFO file](/manual/settings/libraries#nfo-files) that the provider said it had nothing for, 150 days ago or more.
+5. It also fetches a slice of the titles fetched longest ago, once they are within 60 days of that limit, so a library fetched in one day is fetched again over 60 days rather than all on one day. See [The age refetch is spread over 60 days](#the-age-refetch-is-spread-over-60-days).
+6. It fetches every title that was fetched in a different language or certification country than {setting:metadata.provider_language} and {setting:metadata.certification_country} name now. The first run after upgrading from a version that stored no plots fetches every title this way, once.
+7. After an upgrade to a version that keeps more of each provider's facts, such as a series' networks or a movie's budget, it fetches a slice of the titles each day for two weeks, a fifteenth of them on each run, until every title has been fetched once. A title fetched for another reason in those days leaves the slice. An upgrade that brings no new facts adds nothing to the run.
+8. It applies the metadata priority order again to the titles it updated.
+
+### Undo
+
+It changes no media file, so there is nothing to undo.
+
+## What it needs
+
+<!-- task:needs dd26fdf5 -->
+
+It needs a TVDB or TMDB connection that is turned on, on {page:Settings.Connections}, and titles that {task:92a9f0b3}, {task:2522e26c}, or a scan has already fetched.
+
+## Options
+
+<!-- task:options dd26fdf5 -->
+
+### Include All Libraries and Libraries to Cover
+
+The refresh reads each provider's list for every title its connection has fetched, whichever libraries a run names. Its schedule names every library.
+
+### Worker Memory Limit
+
+The scan's process stops when it reaches this much memory, and it can never use more than the machine has free.
+
+## What it skips
+
+<!-- task:skips dd26fdf5 -->
+
+A title no provider's list names is not fetched until its slice comes due. A title the provider never found, because the ID a source gave it leads nowhere there, is not asked about again; {task:df67aee3} asks about it on each run. The schedule is skipped while no metadata provider connection is turned on, and names any connection that only lacks its API key.
+
+## What overrides it
+
+<!-- task:overrides dd26fdf5 -->
+
+Its schedule runs it every day at 06:30, and {page:Settings.SystemSchedules} changes that or turns it off.
+
+## Pitfalls and quirks
+
+### A stopped refresh carries on where it stopped
+
+A refresh that is stopped partway, such as by a restart of Tabularr, leaves the days it was reading unread, so the next refresh reads them again. It fetches only the titles the stopped one did not reach, because a title fetched after the end of the day the list names it already holds that day's change. A series counts as reached only when its episodes were fetched after that day too, so a series whose refresh stopped after its own details and before its episodes is fetched again.
+
+### A busy day costs a few hundred requests
+
+TMDB lists about 18,000 changed movies and 3,000 changed series on a typical day, 100 to a page. Reading one day takes about 220 requests before any title is fetched. A daily run reads two days, the previous day in full and the current day so far, so it takes about 440.
+
+TVDB lists about 15,000 changed episodes, 3,000 series, and 300 movies on a typical day, 500 to a page, so a day takes about 40 requests.
+
+### The age refetch is spread over 60 days
+
+A title becomes part of the slice 90 days after it was fetched. Before that, only the provider's list of changes gets it fetched again, so a title the provider changes is fetched when it changes, which moves it out of the slice's reach. Each run fetches the smallest slice of the oldest titles that still gets every title fetched before it is 150 days old, as long as the refresh runs once a day.
+
+After {task:2522e26c} or a first scan fetches the whole library in one day, the slice stays empty for 89 days. For the next 60 days each run fetches 1/60 of the titles the provider's list has not named: at most about 150 titles and 240 requests a day for a library of 9,200. In a replay of such a library where the list named about 2% of its titles a day, the slice took about 14 titles a day.
+
+When the refresh has not run for some days, the next run takes a larger slice, and every title already 150 days old is fetched at once, so no title is kept longer than TMDB allows. A small library fetches at least one title a day once any title is within 60 days of the limit.
+
+### A changed language fetches the whole library
+
+A run after {setting:metadata.provider_language} or {setting:metadata.certification_country} changed fetches every title again, and so does the first run after an upgrade that brings plots. For a library of 9,400 movies and series that is about 11,400 requests to TMDB and up to 15,600 to TVDB, at about 20 a second, so about 10 minutes for TMDB and about 13 for TVDB. A run that stops partway carries on with the rest next time.
+
+### Settings → Status warns when a provider throttles the refresh
+
+TMDB and TVDB answer 429 Too Many Requests when they get more requests than they allow. A refresh that kept getting 429 from one of them, or got 20 or more, shows a warning on {page:Settings.Status} until a refresh finishes with fewer. A refused key shows its own warning.
+
+## Examples
+
+While no metadata provider connection is turned on.
+
+```text title="Closing line"
+Completed: nothing was refreshed, because no connection is enabled for this update.
+```

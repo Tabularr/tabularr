@@ -1,0 +1,968 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Manage;
+
+use App\Config\Config;
+use App\Config\Registry\LibraryRegistry;
+use App\Core\Files\FilesystemLink;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\FolderListing;
+use App\Core\Files\PhpErrorMessage;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Access\LibraryPathGuard;
+use App\Library\Paths\LinkedFolderTargets;
+use App\Library\Scanner\FollowedLinkRecord;
+use App\MediaManager\TitleMoveWatch;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaServer\Plexmatch\PlexmatchCarry;
+use App\MediaServer\Plexmatch\PlexmatchFolderMove;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
+use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
+use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Plans\FileOpEntry;
+use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\MovePlan;
+use App\Tasks\Plans\PlanInterface;
+use App\Tasks\Plans\TaskPlanRegistry;
+
+/**
+ * Moves selected files into one destination directory, keeping each file's basename.
+ *
+ * It is plan-driven and hidden from the Task Picker, because the plan carries both the
+ * destination and the set of files. A move changes the path rather than the content, so it
+ * declares an {@see OutputKind::Move} output and lets the reconciler do the database
+ * lineage and the mediainfo relink. Once every batch has reconciled, the run completion
+ * hook updates the title-folder identity and, when asked, Sonarr and Radarr. Before the first
+ * batch, a run that updates them waits out a scheduled refresh pass that would undo a title
+ * folder move. This task never touches the database directly.
+ *
+ * @return Result<ProcessOutcome>
+ */
+#[Task(
+    key                : '61183c70',
+    label              : 'Move Files',
+    writesFiles        : true,
+    schedulable        : Schedulable::NeedsAPlan,
+    description        : 'Selected files are moved into a destination directory.',
+    changeVerb         : 'moved',
+    icon               : 'fa-scissors',
+    category           : 'manage',
+    // An empty include_extensions accepts every extension. A plan may target a .srt or .nfo
+    // sidecar rather than only video, and nothing in a plan may be filtered out.
+    defaults           : ['include_extensions' => []],
+    offersUndo       : false,
+    mutatesFiles       : true,
+    planClass          : MovePlan::class,
+    requiresPlan       : true,
+    // The plan is the input. Offering the master filters here would contradict the line
+    // above, because a plan's entries are moved rather than filtered.
+    sharedOptions      : false,
+    // The filter knobs are meaningless against a validated plan, but the in-use check is
+    // not: acting on a file another program is mid-write is the accident it prevents, and
+    // the dialog's checkbox needs a per-run way through. It is accepted as a master key,
+    // not redeclared in optionsSchema and given no `defaults` entry, so it keeps resolving
+    // through the normal option chain and the user's tasks.default_check_file_use stays the
+    // authority when no checkbox value is sent.
+    acceptedSharedOptions: ['check_file_use'],
+)]
+class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface
+{
+    #[SkipReason(when: 'The run\'s move list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
+    private const string NO_PLAN_ENTRY = 'No plan entry for this file';
+
+    #[SkipReason(when: 'The destination folder is the folder the file is in.')]
+    private const string ALREADY_THERE = 'File is already in the destination directory';
+
+    #[SkipReason(when: 'The file was deleted or moved after the run was queued.', blocked: true)]
+    private const string SOURCE_MISSING = 'Source file is missing on disk';
+
+    #[SkipReason(when: 'The destination folder already holds a file or link of the name the move would take. Nothing is overwritten.', blocked: true)]
+    private const string NAME_TAKEN = 'A file with the same name already exists at the destination';
+
+    /** The plan {@see $titleMoveWatch} was taken for, so a reused instance never carries one over. */
+    private ?MovePlan $watchedPlan = null;
+
+    private TitleMoveWatch $titleMoveWatch;
+
+    /** The plan {@see $linkRenames} was read from, so a reused instance never carries them over. */
+    private ?MovePlan $linkRenamesPlan = null;
+
+    /** @var array<string, string> Each linked folder the plan renames, mapped to its new path. */
+    private array $linkRenames = [];
+
+    /** @var array<string, string> Each linked folder this run has renamed, mapped to its new path. */
+    private array $renamedLinks = [];
+
+    /** The plan {@see $plexmatchMoves} was read from, so a reused instance never carries them over. */
+    private ?MovePlan $plexmatchPlan = null;
+
+    /** @var array<string, PlexmatchFolderMove> The series folders whose `.plexmatch` goes along, by the old folder. */
+    private array $plexmatchMoves = [];
+
+    /** @var array<string, list<string>> The folders made for each one that was put in its new folder, by the old folder. */
+    private array $plexmatchBegun = [];
+
+    /** The plan's files that move with each file, which the read-only check asks about too. */
+    private readonly MoveGroupPartners $moveGroupPartners;
+
+    public function __construct(
+        Config                            $config,
+        LoggerInterface                   $logger,
+        ResultHandler                     $resultHandler,
+        private readonly TaskPlanRegistry $taskPlanRegistry,
+        private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
+        private readonly FileTransfer      $fileTransfer,
+        private readonly LibraryPathGuard $libraryPathGuard,
+        private readonly FileOperationNamePlanner $namePlanner,
+        private readonly LibraryRegistry $libraryRegistry,
+        private readonly FollowedLinkRecord $followedLinkRecord,
+        private readonly FollowingSidecars $followingSidecars,
+        private readonly PlexmatchCarry $plexmatchCarry,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+        $this->titleMoveWatch = TitleMoveWatch::none();
+        $this->moveGroupPartners = new MoveGroupPartners();
+    }
+
+    /**
+     * Gives each planned file its name back when an earlier run of the plan ended while it
+     * finished a stopped move and left the file under its finishing name. The run drops a file
+     * that is not at its path, so this is the only place such a file is found again.
+     */
+    #[\Override]
+    public function restorePlannedSources(PlanInterface $plan): void
+    {
+        if ($this->runOptions->isDryRun()) {
+            return;
+        }
+        foreach ($plan->targetPaths() as $path) {
+            $this->fileTransfer->putBackSetAsideSource($path, $this->transferOptions('move-task', $path, preserveMtime: true))
+                ->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * Before the plan's first batch, waits until Sonarr and Radarr can take the title folder
+     * moves. A scheduled refresh pass running during a move rescans the old folder and drops
+     * every file record.
+     */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+        if (!$plan instanceof MovePlan || $this->watchedPlan === $plan || $this->runOptions->isDryRun()) {
+            return;
+        }
+        $this->watchedPlan = $plan;
+        $this->titleMoveWatch = $this->libraryChangeBroadcaster->beforeTitleFolderMove(
+            array_values($plan->pruneRoots),
+            $plan->askConnections,
+        );
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+
+        $entry = $this->taskPlanRegistry->entryForPath($realPath);
+        if (!$entry instanceof FileOpEntry) {
+            $this->logger->warning('No plan entry for ' . $realPath . '; skipping.', LogCategory::forClass(self::class));
+            return ItemResult::skippedReason(TaskSkip::of(self::NO_PLAN_ENTRY))->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $plan = $this->taskPlanRegistry->getPlan();
+        if (!$plan instanceof MovePlan) {
+            return Result::invalidArgumentFailure('Plan is missing or of the wrong type', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // The destination is the entry's explicit new_path for a folder-expanded move, or
+        // the envelope's destination_dir joined to the file's basename for a plain file
+        // move.
+        $newPath = $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($realPath));
+        if (PathNormalizer::equalsOnDisk($realPath, $newPath)) {
+            return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_THERE))->withCategory(LogCategory::forClass(self::class));
+        }
+        foreach ($this->linkRenamesOf($plan) as $link => $newLink) {
+            if (PathNormalizer::isAncestorOrEqualOnDisk($link, PathNormalizer::normalize($realPath))) {
+                return $this->renameLinkedFolder($taskRunFile, $plan, $realPath, $newPath, $link, $newLink);
+            }
+        }
+        $requestedPath = $newPath;
+        $fitted = $this->namePlanner->fit($newPath, FileOperationNamePlanner::destinations($plan), $realPath)->log($this->resultHandler, __METHOD__);
+        if ($fitted->isFailure()) {
+            return Result::fileSystemFailure('The destination name cannot be written')->withCause($fitted);
+        }
+        $newPath = $fitted->getValue();
+        $destinationDir = dirname($newPath);
+
+        // A run that ended while it finished a stopped move left the source under another name
+        // beside its old one. It takes its name back here, so the checks below find the file and
+        // the move is finished or made from the start.
+        if (!$this->runOptions->isDryRun()) {
+            $putBack = $this->fileTransfer->putBackSetAsideSource($realPath, $this->transferOptions('move-task', $realPath, preserveMtime: true));
+            $this->resultHandler->log($putBack, __METHOD__);
+            if ($putBack->isFailure()) {
+                return Result::fileSystemFailure('Could not move the file')->withCause($putBack);
+            }
+        }
+
+        if (is_link(WindowsLongPath::forPhp($realPath))) {
+            return $this->moveLink($taskRunFile, $realPath, $newPath, $plan, $requestedPath);
+        }
+        if (!is_file(WindowsLongPath::forPhp($realPath))) {
+            $this->logger->warning('Source not found on disk: ' . $realPath, LogCategory::forClass(self::class));
+            return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory(LogCategory::forClass(self::class));
+        }
+        if (PathNormalizer::equalsOnDisk($realPath, $newPath)) {
+            return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_THERE))->withCategory(LogCategory::forClass(self::class));
+        }
+        // A run that ended between its copy and the delete of the source left the same bytes
+        // under the new name, and this run finishes that move.
+        $stopped = file_exists(WindowsLongPath::forPhp($newPath)) && $this->fileTransfer->isStoppedMove($realPath, $newPath);
+        if (!$stopped && file_exists(WindowsLongPath::forPhp($newPath))) {
+            $this->logger->info('The destination already contains this file name, so the file is skipped.', LogCategory::forClass(self::class));
+            $this->logger->debug('Destination: ' . $newPath, LogCategory::forClass(self::class));
+            return ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // A video's subtitles and other sidecars go with it, as Sonarr and Radarr move them.
+        $sidecars = $plan->takeSidecars ? $this->followingSidecars->plan($realPath, $newPath, $plan) : [];
+
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
+                ->report(FollowingSidecars::reported(DestinationReport::of('Would move', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath), 'Sidecars', $sidecars))->build());
+        }
+
+        // Windows does not delete a file with the read-only attribute after its copy to another
+        // drive, so a video, the sidecars that follow it, and the plan's other files of its group
+        // are all asked before any of them moves, and one such file keeps the whole group where it is.
+        $groupMoves = $stopped ? [] : [[$realPath, $newPath]];
+        foreach ($sidecars as $sidecar) {
+            if (!$sidecar->isFolder) {
+                $groupMoves[] = [$sidecar->oldPath, $sidecar->newPath];
+            }
+        }
+        $readOnly = $this->fileTransfer->readOnlyGroupRefusal(
+            [...$groupMoves, ...$this->moveGroupPartners->movesAlong($realPath, $destinationDir, $plan)],
+            $this->transferOptions('move-task', $realPath, preserveMtime: true),
+        );
+        if ($readOnly !== null) {
+            $this->resultHandler->log($readOnly, __METHOD__);
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($readOnly);
+        }
+
+        $carried = $this->carryPlexmatch($plan, $realPath);
+        if ($carried !== null) {
+            return $carried;
+        }
+        $folder = $this->fileTransfer->createDirectory($destinationDir)->log($this->resultHandler, __METHOD__);
+        if ($folder->isFailure()) {
+            return Result::fileSystemFailure("Could not create the destination folder\n" . $destinationDir)
+                ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // The move happens from here, so the file is claimed now rather than during the
+        // checks above, with every sidecar that goes with it.
+        $claim = $this->claimFileForMutation($taskRunFile, MovedAlong::ofSidecars($sidecars));
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        // The sidecars are written down before the video moves, so a run stopped in between
+        // leaves them for the next run to move rather than in a folder the video left.
+        $owed = $this->followingSidecars->writeDown($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
+        if ($owed->isFailure()) {
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($owed);
+        }
+
+        // A move task crosses drives often enough that the rename, copy, compare and unlink
+        // ordering is worth owning in one place. The engine owns it.
+        $options = $this->transferOptions('move-task', $realPath, preserveMtime: true);
+        $moveResult = $stopped
+            ? $this->fileTransfer->finishStoppedMove($realPath, $newPath, $options)
+            : $this->fileTransfer->move($realPath, $newPath, $options);
+        $this->resultHandler->log($moveResult, __METHOD__);
+        if ($moveResult->isFailure()) {
+            $this->followingSidecars->settle($owed->getValue());
+            // The folders made for this file go with it, so a refused move leaves nothing behind.
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($moveResult);
+        }
+
+        $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+
+        $this->logger->info('Moved ' . $realPath . ' to ' . $newPath, LogCategory::forClass(self::class));
+
+        $moved = $this->followingSidecars->move($sidecars);
+        $this->followingSidecars->followed($owed->getValue());
+        $outcome = (new ProcessOutcomeBuilder())
+            ->markChanged()
+            ->report(FollowingSidecars::reported(DestinationReport::of('Moved', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath), 'Sidecars', $moved))
+            ->withOutput(new OutputFile($newPath, OutputKind::Move));
+        foreach (OutputFile::movedSidecars($moved) as $output) {
+            $outcome->withOutput($output);
+        }
+
+        return Result::successWithObject($outcome->build());
+    }
+
+    /**
+     * Moves a tracked symbolic link as a link, so it keeps pointing at the same file, or says
+     * why it stays.
+     *
+     * Its target text is kept, so the move goes ahead only when that text reaches, from the
+     * new folder, the file it reached before, or that file's new place when this plan moves it
+     * too. A link that names the moved folder by an absolute path stays where it is.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function moveLink(TaskRunFile $taskRunFile, string $realPath, string $newPath, MovePlan $plan, string $requestedPath): Result
+    {
+        $target = @readlink(WindowsLongPath::forPhp($realPath));
+        if ($target === false) {
+            return Result::fileSystemFailure("Could not read where the link points, so it stays where it is\n" . $realPath)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $pointsTo = self::linkTarget(dirname($realPath), $target);
+        $expected = $this->newPathOf($pointsTo, $plan) ?? $pointsTo;
+        $after = self::linkTarget(dirname($newPath), $target);
+        if (!PathNormalizer::equalsOnDisk($after, $expected)) {
+            return Result::fileSystemFailure("The link would point to a different file, so it stays where it is\n" . sprintf(
+                "%s points to %s as \"%s\", which from %s would reach %s instead",
+                $realPath,
+                $pointsTo,
+                $target,
+                dirname($newPath),
+                $after,
+            ))->withCategory(LogCategory::forClass(self::class));
+        }
+        if (file_exists(WindowsLongPath::forPhp($newPath)) || is_link(WindowsLongPath::forPhp($newPath))) {
+            return ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
+                ->report(DestinationReport::of('Would move the link', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath))->build());
+        }
+
+        $carried = $this->carryPlexmatch($plan, $realPath);
+        if ($carried !== null) {
+            return $carried;
+        }
+        $folder = $this->fileTransfer->createDirectory(dirname($newPath))->log($this->resultHandler, __METHOD__);
+        if ($folder->isFailure()) {
+            return Result::fileSystemFailure("Could not create the destination folder\n" . dirname($newPath))
+                ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
+        }
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+        $moved = $this->fileTransfer->moveLink($realPath, $newPath)->log($this->resultHandler, __METHOD__);
+        if ($moved->isFailure()) {
+            return Result::fileSystemFailure('Could not move the link')->withCause($moved)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+
+        $this->logger->info('Moved the link ' . $realPath . ' to ' . $newPath . ', still pointing to "' . $target . '"', LogCategory::forClass(self::class));
+
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->report(DestinationReport::of('Moved the link', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath))
+                ->withOutput(new OutputFile($newPath, OutputKind::Move))
+                ->build(),
+        );
+    }
+
+    /**
+     * Puts the `.plexmatch` of a series this plan moves whole into the new folder, before the first
+     * of its files goes there.
+     *
+     * @return Result<ProcessOutcome>|null why it could not be
+     */
+    private function carryPlexmatch(MovePlan $plan, string $realPath): ?Result
+    {
+        if ($this->plexmatchPlan !== $plan) {
+            $this->plexmatchPlan = $plan;
+            $this->plexmatchBegun = [];
+            $moves = array_map(static fn(FileOpEntry $entry): array => [
+                'oldPath' => $entry->path,
+                'newPath' => $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)),
+            ], $plan->entries());
+            $this->plexmatchMoves = $this->plexmatchCarry->plan($moves, array_map(strval(...), array_keys($this->linkRenamesOf($plan))));
+        }
+        foreach ($this->plexmatchMoves as $from => $move) {
+            if (isset($this->plexmatchBegun[$from]) || !PathNormalizer::isAncestorOrEqualOnDisk($move->from, PathNormalizer::normalize($realPath))) {
+                continue;
+            }
+            $begun = $this->plexmatchCarry->begin($move)->log($this->resultHandler, __METHOD__);
+            if ($begun->isFailure()) {
+                return Result::fileSystemFailure('The .plexmatch of the series could not be put in its new folder')->withCause($begun)->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->plexmatchBegun[$from] = $begun->getValue();
+        }
+
+        return null;
+    }
+
+    /** A file below a folder link this run renamed is at the same place below the new name. */
+    #[\Override]
+    public function relocatedSource(string $path): ?string
+    {
+        if ($this->renamedLinks === [] || $this->linkRenamesPlan !== $this->taskPlanRegistry->getPlan()) {
+            return null;
+        }
+        $normalized = PathNormalizer::normalize($path);
+        foreach ($this->renamedLinks as $link => $newLink) {
+            if ($normalized !== $link && PathNormalizer::isAncestorOrEqualOnDisk($link, $normalized)) {
+                return $newLink . substr($normalized, strlen($link));
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The linked folders this plan renames by renaming the link, each mapped to its new path.
+     *
+     * The rename dialog on a linked folder plans every file below it into a renamed sibling.
+     * Renaming the link instead keeps the files on the target's device and renames no target,
+     * as Sonarr and Radarr do. A configured root that is a link is moved file by file.
+     *
+     * A real folder the dialog renames can hold linked folders, such as a season on another
+     * drive. Each topmost link below it moves as a link to its place under the new name, as a
+     * rename of the whole folder would carry it. A link whose target text would reach another
+     * folder from there is moved file by file.
+     *
+     * @return array<string, string>
+     */
+    private function linkRenamesOf(MovePlan $plan): array
+    {
+        if ($this->linkRenamesPlan === $plan) {
+            return $this->linkRenames;
+        }
+        $linkTargets = new LinkedFolderTargets($this->libraryRegistry->getLibrariesAndWorkFolders());
+        $renames = [];
+        foreach ($plan->pruneRoots as $root) {
+            $root = PathNormalizer::normalize($root);
+            if ($linkTargets->isConfiguredRoot($root)) {
+                continue;
+            }
+            $newRoot = self::renamedSiblingOf($root, $plan);
+            if ($newRoot === null) {
+                continue;
+            }
+            if (FilesystemLink::isLink($root)) {
+                $renames[$root] = $newRoot;
+                continue;
+            }
+            foreach (self::topmostLinksBelow($root, $plan) as $link) {
+                $newLink = $newRoot . substr($link, strlen($root));
+                if (self::linkReachesTheSameFolderFrom($link, $newLink, $root)) {
+                    $renames[$link] = $newLink;
+                }
+            }
+        }
+        $this->linkRenamesPlan = $plan;
+        $this->linkRenames = $renames;
+        $this->renamedLinks = [];
+
+        return $renames;
+    }
+
+    /**
+     * The topmost linked folders strictly below `$root` that hold one of the plan's files.
+     *
+     * @return list<string>
+     */
+    private static function topmostLinksBelow(string $root, MovePlan $plan): array
+    {
+        /** @var array<string, bool> $isLink */
+        $isLink = [];
+        $links = [];
+        foreach ($plan->entries() as $entry) {
+            $path = PathNormalizer::normalize($entry->path);
+            if (PathNormalizer::equalsOnDisk($path, $root) || !PathNormalizer::isAncestorOrEqualOnDisk($root, $path)) {
+                continue;
+            }
+            $folders = explode('/', substr($path, strlen($root) + 1));
+            array_pop($folders);
+            $folder = $root;
+            foreach ($folders as $name) {
+                $folder .= '/' . $name;
+                $isLink[$folder] ??= FilesystemLink::isLink($folder);
+                if ($isLink[$folder]) {
+                    $links[$folder] = true;
+                    break;
+                }
+            }
+        }
+
+        return array_keys($links);
+    }
+
+    /**
+     * Whether `$link`, moved to `$newLink` while `$root` is renamed, still reaches the folder it
+     * reaches now. Its target text is kept, so a relative target must climb out of `$root`, and
+     * no target may lie inside `$root`, which the rename moves.
+     */
+    private static function linkReachesTheSameFolderFrom(string $link, string $newLink, string $root): bool
+    {
+        $target = @readlink(WindowsLongPath::forPhp($link));
+        if ($target === false) {
+            return false;
+        }
+        $reaches = self::linkTarget(dirname($link), $target);
+
+        return !PathNormalizer::isAncestorOrEqualOnDisk($root, PathNormalizer::normalize($reaches))
+            && PathNormalizer::equalsOnDisk($reaches, self::linkTarget(dirname($newLink), $target));
+    }
+
+    /**
+     * The files of `$plan` below `$link` other than `$path`, which renaming the link moves too.
+     *
+     * @return list<string>
+     */
+    private static function otherFilesBelow(string $link, string $path, MovePlan $plan): array
+    {
+        $files = [];
+        foreach ($plan->entries() as $entry) {
+            $other = PathNormalizer::normalize($entry->path);
+            if (!PathNormalizer::equalsOnDisk($other, $path)
+                && PathNormalizer::isAncestorOrEqualOnDisk($link, $other)
+                && is_file(WindowsLongPath::forPhp($other))) {
+                $files[] = $other;
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The sibling folder every entry below `$root` keeps its place under, or null when the plan
+     * moves any of them elsewhere. A rename that changes only the case is moved file by file,
+     * because the new path already exists on a case-folding filesystem.
+     */
+    private static function renamedSiblingOf(string $root, MovePlan $plan): ?string
+    {
+        $newRoot = null;
+        foreach ($plan->entries() as $entry) {
+            $oldPath = PathNormalizer::normalize($entry->path);
+            if (!PathNormalizer::isAncestorOrEqualOnDisk($root, $oldPath)) {
+                continue;
+            }
+            $suffix = substr($oldPath, strlen($root));
+            if ($entry->newPath === null || $suffix === '' || !str_ends_with(PathNormalizer::normalize($entry->newPath), $suffix)) {
+                return null;
+            }
+            $candidate = substr(PathNormalizer::normalize($entry->newPath), 0, -strlen($suffix));
+            if ($newRoot !== null && $candidate !== $newRoot) {
+                return null;
+            }
+            $newRoot = $candidate;
+        }
+        if ($newRoot === null
+            || PathNormalizer::equalsOnDisk($newRoot, $root)
+            || !PathNormalizer::equalsOnDisk(dirname($newRoot), dirname($root))) {
+            return null;
+        }
+
+        return $newRoot;
+    }
+
+    /**
+     * Moves one file of a linked folder this plan renames. The first file renames the link, and
+     * every file is then already at its new path, so its bytes never move. Each file is claimed,
+     * and {@see relocatedSource()} tells the claim where a later file is now.
+     *
+     * The rename moves every file below the link at once, so the claim before it holds each of
+     * them and asks whether any is in use, and the folder is asked about for a safety policy.
+     * Either one leaves the link, so no file moves while its row stays behind.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function renameLinkedFolder(TaskRunFile $taskRunFile, MovePlan $plan, string $realPath, string $newPath, string $link, string $newLink): Result
+    {
+        $roots = $this->libraryPathGuard->configuredLibraryRoots();
+        // A link below a renamed folder keeps its name and moves under the new one.
+        $moved = !PathNormalizer::equalsOnDisk(dirname($link), dirname($newLink));
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
+                ->report(DestinationReport::of($moved ? 'Would move the folder link' : 'Would rename the folder link', $newPath, $roots, FileReportTagTone::Changed))->build());
+        }
+
+        $linkIsHere = FilesystemLink::isLink($link);
+        if (!$linkIsHere && !FilesystemLink::isLink($newLink)) {
+            return Result::fileSystemFailure("The folder link is gone, so the file stays where it is\n" . $link)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        // Renaming the link moves every file below it, the ones outside the plan too.
+        $movesWithIt = $linkIsHere
+            ? [...self::otherFilesBelow($link, PathNormalizer::normalize($realPath), $plan), ...MovedAlong::filesBelow($link)]
+            : [];
+        $claim = $this->claimFileForMutation($taskRunFile, $movesWithIt);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+        if ($linkIsHere) {
+            $refusal = $this->folderRefusal($link);
+            if ($refusal->isFailure()) {
+                return Result::databaseFailure('Could not read the safety policies')->withCause($refusal)->withCategory(LogCategory::forClass(self::class));
+            }
+            $protected = $refusal->getValue();
+            if ($protected !== null) {
+                return Result::successWithObject($protected);
+            }
+            $carried = $this->carryPlexmatch($plan, $realPath);
+            if ($carried !== null) {
+                return $carried;
+            }
+            $folder = $this->fileTransfer->createDirectory(dirname($newLink))->log($this->resultHandler, __METHOD__);
+            if ($folder->isFailure()) {
+                return Result::fileSystemFailure("Could not create the destination folder\n" . dirname($newLink))
+                    ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
+            }
+            $renamed = $this->fileTransfer->moveLink($link, $newLink)->log($this->resultHandler, __METHOD__);
+            if ($renamed->isFailure()) {
+                return Result::fileSystemFailure("Could not rename the folder link\n" . $link)
+                    ->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->renamedLinks[$link] = $newLink;
+            // The watcher watches the new name at its next read of the record.
+            $this->followedLinkRecord->renameLink($link, $newLink)->log($this->resultHandler, __METHOD__);
+            $this->logger->info(($moved ? 'Moved' : 'Renamed') . ' the folder link ' . $link . ' to ' . $newLink . ', still pointing to the same folder', LogCategory::forClass(self::class));
+        }
+        if (!is_file(WindowsLongPath::forPhp($newPath))) {
+            $this->logger->warning('Source not found on disk: ' . $realPath, LogCategory::forClass(self::class));
+            return ItemResult::skippedReason(TaskSkip::of(self::SOURCE_MISSING))->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->report(DestinationReport::of($moved ? 'Moved the folder link' : 'Renamed the folder link', $newPath, $roots, FileReportTagTone::Changed))
+                ->withOutput(new OutputFile($newPath, OutputKind::Move))
+                ->build(),
+        );
+    }
+
+    /** Where a link's target text leads from `$folder`, read without the disk. */
+    private static function linkTarget(string $folder, string $target): string
+    {
+        $joined = PathNormalizer::isAbsolute(PathNormalizer::normalize($target)) ? $target : $folder . '/' . $target;
+
+        return PathNormalizer::collapseTraversal($joined);
+    }
+
+    /** The new path this plan gives the file at `$path`, or null when the plan does not move it. */
+    private function newPathOf(string $path, MovePlan $plan): ?string
+    {
+        foreach ($plan->entries() as $entry) {
+            if (PathNormalizer::equalsOnDisk($entry->path, $path)) {
+                $requested = $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path));
+                $moved = $this->taskPlanRegistry->destinationFor($entry->path, '');
+                if ($moved !== '') {
+                    return PathNormalizer::normalize($moved);
+                }
+                // Not moved yet, so plan it as its own move will.
+                $fitted = $this->namePlanner->fit($requested, FileOperationNamePlanner::destinations($plan), $entry->path)->log($this->resultHandler, __METHOD__);
+                return $fitted->isFailure() ? null : PathNormalizer::normalize($fitted->getValue());
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Prune the emptied source folders, then reconcile title-folder identity and optional
+     * Servarr updates once every per-file move and database-lineage write has completed.
+     */
+    #[\Override]
+    public function afterRun(): void
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+        if (!$plan instanceof MovePlan || $this->runOptions->isDryRun()) {
+            return;
+        }
+
+        [$changes, $changedFiles, $moved] = $this->completedPathChanges($plan);
+        foreach ($this->plexmatchPlan === $plan ? $this->plexmatchBegun : [] as $from => $made) {
+            $this->plexmatchCarry->finish($this->plexmatchMoves[$from], $moved, $made);
+        }
+        $this->plexmatchPlan = null;
+        $this->pruneSourceFolders($plan);
+
+        $watch = $this->watchedPlan === $plan ? $this->titleMoveWatch : null;
+        $this->watchedPlan = null;
+        $this->titleMoveWatch = TitleMoveWatch::none();
+
+        if ($changes === []) {
+            return;
+        }
+
+        $this->libraryChangeBroadcaster->afterMoveOrRename(
+            $changes,
+            $plan->askConnections,
+            $changedFiles,
+            $watch,
+        );
+    }
+
+    /**
+     * Remove the source folders a folder-expanded move emptied, deepest first, and warn once
+     * per folder that still holds files no plan entry names, such as a cover, a .nfo or a
+     * sample. A tracked file whose move failed is reported by its own row, not here.
+     */
+    private function pruneSourceFolders(MovePlan $plan): void
+    {
+        $tracked = [];
+        foreach ($plan->entries() as $entry) {
+            $tracked[PathNormalizer::normalize($entry->path)] = true;
+        }
+        $linkTargets = new LinkedFolderTargets($this->libraryRegistry->getLibrariesAndWorkFolders());
+        foreach ($plan->pruneRoots as $root) {
+            $this->pruneEmptyDirs($root);
+            if (!FilesystemLink::isLink($root) && !is_dir(WindowsLongPath::forPhp($root))) {
+                continue;
+            }
+            $visited = [];
+            $leftover = $this->countUntrackedFiles($root, $tracked, $visited, $linkTargets);
+            if ($leftover === 0) {
+                continue;
+            }
+            $this->logger->warning(sprintf(
+                'Source folder not fully cleared: %s still holds %d untracked file(s) '
+                . '(covers/.nfo/samples are not part of a tracked-file move). Move or remove them manually.',
+                $root,
+                $leftover,
+            ), LogCategory::forClass(self::class));
+        }
+    }
+
+    /**
+     * Build one folder-level change for each fully completed folder move, then
+     * retain file-level changes that were not covered by those folders.
+     *
+     * @return array{list<array{kind: string, oldPath: string, newPath: string}>, list<string>, list<array{oldPath: string, newPath: string}>}
+     */
+    private function completedPathChanges(MovePlan $plan): array
+    {
+        /** @var array<string, array{oldPath: string, newPath: string}> $completed */
+        $completed = [];
+        foreach ($plan->entries() as $entry) {
+            $oldPath = PathNormalizer::normalize($entry->path);
+            $newPath = PathNormalizer::normalize(
+                $entry->newPath
+                ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)),
+            );
+            $newPath = $this->taskPlanRegistry->destinationFor($entry->path, $newPath);
+            if (file_exists(WindowsLongPath::forPhp($oldPath)) || !is_file(WindowsLongPath::forPhp($newPath))) {
+                continue;
+            }
+
+            $completed[PathNormalizer::onDiskKey($oldPath)] = [
+                'oldPath' => $oldPath,
+                'newPath' => $newPath,
+            ];
+        }
+
+        /** @var array<string, true> $coveredFiles */
+        $coveredFiles = [];
+        /** @var list<array{kind: string, oldPath: string, newPath: string}> $changes */
+        $changes = [];
+
+        foreach ($plan->pruneRoots as $root) {
+            $folderChange = $this->completedFolderChange($root, $plan, $completed);
+            if ($folderChange === null) {
+                continue;
+            }
+
+            $changes[] = $folderChange['change'];
+            foreach ($folderChange['coveredKeys'] as $key) {
+                $coveredFiles[$key] = true;
+            }
+        }
+
+        foreach ($completed as $key => $change) {
+            if (isset($coveredFiles[$key])) {
+                continue;
+            }
+            $changes[] = [
+                'kind'    => 'file',
+                'oldPath' => $change['oldPath'],
+                'newPath' => $change['newPath'],
+            ];
+        }
+
+        return [$changes, array_column(array_values($completed), 'newPath'), array_values($completed)];
+    }
+
+    /**
+     * @param array<string, array{oldPath: string, newPath: string}> $completed
+     * @return array{
+     *     change: array{kind: string, oldPath: string, newPath: string},
+     *     coveredKeys: list<string>
+     * }|null
+     */
+    private function completedFolderChange(string $root, MovePlan $plan, array $completed): ?array
+    {
+        $normalizedRoot = PathNormalizer::normalize($root);
+        $destinationRoot = null;
+        $coveredKeys = [];
+        $entryCount = 0;
+
+        foreach ($plan->entries() as $entry) {
+            $oldPath = PathNormalizer::normalize($entry->path);
+            if (!PathNormalizer::isAncestorOrEqualOnDisk($normalizedRoot, $oldPath)) {
+                continue;
+            }
+
+            $entryCount++;
+            $key = PathNormalizer::onDiskKey($oldPath);
+            if (!isset($completed[$key])) {
+                return null;
+            }
+
+            $relativePath = ltrim(substr($oldPath, strlen($normalizedRoot)), '/');
+            $suffix = '/' . $relativePath;
+            $newPath = PathNormalizer::normalize($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
+            if ($relativePath === '' || !str_ends_with($newPath, $suffix)) {
+                return null;
+            }
+
+            $candidateRoot = substr($newPath, 0, -strlen($suffix));
+            if ($destinationRoot !== null && !PathNormalizer::equalsOnDisk($destinationRoot, $candidateRoot)) {
+                return null;
+            }
+
+            $destinationRoot = $candidateRoot;
+            $coveredKeys[] = $key;
+        }
+
+        if ($entryCount === 0 || $destinationRoot === null) {
+            return null;
+        }
+
+        return [
+            'change' => [
+                'kind'    => 'folder',
+                'oldPath' => $normalizedRoot,
+                'newPath' => $destinationRoot,
+            ],
+            'coveredKeys' => $coveredKeys,
+        ];
+    }
+
+    /**
+     * The files under a directory, at any depth, that the plan does not move. A linked folder
+     * whose target a library holds is left out, because its files belong to that library.
+     *
+     * @param array<string, true> $tracked The normalized paths the plan moves.
+     * @param array<string, true> $visited Target identities already counted.
+     */
+    private function countUntrackedFiles(string $dir, array $tracked, array &$visited, LinkedFolderTargets $linkTargets): int
+    {
+        clearstatcache(false, WindowsLongPath::forPhp($dir));
+        $stat = @stat(WindowsLongPath::forPhp($dir));
+        $resolved = PathNormalizer::realpathAnyLength($dir);
+        $key = $stat !== false && $stat['ino'] !== 0 ? $stat['dev'] . ':' . $stat['ino'] : ($resolved === false ? null : PathNormalizer::onDiskKey($resolved));
+        if ($key !== null) {
+            if (isset($visited[$key])) {
+                return 0;
+            }
+            $visited[$key] = true;
+        }
+        $count = 0;
+        foreach (@FolderListing::scan(WindowsLongPath::forPhp($dir)) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $child = PathNormalizer::join($dir, $entry);
+            // Asked before the link test, because a junction answers is_dir() false after an lstat().
+            $isDirectory = is_dir(WindowsLongPath::forPhp($child));
+            if (FilesystemLink::isLink($child) && !is_file(WindowsLongPath::forPhp($child))) {
+                if (self::linksIntoALibrary($linkTargets, $child)) {
+                    continue;
+                }
+                $isDirectory = true;
+            }
+            if ($isDirectory) {
+                $count += $this->countUntrackedFiles($child, $tracked, $visited, $linkTargets);
+            } elseif (!isset($tracked[PathNormalizer::normalize($child)])) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /** Whether the linked folder `$link` leads into a library or work folder. */
+    private static function linksIntoALibrary(LinkedFolderTargets $linkTargets, string $link): bool
+    {
+        $target = PathNormalizer::realpathAnyLength($link);
+
+        return $target !== false
+            && !LinkedFolderTargets::isUnresolved($link, $target)
+            && $linkTargets->libraryPathOf($target) !== null;
+    }
+
+    /**
+     * Recursively remove the empty subdirectories under $dir, then $dir itself when it ends
+     * up empty. Linked folders stay untouched, and pruning is best-effort.
+     */
+    private function pruneEmptyDirs(string $dir): void
+    {
+        if (FilesystemLink::isLink($dir) || !is_dir(WindowsLongPath::forPhp($dir))) {
+            return;
+        }
+        error_clear_last();
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp($dir));
+        if ($entries === false) {
+            $this->logger->verbose('Left a source folder that could not be listed: ' . $dir . ': ' . PhpErrorMessage::last('the system gave no reason'), LogCategory::forClass(self::class));
+
+            return;
+        }
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $child = PathNormalizer::join($dir, $entry);
+            if (is_dir(WindowsLongPath::forPhp($child))) {
+                $this->pruneEmptyDirs($child);
+            }
+        }
+        // rmdir succeeds only on an empty directory, so a folder still holding untracked
+        // files is left untouched.
+        if (@rmdir(WindowsLongPath::forPhp($dir))) {
+            $this->logger->debug('Pruned empty source directory: ' . $dir, LogCategory::forClass(self::class));
+        }
+    }
+}

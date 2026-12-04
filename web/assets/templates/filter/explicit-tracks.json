@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Explicit Tracks",
+  "category": "Music",
+  "description": "Finds tracks marked explicit by the media manager.",
+  "keywords": ["Lidarr", "parental", "lyrics"],
+  "config": {
+    "rules": [
+      {
+        "source": "mediamanager_entry",
+        "field": "explicit",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

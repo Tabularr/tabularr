@@ -1,0 +1,23 @@
+{
+    "format": {
+        "filename": "A\"B`C%D!E.MP3",
+        "format_name": "mp3",
+        "tags": {
+            "title": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+            "artist": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+            "album": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+            "TSRC": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+            "encoder": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --"
+        }
+    },
+    "streams": [
+        {
+            "codec_type": "audio",
+            "codec_name": "mp3",
+            "tags": {
+                "title": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+                "language": "eng"
+            }
+        }
+    ]
+}

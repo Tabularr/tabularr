@@ -1,0 +1,214 @@
+Bound Infection's complete Windows PHPUnit commands before Symfony Process launches them.
+
+MEASURED on a Windows 10 host 2026-09-03 (Symfony Process 8.1.6, PHP 8.5.7, Windows 10 19045), by
+handing a Process([PHP_BINARY, '-r', 'echo strlen($argv[1]);', '--', $arg]) arguments of
+rising length and bisecting where the child stops seeing them:
+
+    argument containing a `"`  (Process routes it through a cmd.exe env variable):
+        7,770 chars arrive intact — 7,771 arrive EMPTY
+    argument with no `"`, `%`, `!` or newline (direct route):
+        8,023 chars arrive intact — 8,024 arrive EMPTY
+
+Both boundaries sit under cmd.exe's ~8,191-character command-line cap; the env route pays
+another ~253 characters for its `cmd /V:ON /E:ON /D /C (...)` wrapper.
+
+A per-mutant filter takes the first route when named data sets contribute quotes.
+A PHPUnit >= 10 filter spells every named data set as `with data set "key"`.
+An argument above the measured boundary can lose its value on the way to PHPUnit.
+PHPUnit refuses a missing filter value with
+
+    Required argument for option "--filter" is missing
+
+and exits non-zero — which Infection scores as a KILL. On one 4,375-mutant run of
+App/MediaProcessing/Subtitles/Fixing, 1,086 of 3,471 "kills" were that: 31% of the score,
+against tests that never ran. See docs/TESTING.md "Mutation testing traps", trap 20.
+
+Infection exposes no option for the cap, so this patch bounds the complete rendered command to 7,000 bytes.
+The budget includes executable paths, the generated configuration path, test paths, options, and the escaped filter.
+It includes the `|` separators and regex delimiters that the fragment count excludes.
+The generated phpunitConfiguration.<hash>.infection.xml path is ~175 characters on its own.
+The builder drops data-provider keys, then class names, then the filter until the complete command fits.
+Dropping data-provider keys shortens and deduplicates the filter and removes their quotes.
+
+Measured on 2026-10-10 with App/Core/Database, one 6,998-byte filter produces a 9,399-byte Windows command.
+Its 36 test paths contribute 1,951 bytes, and its generated configuration path contains 174 bytes.
+The command exits 1 with zero stdout and stderr bytes.
+The filter contains no data-set quotes.
+
+An oversized command without a filter aborts before launch.
+The initial process factory checks the complete coverage command against the same budget.
+The wrapper refuses a Windows run when the installed vendor copy lacks these checks.
+InfectionFilterLimitPatchTest verifies the loaded behavior and lock checksum.
+
+Upstream: https://github.com/infection/infection/issues/2119
+
+--- a/src/TestFramework/PhpUnit/CommandLine/FilterBuilder.php
++++ b/src/TestFramework/PhpUnit/CommandLine/FilterBuilder.php
+@@ -41,6 +41,8 @@
+ use Infection\AbstractTestFramework\Coverage\TestLocation;
+ use Infection\CannotBeInstantiated;
+ use Infection\Framework\ClassName;
++use LengthException;
++use Symfony\Component\Process\Process;
+ use function is_numeric;
+ use function preg_quote;
+ use function sprintf;
+@@ -62,10 +64,10 @@
+     /*
+      * Symfony may transport command arguments through the environment on Windows, where the
+      * complete environment block is limited to 32,767 UTF-16 code units. This conservative
+-     * limit reserves headroom for inherited variables, may intentionally degrade filters
+-     * earlier, and is not an exact guarantee.
+-     */
+-    private const int WINDOWS_FILTER_LIMIT = 10_000;
++     * limit also bounds the complete rendered command and reserves space for cmd.exe.
++     * Filters degrade when executable paths, test paths, or options consume the budget.
++     */
++    private const int WINDOWS_FILTER_LIMIT = 7_000;
+
+     private const int NO_OPTIMIZATION_LEVEL = 0;
+
+@@ -74,6 +76,71 @@
+     private const int DROP_TEST_CASE_OPTIMIZATION_LEVEL = 2;
+
+     private const int BAILOUT_OPTIMIZATION_LEVEL = 3;
++
++    /**
++     * Fits the complete command by applying the existing filter optimizations.
++     * A command that cannot fit without its filter aborts before launch.
++     *
++     * @param list<string> $command
++     * @param TestLocation[] $tests
++     * @return list<string>
++     */
++    public static function fitWindowsCommandLine(array $command, array $tests, string $testFrameworkVersion): array
++    {
++        if (self::windowsCommandLineFits($command)) {
++            return $command;
++        }
++
++        $filterIndex = count($command) - 2;
++
++        if ($filterIndex < 0 || $command[$filterIndex] !== '--filter') {
++            return self::assertWindowsCommandLineFits($command);
++        }
++
++        $baseCommand = array_slice($command, 0, $filterIndex);
++
++        for ($level = self::DROP_DATA_PROVIDER_KEY_OPTIMIZATION_LEVEL; $level <= self::BAILOUT_OPTIMIZATION_LEVEL; ++$level) {
++            $filters = self::createFilters($tests, $testFrameworkVersion, true, $level);
++            $candidate = $baseCommand;
++
++            if ($filters !== []) {
++                $candidate[] = '--filter';
++                $candidate[] = sprintf('/%s/', implode('|', $filters));
++            }
++
++            if (self::windowsCommandLineFits($candidate)) {
++                return $candidate;
++            }
++        }
++
++        return self::assertWindowsCommandLineFits($baseCommand);
++    }
++
++    /**
++     * Refuses an oversized command before a launch failure can count as a kill.
++     * @param list<string> $command
++     * @return list<string>
++     */
++    public static function assertWindowsCommandLineFits(array $command): array
++    {
++        if (!self::windowsCommandLineFits($command)) {
++            throw new LengthException(sprintf(
++                'The Windows test command exceeds %d bytes without a usable filter. Reduce the test targets or command options.',
++                self::WINDOWS_FILTER_LIMIT,
++            ));
++        }
++
++        return $command;
++    }
++
++    /**
++     * Measures the escaped command before Symfony adds its Windows wrapper.
++     * @param list<string> $command
++     */
++    private static function windowsCommandLineFits(array $command): bool
++    {
++        return strlen((new Process($command))->getCommandLine()) <= self::WINDOWS_FILTER_LIMIT;
++    }
+
+     /**
+      * @param non-empty-array<TestLocation> $tests
+--- a/src/Process/Factory/MutantProcessContainerFactory.php
++++ b/src/Process/Factory/MutantProcessContainerFactory.php
+@@ -42,6 +42,7 @@
+ use Infection\Process\DryRunProcess;
+ use Infection\Process\MutantProcess;
+ use Infection\Process\MutantProcessContainer;
++use Infection\TestFramework\PhpUnit\CommandLine\FilterBuilder;
+ use Infection\TestFramework\Contracts\ShellCommandRunner;
+ use function min;
+ use Symfony\Component\Process\Process;
+@@ -73,14 +74,20 @@
+         // getNominalTestExecutionTime() returns the time the test-suite requires to run the test, excluding process creation and test-framework bootstrapping.
+         $timeout = min(self::TEST_FRAMEWORK_BOOTSTRAP_THRESHOLD + (self::TIMEOUT_FACTOR * $mutant->getMutation()->getNominalTestExecutionTime()), $this->timeout);
+
++        $command = $this->testFrameworkAdapter->getMutantCommandLine(
++            $mutant->getTests(),
++            $mutant->getFilePath(),
++            $mutant->getMutation()->getHash(),
++            $mutant->getMutation()->getOriginalFilePath(),
++            $testFrameworkExtraOptions,
++        );
++
++        if (PHP_OS_FAMILY === 'Windows' && $this->testFrameworkAdapter->getName() === 'PHPUnit') {
++            $command = FilterBuilder::fitWindowsCommandLine($command, $mutant->getTests(), $this->testFrameworkAdapter->getVersion());
++        }
++
+         $process = new Process(
+-            command: $this->testFrameworkAdapter->getMutantCommandLine(
+-                $mutant->getTests(),
+-                $mutant->getFilePath(),
+-                $mutant->getMutation()->getHash(),
+-                $mutant->getMutation()->getOriginalFilePath(),
+-                $testFrameworkExtraOptions,
+-            ),
++            command: $command,
+             env: ['SHELL_VERBOSITY' => ShellCommandRunner::DEFAULT_SHELL_VERBOSITY],
+             timeout: $timeout,
+         );
+--- a/src/Process/Factory/InitialTestsRunProcessFactory.php
++++ b/src/Process/Factory/InitialTestsRunProcessFactory.php
+@@ -38,6 +38,7 @@
+ use Infection\AbstractTestFramework\TestFrameworkAdapter;
+ use Infection\Process\OriginalPhpProcess;
+ use Infection\TestFramework\Contracts\ShellCommandRunner;
++use Infection\TestFramework\PhpUnit\CommandLine\FilterBuilder;
+ use Symfony\Component\Process\Process;
+
+ /**
+@@ -64,12 +65,18 @@
+         // If we're expecting to receive a code coverage, test process must run in a vanilla environment
+         $processClass = $skipCoverage ? Process::class : OriginalPhpProcess::class;
+
++        $command = $this->testFrameworkAdapter->getInitialTestRunCommandLine(
++            $testFrameworkExtraOptions,
++            $phpExtraOptions,
++            $skipCoverage,
++        );
++
++        if (PHP_OS_FAMILY === 'Windows' && $this->testFrameworkAdapter->getName() === 'PHPUnit') {
++            $command = FilterBuilder::assertWindowsCommandLineFits($command);
++        }
++
+         return new $processClass(
+-            command: $this->testFrameworkAdapter->getInitialTestRunCommandLine(
+-                $testFrameworkExtraOptions,
+-                $phpExtraOptions,
+-                $skipCoverage,
+-            ),
++            command: $command,
+             env: ['SHELL_VERBOSITY' => ShellCommandRunner::DEFAULT_SHELL_VERBOSITY],
+             timeout: null, // Ignore the default timeout of 60 seconds
+         );

@@ -1,0 +1,632 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\SubtitleApply;
+
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\ExternalSubtitleReader;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\MediaProcessing\Subtitles\Naming\NameAndLanguagePreview;
+use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
+use App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+
+/**
+ * Turns a step 2 Apply into the tasks of its file kinds.
+ *
+ * {@see route()} authorizes every source against the inventory, asks each task's gates with
+ * the run's options, and builds a `SubtitleFilePlan` for external files and a
+ * `VideoSubtitlePlan` for embedded tracks. Name and language builds an Edit Tracks plan for
+ * embedded tracks instead, and leaves out every source it would not change. Move to Trash
+ * gives Move to Trash the external files as targets and Edit Tracks a plan that leaves the
+ * embedded tracks out, and Embed builds a `SubtitleEmbedPlan` by video.
+ * {@see apply()} launches the task of each route and reports every job it started. A source
+ * the inventory does not list is refused, so a posted key can never name a file that is not
+ * a subtitle of its video.
+ */
+readonly class SubtitleApplyRouter
+{
+    public const string REASON_NOT_LISTED = 'This subtitle is no longer listed for its video.';
+
+    public const string REASON_VIDEO_CHANGED = 'The video changed after its preview.';
+
+    public const string REASON_UNREADABLE = 'This subtitle could not be read.';
+
+    public const string REASON_LINE_CHOICES = 'Cue choices apply to Clean only.';
+
+    public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
+
+    public const string REASON_TRACKS_UNREADABLE = 'The tracks of its video could not be read.';
+
+    public const string REASON_MIXED_VIDEO_FORMATS = 'Convert ASS and WebVTT tracks of this video in separate Applies.';
+
+    public const string REASON_SAME_TARGET = 'Another subtitle of this Apply converts to the same name.';
+
+    public function __construct(
+        private SubtitleInventoryService $inventory,
+        private ExternalSubtitleReader   $reader,
+        private SubtitleApplyGates       $gates,
+        private NameAndLanguagePreview   $namePreview,
+        private SubtitleTrackEditPlanner $trackEditPlanner,
+        private LanguageUtils            $languages,
+        private TaskRegistry             $taskRegistry,
+        private TaskHandler              $taskHandler,
+        private ResultHandler            $resultHandler,
+        private LoggerInterface          $logger,
+    ) {}
+
+    /**
+     * How the Apply splits, without launching anything or reading a subtitle file.
+     *
+     * `$inventory` is a listing the caller already read, which must cover every video the
+     * request names. Step 2 passes the one it lists its subtitles from.
+     *
+     * @return Result<SubtitleApplyRouting>
+     */
+    public function route(SubtitleApplyAction $action, SubtitleApplyRequest $request, ?SubtitleInventory $inventory = null): Result
+    {
+        return $this->build($action, $request, false, $inventory);
+    }
+
+    /**
+     * Routes the Apply and launches the task of every route. A route whose launch fails
+     * carries the error, and the other routes still launch.
+     *
+     * @return Result<SubtitleApplyRouting>
+     */
+    public function apply(SubtitleApplyAction $action, SubtitleApplyRequest $request): Result
+    {
+        $routing = $this->build($action, $request, true);
+        if ($routing->isFailure()) {
+            return $routing;
+        }
+
+        $routes = [];
+        foreach ($routing->getValue()->routes as $route) {
+            $routes[] = $this->launch($route, $request);
+        }
+
+        return Result::successWithObject(
+            $routing->getValue()->withRoutes($routes),
+            'Apply launched.',
+            LogLevel::Debug,
+        )->withCategory(LogChannel::SUBTITLE_APPLY);
+    }
+
+    /**
+     * Splits the Apply into routes. `$forLaunch` reads the fingerprint of each external file
+     * the user never previewed, one stat per file, so the plan dates it at the moment of
+     * the Apply.
+     *
+     * @return Result<SubtitleApplyRouting>
+     */
+    private function build(SubtitleApplyAction $action, SubtitleApplyRequest $request, bool $forLaunch, ?SubtitleInventory $given = null): Result
+    {
+        if ($given === null) {
+            $inventory = $this->inventory->forVideos($request->videoIds())->log($this->resultHandler, __METHOD__);
+            if ($inventory->isFailure()) {
+                return $inventory;
+            }
+            $given = $inventory->getValue();
+        }
+        $listed = $given;
+        $videos = [];
+        foreach ($listed->videos as $video) {
+            $videos[$video->videoId] = $video;
+        }
+
+        // One task definition is read for each task the selection actually needs.
+        $definitions = [];
+        $accepted = [];
+        $refused = [];
+        $videoTasks = [];
+        $targets = [];
+        foreach ($request->selections as $selection) {
+            $source = $listed->find($selection->key);
+            $taskKey = $source === null ? '' : $this->taskRegistry->keyFor($action->taskClass($source->origin, $source->format));
+            if ($taskKey !== '' && !array_key_exists($taskKey, $definitions)) {
+                $definitions[$taskKey] = $this->taskRegistry->get($taskKey);
+            }
+            $definition = $taskKey === '' ? null : $definitions[$taskKey];
+            $reason = $source === null
+                ? self::REASON_NOT_LISTED
+                : $this->refusal($action, $source, $selection, $definition, $request->options, $videos[$source->videoId]->path ?? '');
+            if ($reason !== null || $source === null) {
+                $refused[] = ['key' => $selection->key, 'reason' => (string) $reason];
+                continue;
+            }
+            if ($action === SubtitleApplyAction::Convert && !$source->isExternal()
+                && isset($videoTasks[$source->videoId]) && $videoTasks[$source->videoId] !== $taskKey) {
+                $refused[] = ['key' => $selection->key, 'reason' => self::REASON_MIXED_VIDEO_FORMATS];
+                continue;
+            }
+            // Convert Subtitle Files skips a file whose target exists, so of two sources that
+            // convert to one name only the first would be converted.
+            $target = $action === SubtitleApplyAction::Convert && $source->isExternal()
+                ? self::convertedPath($source->path, $request->options)
+                : '';
+            if ($target !== '' && isset($targets[$target])) {
+                $refused[] = ['key' => $selection->key, 'reason' => self::REASON_SAME_TARGET];
+                continue;
+            }
+
+            $fingerprint = $this->fingerprint($source, $selection, $forLaunch);
+            if ($fingerprint === null && $forLaunch) {
+                $refused[] = ['key' => $selection->key, 'reason' => self::REASON_UNREADABLE];
+                continue;
+            }
+            $accepted[] = [$source, $selection, $fingerprint, $taskKey];
+            if ($target !== '') {
+                $targets[$target] = true;
+            }
+            if ($action === SubtitleApplyAction::Convert && !$source->isExternal()) {
+                $videoTasks[$source->videoId] = $taskKey;
+            }
+        }
+
+        $outcomes = [];
+        $unchanged = [];
+        if ($action->changesNames()) {
+            $outcomes = $this->namePreview->preview(array_map(
+                static fn(array $entry): array => [$entry[0], $entry[1]->nameChange ?? new SubtitleNameChange()],
+                $accepted,
+            ), $listed);
+            $writing = [];
+            foreach ($accepted as $entry) {
+                if ($outcomes[$entry[1]->key]->writes()) {
+                    $writing[] = $entry;
+                } else {
+                    $unchanged[] = $entry[1]->key;
+                }
+            }
+            $accepted = $writing;
+        }
+
+        $entries = [];
+        $kinds = [];
+        foreach ($accepted as [$source, $selection, $fingerprint, $taskKey]) {
+            $entries[$taskKey][] = [$source, $selection, $fingerprint];
+            $kinds[$taskKey] = $source->origin;
+        }
+        uksort($entries, static fn(string $left, string $right): int => ($kinds[$left] === SubtitleOrigin::External ? 0 : 1)
+            <=> ($kinds[$right] === SubtitleOrigin::External ? 0 : 1));
+
+        $routes = [];
+        foreach ($entries as $taskKey => $taskEntries) {
+            $external = $kinds[$taskKey] === SubtitleOrigin::External;
+            $route = match (true) {
+                $action === SubtitleApplyAction::Trash && $external => $this->trashRoute($taskKey, $definitions[$taskKey], $taskEntries),
+                $action === SubtitleApplyAction::Trash => $this->trackRemovalRoute($taskKey, $definitions[$taskKey], $taskEntries, $refused),
+                $action === SubtitleApplyAction::Embed => $this->embedRoute($taskKey, $definitions[$taskKey], $taskEntries, $videos),
+                $external => $this->externalRoute($taskKey, $definitions[$taskKey], $taskEntries, $outcomes),
+                $action->changesNames() => $this->trackEditRoute($taskKey, $definitions[$taskKey], $taskEntries, $outcomes, $refused),
+                default => $this->embeddedRoute($taskKey, $definitions[$taskKey], $taskEntries),
+            };
+            if ($route !== null) {
+                $routes[] = $route;
+            }
+        }
+
+        $this->logger->debug(sprintf(
+            'Routed a %s of %s subtitles into %s tasks, %s refused, %s unchanged.',
+            $action->value,
+            CountFormatter::format(count($request->selections)),
+            CountFormatter::format(count($routes)),
+            CountFormatter::format(count($refused)),
+            CountFormatter::format(count($unchanged)),
+        ), LogChannel::SUBTITLE_APPLY);
+
+        return Result::successWithObject(
+            new SubtitleApplyRouting($routes, $refused, $unchanged, $outcomes, $listed),
+            'Apply routed.',
+            LogLevel::Debug,
+        )->withCategory(LogChannel::SUBTITLE_APPLY);
+    }
+
+    /**
+     * The path Convert Subtitle Files writes an external file to, with the run's target format.
+     *
+     * @param array<string, mixed> $options
+     */
+    private static function convertedPath(string $path, array $options): string
+    {
+        $target = strtolower(Cast::toString($options['target_format'] ?? 'srt'));
+
+        return preg_replace('/\.[^.]+$/', '.' . $target, $path) ?? $path;
+    }
+
+    /** @param array<string, mixed> $options */
+    private function refusal(
+        SubtitleApplyAction    $action,
+        SubtitleSource         $source,
+        SubtitleApplySelection $selection,
+        ?TaskDefinition        $definition,
+        array                  $options,
+        string                 $videoPath,
+    ): ?string {
+        if ($selection->lineOverrides !== [] && !$action->acceptsLineOverrides()) {
+            return self::REASON_LINE_CHOICES;
+        }
+        $language = $selection->nameChange->language ?? '';
+        if ($action->changesNames() && $language !== '' && $this->languages->getNameFromIso2($language) === null) {
+            return self::REASON_UNKNOWN_LANGUAGE;
+        }
+
+        $gate = $this->gates->refusal($action, $source, $definition, $options, $videoPath);
+        if ($gate !== null) {
+            return $gate;
+        }
+
+        $approved = $selection->fingerprint();
+        if (!$source->isExternal() && $approved !== null && $source->fingerprint !== null && !$approved->equals($source->fingerprint)) {
+            return self::REASON_VIDEO_CHANGED;
+        }
+
+        return null;
+    }
+
+    /**
+     * The fingerprint the plan entry carries: the one the preview showed, else the one the
+     * file has now when `$read` allows the stat. An embedded source is dated by its video's
+     * stored size and time.
+     */
+    private function fingerprint(SubtitleSource $source, SubtitleApplySelection $selection, bool $read): ?SourceFingerprint
+    {
+        if (!$source->isExternal()) {
+            return $source->fingerprint;
+        }
+        $approved = $selection->fingerprint();
+        if ($approved !== null || !$read) {
+            return $approved;
+        }
+
+        $live = $this->reader->fingerprint($source->path)->log($this->resultHandler, __METHOD__);
+
+        return $live->isSuccess() ? $live->getValue() : null;
+    }
+
+    /**
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     * @param array<string, SubtitleNameOutcome> $outcomes
+     */
+    private function externalRoute(string $taskKey, ?TaskDefinition $definition, array $entries, array $outcomes): SubtitleApplyRoute
+    {
+        $planEntries = [];
+        $keys = [];
+        foreach ($entries as [$source, $selection, $fingerprint]) {
+            $planEntry = [
+                'video_id' => $source->videoId,
+                'path' => $source->path,
+                'fingerprint' => self::fingerprintArray($fingerprint),
+                'line_overrides' => $selection->lineOverrides,
+            ];
+            $outcome = $outcomes[$selection->key] ?? null;
+            if ($outcome !== null) {
+                $planEntry['new_name'] = $outcome->nameAfter;
+                $planEntry['on_conflict'] = $outcome->change->onConflict->value;
+            }
+            $planEntries[] = $planEntry;
+            $keys[] = $selection->key;
+        }
+
+        return $this->newRoute($taskKey, $definition, SubtitleOrigin::External, $keys, count($planEntries), $planEntries, 1);
+    }
+
+    /**
+     * One plan entry per video, holding every selected track of it, so the task re-muxes a
+     * video once however many of its tracks change.
+     *
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     */
+    private function embeddedRoute(string $taskKey, ?TaskDefinition $definition, array $entries): SubtitleApplyRoute
+    {
+        $videos = [];
+        $keys = [];
+        foreach ($entries as [$source, $selection, $fingerprint]) {
+            $videos[$source->videoId] ??= [
+                'video_id' => $source->videoId,
+                'path' => $source->path,
+                'fingerprint' => self::fingerprintArray($fingerprint),
+                'tracks' => [],
+            ];
+            $videos[$source->videoId]['tracks'][] = [
+                'stream_order' => $source->streamOrder,
+                'unique_id' => $source->uniqueId,
+                'line_overrides' => $selection->lineOverrides,
+            ];
+            $keys[] = $selection->key;
+        }
+
+        return $this->newRoute($taskKey, $definition, SubtitleOrigin::Embedded, $keys, count($videos), array_values($videos), 1);
+    }
+
+    /**
+     * The Edit Tracks route of a Name and language Apply: one entry per video that lists
+     * every stream and changes the planned tracks. A video whose streams cannot be read
+     * refuses its tracks, and the other videos still route.
+     *
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     * @param array<string, SubtitleNameOutcome> $outcomes
+     * @param list<array{key: string, reason: string}> $refused
+     */
+    private function trackEditRoute(
+        string              $taskKey,
+        ?TaskDefinition     $definition,
+        array               $entries,
+        array               $outcomes,
+        array               &$refused,
+    ): ?SubtitleApplyRoute {
+        $videos = [];
+        foreach ($entries as [$source, $selection]) {
+            $videos[$source->videoId] ??= ['path' => $source->path, 'outcomes' => [], 'keys' => []];
+            $videos[$source->videoId]['outcomes'][$source->streamOrder ?? -1] = $outcomes[$selection->key];
+            $videos[$source->videoId]['keys'][] = $selection->key;
+        }
+
+        $planEntries = [];
+        $keys = [];
+        foreach ($videos as $videoId => $video) {
+            $entry = $this->trackEditPlanner->entry($videoId, $video['path'], $video['outcomes'])->log($this->resultHandler, __METHOD__);
+            if ($entry->isFailure()) {
+                $this->logger->warning('Name and language could not plan the tracks of video ' . $videoId . ': ' . $entry->getMessage(), LogChannel::SUBTITLE_APPLY);
+                foreach ($video['keys'] as $key) {
+                    $refused[] = ['key' => $key, 'reason' => self::REASON_TRACKS_UNREADABLE];
+                }
+                continue;
+            }
+            $planEntries[] = $entry->getValue();
+            array_push($keys, ...$video['keys']);
+        }
+
+        return $planEntries === []
+            ? null
+            : $this->newRoute($taskKey, $definition, SubtitleOrigin::Embedded, $keys, count($planEntries), $planEntries, 2);
+    }
+
+    /**
+     * The Move to Trash route: the external files as its targets, each VobSub index with the
+     * `.sub` that holds its images, because the index is unreadable without it.
+     *
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     */
+    private function trashRoute(string $taskKey, ?TaskDefinition $definition, array $entries): SubtitleApplyRoute
+    {
+        $paths = [];
+        $keys = [];
+        foreach ($entries as [$source, $selection]) {
+            $paths[] = $source->path;
+            $companion = self::vobSubCompanion($source->path);
+            if ($companion !== null) {
+                $paths[] = $companion;
+            }
+            $keys[] = $selection->key;
+        }
+
+        return new SubtitleApplyRoute(
+            SubtitleOrigin::External,
+            $taskKey,
+            $definition?->getLabel() ?? $taskKey,
+            $keys,
+            count($entries),
+            [],
+            targetPaths: $paths,
+        );
+    }
+
+    /** The `.sub` beside a VobSub `.idx`, or null for any other file or when it is missing. */
+    private static function vobSubCompanion(string $path): ?string
+    {
+        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== 'idx') {
+            return null;
+        }
+        $base = substr($path, 0, -3);
+        foreach (['sub', 'SUB', 'Sub'] as $extension) {
+            if (is_file($base . $extension)) {
+                return $base . $extension;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The Edit Tracks route of Move to Trash: one entry per video that keeps every
+     * stream but the selected tracks. A video whose streams cannot be read refuses its tracks,
+     * and the other videos still route.
+     *
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     * @param list<array{key: string, reason: string}> $refused
+     */
+    private function trackRemovalRoute(string $taskKey, ?TaskDefinition $definition, array $entries, array &$refused): ?SubtitleApplyRoute
+    {
+        $videos = [];
+        foreach ($entries as [$source, $selection]) {
+            $videos[$source->videoId] ??= ['path' => $source->path, 'orders' => [], 'keys' => []];
+            $videos[$source->videoId]['orders'][] = $source->streamOrder ?? -1;
+            $videos[$source->videoId]['keys'][] = $selection->key;
+        }
+
+        $planEntries = [];
+        $keys = [];
+        foreach ($videos as $videoId => $video) {
+            $entry = $this->trackEditPlanner->removal($videoId, $video['path'], $video['orders'])->log($this->resultHandler, __METHOD__);
+            if ($entry->isFailure()) {
+                $this->logger->warning('Move to Trash could not plan the tracks of video ' . $videoId . ': ' . $entry->getMessage(), LogChannel::SUBTITLE_APPLY);
+                foreach ($video['keys'] as $key) {
+                    $refused[] = ['key' => $key, 'reason' => self::REASON_TRACKS_UNREADABLE];
+                }
+                continue;
+            }
+            $planEntries[] = $entry->getValue();
+            array_push($keys, ...$video['keys']);
+        }
+
+        return $planEntries === []
+            ? null
+            : $this->newRoute($taskKey, $definition, SubtitleOrigin::Embedded, $keys, count($planEntries), $planEntries, 2);
+    }
+
+    /**
+     * The Embed Subtitles route: one entry per video naming the files to embed into it, each
+     * with the language and type the tree read from its name, so the track takes them.
+     *
+     * @param list<array{SubtitleSource, SubtitleApplySelection, ?SourceFingerprint}> $entries
+     * @param array<int, VideoSubtitles> $videos
+     */
+    private function embedRoute(string $taskKey, ?TaskDefinition $definition, array $entries, array $videos): ?SubtitleApplyRoute
+    {
+        $planEntries = [];
+        $keys = [];
+        foreach ($entries as [$source, $selection, $fingerprint]) {
+            $video = $videos[$source->videoId] ?? null;
+            if ($video === null) {
+                continue;
+            }
+            $planEntries[$source->videoId] ??= [
+                'video_id' => $source->videoId,
+                'path' => $video->path,
+                'fingerprint' => self::fingerprintArray($video->fingerprint),
+                'files' => [],
+            ];
+            $planEntries[$source->videoId]['files'][] = [
+                'path' => $source->path,
+                'fingerprint' => self::fingerprintArray($fingerprint),
+                'language' => self::languageTag($source),
+                'forced' => $source->forced,
+                'hearing_impaired' => $source->hearingImpaired,
+            ];
+            $keys[] = $selection->key;
+        }
+        if ($planEntries === []) {
+            return null;
+        }
+
+        return new SubtitleApplyRoute(
+            SubtitleOrigin::External,
+            $taskKey,
+            $definition?->getLabel() ?? $taskKey,
+            $keys,
+            count($planEntries),
+            ['version' => 1, 'entries' => array_values($planEntries)],
+            countsVideos: true,
+        );
+    }
+
+    /**
+     * The language a name gives a subtitle as a code mkvmerge reads: the two-letter code
+     * with the name's region, such as `pt-BR`, or an empty string for none.
+     */
+    private static function languageTag(SubtitleSource $source): string
+    {
+        if ($source->languageCode === '') {
+            return '';
+        }
+        $dash = strpos($source->language, '-');
+
+        return $dash === false ? $source->languageCode : $source->languageCode . substr($source->language, $dash);
+    }
+
+    /**
+     * @param list<string> $keys
+     * @param list<array<string, mixed>> $planEntries
+     */
+    private function newRoute(
+        string              $taskKey,
+        ?TaskDefinition     $definition,
+        SubtitleOrigin      $kind,
+        array               $keys,
+        int                 $targetCount,
+        array               $planEntries,
+        int                 $planVersion,
+    ): SubtitleApplyRoute {
+        return new SubtitleApplyRoute(
+            $kind,
+            $taskKey,
+            $definition?->getLabel() ?? $taskKey,
+            $keys,
+            $targetCount,
+            ['version' => $planVersion, 'entries' => $planEntries],
+        );
+    }
+
+    private function launch(SubtitleApplyRoute $route, SubtitleApplyRequest $request): SubtitleApplyRoute
+    {
+        $definition = $this->taskRegistry->get($route->taskKey);
+        if ($definition === null) {
+            $this->logger->warning('Apply refused: task ' . $route->taskKey . ' is not registered.', LogChannel::SUBTITLE_APPLY);
+            return $route->failed('This task is not available.');
+        }
+
+        $targets = $route->plan === [] ? ['target_paths' => $route->targetPaths] : ['plan' => $route->plan];
+        $launch = $this->taskHandler->launch([
+            'task_key' => $route->taskKey,
+            ...$targets,
+            'options' => $this->launchOptions($definition, $request),
+            'trigger_source' => 'manual',
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            $this->logger->notice('Apply could not launch ' . $definition->getLabel() . ': ' . $launch->getMessage(), LogChannel::SUBTITLE_APPLY);
+            return $route->failed(ReaderMessage::of($launch));
+        }
+
+        $job = $launch->getValue();
+
+        return $route->launched(is_array($job) ? Cast::toStringKeyedArray($job, castIntegerKeys: true) : ['value' => $job]);
+    }
+
+    /**
+     * The Apply's option values the task declares, plus the launch checkboxes. `skip_processed`
+     * is off, because the user chose these files and a processed-file memory must not skip
+     * them.
+     *
+     * @return array<string, mixed>
+     */
+    private function launchOptions(TaskDefinition $definition, SubtitleApplyRequest $request): array
+    {
+        $accepted = [];
+        foreach ([...array_values($definition->getOptionsSchema()), ...$definition->getMasterOptionsSchema()] as $field) {
+            if (is_array($field)) {
+                $accepted[Cast::toString($field['key'] ?? '')] = true;
+            }
+        }
+
+        $options = array_intersect_key($request->options, $accepted);
+        if (isset($accepted['skip_processed'])) {
+            $options['skip_processed'] = false;
+        }
+        foreach ([
+            'ask_connections_to_rescan' => $request->askConnections,
+            'rename_in_media_manager' => $request->renameInMediaManager,
+            'check_file_use' => $request->checkFileUse,
+        ] as $key => $checked) {
+            if ($checked !== null && isset($accepted[$key])) {
+                $options[$key] = $checked;
+            }
+        }
+
+        return $options;
+    }
+
+    /** @return array{size: int, mtime: int}|null */
+    private static function fingerprintArray(?SourceFingerprint $fingerprint): ?array
+    {
+        return $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime];
+    }
+
+}

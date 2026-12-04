@@ -1,0 +1,637 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Recently Added",
+  "category": "Files",
+  "description": "Shows a date added in the last day in a green badge and a date added in the last week in green.",
+  "keywords": [
+    "new",
+    "recent",
+    "date",
+    "added",
+    "this week",
+    "today",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ra_file_created_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "created_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_file_created_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "created_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_title_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_title_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_mediamanager_title_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_mediamanager_title_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_mediamanager_file_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_mediamanager_file_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_plex_title_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_plex_title_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_plex_volume_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_volume",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_plex_volume_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_volume",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_plex_entry_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_entry",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_plex_entry_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_entry",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_jellyfin_title_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_jellyfin_title_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_jellyfin_volume_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_volume",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_jellyfin_volume_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_volume",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_jellyfin_entry_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_entry",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_jellyfin_entry_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_entry",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_emby_title_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_emby_title_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_emby_volume_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_volume",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_emby_volume_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_volume",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_emby_entry_remote_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_entry",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_emby_entry_remote_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_entry",
+            "field": "remote_added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ra_calc_file_added_at_day",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1 day ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ra_calc_file_added_at_week",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "added_at"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      }
+    ]
+  }
+}

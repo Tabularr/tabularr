@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Remove Commentary",
+  "category": "Audio",
+  "description": "Removes audio tracks that are flagged as commentary or say commentary in their title. A file whose audio is all commentary keeps it, and subtitles stay as they are.",
+  "keywords": [
+    "commentary",
+    "director",
+    "cast",
+    "remove"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "keep": {
+        "mode": "except",
+        "languages": [],
+        "remove_commentary": true,
+        "if_none_match": "keep_all"
+      }
+    }
+  }
+}

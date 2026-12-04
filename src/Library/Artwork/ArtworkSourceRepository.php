@@ -1,0 +1,378 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Artwork;
+
+use App\Config\Model\MediaKind;
+use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
+use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerWinningRow;
+
+/**
+ * Resolves the per-source artwork coordinates for a canonical `media_title_id`
+ * (docs/METADATA_SOURCES.md "The merge rule"): the winning media manager title id and each media
+ * server's winning remote id, both scoped to their connection, so the artwork proxy can
+ * walk `metadata.source_precedence` without knowing table shapes. The media manager's
+ * winning row is the lowest `connection_id`, matching the merge tiebreak, and a media
+ * server's is {@see MediaServerWinningRow}'s.
+ */
+final class ArtworkSourceRepository
+{
+    private readonly SqliteStatementRunner $sqliteStatementRunner;
+
+    public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $sqliteRunnerFactory, LoggerInterface $logger)
+    {
+        /** @var SqliteConnection $db */
+        $db = $mainDatabase->getDb();
+        $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($db, $logger, SqliteRetryPolicy::defaultRead());
+    }
+
+    /**
+     * @return array{servarr_title_id: int, servarr_artist_id: int|null, connection_id: int, artwork_flags: int|null}|null
+     */
+    public function resolveServarrSource(int $mediaTitleId): ?array
+    {
+        if ($mediaTitleId < 1) {
+            return null;
+        }
+        /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT remote_id, artist_remote_id, connection_id, artwork_flags FROM mediamanager_titles
+              WHERE media_title_id = :id AND remote_id IS NOT NULL AND ' . ConnectionInUseSql::predicate('connection_id') . '
+              ORDER BY connection_id',
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'resolveServarrSource',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure() || $fetch->getValue() === null) {
+            return null;
+        }
+        $row = $fetch->getValue();
+        // The remote ids are TEXT columns read back as the ints the Servarr cover route takes.
+        $servarrTitleId = RowCast::int($row['remote_id'] ?? null);
+        $servarrArtistId = RowCast::nullableInt($row['artist_remote_id'] ?? null);
+        $connectionId = RowCast::int($row['connection_id'] ?? null);
+        if ($servarrTitleId < 1 || $connectionId < 1) {
+            return null;
+        }
+        return [
+            'servarr_title_id' => $servarrTitleId,
+            'servarr_artist_id' => $servarrArtistId !== null && $servarrArtistId > 0 ? $servarrArtistId : null,
+            'connection_id' => $connectionId,
+            'artwork_flags' => RowCast::nullableInt($row['artwork_flags'] ?? null),
+        ];
+    }
+
+    /**
+     * The winning satellite row for one media server, with its remote id as TEXT.
+     *
+     * The remote id stays TEXT, because a Jellyfin id is 32 hex characters that an int cast
+     * turns into 0. Each server's artwork source reads the id in its own shape, as Plex
+     * reads its integer rating key. An album's row also names its artist's id, null for any
+     * other title. `remote_updated_at` is when the server last changed the item, as of the last
+     * sync, which Plex and Emby give.
+     *
+     * @return array{remote_id: string, artist_remote_id: string|null, connection_id: int, artwork_flags: int|null, remote_updated_at: string|null}|null
+     */
+    public function resolveMediaServerSource(int $mediaTitleId, MediaServerService $service): ?array
+    {
+        if ($mediaTitleId < 1) {
+            return null;
+        }
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT p.remote_id, p.artist_remote_id, p.connection_id, p.artwork_flags, p.remote_updated_at
+               FROM mediaserver_titles p
+               JOIN media_titles mt ON mt.id = p.media_title_id
+              WHERE p.media_title_id = :id AND p.remote_id IS NOT NULL'
+            /* sql-identifier: both fragments are built by MediaServerWinningRow from the service enum and literal columns */
+            . MediaServerWinningRow::servicePredicate('p', $service)
+            . MediaServerWinningRow::usedPredicate('p')
+            . MediaServerWinningRow::inUsePredicate('p')
+            . ' ORDER BY ' . MediaServerWinningRow::titleOrderBy('p', 'mt.kind'),
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'resolveMediaServerSource',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure() || $fetch->getValue() === null) {
+            return null;
+        }
+        $row = $fetch->getValue();
+        $remoteId = trim(RowCast::string($row['remote_id'] ?? null));
+        $connectionId = RowCast::int($row['connection_id'] ?? null);
+        // '0' is the zero placeholder the linked-predicate also rejects, never a real id.
+        if ($remoteId === '' || $remoteId === '0' || $connectionId < 1) {
+            return null;
+        }
+
+        $artistRemoteId = trim(RowCast::string($row['artist_remote_id'] ?? null));
+
+        return [
+            'remote_id' => $remoteId,
+            'artist_remote_id' => $artistRemoteId !== '' && $artistRemoteId !== '0' ? $artistRemoteId : null,
+            'connection_id' => $connectionId,
+            'artwork_flags' => RowCast::nullableInt($row['artwork_flags'] ?? null),
+            'remote_updated_at' => RowCast::nullableString($row['remote_updated_at'] ?? null),
+        ];
+    }
+
+    /**
+     * The metadata provider rows of a title that answered with artwork, lowest connection first,
+     * with their connection's key and type and the image paths they hold.
+     *
+     * @return list<array{connection_id: int, config_key: string, type: string, poster_path: string, backdrop_path: string, banner_path: string}>
+     */
+    public function resolveProviderSources(int $mediaTitleId): array
+    {
+        if ($mediaTitleId < 1) {
+            return [];
+        }
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT p.connection_id, c.config_key, c.type, p.poster_path, p.backdrop_path, p.banner_path
+               FROM metadataprovider_titles p
+               JOIN connections c ON c.id = p.connection_id AND c.deleted_at IS NULL
+              WHERE p.media_title_id = :id AND p.fetched_at IS NOT NULL AND p.artwork_flags > 0
+              ORDER BY p.connection_id',
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'resolveProviderSources',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return [];
+        }
+
+        return array_map(static fn(array $row): array => [
+            'connection_id' => RowCast::int($row['connection_id'] ?? null),
+            'config_key'    => RowCast::string($row['config_key'] ?? null),
+            'type'          => RowCast::string($row['type'] ?? null),
+            'poster_path'   => RowCast::string($row['poster_path'] ?? null),
+            'backdrop_path' => RowCast::string($row['backdrop_path'] ?? null),
+            'banner_path'   => RowCast::string($row['banner_path'] ?? null),
+        ], $fetch->getValue());
+    }
+
+    /**
+     * The poster of one season of a title from each metadata provider that holds one, lowest
+     * connection first. A provider's season counts where the episode map marked it as the files'
+     * own, as the merge joins it.
+     *
+     * @return list<array{connection_id: int, config_key: string, type: string, path: string}>
+     */
+    public function resolveProviderSeasonSources(int $mediaTitleId, int $seasonNumber): array
+    {
+        if ($mediaTitleId < 1 || $seasonNumber < 0) {
+            return [];
+        }
+
+        return self::providerImageRows($this->sqliteStatementRunner->fetchAll(
+            'SELECT p.connection_id, c.config_key, c.type, v.poster_path AS path
+               FROM metadataprovider_titles p
+               JOIN connections c ON c.id = p.connection_id AND c.deleted_at IS NULL
+               JOIN metadataprovider_volumes v ON v.media_title_id = p.media_title_id AND v.connection_id = p.connection_id
+                    AND v.season_number = :season AND v.joined = 1
+              WHERE p.media_title_id = :id AND p.episodes_fetched_at IS NOT NULL AND v.poster_path IS NOT NULL
+              ORDER BY p.connection_id',
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER], ':season' => [$seasonNumber, SQLITE3_INTEGER]],
+            'resolveProviderSeasonSources',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /**
+     * The still of one episode of a title from each metadata provider that holds one, lowest
+     * connection first, joined to the episode by the episode map as the merge joins it.
+     *
+     * @return list<array{connection_id: int, config_key: string, type: string, path: string}>
+     */
+    public function resolveProviderEpisodeSources(int $mediaTitleId, int $seasonNumber, int $episodeNumber): array
+    {
+        if ($mediaTitleId < 1 || $seasonNumber < 0 || $episodeNumber < 1) {
+            return [];
+        }
+
+        return self::providerImageRows($this->sqliteStatementRunner->fetchAll(
+            'SELECT p.connection_id, c.config_key, c.type, e.still_path AS path
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.joined = 1
+               JOIN metadataprovider_titles p ON p.media_title_id = me.media_title_id AND p.service = m.service AND p.episodes_fetched_at IS NOT NULL
+               JOIN connections c ON c.id = p.connection_id AND c.deleted_at IS NULL
+               JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.connection_id = p.connection_id AND e.provider_id = m.provider_id
+              WHERE me.media_title_id = :id AND mv.number = :season AND me.number = :episode AND e.still_path IS NOT NULL
+              ORDER BY p.connection_id, e.season_number, e.episode_number, e.position',
+            [
+                ':id'      => [$mediaTitleId, SQLITE3_INTEGER],
+                ':season'  => [$seasonNumber, SQLITE3_INTEGER],
+                ':episode' => [$episodeNumber, SQLITE3_INTEGER],
+            ],
+            'resolveProviderEpisodeSources',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /**
+     * The `media_volumes` id of a title's season, or null when the title has no such season.
+     */
+    public function resolveVolumeId(int $mediaTitleId, int $seasonNumber): ?int
+    {
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id FROM media_volumes WHERE media_title_id = :id AND number = :season ORDER BY id',
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER], ':season' => [$seasonNumber, SQLITE3_INTEGER]],
+            'resolveVolumeId',
+            LogCategory::forClass(self::class),
+        );
+        $id = $fetch->isFailure() ? 0 : RowCast::int($fetch->getValue()['id'] ?? null);
+
+        return $id > 0 ? $id : null;
+    }
+
+    /**
+     * The `media_entries` id of a title's episode, or null when the title has no such episode.
+     */
+    public function resolveEntryId(int $mediaTitleId, int $seasonNumber, int $episodeNumber): ?int
+    {
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT me.id FROM media_entries me JOIN media_volumes mv ON mv.id = me.media_volume_id
+              WHERE me.media_title_id = :id AND mv.number = :season AND me.number = :episode ORDER BY me.id',
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER], ':season' => [$seasonNumber, SQLITE3_INTEGER], ':episode' => [$episodeNumber, SQLITE3_INTEGER]],
+            'resolveEntryId',
+            LogCategory::forClass(self::class),
+        );
+        $id = $fetch->isFailure() ? 0 : RowCast::int($fetch->getValue()['id'] ?? null);
+
+        return $id > 0 ? $id : null;
+    }
+
+    /** Whether any media server connection in use holds the season, so its image is the media server's to give. */
+    public function mediaServerHoldsVolume(int $mediaVolumeId): bool
+    {
+        /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
+        return $mediaVolumeId > 0 && self::found($this->sqliteStatementRunner->fetchOne(
+            'SELECT 1 FROM mediaserver_volumes WHERE media_volume_id = :id AND remote_id IS NOT NULL AND remote_id NOT IN (\'\', \'0\')'
+                . MediaServerWinningRow::inUsePredicate('mediaserver_volumes'),
+            [':id' => [$mediaVolumeId, SQLITE3_INTEGER]],
+            'mediaServerHoldsVolume',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /** Whether any media server connection in use holds the episode, so its image is the media server's to give. */
+    public function mediaServerHoldsEntry(int $mediaEntryId): bool
+    {
+        /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
+        return $mediaEntryId > 0 && self::found($this->sqliteStatementRunner->fetchOne(
+            'SELECT 1 FROM mediaserver_entries WHERE media_entry_id = :id AND remote_id IS NOT NULL AND remote_id NOT IN (\'\', \'0\')'
+                . MediaServerWinningRow::inUsePredicate('mediaserver_entries'),
+            [':id' => [$mediaEntryId, SQLITE3_INTEGER]],
+            'mediaServerHoldsEntry',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /** The winning episode row, ordered by the same connection and id rule as other subrows.
+     * @return array{remote_id: string, connection_id: int}|null
+     */
+    public function resolveEntrySource(int $mediaEntryId, MediaServerService $service): ?array
+    {
+        if ($mediaEntryId < 1) {
+            return null;
+        }
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT p.remote_id, p.connection_id FROM mediaserver_entries p WHERE p.media_entry_id = :id AND p.remote_id IS NOT NULL'
+            /* sql-identifier: MediaServerWinningRow builds both fragments from the service catalog and literal alias */
+            . MediaServerWinningRow::servicePredicate('p', $service)
+            . MediaServerWinningRow::inUsePredicate('p')
+            . ' ORDER BY ' . MediaServerWinningRow::subRowOrderBy('p', 'mediaserver_entries'),
+            [':id' => [$mediaEntryId, SQLITE3_INTEGER]],
+            'resolveEpisodeArtworkSource',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure() || $fetch->getValue() === null) {
+            return null;
+        }
+        $row = $fetch->getValue();
+        $remoteId = trim(RowCast::string($row['remote_id'] ?? null));
+        $connectionId = RowCast::int($row['connection_id'] ?? null);
+        return $remoteId === '' || $remoteId === '0' || $connectionId < 1 ? null : ['remote_id' => $remoteId, 'connection_id' => $connectionId];
+    }
+
+    /**
+     * @param Result<list<array<string, mixed>>> $fetch
+     * @return list<array{connection_id: int, config_key: string, type: string, path: string}>
+     */
+    private static function providerImageRows(Result $fetch): array
+    {
+        if ($fetch->isFailure()) {
+            return [];
+        }
+
+        return array_map(static fn(array $row): array => [
+            'connection_id' => RowCast::int($row['connection_id'] ?? null),
+            'config_key'    => RowCast::string($row['config_key'] ?? null),
+            'type'          => RowCast::string($row['type'] ?? null),
+            'path'          => RowCast::string($row['path'] ?? null),
+        ], $fetch->getValue());
+    }
+
+    /** @param Result<array<string, mixed>|null> $fetch */
+    private static function found(Result $fetch): bool
+    {
+        return $fetch->isSuccess() && $fetch->getValue() !== null;
+    }
+
+    /**
+     * The title identity and kind at an authoritative title path.
+     * @return array{id: int, kind: MediaKind}|null
+     */
+    public function resolveTitle(string $titlePath): ?array
+    {
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id, kind FROM media_titles WHERE title_path = :path',
+            [':path' => [$titlePath, SQLITE3_TEXT]],
+            'resolveArtworkTitle',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure() || $fetch->getValue() === null) {
+            return null;
+        }
+        $row = $fetch->getValue();
+        $kind = MediaKind::fromTitleKind(RowCast::nullableString($row['kind'] ?? null));
+        return $kind === null ? null : ['id' => RowCast::int($row['id'] ?? null), 'kind' => $kind];
+    }
+
+    /** The winning season row, ordered by the same connection and id rule as other subrows.
+     * @return array{remote_id: string, connection_id: int}|null
+     */
+    public function resolveSeasonSource(int $mediaVolumeId, MediaServerService $service): ?array
+    {
+        if ($mediaVolumeId < 1) {
+            return null;
+        }
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT p.remote_id, p.connection_id FROM mediaserver_volumes p WHERE p.media_volume_id = :id AND p.remote_id IS NOT NULL'
+            /* sql-identifier: MediaServerWinningRow builds both fragments from the service catalog and literal alias */
+            . MediaServerWinningRow::servicePredicate('p', $service)
+            . MediaServerWinningRow::inUsePredicate('p')
+            . ' ORDER BY ' . MediaServerWinningRow::subRowOrderBy('p', 'mediaserver_volumes'),
+            [':id' => [$mediaVolumeId, SQLITE3_INTEGER]],
+            'resolveSeasonArtworkSource',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure() || $fetch->getValue() === null) {
+            return null;
+        }
+        $row = $fetch->getValue();
+        $remoteId = trim(RowCast::string($row['remote_id'] ?? null));
+        $connectionId = RowCast::int($row['connection_id'] ?? null);
+        return $remoteId === '' || $remoteId === '0' || $connectionId < 1 ? null : ['remote_id' => $remoteId, 'connection_id' => $connectionId];
+    }
+}

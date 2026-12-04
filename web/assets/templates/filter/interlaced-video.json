@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Interlaced Video",
+  "category": "Video",
+  "description": "Finds video with an interlaced scan type.",
+  "keywords": ["deinterlace", "fields", "scan"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "scan_type",
+        "operator": "eq",
+        "values": [
+          "Interlaced"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

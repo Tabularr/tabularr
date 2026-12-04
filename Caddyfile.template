@@ -1,0 +1,291 @@
+{
+	# The admin endpoint is a Unix socket in the data root's runtime folder, mode 0600, so only
+	# the server's own account and administrators can load a configuration or stop the server.
+	# `frankenphp reload` and `frankenphp stop --config` find it through this line.
+	admin {{ADMIN}}
+
+	# A stop waits this long for open connections once the PHP requests in flight have
+	# finished. A Mercure subscription never ends on its own, so without a grace period a stop
+	# with a browser tab open waits for the supervisor's SIGKILL. The browser reconnects to the
+	# next server. SettingsRegistry::SERVER_SHUTDOWN_GRACE_SECONDS holds the value and why.
+	grace_period {{SHUTDOWN_GRACE_SECONDS}}s
+
+	# Mercure logs every subscribe and unsubscribe at INFO. With HTMX reconnecting an
+	# EventSource on each navigation that is a pair of lines per page view, which buries
+	# everything else in the journal — including this server's own startup errors and the
+	# Caddyfile renderer's refusal messages. Excluding it here is what makes it possible
+	# to leave StandardOutput/StandardError pointed at the journal at all.
+	#
+	# Verified with identical traffic: 4 subscriber lines without this block, 0 with it.
+	#
+	# The level is WARN in a container, whose log ends with what its user needs, and INFO
+	# everywhere else.
+	log default {
+		level {{LOG_LEVEL}}
+		exclude http.handlers.mercure
+	}
+
+	# The exclusion above is total, so real hub problems would vanish with the noise.
+	# This takes them back at WARN and above.
+	#
+	# Its limit: no Mercure WARN or ERROR line could be induced, and a rejected subscribe or
+	# publish (401) produces no line from this logger at any level. It does not show that hub
+	# failures are covered.
+	log mercure_problems {
+		include http.handlers.mercure
+		level WARN
+	}
+
+	frankenphp {
+		# The PHP threads beside the workers below, which FrankenPHP adds to them. Unset, there
+		# are 2×CPU of them. They answer every page while worker mode is off and none while it
+		# is on, and static files and Mercure SSE need no PHP thread.
+		num_threads {{PHP_THREADS}}
+		php_ini memory_limit {{MEMORY_LIMIT_MB}}M
+		php_ini max_execution_time {{MAX_EXECUTION_TIME}}
+#{{IF_FFI}}
+		# App\Core\Diagnostics\LibcMallocTrimmer releases memory with malloc_trim(0) over
+		# FFI. ffi.enable defaults to "preload", which refuses FFI::cdef in a request. This
+		# line appears only where this server's PHP has FFI. See docs/PACKAGING.md
+		# "The runtime".
+		php_ini ffi.enable 1
+#{{END_FFI}}
+		# PHP adds X-Powered-By with its version to every answer while expose_php is on,
+		# which is its default, and no php.ini the packages ship turns it off. An
+		# anonymous caller does not learn the build, as docs/SECURITY.md says.
+		# Response::send() withdraws the header too, for a server that never reads this file.
+		php_ini expose_php 0
+	}
+}
+
+# ======================
+# Scripts Web App (Port {{PORT}})
+# ======================
+:{{PORT}} {
+#{{IF_LOOPBACK}}
+	# A Desktop Server answers this computer alone unless server.listen is network, so
+	# another device's connection is refused before it reaches the app. Both loopback
+	# families are bound, because a browser may try ::1 for localhost first.
+	bind 127.0.0.1 [::1]
+#{{END_LOOPBACK}}
+	root * "{{APP_ROOT}}/web"
+	encode zstd br gzip
+
+	mercure {
+		# The app mints every token with this issuer and audience and sets this cookie, from
+		# App\Config\Deployment\MercureHubIdentity. The audience is pinned, because the hub
+		# otherwise derives it from each request's host, and the app publishes over loopback
+		# while a browser subscribes on whatever name it reached the app by.
+		issuer {{MERCURE_ISSUER}} {
+			publisher {
+				jwt "{{MERCURE_PUBLISHER_JWT}}" HS256
+			}
+			subscriber {
+				jwt "{{MERCURE_SUBSCRIBER_JWT}}" HS256
+			}
+		}
+		resource_identifier {{MERCURE_RESOURCE}}
+		# The hub's default name carries the `__Secure-` prefix, which a browser drops on a
+		# plain HTTP origin.
+		cookie_name {{MERCURE_COOKIE_NAME}}
+
+		# The history a reconnecting browser resumes from with `last_event_id`. A reconnect
+		# comes back within seconds, and 1,000 updates cover that at any rate the app
+		# publishes. Without a size, Bolt keeps every update for as long as the server runs.
+		#
+		# The file is the runtime folder's, and bin/provision.php deletes it before every
+		# start, because a restart closes every connection. A history must never reach the
+		# hub large. Mercure trims one past its size in a single write that every publish
+		# and presence query waits behind, and 1.27 million updates held the hub for 28 minutes.
+		transport bolt {
+			path "{{MERCURE_HISTORY_PATH}}"
+			size 1000
+		}
+
+		# `anonymous` is deliberately ABSENT. With it, any client that can reach this
+		# port could subscribe to /tasks and watch real file paths stream past — the
+		# login gate stops a visitor from *learning* the hub URL from a page, which is
+		# not the same as stopping them, because the URL is a fixed guessable path on
+		# this same origin.
+		#
+		# Browsers authenticate with the cookie that
+		# App\Web\Security\MercureSubscriberCookie sets once a request has passed
+		# AuthGuard (EventSource cannot send an Authorization header, so a cookie is the
+		# mechanism Mercure documents for this). Server-side publishing and the presence
+		# API send the token in the Authorization header.
+		#
+		# If real-time updates ever stop after a deploy, re-adding `anonymous` here is
+		# the one-line rollback — it restores the old behavior, hole included.
+
+		# Active-subscription (presence) API: exposes GET
+		# /.well-known/mercure/subscriptions/exact/{topic} so the app can ask "does this topic
+		# have a live subscriber?" and skip publishing per-file/summary events when nobody is
+		# listening. Queried with a subscriber token (see App\Realtime\Mercure\Presence).
+		subscriptions
+	}
+
+	# These blocks are the copy. App\Web\Security\ResponseHeaderPolicy is the authority and
+	# holds the reason for each header. It sends the same set on every response PHP produces,
+	# so a deployment that puts something else in front of the app still gets them. The copy
+	# stays because it also covers the static assets and the Mercure endpoint, which never
+	# reach the PHP process. ResponseHeaderPolicyTest compares every header in
+	# ResponseHeaderPolicy::ALWAYS against this file, so an edit here belongs there too.
+	#
+	# `?` sets a header only when the response does not carry it already, and `defer` moves
+	# that test after PHP has written its own headers. The pair is
+	# ResponseHeaderPolicy::addMissing() expressed at the proxy. Plain `Name "value"` instead
+	# sets the header before PHP runs and FrankenPHP appends PHP's, so the response carries
+	# the header twice. A repeated Cross-Origin-Resource-Policy reads as `same-origin,
+	# same-origin`, which is not a value the Fetch specification accepts, so the duplicate
+	# turns off the protection it was added for.
+	#
+	# Each header needs its own block. Caddy compiles the `?` lines of one block into a single
+	# response matcher, so six of them together apply only when all six fields are absent, and
+	# one header a controller sets suppresses the other five.
+	#
+	# Measured on FrankenPHP 1.12.6 with Caddy 2.11.4, first on a two-file rig and then on
+	# a .deb installed on a Debian 13 machine with nothing on it: a page, a static asset
+	# with and without the ?v= query, and two JSON routes each carry all six headers
+	# exactly once, and a response that sets X-Frame-Options SAMEORIGIN itself keeps it,
+	# still once, and gains the other five.
+	header {
+		?X-Content-Type-Options "nosniff"
+		defer
+	}
+	header {
+		?X-Frame-Options "DENY"
+		defer
+	}
+	header {
+		?Referrer-Policy "same-origin"
+		defer
+	}
+	header {
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		defer
+	}
+	header {
+		?Cross-Origin-Opener-Policy "same-origin"
+		defer
+	}
+	header {
+		?Cross-Origin-Resource-Policy "same-origin"
+		defer
+	}
+
+	# The brand icons are the one answer another origin may embed. A dashboard such as
+	# Homepage shows the app's icon from a page of its own, and the icons are the same public
+	# files on every install. This line sets the header before the file is written, so the
+	# deferred default above finds it and leaves it. docs/SECURITY.md says why the rest stay
+	# same-origin.
+	@brand_icon path /assets/img/brand/*
+	header @brand_icon Cross-Origin-Resource-Policy "cross-origin"
+
+	# Static-asset freshness. Every page pulls ~140 same-origin sub-resources (48
+	# stylesheets + 84 ES modules + the player libs — the no-bundler architecture
+	# means one request per module), and file_server sends only ETag/Last-Modified.
+	# With no Cache-Control at all a browser has to *guess* freshness, and the
+	# heuristic is 10% of the file's age: a file written by a deploy five minutes
+	# ago is fresh for thirty seconds, so for hours after every merge the whole
+	# asset set went back on the wire — over plain HTTP (no TLS ⇒ no HTTP/2 ⇒ six
+	# connections), ~21 ms per conditional request, ~700 ms per navigation on top
+	# of 20-40 ms of PHP. That is the "settings pages are not instant any more"
+	# regression; it is not any one page's markup or query.
+	#
+	# layout.php stamps ?v=<filemtime> on every URL it emits, so a changed file is
+	# a changed URL: those responses can be cached forever and never revalidated.
+	@versioned_asset {
+		path /assets/*
+		query v=*
+	}
+	header @versioned_asset Cache-Control "public, max-age=31536000, immutable"
+
+	# Assets a *library* fetches rather than the layout — FontAwesome's webfonts
+	# (referenced from inside all.min.css), jassub's worker/wasm bundles, service logos
+	# — carry no version, so they get an ordinary day instead of a year. Long enough
+	# to stay off the critical path, short enough that a vendor bump lands on its own.
+	@unversioned_asset {
+		path /assets/*
+		not query v=*
+	}
+	header @unversioned_asset Cache-Control "public, max-age=86400"
+
+	# A file the app serves whole, such as a film being played or downloaded, is streamed here
+	# rather than by PHP. The app checks access and picks the file, then answers with these two
+	# headers and no body, and file_server streams the file with ranges and caching. A
+	# stream then holds no PHP thread, so a client that reads slowly or a share that drops
+	# mid-transfer leaves every page answering. App\Web\Http\FileHandoff holds the reason and
+	# the measurement. The response keeps the headers PHP wrote, so only these two are removed.
+	# A Range header other than one byte range in the shape PHP reads, Response::ONE_RANGE, is
+	# dropped, so the whole file answers as it does from PHP. Go answers several ranges with the
+	# whole file too, but another unit or a malformed range with 416, and `bytes=-0` with an
+	# empty 206. docs/API.md says what each gets.
+	@not_one_range {
+		header Range *
+		not header_regexp Range ^bytes=(?:(\d{1,18})-(\d{0,18})|-(0{0,17}[1-9]\d{0,17}))$
+	}
+	intercept {
+		@file_handoff header X-Tabularr-File-Path *
+		handle_response @file_handoff {
+			request_header @not_one_range -Range
+			rewrite * {resp.header.X-Tabularr-File-Path}
+			header -X-Tabularr-File-Root
+			header -X-Tabularr-File-Path
+			file_server {
+				root {resp.header.X-Tabularr-File-Root}
+			}
+		}
+	}
+
+	php_server {
+		root "{{APP_ROOT}}/web"
+		# Tells the app that the intercept block above streams the files it hands off.
+		env TABULARR_FILE_HANDOFF 1
+#{{IF_WORKER}}
+		# Worker mode. To turn it OFF set `server.worker_mode` to false in
+		# src/Config/config.json and re-run `php bin/render-caddyfile.php --write`;
+		# this whole block disappears and web/index.php serves one request per
+		# process instead (it detects the mode at runtime — no PHP changes).
+		# Measured on this repo's folder view, same request, same database:
+		#
+		#     worker mode   ~46 ms      classic mode   ~250 ms
+		#
+		# The gap is per-request boot — autoload, the DI container, config hydration
+		# and the column catalogs — which a worker pays once and classic pays every
+		# time. Everything still works without workers; the scheduler and watcher just
+		# start on the first request rather than at server start, so a classic
+		# deployment that receives no HTTP traffic at all runs no background work.
+		worker {
+			file index.php
+			# This does not reach web/index.php's boot pass on every build. `env` populates the
+			# request environment, and a worker's boot pass has no request, so
+			# getenv('APP_FRANKENPHP_WORKER') was measured false before the request loop on a
+			# deployed server. Nothing may be gated on it, so the background services start
+			# unconditionally at boot. See web/index.php and FrankenPhpRuntime.
+			#
+			# It is correct per request, and a build where it propagates earlier makes
+			# FrankenPhpRuntime::isWorkerMode() right before the first request rather than after
+			# it. The worker boot line reports whether it arrived.
+			env APP_FRANKENPHP_WORKER 1
+			# Each worker is an independent PHP interpreter with its own container, and
+			# therefore its OWN library SQLite connection and page cache. Measured on a
+			# production server, a busy worker settles at ~220 MB of page cache, so the worker count
+			# multiplies the app's largest allocation: at 4 the web process idled at 649 MB
+			# and reached 902 MB under a scan. This bounds concurrent HTTP requests only. Web
+			# Workers on Settings → General sets it. It does NOT affect mediainfo
+			# throughput, which is its own pool of mediainfo processes sized by
+			# `mediainfo_workers` and run by the scan, nor task execution, which runs in
+			# a separate task-worker process.
+			num {{WORKER_COUNT}}
+#{{IF_WATCH}}
+			# Hot-reloads workers when source changes. Off by default and present only
+			# because server.worker_watch=true asked for it: the directive needs
+			# libwatcher-c next to frankenphp, the one unsigned DLL in the bundle that
+			# antivirus keeps quarantining, and frankenphp then refuses to start at all.
+			# Without it, a source change needs a service restart.
+			watch "{{APP_ROOT}}/**/*.{php,env,yaml,yml}"
+#{{END_WATCH}}
+		}
+#{{END_WORKER}}
+	}
+}

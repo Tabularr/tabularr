@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Atmos Audio",
+  "category": "Audio",
+  "description": "Finds audio tracks with Atmos in the commercial format name.",
+  "keywords": ["Dolby", "immersive", "objects"],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "field": "format_commercial_if_any",
+        "operator": "contains",
+        "values": [
+          "Atmos"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

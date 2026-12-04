@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Sample Filenames",
+  "category": "Files",
+  "description": "Finds files with sample in their name.",
+  "keywords": ["clips", "previews", "cleanup"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "filename",
+        "operator": "contains",
+        "values": [
+          "sample"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

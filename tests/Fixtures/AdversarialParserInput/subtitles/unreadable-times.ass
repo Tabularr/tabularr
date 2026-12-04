@@ -1,0 +1,4 @@
+[Events]
+Format: Layer, Start, End, Text
+Dialogue: 0,,,Empty times
+Dialogue: 0,notatime,alsonot,Words instead

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+/**
+ * Every count the Metadata Matches overview and the Matches list draw, read once for one page by
+ * {@see \App\Web\Services\MatchesOverview}. Each count is of the whole library, whatever type or
+ * search a view shows, because the list and the overview count what waits, not what is on screen.
+ *
+ * A provider's Missing counts are split by whether the title's kind needs that provider: a movie
+ * missing from TheTVDB under the default settings needs nothing, so it is counted apart and never
+ * waits. A provider's Matched count waits for nothing either, so the overview and the top bar
+ * leave it out, and only the Matches list shows it.
+ */
+final readonly class MatchesFigures
+{
+    /**
+     * @param bool $matchingOn Whether Match Titles by Name is on.
+     * @param bool $episodesOn Whether TMDB is usable, which Episodes needs.
+     * @param bool $serversOn Whether a media server that holds series is on and read.
+     * @param int $toDecide The titles To Decide lists.
+     * @param array<string, int> $notFound The titles Not Found lists, keyed by the provider's label.
+     * @param int $moved The pairs Moved Titles lists.
+     * @param int $hidden The titles and the files Hidden lists.
+     * @param list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}> $missing
+     *        Each usable provider: the titles its Missing view lists, how many of them are of a kind
+     *        that needs it, how many of each kind that does not need it, keyed by `movie` or
+     *        `series`, and how many wait for an answer from it.
+     * @param int $titles The movies and series of the library.
+     * @param int $lacking The movies and series that lack a match their kind needs.
+     * @param array<string, int> $orderGroups How many series each group of Episode Matching holds, keyed by group, none while Episode Matching is off.
+     * @param int $wrongShown The files a media server shows wrong in series that do not wait under Episode Matching.
+     * @param int $wrongWaiting The files a media server shows wrong in series that wait under Episode Matching.
+     * @param list<array{name: string, shown: int, wrong: int}> $servers Each media server, with the episodes it shows and the files it shows wrong.
+     * @param CompareFigures|null $compare The counts of Compare Providers, or null while TMDB or TheTVDB is off.
+     * @param list<array{service: string, label: string, count: int}> $matched Each usable provider with the movies and series its Matched view lists.
+     */
+    public function __construct(
+        public bool $matchingOn = true,
+        public bool $episodesOn = true,
+        public bool $serversOn = true,
+        public int $toDecide = 0,
+        public array $notFound = [],
+        public int $moved = 0,
+        public int $hidden = 0,
+        public array $missing = [],
+        public int $titles = 0,
+        public int $lacking = 0,
+        public array $orderGroups = [],
+        public int $wrongShown = 0,
+        public int $wrongWaiting = 0,
+        public array $servers = [],
+        public ?CompareFigures $compare = null,
+        public array $matched = [],
+    ) {}
+
+    /** The series a group of Episode Matching holds. */
+    public function group(EpisodeOrderGroup $group): int
+    {
+        return $this->orderGroups[$group->value] ?? 0;
+    }
+}

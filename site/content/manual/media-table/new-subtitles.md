@@ -1,0 +1,281 @@
+---
+title: New subtitles
+description: New Subtitles lists every subtitle nobody has marked as checked for sync with its video. Review it in Edit Subtitles, then mark it as checked or ignore it, so you always know which subtitles you have already checked.
+order: 11
+where:
+  - New Subtitles
+covers:
+  - src/Web/Views/pages/new-subtitles/index.php
+  - src/Web/Views/partials/new-subtitles-content.php
+  - src/Web/Views/partials/new-subtitles-row.php
+  - src/Web/Views/partials/new-subtitles-marked.php
+  - src/Web/Views/partials/new-subtitles-strip.php
+  - src/Web/Views/partials/new-subtitles-bazarr-note.php
+  - src/Web/Views/partials/settings/scanning/section-new-subtitles.php
+  - src/Web/Controllers/NewSubtitlesController.php
+  - src/Web/Services/NewSubtitlesPage.php
+  - src/Web/Services/NewSubtitleRows.php
+  - src/Web/Services/NewSubtitleStrip.php
+  - src/Web/Presenters/NewSubtitleRowText.php
+  - src/Web/Presenters/NewSubtitleAlerts.php
+  - src/MediaProcessing/Subtitles/Facts/SubtitleComparison.php
+  - src/MediaProcessing/Subtitles/Facts/SubtitleComparisonService.php
+  - src/MediaProcessing/Subtitles/Facts/SubtitleTextLanguage.php
+  - src/Web/Services/NewSubtitleTrashWarning.php
+  - src/MediaProcessing/Subtitles/Timing/SubtitleTimingComparison.php
+  - src/Web/Presenters/NewSubtitlesQuery.php
+  - web/assets/js/app/new-subtitles.js
+  - web/assets/js/app/subtitle-arrival-toast.js
+  - src/MediaProcessing/Subtitles/Checks/SubtitleChecks.php
+  - src/MediaProcessing/Subtitles/Checks/NewSubtitlesNotifier.php
+  - src/MediaProcessing/Subtitles/Checks/BazarrArrivalSentence.php
+  - src/Web/Presenters/NewSubtitleDownload.php
+  - src/Web/Presenters/NewSubtitlePageRow.php
+  - src/Web/Services/NewSubtitleRequests.php
+  - src/Web/Services/Files/SubtitleCompareReader.php
+  - src/Tasks/SubtitleChecks/TaskSubtitleTiming.php
+  - src/Tasks/SubtitleChecks/TaskSubtitleCheckFollower.php
+  - page:NewSubtitles
+  - setting:new_subtitles.enabled
+  - setting:new_subtitles.languages
+  - setting:new_subtitles.list_no_language
+  - setting:new_subtitles.list_embedded
+  - setting:new_subtitles.list_existing
+help:
+  - page:NewSubtitles
+  - subject:new-subtitle-waits-again#when-a-checked-subtitle-waits-again
+---
+
+## What the page is for
+
+A subtitle can be out of sync with its video, so that each line shows up a little early or a little late. Watching a few minutes of the video with the subtitle tells you whether it is in sync. {page:NewSubtitles} remembers which subtitles you have already checked that way, so you never have to check one twice, and you don't have to embed a subtitle in its video just to remember that you checked it.
+
+<!-- fold What is a subtitle file? -->
+A subtitle file holds the lines of a video's dialogue with the time each line shows up, such as `Show - S01E01.en.srt` beside `Show - S01E01.mkv`. A video can also carry subtitles inside it as tracks. Sonarr, Radarr, and Bazarr name a subtitle file after its video, with its language before the extension.
+<!-- /fold -->
+
+*Subtitles* in the top bar, beside *Matches*, opens the page and counts the subtitles that wait for a check. The count changes as soon as a subtitle arrives or you check one, in every open window, and the link hides while no subtitle waits. The *Pages* button in the top bar lists {page:NewSubtitles} at any time, with its count or *None waiting*, unless {setting:new_subtitles.enabled} is off, when neither the bar nor the menu shows the page.
+
+## Finding a subtitle
+
+The page groups its subtitles by title, and a show's subtitles by season, in the order of the titles' names and then of the episodes. Each group's heading names its title and then its season, or says *Movie* for a movie. A heading that says *Episode not matched* holds the subtitles of a show whose video Tabularr has not linked to an episode yet, as when Bazarr reports a subtitle before a library scan has found its video. Tabularr then starts a library scan of the show's folder by itself, which links the video, and the subtitle moves under its season when that scan ends. The bar above the list narrows what it shows:
+
+| Control | Shows |
+|---|---|
+| *Show* | All subtitles, only the subtitles of movies, or only the subtitles of shows |
+| *Origin* | All subtitles, only the subtitle files, or only the subtitle tracks inside the videos. It appears while {setting:new_subtitles.list_embedded} is on |
+| *Language* | The subtitles of the languages you choose. It appears while the page can list more than one language, which it does when {setting:new_subtitles.languages} holds more than one language, or one language with {setting:new_subtitles.list_no_language} on. While that setting is on, *No language* is the first button, so the subtitles whose names give no language are always in the same place. The *More Languages in This List* menu holds the languages that don't fit beside the buttons |
+| The search box | The subtitles whose title or file path holds what you type |
+| *Status* | *Waiting*, the subtitles nobody has checked, then *Checked* and *Ignored*, each with its count |
+
+The list shows 25 subtitles a page, and the menu of subtitles per page, beside the page numbers under the list, shows 50 or 100 instead, which keeps your filters and goes back to the first page. The page remembers your choices of *Show*, *Origin*, and *Language* the next time you open it, and the address in the browser holds every choice and the page size, so a bookmark opens the same list.
+
+The list follows what changes while it is open, whatever *Status* shows. When you check or ignore a subtitle in *Edit Subtitles* or in another window, its row on the page changes at once, in its place, even while you have checked boxes: a checked row is crossed out with the *Checked* label, and an ignored row is crossed out with the *Ignored* label and says "Ignored just now". Such a row leaves the list the next time the list is drawn again, as it would after a reload. When a subtitle arrives, or a task marks or ignores one, the list is drawn again on the page you are reading, and the keyboard stays on the same row, or on the row that took its place when that row left the list. While you have checked a box, or just checked or ignored a row, the list waits, so your selection and the page stay as they are, and only the counts under *Status* follow. A line above the list then says how many subtitles arrived since the list was drawn, such as "3 more subtitles arrived after this list was drawn, and they wait for a check.", and its *Show Them* button draws the list again on the page you are reading and keeps the boxes you checked. When the list has more than one page, the line says how many of the new subtitles land on the page you are reading and how many land on other pages, and it shows no *Show Them* button when none of them lands on your page. A checked row that the new subtitles push onto another page loses its check, and a line above the list then says how many selected subtitles moved off the page.
+
+## Reading a row
+
+Each row names the subtitle, its episode, its language, and its flags, which say whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in the order *Edit Subtitles* shows them. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray, so the flags that are on stand out. A subtitle file is the default only when its name says so with `default`, such as `Movie (2019).en.default.srt`, because Plex and Jellyfin read a file without it as not the default. A subtitle file shows a file icon where a track inside a video shows its track number, so the names line up, and a track shows its title in place of a file name. The copy button beside a file's name copies the file's full path.
+
+*Source* says how the subtitle arrived and how long ago, each on one line:
+
+| The row says | The subtitle |
+|---|---|
+| From a scan | Was found by a library scan, such as one Sonarr or Radarr started by adding the file |
+| From Bazarr | Was downloaded by Bazarr, which told Tabularr through its trigger. With a Bazarr connection, a second line names the provider the subtitle came from and Bazarr's score for it |
+| Uploaded | Was uploaded in *Edit Subtitles* or with {task:8dd9d4f9} |
+| Extracted | Was written by {task:df956d14} |
+| From a task | Was written by another task, such as a conversion of a subtitle to another format |
+| Already in the library | Was listed by *List Existing Subtitles* |
+| Checked in *Edit Subtitles* | Is one you saved a timing change for in *Edit Subtitles*, which counts as checking it |
+
+*Alerts* says what Tabularr measured that asks for a look, each as a short label of at most three words whose tooltip holds the whole sentence, with its counts and an example. A row with many alerts wraps them onto more lines inside the column. A green check means nothing asks for a look, and its tooltip says what was measured.
+
+| Alert | Means |
+|---|---|
+| Stops at 79% | The last line ends at 79% of the video's length, well before the video does, which a subtitle for another release often does. A forced subtitle, or a track of signs and songs, shows only some lines, so it may end early and never raises this alert |
+| Starts after video | The first line shows up after the video has ended |
+| Runs 1.4 s late | Another subtitle of the same video starts its lines 1.4 seconds before this one does, and the tooltip names that subtitle, as [Comparing the timing with another subtitle](#comparing-the-timing-with-another-subtitle) describes. Pressing it opens *Edit Subtitles* on *Basic Sync* with that offset filled in |
+| Speed 25 to 23.976 | The lines drift steadily, as a subtitle made for a video of another frame rate does. Tabularr reads that from the video's length, or from another subtitle of the same video, which the tooltip then names. Pressing it opens *Edit Subtitles* on *Basic Sync* with that speed, and any offset, filled in |
+| Ends 4 min 4 s late | The last line ends that long after the video does |
+| Reads as French | The subtitle's name says it is English, but its text reads as French. Tabularr reads the text with the same language detection, and the same certainty, as {task:1a61c5be}, so the page and the task always agree. When the subtitle has no language at all, the same label is a note in a plain color beside the green check, which says what language to give it and asks for no look. A language whose name is too long for a label shows *Wrong language*, or *No language tag* for the note, and the tooltip names the language. A subtitle too short to tell and an image subtitle never show it |
+| Ads found | The subtitle holds advertisements, such as a subtitle site's address or a request to rate the subtitle, which *Clean* in *Edit Subtitles* removes and *Fix* removes too. The tooltip says how many, with one of them as an example. A credit for the people or the company that made the subtitle, such as a captioning company's line, is not an advertisement, so it raises no alert. The green check's tooltip, or this alert's, counts the credits apart, because *Clean* removes them and *Fix* keeps them unless *Remove Subtitle Credits* is on |
+| Long lines | The subtitle holds cues with a line longer than the wrap length, which *Fix* in *Edit Subtitles* wraps when *Wrap Long Lines* is on. *Fix* leaves brackets, quotation marks, and music notes out of a line's length, so a line of 82 characters with two brackets is not long. The tooltip says how many, with one of them as an example. Tabularr checks this once when a subtitle file arrives, for SRT files |
+| Text errors | The subtitle holds cues with a mistake that no correct subtitle holds, such as a character that a wrong encoding broke, an escape code such as `&amp;`, or an italic tag that is never closed. *Fix* in *Edit Subtitles* repairs them when *Repair Text Errors* is on. The tooltip says how many, with one of them as an example. A subtitle from a disc or a streaming service raises it only when it holds such a mistake. A letter that a scan of English text misread, such as a lone lowercase i that stands for I, counts only in a subtitle whose text reads as English or is too short to tell. Tabularr checks this once when a subtitle file arrives, for SRT files |
+| No cues | The subtitle holds no lines at all |
+| Not read yet | Tabularr has not read the subtitle's lines yet |
+| Cues unreadable | Tabularr could not read the subtitle's lines, and the tooltip says why |
+| Video not measured | Tabularr does not know the video's length yet |
+| "Video changed", "Video cut", "File replaced", or "Timing changed" | A subtitle you checked waits again, and the tooltip says what happened, as [When a checked subtitle waits again](#when-a-checked-subtitle-waits-again) describes |
+
+<!-- fold Why does a track inside a video say Not read yet? -->
+For a subtitle track inside a video, MediaInfo reports how long the track runs from its first line to the end of its last line, but not where its first line starts. When that length is under half the video's, Tabularr reads the track's own lines before it says where they stop, because the first line may come late in the video. Reading a track means reading the whole video once, so the row says *Not read yet* while Tabularr reads it in the background, and it changes by itself when the reading is done. *Edit Subtitles* reads the same copy, so opening the track there afterwards is quick.
+
+A track says *Stops at* only when its lines really stop early and it should run the whole video. A forced track, or one whose title names signs, songs, or forced lines, shows only some lines, so its early end raises no alert, and the green check's tooltip says where it ends.
+<!-- /fold -->
+
+## Comparing the timing with another subtitle
+
+Tabularr compares the timing of each subtitle on the page with another subtitle of the same video, because a subtitle that comes with the video, such as one inside it, was usually made for that exact video. It looks for the other subtitle in this order:
+
+1. A text subtitle track inside the video whose lines Tabularr has already read, such as for *Edit Tracks* or for an earlier row.
+2. Another subtitle file beside the video.
+3. An image subtitle track inside the video, such as the PGS subtitles of a Blu-ray, whose timing Tabularr has already read. An image subtitle has no text Tabularr can read, so it is compared by when each of its images appears and disappears.
+4. A subtitle track inside the video that Tabularr has not read yet, a text track before an image subtitle. Reading it means reading the whole video once, so the row says *Timing check running* while Tabularr reads it in the background, and it changes by itself when the reading is done.
+
+Within each of these, Tabularr prefers, in this order:
+
+1. A subtitle in the same language.
+2. A subtitle that is neither forced nor for the hearing impaired.
+3. The subtitle with the most lines.
+
+A commentary is never used. An image subtitle comes after the text subtitles because text agrees line by line, while images agree only by their timing, and an image subtitle that shows only the signs of a video has too few images to tell, so the row then says nothing about the timing rather than guess.
+
+Two subtitles in the same language are compared line by line: a line of this subtitle agrees when the same words start and end within half a second of the same words in the other one. Subtitles in different languages are compared by when their lines start and stop, which still lines up, because both follow the same speech. Either way, Tabularr tries every offset up to ten minutes in each direction, and every speed that *Basic Sync* offers, and keeps the one that lines up the most lines. A subtitle that is more than ten minutes off gets no answer, so its row says nothing about the timing rather than name an offset or a speed that Tabularr can't be sure of. Lines that one subtitle has and the other lacks, such as the credits or the hearing impaired descriptions, change nothing.
+
+The row then says what it found in a short label, and the label's tooltip always names the subtitle it compared with:
+
+| The row says | Means |
+|---|---|
+| Runs 1.4 s late | Moving every line 1.4 seconds earlier lines most of them up with the other subtitle. Pressing it opens *Basic Sync* with that offset filled in, so you can watch the result on the video before you apply it |
+| Speed 25 to 23.976 | Only a change of speed, and sometimes an offset too, lines the two up. Pressing it opens *Basic Sync* with both filled in |
+| Lines up | The lines of the two start within a few tenths of a second of each other. It asks for no look, so it shows in the green check's tooltip, or, on a row with another alert such as "Ends 18 min late", in that alert's tooltip |
+| Timing unclear | No single offset lines up enough lines to say how far apart the two are, which happens when they were made for different cuts of the video or split their lines differently |
+| Too few lines | One of the two has fewer than 20 spoken lines, which is too few to tell |
+
+The last two are notes beside the green check rather than alerts, because they say nothing is known about the timing, not that something is wrong. A video with no other subtitle inside it and no other subtitle file beside it gives Tabularr nothing to compare with, so its row says nothing about the timing, because most videos have only one subtitle and the comparison is an extra check for those that have two. The row never says that a subtitle is in sync, because only watching it with the video tells you that: the other subtitle can be off itself, and a subtitle can line up with it and still be meant for another release. A subtitle track inside a video is compared too, with another subtitle of its video.
+
+Tabularr keeps each answer until the video changes, until the subtitle file it was compared with changes, such as when a sync moves it, or until the subtitle itself changes, even when another program rewrote it and no scan has seen it yet. In that last case, the row says *Not read yet* for a moment, and Tabularr reads the subtitle's new text before it shows the timing and the language again. The row is then compared again, and it names the other subtitle as it is now. An answer that the timing is unclear, or that the video had nothing to compare it with, is asked again an hour later, so a subtitle file that arrives beside the video in the meantime is used.
+
+## Checking a subtitle
+
+*Review* on a row opens *Edit Subtitles* on the subtitle with its video, so you can play the video with it. A strip at the bottom of *Edit Subtitles* shows only what asks for a look:
+
+- The sentence of why a checked subtitle waits again, such as "The video changed since you checked this subtitle."
+- The row's alerts, as the same short labels, each with its whole sentence in its tooltip.
+
+When nothing asks for a look, the strip shows no text. Below it, a row of buttons holds *Back to New Subtitles* at the far left, and *Ignore* and then *Checked* at the far right, so you can decide without going back to the list. For a subtitle file in Bazarr's history, the strip also holds *Ask Bazarr to Sync* and, unless someone uploaded the subtitle in Bazarr, *Delete and Blacklist*, which [Asking Bazarr about a subtitle](#asking-bazarr-about-a-subtitle) describes. The *X* at the top closes the dialog.
+
+*Review* also brings the video's other subtitles that wait, and *Checked* walks through them in the order *Edit Subtitles* lists them. It marks the subtitle the dialog shows and moves on to the next one that still waits, skipping any you already checked, and closes the dialog only when none is left. *Ignore* moves on in the same way. Beside *Checked*, a count such as "2 of 3 still wait" says how many of those subtitles still wait, the one shown among them, and it follows a subtitle you check in another tab, and the tooltip of *Checked* says whether it moves on or closes the dialog. Each subtitle you check shows a green *Checked* label in the list of *Edit Subtitles*, the same badge a checked row shows on this page. The *X* stops early and leaves the rest waiting.
+
+After you press a button, the strip says what was done. To remove the cues an *Ads found* alert names, use the *Clean* button under the list, where the subtitle is already checked. After *Clean*, or any other step:
+
+- The cue list and the player's subtitle show the file as the step left it.
+- The video stays where you were watching.
+- The strip drops the alert the step answered.
+
+*Checked*, the button with the check mark, records that the subtitle is in sync with its video. The row is crossed out and stays where it is until the list is drawn again, and the count in the top bar goes down at once. The same happens when you check the subtitle in *Edit Subtitles*, in this window and in every other window open on the page. *Checked* under *Status* lists every subtitle you checked, for as long as its file is there, and each of those rows shows a green *Checked* badge in *Alerts* in place of the button.
+
+To act on many subtitles at once, check their boxes, and a bar at the bottom of the page counts them and holds *Clear*, *Move to Trash*, *Ignore*, *Review*, and *Mark as Checked*. The box beside a title or a season checks every subtitle of it, and the box at the top of the list, *Select All Shown*, checks every subtitle that matches the filters on every page of the list. Only a subtitle that waits has a box, so with *All* chosen under *Status*, *Select All Shown* takes the subtitles that wait and leaves the checked and ignored ones as they are, and the bar says how many it holds. When no subtitle on the list waits, *Select All Shown* cannot be checked, and its tooltip says why.
+
+*Review* in the bar opens *Edit Subtitles* on the videos of the checked subtitles of the page you are reading, at most 100, which is the largest page the list shows. *Checked* then walks through every subtitle of those videos that waits, from the first checked subtitle in the order *Edit Subtitles* lists them, as it does after *Review* on a row. With *Select All Shown* checked, *Review* opens the subtitles of the page you are reading. A checked subtitle that *Edit Subtitles* cannot show, such as a subtitle file that is no longer on disk, is left out of the walk, and the strip says how many, such as "2 of the selected subtitles are not in Edit Subtitles, so review them on the New Subtitles page."
+
+*Mark as Checked* and *Ignore* in the bar say how many subtitles they marked or ignored, such as "17 subtitles are marked as checked, and New Subtitles lists them on Checked." When *Select All Shown* takes more than 2,000 subtitles, *Mark as Checked* runs as the task [Mark New Subtitles as Checked](/manual/system-tasks/mark-new-subtitles-as-checked) rather than keeping the page waiting. While the task runs, the line above the list says how far it is, and the *Task Monitor* shows it too. When the task ends, the list is drawn again with the line that says how many subtitles it marked.
+
+A right click on a row opens a menu with the same actions as the row's buttons:
+
+- *Review*
+- *Checked*, or *Still Fits the Video* on a row whose video was replaced
+- *Stop Ignoring*, on an ignored row
+- *Ask Bazarr to Sync* and *Compare*, when the row shows them
+- *Copy*, a menu of the file's paths
+- *Move to Trash*
+- *Delete and Blacklist*, when the row shows it
+
+A check belongs to the subtitle's exact content and the video it was checked on, because being in sync belongs to the pair. Tabularr reads the subtitle again when you mark it, so the check belongs to the subtitle as it is on disk at that moment. A subtitle you already checked on the same video is listed as checked when it arrives again, such as a copy of it in another folder.
+
+## Ignoring a subtitle
+
+*Ignore* takes a subtitle you don't want to check off *Waiting*, such as a subtitle for a show you never watch with subtitles. *Ignored* under *Status* lists it, and *Stop Ignoring* on its row puts it back on *Waiting*. An ignored subtitle stays ignored when its video or its file changes.
+
+## Deleting a subtitle
+
+The trash button on a row, and *Move to Trash* in the bar of a selection, open the *Delete* dialog for the subtitle files alone, so their videos stay. A subtitle track inside a video has no trash button, because it stays in its video, and when a selection holds only tracks, *Move to Trash* opens nothing and a line above the list says why. For every subtitle whose row offers *Delete and Blacklist*, the *Delete* dialog says that Bazarr may download the same subtitle again at its next search, and that *Delete and Blacklist* on the subtitle's row stops that. That is a subtitle file Bazarr's trigger listed, or one a scan found whose download Bazarr's history holds, unless someone uploaded it in Bazarr.
+
+## When Bazarr downloads a subtitle
+
+Bazarr tells Tabularr about each subtitle it downloads through a trigger, which [Triggers](../settings/triggers.md) sets up. The subtitle joins the page as soon as Bazarr calls, whatever task the trigger runs, so a trigger whose task works on the video, such as *Clean Embedded Subtitles*, brings it to the page too. Bazarr 1.5 names only the video's folder when it calls, so the subtitle joins the page a little later, when the scan that the trigger runs finds it, and the message below comes once that scan ends. Each subtitle that waits for a check then raises a message at the corner of every open Tabularr page, such as "Bazarr downloaded English subtitles for Copper Valley (2019), Season 2, Episode 3.", and its *Review* opens *Edit Subtitles* on that subtitle. The message stays at least 10 seconds, and longer while the pointer rests on it, so you have time to reach *Review*. Nothing opens by itself, so a form you are filling in stays as it is.
+
+With a Bazarr connection on {page:Settings.Connections}, the row of a subtitle Bazarr downloaded shows the provider and Bazarr's score, such as "opensubtitlescom · 91.67%", under *From Bazarr*, and the line's tooltip says what the subtitle matched and missed, such as "It matched the series and episode, and not the release group." Tabularr reads them from Bazarr's history shortly after the download and keeps them, so the row still shows them while Bazarr is down. Tabularr reads Bazarr's history in the background, so the page never waits for Bazarr. A row whose subtitle Tabularr has not looked up yet shows an hourglass and "Bazarr" after the time it was listed, and the tooltip of that word says that Tabularr has not read Bazarr's history for the subtitle yet. The row stays as high as it is once the read arrives, so the rows below it do not move, and the line changes by itself, without a reload, when the read arrives, which takes a few seconds for the rows you are looking at. When Bazarr does not answer, or answers with an error, the hourglass gives way to a warning sign before "Bazarr", and the tooltip of that word says that Tabularr could not read Bazarr's history and when it asks again, which is five minutes later. A row on {page:Settings.Events} says what went wrong. Tabularr reads Bazarr's history that way, once, for two kinds of subtitle:
+
+- A subtitle that arrived before the connection existed.
+- A subtitle file that a scan found, because Bazarr sends Tabularr no call after someone uploads a subtitle in Bazarr, and a Bazarr without a trigger sends none after a download either.
+
+Such a row says *From a scan*, and when Bazarr's history holds its subtitle, the line under it names Bazarr all the same, such as "Uploaded in Bazarr" or the provider and the score. The line says that Bazarr follows another Sonarr or Radarr when Bazarr's history lists the subtitle for a video whose IDs differ from those of the connection the Bazarr connection follows. [Bazarr](../../guides/connections/bazarr.md#add-the-connection) explains which Sonarr and Radarr that is.
+
+When Bazarr's own sync ran after the download, as it does when Bazarr is set to sync each subtitle it downloads, a second line under the provider reads "Synced by Bazarr", and pointing at it shows what the sync moved, such as "Bazarr moved it 1.3 seconds later", or "Bazarr changed its speed from 25 to 23.976 frames a second and moved it 0.4 seconds later". Tabularr reads it from the sync's row of Bazarr's history, beside the provider and the score. A sync that moved the lines by less than a viewer notices adds no line.
+
+The *Media Table* has the provider and the score too, as the columns *Subtitle Provider* and *Subtitle Score* of the *Calc: Subtitle* source, which a filter can use as well. Both have a value only for a subtitle file this page lists whose download Bazarr's history recorded, and only while that Bazarr connection is on. For example, *Subtitle Score* `<` 70 finds the weakest of them, and *Subtitle Provider* *contains* opensubtitles finds every subtitle that came from OpenSubtitles.
+
+Bazarr's scheduled search can download many subtitles in a minute, so the subtitles that arrive within two and a half seconds of each other share one message, such as "Bazarr downloaded 4 subtitles, which wait on the New Subtitles page.", whose *Review* opens the page. A subtitle that arrives already checked or ignored raises no message, and neither does a second call from Bazarr about a subtitle that already waits and has not changed since.
+
+A VobSub subtitle is two files, an `.idx` index and a `.sub` file of pictures, and the page lists the pair once, by its `.idx`. A check of the `.idx` covers the pictures, so new pictures under the same index put the pair back on the list. A `.sub` file with no `.idx` beside it is a MicroDVD text subtitle, and the page lists it by itself.
+
+## Asking Bazarr about a subtitle
+
+With a Bazarr connection on {page:Settings.Connections} that is turned on, a subtitle file that waits on the page offers two requests to Bazarr when Bazarr's trigger listed it or Bazarr's history holds it, so a subtitle a scan found offers them too. Both go to Bazarr from the task [Ask the Subtitle Manager](/manual/system-tasks/ask-the-subtitle-manager), so the page answers at once, and the row says that it waits for Bazarr until Bazarr is done, without a reload.
+
+*Delete and Blacklist*, the button beside the trash button and an item of the row's menu, asks first, and then has Bazarr do three things:
+
+1. Delete the subtitle file.
+2. Keep the subtitle on its blacklist, so it is never downloaded again.
+3. Search for another subtitle for the video.
+
+The row leaves the page once Bazarr deleted the file, and the subtitle Bazarr finds next arrives as any download does. *Move to Trash* stays for a subtitle you want gone without telling Bazarr.
+
+A subtitle someone uploaded in Bazarr, whose line says "Uploaded in Bazarr", came from no provider, so a blacklist would keep nothing from being downloaded again. Its row offers *Move to Trash* and *Ask Bazarr to Sync*, and no *Delete and Blacklist*.
+
+*Ask Bazarr to Sync* has Bazarr line the subtitle up with the sound of its video, which takes about a minute. It is offered in two places:
+
+- On the row, beside a timing alert that opens *Basic Sync*.
+- In the strip of *Edit Subtitles*, on every subtitle file that offers the requests, an upload included.
+
+A forced subtitle never offers it, because a sync with the whole sound of the video can pull its few lines out of place. Bazarr sends Tabularr no call when a sync ends, so Tabularr compares the subtitle before and after the sync itself. The row then says what the sync moved, such as "Bazarr's sync moved it 1.3 seconds later.", and its *Compare* button opens the subtitle before the sync beside the subtitle after it, line by line. The subtitle waits on the page again, because its timing changed.
+
+A request Bazarr could not do raises a red toast on every open Tabularr page that says why, such as "Bazarr's history lists no download of this subtitle, so Bazarr has nothing to blacklist." The row then shows the alert *Not blacklisted* or *Not synced*, whose tooltip keeps the same sentence, and offers both buttons again.
+
+Both requests have Bazarr change a file in your library, so while {setting:library_read_only} on {page:Settings.General} is *Read Only*, or the subtitle's library is read only, both buttons are turned off and say why when you point at them, and Tabularr sends Bazarr nothing.
+
+| You press | The row while Bazarr works | The row when Bazarr is done |
+|---|---|---|
+| *Delete and Blacklist*, and confirm | "Waiting for Bazarr to delete and blacklist this subtitle and to search for another." | The row leaves the page |
+| *Ask Bazarr to Sync* | "Waiting for Bazarr to sync this subtitle with the sound of its video." | "Bazarr's sync moved it 1.3 seconds later.", with *Compare* |
+
+## When a checked subtitle waits again
+
+A check is kept when you rename or move the subtitle or its video, because the files are the same. It is also kept through what Tabularr itself does to them:
+
+| What happens | The check |
+|---|---|
+| A task that keeps the video's timing, such as {task:c89a360c}, a remux, or a conversion that keeps the frame rate, writes a new video | Moves to the new video |
+| {task:4b48ea81} removes lines such as ads and changes no timing | Is kept |
+| You save a timing change in *Edit Subtitles* | The subtitle counts as checked |
+| {task:5819ec84}, {task:0dd0c39e}, or {task:0add3a7e} changes the video's timing | The subtitle waits again: "A task cut, split, or joined the video since you checked this subtitle." |
+| {task:0dd0c39e} cuts a subtitle file beside the video for each part | Each part's subtitle waits again with the same sentence. A part of an ignored subtitle stays ignored, and a part of a subtitle the page never listed is listed as new when its language is one you list |
+| {task:e4fe9391} or {task:dca621c0} changes the subtitle's timing outside *Edit Subtitles* | The subtitle waits again: "A task changed the timing of this subtitle since you checked it." |
+| The video is replaced from outside Tabularr, such as an upgrade by Sonarr or a remux in another program | The subtitle waits again: "The video changed since you checked this subtitle." |
+| The subtitle file is replaced from outside Tabularr, such as a better one from Bazarr | The subtitle waits again: "The subtitle file was replaced since you checked it." |
+
+A video from another release can have another intro or another frame rate at the same length, so a replaced video puts every checked subtitle of it back on the list. Its rows offer *Still Fits the Video* in place of *Checked*: play the subtitle with the new video, and choose *Still Fits the Video* when it still fits.
+
+## Which subtitles are listed
+
+*New Subtitles Settings* on the page opens the *New Subtitles* section of {page:Settings.Scanning}, which decides what reaches the page:
+
+| Setting | Does |
+|---|---|
+| {setting:new_subtitles.enabled} | Lists each subtitle that arrives. It is on unless you turn it off, on {page:Settings.Scanning} or on the Features step of {page:Setup}. While it is off, nothing new is listed and the top bar and its *Pages* menu show no link to the page, but the page keeps every row and every check |
+| {setting:new_subtitles.languages} | Lists only the subtitles in these languages, English unless you choose others, so a subtitle in a language you never watch never reaches the page |
+| {setting:new_subtitles.list_no_language} | Lists a subtitle when neither its file name nor its track says a language, because Tabularr cannot tell its language until someone looks |
+| {setting:new_subtitles.list_embedded} | Lists the subtitle tracks inside the videos as well as the subtitle files. It is off unless you turn it on, because a track inside a downloaded video was nearly always checked by its uploader or comes from the streaming service the video came from |
+
+Taking a language out of {setting:new_subtitles.languages} hides its subtitles from the page, and putting it back shows them again with their checks. Turning {setting:new_subtitles.list_embedded} off stops listing new tracks, and the tracks the page already lists keep their rows.
+
+A subtitle file's language is the language its name gives before the extension. The name can carry labels after the language, such as `forced`, `sdh`, `hi`, `cc`, `default`, `commentary`, `full`, `signs`, or `songs`, and Tabularr reads the language behind them, so `Movie (2019).en.commentary.srt` is English. *Edit Subtitles* and every subtitle task read the language of a name the same way.
+
+The tracks of a video are listed once MediaInfo has read the video. When the read fails, such as for a file that is still being copied, a later scan reads the video again and lists its tracks then. It reads only the videos whose MediaInfo is still missing, so it does not read again anything an earlier scan filled in.
+
+## An existing library
+
+The page starts with only the subtitles that arrive after the feature was enabled, so it does not open with every subtitle a library already holds. A library's first scan lists none of its subtitles either.
+
+*List Existing Subtitles* under {setting:new_subtitles.list_existing} lists every subtitle of the library you choose beside it that the page does not list yet, or of every library when you choose *All Libraries*, as the settings above decide. The menu starts with no choice, and the button waits until you make one. It adds them under *Waiting* in one step, however many there are, and choosing it again adds only the subtitles that arrived since. It reads the settings as they were last saved, so after you change one of them, choose *Save* first. Until you do, the button lists nothing and the line under it asks you to save. The line under the button says what it listed and what the settings left out, and *Save* clears it, because a listing after the save may leave out other subtitles.

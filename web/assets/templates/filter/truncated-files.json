@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Truncated / Damaged Files",
+  "category": "Files",
+  "description": "Finds files with an IsTruncated marker in MediaInfo metadata.",
+  "keywords": ["damaged", "corrupt", "incomplete"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "extra",
+        "operator": "contains",
+        "values": [
+          "\"IsTruncated\""
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

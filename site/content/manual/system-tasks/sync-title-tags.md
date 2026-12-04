@@ -1,0 +1,84 @@
+---
+title: Sync Title Tags
+description: Sync Title Tags applies queued Auto Tagging rules, then pushes and pulls every tag link against the media managers and Plex.
+order: 14
+covers:
+  - task:15411cb5
+  - src/Tasks/System/SyncTitleTagsSystemTask.php
+  - src/Scheduling/TitleTagSyncSchedules.php
+help:
+  - task:15411cb5
+---
+
+## When to use it
+
+It runs by itself every day and after a full sync of a connected app. Run it yourself after linking a tag, or to preview what a link would change. The links are on {page:Settings.Tags}.
+
+## What it does
+
+A tag set here and the same tag in Sonarr, Radarr, Lidarr, or Plex drift apart over time. This task brings them back in line, and a value it cannot be sure of never removes a tag.
+
+## How it works
+
+<!-- task:summary 15411cb5 -->
+
+1. It applies the queued [Auto Tagging](../settings/title-tags.md#auto-tagging) rules. A rule whose conditions cannot be read is left out, and the run names it and ends with errors. After you fix the rule on {page:Settings.Tags}, the next run covers the titles that waited.
+2. It sends the tag changes already queued.
+3. It reads each connection's tags and imports the new ones.
+4. It copies what changed in the connected app onto the titles here.
+5. It compares what is left and sends the differences.
+
+The order matters: because changes are copied in before comparing, a tag added in the other app is brought here instead of being deleted there. Jellyfin and Emby do not take part.
+
+### Undo
+
+It changes no media file, but it does change tags here and in the connected apps, and nothing undoes that automatically. *Preview Changes Only* shows those changes first.
+
+## What it needs
+
+<!-- task:needs 15411cb5 -->
+
+It needs a connection with tag sync on or a tag linked to it. Without one, the run says so and ends. Plex needs an API key in Tabularr even if its server accepts requests without one.
+
+## Options
+
+<!-- task:options 15411cb5 -->
+
+### Preview Changes Only
+
+It reads the connections and reports what each sync would import and send, without changing any tag. Changes coming from the other apps cannot be counted in advance, so the preview says those are reported when the sync really runs.
+
+### Fetch Tags from Connections
+
+The option is on by default. When it is on, the run reads the tags of each connected application again and imports the tags that are new there. When it is off, the run compares against the copy of the tags that Tabularr already holds and imports no new tag, which makes a scheduled run lighter. The tag changes that wait to be sent still go out either way.
+
+### Connections to Sync
+
+The connections to sync. The queued rules and changes are all processed whatever this lists, because they share one queue.
+
+## What it skips
+
+<!-- task:skips 15411cb5 -->
+
+A connection that is turned off or deleted is left out, and so is one with tag sync off and nothing linked. A change a connection refuses stays queued and is named in the closing line, and the run ends with errors. The changes of a link that stopped sending, because the linked app renamed or lost its tag, wait for you instead: the closing line says why the link stopped and how many changes wait, and the run ends without errors, because nothing failed. Open the tag in the tag editor to keep the link under the new name, link another app tag, or unlink it.
+
+## What overrides it
+
+<!-- task:overrides 15411cb5 -->
+
+Its built-in schedule runs it every day at 04:00, and a connection's own schedule can run it for that connection alone. The tag sync after a full sync of an app is started by {task:df67aee3} and the Get Latest from All Libraries tasks.
+
+## Pitfalls and quirks
+
+### Plex music has no labels
+
+Plex labels only movies and series, so no link reaches an album.
+
+## Examples
+
+With no connection, each run ends with the line beside it.
+
+| Run | Closing line |
+|---|---|
+| *Preview Changes Only* | Title tag sync preview completed. |
+| The default | Completed: no connection syncs tags, because none is on or linked. |

@@ -1,0 +1,82 @@
+/* The Notifications settings page adds its target rows, and its dialog adds the event cards
+   with their conditions. */
+
+/* The target and its events share what the other columns leave, and each clips its own lines. */
+.settings-page .data-table .notifications-target {
+    min-width: 180px;
+}
+
+.settings-page .data-table .notifications-events {
+    width: 30%;
+}
+
+/* The type's mark sits beside the name, as a connection's does. */
+.notifications-identity {
+    display: flex;
+    gap: var(--space-5);
+    align-items: center;
+    min-width: 0;
+}
+
+.notifications-identity__text {
+    min-width: 0;
+}
+
+/* The target name reads as the row's title. */
+.notifications-name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* A dot and its words: a delivery's state. */
+.notifications-state {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.notifications-problem {
+    color: var(--warning-text);
+}
+
+.notifications-actions-combo {
+    display: inline-flex;
+}
+
+/* The scripts folder's path breaks anywhere, so a deep data root never widens the dialog. */
+.notification-script-folder {
+    overflow-wrap: anywhere;
+}
+
+/* The events stack as cards, each with its settings indented under it while its chevron is open. */
+.notification-events {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.notification-conditions {
+    margin: var(--space-1) 0 var(--space-4) var(--space-10);
+    padding-left: var(--space-5);
+    border-left: 2px solid var(--border);
+}
+
+/* The chevron that opens an event's settings lies over its card's top right corner. */
+.notification-event {
+    position: relative;
+}
+
+.notification-event-expand {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
+}
+
+.notification-event-chevron {
+    color: var(--text-muted);
+    transition: transform 0.12s;
+}
+
+[aria-expanded="true"] > .notification-event-chevron {
+    transform: rotate(90deg);
+}

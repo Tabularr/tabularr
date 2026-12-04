@@ -1,0 +1,24 @@
+#!/bin/sh
+#
+# Stops the service before the files go. Removing frankenphp from under a running
+# supervisor leaves systemd restarting a binary that no longer exists.
+
+set -e
+
+case "$1" in
+remove | deconfigure)
+    if [ -d /run/systemd/system ]; then
+        # A stop here is the graceful path. systemd SIGTERMs run-app.sh, which forwards it
+        # to FrankenPHP and waits for in-flight requests to drain. TimeoutStopSec in the
+        # unit is sized for that wait. deb-systemd-invoke asks /usr/sbin/policy-rc.d first, as
+        # postinst does for a start.
+        deb-systemd-invoke stop tabularr.service || true
+    fi
+    ;;
+upgrade | failed-upgrade)
+    # Not stopped on upgrade. postinst's try-restart picks the new binaries up, and a stop
+    # here would turn every upgrade into a visible outage.
+    ;;
+esac
+
+exit 0

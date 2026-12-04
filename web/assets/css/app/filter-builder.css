@@ -1,0 +1,16 @@
+/* The Filter Builder's own styles. shared-builder.css owns the shell and the rows
+   every builder shares, and condition-rows.css the condition rows. */
+
+.filter-builder-panel {
+    max-height: min(88vh, calc(100vh - 2 * var(--space-9)));
+}
+
+.filter-builder-condition-guide {
+    margin-top: var(--space-3);
+}
+
+/* The preset form's Also show menu fits its longest option. */
+.filter-builder-additional-files-select {
+    width: 220px;
+    flex: none;
+}

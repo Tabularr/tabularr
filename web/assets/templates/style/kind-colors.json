@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Kind Colors",
+  "category": "Library",
+  "description": "Colors each title kind.",
+  "keywords": [
+    "movies",
+    "series",
+    "albums"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "kind_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "kind"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "movie"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "kind_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "kind"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "series"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "kind_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "kind"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "album"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      }
+    ]
+  }
+}

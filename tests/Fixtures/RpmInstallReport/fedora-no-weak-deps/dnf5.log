@@ -1,0 +1,53 @@
+2026-11-24T17:56:01+0000 [28475] INFO --- DNF5 launched with arguments: "dnf install -y --nogpgcheck --setopt=install_weak_deps=False /home/user/Tabularr.0.1.0.13346-beta.x86_64.rpm" ---
+2026-11-24T17:56:05+0000 [28475] INFO RPM callback start %post scriptlet "tabularr-0:0.1.0.13346~beta-1.x86_64"
+2026-11-24T17:56:05+0000 [28475] INFO [scriptlet] [tabularr] created the data folder /var/lib/tabularr
+2026-11-24T17:56:05+0000 [28475] INFO [scriptlet] Tabularr asks for claim code 2222-3333-4444-5555 when it is first opened.
+2026-11-24T17:56:05+0000 [28475] INFO [scriptlet] It is also in /var/lib/tabularr/claim-code.txt.
+2026-11-24T17:56:05+0000 [28475] INFO [scriptlet] Created the settings file, /var/lib/tabularr/config.json.
+2026-11-24T17:56:05+0000 [28475] INFO [scriptlet] Wrote the web server's settings to /var/lib/tabularr/runtime/Caddyfile.
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] [tabularr] starting the service
+2026-11-24T17:56:06+0000 [28475] INFO RPM callback stop %post scriptlet "tabularr-0:0.1.0.13346~beta-1.x86_64" return code 0
+2026-11-24T17:56:06+0000 [28475] INFO RPM callback start %posttrans scriptlet "tabularr-0:0.1.0.13346~beta-1.x86_64"
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]   Some media tools are missing. Tabularr runs without them, and these wait:
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]     ffmpeg       converting files, and playing them in the browser
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]     mediainfo    reading what is inside each file
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]     mkvmerge     editing and extracting tracks in MKV files
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]     inotifywait  noticing a changed file at once (scheduled scans still run)
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]   Fedora's own ffmpeg cannot convert every format, so the full one comes
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]   from RPM Fusion. These commands add RPM Fusion, then install them:
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]     sudo dnf install https://mirrors
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] .rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]     sudo dnf install --allowerasing ffmpeg mediainfo mkvtoolnix inotify-tools
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]   To use copies kept elsewhere, set their paths in Settings → Media Tools,
+2026-11-24T17:56:06+0000 [28475] INFO [scriptlet]   under Custom Executable Paths.
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] --------------------------------------------------------------------------
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]   Tabularr v0.1.0.13346-beta is installed and running.
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     Open it at     http://localhost:7676/
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]                    http://192.0.2.10:7676/   (from another computer)
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]   Other computers cannot reach it yet, because firewalld's public zone does
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]   not allow port 7676. These commands open that port:
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     sudo firewall-cmd --add-port=7676/tcp
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     sudo firewall-cmd --permanent --add-port=7676/tcp
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     Claim code     2222-3333-4444-55
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 55   (asked for when it is first opened)
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     Print it again sudo cat /var/lib/tabularr/claim-code.txt
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     Data folder    /var/lib/tabularr   (settings, databases, and logs)
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     See its state  systemctl status tabularr
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet]     Read its log   sudo journalctl -u tabularr -e
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] --------------------------------------------------------------------------
+2026-11-24T17:56:09+0000 [28475] INFO [scriptlet] 
+2026-11-24T17:56:09+0000 [28475] INFO RPM callback stop %posttrans scriptlet "tabularr-0:0.1.0.13346~beta-1.x86_64" return code 0
+2026-11-24T17:56:09+0000 [28475] INFO DNF5 finished

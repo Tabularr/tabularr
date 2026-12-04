@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Facts;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
+
+/**
+ * Keeps each subtitle's {@see SubtitleComparison} in `runtime.cache_subtitle_timing_comparisons`
+ * by the subtitle's key in the store of checks and its video's file.
+ *
+ * A row answers only while its video stamp and its rules key are the caller's, so a replaced
+ * video or a changed comparison is compared again. A row also keeps its reference file's stamp,
+ * which {@see SubtitleComparisonService::known()} checks against the file as it is now. runtime.db may lose the table, and a lost row
+ * is compared again.
+ */
+class SubtitleComparisonRepository
+{
+    /** Rows bound in one query, two values each, below SQLite's limit of bound values. */
+    private const int CHUNK = 400;
+
+    /** The days a comparison is kept before Prune History and Logs deletes it. */
+    public const int KEEP_DAYS = 30;
+
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $database, LoggerInterface $logger, SqliteRunnerFactory $factory)
+    {
+        $this->runner = $factory->createStatementRunner($database->getDb(), $logger);
+    }
+
+    /**
+     * The kept comparisons of these subtitles that carry the rules key and their video's stamp,
+     * by {@see SubtitleComparisonRequest::key()}.
+     *
+     * @param list<SubtitleComparisonRequest> $requests
+     * @return Result<array<string, SubtitleComparison>>
+     */
+    public function find(array $requests, string $rulesKey): Result
+    {
+        $found = [];
+        foreach (array_chunk($requests, self::CHUNK) as $chunk) {
+            $params = [':rules_key' => [$rulesKey, SQLITE3_TEXT]];
+            $conditions = [];
+            $stamps = [];
+            foreach ($chunk as $i => $request) {
+                $conditions[] = '(subtitle_key = :k' . $i . ' AND video_file_id = :v' . $i . ')';
+                $params[':k' . $i] = [$request->subtitleKey, SQLITE3_TEXT];
+                $params[':v' . $i] = [$request->videoId, SQLITE3_INTEGER];
+                $stamps[$request->key()] = $request->videoStamp;
+            }
+            $rows = $this->runner->fetchAll(
+                /* sql-identifier: the conditions hold only bound placeholders */
+                'SELECT subtitle_key, video_file_id, video_stamp, status, reference_name, reference_key, method, offset_ms, speed,
+                        agreeing, subject_lines, reference_lines, confidence, compared_at, reference_stamp
+                   FROM runtime.cache_subtitle_timing_comparisons
+                  WHERE rules_key = :rules_key AND (' . implode(' OR ', $conditions) . ')',
+                $params,
+                __METHOD__,
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $key = RowCast::string($row['subtitle_key']) . '|' . RowCast::int($row['video_file_id']);
+                $status = SubtitleComparisonStatus::tryFrom(RowCast::string($row['status']));
+                if (($stamps[$key] ?? null) !== RowCast::string($row['video_stamp']) || $status === null || !$status->isSettled()) {
+                    continue;
+                }
+                $found[$key] = new SubtitleComparison(
+                    $status,
+                    RowCast::string($row['reference_name']),
+                    RowCast::string($row['reference_key']),
+                    $status === SubtitleComparisonStatus::NoReference ? null : new SubtitleTimingMatch(
+                        $status === SubtitleComparisonStatus::Found,
+                        SubtitleTimingMethod::tryFrom(RowCast::string($row['method'])),
+                        RowCast::int($row['offset_ms']),
+                        SubtitleSpeed::tryFrom(RowCast::string($row['speed'])) ?? SubtitleSpeed::None,
+                        RowCast::int($row['agreeing']),
+                        RowCast::int($row['subject_lines']),
+                        RowCast::int($row['reference_lines']),
+                        RowCast::float($row['confidence']),
+                    ),
+                    RowCast::int($row['compared_at']),
+                    RowCast::string($row['reference_stamp']),
+                );
+            }
+        }
+
+        return Result::successWithArray($found);
+    }
+
+    /**
+     * Keeps one subtitle's settled comparison, replacing what an earlier one kept.
+     *
+     * @return Result<int>
+     */
+    public function save(SubtitleComparisonRequest $request, string $rulesKey, SubtitleComparison $comparison): Result
+    {
+        $match = $comparison->match;
+
+        return $this->runner->execute(
+            'INSERT INTO runtime.cache_subtitle_timing_comparisons
+                (subtitle_key, video_file_id, video_stamp, rules_key, status, reference_name, reference_key, method, offset_ms, speed,
+                 agreeing, subject_lines, reference_lines, confidence, compared_at, reference_stamp)
+            VALUES (:key, :video, :stamp, :rules_key, :status, :name, :reference, :method, :offset, :speed,
+                 :agreeing, :subject_lines, :reference_lines, :confidence, :compared_at, :reference_stamp)
+            ON CONFLICT(subtitle_key, video_file_id) DO UPDATE SET video_stamp = excluded.video_stamp, rules_key = excluded.rules_key,
+                status = excluded.status, reference_name = excluded.reference_name, reference_key = excluded.reference_key,
+                method = excluded.method, offset_ms = excluded.offset_ms, speed = excluded.speed, agreeing = excluded.agreeing,
+                subject_lines = excluded.subject_lines, reference_lines = excluded.reference_lines,
+                confidence = excluded.confidence, compared_at = excluded.compared_at, reference_stamp = excluded.reference_stamp',
+            [
+                ':key' => [$request->subtitleKey, SQLITE3_TEXT],
+                ':video' => [$request->videoId, SQLITE3_INTEGER],
+                ':stamp' => [$request->videoStamp, SQLITE3_TEXT],
+                ':rules_key' => [$rulesKey, SQLITE3_TEXT],
+                ':status' => [$comparison->status->value, SQLITE3_TEXT],
+                ':name' => [$comparison->referenceName, SQLITE3_TEXT],
+                ':reference' => [$comparison->referenceKey, SQLITE3_TEXT],
+                ':method' => [$match?->method === null ? '' : $match->method->value, SQLITE3_TEXT],
+                ':offset' => [$match === null ? 0 : $match->offsetMs, SQLITE3_INTEGER],
+                ':speed' => [$match === null ? SubtitleSpeed::None->value : $match->speed->value, SQLITE3_TEXT],
+                ':agreeing' => [$match === null ? 0 : $match->agreeing, SQLITE3_INTEGER],
+                ':subject_lines' => [$match === null ? 0 : $match->subjectLines, SQLITE3_INTEGER],
+                ':reference_lines' => [$match === null ? 0 : $match->referenceLines, SQLITE3_INTEGER],
+                ':confidence' => [$match === null ? 0.0 : $match->confidence, SQLITE3_FLOAT],
+                ':compared_at' => [$comparison->comparedAt, SQLITE3_INTEGER],
+                ':reference_stamp' => [$comparison->referenceStamp, SQLITE3_TEXT],
+            ],
+            __METHOD__,
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Deletes the comparisons made more than {@see KEEP_DAYS} days before `$now`, which Prune
+     * History and Logs asks for, because a file Basic Sync changes adds a row for each of its
+     * stamps. A deleted comparison a row still needs is made again the next time the row shows.
+     *
+     * @param int $now the Unix time to count back from
+     * @return Result<int> how many comparisons it deleted
+     */
+    public function prune(int $now): Result
+    {
+        $deleted = $this->runner->execute(
+            'DELETE FROM runtime.cache_subtitle_timing_comparisons WHERE compared_at < :before',
+            [':before' => [$now - self::KEEP_DAYS * 86_400, SQLITE3_INTEGER]],
+            __METHOD__,
+            LogCategory::forClass(self::class),
+        );
+
+        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . $deleted->getValue() . ' subtitle timing comparison(s) older than ' . self::KEEP_DAYS . ' days.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+}

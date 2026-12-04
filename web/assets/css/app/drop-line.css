@@ -1,0 +1,22 @@
+/* The drop line: where a dragged item lands in a list it is being reordered in.
+
+   The item carries `.drop-line`, and the script that drags it sets `is-drag-over-before` or
+   `is-drag-over-after` on the item under the pointer. A 2px accent line is drawn inside the
+   item's top or bottom edge. `--x` is for a row of items, and draws the line inside the
+   leading or trailing edge. */
+
+.drop-line.is-drag-over-before {
+    box-shadow: inset 0 var(--space-1) 0 var(--accent);
+}
+
+.drop-line.is-drag-over-after {
+    box-shadow: inset 0 calc(-1 * var(--space-1)) 0 var(--accent);
+}
+
+.drop-line--x.is-drag-over-before {
+    box-shadow: inset var(--space-1) 0 0 var(--accent);
+}
+
+.drop-line--x.is-drag-over-after {
+    box-shadow: inset calc(-1 * var(--space-1)) 0 0 var(--accent);
+}

@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Jellyfin Details",
+  "category": "Jellyfin",
+  "description": "Shows the Jellyfin library, title, ratings, genres, collections, editions, file availability, and preview thumbnails of each file.",
+  "keywords": [
+    "media server",
+    "thumbnails",
+    "collections",
+    "availability"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.library_title",
+      "label": "Library",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.title",
+      "label": "Jellyfin Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.year",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.content_rating",
+      "label": "Rating",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.studio",
+      "label": "Studio",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.genres",
+      "label": "Genres",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.collections",
+      "label": "Collections",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_title.rating_audience",
+      "label": "Audience",
+      "width": "90px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_entry.title",
+      "label": "Episode",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_file.edition_title",
+      "label": "Edition",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_file.file_exists",
+      "label": "File Exists",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "jellyfin_file.has_preview_thumbnails",
+      "label": "Thumbnails",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

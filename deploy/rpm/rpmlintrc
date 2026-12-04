@@ -1,0 +1,86 @@
+# rpmlint filters for the Tabularr package.
+#
+# This takes the posture deploy/debian/build-deb.sh takes with lintian. Linting is
+# information rather than a gate, and a finding is either fixed or answered here in writing.
+# Nothing is filtered because it was noisy.
+#
+# `addFilter()` is the rpmlint 2.x rpmlintrc syntax and the file is passed with `-r`.
+# rpmlint 2.7 has no `-o "Filters [...]"` option, which is rpmlint 1.x's spelling and fails
+# with "unrecognized arguments: -o", reading as a broken lint step rather than a moved
+# option.
+
+# Answered: /opt is where this package belongs.
+#
+# A self-distributed package that is not part of any distribution belongs in /opt, which is
+# what the FHS reserves it for. The tag fires once per file, 2176 times on build 1907, which
+# buries every other finding. This is the counterpart of the dir-or-file-in-opt suppression
+# the .deb passes to lintian.
+addFilter("dir-or-file-in-opt")
+
+# Answered: the shebang is portable on purpose.
+#
+# deploy/run-app.sh uses `#!/usr/bin/env bash`. rpmlint prefers a literal /bin/bash, which is
+# right for a package built for one distribution and wrong for a supervisor script that also
+# runs under Docker, under Podman, on Debian and out of a tarball. The
+# env lookup is the portability.
+addFilter("env-script-interpreter")
+
+# Answered: both are reviewed, and neither is what the tag suspects.
+#
+# `dangerous-command-in-%postun rm` is two removals, both on the erase path and both named
+# in full. `rmdir /opt/tabularr` removes the package's own directory once its files are
+# gone, and `rm -rf /var/lib/rpm-state/tabularr` removes rpm's own scratch directory
+# for the upgrade breadcrumb, which nothing reads once the package is gone.
+# `dangerous-command-in-%post install` is GNU `install -d` creating the data root rather
+# than a package installation. No scriptlet deletes the data root, which is the subject of
+# matrix rows T12 and T13 and of Tests\Unit\Deployment\RpmSpecTest.
+addFilter("dangerous-command-in-%postun")
+addFilter("dangerous-command-in-%post")
+
+# Answered: properties of the bundled runtime rather than of this package.
+#
+# The FrankenPHP binary is a third-party release asset shipped verbatim. Rebuilding it
+# to satisfy a lint tag is not on the table, and the call it is flagged for is inside Go's
+# own resolver.
+addFilter("binary-or-shlib-calls-gethostbyname")
+
+# Answered: the package is unsigned when it is linted.
+#
+# deploy/repository/repository.ps1 sign signs the finished file, because the key and its passphrase
+# are the maintainer's alone. tools/prepare-release.php refuses a release whose .rpm is unsigned.
+addFilter("no-signature")
+
+# Answered: LicenseRef- is valid SPDX and rpmlint 2.7's validator does not know it.
+#
+# SPDX defines LicenseRef-<id> as the way to name a license that is not on its list, which
+# is this package's situation. See the License: comment in the spec. rpmlint 2.7 checks the
+# tag against the plain license list and does not recognize the prefix, so the finding is
+# the tool's gap rather than the package's.
+addFilter("invalid-license")
+
+# Answered: an English dictionary reading technical nouns.
+#
+# mkvtoolnix, inotify, inotifywait, ffmpeg and filesystem are each the correct spelling of
+# the thing they name. The suggested corrections, "Magellanic's" for mkvtoolnix and
+# "intifada" for inotifywait, are what a general dictionary does with tool names.
+addFilter("spelling-error")
+
+# Answered: the payload's own files.
+#
+# `hidden-file-or-dir` is src/Config/.config.json.template, which the seed config.json is
+# created from and which is dot-prefixed and shipped on purpose, plus a .gitignore inside a
+# vendored PSR package. `files-duplicate` is identical files inside the app's own web assets,
+# which is a front-end packaging question rather than an RPM one, and the same in every shape.
+addFilter("hidden-file-or-dir")
+addFilter("files-duplicate")
+addFilter("version-control-internal-file")
+
+# Answered: the one percent sign in %posttrans is the right one.
+#
+# The tag warns that a scriptlet contains a `%` that may be an accidentally expanded macro.
+# Here the spec writes `%%fedora`, which reaches the installed scriptlet as a literal
+# `%fedora`, so the operator's `rpm -E %fedora` resolves their release number when the RPM
+# Fusion hint is printed. Verified on build 1907 by reading `rpm -qp --scripts` on the built
+# package. An unescaped one would be the bug and would not be flagged differently, so the
+# tag cannot tell the two cases apart and checking it means reading the scriptlet.
+addFilter("percent-in-%posttrans")

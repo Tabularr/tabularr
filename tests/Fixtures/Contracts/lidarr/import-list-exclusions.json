@@ -1,0 +1,28 @@
+{
+    "product": "lidarr",
+    "case": "import-list-exclusions",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The exclusion collection a delete-with-exclusion is supposed to create a row in. Route AND entity differ per product — measured 2026-09-01: Sonarr /importlistexclusion {id,title,tvdbId}; Radarr /exclusions (404 on the Sonarr route) {id,movieTitle,movieYear,tmdbId}; Lidarr /importlistexclusion {id,artistName,foreignId}. LidarrAlbumClient::deleteAlbum() reads foreignId here.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/importlistexclusion",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:04 GMT"
+        },
+        "body": [
+            {
+                "foreignId": "2befa9bd-fc92-bf6f-bbda-4aeb2d2c2bcf",
+                "artistName": "Hzabik Ibopa - Udhof Mav (Ywgeep海b kuibopa)",
+                "id": 1
+            }
+        ]
+    }
+}

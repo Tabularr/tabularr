@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\Notify;
+
+use App\MediaManager\MediaManagerChangeSink;
+use App\MediaManager\TitleMoveWatch;
+use App\MediaServer\Sync\MediaServerAppChangeReads;
+use Closure;
+
+/**
+ * Asks the connections that cover what a run changed to rescan it: the media managers through
+ * {@see MediaManagerChangeSink} and the media servers through {@see MediaServerNotifier}.
+ *
+ * The flag is required on every method. A default of true here would be an outbound push the
+ * user never chose, arriving from the one place no call site is reading, which
+ * docs/CONNECTIONS.md "Scan requests" forbids. A task that tells its media manager itself asks
+ * the media servers alone, so the two methods such a task calls take a flag for each.
+ */
+class LibraryChangeBroadcaster
+{
+    /** @var (Closure(bool, string): void)|null */
+    private ?Closure $updateObserver = null;
+
+    public function __construct(
+        private readonly MediaManagerChangeSink $mediaManagers,
+        private readonly MediaServerNotifier $mediaServerNotifier,
+        private readonly MediaServerAppChangeReads $appChangeReads,
+    ) {}
+
+    /** @param (Closure(bool, string): void)|null $observer Told when an update starts and ends, and its path. */
+    public function setUpdateObserver(?Closure $observer): void
+    {
+        $this->updateObserver = $observer;
+    }
+
+    /** Opens a run, whose end sends what its trashed files owe a media server. */
+    public function beginRun(): void
+    {
+        $this->mediaServerNotifier->beginRun();
+    }
+
+    /**
+     * Keeps a file the run is about to remove, so a run that is stopped still has the media servers
+     * told. One that stays is named to {@see filePutBack()}.
+     */
+    public function removingFile(string $path, bool $askMediaServers): void
+    {
+        if ($askMediaServers) {
+            $this->mediaServerNotifier->removingFile($path);
+        }
+    }
+
+    /** A file the run was to remove is at its place, because it came back or never went. */
+    public function filePutBack(string $path): void
+    {
+        $this->mediaServerNotifier->filePutBack($path);
+    }
+
+    /** Closes the run and sends what it owes. */
+    public function endRun(): void
+    {
+        $path = $this->mediaServerNotifier->pathOwedAtRunEnd();
+        $this->withUpdate($path ?? '', $path !== null, fn() => $this->mediaServerNotifier->endRun());
+    }
+
+    /**
+     * Waits until the media managers can take a move of these title folders, before any
+     * byte moves. The watch it returns goes to {@see afterMoveOrRename()}.
+     *
+     * @param list<string> $titlePaths
+     */
+    public function beforeTitleFolderMove(array $titlePaths, bool $askConnections): TitleMoveWatch
+    {
+        $watch = TitleMoveWatch::none();
+        $this->withUpdate($titlePaths[0] ?? '', $askConnections && $titlePaths !== [], function () use ($titlePaths, $askConnections, &$watch): void {
+            $watch = $this->mediaManagers->beforeTitleFolderMove($titlePaths, $askConnections);
+        });
+
+        return $watch;
+    }
+
+    /**
+     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     * @param list<string> $changedFilePaths
+     */
+    public function afterMoveOrRename(
+        array $pathChanges,
+        bool $askConnections,
+        array $changedFilePaths,
+        ?TitleMoveWatch $watch = null,
+    ): void {
+        $path = $pathChanges[0]['newPath'] ?? '';
+        $this->withUpdate($path, $askConnections, fn() => $this->mediaManagers->afterMoveOrRename($pathChanges, $askConnections, $watch));
+        $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, $askConnections));
+        if ($askConnections) {
+            $this->appChangeReads->record($changedFilePaths);
+        }
+    }
+
+    /** Whether a media server takes this app's changes to the path. */
+    public function mediaServerTakesChanges(string $path): bool
+    {
+        return $this->mediaServerNotifier->takesAppChanges($path);
+    }
+
+    /** Tells the media servers alone, because the media manager moved the title folder itself. */
+    public function afterMediaManagerMovedFolder(string $oldPath, string $newPath): void
+    {
+        $changes = [['kind' => 'folder', 'oldPath' => $oldPath, 'newPath' => $newPath]];
+        $this->withUpdate($newPath, true, fn() => $this->mediaServerNotifier->afterMoveOrRename($changes, true));
+    }
+
+    /**
+     * Tells the media servers alone of titles whose files took other episode numbers. No media
+     * manager holds such a title.
+     *
+     * @param list<string> $titlePaths
+     * @param list<string> $changedFilePaths
+     */
+    public function afterRenumber(array $titlePaths, bool $askMediaServers, array $changedFilePaths): void
+    {
+        if (!$askMediaServers || $titlePaths === []) {
+            return;
+        }
+        $this->withUpdate($titlePaths[0], true, fn() => $this->mediaServerNotifier->afterRenumber($titlePaths));
+        $this->appChangeReads->record($changedFilePaths);
+    }
+
+    /** @param list<string> $destinationPaths */
+    public function afterCopy(array $destinationPaths, bool $askConnections): void
+    {
+        if (!$askConnections) {
+            return;
+        }
+        $path = $destinationPaths[0] ?? '';
+        $this->withUpdate($path, true, fn() => $this->mediaManagers->afterCopy($destinationPaths));
+        $this->withUpdate($path, true, fn() => $this->mediaServerNotifier->afterCopy($destinationPaths));
+        $this->appChangeReads->record($destinationPaths);
+    }
+
+    /**
+     * @param list<string> $paths
+     * @param list<string> $changedFilePaths
+     */
+    public function afterInPlaceChange(array $paths, bool $askMediaManagers, bool $askMediaServers, array $changedFilePaths): void
+    {
+        if ($askMediaManagers) {
+            $this->withUpdate($paths[0] ?? '', true, fn() => $this->mediaManagers->afterInPlaceChange($paths));
+        }
+        if ($askMediaServers) {
+            $this->withUpdate($paths[0] ?? '', true, fn() => $this->mediaServerNotifier->afterInPlaceChange($paths));
+            $this->appChangeReads->record($changedFilePaths);
+        }
+    }
+
+    /**
+     * @param list<string> $paths
+     * @param list<string> $removedFiles The files that went, at the paths they had.
+     */
+    public function afterDelete(array $paths, bool $askMediaManagers, bool $askMediaServers, array $removedFiles): void
+    {
+        if ($askMediaManagers) {
+            $this->withUpdate($paths[0] ?? '', true, fn() => $this->mediaManagers->afterDelete($paths));
+        }
+        if ($askMediaServers) {
+            $this->withUpdate($paths[0] ?? '', true, fn() => $this->mediaServerNotifier->afterDelete($paths, $removedFiles));
+        }
+    }
+
+    /** @param Closure(): void $operation */
+    private function withUpdate(string $path, bool $enabled, Closure $operation): void
+    {
+        $observer = $this->updateObserver;
+        if (!$enabled || $observer === null) {
+            $operation();
+            return;
+        }
+
+        $observer(true, $path);
+        try {
+            $operation();
+        } finally {
+            $observer(false, $path);
+        }
+    }
+
+    /**
+     * @param list<string> $changedTitlePaths
+     * @param array<string, list<string>> $moveDestinations Title folders files left => the title folders they went to.
+     * @param list<string> $sidecarOnlyTitlePaths The changed titles and the folders files left whose every changed or departed file is an NFO file, other text, or an image.
+     */
+    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = []): void
+    {
+        $this->mediaServerNotifier->afterScanLedger($changedTitlePaths, $triggerSource, $moveDestinations, $sidecarOnlyTitlePaths);
+    }
+}

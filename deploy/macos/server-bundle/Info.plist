@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    The bundle deploy/run-app.sh wraps around frankenphp on a Mac, so every privacy prompt and
+    every Privacy & Security entry names Tabularr with its icon instead of the binary's file
+    name. It carries no version on purpose: the ad-hoc signature covers this file, and macOS
+    keeps a folder answer only while that signature stays the same, so an upgrade that keeps
+    the same FrankenPHP keeps every answer. The executable keeps the name frankenphp, which
+    App\Core\Process\PhpCliCommand, lsof and pgrep recognize the server by.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.tabularr.tabularr.server</string>
+    <key>CFBundleName</key>
+    <string>Tabularr</string>
+    <key>CFBundleDisplayName</key>
+    <string>Tabularr</string>
+    <key>CFBundleExecutable</key>
+    <string>frankenphp</string>
+    <key>CFBundleIconFile</key>
+    <string>Tabularr</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Tabularr reads and organizes the libraries you keep on the Desktop.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Tabularr reads and organizes the libraries you keep in Documents.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Tabularr reads and organizes the libraries you keep in Downloads.</string>
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>Tabularr reads and organizes the libraries you keep on external disks.</string>
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>Tabularr reads and organizes the libraries you keep on network shares.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Tabularr talks to Sonarr, Radarr, Plex, and the other apps you connect on your network.</string>
+</dict>
+</plist>

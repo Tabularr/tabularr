@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing Cover Art",
+  "category": "Music",
+  "description": "Finds albums without embedded cover art.",
+  "keywords": ["artwork", "images", "album cover"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "album"
+        ]
+      },
+      {
+        "source": "music",
+        "field": "cover",
+        "operator": "eq",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

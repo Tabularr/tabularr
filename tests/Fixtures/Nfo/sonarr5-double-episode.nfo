@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<episodedetails>
+  <title>Lab &amp; Invented</title>
+  <season>1</season>
+  <episode>5</episode>
+  <aired>2002-10-25</aired>
+  <plot>An invented plot with an &amp; sign, a "quote", and a ’curly’ one – é.</plot>
+  <uniqueid type="tvdb" default="true">99910001</uniqueid>
+  <uniqueid type="sonarr">5001</uniqueid>
+  <watched>false</watched>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <aspect>1.7777778</aspect>
+        <bitrate>0</bitrate>
+        <codec>h264</codec>
+        <framerate>1000</framerate>
+        <height>72</height>
+        <scantype>Progressive</scantype>
+        <width>128</width>
+        <duration>20.002133333333333</duration>
+        <durationinseconds>1200</durationinseconds>
+        <hdrtype></hdrtype>
+      </video>
+      <audio>
+        <bitrate>0</bitrate>
+        <channels>1</channels>
+        <codec>aac_lc</codec>
+        <language>und</language>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+</episodedetails>
+<episodedetails>
+  <title>Lab &amp; Invented</title>
+  <season>1</season>
+  <episode>6</episode>
+  <aired>2002-11-01</aired>
+  <plot>An invented plot with an &amp; sign, a "quote", and a ’curly’ one – é.</plot>
+  <uniqueid type="tvdb" default="true">99910002</uniqueid>
+  <uniqueid type="sonarr">5002</uniqueid>
+  <watched>false</watched>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <aspect>1.7777778</aspect>
+        <bitrate>0</bitrate>
+        <codec>h264</codec>
+        <framerate>1000</framerate>
+        <height>72</height>
+        <scantype>Progressive</scantype>
+        <width>128</width>
+        <duration>20.002133333333333</duration>
+        <durationinseconds>1200</durationinseconds>
+        <hdrtype></hdrtype>
+      </video>
+      <audio>
+        <bitrate>0</bitrate>
+        <channels>1</channels>
+        <codec>aac_lc</codec>
+        <language>und</language>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+</episodedetails>

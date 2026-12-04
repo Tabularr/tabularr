@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "AAC SBR Audio",
+  "category": "Audio",
+  "description": "Finds files with an HE-AAC audio track, which is AAC that carries SBR.",
+  "keywords": [
+    "HE-AAC",
+    "SBR",
+    "spectral band replication",
+    "codec"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "AAC"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "audio",
+        "field": "format_settings_sbr",
+        "operator": "eq",
+        "values": [
+          "Yes (Explicit)",
+          "Yes (Implicit)",
+          "Yes (NBC)"
+        ],
+        "track": "same",
+        "connector": "or"
+      },
+      {
+        "source": "audio",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "AAC"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "audio",
+        "field": "format_additional_features",
+        "operator": "contains",
+        "values": [
+          "SBR"
+        ],
+        "track": "same"
+      }
+    ],
+    "additional_files": ""
+  }
+}

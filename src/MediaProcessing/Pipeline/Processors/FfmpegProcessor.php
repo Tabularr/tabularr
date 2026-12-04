@@ -1,0 +1,854 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Pipeline\Processors;
+
+use App\Config\SettingsRegistry;
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\ProducedFile;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRedactor;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Process\UnreadInput;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Json;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\TempPathProvider;
+use App\MediaInfo\Worker\MediaFileReferences;
+use App\MediaProcessing\Metadata\Analyzers\SubtitleContainerAnalyzer;
+use App\MediaProcessing\Pipeline\Contracts\RemuxProcessorInterface;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
+use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
+use App\MediaProcessing\Pipeline\Services\TrackEditOutputVerifier;
+
+class FfmpegProcessor implements RemuxProcessorInterface
+{
+    /** The MediaInfo layout of a 5.1 AAC track that many players map to the wrong speakers. */
+    public const string AAC_INCOMPATIBLE_LAYOUT = 'L R C Cb Lb Rb';
+
+    private string $tempFile;
+    private bool $isDryRun = false;
+    private bool $ignoreErrors = false;
+    private bool $finalize = true;
+    private bool $preserveContainer = true;
+    private ?string $forcedOutputContainer = null;
+    private bool $dropIncompatibleSubtitles = false;
+
+    public function __construct(
+        private readonly LoggerInterface           $logger,
+        private readonly ResultHandler             $resultHandler,
+        private readonly FileInstaller             $fileInstaller,
+        private readonly OutputTempPathProvider    $outputTempPaths,
+        private readonly TempPathProvider $tempPaths,
+        private readonly CommandRunner               $execCommand,
+        private readonly SubtitleContainerAnalyzer $subtitleContainerAnalyzer,
+        private readonly ToolPathResolver $toolPaths,
+        private readonly TrackEditOutputVerifier $trackEditOutputVerifier,
+        private readonly Mp4StreamCopy $streamCopy,
+    ) {}
+
+    /**
+     * @param bool $isDryRun
+     * @return void
+     *
+     */
+    #[\Override]
+    public function setIsDryRun(bool $isDryRun): void
+    {
+        $this->isDryRun = $isDryRun;
+    }
+
+    /**
+     * @param bool $ignoreErrors
+     * @return void
+     */
+    #[\Override]
+    public function setIsIgnoreErrors(bool $ignoreErrors): void
+    {
+        $this->ignoreErrors = $ignoreErrors;
+    }
+
+
+    #[\Override]
+    public function setFinalize(bool $finalize): void
+    {
+        $this->finalize = $finalize;
+    }
+
+    public function setPreserveContainer(bool $preserveContainer): void
+    {
+        $this->preserveContainer = $preserveContainer;
+    }
+
+    public function setForcedOutputContainer(?string $container): void
+    {
+        if ($container === null || trim($container) === '') {
+            $this->forcedOutputContainer = null;
+            return;
+        }
+
+        $this->forcedOutputContainer = strtolower(trim($container));
+    }
+
+    /**
+     * Whether an MP4 remux drops the subtitle streams MP4 cannot hold rather than refusing
+     * the file. It is per-job state on a shared processor, so the caller resets it in cleanup.
+     */
+    public function setDropIncompatibleSubtitles(bool $drop): void
+    {
+        $this->dropIncompatibleSubtitles = $drop;
+    }
+
+    /** A duration in seconds as ffmpeg reads it, with no trailing zeros. */
+    private static function seconds(float $seconds): string
+    {
+        return rtrim(rtrim(number_format($seconds, 3, '.', ''), '0'), '.');
+    }
+
+    /** @return Result<string> */
+    #[\Override]
+    public function remux(TaskRunFile $taskRunFile, bool $isRepair = false): Result
+    {
+        $targetContainer = $this->resolveTargetContainer();
+        $tempResult = $this->claimTempFile($taskRunFile, $targetContainer);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would remux the file.');
+        }
+
+        $this->logger->verbose('Remuxing...');
+
+        $buildCommandResult = $this->buildRemuxCommand($taskRunFile, $targetContainer)->log($this->resultHandler, __METHOD__);
+        if ($buildCommandResult->isFailure()) {
+            return Result::commandFailure('Failed to build remux command: ' . $buildCommandResult->getMessage());
+        }
+
+        $command = $buildCommandResult->getValue();
+        $this->logger->verbose(['FFmpeg Remux Command' => CommandRedactor::redact($command->render())]);
+
+        $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('Remuxing failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+        if ($unread !== null && !$isRepair) {
+            return $unread;
+        }
+
+        $problem = ProducedFile::problem($this->tempFile, 'Temporary file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::commandFailure($problem);
+        }
+
+        if ($this->finalize) {
+            $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return Result::commandFailure($finalizeResult->getMessage());
+            }
+        }
+        return Result::successWithString($unread?->getMessage() ?? '', 'Remuxing is complete.', LogLevel::Verbose);
+    }
+
+    /**
+     * @param array<int, array{streamType:string,streamIndex?:int,newTitle:string}> $streamTitleUpdates
+     *        `streamIndex` is MediaInfo's stream order.
+     *
+     * @return Result<null>
+     */
+    public function updateTrackTitles(TaskRunFile $taskRunFile, array $streamTitleUpdates): Result
+    {
+        if (empty($streamTitleUpdates)) {
+            return Result::noOp('No track title updates requested.', LogLevel::Debug);
+        }
+
+        $tempResult = $this->claimTempFile($taskRunFile, null);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would update the track titles.');
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-i', $taskRunFile->getRealPath(), '-c', 'copy', '-map', '0');
+
+        $newTitles = [];
+        foreach ($streamTitleUpdates as $update) {
+            $streamType = (string) ($update['streamType'] ?? '');
+            $newTitle = (string) ($update['newTitle'] ?? '');
+
+            if ($streamType === 'g') {
+                // General/container metadata title
+                $command = $command->with('-metadata', 'title=' . $newTitle);
+                continue;
+            }
+
+            $streamIndex = (int) ($update['streamIndex'] ?? -1);
+
+            if (!in_array($streamType, ['v', 'a', 's'], true) || $streamIndex < 0) {
+                return Result::invalidMetadataFailure('Invalid stream selector for track title update.');
+            }
+
+            $newTitles[$streamIndex] = $newTitle;
+            $command = $command->withWhen(!Mp4TrackTitles::concerns($taskRunFile->getRealPath()), '-metadata:s:' . $streamIndex, 'title=' . $newTitle);
+        }
+
+        $command = $command
+            ->withWhen(!$this->preserveContainer, '-f', 'matroska')
+            ->with($this->tempFile);
+        $this->logger->verbose(['FFmpeg Track Title Command' => CommandRedactor::redact($command->render())]);
+
+
+        $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath(), $newTitles)->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('Track title update failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+        if ($unread !== null) {
+            return $unread;
+        }
+
+        $problem = ProducedFile::problem($this->tempFile, 'Track title update output file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::fileSystemFailure($problem);
+        }
+
+        if ($this->finalize) {
+            $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return Result::commandFailure($finalizeResult->getMessage());
+            }
+        }
+
+        return Result::success('Track title update complete.');
+    }
+
+    /**
+     * Apply a track edit to an mp4 file in one stream-copy pass. The edit covers track
+     * selection and order, dispositions and metadata. The caller builds the ffmpeg
+     * argument tokens (maps, `-disposition:*`, `-metadata:s:*`) as raw argv elements, and
+     * this wraps them in the input, output and finalize flow. The container is preserved,
+     * so an mp4 goes in and an mp4 comes out.
+     *
+     * A caller that names its retained streams maps the tracks alone, so the file's cover art
+     * is mapped after them. A map names a track by MediaInfo's stream order, and a cover stored
+     * before the tracks of an MP4 moves FFmpeg's index of each.
+     *
+     * @param list<string> $args raw ffmpeg argument tokens between input and output,
+     *        one argv element each, not shell-escaped
+     * @param list<array{kind:string,default:?bool}> $expectedStreams Retained streams in output order, when default verification is required.
+     * @param bool $mapsIndexes Whether the maps name FFmpeg's own stream indexes, covers included.
+     * @return Result<null>
+     */
+    public function applyTrackEdits(TaskRunFile $taskRunFile, array $args, array $expectedStreams = [], bool $mapsIndexes = false): Result
+    {
+        if ($args === []) {
+            return Result::noOp('No track edits requested.', LogLevel::Debug);
+        }
+
+        // The command below carries no `-f`, so ffmpeg chooses the muxer from the output
+        // filename. The temp name therefore ends in the real extension.
+        $tempResult = $this->claimTempFile($taskRunFile, null);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would edit the tracks.');
+        }
+        $pictures = $this->trackEditOutputVerifier->attachedPictures($taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        if ($pictures->isFailure()) {
+            return $pictures;
+        }
+        $args = $mapsIndexes ? $args : self::mapsPastPictures($args, $pictures->getValue());
+        foreach ($expectedStreams === [] ? [] : $pictures->getValue() as $index) {
+            array_push($args, '-map', '0:' . $index);
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-y', '-i', $taskRunFile->getRealPath(), '-c', 'copy')
+            ->withAll($args)
+            ->with('-movflags', '+faststart', '-max_muxing_queue_size', '9999', $this->tempFile);
+        $this->logger->verbose(['FFmpeg Track Edit Command' => CommandRedactor::redact($command->render())]);
+
+        $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('Track edit failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+        if ($unread !== null) {
+            return $unread;
+        }
+
+        $problem = ProducedFile::problem($this->tempFile, 'Track edit output file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::fileSystemFailure($problem);
+        }
+
+        if ($expectedStreams !== []) {
+            $verified = $this->trackEditOutputVerifier->verify($this->tempFile, $expectedStreams)->log($this->resultHandler, __METHOD__);
+            if ($verified->isFailure()) {
+                return $verified;
+            }
+        }
+
+        if ($this->finalize) {
+            $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return Result::commandFailure($finalizeResult->getMessage());
+            }
+        }
+
+        return Result::success('Track edit complete.');
+    }
+
+    /**
+     * The arguments with each `-map` of one track naming FFmpeg's stream index in place of
+     * MediaInfo's stream order.
+     *
+     * @param list<string> $args
+     * @param list<int> $pictures the stream indexes of the cover art
+     * @return list<string>
+     */
+    private static function mapsPastPictures(array $args, array $pictures): array
+    {
+        sort($pictures);
+        $mapped = $args;
+        foreach ($args as $position => $value) {
+            if (($args[$position - 1] ?? '') !== '-map' || preg_match('/^(-?)0:(\d+)$/', $value, $match) !== 1) {
+                continue;
+            }
+            $index = (int) $match[2];
+            foreach ($pictures as $picture) {
+                $index += $picture <= $index ? 1 : 0;
+            }
+            $mapped[$position] = $match[1] . '0:' . $index;
+        }
+
+        return array_values($mapped);
+    }
+
+    /**
+     * Re-encodes each 6-channel AAC track whose layout is in $layouts to $codec with 6
+     * channels, and copies every other stream.
+     *
+     * @param array<int, array<string, string>> $audioTracks As built by FixIncompatibleAac:
+     *                                                       track_id / format / codec_id /
+     *                                                       bitrate / channels / channel_layout.
+     * @param string $fallbackBitrate Used when the source track reports no bitrate of its own.
+     * @param list<string> $layouts MediaInfo channel layouts to re-encode, compared exactly.
+     * @param string $codec The ffmpeg audio encoder.
+     * @param int $bitrateKbps Every re-encoded track uses this rate, and 0 matches the source.
+     * @return Result<null>
+     */
+    public function fixAac6ChannelLayout(
+        TaskRunFile $taskRunFile,
+        array     $audioTracks,
+        string    $fallbackBitrate = '384k',
+        array     $layouts = [self::AAC_INCOMPATIBLE_LAYOUT],
+        string    $codec = 'aac',
+        int       $bitrateKbps = 0,
+    ): Result {
+        $tempResult = $this->claimTempFile($taskRunFile, null);
+        if ($tempResult->isFailure()) {
+            return $tempResult;
+        }
+        $this->logger->verbose('Fixing AAC 6-channel layout...');
+
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would fix the AAC 6-channel layout.');
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-y', '-i', $taskRunFile->getRealPath())
+            // The video map is optional, so an audio file such as an .m4a is fixed too.
+            ->with('-c', 'copy', '-map', '0:v?');
+
+        // Process audio tracks
+        foreach ($audioTracks as $trackId => $track) {
+            if (
+                isset($track['format'], $track['channels'], $track['channel_layout'])
+                && $track['format'] === 'AAC'
+                && $track['channels'] === '6'
+                && in_array($track['channel_layout'], $layouts, true)
+            ) {
+                $trackBitrate = $bitrateKbps > 0 ? $bitrateKbps . 'k' : (!empty($track['bitrate']) ? $track['bitrate'] : $fallbackBitrate);
+                $command = $command->with(
+                    '-map',
+                    '0:a:' . $trackId,
+                    '-c:a:' . $trackId,
+                    $codec,
+                    '-b:a:' . $trackId,
+                    $trackBitrate,
+                    '-ac:a:' . $trackId,
+                    '6',
+                );
+            } else {
+                $command = $command->with('-map', '0:a:' . $trackId);
+            }
+        }
+
+        // No `-f`: the temp name ends in the source's extension, so the output keeps the
+        // source's container.
+        $command = $command
+            // The attachments too, so an MKV keeps the fonts its ASS subtitles draw with.
+            ->with('-map', '0:s?', '-map', '0:d?', '-map', '0:t?', '-max_muxing_queue_size', '9999')
+            ->withWhen($this->isMp4FamilyContainer($this->tempExtension()), '-movflags', '+faststart')
+            ->with($this->tempFile);
+
+        $this->logger->verbose(['FFmpeg Command' => CommandRedactor::redact($command->render())]);
+
+        $execResult = $this->runStreamCopy($command, $taskRunFile->getRealPath())->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('AAC 6-channel layout fix failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+        if ($unread !== null) {
+            return $unread;
+        }
+
+        $problem = ProducedFile::problem($this->tempFile, 'Output file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::fileSystemFailure($problem);
+        }
+
+        // Finalize only when the caller asked for it.
+        if ($this->finalize) {
+            $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return Result::commandFailure($finalizeResult->getMessage());
+            }
+        }
+
+        return Result::success('AAC 6-channel layout fix is complete.');
+    }
+
+    /** @return Result<string> */
+
+    #[\Override]
+    public function finalize(TaskRunFile $taskRunFile): Result
+    {
+        $forcedExtension = $this->installExtension($taskRunFile);
+
+        // Trash the original, install the transcoded output, rename sidecars and record
+        // the transition on the item. All of it goes through the single install choke
+        // point, so the reconciler can follow the rename.
+        $installResult = $this->fileInstaller->installNewVersion($taskRunFile, $this->tempFile, $forcedExtension)
+            ->log($this->resultHandler, __METHOD__);
+        if ($installResult->isFailure()) {
+            return Result::fileSystemFailure($installResult->getMessage());
+        }
+        $installedPath = $installResult->getValue()->installedPath;
+
+        $this->logger->verbose('FFmpeg processing is complete.');
+        $this->logger->echo('');
+
+        return Result::successWithString($installedPath);
+    }
+
+    #[\Override]
+    public function cleanup(): void
+    {
+        if (!isset($this->tempFile)) {
+            return;
+        }
+
+        // The row goes with the file: what is left in the registry is exactly the set of
+        // temp files whose owner never came back, which is what the sweeper acts on.
+        if (ProducedFile::delete($this->tempFile)->log($this->resultHandler, __METHOD__)->isSuccess()) {
+            $this->outputTempPaths->release($this->tempFile);
+        }
+    }
+
+    /**
+     * Checks whether the video is truncated by decoding from $secondsFromEnd before the
+     * claimed end. Returns true when FFmpeg ran and wrote no frame from there.
+     *
+     * The frame alone decides, because FFmpeg complains about complete files too: a complete
+     * TS prints decoder lines on the probe. A run that FFmpeg did not finish on its own terms
+     * is a failed check rather than a verdict.
+     *
+     * The probe frame goes to the app's own scratch directory under a name nothing else
+     * holds, and a finally removes it on every exit. `tempnam()` is the wrong source for
+     * this path, because it creates the file it names, so `tempnam(...) . '.jpg'` leaves the
+     * unsuffixed original behind on every call. The `.jpg` is load-bearing in the other
+     * direction: the command carries no `-f`, so ffmpeg reads the muxer off the filename.
+     *
+     * A frame this check writes is the app's own scratch rather than media, which is what
+     * puts it under {@see TempPathProvider} instead of beside the file, and it is also what
+     * lets {@see \App\Tasks\Housekeeping\TempDirectorySweeper} reach a stray one.
+     *
+     * @param TaskRunFile $taskRunFile
+     * @return Result<bool>
+     */
+    public function isTruncated(TaskRunFile $taskRunFile, float $secondsFromEnd = 5.0): Result
+    {
+        // Suppressed and caught for the reason CommandRunner gives: the scratch directory
+        // failing is reported as a Result, and mkdir() announcing the same fault as a PHP
+        // diagnostic kills a CLI worker outright.
+        try {
+            $tempDir = @$this->tempPaths->getProcessTempDir();
+        } catch (\Throwable $error) {
+            return Result::fileSystemFailure(
+                'Truncation check has nowhere to write its probe frame: ' . $error->getMessage(),
+            );
+        }
+
+        $tmpImage = $tempDir . '/vid-trunc-' . bin2hex(random_bytes(8)) . '.jpg';
+
+        try {
+            $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+                ->with('-v', 'error', '-sseof', '-' . self::seconds(max(0.1, $secondsFromEnd)), '-i', $taskRunFile->getRealPath())
+                ->with('-frames:v', '1', '-y', $tmpImage);
+
+            $this->logger->verbose(['Truncation check command' => CommandRedactor::redact($command->render())]);
+
+            $execResult = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+
+            if ($this->execCommand->timedOut() || $execResult->isNoOp()) {
+                return Result::commandFailure('The truncation check did not finish: ' . $execResult->getMessage())->withCause($execResult);
+            }
+            if (!$this->execCommand->programRan()) {
+                return Result::commandFailure('FFmpeg could not run the truncation check: ' . $execResult->getMessage());
+            }
+
+            // CommandRunner merges stderr into its output, so these are FFmpeg's own lines.
+            $logContent = $this->execCommand->output();
+            if (trim($logContent) !== '') {
+                $this->logger->debug("Truncation check log:\n" . $logContent);
+            }
+
+            $truncated = 'The file is likely truncated: no probe frame was extracted near the claimed end.';
+            $problem = ProducedFile::problem($tmpImage, $truncated);
+            if ($problem !== null) {
+                return $problem === $truncated
+                    ? Result::successWithBool(true, $truncated, LogLevel::Warning)
+                    : Result::fileSystemFailure($problem);
+            }
+
+            return Result::successWithBool(
+                false,
+                'Truncation check passed (frame extracted near end)',
+                LogLevel::Debug,
+            );
+        } finally {
+            if (file_exists(WindowsLongPath::forPhp($tmpImage))) {
+                @unlink(WindowsLongPath::forPhp($tmpImage));
+            }
+        }
+    }
+
+    /**
+     * Cuts every stream at `$trimDuration` seconds with a stream copy, which drops each audio
+     * packet and subtitle cue that starts after it. The output is planned and installed as a
+     * new version of `$taskRunFile`. `$inputPath` reads an earlier staged rewrite of it instead,
+     * such as Repair Duration Mismatch's trimmed subtitles. The trim is a repair, so it keeps what
+     * could be read, and the value says what is missing as {@see remux()} does.
+     *
+     * @return Result<string>
+     */
+    public function trimToVideoDuration(TaskRunFile $taskRunFile, float $trimDuration, ?string $tempFile, ?string $inputPath = null): Result
+    {
+        $inputPath ??= $taskRunFile->getRealPath();
+        if ($tempFile === null) {
+            $claimed = $this->claimTempFile($taskRunFile, null);
+            if ($claimed->isFailure()) {
+                return $claimed;
+            }
+        } else {
+            $planned = $this->fileInstaller->planNewVersionPath($taskRunFile, $this->installExtension($taskRunFile))
+                ->log($this->resultHandler, __METHOD__);
+            if ($planned->isFailure()) {
+                return $planned;
+            }
+
+            $this->tempFile = $tempFile;
+        }
+        $this->logger->verbose('Trimming to video duration...');
+
+        if ($this->isDryRun) {
+            return Result::dryRunNoOp('Dry run: would trim to the video duration.');
+        }
+
+        // No `-f`: ffmpeg reads the muxer off the temp name, so the trim keeps the source's
+        // container when the caller's temp name carries the source's extension.
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-i', $inputPath)
+            ->with('-c', 'copy', '-map', '0', '-t', (string) $trimDuration)
+            ->withWhen($this->isMp4FamilyContainer($this->tempExtension()), '-movflags', '+faststart')
+            ->with($this->tempFile);
+
+        $this->logger->verbose(['FFmpeg Trim Command' => CommandRedactor::redact($command->render())]);
+
+
+        $execResult = $this->runStreamCopy($command, $inputPath)->log($this->resultHandler, __METHOD__);
+        $interrupted = $this->execCommand->timedOut() || $execResult->isNoOp();
+        if ($interrupted || (!$this->ignoreErrors && $execResult->isFailure())) {
+            if ($interrupted) {
+                $this->cleanup();
+            }
+            return Result::commandFailure('Trimming failed: ' . $execResult->getMessage());
+        }
+        $unread = $this->unreadSource();
+
+        $problem = ProducedFile::problem($this->tempFile, 'Trimmed temporary file was not created or is empty.');
+        if ($problem !== null) {
+            return Result::fileSystemFailure($problem);
+        }
+
+        if ($this->finalize) {
+            $finalizeResult = $this->finalize($taskRunFile)->log($this->resultHandler, __METHOD__);
+            if ($finalizeResult->isFailure()) {
+                return Result::commandFailure($finalizeResult->getMessage());
+            }
+        }
+        return Result::successWithString($unread?->getMessage() ?? '', 'Trimming complete.');
+    }
+
+    public function getTempFile(): string
+    {
+        return $this->tempFile;
+    }
+
+    /**
+     * Copies media streams, with an MP4's chapters written again and its track titles kept.
+     *
+     * @param array<int, string> $newTitles titles that replace the input's own, by MediaInfo's stream order
+     * @return Result<null>
+     */
+    private function runStreamCopy(CommandLine $command, string $inputPath, array $newTitles = []): Result
+    {
+        $prepared = $this->streamCopy->prepare($command, $inputPath, $this->tempExtension(), $newTitles)
+            ->log($this->resultHandler, __METHOD__);
+        if ($prepared->isFailure()) {
+            return $prepared;
+        }
+        $command = $prepared->getValue();
+        $this->logger->debug(CommandRedactor::redact($command->render()), LogCategory::forClass(self::class));
+        return $this->execCommand->run($command);
+    }
+
+    /**
+     * The failure of the last command when it did not read its source to the end, or null.
+     *
+     * @return Result<never>|null
+     */
+    private function unreadSource(): ?Result
+    {
+        return $this->ignoreErrors ? null : UnreadInput::failure($this->execCommand->output());
+    }
+
+    /** The container extension used by both name preflight and installation. */
+    private function installExtension(TaskRunFile $taskRunFile): ?string
+    {
+        $forcedExtension = null;
+        if (!$this->preserveContainer && $taskRunFile->getExtension() !== 'mkv') {
+            $forcedExtension = 'mkv';
+        }
+        if ($this->forcedOutputContainer !== null && $taskRunFile->getExtension() !== $this->forcedOutputContainer) {
+            $forcedExtension = $this->forcedOutputContainer;
+        }
+
+        return $forcedExtension;
+    }
+
+    private function resolveTargetContainer(): ?string
+    {
+        if ($this->forcedOutputContainer !== null) {
+            return $this->forcedOutputContainer;
+        }
+
+        if ($this->preserveContainer) {
+            return null;
+        }
+
+        return 'mkv';
+    }
+
+    /**
+     * Take an output temp path for this run and remember it, or fail before any encoding
+     * starts.
+     *
+     * The provider checks that the chosen root can hold the output before ffmpeg is
+     * launched, so a volume that is too small costs a second rather than an hour of
+     * encoding followed by a write error.
+     *
+     * `$targetContainer` null keeps the source's extension, which several commands below
+     * depend on: they pass no `-f`, so ffmpeg reads the muxer off the output filename.
+     *
+     * @return Result<null>
+     */
+    private function claimTempFile(TaskRunFile $taskRunFile, ?string $targetContainer): Result
+    {
+        $planned = $this->fileInstaller->planNewVersionPath($taskRunFile, $this->installExtension($taskRunFile))
+            ->log($this->resultHandler, __METHOD__);
+        if ($planned->isFailure()) {
+            return $planned;
+        }
+
+        $pathResult = $this->outputTempPaths
+            ->forSource($taskRunFile->getRealPath(), $targetContainer)
+            ->log($this->resultHandler, __METHOD__);
+        if ($pathResult->isFailure()) {
+            return Result::fileSystemFailure($pathResult->getMessage());
+        }
+
+        $this->tempFile = $pathResult->getValue();
+
+        return Result::success('Output temp path claimed.', LogLevel::Debug);
+    }
+
+    private function resolveFfmpegMuxer(string $container): string
+    {
+        return match ($container) {
+            'mkv' => 'matroska',
+            'm4v' => 'mp4',
+            default => $container,
+        };
+    }
+
+    /** @return Result<CommandLine> */
+
+    private function buildRemuxCommand(TaskRunFile $taskRunFile, ?string $targetContainer): Result
+    {
+        $outputContainer = $this->resolveOutputContainerForCommand($targetContainer);
+
+        if ($targetContainer === 'mp4') {
+            $this->logger->debug('Using MP4 remux planning path.', LogCategory::forClass(self::class));
+            return $this->buildMp4RemuxCommand($taskRunFile);
+        }
+
+        $this->logger->debug('Using generic remux planning path.', LogCategory::forClass(self::class));
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-i', $taskRunFile->getRealPath())
+            ->with('-map', '0', '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy')
+            ->withWhen($targetContainer !== null, '-f', $this->resolveFfmpegMuxer((string) $targetContainer))
+            ->withWhen($this->isMp4FamilyContainer($outputContainer), '-movflags', '+faststart')
+            ->with($this->tempFile);
+
+        return Result::successWithObject($command);
+    }
+
+    /** @return Result<CommandLine> */
+
+    private function buildMp4RemuxCommand(TaskRunFile $taskRunFile): Result
+    {
+        $mediainfoResult = $this->loadMediaInfoForCommandPlanning($taskRunFile->getRealPath())
+            ->log($this->resultHandler, __METHOD__);
+        if ($mediainfoResult->isFailure()) {
+            return Result::invalidMetadataFailure('Failed to load MediaInfo for MP4 remux planning: ' . $mediainfoResult->getMessage());
+        }
+
+        /** @var array{media: array{track: array<int, array<string, mixed>>}} $mediaInfoData */
+        $mediaInfoData = $mediainfoResult->getValue();
+        $plan = $this->subtitleContainerAnalyzer->planMp4SubtitleMapping($mediaInfoData);
+
+        if (!empty($plan['skipped']) && $this->dropIncompatibleSubtitles) {
+            $this->logger->verbose(
+                'Dropping subtitle streams MP4 cannot hold: ' . implode('; ', array_values($plan['skipped'])),
+                LogCategory::forClass(self::class),
+            );
+        } elseif (!empty($plan['skipped'])) {
+            $details = implode('; ', array_values($plan['skipped']));
+            return Result::invalidMetadataFailure(
+                'MP4 remux aborted: one or more subtitle streams are not MP4-compatible. '
+                . 'Convert or remove these subtitle streams first. Details: ' . $details,
+            );
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-i', $taskRunFile->getRealPath())
+            ->with('-map', '0:v?', '-map', '0:a?', '-map', '0:d?')
+            ->with('-map_metadata', '0', '-map_chapters', '0')
+            ->with('-c:v', 'copy', '-c:a', 'copy');
+
+        foreach ($plan['includeIndexes'] as $subtitleIndex) {
+            $command = $command->with('-map', '0:s:' . $subtitleIndex);
+        }
+
+        $command = $command
+            // MP4 subtitle tracks are encoded as mov_text.
+            ->withWhen(!empty($plan['includeIndexes']), '-c:s', 'mov_text')
+            ->with('-movflags', '+faststart', '-max_muxing_queue_size', '9999', '-f', 'mp4', $this->tempFile);
+
+        return Result::successWithObject($command);
+    }
+
+    /** @return Result<array<mixed>> */
+
+    private function loadMediaInfoForCommandPlanning(string $filePath): Result
+    {
+        $refusal = MediaFileReferences::reasonOn(HostPlatform::current(), $filePath);
+        if ($refusal !== null) {
+            return Result::invalidMetadataFailure('MediaInfo is not run on the file. ' . $refusal)->withCategory(LogCategory::forClass(self::class));
+        }
+        $command = $this->toolPaths->commandLine(ExternalTool::MediaInfo)
+            ->with('--Output=JSON', $filePath);
+
+        $execResult = $this->execCommand->run(
+            $command,
+            timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS,
+            maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES,
+        )->log($this->resultHandler, __METHOD__);
+        if ($execResult->isFailure()) {
+            return Result::invalidMetadataFailure('Unable to load MediaInfo JSON for remux planning: ' . $execResult->getMessage());
+        }
+
+        $jsonData = Json::decodeValue($this->execCommand->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
+        if ($jsonError !== null) {
+            return Result::invalidJsonFailure($jsonError);
+        }
+
+        if (!is_array($jsonData) || !isset($jsonData['media']) || !is_array($jsonData['media'])) {
+            return Result::invalidMetadataFailure('MediaInfo output missing media section for remux planning: ' . $filePath);
+        }
+
+        return Result::successWithArray($jsonData);
+    }
+
+    private function resolveOutputContainerForCommand(?string $targetContainer): string
+    {
+        if ($targetContainer !== null) {
+            return strtolower($targetContainer);
+        }
+
+        return strtolower((string) pathinfo($this->tempFile, PATHINFO_EXTENSION));
+    }
+
+    private function tempExtension(): string
+    {
+        return strtolower((string) pathinfo($this->tempFile, PATHINFO_EXTENSION));
+    }
+
+    private function isMp4FamilyContainer(string $container): bool
+    {
+        return in_array(strtolower($container), ['mp4', 'm4v'], true);
+    }
+}

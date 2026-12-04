@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Core\Files;
+
+use App\Config\SettingsRegistry;
+use App\Core\Files\HeldOutputTemps;
+use App\Core\Files\OrphanedOutputTempSweeper;
+use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\TempFileRegistry;
+use App\Core\Files\WritePolicy;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Temp\CreatesDirectoryLinks;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Temp\ReachesLongSharePaths;
+
+/**
+ * The backstop for a temp file the ledger never heard about.
+ *
+ * The ledger is the normal answer, and a row is written after the path is handed out. So
+ * there is a window (a crash between `random_bytes()` and the insert) and a whole-ledger
+ * case (`runtime.db` is prunable by contract, so an install that lost it lost every row).
+ * Either way the file sits in a `.tmp/` that nothing indexes, taking space and answering
+ * to nobody.
+ *
+ *  The two things it must NOT do are the point: it must not take a file that IS recorded
+ * (that one belongs to the sweeper that can check whether its process is alive. A remux
+ * over a slow share genuinely can run past a day), and it must not take a recent one.
+ */
+final class OrphanedOutputTempSweeperTest extends TestCase
+{
+    use CreatesDirectoryLinks;
+    use CreatesTemporaryDirectories;
+    use ReachesLongSharePaths;
+
+    private string $library;
+    private string $tmp;
+
+    protected function setUp(): void
+    {
+        $this->library = $this->createTemporaryDirectory('orphan') . '/orphan';
+        $this->tmp = TempDirectoryNames::outputTempDirectoryFor($this->library);
+        mkdir($this->tmp, 0777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ((array) glob($this->tmp . '/*') as $file) {
+            @unlink((string) $file);
+        }
+    }
+
+    /** A person can keep a `.tmp` folder too, and a date of eight digits is no name of the app's. */
+    public function testAPersonsFileInATmpFolderStays(): void
+    {
+        $age = 400 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
+        $theirs = [$this->aged('Heat.mkv', $age), $this->aged('Holiday.20230115.mkv', $age), $this->aged('notes', $age)];
+
+        self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
+        foreach ($theirs as $path) {
+            self::assertFileExists($path);
+        }
+    }
+
+    public function testADayOldUnrecordedFileIsRemovedAndTheEmptyDirectoryGoesWithIt(): void
+    {
+        $orphan = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+
+        $removed = $this->sweeper()->sweep([$this->tmp]);
+
+        self::assertSame(1, $removed);
+        self::assertFileDoesNotExist($orphan);
+        self::assertDirectoryDoesNotExist($this->tmp, 'library folders must not accumulate empty .tmp directories');
+    }
+
+    /**
+     * The scan names a `.tmp/` by the path it stores, and Windows opens a share path past MAX_PATH
+     * only in its device spelling, so a sweep that asks about the stored path finds no folder.
+     */
+    #[Group('long-share-path')]
+    public function testADayOldUnrecordedFileOnALongSharePathIsRemovedWithItsDirectory(): void
+    {
+        $relative = self::longFolderName('a') . '/' . self::longFolderName('b');
+        $folder = $this->longShareFolder($this->library, $relative);
+        $localTmp = $this->library . '/' . $relative . '/.tmp';
+        mkdir($localTmp);
+        file_put_contents($localTmp . '/Movie.a1b2c3d4.mkv', 'half a remux');
+        touch($localTmp . '/Movie.a1b2c3d4.mkv', time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS - 60);
+
+        $removed = $this->sweeper()->sweep([$folder . '/.tmp']);
+
+        self::assertSame(1, $removed);
+        self::assertFileDoesNotExist($localTmp . '/Movie.a1b2c3d4.mkv');
+        self::assertDirectoryDoesNotExist($localTmp, 'An emptied .tmp must not be left in a library folder.');
+    }
+
+    /** A linked `.tmp` leads out of the library, so nothing behind it is the app's to delete. */
+    #[DataProvider('directoryLinkKinds')]
+    public function testALinkedTmpFolderIsNotFollowed(string $kind): void
+    {
+        $elsewhere = $this->createTemporaryDirectory('orphan-elsewhere');
+        $outside = $elsewhere . DIRECTORY_SEPARATOR . 'Movie.a1b2c3d4.mkv';
+        file_put_contents($outside, 'a file outside every library');
+        touch($outside, time() - 2 * SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS);
+        $other = $this->createTemporaryDirectory('orphan-linked') . '/show';
+        mkdir($other);
+        $linked = TempDirectoryNames::outputTempDirectoryFor($other);
+        $this->createDirectoryLink($kind, $elsewhere, $linked);
+
+        self::assertSame(0, $this->sweeper()->sweep([$linked]));
+        self::assertFileExists($outside);
+    }
+
+    public function testARecentFileIsLeftAlone(): void
+    {
+        $fresh = $this->aged('Movie.a1b2c3d4.mkv', 60);
+
+        self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
+        self::assertFileExists($fresh);
+    }
+
+    /**
+     *  A recorded file is not this sweeper's to take: only the ledger-driven one can ask
+     * whether the process that owns it is still alive, and a long remux over a slow share
+     * genuinely can outlive the age threshold.
+     */
+    public function testARecordedFileIsLeftToTheSweeperThatCanSeeItsProcess(): void
+    {
+        $recorded = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+
+        self::assertSame(0, $this->sweeper(recorded: true)->sweep([$this->tmp]));
+        self::assertFileExists($recorded);
+    }
+
+    /** A ledger that cannot answer is not a license to delete. */
+    public function testALedgerThatCannotAnswerLeavesTheFileAlone(): void
+    {
+        $unknown = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('isRecorded')->willReturn(Result::databaseFailure('runtime.db is locked'));
+
+        self::assertSame(0, $this->sweeperWith($registry)->sweep([$this->tmp]));
+        self::assertFileExists($unknown);
+    }
+
+    /** Anything that is not an output temp directory is not this sweeper's business. */
+    public function testADirectoryThatIsNotAnOutputTempIsIgnored(): void
+    {
+        $userTmp = $this->library . '/tmp';
+        mkdir($userTmp, 0777, true);
+        $theirs = $userTmp . '/Notes.mkv';
+        file_put_contents($theirs, 'x');
+        touch($theirs, time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS - 60);
+
+        self::assertSame(0, $this->sweeper()->sweep([$userTmp]));
+        self::assertFileExists($theirs);
+
+        @unlink($theirs);
+        @rmdir($userTmp);
+    }
+
+    /**
+     * A `.tmp/` sits beside a library root, so it belongs to whoever owns that library. A
+     * read-only one is left whole, its own `rmdir()` included, and the directory is asked
+     * about individually because one library may be read only while the rest are not.
+     */
+    public function testATempDirectoryBesideAReadOnlyLibraryIsLeftAlone(): void
+    {
+        $orphan = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+
+        $removed = $this->sweeperWith(
+            $this->unrecordedRegistry(),
+            FixedWritePolicy::readOnlyUnder([$this->library]),
+        )->sweep([$this->tmp]);
+
+        self::assertSame(0, $removed);
+        self::assertFileExists($orphan);
+        self::assertDirectoryExists($this->tmp);
+    }
+
+    /** The general setting refuses every library's temp directory at once. */
+    public function testGlobalReadOnlyLeavesEveryTempDirectoryAlone(): void
+    {
+        $orphan = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+
+        $removed = $this->sweeperWith(
+            $this->unrecordedRegistry(),
+            FixedWritePolicy::globallyReadOnly(),
+        )->sweep([$this->tmp]);
+
+        self::assertSame(0, $removed);
+        self::assertFileExists($orphan);
+    }
+
+    /**
+     * A staged output waits in `.tmp/` for the user, with no process and no bound on how
+     * long. It is older than a day here and unrecorded, which is everything else this
+     * sweeper deletes on. The held key is spelled with the other separator, because the
+     * walk builds its paths with `DIRECTORY_SEPARATOR` and the record keeps the path the
+     * task handed out.
+     */
+    public function testAStagedOutputOlderThanADayIsLeftAlone(): void
+    {
+        $staged = $this->aged('Show.S01E01-E02.a1b2c3d4.part1.mkv', 30 * 86400);
+        $other = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+
+        $removed = $this->sweeperWith(
+            $this->unrecordedRegistry(),
+            null,
+            $this->held([strtr($staged, ['\\' => '/', '/' => '\\'])]),
+        )->sweep([$this->tmp]);
+
+        self::assertSame(1, $removed, 'the unstaged orphan beside it is still swept');
+        self::assertFileExists($staged);
+        self::assertFileDoesNotExist($other);
+        self::assertDirectoryExists($this->tmp, 'a .tmp that still holds a staged output stays');
+    }
+
+    /** A staged list that cannot be read is not a license to delete anything. */
+    public function testAStagedListThatCannotBeReadLeavesEveryFileAlone(): void
+    {
+        $orphan = $this->aged('Movie.a1b2c3d4.mkv', SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS + 60);
+        $held = self::createStub(HeldOutputTemps::class);
+        $held->method('heldPathKeys')->willReturn(Result::databaseFailure('database is locked'));
+
+        self::assertSame(0, $this->sweeperWith($this->unrecordedRegistry(), null, $held)->sweep([$this->tmp]));
+        self::assertFileExists($orphan);
+    }
+
+    //  Helpers
+
+
+    private function aged(string $name, int $ageSeconds): string
+    {
+        $path = $this->tmp . DIRECTORY_SEPARATOR . $name;
+        file_put_contents($path, 'half a remux');
+        touch($path, time() - $ageSeconds);
+
+        return $path;
+    }
+
+    private function sweeper(bool $recorded = false): OrphanedOutputTempSweeper
+    {
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('isRecorded')->willReturn(Result::successWithBool($recorded));
+
+        return $this->sweeperWith($registry);
+    }
+
+    /** A ledger that has never heard of anything, which is what makes a file collectable. */
+    private function unrecordedRegistry(): TempFileRegistry
+    {
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('isRecorded')->willReturn(Result::successWithBool(false));
+
+        return $registry;
+    }
+
+    /** @param list<string> $paths */
+    private function held(array $paths): HeldOutputTemps
+    {
+        $keys = [];
+        foreach ($paths as $path) {
+            $keys[PathNormalizer::onDiskKey($path)] = true;
+        }
+        $held = self::createStub(HeldOutputTemps::class);
+        $held->method('heldPathKeys')->willReturn(Result::successWithArray($keys));
+
+        return $held;
+    }
+
+    private function sweeperWith(
+        TempFileRegistry $registry,
+        ?WritePolicy     $writePolicy = null,
+        ?HeldOutputTemps $held = null,
+    ): OrphanedOutputTempSweeper {
+        return new OrphanedOutputTempSweeper(
+            $registry,
+            $held ?? $this->held([]),
+            $writePolicy ?? FixedWritePolicy::readAndWrite(),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+        );
+    }
+}

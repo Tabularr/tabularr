@@ -1,0 +1,183 @@
+/* The segmented control: one choice of a few names, drawn as one field.
+
+   The frame is `.segmented-control`, as tall as a button, and each choice is a
+   `.segmented-control__item`: a button or a link that reads as chosen through `is-active`,
+   `aria-pressed="true"` or `aria-selected="true"`, or a label for the
+   `.segmented-control__input` radio right before it, chosen while the radio is checked. `--sm`
+   is the 28px size for a dense row or a dialog's inner controls. The frame is a row of buttons,
+   so it takes the button's corner, `--radius-lg` at both sizes as `.btn` and `.btn--sm` do,
+   rather than a form field's `--ctl-radius`. A `.segmented-control__count`
+   after an item's name sets its count apart in a box of its own, so a name ending in a number,
+   such as Season 1, does not run into it. A feature sets the frame's placement and an item's
+   flex share only. */
+
+/* The frame holds its hidden radios, so a control inside a box that scrolls on its own, such as
+   a Setup step, never lengthens the page around that box. The frame is as wide as its choices,
+   because a flex column or a grid stretches a child only while the child's width is auto, so no
+   parent runs the frame on past its last choice as an empty bar.
+
+   The frame's border is drawn on a layer above the items rather than on the frame, so each item
+   starts at the frame's own edge. At 125% or 150% a border is a whole number of screen pixels
+   while an item one CSS pixel inside it lands between two, and a border of the frame's own showed
+   a hair of the frame's background between the chosen item and the border.
+
+   The frame isolates its layers, so the border layer's z-index lifts it over the frame's own
+   items alone. A frame that made no stacking context of its own let that layer compete with the
+   whole page, and a control that scrolled under a sticky bar, such as a Setup step's foot, drew
+   its empty border over the bar's buttons. */
+.segmented-control {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    width: fit-content;
+    align-items: stretch;
+    overflow: hidden;
+    background: var(--ctl-bg);
+    border: 0;
+    border-radius: var(--radius-lg);
+}
+
+.segmented-control::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border: 1px solid var(--ctl-border);
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+/* A control that fills its row, its items sharing the width, as a sync mode does across a
+   card. It comes after the frame, whose width it replaces. */
+.segmented-control--fill {
+    width: 100%;
+}
+
+.segmented-control--fill > .segmented-control__item {
+    flex-grow: 1;
+}
+
+.segmented-control[hidden] {
+    display: none;
+}
+
+/* An item is at least the control height, so the control lines up with a button beside it, and
+   it stretches to the frame's height, so a frame a row makes taller has no strip under it. The
+   frame's border lies over the item's outer pixel. */
+.segmented-control__item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    min-width: 2em;
+    min-height: var(--ctl-height);
+    /* A pixel under the label puts its baseline on a whole pixel. Centered in the item, a 12px
+       label's baseline lands on a half, which renders a pixel off a count beside it. */
+    padding: 0 var(--space-5) 1px;
+    background: var(--ctl-bg);
+    border: 0;
+    border-inline-end: 1px solid var(--ctl-border);
+    border-radius: 0;
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--text-caption);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+/* An item may be a link, when each choice is a page of its own, such as the two sides of Compare
+   Providers. It reads as a button, so it takes no underline. */
+a.segmented-control__item {
+    text-decoration: none;
+}
+
+.segmented-control--sm .segmented-control__item {
+    min-height: var(--ctl-height-sm);
+    padding: 0 var(--space-4) 1px;
+}
+
+/* A feature can fold an item away, as the media panel folds the seasons that do not fit. */
+.segmented-control__item[hidden] {
+    display: none;
+}
+
+.segmented-control__item:last-child {
+    border-inline-end: 0;
+}
+
+.segmented-control__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.segmented-control__item:hover:not(:disabled, :disabled + *, .is-active, [aria-pressed="true"], [aria-selected="true"], :checked + *) {
+    background: var(--ctl-bg-hover);
+    color: var(--ctl-text-hover);
+}
+
+.segmented-control__item.is-active,
+.segmented-control__item[aria-pressed="true"],
+.segmented-control__item[aria-selected="true"],
+input:checked + .segmented-control__item {
+    background: var(--ctl-active-bg);
+    color: var(--ctl-active-text);
+}
+
+/* An item's count, a step smaller than the name and a little apart from it: an off-white
+   figure on a gray box, or on a chosen item a tint of its text. It tells the reader how many
+   without competing with the name. */
+.segmented-control__count {
+    margin-left: var(--space-2);
+    /* The pixel above centers its figures on the label's. */
+    padding: 1px var(--space-2) 0;
+    border-radius: var(--radius-xs);
+    background: var(--ctl-count-bg);
+    color: var(--ctl-count-text);
+    font-size: calc(var(--text-micro) * 0.88);
+    font-variant-numeric: tabular-nums;
+    line-height: 14px;
+}
+
+:is(.segmented-control__item.is-active, .segmented-control__item[aria-pressed="true"], .segmented-control__item[aria-selected="true"]) .segmented-control__count {
+    background: var(--ctl-active-count-bg);
+    color: inherit;
+}
+
+/* A choice that runs without changing anything takes the warning color, such as Dry run
+   beside a launch button. */
+.segmented-control__item--warning.is-active,
+.segmented-control__item--warning[aria-pressed="true"] {
+    background: var(--ctl-primary-warning-bg);
+    color: var(--ctl-primary-warning-text);
+}
+
+/* The focused item rises over the frame's border, so its ring shows whole at the outer edges. */
+.segmented-control__item:focus-visible,
+input:focus-visible + .segmented-control__item {
+    z-index: 2;
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ctl-focus-border);
+}
+
+/* A disabled item takes the flat disabled wash and drops the accent. It follows every chosen
+   rule, so it wins over them. */
+.segmented-control__item:disabled,
+input:disabled + .segmented-control__item {
+    background: var(--ctl-disabled-bg);
+    color: var(--ctl-disabled-text);
+    cursor: not-allowed;
+}
+
+/* A disabled item that is chosen takes the stronger gray, as a disabled switch that is on does,
+   so the choice still shows. */
+.segmented-control__item:disabled:is(.is-active, [aria-pressed="true"], [aria-selected="true"]),
+input:checked:disabled + .segmented-control__item {
+    background: var(--ctl-disabled-fill);
+    color: var(--text-emphasis);
+}

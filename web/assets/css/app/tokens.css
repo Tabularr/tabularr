@@ -1,0 +1,776 @@
+:root {
+    /* Typography. The two faces are bundled in fonts.css, so every computer draws the same
+       interface. The families after them cover what they do not draw: Japanese, Chinese and
+       Korean, which fall back per character to the system's own fonts, and Greek in the
+       monospace face. Cascadia Mono is Cascadia Code without its programming ligatures, which
+       do not belong in a path. */
+    --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, arial, sans-serif;
+    --font-mono: "IBM Plex Mono", "Cascadia Mono", consolas, ui-monospace, monospace;
+
+    /* The live green of a state dot, for something enabled, running or up to date. */
+    --green: oklch(72.3% 0.1920 149.6deg);
+
+    /* File-type icons */
+    --file-video: var(--accent);
+    --file-audio: oklch(70.5% 0.1867 47.6deg);
+    --file-image: oklch(72.3% 0.1920 149.6deg);
+    --file-subtitle: oklch(76.9% 0.1647 70.1deg);
+    --file-text: oklch(71.5% 0 none);
+    /* The media table's color for an .nfo file, `SettingsRegistry::FILE_ICON_DEFAULT_MAP`'s nfo,
+       which the NFO Files icon takes wherever it is drawn. */
+    --file-nfo: oklch(75.28% 0.0723 229.7deg);
+
+    /* Brand colors, one pair for each logo in web/assets/img/logos, keyed as the logo is: the
+       brand's color, for a dot or an accent that stands for it, as `var(--plex)`, and the
+       dark ground its mark is drawn on, as `var(--plex-bg)`. Each is taken from its logo, with
+       a color too dark for a dot on the dark surface lifted to about 60% lightness at the
+       same hue. Bazarr's mark is black and white, so its color is a neutral gray. */
+    --sonarr: oklch(78.5561% 0.1479 224.2696deg);
+    --sonarr-bg: oklch(37.05% 0.0317 272.67deg);
+    --radarr: oklch(84.73% 0.1623 83.62deg);
+    --radarr-bg: oklch(27.58% 0.0142 261.69deg);
+    --lidarr: oklch(64% 0.17 152deg);
+    --lidarr-bg: oklch(27.58% 0.0352 152deg);
+    --tdarr: oklch(92.04% 0.125 193.33deg);
+    --tdarr-bg: oklch(30.54% 0.0952 259.07deg);
+    --plex: oklch(75.36% 0.1554 77.3deg);
+    --plex-bg: oklch(28.42% 0.0062 258.36deg);
+    --emby: oklch(69.03% 0.172 142.31deg);
+    --emby-bg: oklch(0% 0 0deg);
+    --jellyfin: oklch(67.49% 0.1374 231.84deg);
+    --jellyfin-bg: oklch(15.72% 0.0588 258.24deg);
+    --musicbrainz: oklch(56% 0.16 352deg);
+    --musicbrainz-bg: oklch(23.46% 0.0421 334.47deg);
+    --apprise: oklch(67.84% 0.1007 195.04deg);
+    --apprise-bg: oklch(24% 0.035 195.04deg);
+    --bazarr: oklch(71.14% 0.0178 250.9deg);
+    --bazarr-bg: oklch(25.05% 0.0088 255.59deg);
+    --ffmpeg: oklch(57.52% 0.1446 144.18deg);
+    --ffmpeg-bg: oklch(26.67% 0.0328 146.23deg);
+    --discord: oklch(60% 0.2091 273.85deg);
+    --discord-bg: oklch(32.11% 0.0093 268.38deg);
+    --fileflows: oklch(65.03% 0.2652 357.5deg);
+    --fileflows-bg: oklch(21.95% 0.0497 344.19deg);
+    --imdb: oklch(84.65% 0.1731 91.48deg);
+    --imdb-bg: oklch(0% 0 0deg);
+    --letterboxd: oklch(78.99% 0.2343 147.07deg);
+    --letterboxd-bg: oklch(20.66% 0.0101 248.31deg);
+    --mdblist: oklch(60.26% 0.1267 251.87deg);
+    --mdblist-bg: oklch(23.95% 0.032 252.88deg);
+    --mediainfo: oklch(60% 0.22 265.4deg);
+    --mediainfo-bg: oklch(20.03% 0.0443 273.96deg);
+    --metacritic: oklch(86.52% 0.1768 90.38deg);
+    --metacritic-bg: oklch(21.92% 0.0628 250.44deg);
+    --mkvtoolnix: oklch(60% 0.11 274.28deg);
+    --mkvtoolnix-bg: oklch(24.65% 0.0383 276.68deg);
+    --ntfy: oklch(73.13% 0.1012 177.96deg);
+    --ntfy-bg: oklch(24% 0.035 177.96deg);
+    --rottentomatoes: oklch(63.53% 0.236 32.21deg);
+    --rottentomatoes-bg: oklch(22.4% 0.0596 32.21deg);
+    --rottentomatoes-audience: oklch(63.63% 0.2375 32.17deg);
+    --rottentomatoes-audience-bg: oklch(22.4% 0.0596 32.21deg);
+    --servarr: oklch(64.32% 0.1577 50.49deg);
+    --servarr-bg: oklch(27.81% 0.0117 248.25deg);
+    --tmdb: oklch(71.68% 0.1365 225.67deg);
+    --tmdb-bg: oklch(26.05% 0.0575 252.49deg);
+    --trakt: oklch(57.8% 0.2199 29.49deg);
+    --trakt-bg: oklch(23.08% 0 0deg);
+    --tvdb: oklch(79.25% 0.1385 153.5deg);
+    --tvdb-bg: oklch(32.11% 0 0deg);
+    --tvmaze: oklch(61.1% 0.0849 186deg);
+    --tvmaze-bg: oklch(27.68% 0.0178 190.29deg);
+    --unmanic: oklch(64.14% 0.141 237.44deg);
+    --unmanic-bg: oklch(26.21% 0.0252 244.09deg);
+
+    /* Overlay geometry (media table loading overlay only) */
+    --overlay-top: 0px;
+    --overlay-left: 0px;
+    --overlay-width: 100px;
+    --overlay-height: 100px;
+
+    /* The toast stack. It has its own tokens rather than --overlay-*, because that
+       geometry belongs to the media-table loading overlay and defaults to 0.
+
+       It is anchored to the right edge, which is where every toast in the app
+       appears. A stack 15rem from the left cleared the settings sidebar and the scan
+       button, and that band is nowhere near an edge on a wide window, so a toast
+       landed in open page content and looked as though it belonged to whatever was
+       under it. A toast slides in from the right, so the right edge is also the
+       direction it comes from. */
+    --toast-top: calc(var(--topbar-height) + var(--space-6));
+    --toast-right: var(--space-10);
+
+    /* Backdrop & Shadows */
+    --backdrop: oklch(23.5% 0 none / 75%);
+    --shadow: oklch(0.0% 0 none / 35%);
+    --shadow-strong: color-mix(in oklab, var(--black) 85%, transparent);
+
+    /* Radius scale */
+    --radius-xs: 3px;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 10px;
+    --radius-2xl: 12px;
+    --radius-pill: 999px;
+
+    /* Typography scale */
+    --text-micro: 0.68rem;
+    --text-caption: 0.75rem;
+    --text-label: 0.8rem;
+    --text-xs: 0.78rem;
+    --text-sm: 0.875rem;
+    --text-base: 0.95rem;
+    --text-md: 1.1rem;
+    --text-lg: 1.2rem;
+    --text-xl: 2.0rem;
+    /* The two settings-shell sizes: a page title and a section title. Neither lands on a
+       step of the scale above. */
+    --text-title: 1.45rem;
+    --text-heading: 1rem;
+    --icon-lg: 1.5rem;
+
+    /* The height of the sticky topbar. It is a token, because anything anchored
+       below it subtracts it to work out how much viewport is left. See
+       .mem-widget-panel. */
+    --topbar-height: 56px;
+
+    /* Z-index scale */
+    --z-table-header: 5;
+    --z-table-overlay: 10;
+    --z-search-suggest: 20;
+    /* The search's type filter overlaps the suggestion list it filters and follows
+       it in paint order by one rank. See .top-search-type-filter. */
+    --z-search-filter: 21;
+    --z-content-header: 50;
+    --z-topbar: 100;
+    --z-popover: 200;
+    --z-filter-autocomplete: 260;
+    --z-modal: 9000;
+    --z-ctx-menu: 9000;
+    --z-ctx-submenu: 9100;
+    --z-task-monitor-backdrop: 9100;
+    /* A modal the task monitor opens, such as a file's log, sits on the monitor, which
+       it closes back to. */
+    --z-task-monitor-stack: 9150;
+    /* A right-click menu opened from a row of the task monitor, such as a file's path, sits on
+       the monitor and on any modal it opened. See .menu--raised. */
+    --z-raised-menu: 9160;
+    --z-overlay: 9200;
+    --z-task-chip-popup: 9900;
+    /* A confirm dialog is raised by something already on screen, so it outranks
+       every other layer, including the task monitor backdrop at 9100, the
+       full-screen viewers at 9200 and the chip popup at 9900. Sharing --z-modal put
+       the restore confirmation underneath the task monitor that raised it. */
+    --z-confirm: 9950;
+    /* Help a confirm dialog opens, its option popovers and the help panel, sits on the
+       confirm it explains. */
+    --z-over-confirm: 9955;
+    /* The restart/shutdown overlay. Above --z-confirm because it replaces the
+       dialog that raised it: the user has already answered "yes, restart", and
+       the page behind it is about to stop being served. Nothing may sit over an
+       app that is going away. */
+    --z-power-overlay: 9960;
+
+    /* Spacing scale */
+    --space-1: 2px;
+    --space-2: 4px;
+    --space-3: 6px;
+    --space-4: 8px;
+    --space-5: 10px;
+    --space-6: 12px;
+    --space-7: 14px;
+    --space-8: 16px;
+    --space-9: 20px;
+    --space-10: 24px;
+    --space-11: 28px;
+    --space-12: 32px;
+    --space-13: 40px;
+    --space-14: 48px;
+
+    /* Standardized modal widths */
+    --modal-sm: 480px;
+    --modal-md: 640px;
+    --modal-lg: 900px;
+    --modal-standard: 1200px;
+    --modal-builder: 1400px;
+    --modal-wide: 1500px;
+
+    /* The Name field in the header of the Column, Filter, Style, and Tracks Preset Builders, which
+       is narrower than the preset list beside it, because that header holds the description too. */
+    --builder-name-width: 16rem;
+
+    /* Operator columns share a readable minimum across condition builders. */
+    --builder-operator-width: 150px;
+
+    /* The Track column holds "Any", "Same", "No Track", a position or "Last" in every condition
+       builder. 108px leaves 62px of text past the combobox's gutters, enough for "No Track". */
+    --builder-track-width: 108px;
+
+    /* The page content's maximum width, shared by every centered page body. The
+   full-bleed Media Table is the one page that does not use it. */
+    --page-body-width: 1440px;
+
+    /* The item states, from docs/STYLE_GUIDELINES.md "Item states on a surface": the background
+       of a list row, a menu item, a nav link or a chip under the pointer, pressed or selected.
+       They mix the accent toward transparent, so they work on every background level. An
+       element that cannot be translucent composes the same strength over its own fill in srgb,
+       which is how the browser paints the translucent one, as --table-bg-hover does. The
+       selected states mix toward the theme's --selected-ground, which a light theme sets to
+       its card white, because a tint over its gray levels reads as muddy. A selected item's
+       text takes --text-selected. */
+    --bg-hover: color-mix(in oklab, var(--accent) 8%, transparent);
+    --bg-active: color-mix(in oklab, var(--accent) 12%, transparent);
+    --bg-selected: color-mix(in srgb, var(--accent) 20%, var(--selected-ground-mix));
+    --bg-selected-hover: color-mix(in srgb, var(--accent) 26%, var(--selected-ground-mix));
+    --text-selected: var(--text-emphasis);
+    /* The ground under a toned badge on a row the item states tint. The light theme has none. A
+       dark row's tint takes the text below 4.5 to 1, so a dark theme sets the card. */
+    --badge-row-ground: initial;
+
+    /* The status tones' roles, from docs/STYLE_GUIDELINES.md "Tone roles". A role is declared
+       once a stylesheet uses it. A wash and a tinted border mix the tone toward transparent, so
+       they work on every background level. An icon is the solid tone, and a theme overrides it
+       where that falls below 3 to 1. A hover is the emphasis step of the solid tone. */
+    --success-bg: color-mix(in oklab, var(--success) 10%, transparent);
+    --success-border: color-mix(in oklab, var(--success) 40%, transparent);
+    --success-icon: var(--success);
+    --info-bg-muted: color-mix(in oklab, var(--info) 5%, transparent);
+    --info-bg: color-mix(in oklab, var(--info) 10%, transparent);
+    --info-border: color-mix(in oklab, var(--info) 40%, transparent);
+    /* A wash of the information blue strong enough to carry light text on the dark top bar. */
+    --info-bg-emphasis: color-mix(in oklab, var(--info) 35%, transparent);
+    --info-icon: var(--info);
+    --warning-hover: oklch(from var(--warning) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --warning-bg: color-mix(in oklab, var(--warning) 10%, transparent);
+    --warning-bg-hover: color-mix(in oklab, var(--warning) 15%, transparent);
+    --warning-border-muted: color-mix(in oklab, var(--warning) 25%, transparent);
+    --warning-border: color-mix(in oklab, var(--warning) 40%, transparent);
+    --warning-icon: var(--warning);
+    --danger-hover: oklch(from var(--danger) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --danger-bg-muted: color-mix(in oklab, var(--danger) 5%, transparent);
+    --danger-bg: color-mix(in oklab, var(--danger) 10%, transparent);
+    --danger-bg-hover: color-mix(in oklab, var(--danger) 15%, transparent);
+    --danger-border-muted: color-mix(in oklab, var(--danger) 25%, transparent);
+    --danger-border: color-mix(in oklab, var(--danger) 40%, transparent);
+    --danger-icon: var(--danger);
+    --accent-hover: oklch(from var(--accent) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --accent-bg-muted: color-mix(in oklab, var(--accent) 5%, transparent);
+    --accent-bg: color-mix(in oklab, var(--accent) 10%, transparent);
+    --accent-bg-hover: color-mix(in oklab, var(--accent) 15%, transparent);
+    --accent-bg-emphasis: color-mix(in oklab, var(--accent) 25%, transparent);
+    --accent-border-muted: color-mix(in oklab, var(--accent) 25%, transparent);
+    --accent-border: color-mix(in oklab, var(--accent) 40%, transparent);
+    --accent-icon: var(--accent);
+    --accent-highlight-bg-emphasis: color-mix(in oklab, var(--accent-highlight) 25%, transparent);
+    --accent-highlight-border: color-mix(in oklab, var(--accent-highlight) 40%, transparent);
+    /* The neutral tone behind a token, a track or a toggle that is on, and its icon, such as a
+       state dot for something inactive. */
+    --neutral-bg-muted: color-mix(in oklab, var(--neutral) 5%, transparent);
+    --neutral-bg: color-mix(in oklab, var(--neutral) 10%, transparent);
+    --neutral-bg-emphasis: color-mix(in oklab, var(--neutral) 25%, transparent);
+    --neutral-border: color-mix(in oklab, var(--neutral) 40%, transparent);
+    --neutral-icon: var(--neutral);
+    /* A flag that is off in a list of flags, such as the Flags column of Edit Subtitles, fainter
+       than disabled text so the flags that are on stand out. */
+    --flag-off-icon: color-mix(in oklab, var(--text-disabled) 55%, transparent);
+    /* The gold as an icon on a surface, such as a rating's star on a card or the sheet. A light
+       theme deepens it to 3 to 1. */
+    --accent2-icon: var(--accent2);
+    /* The gold's wash, edge and readable text, for a badge that has to read apart from a teal
+       one beside it, such as a track's Forced flag beside its Default flag. A light theme
+       deepens the text to 4.5 to 1. */
+    --accent2-bg: color-mix(in oklab, var(--accent2) 10%, transparent);
+    --accent2-border: color-mix(in oklab, var(--accent2) 40%, transparent);
+    --accent2-text: var(--accent2);
+    /* The task lifecycle tones' wash and border, for a badge that names a run's state. */
+    --running-bg: color-mix(in oklab, var(--running) 10%, transparent);
+    --running-border: color-mix(in oklab, var(--running) 40%, transparent);
+    --queued-bg: color-mix(in oklab, var(--queued) 10%, transparent);
+    --queued-border: color-mix(in oklab, var(--queued) 40%, transparent);
+    --canceled-bg: color-mix(in oklab, var(--canceled) 10%, transparent);
+    --canceled-border: color-mix(in oklab, var(--canceled) 40%, transparent);
+
+    /* A neutral border that stands out from --border, such as a dashed edge for something
+       empty, the outline of a brand mark or a column's resize handle. It sits between the
+       border and muted text, mixed in oklab, so it stays the same gray. */
+    --border-emphasis: color-mix(in oklab, var(--border), var(--text-muted));
+
+    /* Semantic status */
+    /* The accent and warning content colors are theme primitives, because their contrast
+       cannot be derived. Every theme keeps its solid red dark enough for white text. */
+    /* Dark ink for text on a solid highlight. The highlight is light in every theme. */
+    --accent-highlight-content: oklch(22% 0.03 170deg);
+    /* The neon of the warning and the danger, for a count or a dot that must catch the eye,
+       such as the topbar health badge. Each sits on the edge of sRGB with one channel at 0,
+       which is what reads as neon, and is the same in every theme. Red turns pink above this
+       lightness, so the danger neon takes white ink and the amber takes dark ink, each the
+       stronger of the two by APCA. */
+    --warning-highlight: oklch(82.7% 0.171 80.5deg);
+    --warning-highlight-content: oklch(22% 0.04 60deg);
+    --danger-highlight: oklch(64.5% 0.24 23.8deg);
+    --danger-highlight-content: var(--white);
+    --danger-content: var(--white);
+
+    /* A tone's readable text: the shade a word in that tone takes on a surface or on the
+       tone's own wash. It reads at 4.5 to 1 on a card, on the page and on the wash in every
+       theme, which tools/css-tone-contrast.mjs measures. The emphasis step of the solid tone is
+       the default, and a theme tunes a tone by hand where that falls short. */
+    --accent-text: oklch(from var(--accent) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --accent-highlight-text: oklch(from var(--accent-highlight) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --success-text: oklch(from var(--success) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --info-text: oklch(from var(--info) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --warning-text: oklch(from var(--warning) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --danger-text: oklch(from var(--danger) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --running-text: oklch(from var(--running) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --canceled-text: oklch(from var(--canceled) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --queued-text: oklch(from var(--queued) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    --neutral-text: oklch(from var(--neutral) calc(l + var(--emphasis-l-sign) * 0.05) calc(c * 1.05) h);
+    /* The accent text at the other two prominences, a step of 0.08 lightness from the text
+       a theme sets. */
+    --accent-text-emphasis: oklch(from var(--accent-text) calc(l + var(--emphasis-l-sign) * 0.08) calc(c * 1.1) h);
+    --accent-text-muted: oklch(from var(--accent-text) calc(l + var(--muted-l-sign) * 0.08) calc(c * 0.7) h);
+
+    /* The modified mark, a 1px border around a value an edit changed and nothing has saved,
+       such as a track field in Edit tracks. It is the highlight, so it never reads as the teal
+       of a selected or focused control. `--modified-text` colors a word in that mark, and
+       `--modified-bg` tints a changed text field behind its value. The tint mixes in oklab,
+       because in oklch the dark panel's blue pulls it round the hue wheel to slate. */
+    --modified: var(--accent-highlight);
+    --modified-text: var(--accent-highlight-text);
+    --modified-bg: color-mix(in oklab, var(--elevated-bg-mix) 84%, var(--accent-highlight) 16%);
+
+    /* The categorical series colors the parts of one whole, such as a composition
+       bar or a legend. They are analogous hues rotated off the accent rather than a
+       second palette, so a chart reads as the same system in both themes and follows
+       an accent change. None of them is a status color, so a slice never looks like
+       a warning. */
+    --series-1: var(--accent);
+    --series-2: oklch(from var(--accent) l c calc(h + 55));
+    --series-3: oklch(from var(--accent) l c calc(h - 55));
+    --series-4: oklch(from var(--accent) l c calc(h + 110));
+    --series-5: oklch(from var(--accent) l c calc(h - 110));
+    --series-6: oklch(from var(--accent) calc(l + 0.12) calc(c * 0.55) h);
+
+    /* Task lifecycle and result roles
+     * Each result has its own public token even when several currently share
+     * a color. This keeps status meaning stable and lets themes separate them
+     * later without changing component CSS.
+     * The accent carries every outcome that is a kind of success: success itself,
+     * a change, and the change a dry run would make, each a shade of it. A change is the
+     * accent 0.10 further from the background and a dry run's change 0.20 toward it, so the
+     * three stay apart in a bar. The other hues are kept for what a reader should not
+     * expect, such as a failure, a warning or a cancel, so they stand out wherever they
+     * appear. */
+    --task-status-queued: var(--queued);
+    --task-status-queued-text: var(--queued-text);
+    --task-status-queued-bg: var(--queued-bg);
+    --task-status-queued-border: var(--queued-border);
+    --task-status-running: var(--running);
+    --task-status-running-text: var(--running-text);
+    --task-status-running-bg: var(--running-bg);
+    --task-status-running-border: var(--running-border);
+    --task-status-completed: var(--success);
+    --task-status-completed-text: var(--success-text);
+    --task-status-completed-bg: var(--success-bg);
+    --task-status-completed-border: var(--success-border);
+    --task-status-completed-with-errors: var(--warning);
+    --task-status-completed-with-errors-text: var(--warning-text);
+    --task-status-completed-with-errors-bg: var(--warning-bg);
+    --task-status-completed-with-errors-border: var(--warning-border);
+    --task-status-failed: var(--danger);
+    --task-status-failed-text: var(--danger-text);
+    --task-status-failed-bg: var(--danger-bg);
+    --task-status-failed-border: var(--danger-border);
+    --task-status-canceled: var(--canceled);
+    --task-status-canceled-text: var(--canceled-text);
+    --task-status-canceled-bg: var(--canceled-bg);
+    --task-status-canceled-border: var(--canceled-border);
+    --task-result-files-found: var(--info);
+    --task-result-eligible: var(--accent);
+    --task-result-not-eligible: var(--neutral);
+    --task-result-queued: var(--queued);
+    --task-result-evaluated: var(--info);
+    --task-result-success: var(--success);
+    --task-result-changed: oklch(from var(--accent) calc(l + var(--emphasis-l-sign) * 0.10) calc(c * 1.10) h);
+    --task-result-matched: var(--info);
+    --task-result-would-change: oklch(from var(--accent) calc(l + var(--muted-l-sign) * 0.20) calc(c * 0.80) h);
+    --task-result-unchanged: var(--neutral);
+    --task-result-not-matched: var(--neutral);
+    --task-result-checked: var(--success);
+    --task-result-skipped: var(--neutral);
+    --task-result-blocked: var(--warning);
+    --task-result-failed: var(--danger);
+    /* The whole bar of a finished run that processed no file, half the unchanged gray. */
+    --task-result-none: color-mix(in oklab, var(--task-result-unchanged) 50%, transparent);
+
+    /* Style decoration tint scale (pill backgrounds at 15% opacity) */
+    --style-red-15: color-mix(in oklab, var(--style-red) 15%, transparent);
+    --style-orange-15: color-mix(in oklab, var(--style-orange) 15%, transparent);
+    --style-amber-15: color-mix(in oklab, var(--style-amber) 15%, transparent);
+    --style-yellow-15: color-mix(in oklab, var(--style-yellow) 15%, transparent);
+    --style-lime-15: color-mix(in oklab, var(--style-lime) 15%, transparent);
+    --style-green-15: color-mix(in oklab, var(--style-green) 15%, transparent);
+    --style-teal-15: color-mix(in oklab, var(--style-teal) 15%, transparent);
+    --style-cyan-15: color-mix(in oklab, var(--style-cyan) 15%, transparent);
+    --style-blue-15: color-mix(in oklab, var(--style-blue) 15%, transparent);
+    --style-indigo-15: color-mix(in oklab, var(--style-indigo) 15%, transparent);
+    --style-purple-15: color-mix(in oklab, var(--style-purple) 15%, transparent);
+    --style-violet-15: color-mix(in oklab, var(--style-violet) 15%, transparent);
+    --style-pink-15: color-mix(in oklab, var(--style-pink) 15%, transparent);
+    --style-rose-15: color-mix(in oklab, var(--style-rose) 15%, transparent);
+    --style-slate-15: color-mix(in oklab, var(--style-slate) 15%, transparent);
+    --style-gray-15: color-mix(in oklab, var(--style-gray) 15%, transparent);
+    --style-brown-15: color-mix(in oklab, var(--style-brown) 15%, transparent);
+    --style-coral-15: color-mix(in oklab, var(--style-coral) 15%, transparent);
+    --style-white-15: color-mix(in oklab, var(--style-white) 15%, transparent);
+    --style-black-15: color-mix(in oklab, var(--style-black) 15%, transparent);
+
+    /* The bulk-action bar inverts the page, with a --text-emphasis fill and --bg-elevated ink.
+       Its danger button mixes the danger tone into that ink, so it reads on the inverted fill
+       in every theme. The mix is in oklab, so the dark ink does not pull the red round the hue
+       wheel. */
+    --bulk-bar-danger-text: color-mix(in oklab, var(--danger) 45%, var(--elevated-bg-mix));
+    --bulk-bar-danger-border: color-mix(in oklab, var(--danger) 60%, var(--elevated-bg-mix));
+    /* Its warning button, for a decision that can be taken back, mixes in more of the warning
+       tone, which the dark ink otherwise turns brown. */
+    --bulk-bar-warning-text: color-mix(in oklab, var(--warning) 60%, var(--elevated-bg-mix));
+    --bulk-bar-warning-border: color-mix(in oklab, var(--warning) 75%, var(--elevated-bg-mix));
+    /* The bar's supporting figure and the edge of its outline buttons fade its ink toward the
+       fill. */
+    --bulk-bar-text-muted: color-mix(in oklab, var(--bg-elevated) 75%, transparent);
+    --bulk-bar-border: color-mix(in oklab, var(--bg-elevated) 40%, transparent);
+
+    /* A path or filter chip whose clear button is under the pointer. Its revealed actions and
+       their fade cover the label, so the fill is opaque: --danger-bg composed over the bar's
+       --bg-surface. */
+    --path-nav-chip-danger-fill: color-mix(in oklab, var(--bg-surface) 90%, var(--danger) 10%);
+    /* A filter chip under the pointer, opaque for the same reason: --bg-hover composed over the
+       bar's --bg-surface. */
+    --path-nav-chip-fill: color-mix(in srgb, var(--bg-surface) 92%, var(--accent) 8%);
+
+    /* The edge between the two halves of a primary split button, such as Scan and its menu. */
+    --ctl-primary-divider: color-mix(in oklab, var(--ctl-primary-border) 55%, transparent);
+
+    /* Surface overlays. A loading overlay dims a pane while its content reloads, such as the
+       media table and the media panel. */
+    --overlay-loading: color-mix(in oklab, var(--bg-surface) 75%, transparent);
+    /* The veil a sheet under a header lays over the header's artwork, such as the media
+       panel's detail sheet. It fades into the surface, so the sheet's text keeps full contrast
+       over the picture. */
+    --sheet-veil: color-mix(in oklab, var(--bg-surface) 72%, transparent);
+    /* The open tab over a header's sheet, which reads as the sheet's top edge. */
+    --sheet-tab-ground: var(--sheet-veil);
+    /* The subtitle style preview draws a video frame: a dark blue sky fading to black, and
+       the subtitle's drop shadow. They stand for a picture, so they ignore the theme. */
+    --video-frame-top: color-mix(in oklch, var(--black) 78%, var(--style-blue));
+    --video-frame-shadow: color-mix(in oklab, var(--black) 80%, transparent);
+    /* The halo around the live state dot. */
+    --state-dot-live-ring: color-mix(in oklab, var(--green) 25%, transparent);
+    --header-overlay: linear-gradient(90deg, color-mix(in oklab, var(--accent) 92%, transparent) 0%, color-mix(in oklab, var(--accent) 70%, transparent) 50%, color-mix(in oklab, var(--bg-surface) 35%, transparent) 100%);
+    --header-text: var(--text-emphasis);
+    /* A chip or a control on artwork, such as the detail band's connections and Explore
+       Library. It is a translucent black in every theme, so the picture shows through and the
+       chips read as links on the header rather than as the accent's primary buttons, and takes
+       --header-text. It is firm enough to hold the text where the shade is lightest, over a
+       pale picture. */
+    --header-chip-bg: color-mix(in oklab, var(--black) 42%, transparent);
+    /* A dark shade over artwork that stays dark in every theme, such as a dialog's art header.
+       It is heaviest on the left, where the words sit, and its words take --header-text, the
+       muted line --header-text-muted, and both cast --header-text-shade. */
+    --header-shade: linear-gradient(90deg, color-mix(in oklab, var(--black) 88%, transparent) 0%, color-mix(in oklab, var(--black) 64%, transparent) 55%, color-mix(in oklab, var(--black) 48%, transparent) 100%);
+    --header-text-muted: color-mix(in oklab, var(--header-text) 84%, transparent);
+    --header-text-shade: color-mix(in oklab, var(--black) 70%, transparent);
+    /* The shadow behind the library header's words, a soft black in every theme, because the
+       words are light on the picture in both themes and a dark cast lifts them off a bright one.
+       It reads --black rather than --shadow-text, which is white in the light theme. */
+    --header-words-shadow: 0 var(--space-1) var(--radius-lg) color-mix(in oklab, var(--black) 35%, transparent);
+    /* The glow behind the title of a movie or show in the title header, a soft white in every
+       theme, so the title seems lit from behind. It reads --white rather than --shadow-text,
+       which is black in the dark theme. */
+    --header-title-glow: 0 var(--space-1) var(--radius-lg) color-mix(in oklab, var(--white) 35%, transparent);
+    /* A fact on artwork, such as the detail band's type and year: a faint tint of the ink,
+       enough to group its words, rather than the accent, which on an accent header does not
+       read as a chip. */
+    --header-badge-bg: color-mix(in oklab, var(--text-emphasis) 14%, transparent);
+
+    /* The unfilled part of a bar, stars, or a meter that a style draws a number as, the softer
+       one of a bar behind its number, and the faintest one under a tint, whose line of the full
+       color shows the level. */
+    --shape-track: color-mix(in oklab, var(--text-emphasis) 15%, transparent);
+    --shape-track-muted: color-mix(in oklab, var(--text-emphasis) 7%, transparent);
+    --shape-track-faint: color-mix(in oklab, var(--text-emphasis) 4%, transparent);
+    /* What a bar behind its number mixes its color over. In a light theme it is nothing, so the
+       fill shows the row through it. A dark theme mixes it over the row at rest, because the
+       lighter wash of a selected or hovered row would otherwise lighten a pale color's fill past
+       what the number's light text reads on. */
+    --shape-behind-ground: transparent;
+    /* What the header names, such as the detail band's episode code and library: an edge in
+       the header text with no fill, so it stands apart from the facts beside it. */
+    --header-mark-border: color-mix(in oklab, var(--header-text) 70%, transparent);
+    /* A control on artwork under the pointer or open, such as the details panel's title menu.
+       It lifts the header text's color behind the glyph, because the picture has no surface
+       for an item state. */
+    --header-control-bg-hover: color-mix(in oklab, var(--header-text) 16%, transparent);
+    --header-control-border-hover: color-mix(in oklab, var(--header-text) 45%, transparent);
+    /* A rule between controls on artwork, such as the one before the detail band's Back to the
+       Library: a translucent black, of a piece with the chips' black ground beside it. */
+    --header-divider: color-mix(in oklab, var(--black) 55%, transparent);
+    /* A header chip under the pointer: the chip's black made firmer, so it stands out over any
+       picture. The control hover above would trade the black for a faint wash, which over a
+       pale picture leaves the chip all but gone. */
+    --header-chip-bg-hover: color-mix(in oklab, var(--black) 62%, transparent);
+    /* The tabs along the bottom of a header's artwork, such as the media panel's detail band.
+       They are opaque, so the strip reads apart from the picture whatever it shows, and their
+       name is the header text, a little dimmed until the pointer lifts the tab toward it. */
+    --header-tab-bg: var(--bg-deeper);
+    --header-tab-bg-hover: color-mix(in oklch, var(--header-tab-bg) 82%, var(--header-text));
+    --header-tab-text: color-mix(in oklch, var(--header-text) 82%, var(--header-tab-bg));
+    /* The scrollbar thumb at rest. It turns the solid accent under the pointer. */
+    --scrollbar-thumb: color-mix(in oklab, var(--accent) 50%, transparent);
+    /* What every scroller takes, which a menu and a popover set to `auto` for a bar that never
+       fades. */
+    --scrollbar-width: thin;
+    --scrollbar-color: var(--scrollbar-thumb) transparent;
+
+    /* The setup's theme pictures: a light and a dark page, the same whichever theme the
+       page around them wears. */
+    --swatch-light-ground: color-mix(in oklch, var(--white) 96%, var(--black));
+    --swatch-light-bar: var(--white);
+    --swatch-light-line: color-mix(in oklch, var(--white) 80%, var(--black));
+    --swatch-light-edge: color-mix(in oklch, var(--white) 88%, var(--black));
+    --swatch-dark-ground: color-mix(in oklch, var(--black) 84%, var(--white));
+    --swatch-dark-bar: color-mix(in oklch, var(--black) 78%, var(--white));
+    --swatch-dark-line: color-mix(in oklch, var(--black) 68%, var(--white));
+    --swatch-dark-edge: color-mix(in oklch, var(--black) 72%, var(--white));
+
+    /* Media Table */
+    --table-bg: var(--bg-elevated);
+
+    /* The grounds a mix in oklab or sRGB reads. White has no hue, written `none` so that a mix in
+       oklch keeps the other color's, and Chrome 123 takes that for no blue in another space. A
+       calculated hue is a number. */
+    --elevated-bg-mix: oklch(from var(--bg-elevated) l c calc(h * 1) / alpha);
+    --table-bg-mix: oklch(from var(--table-bg) l c calc(h * 1) / alpha);
+    --selected-ground-mix: oklch(from var(--selected-ground) l c calc(h * 1) / alpha);
+    --table-text: var(--text-emphasis);
+    /* A row's states are opaque, because rows scroll under the sticky pinned columns. Each is
+       the item state of the same name composed over --table-bg in srgb, so it looks the same
+       as the translucent one. */
+    --table-bg-hover: color-mix(in srgb, var(--table-bg-mix) 92%, var(--accent) 8%);
+    --table-bg-active: color-mix(in srgb, var(--table-bg-mix) 88%, var(--accent) 12%);
+    --table-bg-selected: color-mix(in srgb, var(--table-bg-mix) 80%, var(--accent) 20%);
+    --table-bg-selected-hover: color-mix(in srgb, var(--table-bg-mix) 74%, var(--accent) 26%);
+    /* A folder row a drag of files would land in: the highlight's mint, so it never reads as
+       a teal selected row. */
+    --table-bg-drop-target: color-mix(in srgb, var(--table-bg-mix) 72%, var(--accent-highlight) 28%);
+    /* A Shaded folder row under the pointer, composed over its band as the hover is over a row. */
+    --table-folder-bg-shaded-hover: color-mix(in srgb, var(--table-folder-bg-shaded) 92%, var(--accent) 8%);
+    /* Over a row's own state, so both are translucent: a column the preset highlights, and one
+       Add Column just brought. */
+    --table-bg-column-highlight: color-mix(in oklab, var(--accent-highlight) 16%, transparent);
+    --table-bg-column-added: color-mix(in oklab, var(--accent-highlight) 30%, transparent);
+    --table-folder: oklch(86.96% 0.1403 84.42deg);
+    /* A pinned column's header, which is sticky, so it is --accent-bg composed over the
+       header's --bg-elevated in srgb rather than translucent. */
+    --table-header-bg-pinned: color-mix(in srgb, var(--elevated-bg-mix) 90%, var(--accent) 10%);
+
+    /* The name of a column the Posters view cannot sort by, 2.8 to 1 on the header in both themes. */
+    --table-header-text-disabled: color-mix(in oklch, var(--text-muted) 82%, var(--bg-elevated));
+
+    /* Topbar (3 primitives set per-theme; rest derived here)
+     * Primitives: --topbar-bg, --topbar-border, --topbar-text
+     * Defaults assume an accent-colored bar (matches the light-theme look).
+     * Themes override the primitives; derived tokens recompute automatically.
+     * A theme can also override any derived token to get more control. */
+    --topbar-bg: var(--frame);
+    --topbar-border: var(--accent-hover);
+    --topbar-text: var(--accent-content);
+    /* Buttons on the bar (settings / tasks / mem-widget) have no edge at rest. Hover is a
+       solid wash a step lighter than the bar. The current page takes the mint neon for its
+       label and icon on a faint wash of the same neon, so it never reads as hovered. The
+       health badge sets its own edge, which carries its severity. */
+    --topbar-btn-border: transparent;
+    --topbar-btn-border-hover: transparent;
+    --topbar-btn-bg-hover: color-mix(in oklch, var(--topbar-text) 13%, var(--topbar-bg));
+    --topbar-btn-bg-active: color-mix(in oklch, var(--accent-highlight) 13%, var(--topbar-bg));
+    --topbar-btn-text-hover: var(--topbar-text);
+    --topbar-btn-text-active: var(--accent-highlight);
+    --topbar-btn-focus-ring: var(--accent);
+    --topbar-control-height: var(--ctl-height-sm);
+    /* The icon of the top search's type filter */
+    --topbar-search-text: var(--topbar-text);
+    /* The glow around a neon count chip on the bar, such as the health badge's. It is the
+       chip's own neon, so the chip reads as lit. */
+    --topbar-count-glow-accent: 0 0 8px 0 color-mix(in oklab, var(--accent-highlight) 60%, transparent);
+    --topbar-count-glow-warning: 0 0 8px 0 color-mix(in oklab, var(--warning-highlight) 60%, transparent);
+    --topbar-count-glow-danger: 0 0 8px 0 color-mix(in oklab, var(--danger-highlight) 60%, transparent);
+
+    /* The control roles, which are the intent layer.
+     * A component consumes these alone, and a variant remaps them locally.
+     * A hover background uses color-mix(), which is a single-layer solid that
+     * transitions cleanly and recolors through the primitive contract. */
+
+    /* Neutral control (filled, default) */
+    --ctl-bg: var(--bg-elevated);
+    --ctl-text: var(--text);
+    --ctl-border: var(--border);
+    /* --bg-hover composed over the control's own fill. */
+    --ctl-bg-hover: color-mix(in srgb, var(--elevated-bg-mix) 92%, var(--accent) 8%);
+    --ctl-text-hover: var(--text-emphasis);
+    --ctl-border-hover: var(--border-hover);
+
+    /* Primary (filled accent) */
+    --ctl-primary-bg: var(--accent);
+    --ctl-primary-text: var(--accent-content);
+    --ctl-primary-border: var(--accent);
+    --ctl-primary-bg-hover: var(--accent-hover);
+    --ctl-primary-text-hover: var(--accent-content);
+    --ctl-primary-border-hover: var(--accent-hover);
+
+    /* Danger, filled, for a destructive primary action such as a confirm dialog's OK
+   button. */
+    --ctl-primary-danger-bg: var(--danger);
+    --ctl-primary-danger-text: var(--danger-content);
+    --ctl-primary-danger-border: var(--danger);
+    --ctl-primary-danger-bg-hover: var(--danger-hover);
+    --ctl-primary-danger-text-hover: var(--danger-content);
+    --ctl-primary-danger-border-hover: var(--danger-hover);
+
+    /* Warning, filled, for a primary action next to a destructive one. */
+    --ctl-primary-warning-bg: var(--warning);
+    --ctl-primary-warning-text: var(--warning-content);
+    --ctl-primary-warning-border: var(--warning);
+    --ctl-primary-warning-bg-hover: var(--warning-hover);
+    --ctl-primary-warning-text-hover: var(--warning-content);
+    --ctl-primary-warning-border-hover: var(--warning-hover);
+
+    /* Active toggle (e.g. view-toggle .is-active, pin-active) */
+    --ctl-active-bg: var(--accent);
+    --ctl-active-text: var(--accent-content);
+    --ctl-active-border: var(--accent);
+    --ctl-active-bg-hover: var(--accent-hover);
+    --ctl-active-text-hover: var(--accent-content);
+    --ctl-active-border-hover: var(--accent-hover);
+    /* A count inside a toggle, such as a season's episodes: an off-white figure on a gray box,
+       dark enough to hold it in either theme, so the count reads apart from the name. Inside an
+       active toggle, and inside a button, the box is a shade darker than what it sits on, so the
+       figure in the control's own text color reads on a light fill and a dark one in either theme. */
+    --ctl-count-bg: oklch(from var(--neutral) calc(l - 0.12) c h);
+    --ctl-count-text: color-mix(in oklch, var(--white) 94%, var(--neutral));
+    --ctl-count-shade: color-mix(in oklab, oklch(0% 0 0deg) 24%, transparent);
+    --ctl-active-count-bg: var(--ctl-count-shade);
+
+    /* A button that is on: a wash rather than a fill, so it never reads as the primary button. */
+    --ctl-pressed-bg: var(--accent-bg);
+    --ctl-pressed-bg-hover: var(--accent-bg-hover);
+    --ctl-pressed-text: var(--accent-text);
+    --ctl-pressed-border: var(--accent-border);
+    --ctl-pressed-border-hover: var(--accent);
+
+    /* A secondary action beside the primary one. A theme sets its look, and these keep the wash. */
+    --ctl-secondary-bg: var(--ctl-pressed-bg);
+    --ctl-secondary-bg-hover: var(--ctl-pressed-bg-hover);
+    --ctl-secondary-text: var(--ctl-pressed-text);
+    --ctl-secondary-border: var(--ctl-pressed-border);
+    --ctl-secondary-border-hover: var(--ctl-pressed-border-hover);
+
+    /* Ghost / secondary (transparent idle) */
+    --ctl-ghost-bg: transparent;
+    --ctl-ghost-text: var(--text);
+    --ctl-ghost-border: var(--border);
+    --ctl-ghost-bg-hover: transparent;
+    --ctl-ghost-text-hover: var(--text-emphasis);
+    --ctl-ghost-border-hover: var(--accent);
+
+    /* Danger: an outline at rest and a danger-tinted hover, and never the accent. */
+    --ctl-danger-bg: transparent;
+    --ctl-danger-text: var(--danger);
+    --ctl-danger-border: var(--border);
+    --ctl-danger-bg-hover: transparent;
+    --ctl-danger-text-hover: var(--danger);
+    --ctl-danger-border-hover: var(--danger);
+
+    /* Warning: the danger outline in the warning tone, for an action that can be taken back.
+       It rests on the theme's danger edge, so both outlines sit alike in a row. */
+    --ctl-warning-bg: transparent;
+    --ctl-warning-text: var(--warning-text);
+    --ctl-warning-border: var(--ctl-danger-border);
+    --ctl-warning-bg-hover: transparent;
+    --ctl-warning-text-hover: var(--warning-text);
+    --ctl-warning-border-hover: var(--warning);
+
+    /* extra */
+    --ctl-placeholder: var(--text-muted);
+    --ctl-focus-border: var(--accent);
+    --ctl-focus-ring: var(--accent-bg);
+    /* The keyboard focus ring. Every control that replaces the user agent's
+       outline draws this one, so the app has one focus look. That includes the
+       icon-only chrome buttons, such as the modal close, the toast dismiss and the
+       builder menu, which carry no .btn shell and would otherwise fall back to
+       Chrome's thick dark ring. */
+    --ctl-focus-shadow: 0 0 0 var(--space-1) var(--ctl-focus-ring);
+    /* A toned button's focus outline, which is the tone's icon role, because it holds 3 to 1 on
+       every level where the solid tone does not. The neutral one is every other control's focus
+       in a warning or danger confirm. */
+    --ctl-focus-border-warning: var(--warning-icon);
+    --ctl-focus-border-danger: var(--danger-icon);
+    --ctl-focus-border-neutral: var(--text);
+    --ctl-focus-ring-neutral: var(--neutral-border);
+    --ctl-focus-shadow-neutral: 0 0 0 var(--space-1) var(--ctl-focus-ring-neutral);
+    /* The edge under the pointer of a ghost button in a warning or danger confirm. */
+    --ctl-ghost-border-hover-neutral: var(--neutral-icon);
+    --ctl-disabled-opacity: 0.5;
+    /* A disabled button, switch, checkbox, segmented control, chip, or choice card. Its wash is
+       a flat gray with no edge, its fill where it is on a stronger gray, and its text a step under
+       ordinary text so it stays readable. None is a tone, so nothing disabled reads as available. */
+    --ctl-disabled-bg: color-mix(in oklab, var(--text-muted) 16%, transparent);
+    --ctl-disabled-fill: color-mix(in oklab, var(--text-muted) 55%, var(--elevated-bg-mix));
+    --ctl-disabled-text: var(--text-muted);
+    --ctl-invalid-border: var(--danger);
+    --ctl-invalid-ring: var(--danger-border-muted);
+
+    /* Geometry height/padding inline via .btn--sm etc. */
+    --ctl-height: 34px;
+    --ctl-height-sm: 28px;
+    --ctl-height-xs: 24px;
+    --ctl-height-lg: 44px; /* The one control a player's transport leads with. */ /* A button in a dense panel header or a row. */
+    --ctl-padding-y: var(--space-4); /* 8px */
+    --ctl-padding-x: var(--space-5); /* 10px */
+    --ctl-padding-x-compact: var(--space-3); /* 6px, for a toolbar or a compact field. */
+    --ctl-radius: var(--radius-sm); /* 4px */
+    --ctl-font-size: var(--text-base); /* 0.95rem */
+    --ctl-font-size-compact: var(--text-sm); /* 0.875rem */
+    --ctl-gap: var(--space-4); /* 8px gap between a field and its label/help */
+    /* A row of a list on a settings page, in a `data-table--lg` or a grid. Two lines, a control,
+       and a service mark all fit the height, and the padding is the least a taller row keeps. */
+    --list-row-height: 76px;
+    --list-row-padding: var(--space-4);
+    /* A row of a settings list whose rows hold one line, such as a path, a name, or a size, which
+       is shorter than a row of two lines but keeps room around its line and a button beside it. */
+    --list-row-height-one-line: 60px;
+    --list-row-padding-one-line: var(--space-2);
+    --ctl-label-color: var(--text);
+    --ctl-label-size: var(--text-label); /* 0.8rem */
+    --ctl-help-color: var(--text-muted);
+    --ctl-help-size: var(--text-caption); /* 0.75rem */
+    --ctl-check-accent: var(--accent);
+    --ctl-check-size: var(--space-7);
+    --ctl-check-target-size: 24px;
+    /* The trailing gutter a number input's UA spinner occupies. Not ours to style
+       (it is a shadow-DOM widget) and invisible until the pointer arrives, so
+       anything we place inside a number field has to reserve it up front or it
+       covers the arrows the moment they appear. ~16px in Chrome and Firefox. */
+    --ctl-number-spinner-width: 16px;
+}
+
+/* Safari 17 takes the hue of a relative color as an angle, so a calculation with it adds
+   degrees. The series colors are the one place that calculates a hue. */
+@supports not (color: oklch(from red l c calc(h + 1))) {
+    :root {
+        --series-2: oklch(from var(--accent) l c calc(h + 55deg));
+        --series-3: oklch(from var(--accent) l c calc(h - 55deg));
+        --series-4: oklch(from var(--accent) l c calc(h + 110deg));
+        --series-5: oklch(from var(--accent) l c calc(h - 110deg));
+    }
+}

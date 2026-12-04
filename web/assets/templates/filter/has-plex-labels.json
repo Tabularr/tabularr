@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Has Plex Labels",
+  "category": "Plex",
+  "description": "Finds titles with at least one Plex label.",
+  "keywords": [
+    "tags",
+    "sharing",
+    "media server"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_title",
+        "field": "labels",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

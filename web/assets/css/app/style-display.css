@@ -1,0 +1,84 @@
+/* The Show As popover of the Style Preset Builder: what a style shows a number as, its range,
+   and its color or color scale. The box is a `popover popover--sm popover--fixed`. */
+
+.style-display {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    width: 272px;
+}
+
+.style-display-label,
+.style-display-hint,
+.style-display-form-note {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The six forms of a bar in two columns of three, because a row of six does not fit the box. */
+.style-display-forms {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+/* The colors of a scale with a ramp between each two, or the one color of a shape. */
+.style-display-stops {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.style-display-stop {
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.style-display-stop:focus-visible,
+.style-display-stop[aria-expanded="true"] {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+.style-display-ramp {
+    flex: 1 1 auto;
+    height: 8px;
+    border-radius: var(--radius-sm);
+}
+
+.style-display-palette {
+    width: 136px;
+}
+
+.style-display-range {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-3);
+}
+
+.style-display-end {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.style-display-end > input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.style-display-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-caption);
+}

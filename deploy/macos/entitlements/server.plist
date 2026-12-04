@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    The entitlements deploy/macos/sign-app.sh gives the macOS FrankenPHP under the hardened
+    runtime, in the server bundle and as the bare binary beside it. Each key is one the server
+    was measured to need on a Mac, and docs/PACKAGING.md "Developer ID signing" names the
+    measurement. A key nothing needs widens what an attacker inside the process may do, so it
+    stays out.
+
+    com.apple.security.cs.allow-jit lets PCRE map the memory it compiles every pattern into.
+    Without it the first preg_* call in each process warns that JIT memory could not be
+    allocated, and every pattern runs on the slower interpreter.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+</dict>
+</plist>

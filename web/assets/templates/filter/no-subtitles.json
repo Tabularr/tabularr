@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "No Subtitles",
+  "category": "Subtitles",
+  "description": "Finds video containing no subtitle tracks.",
+  "keywords": [
+    "captions",
+    "missing",
+    "text"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "text_count",
+        "operator": "eq",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tabularr packages</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.6 system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem; }
+h2 { margin-top: 2rem; font-size: 1.1rem; }
+pre { padding: .8rem 1rem; overflow-x: auto; border: 1px solid #8886; border-radius: 6px; }
+code { font: 14px/1.5 ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Tabularr packages</h1>
+<p>The package repositories of <a href="https://tabularr.com">Tabularr</a> for 64-bit Intel and AMD computers. Add one of them once, and Tabularr updates with the rest of your system.</p>
+<h2>Debian and Ubuntu</h2>
+<pre><code>sudo wget -O /etc/apt/keyrings/tabularr.gpg.new {{BASE_URL}}/tabularr.gpg &amp;&amp; sudo mv /etc/apt/keyrings/tabularr.gpg.new /etc/apt/keyrings/tabularr.gpg
+sudo wget -O /etc/apt/sources.list.d/tabularr.sources.new {{BASE_URL}}/tabularr.sources &amp;&amp; sudo mv /etc/apt/sources.list.d/tabularr.sources.new /etc/apt/sources.list.d/tabularr.sources
+sudo apt update
+sudo apt install tabularr</code></pre>
+<h2>Fedora and Rocky</h2>
+<pre><code>sudo curl -fo /etc/pki/rpm-gpg/RPM-GPG-KEY-tabularr.new {{BASE_URL}}/tabularr.asc &amp;&amp; sudo mv /etc/pki/rpm-gpg/RPM-GPG-KEY-tabularr.new /etc/pki/rpm-gpg/RPM-GPG-KEY-tabularr
+sudo curl -fo /etc/yum.repos.d/tabularr.repo.new {{BASE_URL}}/tabularr.repo &amp;&amp; sudo mv /etc/yum.repos.d/tabularr.repo.new /etc/yum.repos.d/tabularr.repo
+sudo dnf install tabularr</code></pre>
+<h2>openSUSE</h2>
+<pre><code>sudo rpm --import {{BASE_URL}}/tabularr.asc
+sudo zypper addrepo {{BASE_URL}}/tabularr-opensuse.repo
+sudo zypper install tabularr</code></pre>
+<h2>The signing key</h2>
+<p>Every index and every .rpm is signed by a key with this fingerprint:</p>
+<pre><code>{{FINGERPRINTS}}</code></pre>
+</body>
+</html>

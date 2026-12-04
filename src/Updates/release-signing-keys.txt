@@ -1,0 +1,4 @@
+# The public keys that sign the update feed and the downloads, from the oldest to the newest.
+# The last is the spare. docs/PACKAGING.md "The release signing key" says how one is replaced.
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICEAA906QZNgx2Bq8JwO97Wa3Iz9j+X0DxGzPUhpoxgv releases@tabularr.com
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDNnayC9Vo/VL33mEk+5L8if7qnIod7r+Mgm8FgLIQD4 releases@tabularr.com

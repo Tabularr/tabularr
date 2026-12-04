@@ -1,0 +1,106 @@
+{
+    "product": "lidarr",
+    "case": "quality-profile",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "ServarrQualityProfileClient REFUSES a profile carrying a key outside ServarrTypeMeta::qualityProfileKeys — it returns null and the scores are lost. Replaying this payload is what proves that list still matches the product.",
+    "trimmed": {
+        "/items": 9,
+        "/items/1/items": 9,
+        "/items/2/items": 5
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/qualityprofile/1",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:04 GMT"
+        },
+        "body": {
+            "name": "Any",
+            "upgradeAllowed": false,
+            "cutoff": 0,
+            "items": [
+                {
+                    "quality": {
+                        "id": 0,
+                        "name": "Unknown"
+                    },
+                    "items": [],
+                    "allowed": true
+                },
+                {
+                    "name": "Trash Quality Lossy",
+                    "items": [
+                        {
+                            "quality": {
+                                "id": 32,
+                                "name": "MP3-8"
+                            },
+                            "items": [],
+                            "allowed": true
+                        },
+                        {
+                            "quality": {
+                                "id": 31,
+                                "name": "MP3-16"
+                            },
+                            "items": [],
+                            "allowed": true
+                        },
+                        {
+                            "quality": {
+                                "id": 30,
+                                "name": "MP3-24"
+                            },
+                            "items": [],
+                            "allowed": true
+                        }
+                    ],
+                    "allowed": true,
+                    "id": 1000
+                },
+                {
+                    "name": "Poor Quality Lossy",
+                    "items": [
+                        {
+                            "quality": {
+                                "id": 23,
+                                "name": "MP3-96"
+                            },
+                            "items": [],
+                            "allowed": true
+                        },
+                        {
+                            "quality": {
+                                "id": 33,
+                                "name": "MP3-112"
+                            },
+                            "items": [],
+                            "allowed": true
+                        },
+                        {
+                            "quality": {
+                                "id": 22,
+                                "name": "MP3-128"
+                            },
+                            "items": [],
+                            "allowed": true
+                        }
+                    ],
+                    "allowed": true,
+                    "id": 1001
+                }
+            ],
+            "minFormatScore": 0,
+            "cutoffFormatScore": 0,
+            "formatItems": [],
+            "id": 1
+        }
+    }
+}

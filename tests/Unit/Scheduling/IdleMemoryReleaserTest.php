@@ -1,0 +1,751 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Scheduling;
+
+use App\Auth\SystemApiTokenProvider;
+use App\Config\Config;
+use App\Config\Deployment\ClaimCodeFile;
+use App\Config\SettingsRegistry;
+use App\Core\Diagnostics\WebTierActivityStamp;
+use App\Core\Http\HttpClient;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\MercureTopics;
+use App\Realtime\Mercure\Presence\CachedMercurePresence;
+use App\Realtime\Mercure\Presence\MercurePresenceProbe;
+use App\Scheduling\IdleMemoryReleaser;
+use App\Scheduling\IdleReleaseOutcome;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The outside half of the idle release: when it declines to act, and how it fans out
+ * when it does.
+ *
+ * The decision is the idle window on the web tier's shared activity stamp. A subscribed
+ * browser is not activity and does not stop a release; a request served a moment ago
+ * does, whether or not anybody is subscribed.
+ */
+final class IdleMemoryReleaserTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    /** @var list<array{url: string, headers: array<array-key, mixed>, body: array<array-key, mixed>}> */
+    private array $calls = [];
+
+    /** @var list<int> One entry per concurrent round: how many probes it put in flight. */
+    private array $rounds = [];
+
+    /** @var list<array<string, mixed>> Scripted `data` payloads, consumed in order; the last repeats. */
+    private array $responses = [];
+
+    /** When true every probe comes back as a transport failure. The web tier is unreachable. */
+    private bool $webTierIsDown = false;
+
+    /** When true only the first probe of each round fails. The web tier is there, and busy. */
+    private bool $oneProbeOfEachRoundFails = false;
+
+    /** Shared by the presence cache and the releaser, so tests can expire both at once. */
+    private IdleReleaseFakeClock $clock;
+
+    /** Kept so tests can change the hub's answer between passes. */
+    private IdleReleaseFakeProbe $probe;
+
+    /** Path of the shared activity stamp; absent by default, meaning "never used". */
+    private string $stampPath;
+
+    /** Path of the claim code; absent by default, meaning the install is claimed. */
+    private string $claimCodePath;
+
+    /** The logger the releaser writes to, or null for one that answers nothing. */
+    private ?LoggerInterface $logger = null;
+
+    protected function setUp(): void
+    {
+        $directory = $this->createTemporaryDirectory('idlerel');
+        $this->stampPath = $directory . '/idlerel.stamp';
+        $this->claimCodePath = $directory . '/claim-code.txt';
+        $this->calls = [];
+        $this->rounds = [];
+        $this->responses = [];
+        $this->webTierIsDown = false;
+        $this->oneProbeOfEachRoundFails = false;
+        $this->clock = new IdleReleaseFakeClock();
+    }
+
+    /** The web tier served a counted request this many seconds ago. */
+    private function servedRequest(int $secondsAgo = 0): void
+    {
+        touch($this->stampPath, time() - $secondsAgo);
+        clearstatcache(true, $this->stampPath);
+    }
+
+    /**
+     * @param array<string, mixed> $settings db-store settings
+     * @param array<string, mixed> $fileSettings config.json settings
+     */
+    private function releaser(
+        ?bool $presenceAnswer,
+        array $settings = [],
+        array $fileSettings = [],
+    ): IdleMemoryReleaser {
+        $logger = $this->logger ?? self::createStub(LoggerInterface::class);
+        $resultHandler = new ResultHandler($logger);
+
+        $settings += ['memory.auto_release_enabled' => true, 'memory.auto_release_idle_minutes' => 30];
+        $fileSettings += ['server.worker_mode' => true, 'server.worker_count' => 2, 'server.port' => 7676];
+
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(
+            static fn(string $key): bool => Cast::toBool($settings[$key] ?? false),
+        );
+        $config->method('settingInt')->willReturnCallback(
+            static fn(string $key): int => Cast::toInt($settings[$key] ?? 0),
+        );
+        $config->method('fileSettingBool')->willReturnCallback(
+            static fn(string $key): bool => Cast::toBool($fileSettings[$key] ?? false),
+        );
+        $config->method('fileSettingInt')->willReturnCallback(
+            static fn(string $key): int => Cast::toInt($fileSettings[$key] ?? 0),
+        );
+
+        // The presence gate is a real CachedMercurePresence over a scripted probe:
+        // mocking the gate itself would test nothing about how failure is classified.
+        $this->probe = new IdleReleaseFakeProbe($presenceAnswer);
+        $presence = new CachedMercurePresence($this->probe, $this->clock, $resultHandler, $logger);
+
+        $tokenProvider = self::createStub(SystemApiTokenProvider::class);
+        $tokenProvider->method('memoryReleaseToken')->willReturn(Result::successWithString('tbr_internal'));
+
+        $httpClient = self::createStub(HttpClient::class);
+        // postConcurrent(), not post(): reaching a second worker is entirely a matter of
+        // the probes being in flight together, so a test that let the releaser call
+        // post() in a loop would be asserting against the shape that failed live.
+        $httpClient->method('postConcurrent')->willReturnCallback(
+            /**
+             * @param array<int, string> $headers
+             * @param array<string, mixed> $body
+             * @return list<array{ok: bool, status: int, body: string, error: ?string, content_type: string}>
+             */
+            function (string $url, int $copies, array $headers = [], array $body = []): array {
+                $this->rounds[] = $copies;
+
+                $responses = [];
+                for ($i = 0; $i < $copies; $i++) {
+                    $this->calls[] = ['url' => $url, 'headers' => $headers, 'body' => $body];
+
+                    if ($this->webTierIsDown || ($this->oneProbeOfEachRoundFails && $i === 0)) {
+                        // The live shape of an unreachable web tier: the transfer times
+                        // out with nothing received, so there is no status and no body.
+                        $responses[] = [
+                            'ok'           => false,
+                            'status'       => 0,
+                            'body'         => '',
+                            'error'        => 'Operation timed out after 5001 milliseconds with 0 bytes received',
+                            'content_type' => '',
+                        ];
+                        continue;
+                    }
+
+                    $index = min(count($this->calls) - 1, count($this->responses) - 1);
+                    $data = $this->responses[$index] ?? ['released' => false, 'worker_id' => 'w', 'worker_mode' => true];
+
+                    $responses[] = [
+                        'ok'           => true,
+                        'status'       => 200,
+                        'body'         => (string) json_encode(['ok' => true, 'data' => $data, 'error' => null]),
+                        'error'        => null,
+                        'content_type' => 'application/json',
+                    ];
+                }
+
+                return $responses;
+            },
+        );
+
+        return new IdleMemoryReleaser(
+            $config,
+            $presence,
+            $tokenProvider,
+            $httpClient,
+            // The real stamp over a temp path: the reading is a file mtime, and a double
+            // would be asserting against a shape the scheduler never sees.
+            new WebTierActivityStamp($this->stampPath, $this->clock),
+            new ClaimCodeFile($this->claimCodePath),
+            $this->clock,
+            new ByteFormatter(),
+            $resultHandler,
+            $logger,
+        );
+    }
+
+    /**
+     * @param array{released?: bool, reason?: string, worker_id?: string, worker_mode?: bool, freed_bytes?: int} ...$payloads
+     */
+    private function scriptResponses(array ...$payloads): void
+    {
+        foreach ($payloads as $payload) {
+            $this->responses[] = $payload + ['released' => true, 'worker_id' => 'w1', 'worker_mode' => true, 'freed_bytes' => 0];
+        }
+    }
+
+    private function outcomeOf(IdleMemoryReleaser $releaser): IdleReleaseOutcome
+    {
+        $result = $releaser->releaseIfIdle();
+        self::assertTrue($result->isSuccess(), 'Expected a success Result, got: ' . $result->getMessage());
+
+        $outcome = $result->getValue();
+        self::assertInstanceOf(IdleReleaseOutcome::class, $outcome);
+
+        return $outcome;
+    }
+
+    public function testDisabledDoesNothingAtAllNotEvenAPresenceQuery(): void
+    {
+        $releaser = $this->releaser(presenceAnswer: false, settings: ['memory.auto_release_enabled' => false]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_DISABLED, $outcome->reason);
+        self::assertSame([], $this->calls);
+    }
+
+    public function testAClassicDeploymentIsSkippedBeforeAnyNetworkCall(): void
+    {
+        // Nothing persists between requests there, so every call would be pure overhead.
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_mode' => false]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_NOT_WORKER_MODE, $outcome->reason);
+        self::assertSame([], $this->calls);
+    }
+
+    /**
+     * The claim gate redirects the probe to the claim page, which reads as a malformed body, so
+     * a pass before the claim asks nothing and warns of nothing.
+     */
+    public function testAnUnclaimedInstallIsAskedNothingAndTheFirstPassAfterTheClaimReleases(): void
+    {
+        $claimCode = new ClaimCodeFile($this->claimCodePath);
+        self::assertTrue($claimCode->mint()->isSuccess());
+        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->logger->expects(self::never())->method('warning');
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false);
+
+        self::assertSame(IdleReleaseOutcome::REASON_UNCLAIMED, $this->outcomeOf($releaser)->reason);
+        self::assertSame([], $this->calls);
+        self::assertSame([], $this->probe->queriedTopics, 'Presence is not asked either.');
+
+        self::assertTrue($claimCode->complete()->isSuccess());
+        $outcome = $this->outcomeOf($releaser);
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertSame(2, $outcome->workersReleased);
+    }
+
+    /** A claimed install whose web tier is down reports it on the first pass after the claim. */
+    public function testAWebTierThatIsDownIsStillReportedOnceTheInstallIsClaimed(): void
+    {
+        $claimCode = new ClaimCodeFile($this->claimCodePath);
+        self::assertTrue($claimCode->mint()->isSuccess());
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(presenceAnswer: false);
+        self::assertSame(IdleReleaseOutcome::REASON_UNCLAIMED, $this->outcomeOf($releaser)->reason);
+        self::assertTrue($claimCode->complete()->isSuccess());
+
+        $failure = $releaser->releaseIfIdle();
+
+        self::assertTrue($failure->isFailure());
+        self::assertSame('Could not reach the web tier to release idle memory.', $failure->getMessage());
+    }
+
+    /**
+     * The change this class was rebuilt for. A tab left open on a dashboard subscribes to
+     * the hub and serves no request, so it holds nothing and must not hold the memory.
+     */
+    public function testASubscribedBrowserThatIsIdleStillReleases(): void
+    {
+        $this->servedRequest(secondsAgo: 45 * 60);
+        $this->scriptResponses(['worker_id' => 'w1', 'freed_bytes' => 400], ['worker_id' => 'w2', 'freed_bytes' => 600]);
+        $releaser = $this->releaser(presenceAnswer: true, settings: ['memory.auto_release_idle_minutes' => 30]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertSame(2, $outcome->workersReleased);
+        self::assertSame(1000, $outcome->freedBytes);
+    }
+
+    /**
+     * The other half of the same gate: nobody is subscribed, but somebody was using the
+     * app a minute ago, so the caches are warm and the pass must not touch them.
+     */
+    public function testRecentActivityHoldsTheReleaseEvenWithNobodySubscribed(): void
+    {
+        $this->servedRequest(secondsAgo: 60);
+        $releaser = $this->releaser(presenceAnswer: false, settings: ['memory.auto_release_idle_minutes' => 30]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_RECENT_ACTIVITY, $outcome->reason);
+        self::assertSame([], $this->calls, 'a held pass must make no HTTP calls at all');
+    }
+
+    /** A hub that cannot answer no longer decides anything, so the pass goes ahead. */
+    public function testAnUnreachableHubDoesNotHoldTheRelease(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: null);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertSame(2, $outcome->workersReleased);
+    }
+
+    public function testItProbesTheTopicEveryPageSubscribesTo(): void
+    {
+        $probe = new IdleReleaseFakeProbe(true);
+        $logger = self::createStub(LoggerInterface::class);
+        $presence = new CachedMercurePresence($probe, new IdleReleaseFakeClock(), new ResultHandler($logger), $logger);
+
+        $presence->presenceOf(MercureTopics::mem(), \App\Realtime\Mercure\Presence\PresenceTopicClass::Browser);
+
+        // /mem is in every page's subscribe list, so presence on it answers
+        // "does anyone have the app open?". A page-specific topic would not.
+        self::assertSame([MercureTopics::mem()], $probe->queriedTopics);
+    }
+
+    public function testItSendsTheConfiguredIdleWindowInSecondsWithTheBearerToken(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false, settings: ['memory.auto_release_idle_minutes' => 45]);
+
+        $this->outcomeOf($releaser);
+
+        self::assertNotSame([], $this->calls);
+        self::assertSame(45 * 60, $this->calls[0]['body']['only_if_idle_seconds']);
+        self::assertContains('Authorization: Bearer tbr_internal', $this->calls[0]['headers']);
+        self::assertSame('http://127.0.0.1:7676/ui/system/memory/idle-release', $this->calls[0]['url']);
+    }
+
+    public function testItStopsOnceEveryWorkerHasAnswered(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertCount(2, $this->calls);
+        self::assertSame(2, $outcome->workersAsked);
+        self::assertSame(2, $outcome->workersReleased);
+    }
+
+    public function testAWholeRoundGoesOutAtOnceRatherThanOneCallAtATime(): void
+    {
+        // The mechanism, pinned. A worker serves one request at a time, so probes that
+        // overlap in time are the only thing that can reach a second worker; probes sent
+        // one after another are all answered by whichever worker just went free. Live
+        // 2026-07-27: 8 sequential probes per pass, all answered by the same worker of 2.
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $this->outcomeOf($releaser);
+
+        self::assertSame([2], $this->rounds, 'One round, both probes in flight together.');
+    }
+
+    public function testEachProbeAsksItsWorkerToStayBusySoTheOthersLandElsewhere(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $this->outcomeOf($releaser);
+
+        // Occupancy is what keeps the sibling probes off this worker: without it a
+        // refusal costs about a millisecond and the pool can serve the whole round from
+        // one worker before any other is considered.
+        self::assertSame(SettingsRegistry::IDLE_RELEASE_PROBE_HOLD_MS, $this->calls[0]['body']['hold_ms']);
+    }
+
+    public function testASingleWorkerDeploymentIsNotAskedToWaitForNobody(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 1]);
+
+        $this->outcomeOf($releaser);
+
+        self::assertArrayNotHasKey('hold_ms', $this->calls[0]['body']);
+    }
+
+    public function testARoundThatTurnsUpNobodyNewSettlesThePassInsteadOfProbingForever(): void
+    {
+        // The bug this fanout was rebuilt for: `server.worker_count` says 2, only one
+        // worker can be reached, and requiring the config's number to be met meant the
+        // drained damper never latched. Every 30-second tick re-ran the whole loop, for
+        // hours, each probe writing a `last_used_at` row.
+        $this->scriptResponses(['worker_id' => 'w1', 'released' => false, 'reason' => 'already-released']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(1, $outcome->workersAsked);
+        self::assertSame([2, 2], $this->rounds, 'A second round confirms; a third would learn nothing.');
+
+        $this->clock->advance(30.0);
+
+        // The pool answered as fully as it can be made to answer, and every answer was a
+        // drained one. So the next pass must ask nothing at all.
+        self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $this->outcomeOf($releaser)->reason);
+        self::assertCount(4, $this->calls);
+    }
+
+    public function testTheProbeCountIsReportedAlongsideTheWorkerCount(): void
+    {
+        // "0 of 1 worker released" reads as "nothing to do"; the probe count next to it
+        // is what makes a fanout stuck on one worker visible in the log.
+        $this->scriptResponses(['worker_id' => 'w1', 'released' => false, 'reason' => 'already-released']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(4, $outcome->probes);
+        self::assertSame(1, $outcome->workersAsked);
+    }
+
+    public function testAWorkerThatRefusesIsCountedAsAskedButNotAsReleased(): void
+    {
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 400],
+            ['worker_id' => 'w2', 'released' => false, 'freed_bytes' => 0],
+        );
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(2, $outcome->workersAsked);
+        self::assertSame(1, $outcome->workersReleased);
+        self::assertSame(400, $outcome->freedBytes);
+    }
+
+    public function testARuntimeThatReportsItselfNonWorkerEndsTheFanoutAfterOneRound(): void
+    {
+        // The backstop for a config.json that claims worker mode while the server was
+        // actually started without it. There is no pool to cover. Each request is its
+        // own process. So the round that heard it is the last one, and the pass counts
+        // as settled: leaving it unsettled would put the fanout back on the wire every
+        // 30 seconds against a deployment that can never have anything to release.
+        $this->scriptResponses(['worker_id' => 'w1', 'worker_mode' => false]);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 4]);
+
+        $this->outcomeOf($releaser);
+
+        self::assertSame([4], $this->rounds);
+
+        $this->clock->advance(30.0);
+        self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $this->outcomeOf($releaser)->reason);
+        self::assertCount(4, $this->calls);
+    }
+
+    public function testOnceEveryWorkerIsDrainedTheNextPassSkipsTheFanoutEntirely(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $this->outcomeOf($releaser)->reason);
+
+        $this->clock->advance(30.0);
+        $outcome = $this->outcomeOf($releaser);
+
+        // Without this, an idle night is ~2,800 30-second ticks, each fanning out to
+        // every worker and each probe writing a `last_used_at` row. For an app whose
+        // whole idle posture is supposed to be "quiet".
+        self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $outcome->reason);
+        self::assertCount(2, $this->calls, 'The drained pass must make no HTTP calls at all.');
+    }
+
+    public function testAnActiveRefusalKeepsTheNextPassProbing(): void
+    {
+        $this->scriptResponses(
+            ['worker_id' => 'w1', 'released' => false, 'reason' => 'already-released'],
+            ['worker_id' => 'w2', 'released' => false, 'reason' => 'active'],
+        );
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $this->outcomeOf($releaser);
+        $callsAfterFirstPass = count($this->calls);
+
+        $this->clock->advance(30.0);
+        $outcome = $this->outcomeOf($releaser);
+
+        // w2 refused because it is still inside its idle window. It becomes eligible
+        // when that window elapses, and only the fanout coming back can catch it.
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertGreaterThan($callsAfterFirstPass, count($this->calls));
+    }
+
+    /**
+     * The damper's re-arm. Without it a worker refilled after the proof waits out
+     * {@see SettingsRegistry::IDLE_RELEASE_REPROBE_SECONDS} before anybody asks again.
+     */
+    public function testANewerActivityStampRearmsADrainedPool(): void
+    {
+        $this->servedRequest(secondsAgo: 45 * 60);
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(
+            presenceAnswer: false,
+            settings: ['memory.auto_release_idle_minutes' => 30],
+            fileSettings: ['server.worker_count' => 2],
+        );
+
+        $this->outcomeOf($releaser); // Drains the pool.
+        $callsAfterDrain = count($this->calls);
+
+        // Somebody browses, then leaves it alone again for longer than the window.
+        $this->servedRequest(secondsAgo: 31 * 60);
+        $this->clock->advance(30.0);
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertGreaterThan($callsAfterDrain, count($this->calls));
+    }
+
+    /** A stamp no newer than the proof leaves the damper holding. */
+    public function testAnUnchangedActivityStampLeavesTheDamperHolding(): void
+    {
+        $this->servedRequest(secondsAgo: 45 * 60);
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(
+            presenceAnswer: false,
+            settings: ['memory.auto_release_idle_minutes' => 30],
+            fileSettings: ['server.worker_count' => 2],
+        );
+
+        $this->outcomeOf($releaser);
+        $callsAfterDrain = count($this->calls);
+
+        $this->clock->advance(30.0);
+
+        self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $this->outcomeOf($releaser)->reason);
+        self::assertCount($callsAfterDrain, $this->calls);
+    }
+
+    public function testADrainedPoolIsReprobedOnceTheCeilingElapses(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $this->outcomeOf($releaser); // Drains the pool.
+
+        // Webhook traffic (/api/v1/*) refills caches without ever showing in presence,
+        // and a restarted web tier replaces the whole pool behind the scheduler's back
+        // The ceiling bounds how long either can go unnoticed.
+        $this->clock->advance((float) SettingsRegistry::IDLE_RELEASE_REPROBE_SECONDS);
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertGreaterThan(2, count($this->calls));
+    }
+
+    public function testAWebTierThatAnsweredNothingStandsTheFanoutDownInsteadOfRetryingEveryTick(): void
+    {
+        // Live 2026-08-21: the web tier was unreachable from 18:15 to 18:27 and every
+        // 30-second tick spent the whole timeout blocked in cURL and wrote five log
+        // lines. For twelve minutes, to reclaim memory from an app that was not running.
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $failure = $releaser->releaseIfIdle();
+        self::assertTrue($failure->isFailure(), 'The first failing pass still reports.');
+        $callsAfterFailure = count($this->calls);
+        self::assertGreaterThan(0, $callsAfterFailure);
+
+        $this->clock->advance(30.0);
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $outcome->reason);
+        self::assertCount($callsAfterFailure, $this->calls, 'A stood-down pass makes no calls at all.');
+    }
+
+    public function testTheStandDownEndsOnceItsWindowElapses(): void
+    {
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $failure = $releaser->releaseIfIdle();
+        self::assertTrue($failure->isFailure());
+        $callsAfterFailure = count($this->calls);
+
+        // A web tier that never comes back costs one blocked pass per window rather than
+        // one per tick. And a restarted one is picked up within the same window.
+        $this->clock->advance((float) SettingsRegistry::IDLE_RELEASE_UNREACHABLE_BACKOFF_SECONDS);
+        $this->webTierIsDown = false;
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+
+        $outcome = $this->outcomeOf($releaser);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $outcome->reason);
+        self::assertGreaterThan($callsAfterFailure, count($this->calls));
+    }
+
+    public function testABrowserComingBackEndsTheStandDownEarly(): void
+    {
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $failure = $releaser->releaseIfIdle();
+        self::assertTrue($failure->isFailure());
+        $callsAfterFailure = count($this->calls);
+
+        // A subscribed browser is a page the web tier just served: the tier is back, so
+        // the stand-down ends and the very next pass goes on the wire.
+        $this->webTierIsDown = false;
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $this->probe->answer = true;
+        $this->clock->advance(5.0);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $this->outcomeOf($releaser)->reason);
+        self::assertGreaterThan($callsAfterFailure, count($this->calls));
+    }
+
+    public function testAnUnreachableHubDoesNotShortenAStandDownARealOutageEarned(): void
+    {
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $failure = $releaser->releaseIfIdle();
+        self::assertTrue($failure->isFailure());
+        $callsAfterFailure = count($this->calls);
+
+        // Presence going Unknown is the hub failing to answer, which says nothing at all
+        // about whether the PHP side is back. Unlike Present it is not evidence of a
+        // served request, so it must not put the fanout back on the wire.
+        $this->probe->answer = null;
+        $this->clock->advance(5.0);
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
+
+        $this->probe->answer = false;
+        $this->clock->advance(5.0);
+
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
+        self::assertCount($callsAfterFailure, $this->calls);
+    }
+
+    public function testAPassWhereOneProbeAnsweredIsNotAnUnreachableWebTier(): void
+    {
+        // Half a round failing means the web tier is there and busy, not gone. Standing
+        // down on that would silence the fanout against a pool that still has memory to
+        // give back, which is the whole job. So the test is "nobody answered", not
+        // "something failed".
+        $this->oneProbeOfEachRoundFails = true;
+        $this->scriptResponses(['worker_id' => 'w1', 'released' => true, 'freed_bytes' => 400]);
+        $releaser = $this->releaser(presenceAnswer: false, fileSettings: ['server.worker_count' => 2]);
+
+        $outcome = $this->outcomeOf($releaser);
+        self::assertSame(1, $outcome->errors);
+        self::assertSame(1, $outcome->workersReleased);
+        $callsAfterPass = count($this->calls);
+
+        $this->clock->advance(30.0);
+
+        self::assertSame(IdleReleaseOutcome::REASON_FANNED_OUT, $this->outcomeOf($releaser)->reason);
+        self::assertGreaterThan($callsAfterPass, count($this->calls));
+    }
+    /** Verifies elapsed-time backoffs with a nonzero monotonic clock. */
+    public function testDrainAndOutageBackoffsUseElapsedTimeFromANonzeroClock(): void
+    {
+        $this->clock->advance(100000.0);
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(false);
+        $this->outcomeOf($releaser);
+        $this->clock->advance(30.0);
+        self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $this->outcomeOf($releaser)->reason);
+        $this->webTierIsDown = true;
+        $releaser = $this->releaser(false);
+        self::assertTrue($releaser->releaseIfIdle()->isFailure());
+        $this->clock->advance(30.0);
+        self::assertSame(IdleReleaseOutcome::REASON_UNREACHABLE, $this->outcomeOf($releaser)->reason);
+    }
+
+    /** Verifies missing-field defaults in worker release responses. */
+    public function testMissingPayloadFieldsDoNotInventReleasedMemory(): void
+    {
+        $this->responses = [['worker_id' => 'w1'], ['worker_id' => 'w2', 'released' => true]];
+        $outcome = $this->outcomeOf($this->releaser(false));
+        self::assertSame([2, 1, 0, 0], [$outcome->workersAsked, $outcome->workersReleased, $outcome->freedBytes, $outcome->errors]);
+    }
+
+    /** Verifies one worker probe when the configured count is zero. */
+    public function testWorkerCountClampsToOneProbe(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1']);
+        $outcome = $this->outcomeOf($this->releaser(false, fileSettings: ['server.worker_count' => 0]));
+        self::assertSame(1, $outcome->workersAsked);
+        self::assertSame([1], $this->rounds);
+    }
+
+    /** Verifies that later active answers preserve an earlier drain proof. */
+    public function testALaterActiveAnswerDoesNotEraseAnEarlierDrainProof(): void
+    {
+        $this->scriptResponses(['worker_id' => 'w1'], ['worker_id' => 'w1', 'released' => false, 'reason' => 'recent-activity'], ['worker_id' => 'w2']);
+        $releaser = $this->releaser(false);
+        $this->outcomeOf($releaser);
+        $this->clock->advance(30.0);
+        self::assertSame(IdleReleaseOutcome::REASON_DRAINED, $this->outcomeOf($releaser)->reason);
+    }
+
+}
+
+/** Presence probe answering yes / no / "could not tell" (null); mutable between passes. */
+final class IdleReleaseFakeProbe implements MercurePresenceProbe
+{
+    public int $closed = 0;
+
+    public function closeConnection(): void
+    {
+        $this->closed++;
+    }
+
+    /** @var list<string> */
+    public array $queriedTopics = [];
+
+    public function __construct(public ?bool $answer) {}
+
+    public function hasSubscribers(string $topic): Result
+    {
+        $this->queriedTopics[] = $topic;
+
+        if ($this->answer === null) {
+            return Result::runtimeFailure('hub unreachable')->withCategory('Test');
+        }
+
+        return Result::successWithBool($this->answer);
+    }
+}
+
+/**
+ * Monotonic clock the test drives by hand. Left at zero it freezes time (every presence
+ * read inside one pass shares the cache window); advancing past the Browser presence
+ * TTL (1 s) forces the next pass to re-query the hub.
+ */
+final class IdleReleaseFakeClock implements MonotonicClock
+{
+    private float $t = 0.0;
+
+    public function now(): float
+    {
+        return $this->t;
+    }
+
+    public function advance(float $seconds): void
+    {
+        $this->t += $seconds;
+    }
+}

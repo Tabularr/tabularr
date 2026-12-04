@@ -1,0 +1,678 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\WatchHistory\PutBack;
+
+use App\Config\Model\PathMapper;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Core\AppVersion;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\MediaServer\MediaServerPause;
+use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\WatchHistory\MediaServerWatchHistories;
+use App\MediaServer\WatchHistory\MediaServerWatchHistory;
+use App\MediaServer\WatchHistory\UnreadWatchAccount;
+use App\MediaServer\WatchHistory\WatchAccount;
+use App\MediaServer\WatchHistory\WatchFileParts;
+use App\MediaServer\WatchHistory\WatchHistoryRestorer;
+use App\MediaServer\WatchHistory\WatchHistorySave;
+use App\MediaServer\WatchHistory\WatchHistorySaver;
+use App\MediaServer\WatchHistory\WatchHistoryServers;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MediaServer\WatchHistory\WatchItem;
+use App\MediaServer\WatchHistory\WatchRestoreReport;
+use App\MediaServer\WatchHistory\WatchRestoreRequest;
+
+/**
+ * Saves the watch history of series before their files take other numbers, and puts it back by
+ * file after. A run that changes a server's episode order puts its own save back, and leaves what
+ * it could not to this.
+ *
+ * A media server keeps what people watched by the episode, so a file that takes another number
+ * takes the marks of that number's old file. Putting back waits until the server lists every file
+ * under its new name and its answer holds still, and then makes each file's marks those of the
+ * save. It compares them again two minutes later, because a server may read the series once more
+ * and drop them. It clears only within the series of the save.
+ */
+class WatchPutBackService
+{
+    private const string SAVE_GONE = 'The saved watch history or its media server is no longer there.';
+    private const string NO_NOTE = 'The data folder took no note of the change, so nothing was changed.';
+    /** A put back that finds another server at the connection's address. */
+    private const string ANOTHER_SERVER = '%s answers as another server than the one the watch history was saved from, so nothing was put back there. The saved history is in ' . SettingsPath::Backups->value . ', and Restore Watch History with Clear Marks Not in the Save puts it back once that server answers again.';
+    private const string BUSY = 'Another run changes %s, or its watch history is being put back. Run this again when that has ended.';
+
+    public function __construct(
+        private readonly WatchPutBackLedgers $ledgers,
+        private readonly WatchHistoryServers $servers,
+        private readonly MediaServerWatchHistories $histories,
+        private readonly ConnectionRegistry $connections,
+        private readonly WatchHistorySaver $saver,
+        private readonly WatchHistoryStore $store,
+        private readonly WatchHistoryRestorer $restorer,
+        private readonly MediaServerNotifier $notifier,
+        private readonly MonotonicClock $clock,
+        private readonly LoggerInterface $logger,
+        private readonly ResultHandler $resultHandler,
+        private readonly MediaServerPause $pause,
+    ) {}
+
+    /**
+     * Saves what the accounts of each server hold of these series and opens the ledger of the run.
+     * Nothing may be renamed when it fails.
+     *
+     * A history that an earlier run still owes is taken over and not saved again, because the
+     * server shows the marks between the two runs on the wrong files.
+     *
+     * @param list<string> $titlePaths
+     * @param array<string, array<array-key, string>> $series The series' names by connection and by the server's id.
+     * @return Result<WatchPutBackStart>
+     */
+    public function begin(array $titlePaths, array $series, string $reason): Result
+    {
+        $touching = $this->ledgers->touching($titlePaths);
+        if ($touching['busy'] !== []) {
+            foreach ($touching['free'] as $ledger) {
+                $ledger->release();
+            }
+
+            return self::busy($touching['busy']);
+        }
+        $ledger = $this->ledgers->start();
+        if ($ledger === null) {
+            return Result::fileSystemFailure('The data folder took no note of the rename, so nothing was renamed.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $owed = [];
+        foreach ($touching['free'] as $earlier) {
+            foreach ($earlier->contents()->parts as $part) {
+                $owed[$part->connectionKey] = [...$owed[$part->connectionKey] ?? [], ...$this->store->find($part->save)->seriesIds ?? []];
+            }
+            if (!$ledger->takeOver($earlier)) {
+                return $this->abandoned($ledger, $touching['free'], 'The data folder took no note of the rename, so nothing was renamed.');
+            }
+        }
+        foreach ($titlePaths as $titlePath) {
+            $ledger->title($titlePath);
+        }
+        $saved = [];
+        $saves = [];
+        $notPermitted = [];
+        $unsaved = [];
+        $puts = $owed !== [];
+        foreach ($this->servers->all() as $connection) {
+            $left = array_diff_key($series[$connection->id] ?? [], array_flip($owed[$connection->id] ?? []));
+            if ($left === []) {
+                continue;
+            }
+            // A paused server's series ids are the earlier server's.
+            $paused = $this->pause->reasonForKey($connection->id, $connection->name);
+            if ($paused !== '') {
+                return $this->abandoned($ledger, $touching['free'], $paused . ' Nothing was renamed.');
+            }
+            $save = $this->saver->save($connection, $reason, [], $left, whole: true)->log($this->resultHandler, __METHOD__);
+            if ($save->isFailure()) {
+                return $this->abandoned($ledger, $touching['free'], $connection->name . ' was not saved. ' . ReaderMessage::of($save));
+            }
+            array_push($unsaved, ...array_map(static fn(UnreadWatchAccount $account): string => $account->name . ' on ' . $connection->name, $save->getValue()->unread));
+            $saved[] = $connection->name;
+            $saves[$connection->id] = $save->getValue();
+            if (!$connection->allows(ConnectionChange::WatchHistory)) {
+                $notPermitted[] = $connection->name;
+                continue;
+            }
+            $shown = $this->shown($connection, $left);
+            if ($shown->isFailure()) {
+                return $this->abandoned($ledger, $touching['free'], $connection->name . ' did not list the series. ' . ReaderMessage::of($shown));
+            }
+            if ($shown->getValue() === []) {
+                continue;
+            }
+            if (!$ledger->saved($connection->id, $save->getValue()->name, $shown->getValue())) {
+                return $this->abandoned($ledger, $touching['free'], 'The data folder took no note of the rename, so nothing was renamed.');
+            }
+            $puts = true;
+        }
+        foreach ($touching['free'] as $earlier) {
+            $earlier->finish();
+        }
+        if (!$puts) {
+            $ledger->finish();
+            $ledger = null;
+        }
+
+        return Result::successWithObject(new WatchPutBackStart($saved, $notPermitted, $ledger, $unsaved, $saves), 'Watch history saved.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Reads the marks of one title of the run again, right before its turn, because a run over many
+     * takes hours. Where somebody has another mark by now, they are saved anew and put back instead
+     * of those of the start. Nothing of the title may be renamed when it fails.
+     *
+     * @param array<string, array<array-key, string>> $series The title's names by connection and by the server's id.
+     * @return Result<null>
+     */
+    public function readAgain(WatchPutBackStart $start, string $titlePath, array $series): Result
+    {
+        foreach ($this->servers->all() as $connection) {
+            $before = $start->saves[$connection->id] ?? null;
+            // A series an earlier run still owes is in none of this run's saves.
+            $of = $before === null ? [] : array_intersect_key($series[$connection->id] ?? [], array_flip($before->seriesIds));
+            if ($before === null || $of === []) {
+                continue;
+            }
+            $read = $this->readOneAgain($connection->allows(ConnectionChange::WatchHistory) ? $start->ledger : null, $connection, $before, [$titlePath], $of)->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                return Result::dependencyFailure($connection->name . ' was not read again. ' . ReaderMessage::of($read), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->withCause($read);
+            }
+        }
+
+        return Result::success('The marks are as saved.', LogLevel::Debug);
+    }
+
+    /**
+     * The save that holds the marks of some series of it as they are now: that one, or a new one, which
+     * the ledger has put back in their place. A run that puts nothing back on the server hands no ledger.
+     *
+     * @param list<string> $titlePaths The folders of the series.
+     * @param array<array-key, string> $series
+     * @return Result<WatchHistorySave>
+     */
+    public function readOneAgain(?WatchPutBackLedger $ledger, Connection $connection, WatchHistorySave $before, array $titlePaths, array $series): Result
+    {
+        $again = $this->saver->saveAgain($connection, $before, $series);
+        if ($again->isFailure() || $again->getValue() === $before || $ledger === null) {
+            return $again;
+        }
+        $shown = $this->shown($connection, $series);
+        if ($shown->isFailure()) {
+            return $shown;
+        }
+
+        return $ledger->savedAgain($connection->id, $again->getValue()->name, $shown->getValue(), $before->name, $titlePaths, $again->getValue()->seriesIds)
+            ? $again
+            : Result::fileSystemFailure(self::NO_NOTE)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether nobody changes these titles and no history of theirs is being put back.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<null>
+     */
+    public function free(array $titlePaths): Result
+    {
+        $touching = $this->ledgers->touching($titlePaths);
+        $owing = false;
+        foreach ($touching['free'] as $earlier) {
+            $owing = $owing || $earlier->contents()->owes();
+            $earlier->release();
+        }
+
+        return $touching['busy'] === [] && !$owing
+            ? Result::success('Nothing is owed.', LogLevel::Debug)
+            : self::busy($touching['busy'] !== [] ? $touching['busy'] : $titlePaths);
+    }
+
+    /**
+     * @param list<string> $titlePaths
+     * @return Result<never>
+     */
+    private static function busy(array $titlePaths): Result
+    {
+        $names = array_map(basename(...), $titlePaths);
+
+        return Result::runtimeFailure(sprintf(self::BUSY, count($names) > ListWords::LISTED ? ListWords::firstAndMore($names) : ListWords::joined($names)), LogLevel::Notice)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Opens the ledger of a run that changes what a server shows of these series and puts their
+     * history back itself. Where the run is ended, or the server goes away, the task puts it back.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<WatchPutBackLedger>
+     */
+    public function keep(array $titlePaths, Connection $connection, WatchHistorySave $save): Result
+    {
+        $touching = $this->ledgers->touching($titlePaths);
+        foreach ($touching['free'] as $earlier) {
+            $earlier->release();
+        }
+        if ($touching['busy'] !== [] || $touching['free'] !== []) {
+            return self::busy($touching['busy'] !== [] ? $touching['busy'] : $titlePaths);
+        }
+        $ledger = $this->ledgers->start();
+        if ($ledger === null) {
+            return Result::fileSystemFailure(self::NO_NOTE)->withCategory(LogCategory::forClass(self::class));
+        }
+        foreach ($titlePaths as $titlePath) {
+            $ledger->title($titlePath);
+        }
+        $history = $this->histories->forType($connection->type);
+        $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
+        $accounts = $history?->accounts($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        $seen = $history !== null && $accounts?->isSuccess() === true
+            ? self::seen($history, $connection, $baseUrl, $accounts->getValue()->accounts, $save->seriesIds)->log($this->resultHandler, __METHOD__)
+            : null;
+        if ($seen === null || $seen->isFailure()) {
+            $ledger->finish();
+
+            return Result::dependencyFailure($connection->name . ' did not list the series.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        $shown = self::paths(array_merge(...array_values($seen->getValue())), new PathMapper($connection->pathMappings));
+        if (!$ledger->saved($connection->id, $save->name, $shown)) {
+            $ledger->finish();
+
+            return Result::fileSystemFailure(self::NO_NOTE)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithObject($ledger, 'The history is kept.', LogLevel::Debug);
+    }
+
+    /**
+     * Puts back everything a ledger owes. The ledger is finished, or released for another try.
+     *
+     * @param callable(): bool $stop Whether the run was canceled or is out of time.
+     * @param callable(string): void $say What the run is doing.
+     * @param callable(): void $pause Waits between two looks at a server.
+     * @return Result<WatchPutBackOutcome>
+     */
+    public function putBack(WatchPutBackLedger $ledger, int $jobId, callable $stop, callable $say, callable $pause): Result
+    {
+        $contents = $ledger->contents();
+        $ledger->tried($jobId);
+        $reports = [];
+        $problems = [];
+        $again = false;
+        $byServer = [];
+        foreach ($contents->parts as $part) {
+            if ($part->owes()) {
+                $byServer[$part->connectionKey][] = $part;
+            }
+        }
+        foreach ($byServer as $connectionKey => $parts) {
+            if ($stop()) {
+                break;
+            }
+            $done = $this->putServerBack((string) $connectionKey, $parts, $contents->titlePaths, $stop, $say, $pause);
+            $problems = [...$problems, ...$done['problems']];
+            if ($done['report'] !== null) {
+                $reports[] = ['connection' => (string) $connectionKey, 'server' => $this->servers->find((string) $connectionKey)->name ?? (string) $connectionKey, 'report' => $done['report']];
+            }
+            // An account the server stopped answering for has its marks where the rename left them.
+            $again = $again || $done['again'] || ($done['report'] !== null && $done['report']->unread() !== []);
+        }
+        $again = $again && !$stop() && $contents->tries + 1 < SettingsRegistry::WATCH_PUT_BACK_TRIES;
+        if ($again) {
+            $ledger->release();
+        } else {
+            $ledger->finish();
+        }
+
+        return Result::successWithObject(new WatchPutBackOutcome($reports, array_values(array_unique($problems)), $again), 'Watch history put back.', LogLevel::Debug);
+    }
+
+    /**
+     * Puts back every save of one server. A run that read a series again has several, and the server
+     * reads its files to the end once for all of them.
+     *
+     * @param list<WatchPutBackPart> $parts
+     * @param list<string> $titlePaths
+     * @param callable(): bool $stop
+     * @param callable(string): void $say
+     * @param callable(): void $pause
+     * @return array{report: WatchRestoreReport|null, problems: list<string>, again: bool} Whether another try may mend a problem.
+     */
+    private function putServerBack(string $connectionKey, array $parts, array $titlePaths, callable $stop, callable $say, callable $pause): array
+    {
+        $connection = $this->servers->find($connectionKey);
+        $history = $connection === null ? null : $this->histories->forType($connection->type);
+        if ($connection === null || $history === null) {
+            return ['report' => null, 'problems' => [self::SAVE_GONE], 'again' => false];
+        }
+        if (!$connection->allows(ConnectionChange::WatchHistory)) {
+            return ['report' => null, 'problems' => [ConnectionChange::WatchHistory->label() . ' was turned off in ' . AppVersion::NAME . "'s " . $connection->name . ' connection. The saved history is in ' . SettingsPath::Backups->value . '.'], 'again' => false];
+        }
+        $paused = $this->pause->reasonForKey($connection->id, $connection->name);
+        if ($paused !== '') {
+            return ['report' => null, 'problems' => [$paused], 'again' => true];
+        }
+        $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
+        $saved = array_values(array_unique(array_filter(array_map(fn(WatchPutBackPart $part): string => $this->store->find($part->save)->serverId ?? '', $parts))));
+        $accounts = $this->awaitAccounts($history, $connection, $baseUrl, $saved[0] ?? '', $stop, $say, $pause)->log($this->resultHandler, __METHOD__);
+        if ($accounts->isFailure()) {
+            return ['report' => null, 'problems' => [ReaderMessage::of($accounts)], 'again' => true];
+        }
+        $report = null;
+        $problems = [];
+        $again = false;
+        $steps = [];
+        foreach ($parts as $part) {
+            $save = $this->store->find($part->save);
+            if ($save === null) {
+                $problems[] = self::SAVE_GONE;
+                continue;
+            }
+            $seriesIds = array_values(array_diff($save->seriesIds, $part->without));
+            if ($seriesIds === []) {
+                continue;
+            }
+            if ($stop()) {
+                break;
+            }
+            $step = $this->step($part, $save->limitedTo($seriesIds), $connection, $history, $baseUrl, $accounts->getValue(), $titlePaths, $stop, $say, $pause);
+            $put = $step()->log($this->resultHandler, __METHOD__);
+            if ($put->isFailure()) {
+                $problems[] = ReaderMessage::of($put);
+                $again = true;
+                continue;
+            }
+            $report = $report === null ? $put->getValue() : $report->plus($put->getValue());
+            $steps[] = $step;
+        }
+        for ($pass = 1; $steps !== [] && $pass <= SettingsRegistry::WATCH_PUT_BACK_PASSES && $this->settled($connection, $stop, $say, $pause); $pass++) {
+            $changed = 0;
+            foreach ($steps as $step) {
+                $put = $step()->log($this->resultHandler, __METHOD__);
+                $changed += $put->isSuccess() ? $put->getValue()->total('changed') : 0;
+            }
+            if ($changed === 0) {
+                break;
+            }
+            $this->logger->info($connection->name . ' dropped marks that were put back, so they were put back again.', LogCategory::forClass(self::class));
+        }
+
+        return ['report' => $report, 'problems' => $problems, 'again' => $again];
+    }
+
+    /**
+     * What waits for the files of one save and then makes their marks those of the save.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $titlePaths
+     * @param callable(): bool $stop
+     * @param callable(string): void $say
+     * @param callable(): void $pause
+     * @return \Closure(): Result<WatchRestoreReport>
+     */
+    private function step(WatchPutBackPart $part, WatchHistorySave $save, Connection $connection, MediaServerWatchHistory $history, string $baseUrl, array $accounts, array $titlePaths, callable $stop, callable $say, callable $pause): \Closure
+    {
+        $since = $this->clock->now();
+        $files = [];
+        foreach ($part->moves as [$from]) {
+            $files[$from] = $part->now($from);
+        }
+
+        return function () use ($part, $save, $connection, $history, $baseUrl, $accounts, $titlePaths, $since, $files, $stop, $say, $pause): Result {
+            $waited = $this->awaitFiles($history, $connection, $baseUrl, $accounts, $save->seriesIds, $part, $titlePaths, $since, $stop, $say, $pause);
+            if ($waited->isFailure()) {
+                return $waited;
+            }
+            $restored = $this->restorer->restore(
+                $save,
+                $connection,
+                new WatchRestoreRequest(exact: true, movedFiles: $files, clearOnly: $part->expected()),
+                null,
+                $stop,
+                static fn(string $account, int $done, int $of) => $say(sprintf('Putting back the marks of %s on %s.', $account, $connection->name)),
+            );
+
+            return $restored->isFailure()
+                ? Result::runtimeFailure($connection->name . ' did not take the marks. ' . ReaderMessage::of($restored), LogLevel::Warning)->withCause($restored)->withCategory(LogCategory::forClass(self::class))
+                : $restored;
+        };
+    }
+
+    /**
+     * The server's accounts, once it answers. It may be restarting, and a try that ended at once
+     * would use up the others in the same minute. Another server at the address is waited out the
+     * same way and asked nothing, because the marks are owed to the one they were saved from.
+     *
+     * @param string $serverId The server the history was saved from, '' where the save names none.
+     * @param callable(): bool $stop
+     * @param callable(string): void $say
+     * @param callable(): void $pause
+     * @return Result<list<WatchAccount>>
+     */
+    private function awaitAccounts(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, string $serverId, callable $stop, callable $say, callable $pause): Result
+    {
+        $began = $this->clock->now();
+        while (true) {
+            $id = $serverId === '' ? null : $history->serverId($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+            $another = $id !== null && $id->isSuccess() && $id->getValue() !== $serverId;
+            $accounts = $id !== null && ($id->isFailure() || $another) ? null : $history->accounts($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+            if ($accounts !== null && $accounts->isSuccess() && $accounts->getValue()->accounts !== []) {
+                return Result::successWithArray($accounts->getValue()->accounts, 'Accounts listed.', LogLevel::Debug);
+            }
+            $failed = $accounts ?? $id;
+            if ($stop() || $this->clock->now() - $began >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
+                return Result::runtimeFailure(
+                    match (true) {
+                        $another                                 => sprintf(self::ANOTHER_SERVER, $connection->name),
+                        $failed !== null && $failed->isFailure() => $connection->name . ' could not be asked. ' . ReaderMessage::of($failed),
+                        default                                  => $connection->name . ' lists no account.',
+                    },
+                    LogLevel::Warning,
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+            $say(sprintf($another ? 'Waiting for %s to answer as the server the watch history was saved from.' : 'Waiting for %s to answer.', $connection->name));
+            $pause();
+        }
+    }
+
+    /**
+     * The episodes of these series, each series as the first account that sees any of it. An
+     * account may see some libraries alone.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $seriesIds
+     * @return Result<array<array-key, list<WatchItem>>> By series, one nobody sees left out.
+     */
+    private static function seen(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $seriesIds): Result
+    {
+        $found = [];
+        foreach ($seriesIds as $seriesId) {
+            foreach ($accounts as $account) {
+                $read = $history->readSeries($connection, $baseUrl, $account, [$seriesId]);
+                if ($read->isFailure()) {
+                    return $read;
+                }
+                if ($read->getValue() !== []) {
+                    $found[$seriesId] = $read->getValue();
+                    break;
+                }
+            }
+        }
+
+        return Result::successWithArray($found, 'Series read.', LogLevel::Debug);
+    }
+
+    /**
+     * Waits before the marks are compared again. False when the run was stopped.
+     *
+     * @param callable(): bool $stop
+     * @param callable(string): void $say
+     * @param callable(): void $pause
+     */
+    private function settled(Connection $connection, callable $stop, callable $say, callable $pause): bool
+    {
+        $began = $this->clock->now();
+        while ($this->clock->now() - $began < SettingsRegistry::WATCH_PUT_BACK_SETTLE_SECONDS) {
+            if ($stop()) {
+                return false;
+            }
+            $say(sprintf('Waiting for %s to read the series to its end.', $connection->name));
+            $pause();
+        }
+
+        return !$stop();
+    }
+
+    /**
+     * Waits until the server lists each file where it is now and several answers in a row are alike.
+     * A server that goes by an NFO file with the old number may show two files as one episode and list
+     * one of them, so after a while it is enough that it lists no name the files left.
+     * A server that shows none of the changes is asked once to scan, since a run that was stopped
+     * asked for nothing.
+     *
+     * @param list<WatchAccount> $accounts
+     * @param list<string> $seriesIds
+     * @param list<string> $titlePaths
+     * @param float $since When the first of these waits began, which a file that stays missing is counted from.
+     * @param callable(): bool $stop
+     * @param callable(string): void $say
+     * @param callable(): void $pause
+     * @return Result<null>
+     */
+    private function awaitFiles(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, array $seriesIds, WatchPutBackPart $part, array $titlePaths, float $since, callable $stop, callable $say, callable $pause): Result
+    {
+        $began = $this->clock->now();
+        $expected = $part->expected();
+        $alike = 0;
+        $before = '';
+        $asked = false;
+        $mapper = new PathMapper($connection->pathMappings);
+        while (true) {
+            if ($stop()) {
+                return Result::runtimeFailure('The run was stopped before ' . $connection->name . ' listed the files.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            }
+            $read = self::seen($history, $connection, $baseUrl, $accounts, $seriesIds)->log($this->resultHandler, __METHOD__);
+            $items = $read->isSuccess() ? array_merge(...array_values($read->getValue())) : [];
+            $listed = self::paths($items, $mapper);
+            $missing = array_diff($expected, $listed);
+            $elapsed = $this->clock->now() - $began;
+            $enough = $missing === [] || ($this->clock->now() - $since >= SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS && array_intersect($part->left(), $listed) === [] && array_intersect($expected, $listed) !== []);
+            $now = self::shape($items);
+            $alike = $read->isSuccess() && $enough && $now === $before ? $alike + 1 : 0;
+            $before = $now;
+            if ($alike >= SettingsRegistry::WATCH_PUT_BACK_ALIKE_ANSWERS) {
+                return Result::success('The server lists the files.', LogLevel::Debug);
+            }
+            if ($elapsed >= SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS) {
+                return Result::runtimeFailure(sprintf('%s did not list the files in time.', $connection->name), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+            }
+            if (!$asked && $missing !== [] && $elapsed >= SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS) {
+                $asked = true;
+                $this->logger->info('Asking ' . $connection->name . ' to scan the renamed series again.', LogCategory::forClass(self::class));
+                $this->notifier->rescanTitlesFor($connection->id, $titlePaths, true);
+            }
+            $say(sprintf('Waiting for %s to list the files.', $connection->name));
+            $pause();
+        }
+    }
+
+    /**
+     * Whether the server has a series for any account.
+     *
+     * @param list<WatchAccount> $accounts
+     * @return Result<bool>
+     */
+    private static function held(MediaServerWatchHistory $history, Connection $connection, string $baseUrl, array $accounts, string $seriesId): Result
+    {
+        foreach ($accounts as $account) {
+            $holds = $history->holdsSeries($connection, $baseUrl, $account, $seriesId);
+            if ($holds->isFailure() || $holds->getValue()) {
+                return $holds;
+            }
+        }
+
+        return Result::successWithBool(false, '', LogLevel::Debug);
+    }
+
+    /**
+     * The files the server lists of these series, as this app spells them. A series it holds and
+     * lists no file of is a failure, because what is watched of it cannot be saved. One it does not
+     * hold, as when its library was taken away since the last sync, has nothing to save.
+     *
+     * @param array<array-key, string> $series The series' names by the server's id.
+     * @return Result<list<string>>
+     */
+    private function shown(Connection $connection, array $series): Result
+    {
+        $history = $this->histories->forType($connection->type);
+        $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
+        if ($history === null) {
+            return Result::invalidArgumentFailure($connection->name . ' cannot be asked for watch history.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $accounts = $history->accounts($connection, $baseUrl);
+        if ($accounts->isFailure()) {
+            return $accounts;
+        }
+        $seen = self::seen($history, $connection, $baseUrl, $accounts->getValue()->accounts, array_map(strval(...), array_keys($series)));
+        if ($seen->isFailure()) {
+            return $seen;
+        }
+        $shown = [];
+        $mapper = new PathMapper($connection->pathMappings);
+        foreach ($series as $id => $name) {
+            $paths = self::paths($seen->getValue()[$id] ?? [], $mapper);
+            if ($paths === []) {
+                $held = self::held($history, $connection, $baseUrl, $accounts->getValue()->accounts, (string) $id);
+                if ($held->isFailure()) {
+                    return $held;
+                }
+                if (!$held->getValue()) {
+                    continue;
+                }
+
+                return Result::runtimeFailure(sprintf('It shows no episode of %s yet.', $name), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            }
+            $shown = [...$shown, ...$paths];
+        }
+
+        return Result::successWithArray($shown, 'Files listed.', LogLevel::Debug);
+    }
+
+    /**
+     * @param list<WatchItem> $items
+     * @return list<string>
+     */
+    private static function paths(array $items, PathMapper $mapper): array
+    {
+        $paths = [];
+        foreach ($items as $item) {
+            $paths += array_fill_keys(WatchFileParts::localPaths($item, $mapper), true);
+        }
+
+        return array_map(strval(...), array_keys($paths));
+    }
+
+    /**
+     * What a server's answer says of the episodes, without what was watched of them.
+     *
+     * @param list<WatchItem> $items
+     */
+    private static function shape(array $items): string
+    {
+        $lines = array_map(static fn(WatchItem $item): string => implode("\t", [$item->remoteId, $item->stateKey, (string) $item->season, (string) $item->episode, $item->name, ...$item->paths]), $items);
+        sort($lines);
+
+        return hash('sha256', implode("\n", $lines));
+    }
+
+    /**
+     * @param list<WatchPutBackLedger> $earlier
+     * @return Result<never>
+     */
+    private function abandoned(WatchPutBackLedger $ledger, array $earlier, string $message): Result
+    {
+        $ledger->finish();
+        foreach ($earlier as $kept) {
+            $kept->release();
+        }
+
+        return Result::dependencyFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+}

@@ -1,0 +1,74 @@
+/* The Events settings page: what the shell's table does not draw for the event history,
+   which is the area tag's colors, the message button, the chevron and the detail row. */
+
+/* The event column takes the share of a path, 60%, so more of a long event shows in its row,
+   while the time, the level, the area, and the count keep their room at the right. */
+.data-table .events-event {
+    --data-table-fill-share: 60%;
+}
+
+/* The message is a button that opens the detail row under it. It fills its cell and
+   clips like the cell, so the row stays one line and the detail row carries the whole
+   message. */
+.events-message {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.events-message:hover .events-message-text {
+    color: var(--accent-text);
+}
+
+.events-message:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+/* The chevron turns when the row is open. */
+.events-message-chevron {
+    font-size: var(--text-caption);
+    transition: transform 0.15s ease;
+}
+
+[aria-expanded="true"] > .events-message-chevron {
+    transform: rotate(90deg);
+}
+
+/* The detail row: the whole message and its origin. */
+.events-detail {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-3) var(--space-6);
+    margin: 0;
+    font-size: var(--text-label);
+}
+
+.events-detail dt {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.events-detail dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (width < 960px) {
+    .events-detail {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

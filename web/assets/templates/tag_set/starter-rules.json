@@ -1,0 +1,500 @@
+{
+  "version": 1,
+  "preset_type": "tag_set",
+  "name": "Starter Rules",
+  "category": "Packs",
+  "description": "Twelve Auto Tagging rules with their tags: 4K, Dolby Vision, HDR10+, low bitrate 1080p, remux, Atmos, dual audio, commentary, missing English subtitles, Anime folders, missing episodes, and a wrong Plex match.",
+  "keywords": [
+    "auto tagging",
+    "starter",
+    "tag rules",
+    "UHD",
+    "2160p",
+    "Ultra HD",
+    "DV",
+    "HDR",
+    "dynamic metadata",
+    "HDR10 plus",
+    "2094",
+    "low quality",
+    "bitrate",
+    "upgrade",
+    "remux",
+    "lossless",
+    "disc",
+    "Dolby Atmos",
+    "immersive",
+    "object audio",
+    "multi audio",
+    "two languages",
+    "dubbed",
+    "commentary",
+    "director",
+    "extras",
+    "needs subs",
+    "missing subtitles",
+    "English",
+    "anime",
+    "folder",
+    "path",
+    "incomplete",
+    "gaps",
+    "season",
+    "mismatch",
+    "wrong episode",
+    "Plex"
+  ],
+  "config": {
+    "groups": [
+      {
+        "key": "video",
+        "name": "Video",
+        "color": "style-violet",
+        "icon": "fa-film"
+      },
+      {
+        "key": "audio",
+        "name": "Audio",
+        "color": "style-indigo",
+        "icon": "fa-volume-high"
+      },
+      {
+        "key": "subtitles",
+        "name": "Subtitles",
+        "color": "style-red",
+        "icon": "fa-closed-captioning"
+      },
+      {
+        "key": "library",
+        "name": "Library",
+        "color": "style-teal",
+        "icon": "fa-folder-open"
+      }
+    ],
+    "tags": [
+      {
+        "key": "4k",
+        "label": "4K",
+        "description": "",
+        "color": "style-amber",
+        "icon": "fa-tv",
+        "group": "video",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "dolby-vision",
+        "label": "Dolby Vision",
+        "description": "",
+        "color": "style-violet",
+        "icon": "fa-sun",
+        "group": "video",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "hdr10",
+        "label": "HDR10+",
+        "description": "",
+        "color": "style-orange",
+        "icon": "fa-sun",
+        "group": "video",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "low-bitrate",
+        "label": "Low Bitrate 1080p",
+        "description": "",
+        "color": "style-yellow",
+        "icon": "fa-gauge",
+        "group": "video",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "remux",
+        "label": "Remux",
+        "description": "",
+        "color": "style-teal",
+        "icon": "fa-compact-disc",
+        "group": "video",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "atmos",
+        "label": "Atmos",
+        "description": "",
+        "color": "style-indigo",
+        "icon": "fa-volume-high",
+        "group": "audio",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "dual-audio",
+        "label": "Dual Audio",
+        "description": "",
+        "color": "style-blue",
+        "icon": "fa-language",
+        "group": "audio",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "commentary",
+        "label": "Commentary",
+        "description": "",
+        "color": "style-slate",
+        "icon": "fa-comment",
+        "group": "audio",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": false
+      },
+      {
+        "key": "needs-subs",
+        "label": "Needs Subs",
+        "description": "",
+        "color": "style-red",
+        "icon": "fa-closed-captioning",
+        "group": "subtitles",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "anime",
+        "label": "Anime",
+        "description": "",
+        "color": "style-pink",
+        "icon": "fa-folder",
+        "group": "library",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "missing-episodes",
+        "label": "Missing Episodes",
+        "description": "",
+        "color": "style-red",
+        "icon": "fa-list-check",
+        "group": "library",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      },
+      {
+        "key": "wrong-plex-match",
+        "label": "Wrong Plex Match",
+        "description": "",
+        "color": "style-orange",
+        "icon": "fa-triangle-exclamation",
+        "group": "library",
+        "follow_group_color": false,
+        "follow_group_icon": false,
+        "media_panel": true
+      }
+    ],
+    "rules": [
+      {
+        "name": "4K",
+        "description": "Tags a title with a video track at least 3840 pixels wide, leaving out cover art.",
+        "tags": [
+          "4k"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "video",
+            "field": "width",
+            "operator": "gte",
+            "values": [
+              "3840"
+            ],
+            "track": "same"
+          },
+          {
+            "source": "video",
+            "field": "format",
+            "operator": "neq",
+            "values": [
+              "PNG",
+              "V_MJPEG",
+              "JPEG"
+            ],
+            "track": "same"
+          }
+        ]
+      },
+      {
+        "name": "Dolby Vision",
+        "description": "Tags a title with a video track whose HDR format is Dolby Vision.",
+        "tags": [
+          "dolby-vision"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "video",
+            "field": "hdr_format",
+            "operator": "contains",
+            "values": [
+              "Dolby Vision"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "HDR10+",
+        "description": "Tags a title with a video track carrying HDR10+ metadata, which MediaInfo names SMPTE ST 2094 App 4.",
+        "tags": [
+          "hdr10"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "video",
+            "field": "hdr_format",
+            "operator": "contains",
+            "values": [
+              "SMPTE ST 2094 App 4"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Low Bitrate 1080p",
+        "description": "Tags a title with a 1080p video track under 2 Mbps.",
+        "tags": [
+          "low-bitrate"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "video",
+            "field": "resolution",
+            "operator": "eq",
+            "values": [
+              "1080p"
+            ],
+            "track": "same"
+          },
+          {
+            "source": "video",
+            "field": "bit_rate",
+            "operator": "lt",
+            "values": [
+              "2Mbps"
+            ],
+            "track": "same"
+          },
+          {
+            "source": "video",
+            "field": "bit_rate",
+            "operator": "gt",
+            "values": [
+              "0"
+            ],
+            "track": "same"
+          }
+        ]
+      },
+      {
+        "name": "Remux by File Name",
+        "description": "Tags a title with a file whose name says remux.",
+        "tags": [
+          "remux"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video",
+        "conditions": [
+          {
+            "source": "file",
+            "field": "filename",
+            "operator": "contains",
+            "values": [
+              "remux"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Atmos",
+        "description": "Tags a title with an audio track whose commercial name says Atmos.",
+        "tags": [
+          "atmos"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @audio, @disc",
+        "conditions": [
+          {
+            "source": "audio",
+            "field": "format_commercial_if_any",
+            "operator": "contains",
+            "values": [
+              "Atmos"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Dual Audio",
+        "description": "Tags a title with a file holding audio in two languages or more.",
+        "tags": [
+          "dual-audio"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "calc_audio",
+            "field": "language_count",
+            "operator": "gte",
+            "values": [
+              "2"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Commentary Track",
+        "description": "Tags a title with an audio track named as a commentary.",
+        "tags": [
+          "commentary"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "audio",
+            "field": "title",
+            "operator": "contains",
+            "values": [
+              "commentary"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "No English Subtitles",
+        "description": "Tags a title with a video file or disc image that has no English subtitle track that is not forced. Every English tag counts, such as en-US, and so does a track whose Forced field is empty. A subtitle file, a cover image, or an album's music never decides a title.",
+        "tags": [
+          "needs-subs"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video, @disc",
+        "conditions": [
+          {
+            "source": "general",
+            "field": "video_count",
+            "operator": "gte",
+            "values": [
+              "1"
+            ]
+          },
+          {
+            "source": "text",
+            "field": "language_normalized",
+            "operator": "eq",
+            "values": [
+              "EN"
+            ],
+            "track": "none"
+          },
+          {
+            "source": "text",
+            "field": "forced",
+            "operator": "neq",
+            "values": [
+              "1"
+            ],
+            "track": "none"
+          }
+        ]
+      },
+      {
+        "name": "Anime by Folder",
+        "description": "Tags a title inside a folder named Anime, such as /media/Anime/Show. A folder whose name only holds the word, such as Animes or Anime-Dual, does not count.",
+        "tags": [
+          "anime"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "",
+        "conditions": [
+          {
+            "source": "title",
+            "field": "title_path",
+            "operator": "contains",
+            "values": [
+              "/Anime/"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Missing Episodes",
+        "description": "Tags a series with a season that is missing episodes, and takes the tag off once it is complete.",
+        "tags": [
+          "missing-episodes"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "",
+        "conditions": [
+          {
+            "source": "calc_volume",
+            "field": "missing_entry_count",
+            "operator": "gt",
+            "values": [
+              "0"
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Wrong Plex Match",
+        "description": "Tags a series where Plex shows a file as another episode than the one its name says.",
+        "tags": [
+          "wrong-plex-match"
+        ],
+        "assignment_mode": "maintain",
+        "file_match_mode": "any_file",
+        "file_extensions": "@video",
+        "conditions": [
+          {
+            "source": "plex_entry",
+            "field": "shown_episode",
+            "operator": "eq",
+            "values": [
+              "another"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Scheduling;
+
+/**
+ * What one {@see IdleMemoryReleaser::releaseIfIdle()} pass did, which is usually nothing.
+ *
+ * The common outcome is a skip, and the reason for the skip carries the diagnostic value.
+ * "Someone used the app a minute ago", "the web tier could not be reached" and "every
+ * worker is already empty" are three different accounts of why an idle app still holds
+ * 600 MB, and a bare "did not release" tells them apart in none of the three.
+ */
+final readonly class IdleReleaseOutcome
+{
+    /** The feature is switched off in Settings. */
+    public const string REASON_DISABLED = 'disabled';
+    /** A classic deployment, where the process dies with the request and nothing accumulates. */
+    public const string REASON_NOT_WORKER_MODE = 'not-worker-mode';
+    /** The install waits for its claim code, so no worker has served the app to anyone. */
+    public const string REASON_UNCLAIMED = 'unclaimed';
+    /** The web tier served a counted request inside the idle window. */
+    public const string REASON_RECENT_ACTIVITY = 'recent-activity';
+    /** The tier is past its idle window and at least one worker was asked. */
+    public const string REASON_FANNED_OUT = 'fanned-out';
+    /**
+     * A previous pass drained every worker and the tier has served nothing since, so
+     * there is nothing to ask. This is the steady state of an idle night. Without it
+     * every 30-second tick fans out anyway, and each probe costs a loopback request and
+     * a `last_used_at` write.
+     */
+    public const string REASON_DRAINED = 'drained';
+    /**
+     * The last pass could not reach the web tier at all, and the stand-down that failure
+     * earned has not elapsed. It differs from "drained", which means every worker
+     * answered and had nothing left to give. This one means nobody answered.
+     */
+    public const string REASON_UNREACHABLE = 'unreachable';
+
+    public function __construct(
+        public string $reason,
+        /** Distinct workers that answered at all. */
+        public int $workersAsked = 0,
+        /** How many of those workers handed memory back. */
+        public int $workersReleased = 0,
+        /** Total bytes the OS got back across those workers. */
+        public int $freedBytes = 0,
+        /** Calls that failed outright, such as a web tier that is down or a rejected token. */
+        public int $errors = 0,
+        /**
+         * Release calls made. The gap between this and {@see $workersAsked} is the
+         * diagnostic, because a probe count far above the distinct worker count is the
+         * signature of a fanout that cannot reach past the worker answering it.
+         */
+        public int $probes = 0,
+    ) {}
+
+    /** Whether this pass got anything back, which is the one test for something happening. */
+    public function didRelease(): bool
+    {
+        return $this->workersReleased > 0;
+    }
+}

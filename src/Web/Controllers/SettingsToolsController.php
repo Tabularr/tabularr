@@ -1,0 +1,468 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Config\SettingsStoreReader;
+use App\Core\Models\ReaderMessage;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolLocator;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\MercureSettings;
+use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\InstallExternalToolsSystemTask;
+use App\Tools\Provisioning\HostPackage;
+use App\Tools\Provisioning\HostPackageManager;
+use App\Tools\Provisioning\InstallInstruction;
+use App\Tools\Provisioning\ToolInstallState;
+use App\Tools\Provisioning\ToolInstallStatus;
+use App\Tools\Provisioning\ToolInventory;
+use App\Tools\Provisioning\ToolPackage;
+use App\Web\Config\Icon;
+use App\Web\Config\SettingsPage;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\TaskLaunchNotice;
+use App\Web\Presenters\ViewEscape;
+use App\Web\Security\CsrfService;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * The Media Tools settings page: the external tool paths, the inline status under each
+ * one, and the card that installs the managed packages.
+ *
+ * The page's form saves through {@see SettingsSaveController::saveToolsPage()}.
+ */
+final class SettingsToolsController
+{
+    public function __construct(
+        private readonly ViewRenderer        $viewRenderer,
+        private readonly CsrfService         $csrfService,
+        private readonly MercureSettings     $mercureSettings,
+        private readonly Config              $config,
+        private readonly SettingsStoreReader $settingsStoreReader,
+        private readonly ToolLocator         $toolLocator,
+        private readonly ToolInventory       $toolInventory,
+        private readonly TaskHandler         $taskHandler,
+        private readonly ResultHandler       $resultHandler,
+        private readonly ByteFormatter       $byteFormatter,
+        private readonly HostPackageManager  $packageManager,
+        private readonly TaskRegistry $taskRegistry,
+    ) {}
+
+    /**
+     * Load values for a list of setting keys from each key's owning store.
+     *
+     * @param string[] $keys
+     * @return array<string, string>
+     */
+    private function loadSettingsForPage(array $keys): array
+    {
+        return $this->settingsStoreReader->loadForPage($keys);
+    }
+
+    public function toolsSettings(Request $request): Response
+    {
+        $values = $this->loadSettingsForPage(SettingsPage::Tools->keys());
+        $content = $this->viewRenderer->render('pages/settings/tools.php', [
+            'values' => $values,
+            'defaults' => SettingsRegistry::SETTING_DEFAULTS,
+            'external_tools' => $this->externalToolRows($values),
+            'showAdvancedSettings' => $this->config->settingBool('ui.show_advanced_settings'),
+        ]);
+
+        return $this->settingsLayout('Media Tools', 'tools', $content);
+    }
+
+    private function settingsLayout(string $title, string $activeNav, string $content): Response
+    {
+        $html = $this->viewRenderer->render('layout.php', [
+            'pageTitle' => $title,
+            'activeNav' => $activeNav,
+            'contentHtml' => $content,
+            'csrfToken' => $this->csrfService->ensureSessionToken(),
+            'mercureUrl' => $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem()]),
+        ]);
+
+        return Response::html($html);
+    }
+
+    /**
+     * One render-ready row per external tool.
+     *
+     * The label and the line saying what stops working come from {@see ExternalTool}
+     * rather than a table here. The health list names the same six tools, and a second copy
+     * of that vocabulary is a copy that drifts.
+     *
+     * @param array<string, mixed> $values The page's loaded settings.
+     * @return array<string, array{label: string, desc: string, path: string, resolved: string, status: string}>
+     */
+    private function externalToolRows(array $values): array
+    {
+        $rows = [];
+        foreach (ExternalTool::cases() as $tool) {
+            $key = $tool->settingKey();
+            $configured = trim(Cast::toString($values[$key] ?? ''));
+
+            // Where the empty field's PATH lookup lands, or '' when nothing is there. It
+            // is the honest answer to what this will run, so it becomes the in-field hint
+            // and the status line under the field stands down. See toolStatusHtml(). It is
+            // asked only for the field's own state, and a field the user has typed into
+            // gets the status line back, because the verdict is then about what they typed
+            // rather than about a fallback.
+            $located = $this->toolLocator->locateCandidate($tool, $configured);
+            $hintPath = $configured === '' && $located !== null ? $located : '';
+
+            $rows[$key] = [
+                'label'    => $tool->label(),
+                'desc'     => $tool->purpose(),
+                'path'     => $configured,
+                // What the empty field will actually run, so the hint describes the real
+                // fallback rather than inviting a path that is not needed. The full
+                // location when there is one, the bare binary name when the lookup found
+                // nothing, so "ffmpeg" beside a warning that it is not on PATH.
+                'resolved' => $hintPath !== '' ? 'Found: ' . $hintPath : $tool->value,
+                'status'   => $this->toolStatusHtml($tool, $configured, $located),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * POST /settings/validate-tool
+     *
+     * Reports whether the path being typed into an External tools field would actually
+     * run, the same way {@see SettingsDirectoryController::validateDirectory()} does for a directory. HX-Trigger-Name
+     * names the field (each input posts only itself via hx-params, but the trigger
+     * header is what keeps the answer tied to the right field either way).
+     */
+    public function validateTool(Request $request): Response
+    {
+        $triggerName = trim((string) $request->getHeader('HX-Trigger-Name', ''));
+        $tool = $this->toolForSettingKey($triggerName);
+        if ($tool === null) {
+            return Response::html('');
+        }
+
+        // This uses getInputParam() rather than getBodyParams(), because PHP rewrites '.'
+        // to '_' in $_POST keys, so the raw body carries `tools_ffmpeg_path` and a direct
+        // lookup of the real key finds nothing. It fails in the worst direction, because an
+        // empty value reads as no path configured, so every field reports a PATH lookup
+        // while the user watches their typing have no effect. The neighboring directory
+        // fields get away with the raw array only because their keys have no dots.
+        $candidate = Cast::toString($request->getInputParam($triggerName, ''));
+
+        return Response::html($this->toolStatusHtml(
+            $tool,
+            $candidate,
+            $this->toolLocator->locateCandidate($tool, $candidate),
+        ));
+    }
+
+    /** The tool a `tools.*_path` key belongs to, or null when the key is not one. */
+    private function toolForSettingKey(string $key): ?ExternalTool
+    {
+        foreach (ExternalTool::cases() as $tool) {
+            if ($tool->settingKey() === $key) {
+                return $tool;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The inline status for one tool field.
+     *
+     * An empty field is not an error, because it means the tool is found on PATH, which is
+     * the shipped default. It is still probed, because a PATH lookup that finds nothing is
+     * the state a user needs to see and would otherwise meet as a failing task hours
+     * later.
+     *
+     * @param string|null $located Where {@see ToolLocator::locateCandidate()} says this
+     *        candidate lands. Passed in rather than looked up here because the page render
+     *        needs the same answer for the in-field hint, and probing the filesystem twice
+     *        per tool for one verdict is a probe too many.
+     */
+    private function toolStatusHtml(ExternalTool $tool, string $candidate, ?string $located): string
+    {
+        $candidate = trim($candidate);
+
+        // A found tool with an empty field says so inside the field. The hint is the
+        // located path from externalToolRows(), laid where a placeholder sits and gone the
+        // moment the field is focused or typed into. Repeating it as a status line under
+        // the control gives each of the six rows a second line saying what the first said.
+        // Typing brings the line back, because the verdict is then about the path being
+        // typed and has to be visible while the hint is not.
+        if ($located !== null && $candidate === '') {
+            return '';
+        }
+
+        if ($located !== null) {
+            // The path is truncated to one line rather than wrapped, and carries the full
+            // string as a tooltip. A found tool's location is a confirmation rather than
+            // something to read character by character, and wrapped, a long
+            // `C:\Program Files` path pushes each of the six rows to two lines and leaves
+            // the column ragged. The `title` is on the span, so hovering anywhere on the
+            // line shows all of it.
+            return sprintf(
+                '<span class="dir-status--ok dir-status--single-line" title="Found: %s">'
+                . '<i class="' . Icon::ActionSucceeded->classes() . '"></i>'
+                . ' Found: <code class="dir-status-path">%s</code></span>',
+                ViewEscape::escape($located),
+                ViewEscape::escape($located),
+            );
+        }
+
+        // Ahead of the wordings below, because the file is there and the app refuses to start it.
+        $refusal = $this->toolLocator->refusal($tool, $candidate);
+        if ($refusal !== null) {
+            return Callout::html(ViewEscape::escape($refusal), CalloutTone::Warning, Icon::StatusWarning, small: true, bodyTag: 'div');
+        }
+
+        $downloadLink = sprintf(
+            '<a class="tool-download-link" href="%s" target="_blank" rel="noopener noreferrer">Download %s</a>',
+            ViewEscape::escape($tool->downloadUrl()),
+            ViewEscape::escape($tool->downloadProjectLabel()),
+        );
+
+        // This comes ahead of both wordings that report nothing found, because the file is
+        // there and both of them contradict the user about their own install. MediaInfo is
+        // the case that matters: the desktop installer writes a `MediaInfo.exe` with the
+        // name the CLI zip uses, and the app refuses it because running it opens a window
+        // instead of returning JSON.
+        $gui = $this->toolLocator->locateGuiCandidate($tool, $candidate);
+        if ($gui !== null) {
+            // This uses the app's callout from base.css rather than a status line, and it
+            // is the one verdict here that earns one. The other two are notes about a
+            // field, and this is a working install the app will not use, so the reader has
+            // to stop and change something. `--sm` is the field-sized variant, so it
+            // sits under a control without reading as heavier than the control itself.
+            //
+            // The path wraps rather than truncating on one line. `dir-status-path` is for a
+            // line that confirms something, and here the path is the finding, because it is
+            // how the reader knows which of their two MediaInfo installs was refused.
+            return Callout::html(
+                sprintf(
+                    'That is the <strong>%s desktop app</strong> at <code>%s</code>, not the'
+                    . ' command-line build, and it opens a window instead of returning data. %s',
+                    ViewEscape::escape($tool->label()),
+                    ViewEscape::escape($gui),
+                    $downloadLink,
+                ),
+                CalloutTone::Warning,
+                Icon::StatusWarning,
+                small: true,
+                bodyTag: 'div',
+            );
+        }
+
+        if ($candidate === '') {
+            return sprintf(
+                '<span class="dir-status--warn"><i class="' . Icon::StatusWarning->classes() . '"></i> '
+                . 'Not on PATH. Give a full path to <code>%s</code>, or install it. %s</span>',
+                ViewEscape::escape($tool->value),
+                $downloadLink,
+            );
+        }
+
+        return '<span class="dir-status--warn"><i class="' . Icon::StatusWarning->classes() . '"></i> '
+            . 'No file at that path. ' . $downloadLink . '</span>';
+    }
+
+    /**
+     * GET /partials/settings/managed-tools
+     *
+     * The install card under External tools. It is fetched rather than rendered inline
+     * because it is also the refresh target after an install finishes, so one piece of
+     * markup and one route keep what the page opens with and what it re-renders to from
+     * drifting.
+     *
+     * It is re-read on every request and has no cache of its own. A marker file and
+     * {@see \App\Core\Process\ToolAvailability} answer what is installed and whether it
+     * runs, and the moment anybody looks at this card is the moment after something changed
+     * one of them.
+     */
+    public function managedToolsPartial(Request $request): Response
+    {
+        $statuses = $this->toolInventory->statuses();
+
+        return Response::html($this->viewRenderer->render('partials/settings-managed-tools.php', [
+            'supported'       => $this->toolInventory->supportsThisPlatform(),
+            'rows'            => $this->managedToolRows($statuses),
+            'anythingMissing' => $this->anythingMissing($statuses),
+            'instruction'     => $this->missingToolsInstruction($statuses),
+        ]));
+    }
+
+    /**
+     * The commands that install the packages that do not run here, or null when every package
+     * runs. A callout that named a present tool would tell the user to install what they have.
+     *
+     * @param list<ToolInstallStatus> $statuses
+     */
+    private function missingToolsInstruction(array $statuses): ?InstallInstruction
+    {
+        $missing = [];
+        foreach ($statuses as $status) {
+            if (!$status->isRunnable()) {
+                $missing[] = HostPackage::forToolPackage($status->package);
+            }
+        }
+
+        return $missing === [] ? null : $this->packageManager->instruction($missing);
+    }
+
+    /**
+     * Whether "Install Everything Missing" has anything to do.
+     *
+     * This is not the same as any row being actionable. A package the user installed
+     * themselves reads as not installed by this app and keeps its own Install button, and
+     * pressing that asks to replace it with the app's copy, which they are allowed to want.
+     * It is not missing, and the all-run skips it, so a button offering to install
+     * everything missing on a box where nothing is missing does nothing and says nothing
+     * about why.
+     *
+     * A managed copy that has stopped running, through a deleted tree or a quarantine,
+     * counts as missing, because something has to be re-fetched for the app to work.
+     *
+     * @param list<ToolInstallStatus> $statuses
+     */
+    private function anythingMissing(array $statuses): bool
+    {
+        foreach ($statuses as $status) {
+            if (!$status->isRunnable() || $status->state() === ToolInstallState::UpdateAvailable) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * POST /partials/settings/install-tool
+     *
+     * Queues {@see \App\Tasks\System\InstallExternalToolsSystemTask} for one package, or
+     * for all three when `package` is empty. The response is the shared status banner
+     * carrying the job id, which is what lets the page correlate the Mercure progress
+     * events that follow. It is the contract the database actions use.
+     *
+     * The launch is not the install. It returns as soon as the job is queued, because a
+     * 34 MB download inside a request would hold PHP's session lock for its duration and
+     * freeze every other tab in that browser.
+     */
+    public function installToolPartial(Request $request): Response
+    {
+        // The refusals below answer 200 and are swapped in as the banner text they are,
+        // because each is an answer to the user's question. A request thrown out for a bad
+        // token is not, and it never reaches here: CsrfGuard answers it 403 from the kernel,
+        // which the front end treats as a transport failure through `htmx:responseError`, so
+        // the buttons re-arm instead of waiting for progress events that never come.
+        if (!$this->toolInventory->supportsThisPlatform()) {
+            $instruction = $this->missingToolsInstruction($this->toolInventory->statuses());
+
+            return Response::html($this->toolInstallStatusHtml(
+                'Tabularr installs these tools only on Windows. '
+                    . ($instruction === null ? 'Every tool is already available' : $instruction->sentence()) . '.',
+                'error',
+            ));
+        }
+
+        // Empty is a real value here, meaning all three, so an unrecognized name must not
+        // be normalized into it. The task validates the same way and refuses, and a
+        // mistyped name should not cost the user a queued job to find that out.
+        $requested = trim($request->getStringInput('package'));
+        if ($requested !== '' && ToolPackage::tryFrom($requested) === null) {
+            return Response::html($this->toolInstallStatusHtml('Unknown tool package: ' . $requested, 'error'));
+        }
+
+        $result = $this->taskHandler->launch([
+            'task_key'        => $this->taskRegistry->keyFor(InstallExternalToolsSystemTask::class),
+            'trigger_source' => 'manual',
+            'options'        => ['package' => $requested],
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+
+        if ($result->isFailure()) {
+            return Response::html($this->toolInstallStatusHtml(
+                'The install could not be queued: ' . ReaderMessage::of($result),
+                'error',
+            ));
+        }
+
+        /** @var array<string, mixed> $payload */
+        $payload = $result->getValue();
+        $jobId = Cast::toInt($payload['job_id'] ?? 0);
+        $state = TaskLaunchNotice::state($payload);
+
+        $label = $requested === ''
+            ? 'the external tools'
+            : (ToolPackage::from($requested)->label());
+
+        return Response::html($this->toolInstallStatusHtml(
+            $state === 'queued' ? 'Installing ' . $label . ' is queued.' : 'Downloading and installing ' . $label . '…',
+            $state,
+            $jobId,
+        ));
+    }
+
+    /** The shared settings status banner, scoped to the tool-install card. */
+    private function toolInstallStatusHtml(string $message, string $state, int $jobId = 0): string
+    {
+        return $this->viewRenderer->render('partials/settings-tools-status.php', [
+            'message'  => $message,
+            'isError'  => $state === 'error',
+            'state'    => $state,
+            'targetId' => 'managed-tools-status',
+            'action'   => 'tool-install',
+            'jobId'    => $jobId,
+        ]);
+    }
+
+    /**
+     * One render-ready row per installable package.
+     *
+     * The view gets strings and booleans rather than the DTOs, for the same reason every
+     * other settings partial does: a template that calls methods on a domain object ends
+     * up being where domain decisions are made, and this one already has enough to say.
+     *
+     * @param list<ToolInstallStatus> $statuses
+     * @return list<array<string, mixed>>
+     */
+    private function managedToolRows(array $statuses): array
+    {
+        $rows = [];
+        foreach ($statuses as $status) {
+            $state = $status->state();
+
+            $rows[] = [
+                'package'          => $status->package->value,
+                'label'            => $status->package->label(),
+                'state'            => $state->value,
+                'actionLabel'      => $state->actionLabel(),
+                'actionable'       => $state->isActionable(),
+                'installedVersion' => $status->installedVersion ?? '',
+                'availableVersion' => $status->availableVersion,
+                'size'             => $this->byteFormatter->format($status->downloadBytes),
+                'runnable'         => $status->isRunnable(),
+                'resolvedPath'     => $status->resolvedPath ?? '',
+                'missing'          => implode(', ', $status->missingTools),
+                'providedBySystem' => $status->isProvidedBySystem(),
+                'runsManagedCopy'  => $status->runsManagedCopy,
+                'runningVersion'   => $status->runningVersion(),
+                'homepageUrl'      => $status->package->homepageUrl(),
+            ];
+        }
+
+        return $rows;
+    }
+}

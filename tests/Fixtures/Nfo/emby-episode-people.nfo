@@ -1,0 +1,56 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <plot />
+  <outline />
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-26 03:36:50</dateadded>
+  <title>Serenity</title>
+  <actor>
+    <name>Nathan Fillion</name>
+    <role>Malcolm "Mal" Reynolds</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Gina Torres</name>
+    <role>Zoë Washburne</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Alan Tudyk</name>
+    <role>Hoban &lt;Wash&gt; Washburne &amp; co</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Ron Glass</name>
+    <type>GuestStar</type>
+  </actor>
+  <actor>
+    <name>Gareth Davies</name>
+    <type>Producer</type>
+  </actor>
+  <actor>
+    <name>渡辺 信一郎</name>
+    <role>監督</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Björk Guðmundsdóttir</name>
+    <role>Self</role>
+    <type>GuestStar</type>
+  </actor>
+  <actor>
+    <name>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</name>
+    <role>BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB</role>
+    <type>Actor</type>
+  </actor>
+  <director>Joss Whedon</director>
+  <writer>Tim Minear</writer>
+  <writer>Joss Whedon</writer>
+  <credits>Tim Minear</credits>
+  <credits>Joss Whedon</credits>
+  <year>2002</year>
+  <sorttitle>Serenity</sorttitle>
+  <runtime>23</runtime>
+  <episode>1</episode>
+  <season>1</season>
+</episodedetails>

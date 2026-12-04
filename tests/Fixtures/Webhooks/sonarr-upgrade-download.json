@@ -1,0 +1,140 @@
+{
+  "series": {
+    "id": 1,
+    "title": "42 Moon",
+    "titleSlug": "42-moon",
+    "path": "/media/Series/TV-MAIN/42 Moon (2026) {tvdb-900312}",
+    "tvdbId": 900312,
+    "tvMazeId": 73371,
+    "tmdbId": 900372,
+    "imdbId": "tt90002869",
+    "type": "standard",
+    "year": 2026,
+    "genres": [
+      "Crime",
+      "Drama",
+      "Thriller"
+    ],
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCover/1/banner.jpg?lastWrite=639242279522341999",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900312/banners/6977ce0718c2d.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/1/poster.jpg?lastWrite=639242279522832009",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900312/posters/6951f4c436b8d.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/1/fanart.jpg?lastWrite=639242279523302019",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900312/backgrounds/69823dda05ff5.jpg"
+      },
+      {
+        "coverType": "clearlogo",
+        "url": "/MediaCover/1/clearlogo.png?lastWrite=639242279523582024",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900312/clearlogo/6977cdedc2bb7.png"
+      }
+    ],
+    "tags": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    }
+  },
+  "episodes": [
+    {
+      "id": 58,
+      "episodeNumber": 1,
+      "seasonNumber": 1,
+      "title": "Chapter 1",
+      "overview": "An invented synopsis.",
+      "airDate": "2026-02-18",
+      "airDateUtc": "2026-02-18T08:00:00Z",
+      "seriesId": 1,
+      "tvdbId": 10189056
+    }
+  ],
+  "episodeFile": {
+    "id": 2027,
+    "relativePath": "Season 01/42 Moon (2026) - S01E01 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - Chapter 1 -TEAM [UPGRADE].mkv",
+    "path": "/media/Series/TV-MAIN/42 Moon (2026) {tvdb-900312}/Season 01/42 Moon (2026) - S01E01 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - Chapter 1 -TEAM [UPGRADE].mkv",
+    "quality": "WEBDL-1080p",
+    "qualityVersion": 1,
+    "releaseGroup": "GROUP",
+    "size": 575581663,
+    "dateAdded": "2026-10-25T08:06:40.7288175Z",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3 Atmos",
+      "audioLanguages": [
+        "eng"
+      ],
+      "height": 800,
+      "width": 1920,
+      "subtitles": [
+        "eng"
+      ],
+      "videoCodec": "x265",
+      "videoDynamicRange": "",
+      "videoDynamicRangeType": ""
+    },
+    "sourcePath": "/media/Traps/group/sonarr/42 Moon (2026) - S01E01 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - Chapter 1 -TEAM [UPGRADE].mkv"
+  },
+  "isUpgrade": true,
+  "deletedFiles": [
+    {
+      "id": 2026,
+      "relativePath": "Season 01/42 Moon (2026) - S01E01 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - Chapter 1 -TEAM [CR].mkv",
+      "path": "/media/Series/TV-MAIN/42 Moon (2026) {tvdb-900312}/Season 01/42 Moon (2026) - S01E01 - [AMZN][WEBDL-1080p][EAC3 Atmos 5.1][x265] - Chapter 1 -TEAM [CR].mkv",
+      "quality": "WEBDL-1080p",
+      "qualityVersion": 1,
+      "releaseGroup": "GROUP",
+      "size": 575581663,
+      "dateAdded": "2026-10-25T08:06:35.1801787Z",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "mediaInfo": {
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3 Atmos",
+        "audioLanguages": [
+          "eng"
+        ],
+        "height": 800,
+        "width": 1920,
+        "subtitles": [
+          "eng"
+        ],
+        "videoCodec": "x265",
+        "videoDynamicRange": "",
+        "videoDynamicRangeType": ""
+      }
+    }
+  ],
+  "customFormatInfo": {
+    "customFormats": [
+      {
+        "id": 8,
+        "name": "AMZN"
+      }
+    ],
+    "customFormatScore": 0
+  },
+  "release": {
+    "releaseType": "unknown"
+  },
+  "eventType": "Download",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}

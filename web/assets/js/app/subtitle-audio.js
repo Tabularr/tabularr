@@ -1,0 +1,123 @@
+/**
+ * The audio track menu of Edit Subtitles' two players, the preview column's and step 2's, which
+ * Basic Sync, Cover and the other steps share.
+ *
+ * A person syncs a subtitle against the sound of its own language, which is not always the
+ * video's default audio, so the menu starts on the audio track whose language matches the
+ * subtitle's and on the default otherwise. A track the person picks holds for that video while
+ * the dialog stays open, so moving between the video's subtitles and steps keeps it, and a new
+ * dialog starts over. The menu names each track as the Media page's player does, and only a
+ * video with more than one audio track draws it. A switch resumes where the video was playing.
+ */
+
+import {createComboBox} from "app/combobox";
+import {iconClasses} from "app/icons";
+import {previewTrackLabel} from "app/track-label";
+
+/** @type {Map<number, number>} the audio stream a person picked for each video while the dialog is open */
+const picked = new Map();
+
+/** Forgets every pick, for a new Edit Subtitles dialog. */
+export function forgetAudioPicks() {
+    picked.clear();
+}
+
+/**
+ * The language of a subtitle as its row in the dialog's tree says it, or "" when the row is not
+ * there or names no language.
+ *
+ * @param {string} sourceKey the subtitle's source key
+ * @returns {string}
+ */
+export function subtitleLanguage(sourceKey) {
+    if (sourceKey === "") {
+        return "";
+    }
+    const row = document.querySelector(`#subtitle-manager .sm-row[data-key="${CSS.escape(sourceKey)}"]`);
+    const code = row instanceof HTMLElement ? String(row.dataset.language || "") : "";
+    return code === "??" ? "" : code;
+}
+
+/**
+ * The audio stream a player starts with: the one the person picked for this video, else the
+ * default track among those in the subtitle's language, else the first in that language, else
+ * the stream playback would choose.
+ *
+ * @param {number} videoId
+ * @param {Array<*>} tracks the `audio_tracks` of `/ui/files/{id}/mediainfo`
+ * @param {string} language the subtitle's language code, or ""
+ * @param {number} fallback the stream playback would choose, the default or the first
+ * @returns {number}
+ */
+export function startingAudio(videoId, tracks, language, fallback) {
+    const indexes = tracks.map((track) => Number(track.index));
+    const kept = picked.get(videoId);
+    if (kept !== undefined && indexes.includes(kept)) {
+        return kept;
+    }
+    const code = language.trim().toLowerCase();
+    if (code !== "") {
+        const same = tracks.filter((track) => String(track.language || "").trim().toLowerCase() === code);
+        const match = same.find((track) => track.is_default === true) ?? same[0];
+        if (match !== undefined && Number.isFinite(Number(match.index))) {
+            return Number(match.index);
+        }
+    }
+    return fallback;
+}
+
+/**
+ * Draws the menu into `bar` for a video with more than one audio track, starting on `selected`,
+ * and hides the bar otherwise. A pick switches the player's audio and is kept for the video.
+ *
+ * @param {HTMLElement} bar
+ * @param {number} videoId
+ * @param {Array<*>} tracks the `audio_tracks` of `/ui/files/{id}/mediainfo`
+ * @param {number} selected the stream the player started with
+ * @param {{setAudio: (index: number) => Promise<void>}} player
+ * @param {(index: number) => void} [onPick] told the stream a pick switched to
+ */
+export function drawAudioMenu(bar, videoId, tracks, selected, player, onPick = () => {}) {
+    if (tracks.length < 2) {
+        bar.hidden = true;
+        bar.replaceChildren();
+        return;
+    }
+    bar.hidden = false;
+    bar.innerHTML = `<label class="sm-audio-label"><i class="${iconClasses("music")}" aria-hidden="true"></i> Audio:</label><div class="sm-audio-combo"></div>`;
+    const container = /** @type {HTMLElement} */ (bar.querySelector(".sm-audio-combo"));
+    createComboBox({
+        container,
+        options: tracks.map((track) => ({value: String(track.index), label: previewTrackLabel(track, "audio")})),
+        selectedValue: String(selected),
+        className: "sm-audio-combobox",
+        onChange: (/** @type {string} */ value) => {
+            const index = Number(value);
+            if (!Number.isFinite(index)) {
+                return;
+            }
+            picked.set(videoId, index);
+            onPick(index);
+            void player.setAudio(index);
+        },
+    });
+}
+
+/**
+ * The bar the menu is drawn in, made once a player host and kept after its player, so the
+ * menu sits below the video.
+ *
+ * @param {HTMLElement} host
+ * @returns {HTMLElement}
+ */
+export function audioBar(host) {
+    const existing = host.querySelector(":scope > .sm-audio");
+    if (existing instanceof HTMLElement) {
+        return existing;
+    }
+    const bar = document.createElement("div");
+    bar.className = "sm-audio";
+    bar.hidden = true;
+    host.append(bar);
+    return bar;
+}

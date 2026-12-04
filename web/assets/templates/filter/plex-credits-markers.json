@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Plex Credits Markers",
+  "category": "Plex",
+  "description": "Finds episodes with Plex credits markers. Plex fills this in once Get Latest from All Plex Libraries runs with Fetch Episode Details on.",
+  "keywords": ["skip", "ending", "media server"],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_entry",
+        "field": "has_credits_marker",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

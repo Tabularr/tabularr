@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Rename\RenameMoveList;
+use PHPUnit\Framework\TestCase;
+
+final class RenameMoveListTest extends TestCase
+{
+    public function testRecordAppendsTheMoveToTheJobsGroup(): void
+    {
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::once())->method('appendToGroupList')
+            ->with(3, 'rename-moves', 'moves', ['old_path' => '/a/old.mkv', 'new_path' => '/a/new.mkv'])
+            ->willReturn(Result::successWithInt(1));
+        $recorder = new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 3);
+
+        RenameMoveList::record($recorder, '/a/old.mkv', '/a/new.mkv');
+        RenameMoveList::record(null, '/a/x.mkv', '/a/y.mkv');
+    }
+
+    /**
+     * The video that left a name last is followed through its later moves, a sidecar's move and
+     * a move from another name of the stem aside, though it went back to a name it had before.
+     */
+    public function testTheVideoThatLeftANameIsFoundWhereItIsNow(): void
+    {
+        $moves = [
+            [1, ['old_path' => '/s/E02.mkv', 'new_path' => '/s/E07.mkv', 'item_id' => 4]],
+            [2, ['old_path' => '/s/E02.mkv', 'new_path' => '/s/E03.mkv', 'item_id' => 5]],
+            [2, ['old_path' => '/s/E02.en.srt', 'new_path' => '/s/E03.en.srt', 'sidecar_of' => '/s/E03.mkv']],
+            [2, ['old_path' => '/s/E02 - Other.mkv', 'new_path' => '/s/E09.mkv']],
+            [3, ['old_path' => '/s/E03.mkv', 'new_path' => '/t/E04.mkv', 'item_id' => 5]],
+            [4, ['old_path' => '/t/E04.mkv', 'new_path' => '/s/E03.mkv', 'item_id' => 5]],
+            [5, ['old_path' => '/s/E03.mkv', 'new_path' => '/u/E04.mkv', 'item_id' => 5]],
+        ];
+        $repository = self::createStub(TaskResultRepository::class);
+        $repository->method('groupListItemsStartingWith')->willReturnCallback(static function (string $group, string $list, string $field, string $prefix) use ($moves): Result {
+            $rows = [];
+            foreach ($moves as $index => [$jobId, $item]) {
+                if (is_string($item[$field] ?? null) && str_starts_with($item[$field], $prefix)) {
+                    $rows[] = ['job_id' => $jobId, 'index' => $index, 'item' => $item, 'since' => 1_700_000_000 + $jobId];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $recorder = new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 9);
+
+        self::assertSame(['old_path' => '/s/E02.mkv', 'now' => '/u/E04.mkv', 'item_id' => 5, 'since' => 1_700_000_002], RenameMoveList::videoThatLeft($recorder, '/s/E02.mkv'), 'The run that left the name says since when.');
+        self::assertSame(['old_path' => '/s/E02.mkv', 'now' => '/u/E04.mkv', 'item_id' => 5, 'since' => 1_700_000_002], RenameMoveList::videoThatLeft($recorder, '/s/E02.mp4'), 'Any video of the stem.');
+        self::assertNull(RenameMoveList::videoThatLeft($recorder, '/s/E05.mkv'));
+        self::assertNull(RenameMoveList::videoThatLeft(null, '/s/E02.mkv'));
+    }
+
+    public function testFromGroupValuesKeepsOnlyCompleteMovesInOrder(): void
+    {
+        $moves = RenameMoveList::fromGroupValues(['moves' => [
+            ['old_path' => '/a/1', 'new_path' => '/a/2'],
+            ['old_path' => '', 'new_path' => '/a/3'],
+            'not a move',
+            ['old_path' => '/a/4'],
+            ['old_path' => '/a/5', 'new_path' => '/a/6'],
+        ]]);
+
+        self::assertSame([
+            ['old_path' => '/a/1', 'new_path' => '/a/2'],
+            ['old_path' => '/a/5', 'new_path' => '/a/6'],
+        ], $moves);
+        self::assertSame([], RenameMoveList::fromGroupValues([]));
+        self::assertSame([], RenameMoveList::fromGroupValues(['moves' => 'broken']));
+    }
+}

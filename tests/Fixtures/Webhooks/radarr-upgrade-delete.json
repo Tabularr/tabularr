@@ -1,0 +1,74 @@
+{
+  "movie": {
+    "id": 1,
+    "title": "Rokuro OVA 9: Summit Exam on Fire! and Rokuro vs. Yamakawari!",
+    "year": 2011,
+    "releaseDate": "2011-10-28",
+    "folderPath": "/media/Videos/Anime/Rokuro OVA 9 Summit Exam on Fire! and Rokuro vs. Yamakawari! (2011) {tmdb-900349}",
+    "tmdbId": 900349,
+    "imdbId": "tt9000050",
+    "overview": "An invented synopsis.",
+    "genres": [
+      "Animation",
+      "Action"
+    ],
+    "images": [
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/1/poster.jpg?lastWrite=639285123775435467",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/aaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/1/fanart.jpg?lastWrite=639285123776845524",
+        "remoteUrl": "https://image.tmdb.org/t/p/original/bbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg"
+      }
+    ],
+    "tags": [],
+    "originalLanguage": {
+      "id": 8,
+      "name": "Japanese"
+    }
+  },
+  "movieFile": {
+    "id": 1051,
+    "relativePath": "Rokuro OVA 9 Summit Exam on Fire! and Rokuro vs... (2011) {tmdb-900349} {imdb-tt9000050} [Bluray-1080p][DTS 5.1][EN+JA][8bit][x265] -GROUPXY [CR].mkv",
+    "path": "/media/Videos/Anime/Rokuro OVA 9 Summit Exam on Fire! and Rokuro vs. Yamakawari! (2011) {tmdb-900349}/Rokuro OVA 9 Summit Exam on Fire! and Rokuro vs... (2011) {tmdb-900349} {imdb-tt9000050} [Bluray-1080p][DTS 5.1][EN+JA][8bit][x265] -GROUPXY [CR].mkv",
+    "quality": "Bluray-1080p",
+    "qualityVersion": 1,
+    "releaseGroup": "GROUP",
+    "indexerFlags": "0",
+    "size": 503590360,
+    "dateAdded": "2026-10-25T08:06:55.0437825Z",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      },
+      {
+        "id": 8,
+        "name": "Japanese"
+      }
+    ],
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "DTS",
+      "audioLanguages": [
+        "eng",
+        "jpn"
+      ],
+      "height": 1036,
+      "width": 1916,
+      "subtitles": [
+        "eng"
+      ],
+      "videoCodec": "x265",
+      "videoDynamicRange": "",
+      "videoDynamicRangeType": ""
+    }
+  },
+  "deleteReason": "upgrade",
+  "eventType": "MovieFileDelete",
+  "instanceName": "Radarr",
+  "applicationUrl": ""
+}

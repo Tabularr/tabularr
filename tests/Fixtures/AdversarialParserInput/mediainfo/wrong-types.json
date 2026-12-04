@@ -1,0 +1,51 @@
+{
+    "creatingLibrary": {
+        "version": [
+            "24.01"
+        ]
+    },
+    "media": {
+        "track": [
+            {
+                "@type": "General",
+                "FileSize": [
+                    "big"
+                ],
+                "Duration": "about an hour",
+                "VideoCount": [
+                    "1"
+                ],
+                "IsStreamable": [
+                    "Yes"
+                ],
+                "extra": "not-a-map"
+            },
+            {
+                "@type": "Video",
+                "ID": [
+                    "1"
+                ],
+                "Width": "wide",
+                "Height": null,
+                "Language": [
+                    "en"
+                ],
+                "Default": "perhaps"
+            },
+            {
+                "@type": "Audio",
+                "Channels": "5.1ish",
+                "SamplingRate": [
+                    "48000"
+                ]
+            },
+            {
+                "@type": "Text",
+                "ElementCount": "many"
+            },
+            "a track that is a string",
+            42,
+            null
+        ]
+    }
+}

@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Realtime\Mercure\Events;
+
+use App\Realtime\Mercure\MercureEvent;
+use App\Realtime\Mercure\MercureEvents;
+
+/**
+ * Task progress and life-cycle event.
+ *
+ * Published to /tasks and /tasks/{jobId} by every task execution path. It names the task by
+ * key and by label. {@see \App\Realtime\Mercure\MercurePublisher} fills an empty label.
+ */
+final readonly class TaskProgressEvent implements MercureEvent
+{
+    private const int VERSION = 1;
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    private function __construct(
+        private int     $jobId,
+        private string  $status,
+        private int     $percent,
+        private string  $message,
+        private ?string $currentFile,
+        private string  $taskKey,
+        private array   $extra,
+        private ?int    $mediaFileId,
+        private string  $taskLabel,
+        private string  $taskIcon = '',
+    ) {}
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    public static function make(
+        int     $jobId,
+        string  $status,
+        int     $percent,
+        string  $message,
+        ?string $currentFile,
+        string  $taskKey,
+        array   $extra = [],
+        ?int    $mediaFileId = null,
+        string  $taskLabel = '',
+    ): self {
+        return new self($jobId, $status, $percent, $message, $currentFile, $taskKey, $extra, $mediaFileId, $taskLabel);
+    }
+
+    /**
+     * Minimal progress event for job-queued notifications, and for a cancel, which carries
+     * the percent the run reached.
+     */
+    public static function queued(int $jobId, string $taskKey, string $status, int $percent = 0): self
+    {
+        return new self($jobId, $status, max(0, min(100, $percent)), 'Job ' . $status . '.', null, $taskKey, [], null, '');
+    }
+
+    /** The task's key, which may be empty for an operation that is not a task run. */
+    public function taskKey(): string
+    {
+        return $this->taskKey;
+    }
+
+    /** The task's label, or an empty string until the publisher fills it. */
+    public function taskLabel(): string
+    {
+        return $this->taskLabel;
+    }
+
+    /** The same event with the task's label and its Font Awesome icon. */
+    public function withTask(string $taskLabel, string $taskIcon): self
+    {
+        return new self($this->jobId, $this->status, $this->percent, $this->message, $this->currentFile, $this->taskKey, $this->extra, $this->mediaFileId, $taskLabel, $taskIcon);
+    }
+
+    public function eventType(): string
+    {
+        return MercureEvents::TASK_PROGRESS;
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        $base = [
+            'version'      => self::VERSION,
+            'event_type'   => MercureEvents::TASK_PROGRESS,
+            'task_job_id'  => $this->jobId,
+            'status'       => $this->status,
+            'percent'      => max(0, min(100, $this->percent)),
+            'message'      => $this->message,
+            'current_file' => $this->currentFile,
+            'task_key'     => $this->taskKey,
+            'task_label'   => $this->taskLabel,
+            'timestamp'    => date(DATE_ATOM),
+        ];
+        if ($this->taskIcon !== '') {
+            $base['task_icon'] = $this->taskIcon;
+        }
+        if ($this->mediaFileId !== null && $this->mediaFileId > 0) {
+            $base['media_file_id'] = $this->mediaFileId;
+        }
+        return array_merge($base, $this->extra);
+    }
+}

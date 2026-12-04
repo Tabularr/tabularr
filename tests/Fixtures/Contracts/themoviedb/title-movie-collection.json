@@ -1,0 +1,187 @@
+{
+    "product": "themoviedb",
+    "case": "title-movie-collection",
+    "product_version": "3",
+    "recorded_at": "2026-11-29T07:40:41+00:00",
+    "why": "A movie in a collection answers the collection with its id, and the budget and revenue in US dollars.",
+    "trimmed": {
+        "/alternative_titles/titles": 85,
+        "/release_dates/results": 60
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/movie/11?append_to_response=external_ids%2Calternative_titles%2Crelease_dates&language=en-US",
+        "query": {
+            "append_to_response": "external_ids,alternative_titles,release_dates",
+            "language": "en-US"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sun, 29 Nov 2026 07:39:54 GMT"
+        },
+        "body": {
+            "adult": false,
+            "backdrop_path": "/zqkmTXzjkAgXmEWLRsY4UpTWCeo.jpg",
+            "belongs_to_collection": {
+                "id": 10,
+                "name": "Star Wars Collection",
+                "poster_path": "/pWVLFh4OuejTpUaDQbB1C4zoS2p.jpg",
+                "backdrop_path": "/iY2ujEY2m68OTTlPFTiHub9joHS.jpg"
+            },
+            "budget": 11000000,
+            "genres": [
+                {
+                    "id": 12,
+                    "name": "Adventure"
+                },
+                {
+                    "id": 28,
+                    "name": "Action"
+                },
+                {
+                    "id": 878,
+                    "name": "Science Fiction"
+                }
+            ],
+            "homepage": "http://link.fixture/mmbug/dpqn-gqki-mjwlnoy-qc-r-icf-mbug",
+            "id": 11,
+            "imdb_id": "tt7447178",
+            "origin_country": [
+                "US"
+            ],
+            "original_language": "en",
+            "original_title": "Oziv Jzeu",
+            "overview": "Umbofsso Fdgc ju rddbpuyd xvh fuum ofssoof gc jua ddbp Ydrxvhcf umbofs oo dgcpj arddbp yd xvhc uumb fss ofdgcpju Rddbpu. Rxvhcfuumbo Ssoo Dgcpjuard bpu drxvhcf umbofss Ofd Cpju rddb uydrxvhc uumb fss ofdgcpju rddbp ydr V9-F8 mbo S-0OF gc juardd puy rxvhcfuum ofssoofd cpj arddbpu drxvh fuu bofssoo dg pju Rddbpu.",
+            "popularity": 31.0933,
+            "poster_path": "/fai0rspsNeJCS69wHNjOdWxcI7P.jpg",
+            "production_companies": [
+                {
+                    "id": 1,
+                    "logo_path": "/tlVSws0RvvtPBwViUyOFAO0vcQS.png",
+                    "name": "Lucasfilm Ltd.",
+                    "origin_country": "US"
+                }
+            ],
+            "production_countries": [
+                {
+                    "iso_3166_1": "US",
+                    "name": "United States"
+                }
+            ],
+            "release_date": "1977-05-25",
+            "revenue": 775398007,
+            "runtime": 121,
+            "softcore": false,
+            "spoken_languages": [
+                {
+                    "english_name": "English",
+                    "iso_639_1": "en",
+                    "name": "English"
+                }
+            ],
+            "status": "Released",
+            "tagline": "K qdva badl mbd ae p oydvzu yko, jqd abba...",
+            "title": "Oziv Jzeu",
+            "video": false,
+            "vote_average": 8.2,
+            "vote_count": 23242,
+            "external_ids": {
+                "imdb_id": "tt7447178",
+                "wikidata_id": "Q18412",
+                "facebook_id": "UdgrUizv",
+                "instagram_id": "dbvkmzuc",
+                "twitter_id": "dbvkmzuc"
+            },
+            "alternative_titles": {
+                "titles": [
+                    {
+                        "iso_3166_1": "IT",
+                        "title": "Kunzde nugdalzh",
+                        "type": "Traduzione"
+                    },
+                    {
+                        "iso_3166_1": "SE",
+                        "title": "Jcqe Ktna: Mewvvt QJ 海 Lvtj nejc",
+                        "type": ""
+                    },
+                    {
+                        "iso_3166_1": "ES",
+                        "title": "Txmf Sdpj: Hrx Hqnyk Dijqbpjvp",
+                        "type": "modern title"
+                    }
+                ]
+            },
+            "release_dates": {
+                "results": [
+                    {
+                        "iso_3166_1": "AR",
+                        "release_dates": [
+                            {
+                                "certification": "ATP",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "",
+                                "release_date": "1997-03-27T00:00:00.000Z",
+                                "type": 3
+                            },
+                            {
+                                "certification": "ATP",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "",
+                                "release_date": "1977-12-25T00:00:00.000Z",
+                                "type": 3
+                            }
+                        ]
+                    },
+                    {
+                        "iso_3166_1": "AT",
+                        "release_dates": [
+                            {
+                                "certification": "12",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "",
+                                "release_date": "1997-03-21T00:00:00.000Z",
+                                "type": 3
+                            }
+                        ]
+                    },
+                    {
+                        "iso_3166_1": "AU",
+                        "release_dates": [
+                            {
+                                "certification": "PG",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "Special Edition",
+                                "release_date": "1997-03-19T00:00:00.000Z",
+                                "type": 3
+                            },
+                            {
+                                "certification": "PG",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "Re-Release",
+                                "release_date": "1982-04-29T00:00:00.000Z",
+                                "type": 3
+                            },
+                            {
+                                "certification": "PG",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "",
+                                "release_date": "1977-10-27T00:00:00.000Z",
+                                "type": 3
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

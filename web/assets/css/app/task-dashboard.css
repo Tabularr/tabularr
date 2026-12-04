@@ -1,0 +1,866 @@
+/* The Task dashboard.
+   It has three regions:
+   1. .td-active holds large cards for the queued, starting, running and
+      cancel_requested states.
+   2. A list toolbar holds the summary pills and the search, pause and bulk controls.
+   3. .td-history holds compact rows for completed, failed and canceled jobs.
+   It consumes design tokens alone, and status color comes from --td-status-*
+   below. */
+
+.task-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-11);
+    padding: var(--space-11) var(--space-12);
+    max-width: var(--page-body-width);
+    margin: 0 auto;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Page header (title + Run Task) */
+.td-page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-9);
+    flex-wrap: wrap;
+}
+
+.td-page-head-title {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.td-page-head-title h1 {
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--text-emphasis);
+    margin: 0;
+}
+
+.td-page-head-sub {
+    font-size: var(--text-sm);
+    color: var(--text);
+}
+
+/* Region headings */
+.td-region-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+.td-region-title {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    margin: 0;
+}
+
+/* The run's state colors the dot of its filter chip, as it colors the dot of its history row. */
+.td-status-filter {
+    --state-dot-color: var(--td-status, var(--neutral-icon));
+}
+
+/* 1. Active Now cards */
+.td-active-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: var(--space-9);
+    margin-bottom: var(--space-12);
+}
+
+/* A run is a `card card--flush card--stripe`. The run's state colors the status badge on
+   it, and the stripe tells a system task from a user task, following .task-chip's
+   convention. */
+.td-run {
+    --badge-tone-bg: var(--td-status-bg);
+    --badge-tone-border: var(--td-status-border);
+    --badge-tone-text: var(--td-status-text);
+    --card-stripe: var(--task-user);
+
+    display: flex;
+    flex-direction: column;
+}
+
+.td-run.is-system {
+    --card-stripe: var(--task-system);
+}
+
+.td-run-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding: var(--space-10) var(--space-12) var(--space-6);
+}
+
+.td-run-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.td-run-id {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.td-run-title {
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Progress block */
+.td-run-progress {
+    --progress-color: var(--td-status, var(--accent));
+    padding: 0 var(--space-12) var(--space-6);
+}
+
+.td-progress-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-6);
+    margin-bottom: var(--space-3);
+}
+
+.td-progress-pct {
+    font-size: var(--text-lg);
+    font-weight: 700;
+    color: var(--td-status-text, var(--accent));
+    font-variant-numeric: tabular-nums;
+}
+
+.td-progress-elapsed {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Result tally + stacked breakdown bar */
+.td-run-results {
+    padding: 0 var(--space-12) var(--space-6);
+}
+
+.td-tally {
+    display: flex;
+    gap: var(--space-8);
+    margin-bottom: var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--text);
+}
+
+.td-tally-summary {
+    display: block;
+    max-width: 100%;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The run's segments color themselves from its outcomes, in a bar drawn by `Progress`. */
+.td-breakdown-ok {
+    --progress-color: var(--task-result-success);
+}
+
+.td-breakdown-neutral {
+    --progress-color: var(--task-result-unchanged);
+}
+
+.td-breakdown-fail {
+    --progress-color: var(--task-result-failed);
+}
+
+.td-breakdown-blocked {
+    --progress-color: var(--task-result-blocked);
+}
+
+.td-breakdown-skip {
+    --progress-color: var(--task-result-skipped);
+}
+
+.td-breakdown-none {
+    --progress-color: var(--task-result-none);
+}
+
+/* Path + log detail */
+/* The card owns two columns, the labels and their values, and every row is a subgrid of
+   them, so the label column is as wide as the card's widest label and every value starts at
+   the same place. A label is never broken inside a word, which a fixed width did to SOURCES
+   and CHANGES, and a label added later widens the column rather than wrapping. */
+.td-run-detail {
+    padding: var(--space-4) var(--space-12) var(--space-6);
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+}
+
+.td-detail-row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: start;
+    min-width: 0;
+}
+
+.td-detail-label {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    /* This nudges the label down to the visual center of a single value line. It
+       matches an align-items:center look for the common one-line case and stays
+       pinned to the top when the value stacks over several lines. */
+    margin-top: 1px;
+}
+
+.td-detail-value {
+    font-size: var(--text-caption);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A value that is a sentence, such as who asked for a waiting scan, wraps rather than losing its
+   end, because a sentence cut after "32 times and the fi" no longer says what it means. */
+.td-detail-value.is-sentence {
+    white-space: normal;
+    overflow: visible;
+}
+
+/* The run's line wraps rather than losing its end, because the end is what moves while a run
+   counts, as in "Reading titles again from Jellyfin: 1,500 of 3,494.", and a line cut before its
+   count looks like a run that stands still. The row is always exactly four lines tall, so every
+   card in a row of the Tasks page lines up whether its run has written nothing yet or a line that
+   names a long path, and the rows below it stay where they are while the line changes. The line
+   is a column whose text is followed by a spacer that takes the room a short line leaves, so a
+   short line starts at the top. A line longer than four lines leaves the spacer no room, and the
+   column packs at its end, so the line overflows at the top, where it is hidden, and its last four
+   lines stay in view with the count. The span's title shows the whole line on hover. */
+.td-detail-value.is-log {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 4lh;
+    overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+}
+
+.td-detail-value.is-log::after {
+    flex: 1 0 0;
+    content: "";
+}
+
+/* The browser's note on a running card whose line has stood still, such as "This run is
+   still working, although its line last changed 4 minutes ago.", in its own row. It is a
+   sentence, so it wraps as the other sentence rows do. */
+.td-log-stale {
+    /* It is --text rather than --text-muted. The muted token sits at L
+       0.50 against the card surface in dark mode, and this is the one line on the
+       card that appears only when something may be wrong. An aside nobody can read
+       is worse than no aside, which is the reasoning .suggestion-flag in
+       top-search.css follows. */
+    color: var(--text);
+}
+
+.td-detail-row[hidden] {
+    display: none;
+}
+
+/* The stacked target paths: the dashboard shows the first three and an HTMX expand
+   shows the rest. */
+.td-path-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.td-path-line {
+    font-size: var(--text-caption);
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--font-mono);
+    margin-right: 25px;
+}
+
+/* The swap target for the show-all / show-fewer disclosure. It is a flex column
+   in its own right so the expanded paths keep the stack's spacing, and its
+   children stay laid out identically in both states. */
+.td-path-extra {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.td-path-extra:empty {
+    display: none;
+}
+
+.td-path-more {
+    align-self: flex-start;
+    border: none;
+    background: none;
+    padding: 0;
+    margin-top: var(--space-1);
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+    text-decoration: none;
+    text-underline-offset: 2px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.td-path-more:hover {
+    color: var(--accent-text);
+}
+
+/* Card actions */
+.td-run-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-6) var(--space-12);
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+}
+
+/* 2. History section + toolbar */
+.td-history-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-9);
+}
+
+/* The toolbar's first row: the history range at the start and the task kind at the end. */
+.td-history-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex: 1 0 100%;
+}
+
+/* The toolbar's summary pills. */
+.td-range {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.td-range-label {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.td-filters {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4) 0;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.td-filter-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    flex: 1 1 auto;
+}
+
+/* The history search, with the task kind filter in its addon. */
+/* 3. History list */
+
+/* The header strip is a `list-head` on the rows' grid. It centers its labels, where a
+   history row top-aligns its cells, and its checkbox drops the offset a row's checkbox
+   takes. */
+.td-row-header {
+    --list-head-inset: var(--space-10);
+}
+
+.td-row-header .td-row-check {
+    margin-top: 0;
+}
+
+/* A selected row, which `is-selected` marks while its checkbox is checked. */
+.td-row.is-selected {
+    background: var(--bg-selected);
+}
+
+.td-row.is-selected:hover {
+    background: var(--bg-selected-hover);
+}
+
+/* A toned badge keeps a tinted row off its wash. Where the theme sets no ground, the fill is
+   invalid and the badge draws its wash on the row. */
+.td-row:is(:hover, .is-selected) {
+    --badge-tone-fill: linear-gradient(var(--badge-tone-bg), var(--badge-tone-bg)), var(--badge-row-ground);
+}
+
+/* The list is a flush card. */
+.td-history-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.td-row,
+.td-row-header {
+    display: grid;
+    grid-template-columns: 28px 130px minmax(0, 1fr) 180px 120px 112px;
+    gap: var(--space-8);
+}
+
+.td-row {
+    /* How far the checkbox and the status sit below the row's top. Both cells share it, and the
+       checkbox cell takes the status line's own box, so the box and the status dot center on
+       one line for every status and width. */
+    --td-row-status-top: 10px;
+
+    align-items: start;
+    padding: var(--space-6) var(--space-10);
+    border-bottom: 1px solid var(--border-muted);
+    transition: background 0.12s;
+}
+
+/* The row columns are top-aligned, in .td-row above, so that a job with several
+   stacked target paths does not drag the shorter columns down with it. They all stay
+   a fixed distance from the row's top divider. The margin-top on each short column
+   below reproduces an align-items:center look for the common case, which is a title
+   and a single path line. */
+
+.td-row:last-child {
+    border-bottom: none;
+}
+
+.td-row:hover {
+    background: var(--bg-hover);
+}
+
+/* A reviewed run is dimmed rather than grayed, because it keeps live actions and its status
+   color. Hover or focus inside it brings it back to full strength. */
+.td-row.is-reviewed {
+    opacity: 0.6;
+}
+
+.td-row.is-reviewed:hover,
+.td-row.is-reviewed:focus-within {
+    opacity: 1;
+}
+
+/* The error filters add the review button, so the actions column widens to hold it. The
+   narrow tiers below restack the row and keep their own columns. */
+@media (width >= 960px) {
+    .td-history-list.is-review-list .td-row,
+    .td-history-list.is-review-list .td-row-header {
+        grid-template-columns: 28px 130px minmax(0, 1fr) 180px 120px 150px;
+    }
+}
+
+/* Review all, at the end of the list toolbar. */
+.td-review-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* A line at the foot of the list about runs the filter left out, with the button that shows them. */
+.td-list-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-10);
+    border-top: 1px solid var(--border-muted);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.td-row-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 1lh;
+    margin-top: var(--td-row-status-top);
+    font-size: var(--text-label);
+}
+
+.td-row-check input[type="checkbox"] {
+    accent-color: var(--ctl-check-accent);
+    cursor: pointer;
+}
+
+.td-row-status {
+    --state-dot-color: var(--td-status, var(--neutral-icon));
+
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-top: var(--td-row-status-top);
+    font-size: var(--text-label);
+}
+
+.td-row-status-dot {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 1lh;
+}
+
+.td-row-status-text {
+    font-weight: 500;
+    color: var(--text-emphasis);
+}
+
+.td-row-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.td-row-title {
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--text-emphasis);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.td-row-id {
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+/* A pointer to a related run, such as "Retried as #12", with the number opening its monitor. */
+.td-row-link {
+    font-size: var(--text-caption);
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+/* A row that stands for adjacent runs that failed the same way: its count beside the title,
+   and a disclosure under the message that lists the other runs, newest first. */
+.td-row-group {
+    font-size: var(--text-caption);
+}
+
+.td-row-group-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.td-row-group-run {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    color: var(--text-muted);
+}
+
+/* A failed run's message, read whole, so a path or a token without spaces wraps too. */
+.td-row-error {
+    color: var(--danger-text);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+}
+
+/* A system task's closing line, in the slot a file task fills with target paths. */
+.td-row-log {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.td-target-summary {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.td-row-breakdown {
+    --progress-color: var(--td-status, var(--running));
+    display: grid;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: 10px;
+}
+
+/* The row's bar is a run's progress, in its state's color, or its outcome segments. */
+.td-row-breakdown > .progress {
+    min-width: 56px;
+}
+
+.td-row-breakdown-num {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--text-caption);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* One clause per line, with the ellipsis moved down to the clause.
+   A result sentence is a list of independent facts joined by a middot, such as one
+   file processed and then no changes needed. This column is narrow enough that
+   clipping the whole string as one line threw away the conclusion, which is the half
+   a reader is looking for. Each clause fits on its own line, and the joined sentence
+   stays on their wrapper's `title`.
+
+   The live progress path in task-activity-refresh.js writes a plain text node here
+   on every event, which collapses the stack back to one line. That is correct,
+   because what it writes is one clause, such as 42% complete. */
+.td-summary-line {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A run's files still waiting in Staged files, one click from the page filtered to it. */
+.td-staged-link {
+    color: var(--accent-text);
+    text-decoration: none;
+}
+
+.td-staged-link:hover {
+    color: var(--accent-text-emphasis);
+}
+
+.td-row-time {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    text-align: right;
+    margin-top: 3px;
+}
+
+.td-row-rel {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.td-row-dur {
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.td-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-top: 5px;
+}
+
+/* The status modifier classes set the run state's solid color, text, wash and border on
+   .td-run, a status filter chip and .td-row. */
+.td-is-queued {
+    --td-status: var(--task-status-queued);
+    --td-status-text: var(--task-status-queued-text);
+    --td-status-bg: var(--task-status-queued-bg);
+    --td-status-border: var(--task-status-queued-border);
+}
+
+.td-is-starting {
+    --td-status: var(--task-status-running);
+    --td-status-text: var(--task-status-running-text);
+    --td-status-bg: var(--task-status-running-bg);
+    --td-status-border: var(--task-status-running-border);
+}
+
+.td-is-running {
+    --td-status: var(--task-status-running);
+    --td-status-text: var(--task-status-running-text);
+    --td-status-bg: var(--task-status-running-bg);
+    --td-status-border: var(--task-status-running-border);
+}
+
+.td-is-completed {
+    --td-status: var(--task-status-completed);
+    --td-status-text: var(--task-status-completed-text);
+    --td-status-bg: var(--task-status-completed-bg);
+    --td-status-border: var(--task-status-completed-border);
+}
+
+/* A run that finished with one or more items failing. It is amber, distinct from
+   the green of a clean success and the red of a run-level failure. The underscore is
+   intended, because this class is built as `td-is-{status}` from the raw
+   `completed_with_errors` JobLifecycle enum value, which is snake_case to match the
+   database, so the selector mirrors the enum rather than rewriting it at each
+   generation site. */
+/* stylelint-disable-next-line selector-class-pattern */
+.td-is-completed_with_errors,
+.td-is-nothing-done {
+    --td-status: var(--task-status-completed-with-errors);
+    --td-status-text: var(--task-status-completed-with-errors-text);
+    --td-status-bg: var(--task-status-completed-with-errors-bg);
+    --td-status-border: var(--task-status-completed-with-errors-border);
+}
+
+.td-is-failed {
+    --td-status: var(--task-status-failed);
+    --td-status-text: var(--task-status-failed-text);
+    --td-status-bg: var(--task-status-failed-bg);
+    --td-status-border: var(--task-status-failed-border);
+}
+
+.td-is-canceled {
+    --td-status: var(--task-status-canceled);
+    --td-status-text: var(--task-status-canceled-text);
+    --td-status-bg: var(--task-status-canceled-bg);
+    --td-status-border: var(--task-status-canceled-border);
+}
+
+/* A running job whose cancel has been requested. It is a transient state that
+   usually lasts under a second, so it shares the canceled color rather than
+   introducing a new one, and it does not fall back to the neutral default. */
+/* stylelint-disable-next-line selector-class-pattern */
+.td-is-cancel_requested {
+    --td-status: var(--task-status-canceled);
+    --td-status-text: var(--task-status-canceled-text);
+    --td-status-bg: var(--task-status-canceled-bg);
+    --td-status-border: var(--task-status-canceled-border);
+}
+
+/* The responsive tiers. See STYLE_GUIDELINES §12.
+
+   The six-column history grid restacks into one card per run. Re-spanning a couple
+   of cells and leaving the rest to fall where they may produced a scattered layout,
+   with cells landing in a sparse diagonal under a header strip that no longer
+   described them. Named areas state the stacked order:
+
+       [x]  task name and id                    status
+       [x]  progress bar
+       [x]  counts        when and duration    actions
+
+   The header strip is hidden rather than restacked, because column headings floating
+   over stacked cards label nothing. */
+@media (width < 960px) {
+    .td-row-header {
+        display: none;
+    }
+
+    .td-row {
+        /* The checkbox and the status open the first line, beside the task's name. */
+        --td-row-status-top: 0px;
+
+        grid-template-columns: 28px minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "check main   main status"
+            "check bar    bar  bar"
+            "check counts time actions";
+        gap: var(--space-3) var(--space-6);
+        align-items: center;
+        padding: var(--space-6) var(--space-8);
+    }
+
+    /* The staggered margin-tops above fake vertical centering for the wide layout's
+       top-aligned columns. Stacked, each cell owns its own line and the offsets
+       only knock the rows out of alignment. */
+    .td-row-time,
+    .td-row-actions {
+        margin-top: 0;
+    }
+
+    .td-row-check {
+        grid-area: check;
+        align-self: start;
+    }
+
+    .td-row-main {
+        grid-area: main;
+    }
+
+    .td-row-status {
+        grid-area: status;
+        place-self: start end;
+    }
+
+    .td-row-breakdown {
+        display: contents;
+    }
+
+    .td-row-breakdown > .progress {
+        grid-area: bar;
+    }
+
+    .td-row-breakdown-num,
+    .td-row-breakdown-num > span {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-5);
+    }
+
+    .td-row-breakdown-num {
+        grid-area: counts;
+        text-align: left;
+    }
+
+    .td-row-time {
+        grid-area: time;
+        flex-direction: row;
+        align-items: baseline;
+        gap: var(--space-4);
+    }
+
+    .td-row-actions {
+        grid-area: actions;
+    }
+
+    /* The range switch, a segmented control, owns the full width once the strip wraps. */
+    .td-range {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .td-range-options {
+        width: 100%;
+    }
+
+    .td-range-option {
+        flex: 1;
+    }
+}
+
+/* The notice above the history list that Read Only turned Retry and Undo off. */
+.td-access-notice {
+    margin-bottom: var(--space-5);
+}

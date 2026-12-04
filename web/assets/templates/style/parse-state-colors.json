@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Parse State Colors",
+  "category": "Metadata",
+  "description": "Colors parsing states, sets a film's extras and disc files apart from the film, and highlights loose titles and unparsed filenames with background badges.",
+  "keywords": [
+    "unparsed",
+    "classification",
+    "loose",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ps_film",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Film"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ps_extra",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Extra"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-indigo"
+        },
+        "when": []
+      },
+      {
+        "id": "ps_disc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Disc"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "ps_ep",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Episode"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "ps_track",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Track"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "ps_loose",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Loose title"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ps_comp",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Companion"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ps_bad",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "parse_state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Unparsed"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": false
+        },
+        "when": []
+      }
+    ]
+  }
+}

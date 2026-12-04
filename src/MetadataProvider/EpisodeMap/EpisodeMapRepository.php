@@ -1,0 +1,779 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MetadataProvider\EpisodeMap;
+
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+use App\Library\Extensions\FileTypeService;
+use App\MediaManager\MediaManagerWinningRow;
+use App\MediaServer\Support\MediaServerWinningRow;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\MetadataProviderEpisode;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
+
+/**
+ * Reads what the episode map compares and writes `metadataprovider_entry_matches`, with the counts
+ * on the title row and the mark on each season row. See docs/METADATA_PROVIDERS.md "The episode map".
+ *
+ * A person's row is read and never written here. A match equal to the stored one writes nothing.
+ */
+class EpisodeMapRepository
+{
+    private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($db, $logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($db, $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The winning row, the lowest connection, of each provider that holds episodes of these series.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<list<EpisodeMapTitle>>
+     */
+    public function titles(array $titleIds): Result
+    {
+        $in = SqlFragment::inList('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the winning subquery is a static title correlation */
+        $rows = $this->runner->fetchAll(
+            'SELECT p.id, p.media_title_id, p.connection_id, p.service, p.episode_order, p.order_randomized, p.episode_map_key, p.episodes_fit, p.episodes_to_review,
+                    CAST(p.tmdb_id AS TEXT) IS p.provider_id AS is_tmdb, CAST(p.tvdb_id AS TEXT) IS p.provider_id AS is_tvdb,
+                    mt.title, p.title AS provider_title, mmt.title AS manager_title
+               FROM metadataprovider_titles p
+               JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
+               LEFT JOIN mediamanager_titles mmt ON mmt.id = ' . MediaManagerWinningRow::titleWinningIdSubquery('mt.id') . '
+              WHERE ' . $in->sql . ' AND p.episodes_fetched_at IS NOT NULL
+                AND p.id = ' . MetadataProviderWinningRow::episodesRowIdSql('p.media_title_id', 'p.service') . '
+              ORDER BY p.media_title_id, p.connection_id',
+            $in->bindings + [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+            'episode map titles',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(
+            array_map(EpisodeMapTitle::fromRow(...), $rows->getValue()),
+            'Episode map titles read.',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * The provider's episodes of a series, by season, number, and place.
+     *
+     * @return Result<list<MetadataProviderEpisode>>
+     */
+    public function episodes(int $titleId, int $connectionId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT season_number, episode_number, absolute_number, provider_id, name, air_date, duration
+               FROM metadataprovider_entries
+              WHERE media_title_id = :media_title_id AND connection_id = :connection_id
+              ORDER BY season_number, episode_number, position, id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'episode map provider episodes',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): MetadataProviderEpisode => new MetadataProviderEpisode(
+            RowCast::int($row['season_number'] ?? null),
+            RowCast::int($row['episode_number'] ?? null),
+            RowCast::nullableInt($row['absolute_number'] ?? null),
+            RowCast::string($row['provider_id'] ?? null),
+            RowCast::string($row['name'] ?? null),
+            RowCast::nullableString($row['air_date'] ?? null),
+            RowCast::nullableFloat($row['duration'] ?? null),
+        ), $rows->getValue()), 'Provider episodes read.', LogLevel::Debug);
+    }
+
+    /**
+     * The media entries of a series as the sources beside the metadata providers describe them.
+     *
+     * @return Result<list<FileEpisode>>
+     */
+    public function files(int $titleId): Result
+    {
+        $bindings = [':media_title_id' => [$titleId, SQLITE3_INTEGER]];
+        /* sql-identifier: the winning subquery is a static title correlation */
+        $entries = $this->runner->fetchAll(
+            'SELECT me.id, mv.number AS season_number, me.number, me.absolute_number, mme.title, mme.release_date
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+              WHERE me.media_title_id = :media_title_id
+              ORDER BY mv.number, me.number',
+            $bindings,
+            'episode map entries',
+            LogCategory::forClass(self::class),
+        );
+        if ($entries->isFailure()) {
+            return $entries;
+        }
+        // CROSS JOIN keeps the read inside the title. Without it the planner may start at the live files.
+        $items = $this->runner->fetchAll(
+            'SELECT mei.media_entry_id, mei.media_item_id, mf.filename, mf.file_extension, g.duration
+               FROM media_entries me
+              CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
+               LEFT JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+               LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
+              WHERE me.media_title_id = :media_title_id
+              ORDER BY mei.media_item_id, mf.id',
+            $bindings,
+            'episode map files',
+            LogCategory::forClass(self::class),
+        );
+        if ($items->isFailure()) {
+            return $items;
+        }
+        $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
+        $held = [];
+        foreach ($items->getValue() as $row) {
+            $entryId = RowCast::int($row['media_entry_id'] ?? null);
+            $held[$entryId]['items'][RowCast::int($row['media_item_id'] ?? null)] = true;
+            if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
+                $held[$entryId]['file'] ??= ['name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null)];
+            }
+        }
+
+        return Result::successWithArray(array_map(static function (array $row) use ($held): FileEpisode {
+            $entryId = RowCast::int($row['id'] ?? null);
+            $file = $held[$entryId]['file'] ?? null;
+
+            return new FileEpisode(
+                $entryId,
+                RowCast::nullableInt($row['season_number'] ?? null),
+                RowCast::int($row['number'] ?? null),
+                RowCast::nullableInt($row['absolute_number'] ?? null),
+                RowCast::string($row['title'] ?? null),
+                RowCast::nullableString($row['release_date'] ?? null),
+                $file['seconds'] ?? null,
+                array_keys($held[$entryId]['items'] ?? []),
+                $file['name'] ?? '',
+            );
+        }, $entries->getValue()), 'Entries read.', LogLevel::Debug);
+    }
+
+    /**
+     * The episode ids the media servers in use hold for a series' entries, by scheme and entry. An
+     * item that matched another work gives none.
+     *
+     * @return Result<array<string, array<int, list<string>>>>
+     */
+    public function serverIds(int $titleId): Result
+    {
+        /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
+        $rows = $this->runner->fetchAll(
+            'SELECT DISTINCT s.media_entry_id, s.tmdb_id, s.tvdb_id
+               FROM media_entries me
+              CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
+              WHERE me.media_title_id = :media_title_id AND (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND s.echoes_nfo = 0' . MediaServerWinningRow::inUsePredicate('s') . '
+                AND NOT EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = s.connection_id
+                                 AND t.remote_library_id IS s.remote_library_id AND t.matched_another_work = 1' . MediaServerWinningRow::inUsePredicate('t') . ')
+              ORDER BY s.media_entry_id, s.tmdb_id, s.tvdb_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode map server ids',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $ids = [];
+        foreach ($rows->getValue() as $row) {
+            foreach ([ExternalIdScheme::Tmdb, ExternalIdScheme::Tvdb] as $scheme) {
+                $entryId = RowCast::int($row['media_entry_id'] ?? null);
+                $id = RowCast::string($row[$scheme->value . '_id'] ?? null);
+                $held = $ids[$scheme->value][$entryId] ?? [];
+                if ($id !== '' && !in_array($id, $held, true)) {
+                    $ids[$scheme->value][$entryId] = [...$held, $id];
+                }
+            }
+        }
+
+        return Result::successWithArray($ids, 'Server IDs read.', LogLevel::Debug);
+    }
+
+    /**
+     * The stored matches of a series for one provider, keyed by entry id.
+     *
+     * @return Result<array<int, EpisodeMatch>>
+     */
+    public function matches(int $titleId, string $service): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT m.media_entry_id, m.state, m.provider_id, m.provider_ids_json, m.proofs_json
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service
+              WHERE me.media_title_id = :media_title_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
+            'episode map matches',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $matches = [];
+        foreach ($rows->getValue() as $row) {
+            $ids = array_values(array_filter(Json::decodeArrayOrEmpty(RowCast::string($row['provider_ids_json'] ?? null)), is_string(...)));
+            $first = RowCast::string($row['provider_id'] ?? null);
+            $matches[RowCast::int($row['media_entry_id'] ?? null)] = new EpisodeMatch(
+                EpisodeMatchState::from(RowCast::string($row['state'] ?? null)),
+                $ids !== [] ? $ids : ($first === '' ? [] : [$first]),
+                EpisodeProof::maskOf(array_values(array_filter(Json::decodeArrayOrEmpty(RowCast::string($row['proofs_json'] ?? null)), is_string(...)))),
+            );
+        }
+
+        return Result::successWithArray($matches, 'Matches read.', LogLevel::Debug);
+    }
+
+    /**
+     * What each entry of a series was answered to be on one provider, for another provider's id.
+     *
+     * @return Result<array<int, string>> Keyed by entry id, an answer of none left out.
+     */
+    public function conversions(int $titleId, string $service): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT m.media_entry_id, m.converted_id
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.converted_id <> ''
+              WHERE me.media_title_id = :media_title_id",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
+            'episode map conversions',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $ids = [];
+        foreach ($rows->getValue() as $row) {
+            $ids[RowCast::int($row['media_entry_id'] ?? null)] = RowCast::string($row['converted_id'] ?? null);
+        }
+
+        return Result::successWithArray($ids, 'Conversions read.', LogLevel::Debug);
+    }
+
+    /**
+     * The entries with a file that the map gives none of a provider's episodes while the provider
+     * lists one no entry has, and that another provider's map is sure of. A title's entries past
+     * {@see SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE} wait for its next fetch.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @param list<string> $from The provider types whose episode ids can be converted.
+     * @param string $askedBefore An answer older than this is asked again.
+     * @return Result<list<array{matchId: int, seriesId: string, episodeId: string}>>
+     */
+    public function conversionsDue(array $titleIds, string $service, int $connectionId, array $from, string $askedBefore): Result
+    {
+        if ($from === []) {
+            return Result::successWithArray([], 'No provider to convert from.', LogLevel::Debug);
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $titles = SqlFragment::inList('me.media_title_id', $titleIds, $allocator);
+        $types = SqlFragment::inList('o.service', $from, $allocator);
+        $rows = $this->runner->fetchAll(
+            "SELECT m.id, me.media_title_id, p.provider_id AS series_id, o.provider_id AS episode_id
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.joined = 0 AND m.state <> 'person'
+               JOIN metadataprovider_entry_matches o ON o.media_entry_id = me.id AND o.joined = 1 AND o.state IN ('sure', 'person') AND " . $types->sql . "
+               JOIN metadataprovider_titles p ON p.media_title_id = me.media_title_id AND p.connection_id = :connection_id
+              WHERE " . $titles->sql . "
+                AND (m.converted_from IS NOT o.provider_id OR m.converted_at < :asked_before)
+                AND EXISTS (SELECT 1 FROM media_entry_items mei CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                             WHERE mei.media_entry_id = me.id)
+              ORDER BY me.media_title_id, me.id",
+            $titles->bindings + $types->bindings + [
+                ':service'       => [$service, SQLITE3_TEXT],
+                ':connection_id' => [$connectionId, SQLITE3_INTEGER],
+                ':asked_before'  => [$askedBefore, SQLITE3_TEXT],
+            ],
+            'episode map conversions due',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $due = [];
+        $perTitle = [];
+        $free = [];
+        foreach ($rows->getValue() as $row) {
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $free[$titleId] ??= $this->listsAFreeEpisode($titleId, $service, $connectionId);
+            if ($free[$titleId] instanceof Result) {
+                return $free[$titleId];
+            }
+            $perTitle[$titleId] = ($perTitle[$titleId] ?? 0) + 1;
+            if ($free[$titleId] && $perTitle[$titleId] <= SettingsRegistry::EPISODE_ID_CONVERSIONS_PER_TITLE) {
+                $due[] = [
+                    'matchId'   => RowCast::int($row['id'] ?? null),
+                    'seriesId'  => RowCast::string($row['series_id'] ?? null),
+                    'episodeId' => RowCast::string($row['episode_id'] ?? null),
+                ];
+            }
+        }
+
+        return Result::successWithArray($due, 'Conversions due read.', LogLevel::Debug);
+    }
+
+    /**
+     * Whether the provider lists an episode of a series that no entry joins.
+     *
+     * @return bool|Result<never>
+     */
+    private function listsAFreeEpisode(int $titleId, string $service, int $connectionId): bool|Result
+    {
+        $listed = $this->runner->fetchColumnList(
+            'SELECT DISTINCT provider_id FROM metadataprovider_entries WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+            'episode map listed ids',
+            LogCategory::forClass(self::class),
+        );
+        $matches = $this->matches($titleId, $service);
+        if ($listed->isFailure() || $matches->isFailure()) {
+            return Result::databaseFailure('The free episodes of a series could not be read.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $held = [];
+        foreach ($matches->getValue() as $match) {
+            $held += $match->joins() ? array_fill_keys($match->providerIds, true) : [];
+        }
+
+        return array_any($listed->getValue(), static fn(mixed $id): bool => !isset($held[RowCast::string($id)]));
+    }
+
+    /**
+     * Keeps what a provider answered for another provider's episode ids.
+     *
+     * @param list<array{matchId: int, from: string, id: string}> $answers
+     * @return Result<int>
+     */
+    public function saveConversions(array $answers): Result
+    {
+        if ($answers === []) {
+            return Result::successWithInt(0, 'No conversion to keep.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $failure = null;
+        $written = $this->transactions->runImmediate(function () use ($answers, &$failure): int|false {
+            foreach ($answers as $answer) {
+                $saved = $this->runner->execute(
+                    'UPDATE metadataprovider_entry_matches SET converted_from = :from, converted_id = :id, converted_at = :now WHERE id = :match_id',
+                    [
+                        ':from'     => [$answer['from'], SQLITE3_TEXT],
+                        ':id'       => [$answer['id'], SQLITE3_TEXT],
+                        ':now'      => [DbClock::now(), SQLITE3_TEXT],
+                        ':match_id' => [$answer['matchId'], SQLITE3_INTEGER],
+                    ],
+                    'episode map conversion',
+                    LogCategory::forClass(self::class),
+                );
+                if ($saved->isFailure()) {
+                    $failure = $saved;
+
+                    return false;
+                }
+            }
+
+            return count($answers);
+        }, 'episode map conversions');
+        if ($failure instanceof Result) {
+            return $failure;
+        }
+
+        return is_int($written)
+            ? Result::successWithInt($written, 'Conversions kept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure('The episode ID conversions were not kept.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Deletes the automatic matches of the series among these whose provider holds no episodes any
+     * longer, with the counts of its orders that were read from them. A person's answers stay.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @param list<string> $services Every provider type that could hold them.
+     * @param array<int, array<string, true>> $held The titles and providers that hold episodes.
+     * @return Result<int> The matches deleted.
+     */
+    public function forgetWithoutEpisodes(array $titleIds, array $services, array $held): Result
+    {
+        $deleted = 0;
+        foreach ($services as $service) {
+            $without = array_values(array_filter($titleIds, static fn(int $titleId): bool => !isset($held[$titleId][$service])));
+            if ($without === []) {
+                continue;
+            }
+            $in = SqlFragment::inList('me.media_title_id', $without, new SqlPlaceholderAllocator());
+            $bindings = $in->bindings + [':service' => [$service, SQLITE3_TEXT]];
+            $found = $this->runner->fetchColumnList(
+                "SELECT m.id FROM media_entries me
+                   JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service AND m.state <> 'person'
+                  WHERE " . $in->sql,
+                $bindings,
+                'episode map matches without episodes',
+                LogCategory::forClass(self::class),
+            );
+            if ($found->isFailure()) {
+                return Result::databaseFailure($found->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            $titles = SqlFragment::inList('media_title_id', $without, new SqlPlaceholderAllocator());
+            $uncounted = $this->runner->execute(
+                'UPDATE metadataprovider_episode_orders SET at_number = NULL, at_another = NULL, needs_review = NULL, without_match = NULL, newest_fits = NULL, score_key = NULL
+                  WHERE ' . $titles->sql . ' AND service = :service AND score_key IS NOT NULL',
+                $titles->bindings + [':service' => [$service, SQLITE3_TEXT]],
+                'episode order counts without episodes',
+                LogCategory::forClass(self::class),
+            );
+            if ($uncounted->isFailure()) {
+                return $uncounted;
+            }
+            foreach (array_chunk($found->getValue(), 500) as $ids) {
+                $list = SqlFragment::inList('id', $ids, new SqlPlaceholderAllocator());
+                $done = $this->runner->execute("DELETE FROM metadataprovider_entry_matches WHERE state <> 'person' AND " . $list->sql, $list->bindings, 'episode map forget', LogCategory::forClass(self::class));
+                if ($done->isFailure()) {
+                    return $done;
+                }
+                $deleted += $done->getValue();
+            }
+        }
+
+        return Result::successWithInt($deleted, 'Matches without episodes deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Keeps a person's answer for one entry of a series: the provider's episodes it holds, or none.
+     *
+     * @param list<string> $providerIds
+     * @return Result<int> 0 when the entry is no entry of the series.
+     */
+    public function answer(int $titleId, int $entryId, string $service, array $providerIds): Result
+    {
+        return $this->runner->execute(
+            "INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
+             SELECT me.id, :service, 'person', :provider_id, :provider_ids_json, NULL, :joined, :now, :now FROM media_entries me WHERE me.id = :media_entry_id AND me.media_title_id = :media_title_id
+             ON CONFLICT (media_entry_id, service) DO UPDATE SET state = 'person', provider_id = excluded.provider_id,
+                    provider_ids_json = excluded.provider_ids_json, proofs_json = NULL, joined = excluded.joined, updated_at = excluded.updated_at",
+            [
+                ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
+                ':media_title_id'    => [$titleId, SQLITE3_INTEGER],
+                ':service'           => [$service, SQLITE3_TEXT],
+                ':provider_id'       => self::text($providerIds[0] ?? null),
+                ':provider_ids_json' => self::text(count($providerIds) > 1 ? Json::encodeValue($providerIds) : null),
+                ':joined'            => [$providerIds === [] ? 0 : 1, SQLITE3_INTEGER],
+                ':now'               => [DbClock::now(), SQLITE3_TEXT],
+            ],
+            'episode map answer',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The stored matches of a series for one provider as their columns hold them, or of one entry,
+     * for {@see putBack()}.
+     *
+     * @return Result<list<array<string, mixed>>>
+     */
+    public function rowsOf(int $titleId, string $service, ?int $entryId = null): Result
+    {
+        return $this->runner->fetchAll(
+            'SELECT m.media_entry_id, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = :service
+              WHERE me.media_title_id = :media_title_id' . ($entryId === null ? '' : ' AND me.id = :media_entry_id'),
+            [
+                ':media_title_id' => [$titleId, SQLITE3_INTEGER],
+                ':service'        => [$service, SQLITE3_TEXT],
+            ] + ($entryId === null ? [] : [':media_entry_id' => [$entryId, SQLITE3_INTEGER]]),
+            'episode map rows',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Writes matches back as {@see rowsOf()} read them, where the merge that follows an answer failed.
+     * An entry it read none of loses the match it has.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @return Result<int>
+     */
+    public function putBack(int $titleId, string $service, array $rows, ?int $entryId = null): Result
+    {
+        return $this->transactions->runSavepoint(function () use ($titleId, $service, $rows, $entryId): Result {
+            if ($rows === [] && $entryId !== null) {
+                return $this->runner->execute(
+                    'DELETE FROM metadataprovider_entry_matches WHERE service = :service AND media_entry_id = (SELECT id FROM media_entries WHERE id = :media_entry_id AND media_title_id = :media_title_id)',
+                    [':service' => [$service, SQLITE3_TEXT], ':media_entry_id' => [$entryId, SQLITE3_INTEGER], ':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+                    'episode map answer undone',
+                    LogCategory::forClass(self::class),
+                );
+            }
+            $written = 0;
+            foreach ($rows as $row) {
+                $done = $this->runner->execute(
+                    'UPDATE metadataprovider_entry_matches SET state = :state, provider_id = :provider_id, provider_ids_json = :provider_ids_json, proofs_json = :proofs_json, joined = :joined
+                      WHERE media_entry_id = :media_entry_id AND service = :service',
+                    [
+                        ':state'             => [RowCast::string($row['state'] ?? null), SQLITE3_TEXT],
+                        ':provider_id'       => self::text(RowCast::nullableString($row['provider_id'] ?? null)),
+                        ':provider_ids_json' => self::text(RowCast::nullableString($row['provider_ids_json'] ?? null)),
+                        ':proofs_json'       => self::text(RowCast::nullableString($row['proofs_json'] ?? null)),
+                        ':joined'            => [RowCast::int($row['joined'] ?? null), SQLITE3_INTEGER],
+                        ':media_entry_id'    => [RowCast::int($row['media_entry_id'] ?? null), SQLITE3_INTEGER],
+                        ':service'           => [$service, SQLITE3_TEXT],
+                    ],
+                    'episode map answer undone',
+                    LogCategory::forClass(self::class),
+                );
+                if ($done->isFailure()) {
+                    return $done;
+                }
+                $written += $done->getValue();
+            }
+
+            return Result::successWithInt($written, 'Matches put back.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }, 'episode map answer undone');
+    }
+
+    /**
+     * Takes back a person's answers for a series, or for one entry of it. The next rebuild matches
+     * them again.
+     *
+     * @return Result<int>
+     */
+    public function clearAnswers(int $titleId, string $service, ?int $entryId = null): Result
+    {
+        return $this->runner->execute(
+            "UPDATE metadataprovider_entry_matches SET state = 'none', provider_id = NULL, provider_ids_json = NULL, joined = 0, updated_at = :now
+              WHERE service = :service AND state = 'person' AND media_entry_id IN (SELECT id FROM media_entries WHERE media_title_id = :media_title_id)"
+                . ($entryId === null ? '' : ' AND media_entry_id = :media_entry_id'),
+            [
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':media_title_id' => [$titleId, SQLITE3_INTEGER],
+                ':now'            => [DbClock::now(), SQLITE3_TEXT],
+            ] + ($entryId === null ? [] : [':media_entry_id' => [$entryId, SQLITE3_INTEGER]]),
+            'episode map answers clear',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Every match of a series as it is stored, a person's answers with them.
+     *
+     * @return Result<array<int, list<array<string, mixed>>>> By entry.
+     */
+    public function storedMatches(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT m.media_entry_id, m.service, m.state, m.provider_id, m.provider_ids_json, m.proofs_json, m.joined, m.converted_from, m.converted_id, m.converted_at
+               FROM media_entries me JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id
+              WHERE me.media_title_id = :media_title_id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode map stored matches',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $byEntry = [];
+        foreach ($rows->getValue() as $row) {
+            $byEntry[RowCast::int($row['media_entry_id'] ?? null)][] = $row;
+        }
+
+        return Result::successWithArray($byEntry, 'Matches read.', LogLevel::Debug);
+    }
+
+    /**
+     * Gives a file's matches to the entries it has now.
+     *
+     * @param list<int> $cleared The entries whose matches go first: those the file left, and those it has now.
+     * @param array<int, list<array<string, mixed>>> $given What {@see storedMatches()} read, by the entry it goes to.
+     * @return Result<null>
+     */
+    public function carry(array $cleared, array $given): Result
+    {
+        $failure = null;
+        $done = $this->transactions->runImmediate(function () use ($cleared, $given, &$failure): bool {
+            $in = SqlFragment::inList('media_entry_id', $cleared, new SqlPlaceholderAllocator());
+            $step = $this->runner->execute('DELETE FROM metadataprovider_entry_matches WHERE ' . $in->sql, $in->bindings, 'episode map matches cleared', LogCategory::forClass(self::class));
+            foreach ($given as $entryId => $rows) {
+                foreach ($step->isFailure() ? [] : $rows as $row) {
+                    $step = $this->runner->execute(
+                        'INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, converted_from, converted_id, converted_at, created_at, updated_at)
+                         VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :converted_from, :converted_id, :converted_at, :now, :now)',
+                        [
+                            ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
+                            ':service'           => [RowCast::string($row['service'] ?? null), SQLITE3_TEXT],
+                            ':state'             => [RowCast::string($row['state'] ?? null), SQLITE3_TEXT],
+                            ':provider_id'       => self::text(RowCast::nullableString($row['provider_id'] ?? null)),
+                            ':provider_ids_json' => self::text(RowCast::nullableString($row['provider_ids_json'] ?? null)),
+                            ':proofs_json'       => self::text(RowCast::nullableString($row['proofs_json'] ?? null)),
+                            ':joined'            => [RowCast::int($row['joined'] ?? null), SQLITE3_INTEGER],
+                            ':converted_from'    => self::text(RowCast::nullableString($row['converted_from'] ?? null)),
+                            ':converted_id'      => self::text(RowCast::nullableString($row['converted_id'] ?? null)),
+                            ':converted_at'      => self::text(RowCast::nullableString($row['converted_at'] ?? null)),
+                            ':now'               => [DbClock::now(), SQLITE3_TEXT],
+                        ],
+                        'episode map match carried',
+                        LogCategory::forClass(self::class),
+                    );
+                }
+            }
+            $failure = $step->isFailure() ? $step : null;
+
+            return $step->isSuccess();
+        }, 'episode map matches carried');
+        if ($failure instanceof Result) {
+            return Result::databaseFailure($failure->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $done === true
+            ? Result::success('Matches carried.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure('The episode matches were not carried.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes the maps of several series in one transaction. A map whose row another merge wrote
+     * since it was read is left for its title to be compared again, because the matches it leaves
+     * out stand only beside the ones it read.
+     *
+     * @param list<EpisodeMapWrite> $writes
+     * @return Result<array{written: int, stale: list<int>}> The matches written, and the titles to compare again.
+     */
+    public function save(array $writes): Result
+    {
+        if ($writes === []) {
+            return Result::successWithArray(['written' => 0, 'stale' => []], 'No episode map to write.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $failure = null;
+        $stale = [];
+        $written = $this->transactions->runImmediate(function () use ($writes, &$failure, &$stale): int|false {
+            $now = DbClock::now();
+            $count = 0;
+            $stale = [];
+            foreach ($writes as $write) {
+                $kept = $this->saveTitle($write);
+                if ($kept->isFailure()) {
+                    $failure = $kept;
+
+                    return false;
+                }
+                if ($kept->getValue() === 0) {
+                    $stale[$write->title->mediaTitleId] = $write->title->mediaTitleId;
+                    continue;
+                }
+                $seasons = $this->saveSeasons($write);
+                if ($seasons->isFailure()) {
+                    $failure = $seasons;
+
+                    return false;
+                }
+                foreach ($write->matches as $entryId => $match) {
+                    $saved = $this->saveMatch($entryId, $write->title->service, $match, $now);
+                    if ($saved->isFailure()) {
+                        $failure = $saved;
+
+                        return false;
+                    }
+                    $count += $saved->getValue();
+                }
+            }
+
+            return $count;
+        }, 'episode map');
+        if ($failure instanceof Result) {
+            return $failure;
+        }
+        if (!is_int($written)) {
+            return Result::databaseFailure('The episode map was not written.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray(['written' => $written, 'stale' => array_values($stale)], 'Episode map written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<int> */
+    private function saveMatch(int $entryId, string $service, EpisodeMatch $match, string $now): Result
+    {
+        $proofs = EpisodeProof::labelsOf($match->proofs);
+
+        return $this->runner->execute(
+            "INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at)
+             VALUES (:media_entry_id, :service, :state, :provider_id, :provider_ids_json, :proofs_json, :joined, :now, :now)
+             ON CONFLICT (media_entry_id, service) DO UPDATE SET state = excluded.state, provider_id = excluded.provider_id,
+                    provider_ids_json = excluded.provider_ids_json, proofs_json = excluded.proofs_json, joined = excluded.joined, updated_at = excluded.updated_at
+              WHERE metadataprovider_entry_matches.state <> 'person'",
+            [
+                ':media_entry_id'    => [$entryId, SQLITE3_INTEGER],
+                ':service'           => [$service, SQLITE3_TEXT],
+                ':state'             => [$match->state->value, SQLITE3_TEXT],
+                ':provider_id'       => self::text($match->providerIds[0] ?? null),
+                ':provider_ids_json' => self::text(count($match->providerIds) > 1 ? Json::encodeValue($match->providerIds) : null),
+                ':proofs_json'       => self::text($proofs === [] ? null : Json::encodeValue($proofs)),
+                ':joined'            => [$match->joins() ? 1 : 0, SQLITE3_INTEGER],
+                ':now'               => [$now, SQLITE3_TEXT],
+            ],
+            'episode map match',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** @return Result<int> */
+    private function saveSeasons(EpisodeMapWrite $write): Result
+    {
+        return $this->runner->execute(
+            'UPDATE metadataprovider_volumes SET joined = season_number IN (SELECT value FROM json_each(:joined))
+              WHERE media_title_id = :media_title_id AND connection_id = :connection_id
+                AND joined <> (season_number IN (SELECT value FROM json_each(:joined)))',
+            [
+                ':joined'         => [Json::encodeValue($write->joinedSeasons) ?? '[]', SQLITE3_TEXT],
+                ':media_title_id' => [$write->title->mediaTitleId, SQLITE3_INTEGER],
+                ':connection_id'  => [$write->title->connectionId, SQLITE3_INTEGER],
+            ],
+            'episode map seasons',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** @return Result<int> 1 when the row is as it was read, 0 when another merge wrote it. */
+    private function saveTitle(EpisodeMapWrite $write): Result
+    {
+        return $this->runner->execute(
+            'UPDATE metadataprovider_titles SET episodes_fit = :fit, episodes_at_number = :at_number, episodes_at_another = :at_another,
+                    episodes_without_match = :without_match, episodes_to_review = :to_review, newest_episode_fits = :newest_fits, episode_map_key = :map_key
+              WHERE id = :id AND COALESCE(episode_map_key, \'\') = :read_key',
+            [
+                ':read_key'      => [$write->title->mapKey, SQLITE3_TEXT],
+                ':fit'           => [$write->fits() ? 1 : 0, SQLITE3_INTEGER],
+                ':at_number'     => [$write->atNumber, SQLITE3_INTEGER],
+                ':at_another'    => [$write->atAnother, SQLITE3_INTEGER],
+                ':without_match' => [$write->withoutMatch, SQLITE3_INTEGER],
+                ':to_review'     => [$write->toReview, SQLITE3_INTEGER],
+                ':newest_fits'   => $write->newestFits === null ? [null, SQLITE3_NULL] : [$write->newestFits ? 1 : 0, SQLITE3_INTEGER],
+                ':map_key'       => [$write->mapKey, SQLITE3_TEXT],
+                ':id'            => [$write->title->rowId, SQLITE3_INTEGER],
+            ],
+            'episode map counts',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /** @return array{0: string|null, 1: int} */
+    private static function text(?string $value): array
+    {
+        return $value === null || $value === '' ? [null, SQLITE3_NULL] : [$value, SQLITE3_TEXT];
+    }
+}

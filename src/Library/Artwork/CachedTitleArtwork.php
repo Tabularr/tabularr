@@ -1,0 +1,296 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Artwork;
+
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\ImageCache\ArtworkAsk;
+use App\ImageCache\ArtworkCacheEntry;
+use App\ImageCache\ArtworkCacheStore;
+use App\ImageCache\ArtworkFetchDiagnostics;
+use App\ImageCache\CoverImage;
+use App\ImageCache\ImageValidator;
+use App\ImageCache\OversizedPoster;
+use App\Library\Models\ArtworkKind;
+use App\MetadataProvider\MetadataProviderImageKeys;
+use App\Notifications\NotificationPosters;
+
+/**
+ * A title's artwork through the on-disk cache: a fresh entry answers, and otherwise
+ * {@see TitleArtworkResolver} walks the source precedence and the cache keeps the image or the
+ * miss. A metadata provider's image is read only through {@see providerImage()}, so a chat
+ * message never carries one, because a message has no room for TMDB's attribution.
+ *
+ * The artwork proxy and the chat messages' posters read through it, so a message attaches the
+ * poster the pages show and both share one cache key. A message's read stops when its budget is
+ * spent and records no miss.
+ */
+final class CachedTitleArtwork implements NotificationPosters
+{
+    /**
+     * Bumped to 3 when Jellyfin and Emby joined the
+     * source list, so every cached MISS recorded under policy 2 was decided without ever
+     * asking them. Left at 2, a title whose only artwork lives on Jellyfin would keep
+     * serving the old 404 until the cache expired on its own.
+     */
+    public const int SOURCE_POLICY_VERSION = 3;
+
+    public function __construct(
+        private readonly LoggerInterface $logger,
+        private readonly TitleArtworkResolver $artworkResolver,
+        private readonly ArtworkCacheStore $artworkCacheStore,
+    ) {}
+
+    /** The title's image of one kind, or null when no source has one. */
+    public function image(int $mediaTitleId, ArtworkKind $kind, ?ArtworkAsk $ask = null): ?CoverImage
+    {
+        $image = $this->cachedOrResolved(
+            self::cacheKey($mediaTitleId, $kind),
+            $mediaTitleId,
+            fn(): string => $this->artworkResolver->origin($mediaTitleId),
+            fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $this->artworkResolver->resolve($mediaTitleId, $kind, diagnostics: $diagnostics, held: $held),
+            $kind === ArtworkKind::Poster,
+            $ask,
+        );
+        if ($image === null && $ask?->wasRefused() !== true) {
+            $this->logger->debug('No artwork for media_title_id=' . $mediaTitleId . ' type=' . $kind->value, LogCategory::forClass(self::class));
+        }
+
+        return $image;
+    }
+
+    /**
+     * {@see ArtworkCacheStore::versionOf()} of the title's poster, against what it would come from
+     * now, so a new match changes the poster's address.
+     */
+    public function posterVersion(int $mediaTitleId, bool $fromProvider): ?string
+    {
+        return $fromProvider
+            ? $this->artworkCacheStore->versionOf(
+                MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . ArtworkKind::Poster->value,
+                '',
+                fn(): string => $this->artworkResolver->providerOrigin($mediaTitleId, ArtworkKind::Poster),
+            )
+            : $this->artworkCacheStore->versionOf(
+                self::cacheKey($mediaTitleId, ArtworkKind::Poster),
+                self::dueKey($mediaTitleId),
+                fn(): string => $this->artworkResolver->origin($mediaTitleId),
+            );
+    }
+
+    /**
+     * Makes the pictures of the titles asked about at their next look, as a Get Latest of them does.
+     *
+     * @param list<int> $mediaTitleIds
+     */
+    public function askAgain(array $mediaTitleIds): void
+    {
+        $this->artworkCacheStore->markDue(array_map(self::dueKey(...), $mediaTitleIds));
+    }
+
+    public function poster(int $titleId, ?\Closure $outOfTime = null): ?CoverImage
+    {
+        if ($titleId < 1) {
+            return null;
+        }
+        $cacheKey = self::cacheKey($titleId, ArtworkKind::Poster);
+        $origin = fn(): string => $this->artworkResolver->origin($titleId);
+        $cached = $this->artworkCacheStore->read($cacheKey, $origin, self::dueKey($titleId));
+        if ($cached !== null) {
+            return $cached->isMiss() ? null : $cached->image;
+        }
+        // A message does not wait for the question a page asks once it has the image.
+        $held = $this->artworkCacheStore->heldEntry($cacheKey);
+        if ($held !== null && self::isSameSource($held['origin'], $origin())) {
+            return $held['image'];
+        }
+        // A miss is left unrecorded, because a source that has not read a new title yet would
+        // otherwise hide its poster from the pages for the miss's lifetime.
+        $resolved = $this->artworkResolver->resolve($titleId, ArtworkKind::Poster, outOfTime: $outOfTime);
+        if ($resolved === null) {
+            return null;
+        }
+        $image = OversizedPoster::shrink($resolved->image);
+        $this->artworkCacheStore->storeImage($cacheKey, $image, $origin());
+
+        return $image;
+    }
+
+    /**
+     * A title's image of one kind from its metadata providers, cached under a key of its own so
+     * the expiry finds every provider image by its name. See docs/METADATA_PROVIDERS.md "Provider
+     * artwork and credits".
+     */
+    public function providerImage(int $mediaTitleId, ArtworkKind $kind, ?ArtworkAsk $ask = null): ?CoverImage
+    {
+        return $this->cachedOrResolved(
+            MetadataProviderImageKeys::TITLE_PREFIX . $mediaTitleId . '_' . $kind->value,
+            null,
+            fn(): string => $this->artworkResolver->providerOrigin($mediaTitleId, $kind),
+            fn(): ?ResolvedArtwork => $this->artworkResolver->resolveFromProviders($mediaTitleId, $kind),
+            $kind === ArtworkKind::Poster,
+            $ask,
+        );
+    }
+
+    /**
+     * A season's poster from the media servers that hold it or, with `$fromProvider`, from the
+     * title's metadata providers. Each is cached under a key of its own, the provider's under
+     * the prefix the expiry deletes by.
+     */
+    public function seasonImage(int $mediaTitleId, int $seasonNumber, bool $fromProvider, ?ArtworkAsk $ask = null): ?CoverImage
+    {
+        $suffix = $mediaTitleId . '_s' . $seasonNumber . '_poster';
+
+        return $this->cachedOrResolved(
+            $fromProvider ? MetadataProviderImageKeys::TITLE_PREFIX . $suffix : 'v' . self::SOURCE_POLICY_VERSION . '_' . $suffix,
+            $fromProvider ? null : $mediaTitleId,
+            $fromProvider
+                ? fn(): string => $this->artworkResolver->providerSeasonOrigin($mediaTitleId, $seasonNumber)
+                : fn(): string => $this->artworkResolver->origin($mediaTitleId),
+            fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $fromProvider
+                ? $this->artworkResolver->resolveSeasonFromProviders($mediaTitleId, $seasonNumber)
+                : $this->artworkResolver->resolveTitleSeason($mediaTitleId, $seasonNumber, $diagnostics, $held),
+            true,
+            $ask,
+        );
+    }
+
+    /**
+     * An episode's still from the media servers that hold it or, with `$fromProvider`, from the
+     * title's metadata providers, cached as {@see seasonImage()} caches.
+     */
+    public function episodeImage(int $mediaTitleId, int $seasonNumber, int $episodeNumber, bool $fromProvider, ?ArtworkAsk $ask = null): ?CoverImage
+    {
+        $suffix = $mediaTitleId . '_s' . $seasonNumber . 'e' . $episodeNumber . '_still';
+
+        return $this->cachedOrResolved(
+            $fromProvider ? MetadataProviderImageKeys::TITLE_PREFIX . $suffix : 'v' . self::SOURCE_POLICY_VERSION . '_' . $suffix,
+            $fromProvider ? null : $mediaTitleId,
+            $fromProvider
+                ? fn(): string => $this->artworkResolver->providerEpisodeOrigin($mediaTitleId, $seasonNumber, $episodeNumber)
+                : fn(): string => $this->artworkResolver->origin($mediaTitleId),
+            fn(ArtworkFetchDiagnostics $diagnostics, ?ImageValidator $held): ?ResolvedArtwork => $fromProvider
+                ? $this->artworkResolver->resolveEpisodeFromProviders($mediaTitleId, $seasonNumber, $episodeNumber)
+                : $this->artworkResolver->resolveTitleEpisode($mediaTitleId, $seasonNumber, $episodeNumber, $diagnostics, $held),
+            false,
+            $ask,
+        );
+    }
+
+    /**
+     * Deletes every cached image and miss of the titles, so the next request asks the sources in their
+     * order again. Saving a title's first source, and a provider's fetch that brings other images, call it.
+     *
+     * @param list<int> $mediaTitleIds
+     */
+    public function forget(array $mediaTitleIds): void
+    {
+        $prefixes = [];
+        foreach ($mediaTitleIds as $id) {
+            $prefixes[] = 'v' . self::SOURCE_POLICY_VERSION . '_' . $id . '_';
+            $prefixes[] = MetadataProviderImageKeys::TITLE_PREFIX . $id . '_';
+        }
+        $this->artworkCacheStore->deleteKeysUnder($prefixes);
+    }
+
+    /**
+     * The cached image or miss under the key, or else the resolved image, which is cached too.
+     *
+     * An image past its lifetime, one its source's item changed after, and one Get Latest marked
+     * are asked about. A request with an {@see ArtworkAsk} has the held one at once and the question
+     * after it. An image of another source is never served, because it may be another work's, so its
+     * source is waited for.
+     *
+     * @param int|null $dueTitleId the title whose mark makes the image asked about, null for none
+     * @param (\Closure(): string)|null $origin
+     * @param \Closure(ArtworkFetchDiagnostics, ?ImageValidator): ?ResolvedArtwork $resolve
+     */
+    private function cachedOrResolved(string $cacheKey, ?int $dueTitleId, ?\Closure $origin, \Closure $resolve, bool $isPoster, ?ArtworkAsk $ask): ?CoverImage
+    {
+        $read = fn(): ?ArtworkCacheEntry => $this->artworkCacheStore->read($cacheKey, $origin, $dueTitleId === null ? '' : self::dueKey($dueTitleId));
+        $cached = $read();
+        if ($cached !== null) {
+            return $cached->isMiss() ? null : $cached->image;
+        }
+        $held = $ask === null ? null : $this->artworkCacheStore->heldEntry($cacheKey);
+        if ($ask !== null && $held !== null && self::isSameSource($held['origin'], $origin === null ? '' : $origin())) {
+            $ask->askLater(function () use ($read, $cacheKey, $origin, $resolve, $isPoster): void {
+                // Another request may have asked meanwhile.
+                if ($read() === null) {
+                    $this->resolveAndStore($cacheKey, $origin, $resolve, $isPoster);
+                }
+            });
+
+            return $held['image'];
+        }
+        if ($ask !== null && !$ask->enter()) {
+            return null;
+        }
+        try {
+            return $this->resolveAndStore($cacheKey, $origin, $resolve, $isPoster);
+        } finally {
+            $ask?->leave();
+        }
+    }
+
+    /**
+     * Asks the sources for an image and stores the answer. A source may confirm the held image, send
+     * another, or say it is gone. One whose sources failed to answer goes on being served and is
+     * asked about again an hour later. A miss is cached, because reaching one costs about 25 requests
+     * (see ServarrCoverClient's path, filename, and key fan-out).
+     *
+     * @param (\Closure(): string)|null $origin
+     * @param \Closure(ArtworkFetchDiagnostics, ?ImageValidator): ?ResolvedArtwork $resolve
+     */
+    private function resolveAndStore(string $cacheKey, ?\Closure $origin, \Closure $resolve, bool $isPoster): ?CoverImage
+    {
+        $heldEntry = $this->artworkCacheStore->heldEntry($cacheKey);
+        // A picture of another item may be another work's, so it never stands in for this one.
+        $held = $heldEntry !== null && ($origin === null || self::isSameSource($heldEntry['origin'], $origin())) ? $heldEntry['image'] : null;
+        $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
+        $resolved = $resolve($diagnostics, $held?->validator);
+        if ($resolved === null) {
+            if ($held === null || $diagnostics->errors === []) {
+                $this->artworkCacheStore->storeMiss($cacheKey, $origin === null ? '' : $origin());
+
+                return null;
+            }
+            $this->artworkCacheStore->storeImage($cacheKey, $held, $origin === null ? '' : $origin(), SettingsRegistry::MEDIA_ARTWORK_UNANSWERED_RETRY_SECONDS);
+
+            return $held;
+        }
+        $image = $resolved->image->unchanged ? $held : ($isPoster ? OversizedPoster::shrink($resolved->image) : $resolved->image);
+        if ($image === null) {
+            return null;
+        }
+        $this->artworkCacheStore->storeImage($cacheKey, $image, $origin === null ? '' : $origin());
+
+        return $image;
+    }
+
+    /** Whether two origins name the same item of the same sources, whatever its date. */
+    private static function isSameSource(string $one, string $other): bool
+    {
+        return explode('.', $one)[0] === explode('.', $other)[0];
+    }
+
+    /** The key whose mark makes a title's images asked about at their next look. */
+    private static function dueKey(int $mediaTitleId): string
+    {
+        return 'v' . self::SOURCE_POLICY_VERSION . '_' . $mediaTitleId;
+    }
+
+    /**
+     * The SOURCE_POLICY_VERSION prefix invalidates every entry at once when the precedence
+     * rules change. Bumping the constant orphans the old files rather than serving art
+     * chosen under the previous policy.
+     */
+    private static function cacheKey(int $mediaTitleId, ArtworkKind $kind): string
+    {
+        return 'v' . self::SOURCE_POLICY_VERSION . '_' . $mediaTitleId . '_' . $kind->value;
+    }
+}

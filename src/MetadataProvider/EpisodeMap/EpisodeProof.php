@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MetadataProvider\EpisodeMap;
+
+/**
+ * What an episode match rests on, a bit of a mask that `metadataprovider_entry_matches.proofs_json` stores by name.
+ *
+ * {@see agreeing()} counts the proofs that make a match sure. `Number` is never one of them, since
+ * two sources may number different episodes alike, and `Conflict` refutes the match. `SonarrDiffers`
+ * is none either, because it says what the merge takes of Sonarr and not why the match holds.
+ */
+enum EpisodeProof: int
+{
+    /** A media server names the provider's episode id, and a name or a date agrees. */
+    case ServerId = 1;
+
+    /** The provider answers with this episode for the id another provider holds it under. */
+    case ConvertedId = 2;
+
+    /** Both sides name the episode alike, by letters and digits. */
+    case Name = 4;
+
+    /** The names share most of their words, clearly ahead of any other episode's. */
+    case Similar = 8;
+
+    /** Both sides date the episode alike. */
+    case Date = 16;
+
+    /** The file runs as long as the provider's episode, and few others do. */
+    case Runtime = 32;
+
+    /** The episode stands as far from its matched neighbors on both sides. */
+    case Place = 64;
+
+    /** The provider numbers the episode as the file does. */
+    case Number = 128;
+
+    /** A name and a date, a far date alone, or the unlike name of a special, say this is another episode. */
+    case Conflict = 256;
+
+    /**
+     * The file's own name names this episode, and Sonarr another, so Sonarr's name, date, and plot are
+     * not the entry's. A media server that matched the file agrees with its name.
+     */
+    case SonarrDiffers = 512;
+
+    /** How many agreeing proofs a mask holds. The two name proofs count as one. */
+    public static function agreeing(int $mask): int
+    {
+        $count = ($mask & (self::Name->value | self::Similar->value)) !== 0 ? 1 : 0;
+        foreach ([self::ServerId, self::ConvertedId, self::Date, self::Runtime, self::Place] as $proof) {
+            $count += ($mask & $proof->value) !== 0 ? 1 : 0;
+        }
+
+        return $count;
+    }
+
+    /**
+     * The proofs of a mask by the names the builders show, in the order of their strength.
+     *
+     * @return list<string>
+     */
+    public static function labelsOf(int $mask): array
+    {
+        return array_values(array_map(
+            static fn(self $proof): string => $proof->label(),
+            array_filter(self::cases(), static fn(self $proof): bool => $proof->in($mask)),
+        ));
+    }
+
+    /** @param list<string> $labels */
+    public static function maskOf(array $labels): int
+    {
+        $mask = 0;
+        foreach (self::cases() as $proof) {
+            $mask |= in_array($proof->label(), $labels, true) ? $proof->value : 0;
+        }
+
+        return $mask;
+    }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::ServerId    => 'Server ID',
+            self::ConvertedId => 'Converted ID',
+            self::Name        => 'Name',
+            self::Similar     => 'Similar Name',
+            self::Date        => 'Date',
+            self::Runtime     => 'Runtime',
+            self::Place       => 'Place',
+            self::Number      => 'Number',
+            self::Conflict    => 'Conflict',
+            self::SonarrDiffers => 'Sonarr Differs',
+        };
+    }
+
+    public function in(int $mask): bool
+    {
+        return ($mask & $this->value) !== 0;
+    }
+}

@@ -1,0 +1,486 @@
+{
+    "product": "thetvdb",
+    "case": "title-movie",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "A movie extended record with translations answers remote ids, release dates per country, studios, spoken languages and content ratings.",
+    "trimmed": {
+        "/data/nameTranslations": 24,
+        "/data/overviewTranslations": 23,
+        "/data/artworks": 36,
+        "/data/characters": 36,
+        "/data/awards": 6,
+        "/data/tagOptions": 6,
+        "/data/lists": 7,
+        "/data/translations/nameTranslations": 23,
+        "/data/translations/overviewTranslations": 11
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/movies/190/extended?meta=translations&short=true",
+        "query": {
+            "meta": "translations",
+            "short": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:16 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 190,
+                "name": "The Shawshank Redemption",
+                "slug": "utc-orbzvlxer-uuuxylcsqp",
+                "image": "https://artworks.thetvdb.com/banners/v4/movie/190/posters/6089f8cd44f59.jpg",
+                "nameTranslations": [
+                    "kor",
+                    "jpn",
+                    "ita"
+                ],
+                "overviewTranslations": [
+                    "kor",
+                    "jpn",
+                    "ita"
+                ],
+                "aliases": [
+                    {
+                        "language": "tha",
+                        "name": "ชอว์แชงค์"
+                    }
+                ],
+                "score": 706969,
+                "runtime": 142,
+                "status": {
+                    "id": 5,
+                    "name": "Released",
+                    "recordType": "movie",
+                    "keepUpdated": true
+                },
+                "lastUpdated": "2026-09-17 20:42:51",
+                "year": "1994",
+                "trailers": [
+                    {
+                        "id": 168103,
+                        "name": "Trailer",
+                        "url": "[redacted]",
+                        "language": "eng",
+                        "runtime": 0
+                    }
+                ],
+                "genres": [
+                    {
+                        "id": 12,
+                        "name": "Drama",
+                        "slug": "svbnw"
+                    }
+                ],
+                "releases": [
+                    {
+                        "country": "global",
+                        "date": "1994-09-10",
+                        "detail": null
+                    }
+                ],
+                "artworks": [
+                    {
+                        "id": 62591310,
+                        "image": "https://artworks.thetvdb.com/banners/v4/movie/190/posters/6089f8cd44f59.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/v4/movie/190/posters/6089f8cd44f59_t.jpg",
+                        "language": "eng",
+                        "type": 14,
+                        "score": 100012,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true
+                    },
+                    {
+                        "id": 2542067,
+                        "image": "https://artworks.thetvdb.com/banners/movies/190/backgrounds/190.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/movies/190/backgrounds/190_t.jpg",
+                        "language": null,
+                        "type": 15,
+                        "score": 100010,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true
+                    },
+                    {
+                        "id": 62315403,
+                        "image": "https://artworks.thetvdb.com/banners/movies/190/posters/5f553d57727ed.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/movies/190/posters/5f553d57727ed_t.jpg",
+                        "language": "eng",
+                        "type": 14,
+                        "score": 100005,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true
+                    }
+                ],
+                "remoteIds": [
+                    {
+                        "id": "tt0111161",
+                        "type": 2,
+                        "sourceName": "IMDB"
+                    },
+                    {
+                        "id": "https://movie.example.com/",
+                        "type": 4,
+                        "sourceName": "Official Website"
+                    },
+                    {
+                        "id": "278",
+                        "type": 10,
+                        "sourceName": "TheMovieDB.com"
+                    }
+                ],
+                "characters": [
+                    {
+                        "id": 12142594,
+                        "name": "Andy Dufresne",
+                        "peopleId": 293587,
+                        "seriesId": null,
+                        "series": null,
+                        "movie": null,
+                        "movieId": 190,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/person/293587/5ea1ee1f75811.jpg",
+                        "sort": 1,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Tim Robbins",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/293587/primary.jpg"
+                    },
+                    {
+                        "id": 12142595,
+                        "name": "Ellis Boyd ",
+                        "peopleId": 255114,
+                        "seriesId": null,
+                        "series": null,
+                        "movie": null,
+                        "movieId": 190,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/person/255114/5ea1eeb7625e0.jpg",
+                        "sort": 2,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Morgan Freeman",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/255114/photo/64c99be15a944.jpg"
+                    },
+                    {
+                        "id": 12142596,
+                        "name": "Warden Samuel Norton",
+                        "peopleId": 315205,
+                        "seriesId": null,
+                        "series": null,
+                        "movie": null,
+                        "movieId": 190,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "",
+                        "sort": 30,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Bob Gunton",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/315205/photo/62235f20df0f3.jpg"
+                    }
+                ],
+                "budget": "25000000.00",
+                "boxOffice": "58300000.00",
+                "boxOfficeUS": "",
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "audioLanguages": null,
+                "subtitleLanguages": null,
+                "studios": null,
+                "awards": [
+                    {
+                        "id": 175234,
+                        "year": "1995",
+                        "details": null,
+                        "isWinner": false,
+                        "category": "Music (Original Score)",
+                        "name": "Academy Awards",
+                        "series": null,
+                        "movie": null,
+                        "episode": null,
+                        "character": null
+                    },
+                    {
+                        "id": 175235,
+                        "year": "1995",
+                        "details": null,
+                        "isWinner": false,
+                        "category": "Film Editing",
+                        "name": "Academy Awards",
+                        "series": null,
+                        "movie": null,
+                        "episode": null,
+                        "character": null
+                    },
+                    {
+                        "id": 175236,
+                        "year": "1995",
+                        "details": null,
+                        "isWinner": false,
+                        "category": "Cinematography",
+                        "name": "Academy Awards",
+                        "series": null,
+                        "movie": null,
+                        "episode": null,
+                        "character": null
+                    }
+                ],
+                "tagOptions": [
+                    {
+                        "id": 175,
+                        "tag": 10,
+                        "tagName": "Relationship Types",
+                        "name": "Friends",
+                        "helpText": null
+                    },
+                    {
+                        "id": 32,
+                        "tag": 2,
+                        "tagName": "Sub-Genre",
+                        "name": "Adaptation",
+                        "helpText": null
+                    },
+                    {
+                        "id": 39,
+                        "tag": 2,
+                        "tagName": "Sub-Genre",
+                        "name": "Critically Acclaimed",
+                        "helpText": null
+                    }
+                ],
+                "lists": [
+                    {
+                        "id": 7614,
+                        "name": "أفلامي",
+                        "overview": ".åçôøíü á íí.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 13242,
+                        "name": "MyFav",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14655,
+                        "name": "Movies",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    }
+                ],
+                "translations": {
+                    "nameTranslations": [
+                        {
+                            "name": "쇼생크 탈출",
+                            "language": "kor"
+                        },
+                        {
+                            "name": "ショーシャンクの空に",
+                            "tagline": "あさ木山や石さら石木や",
+                            "language": "jpn"
+                        },
+                        {
+                            "name": "Le ali della libertà",
+                            "language": "ita"
+                        }
+                    ],
+                    "overviewTranslations": [
+                        {
+                            "overview": "80わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川た3山ら山空石まはま 川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まは8ま川たわま空な山川空はさ06たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川わかあわ石ま川たわま空な山川空はさらた山ら山空石まはまらさ川た川…",
+                            "tagline": "あさ木山や石さら石木や",
+                            "language": "jpn"
+                        },
+                        {
+                            "overview": "Ygmo Fbnlhvkjo pfsvo lrjgkvmkymr gmo fbnlhv jorpfsvo lrjgkvm y rygmo fbnlhvkjorp svo lrjgkvmkymryg of Bnlhvkjor. Svo lrjgkvmk Mry, of bnlhvkjo pfs osl jgkvmky ryg offbnl vkjorpfs. Slrj kvmkymry mo fbnlhv jorpfsvos r gkvmky ry mof bnlhv jo pfsvo lrjgkvm ymrygm ff nlhê o'pfsvoslrj. V kymryg offbnlhvk, rpfsvü Rjg å ym ygmof bn hvkjorpfsv slr gkvmkymry, Offb lhv jorpfs os rjgkvmkymr gm ffbnlhvk or fsv…",
+                            "language": "ita"
+                        },
+                        {
+                            "overview": "Egt fymjzmiibv lli Hlvlfe tdounaegtgf Mjzmii Vvll Zhlvlfef dounaeg gfy jzmii Vvlli hlvlfe Tdounae, gf mj miibñllizh vlfe tdou Aegtgfymjzmi bvv lizhl Lfefêounaeg gfymjzm.",
+                            "language": "deu"
+                        }
+                    ],
+                    "aliases": [
+                        "ชอว์แชงค์"
+                    ]
+                },
+                "contentRatings": [
+                    {
+                        "id": 330,
+                        "name": "12+",
+                        "country": "deu",
+                        "description": "Restricted to ages 12 and older, ages 6-11 with adult accompaniment",
+                        "contentType": "movie",
+                        "order": 0,
+                        "fullname": "12+"
+                    },
+                    {
+                        "id": 472,
+                        "name": "16+",
+                        "country": "rus",
+                        "description": "Unsuitable for children under 16",
+                        "contentType": "movie",
+                        "order": 0,
+                        "fullname": "16+"
+                    },
+                    {
+                        "id": 546,
+                        "name": "R",
+                        "country": "usa",
+                        "description": "Restricted to ages 17 and over, unless accompanied by an adult",
+                        "contentType": "movie",
+                        "order": 0,
+                        "fullname": "R"
+                    }
+                ],
+                "companies": {
+                    "studio": [],
+                    "network": [],
+                    "production": [
+                        {
+                            "id": 9402,
+                            "name": "Castle Rock Entertainment",
+                            "slug": "knobia-gxxn-gutlvwvbnorva",
+                            "nameTranslations": null,
+                            "overviewTranslations": null,
+                            "aliases": null,
+                            "country": null,
+                            "primaryCompanyType": 3,
+                            "activeDate": null,
+                            "inactiveDate": null,
+                            "companyType": {
+                                "companyTypeId": 3,
+                                "companyTypeName": "Production Company"
+                            },
+                            "parentCompany": {
+                                "id": null,
+                                "name": null,
+                                "relation": {
+                                    "id": null,
+                                    "typeName": null
+                                }
+                            },
+                            "tagOptions": null
+                        }
+                    ],
+                    "distributor": [
+                        {
+                            "id": 2053,
+                            "name": "Columbia Pictures",
+                            "slug": "fucdence-exnrpyea",
+                            "nameTranslations": null,
+                            "overviewTranslations": null,
+                            "aliases": null,
+                            "country": "usa",
+                            "primaryCompanyType": 2,
+                            "activeDate": null,
+                            "inactiveDate": null,
+                            "companyType": {
+                                "companyTypeId": 4,
+                                "companyTypeName": "Distributor"
+                            },
+                            "parentCompany": {
+                                "id": 2070,
+                                "name": "Sony Pictures Entertainment",
+                                "relation": {
+                                    "id": null,
+                                    "typeName": null
+                                }
+                            },
+                            "tagOptions": null
+                        }
+                    ],
+                    "special_effects": []
+                },
+                "production_countries": [
+                    {
+                        "id": 299150,
+                        "country": "usa",
+                        "name": "United States of America"
+                    }
+                ],
+                "inspirations": [
+                    {
+                        "id": 47522,
+                        "type": "3",
+                        "type_name": "Book",
+                        "url": "[redacted]"
+                    }
+                ],
+                "spoken_languages": [
+                    "eng"
+                ],
+                "first_release": {
+                    "country": "global",
+                    "date": "1994-09-10",
+                    "detail": null
+                }
+            }
+        }
+    }
+}

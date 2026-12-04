@@ -1,0 +1,84 @@
+/* The log pane: the scrollable, monospaced line view the task log and Settings → Logs draw
+   into through app/log-pane. Lines wrap rather than scrolling sideways, because losing a
+   message off-screen is worse than a soft wrap. The viewer sizes the pane. */
+.log-pane {
+    min-height: 240px;
+    overflow-y: auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    padding: var(--space-5) var(--space-6);
+    background: var(--bg-elevated);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--text);
+}
+
+/* A pane that takes its container's whole height, as the Settings → Logs body does. */
+.log-pane--fill {
+    height: 100%;
+}
+
+/* A pane set into a dialog's padding rather than its edge, drawn as a framed well. */
+.log-pane--framed {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.log-pane:focus-visible {
+    outline: 1px solid var(--border-hover);
+}
+
+.log-pane-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 0 var(--space-3);
+    border-left: 2px solid transparent;
+}
+
+.log-pane-line[hidden] {
+    display: none;
+}
+
+.log-pane--no-times .log-pane-time {
+    display: none;
+}
+
+/* The level coloring is measured against WCAG AA at 4.5:1, because the pane's type is
+   small. The two severe levels are marked by a wash and a left rule rather than by text
+   color, so the line keeps the log's own text color and hue still separates them. */
+.log-pane-line--debug,
+.log-pane-line--verbose {
+    color: var(--text-muted);
+}
+
+/* INFO is the baseline severity and carries no color. It is stated rather than left to
+   inheritance, so that the level set is visibly complete. */
+.log-pane-line--info {
+    color: var(--text);
+}
+
+/* The info tone's readable text, which holds 4.5:1 in every theme. */
+.log-pane-line--notice {
+    color: var(--info-text);
+}
+
+.log-pane-line--warning {
+    background: var(--warning-bg);
+    border-left-color: var(--warning);
+}
+
+.log-pane-line--error {
+    background: var(--danger-bg);
+    border-left-color: var(--danger);
+}
+
+/* A line the viewer adds, such as a rotated file or older lines no longer shown. It is not
+   log content, so it reads as an aside rather than as a record. */
+.log-pane-notice {
+    margin: var(--space-3) 0;
+    padding: var(--space-2) var(--space-3);
+    border-left: 2px solid var(--info);
+    color: var(--info-text);
+    font-style: italic;
+}

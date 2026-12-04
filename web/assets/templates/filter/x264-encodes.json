@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "x264 Encodes",
+  "category": "Video",
+  "description": "Finds video encoded with the x264 library.",
+  "keywords": ["AVC", "H.264", "h264", "encoder"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "encoded_library_name",
+        "operator": "eq",
+        "values": [
+          "x264"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

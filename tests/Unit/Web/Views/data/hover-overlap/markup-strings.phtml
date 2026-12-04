@@ -1,0 +1,18 @@
+<?php
+// Fixture for HoverOverlapTest. Each line marked `overlap` must be reported at that line.
+final class MarkupStrings
+{
+    public function a(): string { return '<label title="Why">' . HelpIcon::popover('Help', 'Help') . '</label>'; } // overlap
+
+    public function b(string $x): string
+    {
+        return "<span title=\"{$x}\">"
+            . '<b data-tooltip="Help"></b>' // overlap
+            . '</span>';
+    }
+
+    public function fine(): string
+    {
+        return '<span title="Value"></span>' . HelpIcon::popover('Help', 'Help');
+    }
+}

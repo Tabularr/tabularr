@@ -1,0 +1,171 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * The "install these for me" card under Tool Status on Settings → Media Tools.
+ *
+ * One row per package rather than per binary. A user installs FFmpeg and gets ffprobe
+ * with it, so a per-binary list would offer six downloads for three files and report two
+ * of them missing after a successful install.
+ *
+ * The whole card is the HTMX refresh target (`#managed-tools-list`, `innerHTML`), so an
+ * install that finishes re-renders this and nothing else. In particular it does not
+ * re-swap the six path inputs above, which would drop their typing.
+ *
+ * Variables injected by SettingsToolsController:
+ *
+ * @param bool $supported Whether this platform has pinned downloads at all (Windows).
+ * @param list<array<string, mixed>> $rows One per package; see managedToolRows().
+ * @param bool $anythingMissing Whether the "install everything missing" button has work.
+ * @param InstallInstruction|null $instruction What installs the packages that do not run, where this app does not install tools, or null when all run.
+ */
+
+use App\Core\Utils\Cast;
+use App\Tools\Provisioning\InstallInstruction;
+use App\Web\Config\Icon;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\InstallInstructionPresenter;
+use App\Web\Presenters\ViewEscape;
+
+$supported = !empty($supported ?? false);
+/** @var list<array<string, mixed>> $rows */
+$rows = is_array($rows ?? null) ? $rows : [];
+$anythingMissing = !empty($anythingMissing ?? false);
+$offersOwnCopy = false;
+$instruction = ($instruction ?? null) instanceof InstallInstruction ? $instruction : null;
+?>
+<?php if (!$supported): ?>
+    <?php
+    // A callout rather than prose. This is the answer to "why is there no Install button
+    // here", and it names the command to run instead. That is a notice about how the
+    // section behaves on this platform, which is what the callout treatment is for. As a
+    // paragraph it reads like more of the description above it.
+    ?>
+    <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+        <span>
+            On this platform, external tools come from the system or the container image, which
+            updates them, so Tabularr does not keep private copies.
+            <?php if ($instruction !== null): ?>
+                <?= InstallInstructionPresenter::html($instruction) ?>
+            <?php endif; ?>
+        </span>
+    <?= Callout::close() ?>
+<?php else: ?>
+    <div class="settings-list">
+        <?php foreach ($rows as $row): ?>
+            <?php
+            $label = Cast::toString($row['label'] ?? '');
+            $package = Cast::toString($row['package'] ?? '');
+            $state = Cast::toString($row['state'] ?? '');
+            $runningVersion = Cast::toString($row['runningVersion'] ?? '');
+            $availableVersion = Cast::toString($row['availableVersion'] ?? '');
+            $resolvedPath = Cast::toString($row['resolvedPath'] ?? '');
+            $missing = Cast::toString($row['missing'] ?? '');
+            $runnable = !empty($row['runnable'] ?? false);
+            $actionable = !empty($row['actionable'] ?? false);
+            $providedBySystem = !empty($row['providedBySystem'] ?? false);
+
+            // One status rather than two badges arguing with each other, and it names the
+            // copy that runs. A custom path or a copy on PATH runs beside the app's own.
+            //
+            // The path is the status chip's tooltip rather than a line of its own, because the
+            // External tools fields immediately above this card already print the resolved path
+            // of every binary.
+            $runsFrom = $resolvedPath !== '' ? ['title' => 'Runs from ' . $resolvedPath] : [];
+            $badges = [];
+            if (!$runnable) {
+                $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Not available' . ($missing !== '' ? ' (' . $missing . ')' : ''), $runsFrom];
+            } elseif (empty($row['runsManagedCopy'] ?? false)) {
+                $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, your own copy', $runsFrom];
+            } else {
+                $badges[] = [BadgeTone::Success, Icon::ActionSucceeded, 'Ready, installed by Tabularr' . ($runningVersion !== '' ? ' ' . $runningVersion : ''), $runsFrom];
+            }
+            if ($state === 'update-available') {
+                $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Update to ' . $availableVersion, []];
+            }
+
+            // The button's wording turns on runnability, which ToolInstallState does not
+            // know about. With a working system copy, "Install" reads as an instruction,
+            // where what is meant is an offer nobody has to take.
+            $optional = $runnable && $providedBySystem;
+            $offersOwnCopy = $offersOwnCopy || ($actionable && $optional);
+            $actionLabel = $optional
+                    ? 'Install Own Copy'
+                    : Cast::toString($row['actionLabel'] ?? 'Install');
+            ?>
+            <div class="settings-row" data-tool-package="<?= ViewEscape::escape($package) ?>" data-tool-state="<?= ViewEscape::escape($state) ?>">
+                <div class="settings-row-key">
+                    <span class="settings-row-heading">
+                        <strong><?= ViewEscape::escape($label) ?></strong>
+                        <?php foreach ($badges as [$badgeTone, $badgeIcon, $badgeText, $badgeAttributes]): ?>
+                            <?php // A long reason wraps inside its chip rather than ending in an ellipsis.?>
+                            <?= Badge::html($badgeText, $badgeTone, wrap: true, icon: $badgeIcon, attributes: $badgeAttributes) ?>
+                        <?php endforeach; ?>
+                    </span>
+                    <?php if ($actionable && $optional): ?>
+                        <?php /* The offer reads as a line in the row rather than as a hover on the
+                                 button. A reader whose own copy already works has no reason to
+                                 point at a button they were not going to press. */ ?>
+                        <span class="settings-row-desc">Optional. Downloads the build Tabularr pins and uses that instead of the copy already on this machine. A custom executable path still comes first.</span>
+                    <?php endif; ?>
+                </div>
+                <div class="settings-row-value settings-row-value--stack managed-tool-actions">
+                    <?php if ($actionable): ?>
+                        <button type="button"
+                                class="btn tool-install-btn"
+                                data-tool-install="<?= ViewEscape::escape($package) ?>"
+                                hx-post="/partials/settings/install-tool"
+                                hx-vals="<?= ViewEscape::jsonAttribute(['package' => $package]) ?>"
+                                hx-target="#managed-tools-status"
+                                hx-swap="outerHTML">
+                            <?= ViewEscape::escape($actionLabel) ?>
+                        </button>
+                    <?php else: ?>
+                        <span class="settings-row-desc">Up to date.</span>
+                    <?php endif; ?>
+                    <span class="managed-tool-links">
+                        <?php if ($actionable): ?>
+                            <span class="settings-row-desc"><?= ViewEscape::escape(Cast::toString($row['size'] ?? '')) ?></span>
+                        <?php endif; ?>
+                        <a class="tool-download-link"
+                           href="<?= ViewEscape::escape(Cast::toString($row['homepageUrl'] ?? '')) ?>"
+                           target="_blank" rel="noopener noreferrer">Project page</a>
+                    </span>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="settings-tools">
+        <?php
+        // "Install all" is the button for a box with none of the three. It posts an empty
+        // package, which the task reads as all of them, and it is offered even when some
+        // are present because the installer no-ops the ones that are.
+        //
+        // Hidden once nothing is missing, which is not the same as "no row offers
+        // Install". A package the user installed themselves still offers one, because
+        // replacing it with a managed copy is a thing they are allowed to ask for. The
+        // all-run skips those, so leaving the button up would promise to install
+        // everything missing and then do nothing.
+        ?>
+        <?php if ($anythingMissing): ?>
+            <button type="button"
+                    class="btn tool-install-btn"
+                    data-tool-install=""
+                    hx-post="/partials/settings/install-tool"
+                    hx-vals='{"package":""}'
+                    hx-target="#managed-tools-status"
+                    hx-swap="outerHTML">
+                Install Everything Missing
+            </button>
+        <?php else: ?>
+            <p class="settings-section-desc">
+                Everything is available.<?= $offersOwnCopy ? ' The install buttons above replace your own copy with the build Tabularr pins.' : '' ?>
+
+            </p>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>

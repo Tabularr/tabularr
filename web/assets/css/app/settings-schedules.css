@@ -1,0 +1,100 @@
+/* The Schedules settings page adds schedule rows and the modal's preset order list. */
+
+/* The Desktop-only note that schedules only run while the Server does, above the
+   sections. */
+.settings-schedules-note {
+    margin: 0 0 var(--space-6);
+}
+
+/* The list's error, above its two sections. */
+.settings-schedules-list > .callout {
+    margin: 0 0 var(--space-6);
+}
+
+/* The task cell: the name, and under it the sentence an overdue row carries. The cell keeps a
+   floor, because the fit columns beside it would otherwise leave it the width of an
+   ellipsis. */
+.settings-page .data-table .sched-task {
+    min-width: 180px;
+}
+
+.sched-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.sched-missed-note {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: normal;
+}
+
+
+.sched-actions-combo {
+    display: inline-flex;
+}
+
+.schedule-preset-order {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-2) 0 0;
+    padding-left: var(--space-5);
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.schedule-preset-order[hidden] {
+    display: none;
+}
+
+.schedule-preset-order li {
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    cursor: grab;
+}
+
+.schedule-interval-control {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    max-width: 100%;
+}
+
+.schedule-interval-control input[type="number"] {
+    width: 96px;
+}
+
+.schedule-unit-combo {
+    min-width: 140px;
+}
+
+/* The described form stacks a control's parts, and the number and its unit are one value. */
+.modal-form-grid--described .schedule-interval-control {
+    flex-direction: row;
+    align-items: center;
+}
+
+.modal-form-grid--described .schedule-interval-control > .schedule-unit-combo {
+    flex: 1;
+    width: auto;
+}
+
+.schedule-time-control > input[type="time"] {
+    width: 150px;
+    max-width: 100%;
+}
+
+/* New preset and Edit preset under the dialog's preset field. */
+.schedule-preset-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}

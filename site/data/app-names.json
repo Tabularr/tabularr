@@ -1,0 +1,3849 @@
+{
+    "settings": {
+        "about.thetvdb": {
+            "label": "TheTVDB",
+            "page": "Settings.About",
+            "description": "Metadata provided by TheTVDB."
+        },
+        "about.third_party_notices": {
+            "label": "Third-Party Notices",
+            "page": "Settings.About",
+            "description": "Opens the license text of every project this install bundles, as the package carries it."
+        },
+        "about.tmdb": {
+            "label": "TMDB",
+            "page": "Settings.About",
+            "description": "This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+        },
+        "backups.auto_backup_before_restore": {
+            "label": "Backup Before Restore",
+            "page": "Settings.Backups",
+            "description": "A backup is created before a restore, so the restore can be undone. A restore stops when that backup fails."
+        },
+        "backups.compress": {
+            "label": "Compress Backups",
+            "page": "Settings.Backups",
+            "description": "Each backup is stored as .db.gz, about a quarter of the original size. A restore decompresses it."
+        },
+        "backups.create": {
+            "label": "Create Backup",
+            "page": "Settings.Backups",
+            "description": ""
+        },
+        "backups.export_library_list": {
+            "label": "Export Library List with Each Backup",
+            "page": "Settings.Backups",
+            "description": "Each backup is followed by a library list of every title and file, on the backup's schedule. A list that fails never fails the backup."
+        },
+        "backups.export_library_list_now": {
+            "label": "Export Library List",
+            "page": "Settings.Backups",
+            "description": ""
+        },
+        "backups.library_list_retention_count": {
+            "label": "Library Lists to Keep",
+            "page": "Settings.Backups",
+            "description": "Once there are more library lists than this, each new list deletes the oldest one. 0 keeps every list."
+        },
+        "backups.recurring": {
+            "label": "Recurring Backup",
+            "page": "Settings.Backups",
+            "description": "The Database Backups schedule runs a backup this often. The Settings → System Schedules page shows the same schedule with Tabularr's other ones."
+        },
+        "backups.restore_latest": {
+            "label": "Restore Latest",
+            "page": "Settings.Backups",
+            "description": ""
+        },
+        "backups.retention_count": {
+            "label": "Retention Count",
+            "page": "Settings.Backups",
+            "description": "Once there are more backups than this, each new backup deletes the oldest one. It never deletes a file that another program wrote. 0 keeps every backup."
+        },
+        "backups.save_watch_history": {
+            "label": "Save Watch History",
+            "page": "Settings.Backups",
+            "description": ""
+        },
+        "backups.settings_file": {
+            "label": "Settings File",
+            "page": "Settings.Backups",
+            "description": "Exports this installation's settings to a file that another installation imports. A shareable file leaves out every secret, and an encrypted one carries them to a new installation."
+        },
+        "connections.add": {
+            "label": "Add Connection",
+            "page": "Settings.Connections",
+            "description": ""
+        },
+        "database.directory": {
+            "label": "Database Directory",
+            "page": "Settings.Database",
+            "description": "The database files are stored here. This folder is set in config.json, and a change takes effect after Tabularr restarts."
+        },
+        "database.file_history": {
+            "label": "File History",
+            "page": "Settings.Database",
+            "description": "The database keeps every earlier version of a file, so a file's past can be shown. The size is an estimate of their records and indexes, and is part of the library's size above."
+        },
+        "database.mediainfo_history": {
+            "label": "MediaInfo History",
+            "page": "Settings.Database",
+            "description": "The space that the MediaInfo of replaced files takes in the database. Tabularr keeps the MediaInfo of each replaced version of a file for the number of days that MediaInfo History sets on the Settings → Tasks page."
+        },
+        "database.optimize": {
+            "label": "Optimize Databases",
+            "page": "Settings.Database",
+            "description": "Checks the databases for damage, then rebuilds each file so reclaimable space returns to the disk. It also runs from its schedule on the Settings → System Schedules page once a week by default, sooner after an upgrade that leaves much free space, and is never started automatically after adding or removing a library."
+        },
+        "database.purge_orphans": {
+            "label": "Purge Orphaned Files",
+            "page": "Settings.Database",
+            "description": "Removes the records of files whose path belongs to no library. It also removes every title that names no folder, together with all of that title's file records. The files on disk stay, and what it would purge is listed before anything is purged."
+        },
+        "database.remove_empty_albums": {
+            "label": "Remove Albums Without Audio or Video",
+            "page": "Settings.Database",
+            "description": "Removes the albums you choose from those whose files never held a track, such as a folder of covers. Each album is listed with what it holds before anything is removed, and the files stay on disk and in the library."
+        },
+        "database.remove_empty_titles": {
+            "label": "Remove Empty Titles",
+            "page": "Settings.Database",
+            "description": "Removes titles that hold no file, because every file under them moved to another path or a Library Scan placed it in another title. A title holding tags or choices you made is kept unless you check it in the list."
+        },
+        "db_backup_dir": {
+            "label": "Backup Directory",
+            "page": "Settings.Backups",
+            "description": "Database backups are written here. Blank uses the backups folder under the data root."
+        },
+        "desktop.add_app": {
+            "label": "Add App…",
+            "page": "Settings.Desktop",
+            "description": ""
+        },
+        "desktop.add_rule": {
+            "label": "Add Rule…",
+            "page": "Settings.Desktop",
+            "description": ""
+        },
+        "desktop.keep_running": {
+            "label": "Keep Running When I Close the Window",
+            "page": "Settings.Desktop",
+            "description": ""
+        },
+        "desktop.running_notification": {
+            "label": "Show the Still-Running Notification",
+            "page": "Settings.Desktop",
+            "description": ""
+        },
+        "desktop.start_at_sign_in": {
+            "label": "Start the Server When I Sign In",
+            "page": "Settings.Desktop",
+            "description": ""
+        },
+        "episode_guard.another_episode": {
+            "label": "Shows Another Episode",
+            "page": "Settings.Metadata",
+            "description": ""
+        },
+        "episode_guard.not_matched": {
+            "label": "Not Matched",
+            "page": "Settings.Metadata",
+            "description": ""
+        },
+        "events.retention_days": {
+            "label": "Event History Retention",
+            "page": "Settings.Events",
+            "description": "Prune History and Logs removes the events older than this."
+        },
+        "file_naming.preview": {
+            "label": "Preview",
+            "page": "Settings.FileNaming",
+            "description": "These four sample names are written as the Version Tag section and these layouts write them. A name with no quality and no brackets gets a tag only when Placement is Before Release Group or End of Filename."
+        },
+        "general.date_format": {
+            "label": "Time Display",
+            "page": "Settings.General",
+            "description": "Times across Tabularr show in this form. Pointing at most times shows the other form in a tooltip: the absolute time under Relative, and the relative time under the other choices. Relative shows 3 hours ago. Absolute shows 2026-05-31 14:22:00. Local Format shows May 31, 2026, 2:22 PM, written in the language of your browser."
+        },
+        "general.hidden_tips": {
+            "label": "Hidden Tips",
+            "page": "Settings.General",
+            "description": "Tips explain how to use a dialog or a page, such as how to select tracks in Edit Tracks, and the X button of a tip hides it in every browser. Show Hidden Tips Again shows every tip you hid."
+        },
+        "general.memory_breakdown": {
+            "label": "Memory Breakdown",
+            "page": "Settings.General",
+            "description": "The memory panel in the top bar shows how much memory each part of Tabularr uses. It is off by default, because while it is on, the panel asks the server each time it opens."
+        },
+        "general.theme": {
+            "label": "Theme",
+            "page": "Settings.General",
+            "description": "The color scheme used on every page."
+        },
+        "general.timezone": {
+            "label": "Timezone",
+            "page": "Settings.General",
+            "description": "Absolute timestamps and schedules use this timezone, and stored data stays in UTC. Automatic uses this server's timezone, so every viewer sees the same times."
+        },
+        "history.mediainfo_retention_days": {
+            "label": "MediaInfo History",
+            "page": "Settings.Tasks",
+            "description": "Keeps the tracks and key fields of a replaced file for this many days, so its versions can be compared after the original leaves the trash. 0 keeps none."
+        },
+        "install.data_dir": {
+            "label": "Data Directory",
+            "page": "Settings.General",
+            "description": "This folder holds the config file, and the databases, logs, and backups that no other setting places in another folder. The TABULARR_DATA_DIR environment variable sets it before Tabularr starts."
+        },
+        "jobs.prune.age_days": {
+            "label": "Task Record Retention",
+            "page": "Settings.Tasks",
+            "description": "A task record that finished more than this many days ago is removed, and one whose output waits in Staged Files or can return there is kept. It cannot be shorter than Task Result Retention."
+        },
+        "jobs.prune.enabled": {
+            "label": "Prune Old Task Records",
+            "page": "Settings.Tasks",
+            "description": "The record of a long-finished task is removed. A running task is never touched."
+        },
+        "keyboard.builder.save": {
+            "label": "Save",
+            "page": "Settings.Keyboard",
+            "description": "Saves the preset in the builder in front and keeps the builder open, as its Save does."
+        },
+        "keyboard.builder.save-close": {
+            "label": "Save & Close",
+            "page": "Settings.Keyboard",
+            "description": "Saves the preset in the builder in front and closes the builder, as its Save & Close does."
+        },
+        "keyboard.clear-selection": {
+            "label": "Clear Selection",
+            "page": "Settings.Keyboard",
+            "description": "Unchecks every row once nothing is open over the table. This key cannot be changed."
+        },
+        "keyboard.close": {
+            "label": "Close",
+            "page": "Settings.Keyboard",
+            "description": "Closes the open dialog, menu, or popover. This key cannot be changed."
+        },
+        "keyboard.files.copy": {
+            "label": "Copy Files",
+            "page": "Settings.Keyboard",
+            "description": "Copies the selected files, or the highlighted row, so pasting puts a copy in another folder. A browser also copies their paths as text."
+        },
+        "keyboard.files.cut": {
+            "label": "Cut Files",
+            "page": "Settings.Keyboard",
+            "description": "Cuts the selected files, or the highlighted row, so pasting them moves them."
+        },
+        "keyboard.files.paste": {
+            "label": "Paste Files",
+            "page": "Settings.Keyboard",
+            "description": "Pastes the copied or cut files into the open folder, after asking."
+        },
+        "keyboard.files.rename": {
+            "label": "Rename",
+            "page": "Settings.Keyboard",
+            "description": "Renames the highlighted file or folder. With several files selected it renames them together."
+        },
+        "keyboard.files.trash": {
+            "label": "Move to Trash",
+            "page": "Settings.Keyboard",
+            "description": "Moves the selected files and folders, or the highlighted row, to the trash after asking."
+        },
+        "keyboard.help.open": {
+            "label": "Open Help",
+            "page": "Settings.Keyboard",
+            "description": "Opens the help panel at the help page of the dialog in front. With no dialog open, it opens the help page of the page you are on, and with none, the list of every help page. A confirm prompt opens only its own help page."
+        },
+        "keyboard.help.shortcuts": {
+            "label": "Show Shortcuts",
+            "page": "Settings.Keyboard",
+            "description": "Lists every key and the command it runs."
+        },
+        "keyboard.history.back": {
+            "label": "Back",
+            "page": "Settings.Keyboard",
+            "description": "Goes back to the previous page, folder, or filter."
+        },
+        "keyboard.history.forward": {
+            "label": "Forward",
+            "page": "Settings.Keyboard",
+            "description": "Goes forward again after Back."
+        },
+        "keyboard.page.reload": {
+            "label": "Reload",
+            "page": "Settings.Keyboard",
+            "description": "Loads the page again at the same address, so the table opens on the same folder."
+        },
+        "keyboard.reset_all": {
+            "label": "Reset All",
+            "page": "Settings.Keyboard",
+            "description": ""
+        },
+        "keyboard.search.focus": {
+            "label": "Search",
+            "page": "Settings.Keyboard",
+            "description": "Puts the caret in the search box. On a settings page it searches the settings."
+        },
+        "keyboard.selection.all": {
+            "label": "Select All",
+            "page": "Settings.Keyboard",
+            "description": "Checks every matching row, as the header checkbox does."
+        },
+        "keyboard.selection.extend-down": {
+            "label": "Extend Down",
+            "page": "Settings.Keyboard",
+            "description": "Checks every row from where the selection started to the row below."
+        },
+        "keyboard.selection.extend-first": {
+            "label": "Extend to First Row",
+            "page": "Settings.Keyboard",
+            "description": "Checks every row from where the selection started to the first row."
+        },
+        "keyboard.selection.extend-last": {
+            "label": "Extend to Last Row",
+            "page": "Settings.Keyboard",
+            "description": "Checks every row from where the selection started to the last row."
+        },
+        "keyboard.selection.extend-left": {
+            "label": "Extend Left",
+            "page": "Settings.Keyboard",
+            "description": "Checks every title from where the selection started to the one on the left in Posters View."
+        },
+        "keyboard.selection.extend-page-down": {
+            "label": "Extend Page Down",
+            "page": "Settings.Keyboard",
+            "description": "Checks every row from where the selection started to the row a screen below."
+        },
+        "keyboard.selection.extend-page-up": {
+            "label": "Extend Page Up",
+            "page": "Settings.Keyboard",
+            "description": "Checks every row from where the selection started to the row a screen above."
+        },
+        "keyboard.selection.extend-right": {
+            "label": "Extend Right",
+            "page": "Settings.Keyboard",
+            "description": "Checks every title from where the selection started to the one on the right in Posters View."
+        },
+        "keyboard.selection.extend-up": {
+            "label": "Extend Up",
+            "page": "Settings.Keyboard",
+            "description": "Checks every row from where the selection started to the row above."
+        },
+        "keyboard.selection.toggle": {
+            "label": "Toggle Row",
+            "page": "Settings.Keyboard",
+            "description": "Checks or unchecks the highlighted row."
+        },
+        "keyboard.table.copy-rows": {
+            "label": "Copy Rows as Text",
+            "page": "Settings.Keyboard",
+            "description": "Copies the selected rows, or the highlighted row, as text with a tab between cells and a first line naming the columns, for pasting into a spreadsheet."
+        },
+        "keyboard.table.details": {
+            "label": "Show Details",
+            "page": "Settings.Keyboard",
+            "description": "Shows the highlighted row in the media panel."
+        },
+        "keyboard.table.down": {
+            "label": "Move Down",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the row below, as a click on it does."
+        },
+        "keyboard.table.first": {
+            "label": "First Row",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the first row of the table."
+        },
+        "keyboard.table.last": {
+            "label": "Last Row",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the last row of the table."
+        },
+        "keyboard.table.left": {
+            "label": "Move Left",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the title to the left in Posters View."
+        },
+        "keyboard.table.menu": {
+            "label": "Row Menu",
+            "page": "Settings.Keyboard",
+            "description": "Opens the menu of the highlighted row, as a right-click does."
+        },
+        "keyboard.table.open": {
+            "label": "Open",
+            "page": "Settings.Keyboard",
+            "description": "Opens the highlighted folder or file, as a double-click does."
+        },
+        "keyboard.table.page-down": {
+            "label": "Page Down",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the row a screen below."
+        },
+        "keyboard.table.page-up": {
+            "label": "Page Up",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the row a screen above."
+        },
+        "keyboard.table.parent": {
+            "label": "Parent Folder",
+            "page": "Settings.Keyboard",
+            "description": "Goes up to the folder that holds the open folder."
+        },
+        "keyboard.table.right": {
+            "label": "Move Right",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the title to the right in Posters View."
+        },
+        "keyboard.table.up": {
+            "label": "Move Up",
+            "page": "Settings.Keyboard",
+            "description": "Highlights the row above, as a click on it does."
+        },
+        "keyboard.window.new": {
+            "label": "New Window",
+            "page": "Settings.Keyboard",
+            "description": "Opens another desktop app window on the same page."
+        },
+        "libraries.add": {
+            "label": "Add Library",
+            "page": "Settings.Libraries",
+            "description": ""
+        },
+        "library.allow_nfo_writing": {
+            "label": "Allow Tabularr to Write NFO Files",
+            "page": "Settings.Scanning",
+            "description": "When this is off, Tabularr only reads NFO files and never writes, fills, or deletes one, and Write NFO Files does not run, whoever starts it: you, a schedule, a trigger, or another app through the API. A video that is moved or renamed still takes its NFO file along with its contents unchanged, and an NFO file that you upload, send to the trash, or restore yourself is handled as before."
+        },
+        "library.bulk_delete_guard_percent": {
+            "label": "Bulk Delete Guard",
+            "page": "Settings.Scanning",
+            "description": "A scan that would mark more than this percentage of your files as missing stops, and the Settings → Status page shows the stopped scan until a later scan settles it. An automatic scan also counts the files that other automatic scans marked missing in the last 24 hours, when its own files and theirs come to more than 25 files in all. A scan you start counts only the files it marks itself. A config.json that would remove more files at startup is not applied, and that page shows it too. 100 turns the guard off."
+        },
+        "library.enrich.only_extensions": {
+            "label": "Only These Extensions",
+            "page": "Settings.Scanning",
+            "description": "Only an indexed file with one of these extensions is read by MediaInfo and matched to your media managers and media servers. Blank reads and matches every indexed file."
+        },
+        "library.exclude.ignore_extensions": {
+            "label": "Exclude Extensions",
+            "page": "Settings.Scanning",
+            "description": "A file with one of these extensions stays out of the library, and an indexed file with one leaves the library at the next scan."
+        },
+        "library.exclude.ignore_patterns": {
+            "label": "Exclude Path Patterns",
+            "page": "Settings.Scanning",
+            "description": "A file whose path matches one of these patterns stays out of the library, and an indexed file that matches leaves the library at the next scan. Write one pattern per line."
+        },
+        "library.exclude.no_enrich_extensions": {
+            "label": "Exclude Extensions",
+            "page": "Settings.Scanning",
+            "description": "A file with one of these extensions stays indexed and is not enriched."
+        },
+        "library.exclude.no_enrich_patterns": {
+            "label": "Exclude Path Patterns",
+            "page": "Settings.Scanning",
+            "description": "A file whose path matches one of these patterns stays indexed and is not enriched. Write one pattern per line."
+        },
+        "library.index.only_extensions": {
+            "label": "Only These Extensions",
+            "page": "Settings.Scanning",
+            "description": "Only a file with one of these extensions enters the library, and an indexed file without one leaves the library at the next scan. Blank indexes every file type."
+        },
+        "library.long_names": {
+            "label": "Long Name Handling",
+            "page": "Settings.FileNaming",
+            "description": "A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video's name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum. Refuse stops a task before it writes a file name longer than that. Fit File Names cuts the episode or movie title, or the end of a name with no title, until the file name is within that limit, and marks the cut with three dots. Fit Windows Paths cuts that title further, until the whole path, folders included, is within the Windows Path Limit."
+        },
+        "library.media_server_notify_gap_ms": {
+            "label": "Scan Request Gap",
+            "page": "Settings.Scanning",
+            "description": "Two scan requests in a row to the same media server are sent at least this many milliseconds apart. 0 sends them back to back."
+        },
+        "library.new_paths_read_nfo": {
+            "label": "Read NFO Files",
+            "page": "Settings.Scanning",
+            "description": ""
+        },
+        "library.radarr_layout_source": {
+            "label": "Radarr Movie Layout",
+            "page": "Settings.FileNaming",
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from the first usable Radarr connection when a Radarr connection is saved and each time Prune History and Logs runs."
+        },
+        "library.radarr_movie_filename_layout": {
+            "label": "Radarr Movie Layout",
+            "page": "Settings.FileNaming",
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Radarr's Standard Movie Format setting from the first usable Radarr connection when a Radarr connection is saved and each time Prune History and Logs runs."
+        },
+        "library.sonarr_episode_filename_layout": {
+            "label": "Sonarr Episode Layout",
+            "page": "Settings.FileNaming",
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from the first usable Sonarr connection when a Sonarr connection is saved and each time Prune History and Logs runs."
+        },
+        "library.sonarr_layout_source": {
+            "label": "Sonarr Episode Layout",
+            "page": "Settings.FileNaming",
+            "description": "The version tag goes where this layout holds Custom Formats, unless Placement names another place, and Long Name Handling reads it to find the title in a name. Automatic copies Sonarr's Standard Episode Format setting from the first usable Sonarr connection when a Sonarr connection is saved and each time Prune History and Logs runs."
+        },
+        "library.watch_debounce_seconds": {
+            "label": "Watch Debounce",
+            "page": "Settings.Scanning",
+            "description": "A watched folder waits this many seconds of quiet after a detected change before it starts the scan."
+        },
+        "library.windows_path_limit": {
+            "label": "Windows Path Limit",
+            "page": "Settings.FileNaming",
+            "description": "The longest path that a Windows computer opens, counted from its drive letter. When Tabularr runs on another system, the drive letter comes from the Client Path Translation section of the Settings → Media Table page. 259 suits a Windows computer without long path support."
+        },
+        "library_cache_size_mb": {
+            "label": "Library Cache Size",
+            "page": "Settings.Database",
+            "description": "Each process may use this much memory to cache database pages. Automatic sizes it from this computer's memory, and with 4 GB of memory or more it holds every database page that Folder View was measured to read. A change takes effect after Tabularr restarts."
+        },
+        "library_list_dir": {
+            "label": "Library List Folder",
+            "page": "Settings.Backups",
+            "description": "Library lists are written here. Blank uses the library-lists folder under the data root. That folder is usually on the same disk as the database, so a failure of that disk loses both."
+        },
+        "library_read_only": {
+            "label": "Library Access",
+            "page": "Settings.General",
+            "description": "Read Only stops every task and action that creates, changes, moves, or deletes a file. Scanning, metadata, playback, tags, and rescans in media managers and media servers keep working."
+        },
+        "logging.max_log_file_mb": {
+            "label": "Max Log File Size",
+            "page": "Settings.Logs",
+            "description": "A log file that reaches this size, or holds a week of lines, is compressed to a .gz archive and a new file is started."
+        },
+        "logging.retention_days": {
+            "label": "Log Retention",
+            "page": "Settings.Logs",
+            "description": "Log archives, and log files nothing has written to, are deleted once older than this. 0 keeps them forever."
+        },
+        "logs.directory": {
+            "label": "Log Directory",
+            "page": "Settings.Logs",
+            "description": "The log files are written here. This folder is set in config.json, and a change takes effect after Tabularr restarts."
+        },
+        "logs.files": {
+            "label": "Log Files",
+            "page": "Settings.Logs",
+            "description": "Every log in the directory, grouped by what wrote it."
+        },
+        "logs.support_export": {
+            "label": "Support Export",
+            "page": "Settings.Logs",
+            "description": "Create Export writes a copy of the library database without its credentials. Send this copy, never a backup, when someone asks for your database."
+        },
+        "logs.support_logs": {
+            "label": "Support Logs",
+            "page": "Settings.Logs",
+            "description": "Create Log Export writes a small archive with the latest 20 MB of Tabularr's main log and up to 1 MB of startup errors. It leaves out the database, the archived logs, the logs of Tabularr's other processes, and the log of each task run."
+        },
+        "media_table.client_filesystem": {
+            "label": "Client Filesystem",
+            "page": "Settings.MediaTable",
+            "description": "The path style of the computer that you browse Tabularr from."
+        },
+        "mediainfo_workers": {
+            "label": "MediaInfo Workers",
+            "page": "Settings.Scanning",
+            "description": "This many MediaInfo processes read files at once, in a library scan and in Read Detailed MediaInfo. Automatic measures during each scan and each run of Read Detailed MediaInfo how many read the files fastest, because that depends on the disks more than on the processor, and a number set here stays fixed."
+        },
+        "memory.auto_release_enabled": {
+            "label": "Idle Memory Release",
+            "page": "Settings.General",
+            "description": "Tabularr's web workers release their cached data after the time set in Idle Timeout. The first page view afterward is slightly slower while the cache refills."
+        },
+        "memory.auto_release_idle_minutes": {
+            "label": "Idle Timeout",
+            "page": "Settings.General",
+            "description": "Cached memory is released after Tabularr has gone this long without a page or an action."
+        },
+        "metadata.certification_country": {
+            "label": "Certification Country",
+            "page": "Settings.Metadata",
+            "description": "Metadata providers report the certification this country gives a title, such as TV-14 or PG-13. After the change is saved, the next Get Recent Changes from Metadata Providers fetches every title again."
+        },
+        "metadata.field_precedence": {
+            "label": "Field Order",
+            "page": "Settings.Metadata",
+            "description": "These fields take their value from an order of their own instead of Metadata Priority, because a different source answers them better, as each field says. Opening a field lets you change its order, and a new order waits for Save."
+        },
+        "metadata.match_titles": {
+            "label": "Match Titles by Name",
+            "page": "Settings.Metadata",
+            "description": ""
+        },
+        "metadata.provider_language": {
+            "label": "Provider Language",
+            "page": "Settings.Metadata",
+            "description": "Metadata providers answer titles and plots in this language. After the change is saved, the next Get Recent Changes from Metadata Providers fetches every title again."
+        },
+        "metadata.required_movie_providers": {
+            "label": "Movie Matching",
+            "page": "Settings.Metadata",
+            "description": "The Metadata Matches page asks you about a movie that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once."
+        },
+        "metadata.required_series_providers": {
+            "label": "Series Matching",
+            "page": "Settings.Metadata",
+            "description": "The Metadata Matches page asks you about a series that has no ID on the provider chosen here, or on either provider when Both is chosen, and a saved change shows there at once."
+        },
+        "metadata.source_precedence": {
+            "label": "Metadata Priority",
+            "page": "Settings.Metadata",
+            "description": "The source at the top comes first. For each field, the first source that has a value supplies it, and the sources below fill in what it leaves empty. A new order waits for Save, and Rebuild Title Metadata then brings it to every title in the background. A source with no connection is not listed."
+        },
+        "metadata.use_original_title": {
+            "label": "Use Original Title",
+            "page": "Settings.Metadata",
+            "description": "Titles use the name they were released under in their own country, instead of the name in the chosen language. A library path or a title can choose its own. Saving a change queues Rebuild Title Metadata, which applies it to every title. Rename Files, Rename Title Folders to Match Media Manager, and templates use the new titles from their next run."
+        },
+        "minimum_log_level": {
+            "label": "Minimum Log Level",
+            "page": "Settings.Logs",
+            "description": "Only messages at or above this level are written to the log files."
+        },
+        "new_subtitles.enabled": {
+            "label": "List New Subtitles",
+            "page": "Settings.Scanning",
+            "description": ""
+        },
+        "new_subtitles.languages": {
+            "label": "Languages to List",
+            "page": "Settings.Scanning",
+            "description": ""
+        },
+        "new_subtitles.list_embedded": {
+            "label": "List Embedded Subtitles",
+            "page": "Settings.Scanning",
+            "description": ""
+        },
+        "new_subtitles.list_existing": {
+            "label": "Existing Subtitles",
+            "page": "Settings.Scanning",
+            "description": "Lists the subtitles that a library, or every library, already holds, which the New Subtitles page otherwise leaves out, because it lists only the subtitles that arrive after List New Subtitles was turned on. The settings above choose which of them are listed."
+        },
+        "new_subtitles.list_no_language": {
+            "label": "List Subtitles with No Language",
+            "page": "Settings.Scanning",
+            "description": ""
+        },
+        "notifications.add": {
+            "label": "Add Target",
+            "page": "Settings.Notifications",
+            "description": ""
+        },
+        "path_nav.favorites_max": {
+            "label": "Favorite Paths Limit",
+            "page": "Settings.MediaTable",
+            "description": "The path bar holds at most this many favorite folders, and it refuses a new favorite once that many are pinned."
+        },
+        "path_nav.recent_paths_max": {
+            "label": "Recent Paths Limit",
+            "page": "Settings.MediaTable",
+            "description": "The path bar remembers this many of the folders you visited last, and a new folder pushes out the oldest one."
+        },
+        "path_nav.show_filter_chips": {
+            "label": "Show Active Filters in Path Bar",
+            "page": "Settings.MediaTable",
+            "description": "The path bar shows the active filters and the selected libraries as chips."
+        },
+        "plex_provider.add": {
+            "label": "Add to Plex",
+            "page": "Settings.Metadata",
+            "description": ""
+        },
+        "plex_provider.address": {
+            "label": "Address",
+            "page": "Settings.Metadata",
+            "description": "This is the address Tabularr saved for Plex, with its secret part. Anyone who has all of it can read what it answers. Replace Address makes a new secret part at once, and the old one stops answering."
+        },
+        "plex_provider.enabled": {
+            "label": "Tabularr Metadata Provider",
+            "page": "Settings.Metadata",
+            "description": "Tabularr opens an address that Plex can ask for what Tabularr shows of shows, seasons, episodes, and movies, such as: titles, summaries, taglines, and genres, an episode's directors and writers, an episode's still image from TMDB. TVDB's text goes to Plex only when it was read with your own key. Anyone who has the address can read it without signing in, so its last part is kept secret, and reading it changes nothing. This switch acts at once, without the Save button."
+        },
+        "plex_provider.host": {
+            "label": "Address for Plex",
+            "page": "Settings.Metadata",
+            "description": "The address of Tabularr that Plex connects to, with http:// or https:// and the port, such as http://192.168.1.10:7676. When it is empty, Plex is given the address this page is open at, which the empty field shows. If Plex runs elsewhere, such as in a container, enter the address Plex reaches Tabularr at. The address below and Add to Plex use the saved address, so save a change before you copy the address or add it to Plex."
+        },
+        "plex_provider.last_asked": {
+            "label": "Last Asked",
+            "page": "Settings.Metadata",
+            "description": ""
+        },
+        "plex_provider.libraries": {
+            "label": "Plex Libraries",
+            "page": "Settings.Metadata",
+            "description": "Add to Plex adds the address to a Plex connection at once and switches the libraries you check to the agent or , which keeps Plex Series, or Plex Movie for a library of movies, as its primary provider. The connection needs Allow Changing Library Agents."
+        },
+        "plex_provider.replace": {
+            "label": "Replace Address",
+            "page": "Settings.Metadata",
+            "description": ""
+        },
+        "plex_provider.requests": {
+            "label": "Recent Requests",
+            "page": "Settings.Metadata",
+            "description": "What each Plex server asked Tabularr in the last seven days, newest first, and what Tabularr answered or why it answered nothing. The Name or ID column shows the name Plex asked for, or the ID it asked by when it gave no name, and the Item in Tabularr column names a show or an episode by its title in Tabularr. No address or token is kept."
+        },
+        "scan.detailed_mediainfo": {
+            "label": "Detailed MediaInfo",
+            "page": "Settings.Scanning",
+            "description": "The option chosen here decides when Tabularr reads the Detailed MediaInfo of each file. A fast read takes only the start of a file, so a scan shows your files several times sooner, and for some video files it leaves a few audio and video details empty or wrong until the detailed read. A task that needs one of those details for a file leaves that file out until its Detailed MediaInfo is read."
+        },
+        "scan.parallel_enrichment": {
+            "label": "Parallel Enrichment",
+            "page": "Settings.Scanning",
+            "description": "A scan with enough work contacts media managers and media servers while it reads MediaInfo. When this is off, it contacts them one after another once it has read the MediaInfo."
+        },
+        "scan.parallel_enrichment_processes": {
+            "label": "Parallel Enrichment Processes",
+            "page": "Settings.Scanning",
+            "description": "Each media manager and media server is contacted in its own process, which holds several hundred MB on a large library until it finishes. At most this many run at once, and the rest start as those finish. TMDB and TVDB each have a process of their own too, which starts at once and is not counted here. Automatic fits as many as the memory available when a scan starts them, after it sets aside memory for the scan and for the TMDB and TVDB processes."
+        },
+        "scan.read_mediainfo": {
+            "label": "Read MediaInfo in Library Scans",
+            "page": "Settings.Scanning",
+            "description": "A library scan reads the MediaInfo of each file it adds, so the file's tracks and details show at once. When this is off, every library scan, Scan & Update and the scans the folder watcher starts included, adds files without reading their MediaInfo, which helps on disks that read slowly, and the files wait until the task Read Missing MediaInfo or a scan with this setting on reads them. The Settings → Libraries page shows how many files wait."
+        },
+        "schedules.add": {
+            "label": "Add Schedule",
+            "page": "Settings.Schedules",
+            "description": ""
+        },
+        "schedules.minimum_interval_minutes": {
+            "label": "Minimum Interval",
+            "page": "Settings.Tasks",
+            "description": "A schedule saved with a shorter interval than this is refused. A schedule already set below it keeps its interval until someone edits it."
+        },
+        "schedules.run_missed_on_startup": {
+            "label": "Run Missed Schedules After Startup",
+            "page": "Settings.Tasks",
+            "description": "A missed schedule runs once, about 60 minutes after startup. If its next regular run is less than an hour away, it waits for that instead."
+        },
+        "script_tasks.check_again": {
+            "label": "Check Again",
+            "page": "Settings.ScriptTasks",
+            "description": ""
+        },
+        "script_tasks.new_key": {
+            "label": "New Task Key",
+            "page": "Settings.ScriptTasks",
+            "description": ""
+        },
+        "security.current_password": {
+            "label": "Current Password",
+            "page": "Settings.Security",
+            "description": "Tabularr asks for it before you can: change the username or the password, turn sign-in off, let local addresses in without signing in, trust a new proxy while local addresses come in without signing in."
+        },
+        "security.new_token": {
+            "label": "New Token",
+            "page": "Settings.Security",
+            "description": ""
+        },
+        "security.password": {
+            "label": "Password",
+            "page": "Settings.Security",
+            "description": "Leaving both password fields blank keeps the current password. Changing it signs out every other browser."
+        },
+        "security.password_confirmation": {
+            "label": "Password Confirmation",
+            "page": "Settings.Security",
+            "description": "Type the new password again, so a typing mistake is caught before it is saved."
+        },
+        "security.remember_me_days": {
+            "label": "Remember Me Duration",
+            "page": "Settings.Security",
+            "description": "A session started with Remember Me on the sign-in page ends this long after the sign-in, or sooner under the two limits above. A change applies from the next sign-in."
+        },
+        "security.session_idle_minutes": {
+            "label": "Idle Timeout",
+            "page": "Settings.Security",
+            "description": "A session that has gone this long without a request is signed out. 0 is the default and disables it, so a long scan is never interrupted by a sign-in prompt."
+        },
+        "security.session_max_age_days": {
+            "label": "Maximum Session Age",
+            "page": "Settings.Security",
+            "description": "A session is signed out this long after it signed in, however busy it has been, which bounds how long a stolen cookie is worth having. 0 is the default and disables it."
+        },
+        "security.username": {
+            "label": "Username",
+            "page": "Settings.Security",
+            "description": "The account name typed to sign in. Changing it signs out every other browser."
+        },
+        "security_allowed_host_names": {
+            "label": "Allowed Host Names",
+            "page": "Settings.Security",
+            "description": "Tabularr accepts requests sent to these names, in addition to its IP addresses, this computer's own names, and the host name of Tabularr Address on the Settings → General page. It refuses every other name. A name that you open Tabularr by while signed in is added here, and several names are separated with commas."
+        },
+        "security_allowed_networks": {
+            "label": "Allowed Networks",
+            "page": "Settings.Security",
+            "description": "Under Local Network Only, clients in these address blocks can reach Tabularr, and they still sign in when a password is set. Blank allows only the private address ranges."
+        },
+        "security_api_allowed_origins": {
+            "label": "Allowed Origins",
+            "page": "Settings.Security",
+            "description": "Web pages from these origins can call the API from a browser, each with an API token. Write each origin with its scheme and host, such as https://tools.example.com, and separate several with commas. Blank allows none."
+        },
+        "security_authentication_method": {
+            "label": "Authentication",
+            "page": "Settings.Security",
+            "description": "Visitors sign in this way, with the username and password below. None (Disabled) asks nobody to sign in."
+        },
+        "security_authentication_required": {
+            "label": "Authentication Required",
+            "page": "Settings.Security",
+            "description": "The requests chosen here have to sign in. Disabled for Local Addresses trusts the client address, so it is only as safe as the Trusted Proxies setting below. This choice takes effect only while Network Access is Local Network Only, and it never applies to a visitor whose request reaches Tabularr through a relay that runs on this computer."
+        },
+        "security_certificate_validation": {
+            "label": "Certificate Validation",
+            "page": "Settings.Security",
+            "description": "HTTPS calls to an address you enter, such as a connection or a notification target, check certificates this strictly, and TMDB, TVDB, plex.tv, Discord, and ntfy.sh are always checked. Disabled for Local Addresses skips the check for a private IP address, and never for a host name."
+        },
+        "security_network_access": {
+            "label": "Network Access",
+            "page": "Settings.Security",
+            "description": "Requests from outside the local network are refused unless this is Anywhere. Anywhere takes effect only while a password is set."
+        },
+        "security_trusted_proxies": {
+            "label": "Trusted Proxies",
+            "page": "Settings.Security",
+            "description": "Tabularr trusts what a proxy at an address or CIDR block listed here reports about a visitor: their address, the host name they used, and whether they came over HTTPS. Blank is right unless a reverse proxy sits in front of Tabularr."
+        },
+        "server.app_address": {
+            "label": "Tabularr Address",
+            "page": "Settings.General",
+            "description": "Chat and push notifications link to Tabularr at this address, and Tabularr accepts requests sent to this address's host name. When this is blank, notifications carry no link to Tabularr."
+        },
+        "server.listen": {
+            "label": "Reachable From",
+            "page": "Settings.Security",
+            "description": "Other devices connect only under Any Device on the Network, which needs every visitor from the network to sign in. A change takes effect when Tabularr restarts."
+        },
+        "server.php_threads": {
+            "label": "PHP Threads",
+            "page": "Settings.General",
+            "description": "PHP threads run beside the web workers and answer no pages, so adding more makes nothing faster, and each idle thread uses almost no memory. When worker mode is off in config.json, the PHP threads answer every page instead. A change takes effect when Tabularr restarts, and the TABULARR_PHP_THREADS environment variable, when it is set, overrides this setting."
+        },
+        "server.worker_count": {
+            "label": "Web Workers",
+            "page": "Settings.General",
+            "description": "Tabularr answers this many pages and actions at once, and the rest wait for a worker. More workers help when many pages load at once and the processor has cores to spare, and they slow every page when it has none. Each added worker uses about 100 MB of memory. A change takes effect when Tabularr restarts, and the TABULARR_WEB_WORKERS environment variable, when it is set, overrides this setting."
+        },
+        "skip_hidden": {
+            "label": "Skip Hidden Paths",
+            "page": "Settings.Scanning",
+            "description": "Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. Files that a task wrote as hidden files are left out too."
+        },
+        "status.health": {
+            "label": "Health",
+            "page": "Settings.Status",
+            "description": ""
+        },
+        "status.measure": {
+            "label": "Measure Now",
+            "page": "Settings.Status",
+            "description": ""
+        },
+        "tags.export": {
+            "label": "Export",
+            "page": "Settings.Tags",
+            "description": ""
+        },
+        "tags.import": {
+            "label": "Import",
+            "page": "Settings.Tags",
+            "description": ""
+        },
+        "tags.new": {
+            "label": "New Tag",
+            "page": "Settings.Tags",
+            "description": ""
+        },
+        "tags.view.rules": {
+            "label": "Auto Tagging",
+            "page": "Settings.Tags",
+            "description": "A rule assigns its tags to every title that matches its conditions."
+        },
+        "tags.view.sets": {
+            "label": "Tag Sets",
+            "page": "Settings.Tags",
+            "description": "Tags with their groups and looks, and the Auto Tagging rules that fill them. A set adds its rules turned off and sends nothing to an app."
+        },
+        "task_log_level": {
+            "label": "History Log Level",
+            "page": "Settings.Tasks",
+            "description": "The task history stores messages at this level and above. The log files follow a level of their own, Minimum Log Level on the Settings → Logs page."
+        },
+        "task_presets.import": {
+            "label": "Import Preset",
+            "page": "Settings.TaskPresets",
+            "description": ""
+        },
+        "task_presets.new": {
+            "label": "New Preset",
+            "page": "Settings.TaskPresets",
+            "description": ""
+        },
+        "tasks.alert_on_failure": {
+            "label": "Alert on Failure",
+            "page": "Settings.Tasks",
+            "description": "A warning appears in the top bar and on the Settings → Status page when a task fails or completes with errors, and a reviewed run raises none. Dismissing the warning hides it until a newer task fails."
+        },
+        "tasks.default_auto_accept": {
+            "label": "Auto-accept Output",
+            "page": "Settings.Tasks",
+            "description": "When this is on, verified output replaces the original, and when it is off, the output waits in Staged Files until you accept it."
+        },
+        "tasks.default_check_file_use": {
+            "label": "Skip Files in Use",
+            "page": "Settings.Tasks",
+            "description": "A file in use, such as one still being written or played, is skipped, using the checks in the File Use Checks section below."
+        },
+        "tasks.default_delay_seconds": {
+            "label": "Delay Between Files",
+            "page": "Settings.Tasks",
+            "description": "The run pauses this long between files to reduce system load."
+        },
+        "tasks.default_file_time_limit_seconds": {
+            "label": "Time Limit Per File",
+            "page": "Settings.Tasks",
+            "description": "A file still being worked on after this long is stopped, and the run moves on. A task that sets its own limit keeps it, and 0 means no limit."
+        },
+        "tasks.default_rename_in_media_manager": {
+            "label": "Rename in Media Managers",
+            "page": "Settings.Tasks",
+            "description": "After Sonarr or Radarr rescans, the files a task changed are renamed to the names Sonarr or Radarr suggests. The renaming happens only when Ask Connections to Rescan is on."
+        },
+        "tasks.default_run_time_limit_seconds": {
+            "label": "Time Limit Per Run",
+            "page": "Settings.Tasks",
+            "description": "A run still going after this long stops, and the files it did not reach wait for the next run. A task that sets its own limit keeps it, and 0 means no limit."
+        },
+        "tasks.default_skip_processed": {
+            "label": "Skip Processed Files",
+            "page": "Settings.Tasks",
+            "description": "A file the task has already processed is skipped."
+        },
+        "tasks.defaults": {
+            "label": "Default Run Options",
+            "page": "Settings.Tasks",
+            "description": "Defaults for tasks that do not set their own value."
+        },
+        "tasks.file_lock_timeout_seconds": {
+            "label": "File Lock Wait",
+            "page": "Settings.Tasks",
+            "description": "A task that changes files waits this long for another task to finish with a file, then records the file as failed."
+        },
+        "tasks.file_use.completeness_enabled": {
+            "label": "Check Copy Completeness",
+            "page": "Settings.Tasks",
+            "description": "FFmpeg reads the last second of a recently modified video or audio file, to tell an incomplete copy from a finished file. It needs Check Modification Time."
+        },
+        "tasks.file_use.encoder_sibling_enabled": {
+            "label": "Check Encoder Output",
+            "page": "Settings.Tasks",
+            "description": "A file is skipped while an encoder's output file exists beside it, named like the file with the Encoder Prepended Character in front. It is off by default."
+        },
+        "tasks.file_use.encoder_sibling_prefix": {
+            "label": "Encoder Prepended Character",
+            "page": "Settings.Tasks",
+            "description": "The character your encoder prepends to the original filename while writing, such as a dot."
+        },
+        "tasks.file_use.mtime_enabled": {
+            "label": "Check Modification Time",
+            "page": "Settings.Tasks",
+            "description": "A recently modified file is skipped unless Tabularr can prove the write already finished."
+        },
+        "tasks.file_use.playback_enabled": {
+            "label": "Check Media Server Playback",
+            "page": "Settings.Tasks",
+            "description": "A file playing in Plex, Jellyfin, or Emby is skipped until playback ends, paused playback included. A media server that does not answer counts as playing nothing."
+        },
+        "tasks.file_use.processing_scope": {
+            "label": "Encoder Queue Check",
+            "page": "Settings.Tasks",
+            "description": ""
+        },
+        "tasks.hard_link_policy": {
+            "label": "Hard-Linked Files",
+            "page": "Settings.Tasks",
+            "description": "A hard-linked file has more than one name, such as the copy a download client seeds, and an edit made in place changes the file under every name. Edit a Copy gives the file its own copy first, so the other names keep the original. A Windows host reading a Samba share cannot see hard links, so those files are edited in place."
+        },
+        "tasks.health_dismiss_review": {
+            "label": "Dismiss Action",
+            "page": "Settings.Tasks",
+            "description": "Dismissing a task warning marks the runs it counts as reviewed or leaves them unreviewed. Ask offers both in a dialog each time."
+        },
+        "tasks.max_parallel_workers": {
+            "label": "Max Parallel Workers",
+            "page": "Settings.Tasks",
+            "description": "This many task workers may run at once across every task type. A task that would exceed the cap waits in the queue. Automatic runs one per CPU core, from two to four, and fewer when memory is short."
+        },
+        "tasks.prune.age_days": {
+            "label": "Task Result Retention",
+            "page": "Settings.Tasks",
+            "description": "A finished task's results, logs, and file list are cleared after this many days, and Undo Rename goes with them. The files themselves are never touched, and file history keeps every change."
+        },
+        "tasks.prune.enabled": {
+            "label": "Prune Old Task Results",
+            "page": "Settings.Tasks",
+            "description": "Old task results are cleared on a schedule. The files themselves are never touched."
+        },
+        "tasks.prune.noop_age_days": {
+            "label": "Skipped and Unchanged Task Results",
+            "page": "Settings.Tasks",
+            "description": "A finished task's list of files it skipped or left unchanged is cleared after this many days. The files themselves are never touched, and the task's counts stay."
+        },
+        "tasks.staged.size_warning_gb": {
+            "label": "Staged Files Size",
+            "page": "Settings.Tasks",
+            "description": "A warning appears on the Settings → Status page and in the top bar once the files waiting in Staged Files pass this size. 0 turns the warning off."
+        },
+        "tasks.trash.retention_days": {
+            "label": "Trash Retention",
+            "page": "Settings.Trash",
+            "description": "The Clean Up Tabularr Data schedule permanently deletes trashed files older than this. 0 keeps them until you delete them."
+        },
+        "tasks.trash.size_warning_gb": {
+            "label": "Warn Above Size",
+            "page": "Settings.Trash",
+            "description": "A warning appears on the Settings → Status page and in the top bar once the trash directory passes this size. 0 turns the warning off."
+        },
+        "tasks.version_tag.enabled": {
+            "label": "Update Filename Version Tag",
+            "page": "Settings.FileNaming",
+            "description": "A task run adds a version tag to the name of each file it changes, or raises the number of the tag the name already has. Tasks with their own value keep it."
+        },
+        "tasks.version_tag.placement": {
+            "label": "Placement",
+            "page": "Settings.FileNaming",
+            "description": "A new tag is inserted here, and Automatic follows the Sonarr or Radarr layout below. An existing tag bumps its version number in place."
+        },
+        "tasks.version_tag.prefix": {
+            "label": "Prefix",
+            "page": "Settings.FileNaming",
+            "description": "The tag is the prefix, a v, and the version number, so TB becomes TBv1. A tag written with an earlier prefix stays as it is, and the next change adds a tag with the new prefix beside it."
+        },
+        "tasks.version_tag.servarr_format_count": {
+            "label": "Custom Formats to Create",
+            "page": "Settings.FileNaming",
+            "description": "Tabularr creates one custom format for each version number, so a file whose tag holds a number up to this one keeps its tag through a Sonarr or Radarr rename."
+        },
+        "tasks.version_tag.wrap": {
+            "label": "Wrap",
+            "page": "Settings.FileNaming",
+            "description": "Automatic follows the Custom Formats token in the Sonarr or Radarr layout below. Brackets writes [TBv1]. Parentheses writes (TBv1). Dotted writes TBv1 between two dots. Space writes TBv1 on its own."
+        },
+        "tasks_outside_libraries": {
+            "label": "Tasks Outside Libraries",
+            "page": "Settings.General",
+            "description": "Allowed lets a task run on a folder outside every library, and that folder becomes a work folder. Drive roots, system folders, the trash, and Tabularr's own folders stay refused."
+        },
+        "temp_dir": {
+            "label": "Temp Directory",
+            "page": "Settings.Tasks",
+            "description": "The folder Custom Directory writes each output to. Tabularr also keeps its own working files here, such as the tracks it extracts to read, whatever the location above. Blank keeps those in the folder shown, and is not allowed with Custom Directory."
+        },
+        "temp_placement": {
+            "label": "Working File Location",
+            "page": "Settings.Tasks",
+            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Directory is as fast only when it is on the same drive as the library."
+        },
+        "tools.ffmpeg_path": {
+            "label": "FFmpeg",
+            "page": "Settings.Tools",
+            "description": "Files are converted, remuxed, or encoded for web playback with HLS, and subtitles are burned in."
+        },
+        "tools.ffprobe_path": {
+            "label": "FFprobe",
+            "page": "Settings.Tools",
+            "description": "Streams and keyframes are inspected. Without it, web playback seeks to fixed steps instead of keyframes."
+        },
+        "tools.mediainfo_path": {
+            "label": "MediaInfo",
+            "page": "Settings.Tools",
+            "description": "Every codec, track, and duration column comes from this primary metadata source."
+        },
+        "tools.mkvextract_path": {
+            "label": "mkvextract",
+            "page": "Settings.Tools",
+            "description": "Subtitle and audio tracks are extracted from an MKV without re-encoding."
+        },
+        "tools.mkvmerge_path": {
+            "label": "mkvmerge",
+            "page": "Settings.Tools",
+            "description": "MKV files are remuxed, and their tracks are edited to change which tracks are kept and in what order."
+        },
+        "tools.mkvpropedit_path": {
+            "label": "mkvpropedit",
+            "page": "Settings.Tools",
+            "description": "MKV track flags, titles, and languages are edited in place without remuxing."
+        },
+        "transcode_dir": {
+            "label": "Transcode Directory",
+            "page": "Settings.MediaTable",
+            "description": "Tabularr writes the videos it converts for playback in the browser to this folder. Blank uses the transcode folder under the data root."
+        },
+        "transfer.verify_full_hash": {
+            "label": "Full Hash Verification",
+            "page": "Settings.Tasks",
+            "description": "A finished file copied to another drive is read back in full and compared to the original. It is off by default, because the length and eight sampled slices of every such copy are compared anyway."
+        },
+        "trash.empty": {
+            "label": "Empty Trash",
+            "page": "Settings.Trash",
+            "description": ""
+        },
+        "trash.find_unrecorded": {
+            "label": "Find Unrecorded Files",
+            "page": "Settings.Trash",
+            "description": ""
+        },
+        "trash.measure": {
+            "label": "Folder Sizes",
+            "page": "Settings.Trash",
+            "description": "The size warning and the Settings → Status page read the last measurement. Measure Now refreshes it without deleting anything."
+        },
+        "trash_dir": {
+            "label": "Trash Directory",
+            "page": "Settings.Trash",
+            "description": "Files moved to the trash go here. Blank keeps them in a hidden .trash folder at the top of each library folder, or beside a file outside every library."
+        },
+        "triggers.add": {
+            "label": "Add Trigger",
+            "page": "Settings.Triggers",
+            "description": ""
+        },
+        "ui.bulk_rename_confirm_threshold": {
+            "label": "Bulk Rename Confirmation Threshold",
+            "page": "Settings.MediaTable",
+            "description": "Bulk renaming a folder asks first when the folder and its subfolders hold more than this many files."
+        },
+        "ui.check_file": {
+            "label": "Check Files on Disk",
+            "page": "Settings.MediaTable",
+            "description": "Each row's status lane shows when its file is missing from disk or has changed since the last scan, and fills in a moment after scrolling stops. Each check asks the disk for the file's size and time, which takes longer on a network share."
+        },
+        "ui.check_file_auto_scan": {
+            "label": "Auto-scan Folders with Changed Files",
+            "page": "Settings.MediaTable",
+            "description": "When the check above finds a missing or changed file, a scan of its folder is queued."
+        },
+        "ui.default_column_preset": {
+            "label": "Default Column Preset",
+            "page": "Settings.MediaTable",
+            "description": "The Media Table opens with this column preset. Default is the built-in column set. Last Used remembers your last choice across sessions."
+        },
+        "ui.default_filter_preset": {
+            "label": "Default Filter Preset",
+            "page": "Settings.MediaTable",
+            "description": "The Media Table opens with this filter preset. No Preset applies no filter preset. Last Used remembers your last choice across sessions."
+        },
+        "ui.default_header_visibility": {
+            "label": "Default Panel Visibility",
+            "page": "Settings.MediaTable",
+            "description": "The media panel is shown or hidden when the Media Table opens. Last Used remembers your last choice across sessions."
+        },
+        "ui.default_library": {
+            "label": "Default Library",
+            "page": "Settings.MediaTable",
+            "description": "The Media Table opens with these libraries selected. All Libraries shows the files of every library. Last Used remembers your last selection across sessions."
+        },
+        "ui.default_sort_direction": {
+            "label": "Default Sort Direction",
+            "page": "Settings.MediaTable",
+            "description": "The media table sorts by Default Sort Field in this direction. Ascending puts A before Z and the oldest date first, and Descending puts Z before A and the newest date first."
+        },
+        "ui.default_sort_field": {
+            "label": "Default Sort Field",
+            "page": "Settings.MediaTable",
+            "description": "The media table sorts by this field when the column preset sets no sort of its own."
+        },
+        "ui.default_style_presets": {
+            "label": "Default Style Presets",
+            "page": "Settings.MediaTable",
+            "description": "These style presets are on when the Media Table opens. All Styles turns on every preset that is not hidden. Last Used remembers your last selection. None starts with no styles applied."
+        },
+        "ui.default_view_mode": {
+            "label": "Default View Mode",
+            "page": "Settings.MediaTable",
+            "description": "The Media Table opens in this view. Last Used remembers your last choice across sessions. Flat View shows every file in one list. Folder View groups the files under their folders. Tree View shows the folder hierarchy. Posters View shows each title as a poster."
+        },
+        "ui.defer_initial_table_load": {
+            "label": "Defer Initial Table Load",
+            "page": "Settings.MediaTable",
+            "description": "The Media Table page shows its frame first and loads the rows of the table after it, so the page appears sooner on a slow connection. It applies when the page opens at its plain address, outside Tree View."
+        },
+        "ui.external_ids_compact_in_detail": {
+            "label": "Compact ID Chips",
+            "page": "Settings.MediaTable",
+            "description": "The TVDB, TMDB, and IMDb chips drop their ID numbers, leaving each site's name as the link."
+        },
+        "ui.folder_row_style": {
+            "label": "Folder Row Style",
+            "page": "Settings.MediaTable",
+            "description": "Folder rows stand apart from file rows in this style in every view. Normal draws a folder row as a file row. Dim draws a folder's name and values in a quieter color that still reads. Shaded gives folder rows a slightly different background. Accent draws a folder's name and values in the accent color."
+        },
+        "ui.folder_values": {
+            "label": "Show Folder Values",
+            "page": "Settings.MediaTable",
+            "description": "Folder rows in Folder View show what the files inside them share in the table's columns, with their total size and duration and their newest dates. Off leaves each folder row with its name alone, so the folders stand apart from the files, and Tabularr does not ask for the values. The same switch is in the Table Options menu while Folder View shows."
+        },
+        "ui.illustrations": {
+            "label": "Illustrations",
+            "page": "Settings.General",
+            "description": "Robot illustrations appear in warning and danger dialogs, in Setup, and on empty screens, such as a media table with no results. Off shows the same dialogs and screens without the illustrations."
+        },
+        "ui.jump_keeps_filter_preset": {
+            "label": "Keep Filter Preset",
+            "page": "Settings.MediaTable",
+            "description": "Going to another folder or library keeps the filter preset. Off returns the table to No Preset."
+        },
+        "ui.jump_keeps_search": {
+            "label": "Keep Search",
+            "page": "Settings.MediaTable",
+            "description": "Going to another folder or library keeps the search text. Off clears the search."
+        },
+        "ui.jump_keeps_temp_filter": {
+            "label": "Keep Temporary Filter",
+            "page": "Settings.MediaTable",
+            "description": "Going to another folder or library keeps the temporary filter, such as a tag or a person from the top search. Off clears it."
+        },
+        "ui.library_stats_ttl_minutes": {
+            "label": "Library Statistics Refresh Interval",
+            "page": "Settings.MediaTable",
+            "description": "Library statistics older than this are worked out again in the background when the library's drawer shows them, and the older figures show until the new ones are ready."
+        },
+        "ui.media_panel_band": {
+            "label": "Band Height",
+            "page": "Settings.MediaTable",
+            "description": "Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall."
+        },
+        "ui.media_panel_connections": {
+            "label": "Connection Links",
+            "page": "Settings.MediaTable",
+            "description": "The band links to the title in each media manager and media server that holds it."
+        },
+        "ui.media_panel_copy_buttons": {
+            "label": "Copy Buttons at Rest",
+            "page": "Settings.MediaTable",
+            "description": "The media panel's copy buttons stay visible, instead of appearing only while the pointer is over them."
+        },
+        "ui.media_panel_episode_columns": {
+            "label": "Episode Columns",
+            "page": "Settings.MediaTable",
+            "description": "The columns that the Episodes and Tracklist panes show for comparison. The Columns menu above those panes changes the same choice, which is kept separate from the media table's column preset."
+        },
+        "ui.media_panel_folder_files_columns": {
+            "label": "Folder File Columns",
+            "page": "Settings.MediaTable",
+            "description": "The columns a folder's Files pane lists beside each file's name: what each file is on disk, its subtitles and artwork included. The Columns menu over the list changes the same choice."
+        },
+        "ui.media_panel_ids": {
+            "label": "ID Chips",
+            "page": "Settings.MediaTable",
+            "description": "The band links to the title on TVDB, TMDB, and IMDb, and to an album and its artist on MusicBrainz."
+        },
+        "ui.media_panel_location": {
+            "label": "Location",
+            "page": "Settings.MediaTable",
+            "description": "The band's folder line shows the library and the title folder under Short, the whole folder under Full Path, and nothing under Off."
+        },
+        "ui.media_panel_ratings": {
+            "label": "Ratings on the Band",
+            "page": "Settings.MediaTable",
+            "description": "The band shows the first two ratings a title has, in the order IMDb, TMDB, Rotten Tomatoes, and Metacritic."
+        },
+        "ui.media_panel_selection_columns": {
+            "label": "Selection Columns",
+            "page": "Settings.MediaTable",
+            "description": "The columns the selection band's Files pane compares when two or more rows are selected."
+        },
+        "ui.media_panel_sheet_keep_open": {
+            "label": "Pin the Sheet Open",
+            "page": "Settings.MediaTable",
+            "description": "The sheet under the media panel, or the library's drawer, stays open as the selection changes and across page loads, at the tab last used. The pin beside the sheet's close button sets the same."
+        },
+        "ui.media_panel_tab_summaries": {
+            "label": "Tab Summaries",
+            "page": "Settings.MediaTable",
+            "description": "The File, Tracks, and Sources tabs carry a short summary beside their names, and the Files, Episodes, Tracklist, and Cast tabs carry their counts."
+        },
+        "ui.media_panel_title_tags": {
+            "label": "Title Tags on the Band",
+            "page": "Settings.MediaTable",
+            "description": "The band shows the tags set to show in the media panel."
+        },
+        "ui.mediainfo_friendly_labels": {
+            "label": "Friendly Format Labels",
+            "page": "Settings.General",
+            "description": "Common format names appear across Tabularr, such as SRT for UTF-8 subtitles and MP3 for MPEG Audio Layer 3. Stored values and task processing keep the original format names."
+        },
+        "ui.multiple_library_selection": {
+            "label": "Multiple Library Selection",
+            "page": "Settings.MediaTable",
+            "description": "The library menu lets you select more than one library at a time. When this is off, selecting a library switches to it and closes the menu."
+        },
+        "ui.online_presets": {
+            "label": "Online Presets",
+            "page": "Settings.MediaTable",
+            "description": ""
+        },
+        "ui.path_display": {
+            "label": "Show Paths As",
+            "page": "Settings.MediaTable",
+            "description": ""
+        },
+        "ui.player_bitmap_subtitle_mode": {
+            "label": "Bitmap Subtitle Rendering",
+            "page": "Settings.MediaTable",
+            "description": "The browser draws PGS and VobSub subtitles, which are pictures, at no cost to the server, or the server burns them into a converted video. A browser that has made its own choice keeps it."
+        },
+        "ui.player_default_volume": {
+            "label": "Starting Volume",
+            "page": "Settings.MediaTable",
+            "description": "A preview opens at this volume. After that, the browser remembers the volume you last set."
+        },
+        "ui.player_transcode_resolution": {
+            "label": "Converted Video Size",
+            "page": "Settings.MediaTable",
+            "description": "A converted video is made no larger than this size, and a smaller video keeps its own size. A smaller size eases the load on the server, most of all for 4K videos."
+        },
+        "ui.player_video_transcode": {
+            "label": "When the Browser Cannot Play the Video",
+            "page": "Settings.MediaTable",
+            "description": "Some browsers cannot play some video formats, such as H.265, which is also called HEVC. Tabularr can convert such a video to H.264 while you watch, which keeps the server's processor busy for as long as you watch."
+        },
+        "ui.posters_card_size": {
+            "label": "Poster Size",
+            "page": "Settings.MediaTable",
+            "description": "Posters View of the Media Table page draws each title's poster at this size."
+        },
+        "ui.preset_menu_descriptions": {
+            "label": "Preset Descriptions in Menus",
+            "page": "Settings.MediaTable",
+            "description": "A menu of presets shows each preset's description under its name under Show, and hides it under Hide. Automatic hides the descriptions in the Styles, Columns, and Filters menus of the Media Table page and in the Preset menus of the column, filter, and style builders, whose presets explain themselves, and shows them in every other menu of presets, such as the menus of task presets. A hidden description appears when you hover over the preset."
+        },
+        "ui.show_banner_in_detail": {
+            "label": "Panel Background",
+            "page": "Settings.MediaTable",
+            "description": "The image behind the media panel's header and the library's header. A title without the chosen image shows the other kind of image, then its poster, then a placeholder picture, and None shows the placeholder for every title but an album. An episode's still comes first unless None is chosen, and an album's fanart comes first whatever is chosen."
+        },
+        "ui.show_poster_in_detail": {
+            "label": "Show Poster",
+            "page": "Settings.MediaTable",
+            "description": "The media panel shows the selected title's poster."
+        },
+        "ui.table_auto_expand_columns": {
+            "label": "Auto-expand Columns",
+            "page": "Settings.MediaTable",
+            "description": "When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and when a folder opens in Tree View, they widen to fit its files. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes."
+        },
+        "ui.table_grid_lines": {
+            "label": "Grid Lines",
+            "page": "Settings.MediaTable",
+            "description": "Draws a line between the rows of the media table. Off draws the rows with no line between them, and the row under the pointer and the selected rows are still highlighted."
+        },
+        "ui.table_natural_sort": {
+            "label": "Natural Sorting",
+            "page": "Settings.MediaTable",
+            "description": "Numbers in names sort by value, so 9 comes before 10. Sorting this way makes large libraries load more slowly."
+        },
+        "ui.table_pinned_columns": {
+            "label": "Pinned Columns",
+            "page": "Settings.MediaTable",
+            "description": "Pinned columns stay in place while the table scrolls sideways. Off lets every column scroll with the rest."
+        },
+        "ui.table_row_checkboxes": {
+            "label": "Row Checkboxes",
+            "page": "Settings.MediaTable",
+            "description": "Each row of the media table shows a checkbox, and the header shows a select-all box. When this is off, you select rows by clicking with Ctrl or Shift held, and Quick Select Mode in the Table Options menu of the media table shows the checkboxes until you turn it off."
+        },
+        "ui.table_styled_dividers": {
+            "label": "Styled Track Dividers",
+            "page": "Settings.MediaTable",
+            "description": "A styled divider separates the values of several tracks in one cell, such as AAC | AC3. Turn this off if the table feels slow with a column preset that shows many columns."
+        },
+        "ui.table_thin_scrollbars": {
+            "label": "Slim Table Scrollbars",
+            "page": "Settings.MediaTable",
+            "description": "The media table's scrollbars are drawn slim and in the theme's color. Off gives the table the full-width bar the operating system provides."
+        },
+        "ui.tags_all_libraries": {
+            "label": "Open Tags in All Libraries",
+            "page": "Settings.MediaTable",
+            "description": "A tag from the path bar shows its titles in every library and leaves the current folder. Off shows them inside the current folder and libraries."
+        },
+        "ui.thin_scrollbars": {
+            "label": "Slim Scrollbars",
+            "page": "Settings.General",
+            "description": "Scrollbars are drawn slim and in the theme's color instead of the full-width bar the operating system provides. They apply to every scrollable area except the media table, which follows Slim Table Scrollbars on the Media Table page."
+        },
+        "ui.title_keeps_filter_preset": {
+            "label": "Keep Filter Preset When Opening a Title",
+            "page": "Settings.MediaTable",
+            "description": "Opening a title from a poster or the top search keeps the filter preset. Off returns the table to No Preset."
+        },
+        "ui.title_keeps_temp_filter": {
+            "label": "Keep Temporary Filter When Opening a Title",
+            "page": "Settings.MediaTable",
+            "description": "Opening a title from a poster or the top search keeps the temporary filter, such as a tag. Off clears it."
+        },
+        "ui.title_tag_style": {
+            "label": "Tag Chips",
+            "page": "Settings.General",
+            "description": "Simple keeps chips neutral and shows each tag's color on its icon or a dot. Colorful fills each chip with its tag's color."
+        },
+        "ui.title_tags_compact_in_detail": {
+            "label": "Compact Tag Chips",
+            "page": "Settings.MediaTable",
+            "description": "A tag assigned by a rule or a connection drops its wand marker, leaving the tag's own icon and name."
+        },
+        "ui.title_tags_in_detail": {
+            "label": "Title Tags",
+            "page": "Settings.MediaTable",
+            "description": "Tags that do not fit beside the title move into a +N chip. Group Sources When Full first combines each app's tags into one chip, such as Plex 6."
+        },
+        "ui.title_tags_order_in_detail": {
+            "label": "Tag Order",
+            "page": "Settings.MediaTable",
+            "description": "Tags at the end of the order are the first to move into the +N chip. Manual Tags First puts the tags you assigned ahead of app and rule tags, and both parts stay alphabetical."
+        },
+        "ui.top_search_all_libraries": {
+            "label": "Search Only Current Library and Folder",
+            "page": "Settings.MediaTable",
+            "description": "When this is on, a search from the top bar looks only in the library and the folder that the Media Table page shows now. When it is off, a search looks in every library and leaves the current folder."
+        },
+        "ui.tree_double_click_navigate": {
+            "label": "Double Click Navigates into Folder",
+            "page": "Settings.MediaTable",
+            "description": "Double-clicking a folder row in Tree View opens that folder as the top of the tree. When this is off, a double-click expands or collapses the folder instead."
+        },
+        "ui.tree_expand_all_rows": {
+            "label": "Expand All Row Limit",
+            "page": "Settings.MediaTable",
+            "description": "Expand All in Tree View opens folders until this many rows show. A higher limit opens more folders and takes longer, because the rows arrive in parts of 5,000, one after another."
+        },
+        "ui.tree_guide_lines": {
+            "label": "Tree Guide Lines",
+            "page": "Settings.MediaTable",
+            "description": "Tree View draws a thin line from each open folder down past its last row. Off draws the tree with indents alone."
+        },
+        "ui.tree_title_pre_expand_depth": {
+            "label": "Title Folder Auto-expand Depth",
+            "page": "Settings.MediaTable",
+            "description": "Going to a title folder in Tree View also opens this many levels of its subfolders. 1 opens its immediate subfolders with their files, and 0 opens none."
+        },
+        "updates.channel": {
+            "label": "Update Channel",
+            "page": "Settings.General",
+            "description": "Tabularr follows the named channel of the release feed, and the Settings → Status page says which release is the latest on it. Leave it on Automatic unless you mean to switch, because a channel you choose keeps pointing at that name after the publisher stops using it, and updates then stop or each check fails."
+        },
+        "updates.checks": {
+            "label": "Check Now",
+            "page": "Settings.Status",
+            "description": ""
+        },
+        "version_tag.create_formats": {
+            "label": "Create the Formats",
+            "page": "Settings.FileNaming",
+            "description": "Create Formats creates the custom formats in every usable Sonarr and Radarr connection. A format that already exists is set to be included in renames, and nothing else in it changes."
+        },
+        "version_tag.sample": {
+            "label": "Sample",
+            "page": "Settings.FileNaming",
+            "description": "This is a Sonarr episode name as these settings and the Sonarr layout write it. The Filename Layouts section below shows every sample."
+        }
+    },
+    "tasks": {
+        "007417ad": {
+            "label": "Rename Subtitle Files",
+            "description": "Subtitle files are renamed to the names and languages chosen in Edit Subtitles.",
+            "icon": "fa-language"
+        },
+        "02abd637": {
+            "label": "Update Library Statistics",
+            "description": "The statistics at the top of each library's page, such as its counts of titles and files, are counted again and stored.",
+            "icon": "fa-chart-bar"
+        },
+        "035ebe58": {
+            "label": "Get Latest from Plex",
+            "description": "Plex data is read again in full for every Plex library in scope that overlaps a Tabularr library. No file discovery or MediaInfo runs. Nothing runs when no Plex connection is enabled.",
+            "icon": "fa-photo-film"
+        },
+        "03f0ea67": {
+            "label": "Fix IsStreamable",
+            "description": "Files MediaInfo reports as not streamable are remuxed in their own container. An MP4's index or an MKV's track list moves to the start, so a player can begin sooner.",
+            "icon": "fa-circle-check"
+        },
+        "05b7ea32": {
+            "label": "Re-read Release Facts",
+            "description": "The release details in each filename, such as the release group and the resolution, are read again where they are missing or were read by an older version of Tabularr.",
+            "icon": "fa-tags"
+        },
+        "0714303e": {
+            "label": "Repair Files Missing Audio or Video",
+            "description": "Videos whose audio or video track MediaInfo cannot see are reported, and remuxed when Rebuild Unreadable Containers is on.",
+            "icon": "fa-triangle-exclamation"
+        },
+        "07c478db": {
+            "label": "Record Trash Drives",
+            "description": "The drive or share each trash copy is on is recorded for every copy that has none, so that when another disk takes a disk's place, its trash copies are never taken for lost.",
+            "icon": "fa-hard-drive"
+        },
+        "09d9afa7": {
+            "label": "Export Table View as CSV",
+            "description": "The media table's rows are saved as a CSV file, with the columns, filter, and sort the table shows, and the Task Monitor offers the file for download.",
+            "icon": "fa-file-csv"
+        },
+        "0a44d5f0": {
+            "label": "Get Latest from Media Managers",
+            "description": "The latest data for every title in scope is read from Sonarr, Radarr, and Lidarr. No file discovery or MediaInfo runs, and no media manager is asked to rescan.",
+            "icon": "fa-database"
+        },
+        "0add3a7e": {
+            "label": "Fix Audio Sync Delay",
+            "description": "Audio delay issues are fixed in MKV files. A video in another format is fixed only when the Convert Video to MKV option is on, because mkvmerge writes the fixed tracks into an MKV file.",
+            "icon": "fa-clock-rotate-left"
+        },
+        "0c099b81": {
+            "label": "Check Video Integrity",
+            "description": "Lists video files with decoding, duration, or timestamp errors.",
+            "icon": "fa-shield-halved"
+        },
+        "0dd0c39e": {
+            "label": "Split Multi-Episode Files",
+            "description": "Multi-episode video files are split into one file per episode. Each part has the tracks, cover, and attachments of the original and the chapters of its stretch, each subtitle file of the original, beside it or in its Subs folder, is cut at the same points so each part gets its own, and the original goes to the trash with its subtitle files and the other files named after it, such as its NFO file and its thumbnail.",
+            "icon": "fa-scissors"
+        },
+        "0efa4f47": {
+            "label": "Check Video Truncation",
+            "description": "Lists video files that cannot be decoded near their stated end.",
+            "icon": "fa-scissors"
+        },
+        "0f412423": {
+            "label": "Re-read Absolute Numbers",
+            "description": "Filenames are reread, and missing canonical absolute episode numbers are filled for every file in scope.",
+            "icon": "fa-list-ol"
+        },
+        "15411cb5": {
+            "label": "Sync Title Tags",
+            "description": "Queued Auto Tagging rules are applied, then every enabled tag mapping is pushed and pulled against Sonarr, Radarr, Lidarr, and Plex, which adds and removes tags on both sides. Unknown metadata never removes a tag.",
+            "icon": "fa-tags"
+        },
+        "15b5854f": {
+            "label": "Find Untracked Episode Files",
+            "description": "Lists episode files that Sonarr does not track.",
+            "icon": "fa-file-circle-xmark"
+        },
+        "1708a5da": {
+            "label": "Write .plexmatch Files",
+            "description": "A small text file in each series folder tells Plex which TMDB episode each video is, so the videos keep their names. Only a series whose files fit no order Plex lists gets one.",
+            "icon": "fa-file-signature"
+        },
+        "17fdcb5c": {
+            "label": "Get Latest from All Emby Libraries",
+            "description": "Metadata is pulled from every enabled Emby connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
+            "icon": "fa-photo-film"
+        },
+        "180674e4": {
+            "label": "Shorten Long Filenames",
+            "description": "A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie's title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show's title is cut only when Shorten the Show's Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, the extension, and the folders are never cut. A file that cannot fit with the fewest words kept fails, and its result says how much shorter its folder's name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.",
+            "icon": "fa-scissors"
+        },
+        "180b9ff0": {
+            "label": "Extract Audio",
+            "description": "Audio tracks are extracted from video files to separate files.",
+            "icon": "fa-file-audio"
+        },
+        "1a61c5be": {
+            "label": "Check Actual Subtitle Language",
+            "description": "Lists subtitles whose text reads as a different language from their tag, and can copy the flagged tracks to the trash.",
+            "icon": "fa-language"
+        },
+        "1d5e6e3f": {
+            "label": "Set Audio Languages in Media Manager",
+            "description": "The audio languages Sonarr or Radarr lists for each file are set to the ones MediaInfo reads.",
+            "icon": "fa-language"
+        },
+        "20c92dd9": {
+            "label": "Lock Titles and Summaries in Plex",
+            "description": "Plex keeps the title and the summary it shows now for each episode and movie, through every refresh and every change of episode order. It suits a series that has ended and whose episodes are right today, and a movie whose title is right today.",
+            "icon": "fa-lock"
+        },
+        "229f8faa": {
+            "label": "Rebuild Frame Count Metadata",
+            "description": "Missing frame count metadata is rebuilt in MKV files.",
+            "icon": "fa-film"
+        },
+        "22da6dcb": {
+            "label": "Embed Subtitles",
+            "description": "Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.",
+            "icon": "fa-closed-captioning"
+        },
+        "24498c2a": {
+            "label": "Copy Files",
+            "description": "Selected files are copied into a destination directory.",
+            "icon": "fa-copy"
+        },
+        "247a092a": {
+            "label": "Remove Words from Track Titles",
+            "description": "Chosen keywords are removed from the container and track titles of video files.",
+            "icon": "fa-closed-captioning"
+        },
+        "2522e26c": {
+            "label": "Get Latest from TMDB",
+            "description": "TMDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TMDB connection is enabled.",
+            "icon": "fa-database"
+        },
+        "2b024fe0": {
+            "label": "Fix Embedded Subtitles",
+            "description": "The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.",
+            "icon": "fa-wand-magic-sparkles"
+        },
+        "2e9d5a3e": {
+            "label": "Find Video Start Offsets",
+            "description": "Lists files with a video track that starts at or after the configured offset.",
+            "icon": "fa-hourglass-start"
+        },
+        "344efb6d": {
+            "label": "Read Detailed MediaInfo",
+            "description": "Each file that a scan read fast is read in detail, newest files first and as many at once as a library scan reads them, so the audio and video details a fast read can leave empty or wrong are set right. With no target paths, every such file in every library is read, and the run pauses while a library scan runs.",
+            "icon": "fa-binoculars"
+        },
+        "34c8eda0": {
+            "label": "Install External Tools",
+            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data directory. This runs on Windows only.",
+            "icon": "fa-screwdriver-wrench"
+        },
+        "397a792f": {
+            "label": "Restore File Version",
+            "description": "An earlier version of a file moves back to its path and becomes the current file. Before that, the version that replaced it and any file at the path move to the trash, so the restore can be undone. For a track edit made in place, the old track values are written back instead.",
+            "icon": "fa-trash-arrow-up"
+        },
+        "3b3ffe32": {
+            "label": "Rename to Episode Order",
+            "description": "A series' files take the season and episode numbers of a TMDB order.",
+            "icon": "fa-i-cursor"
+        },
+        "3bb18fdb": {
+            "label": "Remove Audio in Other Languages",
+            "description": "Audio tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container and at least one audio track.",
+            "icon": "fa-volume-high"
+        },
+        "3c52d11c": {
+            "label": "Find Abnormal Episode Size",
+            "description": "Lists episode files whose size differs from the season average beyond the configured limit.",
+            "icon": "fa-ruler"
+        },
+        "3dd385ff": {
+            "label": "Re-read MediaInfo",
+            "description": "Every file in the target paths is read by MediaInfo from scratch. This is rarely needed, because a scan matches each file by its size, modification time, and edge hash and reads a changed one again.",
+            "icon": "fa-arrows-rotate"
+        },
+        "3fbf06e9": {
+            "label": "Find Audio Start Offsets",
+            "description": "Lists files with an audio track that starts at or after the configured offset.",
+            "icon": "fa-hourglass-start"
+        },
+        "3fc27da9": {
+            "label": "Add Titles Back to Media Manager",
+            "description": "Adds the titles of the chosen files back to the Sonarr, Radarr, or Lidarr that last held them, with the same root folder and quality profile. A monitored series comes back with every season monitored. The titles of removed files count too, so the task takes the files that List Library File History lists.",
+            "icon": "fa-square-plus"
+        },
+        "44b898bb": {
+            "label": "Fix AAC 5.1 Channel Layout",
+            "description": "6-channel AAC tracks are re-encoded as standard 5.1 when an encoder such as HandBrake or Tdarr wrote them in the hexagonal layout, which plays the dialogue from the wrong speakers.",
+            "icon": "fa-volume-xmark"
+        },
+        "4517b819": {
+            "label": "Show Custom Format Score",
+            "description": "Shows each file's custom format score in Sonarr or Radarr, with the formats that add or take points.",
+            "icon": "fa-star"
+        },
+        "46b98506": {
+            "label": "Deep Scan & Update",
+            "description": "Everything Tabularr holds about the titles in scope is checked again against every source except MediaInfo, and only what is out of date or wrong is corrected: every media manager and media server is read in full, every title is fetched again from TMDB and TVDB, and every NFO file is read again. It suits an occasional scheduled run that catches anything Scan & Update missed.",
+            "icon": "fa-arrows-rotate"
+        },
+        "47b73511": {
+            "label": "Cover Burned-in Subtitles",
+            "description": "An ASS file of opaque boxes is written beside each subtitle, so the boxes hide a subtitle burned into the video.",
+            "icon": "fa-paint-roller"
+        },
+        "484d8c6c": {
+            "label": "Accept Staged Output",
+            "description": "Staged output accepted in Staged Files is installed.",
+            "icon": "fa-check"
+        },
+        "48523bc2": {
+            "label": "Remux",
+            "description": "Video files are remuxed without re-encoding. Each file keeps its container, so an MP4 stays an MP4.",
+            "icon": "fa-shuffle"
+        },
+        "49f1f2b8": {
+            "label": "Remove ASS Tags from SRT Files",
+            "description": "ASS tags in SRT files are translated to SRT formatting or removed, except the position tags and the tags the options keep. Overlapping positioned cues become one cue.",
+            "icon": "fa-eraser"
+        },
+        "4ae5171c": {
+            "label": "Find Mixed Video Quality",
+            "description": "Lists seasons whose episode filenames name different video qualities.",
+            "icon": "fa-photo-film"
+        },
+        "4b48ea81": {
+            "label": "Clean Subtitle Files",
+            "description": "Ads and credits are removed from subtitle files, their text is corrected, and the originals are copied to the trash.",
+            "icon": "fa-broom"
+        },
+        "4c0462e8": {
+            "label": "Convert to MKV",
+            "description": "Videos in other containers are converted to MKV without re-encoding their video or audio.",
+            "icon": "fa-file-video"
+        },
+        "4f522198": {
+            "label": "Convert Embedded VTT to SRT",
+            "description": "Embedded VTT subtitle tracks are converted to SRT.",
+            "icon": "fa-file-lines"
+        },
+        "506e6fc9": {
+            "label": "Get Latest from All Jellyfin Libraries",
+            "description": "Metadata is pulled from every enabled Jellyfin connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
+            "icon": "fa-photo-film"
+        },
+        "5184af5c": {
+            "label": "Add Release Group Tags",
+            "description": "The release group Sonarr or Radarr records for each file becomes a tag on its series or movie there. A tag locks nothing by itself until a release profile in Sonarr or Radarr requires the group for that tag.",
+            "icon": "fa-lock"
+        },
+        "54415b89": {
+            "label": "Record Trash Moves",
+            "description": "Files a stopped task left in the trash are recorded, so Trash lists them and Restore can put them back. A title Delete Title did not finish gets its files put back.",
+            "icon": "fa-trash-arrow-up"
+        },
+        "56b77da5": {
+            "label": "Restore Watch History",
+            "description": "A saved watch history is put back on its media server. A file renamed, moved, or replaced since is found by the episode it holds, and what is already so is left alone.",
+            "icon": "fa-clock-rotate-left"
+        },
+        "57ce6efd": {
+            "label": "Remove Audio Tracks",
+            "description": "Audio tracks are removed from MKV, MP4, M4V, and MOV files by language, codec, channels, and role. Each file keeps its container.",
+            "icon": "fa-volume-xmark"
+        },
+        "5819ec84": {
+            "label": "Join Video Parts",
+            "description": "The parts of one film or episode, such as pt1 and pt2, are joined into one file, with a chapter at the start of each part.",
+            "icon": "fa-layer-group"
+        },
+        "5ae46524": {
+            "label": "Convert Embedded ASS to SRT",
+            "description": "Embedded ASS subtitle tracks are converted to SRT.",
+            "icon": "fa-file-lines"
+        },
+        "5b39c7e4": {
+            "label": "Find Mixed Resolution",
+            "description": "Lists seasons whose episode filenames contain different video resolutions.",
+            "icon": "fa-expand"
+        },
+        "5cf91dee": {
+            "label": "Remove Subtitles in Other Languages",
+            "description": "Subtitle tracks in languages other than the ones to keep, English by default, are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.",
+            "icon": "fa-closed-captioning"
+        },
+        "5e7bdd12": {
+            "label": "Delete Provider Details",
+            "description": "The keywords, companies, ratings, and official lists that a TMDB or TVDB connection kept while its Details to Keep was Detailed are deleted a range of titles at a time. Everything else the connection fetched stays.",
+            "icon": "fa-eraser"
+        },
+        "5eb1adbc": {
+            "label": "Fix ASS Black Screen",
+            "description": "MKV files with ASS subtitles are remuxed when their track statistics carry a language tag, which stops some TVs from playing the subtitles. mkvmerge 21 to 55 wrote these tags.",
+            "icon": "fa-closed-captioning"
+        },
+        "61183c70": {
+            "label": "Move Files",
+            "description": "Selected files are moved into a destination directory.",
+            "icon": "fa-scissors"
+        },
+        "67c2f357": {
+            "label": "Check for Updates",
+            "description": "The configured release feed is read, and the availability of a newer Tabularr version is recorded. Nothing is downloaded or installed.",
+            "icon": "fa-cloud-arrow-down"
+        },
+        "6f3d725e": {
+            "label": "Restore Watch History After Renames",
+            "description": "After a rename to an episode order, or a Set Episode Order in Plex run that stopped partway, what people watched is put back on the files it was saved from.",
+            "icon": "fa-clock-rotate-left"
+        },
+        "70f261a3": {
+            "label": "Import Files",
+            "description": "Files are moved or copied from outside the library into it.",
+            "icon": "fa-file-import"
+        },
+        "7338df0c": {
+            "label": "Remove .plexmatch Files",
+            "description": "Each .plexmatch that Tabularr wrote is emptied, Plex scans the series, and the file is then deleted. Plex shows the series by its files' own numbers again, and a file someone else wrote or changed stays. One that was left in a folder with no video is deleted too.",
+            "icon": "fa-eraser"
+        },
+        "73a56416": {
+            "label": "Get Latest from Jellyfin",
+            "description": "Jellyfin data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Emby work runs.",
+            "icon": "fa-photo-film"
+        },
+        "748b6b6d": {
+            "label": "Prune History and Logs",
+            "description": "Maintenance prunes per-run task and event history from runtime.db, prunes old task metadata, expired sign-in attempts, and expired MediaInfo History from the main database, deletes expired metadata provider data, images, and credits, people no credit names, and overviews and encoder settings nothing uses, compresses rotated log files, deletes expired logs, refreshes Automatic Sonarr/Radarr filename layouts, and rebuilds query planner statistics. Running tasks and media identity stay unchanged.",
+            "icon": "fa-broom"
+        },
+        "7587aec0": {
+            "label": "Write NFO Files",
+            "description": "A small file beside each movie and episode, and in each series and album folder, tells Plex, Jellyfin, Emby, and Kodi what it is, with the values Tabularr shows.",
+            "icon": "fa-file-code"
+        },
+        "79c42c09": {
+            "label": "Rename Title Folders to Match Media Manager",
+            "description": "Series and movie folders are renamed to match Sonarr or Radarr's suggested names.",
+            "icon": "fa-folder"
+        },
+        "79e7bc1a": {
+            "label": "Set Episode Order in Plex",
+            "description": "The episode order of series is set in Plex. Watch history is saved first, and what the change moved is put back.",
+            "icon": "fa-list-ol"
+        },
+        "7a631241": {
+            "label": "Restore Backup Copy",
+            "description": "A backup copy a task kept in the trash moves back into the library, or a rejected output returns to Staged Files for review. A file already at the path moves to the trash first, so the restore can be undone.",
+            "icon": "fa-trash-arrow-up"
+        },
+        "7c1de84a": {
+            "label": "Get Latest from NFO Files",
+            "description": "Every NFO file in scope is read again, in the library paths that read NFO files. No file discovery or MediaInfo runs.",
+            "icon": "fa-file-lines"
+        },
+        "7c4ee5d0": {
+            "label": "Keep as One Title",
+            "description": "A title whose files moved to another folder takes over that folder and the files of the second title found there, and the second title is removed. A Scan & Update of the folder follows.",
+            "icon": "fa-layer-group"
+        },
+        "7d7227cb": {
+            "label": "Find Mixed Release Groups",
+            "description": "Lists seasons whose episode filenames name different release groups.",
+            "icon": "fa-layer-group"
+        },
+        "82ba9f5d": {
+            "label": "Measure Folder Sizes",
+            "description": "The size and file count of Tabularr's data folders are recorded for Settings → Status and the trash-size warning. It measures each of databases, logs, backups, runtime, temp, transcode, cache, and trash that exists, and deletes nothing.",
+            "icon": "fa-ruler"
+        },
+        "82dce7a0": {
+            "label": "Clean Up After Media Manager Upgrades",
+            "description": "A file that a task renamed moves to the trash when Sonarr, Radarr, or Lidarr upgrades it, because the media manager deletes the file only by the name it had before the task renamed it, so the renamed file would stay behind as a second copy.",
+            "icon": "fa-trash-can"
+        },
+        "86b07fbf": {
+            "label": "Ask the Subtitle Manager",
+            "description": "Sends the subtitle manager, such as Bazarr, what a person asked on the New Subtitles page: Delete and Blacklist, which deletes a subtitle, keeps it from being downloaded again, and searches for another, and a sync of a subtitle with the sound of its video.",
+            "icon": "fa-closed-captioning"
+        },
+        "8721b91f": {
+            "label": "Repair Duration Mismatch",
+            "description": "A container, audio track, or subtitle track that runs past the video is cut at the video's end, and missing durations are restored by a remux.",
+            "icon": "fa-wrench"
+        },
+        "8dd9d4f9": {
+            "label": "Upload Subtitles",
+            "description": "Received subtitle files are installed beside their matched videos.",
+            "icon": "fa-upload"
+        },
+        "8e1ef84d": {
+            "label": "Finish Restores",
+            "description": "Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby are asked to scan each restored file again, and the monitoring that moving the file to the trash turned off in its media manager is turned back on.",
+            "icon": "fa-trash-arrow-up"
+        },
+        "8edff3d9": {
+            "label": "Back Up Database",
+            "description": "The library database is copied with SQLite's VACUUM INTO, checked for damage, and compressed unless Compress Backups is off on the Settings → Backups page. The oldest backups beyond the Retention Count are then deleted. The run history and caches in runtime.db are left out.",
+            "icon": "fa-database"
+        },
+        "8ee24614": {
+            "label": "Remove Subtitle Tracks",
+            "description": "Subtitle tracks are removed from MKV, MP4, M4V, and MOV files by language, format, and role. Each file keeps its container.",
+            "icon": "fa-closed-captioning"
+        },
+        "8f33f57a": {
+            "label": "Get Recent Changes from Managers and Servers",
+            "description": "Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby are asked what changed since the last run. Each changed title the library holds is read again from that connection, a changed file that no library scan has seen yet starts a scan of its folder, and media manager reads that are due run too. A file a media server has not listed is read again once the server has scanned the library that holds it.",
+            "icon": "fa-clock-rotate-left"
+        },
+        "92a9f0b3": {
+            "label": "Get Latest from TVDB",
+            "description": "TVDB data is fetched again for every movie and series in scope, with no file discovery or MediaInfo. Nothing runs when no TVDB connection is enabled.",
+            "icon": "fa-database"
+        },
+        "a3596770": {
+            "label": "Read Missing MediaInfo",
+            "description": "MediaInfo is read for live files that have none or changed since their last read. No file discovery runs.",
+            "icon": "fa-database"
+        },
+        "a41edb3f": {
+            "label": "Install Update",
+            "description": "The newest release installer is downloaded, verified against the hash from the release feed, and run on Windows. Tabularr restarts on the new version.",
+            "icon": "fa-cloud-arrow-down"
+        },
+        "a5f0a296": {
+            "label": "Optimize Databases",
+            "description": "Stale rows are pruned, search indexes are compacted, and every SQLite database is vacuumed. This covers metadata caches, task history, and the main library.",
+            "icon": "fa-broom"
+        },
+        "a5f62764": {
+            "label": "Convert Subtitle Files",
+            "description": "External subtitle files are converted to SRT or styled ASS.",
+            "icon": "fa-right-left"
+        },
+        "a7825133": {
+            "label": "Export Support Database",
+            "description": "A database copy and the task logs are written to two compressed files with the stored credentials removed. File paths and names stay in them, and they replace any previous support export.",
+            "icon": "fa-database"
+        },
+        "a7e6fd3d": {
+            "label": "Empty Trash",
+            "description": "The trash copies chosen with Delete on the Trash page are deleted for good, and their records say so. A copy whose trash folder does not answer stays with its record.",
+            "icon": "fa-trash-can"
+        },
+        "aa11a5b7": {
+            "label": "Clean Up Tabularr Data",
+            "description": "Data directory cleanup caps raw runtime logs, removes abandoned worker temp directories and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures directory sizes for Settings → Status.",
+            "icon": "fa-broom"
+        },
+        "aaaae92c": {
+            "label": "Rebuild Track Size Metadata",
+            "description": "Track size statistics are rebuilt when they disagree with the file size.",
+            "icon": "fa-database"
+        },
+        "aaae34bd": {
+            "label": "Finish Media Server Reads",
+            "description": "Titles that changed on Plex, Jellyfin, or Emby are read again from it once the read that was put off for each of them is due.",
+            "icon": "fa-photo-film"
+        },
+        "ae01d58d": {
+            "label": "Add Streaming Service Tags",
+            "description": "The streaming service in each filename becomes a tag on its series or movie in Sonarr or Radarr.",
+            "icon": "fa-tower-broadcast"
+        },
+        "afd4e3e8": {
+            "label": "Matcher Calibration",
+            "description": "The metadata provider matcher searches for movies and series with their IDs hidden from it, and each answer is graded against those IDs. Every provider answer is recorded in runtime.db, so a rescore sends no search, and asks only for the details of a title that an older run did not record. Nothing is written to the library. It runs only with development_mode on.",
+            "icon": "fa-bullseye"
+        },
+        "b03d51b3": {
+            "label": "Delete Title",
+            "description": "Every file the library holds of a title goes to the trash, and the folders left empty are removed. The series, movie, or album can also be removed from its media manager so it is not downloaded again.",
+            "icon": "fa-trash-can"
+        },
+        "b299c95a": {
+            "label": "Get Latest from Emby",
+            "description": "Emby data is read again for every library in scope that overlaps a Tabularr library. No file discovery, MediaInfo, Plex, or Jellyfin work runs.",
+            "icon": "fa-photo-film"
+        },
+        "b3fc5052": {
+            "label": "Retime Embedded Subtitles",
+            "description": "Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.",
+            "icon": "fa-stopwatch"
+        },
+        "b5c1ca5e": {
+            "label": "Rename Temporary Episode Names",
+            "description": "Episodes whose names hold a placeholder title, such as TBA, are renamed to the name Sonarr now suggests.",
+            "icon": "fa-pen"
+        },
+        "b7aeb8e3": {
+            "label": "Find Abnormal Episode Duration",
+            "description": "Lists episode files whose duration differs from the trimmed season average beyond the configured limit.",
+            "icon": "fa-clock"
+        },
+        "b985d9d8": {
+            "label": "Upload Files",
+            "description": "Files uploaded from a browser are received in a library folder.",
+            "icon": "fa-upload"
+        },
+        "bb3ab062": {
+            "label": "Library Scan",
+            "description": "The files on disk are compared with the library's records, and each new or changed title is filled in from MediaInfo, Sonarr, Radarr, Lidarr, the media servers, TMDB, and TVDB, with a title that no source names matched by its name.",
+            "icon": "fa-magnifying-glass"
+        },
+        "bb911f39": {
+            "label": "Write Artwork Files",
+            "description": "Posters and other artwork are saved as image files in each title folder, where Plex, Jellyfin, Emby, and Kodi read them. Plex reads them only when Local Media Assets is turned on in the library's settings in Plex.",
+            "icon": "fa-image"
+        },
+        "bc92b037": {
+            "label": "Trim Embedded Subtitles to Video Duration",
+            "description": "Embedded subtitle cues that extend past the video duration in MKV files are trimmed.",
+            "icon": "fa-scissors"
+        },
+        "c15d4521": {
+            "label": "Find Upgradable Format Score",
+            "description": "Lists files whose custom format score falls below the target by at least the minimum score gap.",
+            "icon": "fa-arrow-up"
+        },
+        "c1ea4d0a": {
+            "label": "Clear Connection Data",
+            "description": "The data that a deleted connection, or a connection whose data you cleared, supplied is deleted a few rows at a time. Titles keep only what another source supplied. Files, titles, tags, and confirmed matches stay.",
+            "icon": "fa-eraser"
+        },
+        "c3c0d7e8": {
+            "label": "Find Mixed Streaming Platforms",
+            "description": "Lists seasons whose episode filenames name different streaming platforms.",
+            "icon": "fa-tower-broadcast"
+        },
+        "c4b90b07": {
+            "label": "Remove Image Tracks",
+            "description": "Cover images and other still images stored as video tracks are removed from MKV, MP4, M4V, and MOV files. Each file keeps its container.",
+            "icon": "fa-image"
+        },
+        "c89a360c": {
+            "label": "Edit Tracks",
+            "description": "Audio, subtitle, and video tracks in MKV and MP4 files are reordered, removed, retagged, and given new flags.",
+            "icon": "fa-sliders"
+        },
+        "cb0081ea": {
+            "label": "Move to Trash",
+            "description": "Files are moved to the trash folder inside their library, or to the Trash Directory set on the Settings → Trash page.",
+            "icon": "fa-trash"
+        },
+        "cdcdeb71": {
+            "label": "Find Renamed Title Folders",
+            "description": "Lists series and movie folders whose names differ from the names Sonarr or Radarr suggest, or whose title neither holds, and renames nothing.",
+            "icon": "fa-code-compare"
+        },
+        "ced1521b": {
+            "label": "Find Tracks Longer Than Video",
+            "description": "Lists files with an audio or subtitle track that runs past the video by more than the tolerance.",
+            "icon": "fa-hourglass-end"
+        },
+        "cff71ed8": {
+            "label": "Rename Files in Media Manager",
+            "description": "Files are renamed to the names Sonarr or Radarr suggests, and the subtitles and other sidecars beside them follow.",
+            "icon": "fa-tag"
+        },
+        "d1f1d7e4": {
+            "label": "Export Support Logs",
+            "description": "Tabularr's recent combined log and the errors it recorded when it could not start are compressed into one file to share. Databases, older rotated logs, process logs, and task logs are left out.",
+            "icon": "fa-file-zipper"
+        },
+        "d306d14d": {
+            "label": "Clean Embedded Subtitles",
+            "description": "Ads and credits are removed from the subtitle tracks inside videos, and their text is corrected.",
+            "icon": "fa-closed-captioning"
+        },
+        "d40f1014": {
+            "label": "Replace Special Characters in Filenames",
+            "description": "Symbols in filenames are replaced, accented letters become plain ones, and invisible characters are removed.",
+            "icon": "fa-eraser"
+        },
+        "d6082dac": {
+            "label": "Mark New Subtitles as Checked",
+            "description": "Every subtitle that waits on the New Subtitles page and matches its filters is marked as checked. The page starts this task when Mark as Checked takes more subtitles than it marks at once.",
+            "icon": "fa-circle-check"
+        },
+        "dca621c0": {
+            "label": "Fix Subtitle Files",
+            "description": "Subtitle timing, line breaks, SDH placement, and pacing are fixed.",
+            "icon": "fa-wand-magic-sparkles"
+        },
+        "dd26fdf5": {
+            "label": "Get Recent Changes from Metadata Providers",
+            "description": "Titles each metadata provider changed since the last refresh are fetched again, read from the provider's change feed. Nothing runs when no metadata provider connection is enabled.",
+            "icon": "fa-arrows-rotate"
+        },
+        "df67aee3": {
+            "label": "Scan & Update",
+            "description": "Files are reconciled, missing MediaInfo is filled, and every title is refreshed from the media managers, the media servers, TMDB, and TVDB. Jellyfin and Emby are read only for what changed since their last full read.",
+            "icon": "fa-bolt"
+        },
+        "df956d14": {
+            "label": "Extract Subtitles",
+            "description": "Subtitles are extracted from video files to separate files.",
+            "icon": "fa-file-export"
+        },
+        "e14e526a": {
+            "label": "Add Blank Forced Subtitle Tracks",
+            "description": "An invisible forced subtitle becomes the first subtitle track in MKV, MP4, and M4V files with a default subtitle in the selected language. Existing tracks and their flags stay unchanged.",
+            "icon": "fa-closed-captioning"
+        },
+        "e2c0a608": {
+            "label": "Get Latest from All Plex Libraries",
+            "description": "Metadata is pulled from every enabled Plex connection, and the metadata priority order is reapplied to the titles it covers. No file discovery runs.",
+            "icon": "fa-photo-film"
+        },
+        "e40c0c9c": {
+            "label": "Convert to MP4",
+            "description": "Videos in other containers are converted to MP4 without re-encoding their video or audio.",
+            "icon": "fa-file-video"
+        },
+        "e4fe9391": {
+            "label": "Retime Subtitle Files",
+            "description": "Every cue of a subtitle file moves by an offset, and its timing can be stretched to another frame rate.",
+            "icon": "fa-stopwatch"
+        },
+        "e6079b05": {
+            "label": "Find Mixed Audio Language",
+            "description": "Lists seasons whose episodes have different audio language layouts.",
+            "icon": "fa-language"
+        },
+        "e6bac94b": {
+            "label": "Rebuild Music Credits",
+            "description": "Music credits are rebuilt from stored tags for albums with conflicting artist IDs and titles linked to repaired people.",
+            "icon": "fa-users"
+        },
+        "ea85805a": {
+            "label": "Rebuild Title Metadata",
+            "description": "Every title takes its details again from the sources Tabularr already holds, in the order of Metadata Priority on the Settings → Metadata page. Tabularr asks no media manager or media server, and no sync is needed.",
+            "icon": "fa-layer-group"
+        },
+        "eaed39c0": {
+            "label": "Save Watch History",
+            "description": "What each person has watched on Plex, Jellyfin, and Emby is saved to a file only Tabularr can read: the watched marks, play counts, last play, position, and star rating. Nothing changes on the server.",
+            "icon": "fa-clock-rotate-left"
+        },
+        "eb7dd9e5": {
+            "label": "Ask Connections to Rescan",
+            "description": "Each connection that covers a title is asked to look at its folder again, and Tabularr then reads what the media managers found.",
+            "icon": "fa-satellite-dish"
+        },
+        "edf12298": {
+            "label": "Rename from Template",
+            "description": "Each filename is rebuilt from a metadata template.",
+            "icon": "fa-pen"
+        },
+        "ee3206ea": {
+            "label": "Rename Files",
+            "description": "Selected files are renamed in place.",
+            "icon": "fa-pen"
+        },
+        "ee46c31f": {
+            "label": "Find Unrecorded Trash Files",
+            "description": "Files in the trash that no record names are listed, so Trash can show them. A run can record them, so Restore can put them back, or delete them.",
+            "icon": "fa-magnifying-glass"
+        },
+        "f1a3180f": {
+            "label": "Export Library List",
+            "description": "Every title and file the library held on a day is written as CSV files with the IDs of each title, beside the list files Radarr, Sonarr, and Lidarr import.",
+            "icon": "fa-table-list"
+        },
+        "f3dfaf96": {
+            "label": "Extract Video",
+            "description": "Video tracks are extracted from video files to a separate file without audio or subtitles.",
+            "icon": "fa-file-video"
+        },
+        "f40cb90c": {
+            "label": "List Library File History",
+            "description": "Lists the files the library holds, the files it has lost, or the files it held on a date, with when and why each removed file went. Reads the library's history and opens no file.",
+            "icon": "fa-clock-rotate-left"
+        },
+        "f57a4307": {
+            "label": "Remove ASS Tags from Embedded SRT",
+            "description": "ASS tags in embedded SRT tracks are translated to SRT formatting or removed. Overlapping positioned cues become one cue.",
+            "icon": "fa-eraser"
+        },
+        "f716a4f8": {
+            "label": "Unlock Titles and Summaries in Plex",
+            "description": "Titles and summaries are unlocked in Plex, whose next refresh fetches them again. Only the locks that Tabularr set are taken away, unless Keep Other Locks is off.",
+            "icon": "fa-lock-open"
+        },
+        "f728f9a2": {
+            "label": "Change Media Location",
+            "description": "Tabularr follows files you moved to a new location. Every stored path under the current location takes the new one, so files keep their history, MediaInfo, and matches, nothing is rescanned, and no file on disk moves.",
+            "icon": "fa-folder-tree"
+        },
+        "f85b4440": {
+            "label": "Check Keyframe Gaps",
+            "description": "Lists MKV files whose keyframes sit further apart than the Keyframe Gap Limit.",
+            "icon": "fa-key"
+        },
+        "f87fd7d4": {
+            "label": "Check Browser Stream Skips",
+            "description": "Lists HEVC MKV files whose stream in Plex Web skips parts of the video in Chrome, Edge, and Brave more times than the Stream Skip Limit allows.",
+            "icon": "fa-forward"
+        },
+        "fa5b0d84": {
+            "label": "Rename from MediaInfo",
+            "description": "The codec, resolution, audio, and language tags in filenames are updated to match MediaInfo.",
+            "icon": "fa-tag"
+        },
+        "fb40e011": {
+            "label": "Find Abnormal Episode Bitrate",
+            "description": "Lists episode files whose bitrate differs from the season average beyond the configured limit.",
+            "icon": "fa-ruler"
+        }
+    },
+    "pages": {
+        "Help": {
+            "label": "Help",
+            "icon": "fa-circle-question"
+        },
+        "MediaTable": {
+            "label": "Media Table",
+            "icon": "fa-table-list"
+        },
+        "NewSubtitles": {
+            "label": "New Subtitles",
+            "icon": "fa-closed-captioning"
+        },
+        "ReviewMatches": {
+            "label": "Metadata Matches",
+            "icon": "fa-clipboard-question"
+        },
+        "Settings": {
+            "label": "Settings",
+            "icon": "fa-sliders"
+        },
+        "Settings.About": {
+            "label": "Settings → About",
+            "icon": "fa-hand-holding-heart"
+        },
+        "Settings.Backups": {
+            "label": "Settings → Backups",
+            "icon": "fa-box-archive"
+        },
+        "Settings.Connections": {
+            "label": "Settings → Connections",
+            "icon": "fa-plug"
+        },
+        "Settings.Database": {
+            "label": "Settings → Database",
+            "icon": "fa-database"
+        },
+        "Settings.Desktop": {
+            "label": "Settings → Desktop",
+            "icon": "fa-window-maximize"
+        },
+        "Settings.Developer": {
+            "label": "Settings → Developer",
+            "icon": "fa-code"
+        },
+        "Settings.Events": {
+            "label": "Settings → Events",
+            "icon": "fa-timeline"
+        },
+        "Settings.FileNaming": {
+            "label": "Settings → File Naming",
+            "icon": "fa-file-signature"
+        },
+        "Settings.General": {
+            "label": "Settings → General",
+            "icon": "fa-sliders"
+        },
+        "Settings.Keyboard": {
+            "label": "Settings → Keyboard",
+            "icon": "fa-keyboard"
+        },
+        "Settings.Libraries": {
+            "label": "Settings → Libraries",
+            "icon": "fa-book"
+        },
+        "Settings.Logs": {
+            "label": "Settings → Logs",
+            "icon": "fa-file-lines"
+        },
+        "Settings.MediaTable": {
+            "label": "Settings → Media Table",
+            "icon": "fa-table-list"
+        },
+        "Settings.Metadata": {
+            "label": "Settings → Metadata",
+            "icon": "fa-id-card"
+        },
+        "Settings.Notifications": {
+            "label": "Settings → Notifications",
+            "icon": "fa-bell"
+        },
+        "Settings.Scanning": {
+            "label": "Settings → Scanning",
+            "icon": "fa-binoculars"
+        },
+        "Settings.Schedules": {
+            "label": "Settings → Schedules",
+            "icon": "fa-clock"
+        },
+        "Settings.ScriptTasks": {
+            "label": "Settings → Script Tasks",
+            "icon": "fa-scroll"
+        },
+        "Settings.Security": {
+            "label": "Settings → Security",
+            "icon": "fa-shield-halved"
+        },
+        "Settings.Status": {
+            "label": "Settings → Status",
+            "icon": "fa-circle-info"
+        },
+        "Settings.SystemSchedules": {
+            "label": "Settings → System Schedules",
+            "icon": "fa-calendar-check"
+        },
+        "Settings.Tags": {
+            "label": "Settings → Title Tags",
+            "icon": "fa-tags"
+        },
+        "Settings.TaskPresets": {
+            "label": "Settings → Task Presets",
+            "icon": "fa-bookmark"
+        },
+        "Settings.Tasks": {
+            "label": "Settings → Tasks",
+            "icon": "fa-list-check"
+        },
+        "Settings.Tools": {
+            "label": "Settings → Media Tools",
+            "icon": "fa-screwdriver-wrench"
+        },
+        "Settings.Trash": {
+            "label": "Settings → Trash",
+            "icon": "fa-trash"
+        },
+        "Settings.Triggers": {
+            "label": "Settings → Triggers",
+            "icon": "fa-tower-broadcast"
+        },
+        "Setup": {
+            "label": "Setup",
+            "icon": "fa-wand-magic-sparkles"
+        },
+        "Staged": {
+            "label": "Staged Files",
+            "icon": "fa-box-open"
+        },
+        "Tasks": {
+            "label": "Task Dashboard",
+            "icon": "fa-list-check"
+        }
+    },
+    "help_pages": {
+        "Help": {
+            "label": "Help"
+        },
+        "MediaTable": {
+            "label": "Media Table"
+        },
+        "NewSubtitles": {
+            "label": "New Subtitles"
+        },
+        "ReviewMatches": {
+            "label": "Metadata Matches"
+        },
+        "Settings.About": {
+            "label": "Settings → About"
+        },
+        "Settings.Backups": {
+            "label": "Settings → Backups"
+        },
+        "Settings.Connections": {
+            "label": "Settings → Connections"
+        },
+        "Settings.Database": {
+            "label": "Settings → Database"
+        },
+        "Settings.Desktop": {
+            "label": "Settings → Desktop"
+        },
+        "Settings.Developer": {
+            "label": "Settings → Developer"
+        },
+        "Settings.Events": {
+            "label": "Settings → Events"
+        },
+        "Settings.FileNaming": {
+            "label": "Settings → File Naming"
+        },
+        "Settings.General": {
+            "label": "Settings → General"
+        },
+        "Settings.Keyboard": {
+            "label": "Settings → Keyboard"
+        },
+        "Settings.Libraries": {
+            "label": "Settings → Libraries"
+        },
+        "Settings.Logs": {
+            "label": "Settings → Logs"
+        },
+        "Settings.MediaTable": {
+            "label": "Settings → Media Table"
+        },
+        "Settings.Metadata": {
+            "label": "Settings → Metadata"
+        },
+        "Settings.Notifications": {
+            "label": "Settings → Notifications"
+        },
+        "Settings.Scanning": {
+            "label": "Settings → Scanning"
+        },
+        "Settings.Schedules": {
+            "label": "Settings → Schedules"
+        },
+        "Settings.ScriptTasks": {
+            "label": "Settings → Script Tasks"
+        },
+        "Settings.Security": {
+            "label": "Settings → Security"
+        },
+        "Settings.Status": {
+            "label": "Settings → Status"
+        },
+        "Settings.SystemSchedules": {
+            "label": "Settings → System Schedules"
+        },
+        "Settings.Tags": {
+            "label": "Settings → Title Tags"
+        },
+        "Settings.TaskPresets": {
+            "label": "Settings → Task Presets"
+        },
+        "Settings.Tasks": {
+            "label": "Settings → Tasks"
+        },
+        "Settings.Tools": {
+            "label": "Settings → Media Tools"
+        },
+        "Settings.Trash": {
+            "label": "Settings → Trash"
+        },
+        "Settings.Triggers": {
+            "label": "Settings → Triggers"
+        },
+        "Setup": {
+            "label": "Setup"
+        },
+        "Staged": {
+            "label": "Staged Files"
+        },
+        "Tasks": {
+            "label": "Task Dashboard"
+        }
+    },
+    "dialogs": {
+        "api-token": {
+            "label": "New API Token"
+        },
+        "backup-download": {
+            "label": "Download Backup"
+        },
+        "bulk-rename": {
+            "label": "Bulk Rename"
+        },
+        "bundle-export": {
+            "label": "Export Settings"
+        },
+        "bundle-import": {
+            "label": "Import Settings"
+        },
+        "column-preset-builder": {
+            "label": "Column Preset Builder"
+        },
+        "compare": {
+            "label": "Compare"
+        },
+        "compare-episodes": {
+            "label": "Compare Episodes"
+        },
+        "compare-nfo-file": {
+            "label": "Compare NFO File"
+        },
+        "connection": {
+            "label": "Add Connection"
+        },
+        "connection-path-mappings": {
+            "label": "Path Mappings"
+        },
+        "copy-to-folder": {
+            "label": "Copy to Folder…"
+        },
+        "delete": {
+            "label": "Delete"
+        },
+        "delete-tag": {
+            "label": "Delete Tag"
+        },
+        "directory-picker": {
+            "label": "Choose a Directory"
+        },
+        "dismiss-task-alert": {
+            "label": "Dismiss Task Alert"
+        },
+        "edit-subtitles": {
+            "label": "Edit Subtitles"
+        },
+        "edit-title": {
+            "label": "Edit Title"
+        },
+        "file-preview": {
+            "label": "File Preview"
+        },
+        "file-upload": {
+            "label": "Upload Files"
+        },
+        "filter-preset-builder": {
+            "label": "Filter Preset Builder"
+        },
+        "history": {
+            "label": "History"
+        },
+        "import-report": {
+            "label": "Import Complete"
+        },
+        "keyboard-shortcuts": {
+            "label": "Keyboard Shortcuts"
+        },
+        "library": {
+            "label": "Add Library"
+        },
+        "library-list-export": {
+            "label": "Export Library List"
+        },
+        "library-path": {
+            "label": "Add Library Path"
+        },
+        "library-stats-breakdown": {
+            "label": "Library Statistics"
+        },
+        "log-viewer": {
+            "label": "Log Viewer"
+        },
+        "media-location": {
+            "label": "Change Location for All Libraries"
+        },
+        "merge-tag": {
+            "label": "Merge Into Another Tag"
+        },
+        "metadata-choices": {
+            "label": "Metadata Choices"
+        },
+        "metadata-matches": {
+            "label": "Metadata Matches"
+        },
+        "move-to-folder": {
+            "label": "Move to Folder…"
+        },
+        "notification-deliveries": {
+            "label": "Deliveries"
+        },
+        "notification-target": {
+            "label": "Add Target"
+        },
+        "opening-rule": {
+            "label": "Edit Rule"
+        },
+        "plex-provider-add": {
+            "label": "Add to Plex"
+        },
+        "plex-provider-turn-on": {
+            "label": "Turn On Tabularr Metadata Provider"
+        },
+        "preset-collection": {
+            "label": "A Collection of Presets"
+        },
+        "preset-share": {
+            "label": "Share a Preset"
+        },
+        "release-info": {
+            "label": "Release Info"
+        },
+        "rename": {
+            "label": "Rename"
+        },
+        "restore-report": {
+            "label": "Restore Complete"
+        },
+        "run-task": {
+            "label": "Run Task"
+        },
+        "schedule": {
+            "label": "Add Schedule"
+        },
+        "set-episode-order": {
+            "label": "Set Episode Order in Plex"
+        },
+        "setup-library": {
+            "label": "Add Library"
+        },
+        "style-preset-builder": {
+            "label": "Style Preset Builder"
+        },
+        "tag-appearance": {
+            "label": "Set Appearance"
+        },
+        "tag-editor": {
+            "label": "Edit Tag"
+        },
+        "tag-export": {
+            "label": "Export Configuration"
+        },
+        "tag-group": {
+            "label": "Edit Group"
+        },
+        "tag-import": {
+            "label": "Import Configuration"
+        },
+        "tag-link": {
+            "label": "Link to a Tag"
+        },
+        "tag-policy": {
+            "label": "New Policy"
+        },
+        "tag-rule": {
+            "label": "New Rule"
+        },
+        "tag-set-export": {
+            "label": "Export Tag Set"
+        },
+        "tag-set-file": {
+            "label": "Import from File"
+        },
+        "tag-set-import": {
+            "label": "Import Tag Set"
+        },
+        "tag-starters": {
+            "label": "Starter Rules"
+        },
+        "tag-sync": {
+            "label": "Sync Settings"
+        },
+        "tag-sync-error": {
+            "label": "Tag Sync"
+        },
+        "tag-sync-preview": {
+            "label": "Sync Preview"
+        },
+        "tag-titles": {
+            "label": "Tag Titles"
+        },
+        "tag-workspace": {
+            "label": "Workspace"
+        },
+        "task-log": {
+            "label": "Task Log"
+        },
+        "task-monitor": {
+            "label": "Task Monitor"
+        },
+        "task-preset": {
+            "label": "Task Preset"
+        },
+        "task-preset-import": {
+            "label": "Import Preset"
+        },
+        "task-preset-new": {
+            "label": "New Preset"
+        },
+        "task-preset-save": {
+            "label": "Save as Preset"
+        },
+        "title-tag-new": {
+            "label": "New Tag"
+        },
+        "title-tags": {
+            "label": "Edit Title Tags"
+        },
+        "title-tags-error": {
+            "label": "Title Tags"
+        },
+        "tool-output": {
+            "label": "Tool Output"
+        },
+        "track-editor": {
+            "label": "Edit Tracks"
+        },
+        "tracks-preset-builder": {
+            "label": "Tracks Preset Builder"
+        },
+        "trigger-activity": {
+            "label": "Activity"
+        },
+        "trigger-wizard": {
+            "label": "Add Trigger"
+        },
+        "unlink-tag": {
+            "label": "Unlink"
+        },
+        "watch-history-restore": {
+            "label": "Restore Watch History"
+        },
+        "watch-history-save": {
+            "label": "Save Watch History"
+        },
+        "written-file": {
+            "label": "Written File"
+        }
+    },
+    "subjects": {
+        "client-path-translation": {
+            "label": "How server paths map to client paths"
+        },
+        "connection-permissions": {
+            "label": "What each permission of a media server changes"
+        },
+        "date-and-time": {
+            "label": "Which time display and timezone to choose"
+        },
+        "episode-order-not-offered": {
+            "label": "Why Plex does not offer an episode order"
+        },
+        "episode-order-two-libraries": {
+            "label": "What an episode order change does to a series in two libraries"
+        },
+        "episode-order-unread-accounts": {
+            "label": "Why the watch history of some accounts cannot be put back"
+        },
+        "episode-order-watch-history": {
+            "label": "Why an episode order change can move watch history"
+        },
+        "extension-groups": {
+            "label": "What an extension group is"
+        },
+        "file-use-checks": {
+            "label": "How Tabularr tells that a file is in use"
+        },
+        "network-and-certificates": {
+            "label": "Which proxies, networks, and certificates to trust"
+        },
+        "new-subtitle-waits-again": {
+            "label": "Why a checked subtitle waits for a check again"
+        },
+        "plex-agents": {
+            "label": "How Plex's agents work"
+        },
+        "plex-provider-needs": {
+            "label": "What the Tabularr Metadata Provider needs"
+        },
+        "privacy": {
+            "label": "What Tabularr sends"
+        },
+        "remove-plexmatch-keeps-watch-history": {
+            "label": "Why Remove .plexmatch Files keeps watch history"
+        },
+        "rename-keeps-watch-history": {
+            "label": "Why Rename to Episode Order keeps watch history"
+        },
+        "scan-kinds": {
+            "label": "Which scan to run"
+        },
+        "scan-safety": {
+            "label": "When a scan stops to protect the library"
+        },
+        "script-task-states": {
+            "label": "What each state of a script task means"
+        },
+        "script-tasks-off": {
+            "label": "Why script tasks are off, and what turning them on allows"
+        },
+        "sign-in-methods": {
+            "label": "Which way of signing in to choose"
+        },
+        "triggers-from-other-apps": {
+            "label": "How another app starts a task through a trigger"
+        },
+        "watch-mark-dated-today": {
+            "label": "Why a watched mark put back shows as watched today"
+        },
+        "write-plexmatch-keeps-watch-history": {
+            "label": "Why Write .plexmatch Files keeps watch history"
+        },
+        "writing-a-script-task": {
+            "label": "How to write a script task"
+        }
+    },
+    "icons": {
+        "about-licenses": "fa-scale-balanced",
+        "about-page": "fa-hand-holding-heart",
+        "action-apply": "fa-check",
+        "action-cancel": "fa-xmark",
+        "action-succeeded": "fa-check",
+        "add-item": "fa-plus",
+        "added-item": "fa-plus",
+        "additional-files": "fa-expand",
+        "advanced-actions": "fa-screwdriver-wrench",
+        "album-type": "fa-compact-disc",
+        "all-help-pages": "fa-list-ul",
+        "all-libraries": "fa-layer-group",
+        "alternate-titles": "fa-language",
+        "app-updates": "fa-cloud-arrow-down",
+        "archive": "fa-box-archive",
+        "artist-type": "fa-microphone",
+        "ask-connections": "fa-satellite-dish",
+        "automatic-rule": "fa-wand-magic-sparkles",
+        "back": "fa-arrow-left",
+        "back-to-new-subtitles": "fa-list-ul",
+        "backups-page": "fa-box-archive",
+        "browse-folder": "fa-folder-open",
+        "builder-columns": "fa-table-columns",
+        "builder-filter": "fa-filter",
+        "builder-style": "fa-paintbrush",
+        "builder-template": "fa-object-ungroup",
+        "bulk-rename": "fa-i-cursor",
+        "bulk-select": "fa-square-check",
+        "busy-spinner": "fa-circle-notch",
+        "candidate-details": "fa-angles-down",
+        "changed-to": "fa-arrow-right",
+        "clear-selection": "fa-xmark",
+        "close": "fa-xmark",
+        "collapse-all": "fa-square-minus",
+        "collapse-column": "fa-angles-right",
+        "collapse-left-column": "fa-angles-left",
+        "column-hide": "fa-angles-right",
+        "column-show": "fa-angles-left",
+        "column-sort-asc": "fa-sort-up",
+        "column-sort-desc": "fa-sort-down",
+        "column-sort-none": "fa-sort",
+        "commentary-track": "fa-comments",
+        "compare-providers": "fa-code-compare",
+        "compare-versions": "fa-code-compare",
+        "comparison-columns": "fa-table-columns",
+        "confirm-danger": "fa-triangle-exclamation",
+        "confirm-prompt": "fa-circle-question",
+        "connection": "fa-plug",
+        "connection-web-url": "fa-globe",
+        "connections-page": "fa-plug",
+        "copy-action": "fa-copy",
+        "copy-cell-value": "fa-table-cells",
+        "copy-external-link": "fa-link",
+        "copy-filename": "fa-file-lines",
+        "copy-row-json": "fa-code",
+        "copy-rows-text": "fa-table-list",
+        "copy-title": "fa-film",
+        "custom-command-source": "fa-terminal",
+        "custom-rule": "fa-code-branch",
+        "custom-webhook-source": "fa-globe",
+        "database": "fa-database",
+        "database-page": "fa-database",
+        "date-picker": "fa-calendar",
+        "deep-scan-and-update": "fa-sitemap",
+        "default-track": "fa-star",
+        "delete-item": "fa-trash",
+        "desktop-page": "fa-window-maximize",
+        "developer-settings": "fa-code",
+        "disc": "fa-compact-disc",
+        "download": "fa-download",
+        "edit-item": "fa-pen",
+        "edit-subtitles": "fa-closed-captioning",
+        "edit-tracks": "fa-sliders",
+        "episode-order": "fa-list-ol",
+        "episode-type": "fa-list-ol",
+        "episode-way-add-order": "fa-circle-plus",
+        "episode-way-plexmatch": "fa-file-code",
+        "episode-way-rename": "fa-i-cursor",
+        "episode-way-use-order": "fa-list-check",
+        "error-alert": "fa-triangle-exclamation",
+        "events-page": "fa-timeline",
+        "exit-setup": "fa-arrow-right-from-bracket",
+        "expand-all": "fa-square-plus",
+        "expand-column": "fa-angles-left",
+        "expand-folder": "fa-chevron-right",
+        "expand-left-column": "fa-angles-right",
+        "expand-row": "fa-chevron-right",
+        "explore-library": "fa-chart-simple",
+        "export": "fa-file-export",
+        "external-links": "fa-link",
+        "extracted-subtitle": "fa-file-lines",
+        "favorite-selected": "fa-star",
+        "feedback": "fa-comment-dots",
+        "file-history": "fa-clock-rotate-left",
+        "file-naming-page": "fa-file-signature",
+        "file-type": "fa-file-lines",
+        "filter-match": "fa-filter",
+        "fit-all-columns": "fa-text-width",
+        "fit-column": "fa-arrows-left-right-to-line",
+        "folder-expanded": "fa-folder-open",
+        "folder-open": "fa-folder-open",
+        "folder-path": "fa-folder-open",
+        "forced-track": "fa-bolt",
+        "forward": "fa-arrow-right",
+        "get-latest-data": "fa-cloud-arrow-down",
+        "group-page": "fa-chevron-right",
+        "grouped-items": "fa-layer-group",
+        "guide": "fa-hand-pointer",
+        "health": "fa-heart-pulse",
+        "hearing-impaired-track": "fa-ear-listen",
+        "help": "fa-circle-question",
+        "help-getting-started": "fa-rocket",
+        "help-guide-line": "fa-book-open",
+        "help-reference": "fa-book-atlas",
+        "help-start-here": "fa-flag-checkered",
+        "hide-hidden": "fa-eye-slash",
+        "highlight-column": "fa-highlighter",
+        "history": "fa-clock-rotate-left",
+        "import": "fa-file-import",
+        "import-app-tag": "fa-download",
+        "internal-xml": "fa-code",
+        "keyboard-page": "fa-keyboard",
+        "lane-awaiting-scan": "fa-hourglass-half",
+        "lane-missing": "fa-file-circle-question",
+        "lane-queued": "fa-circle-notch",
+        "lane-stale": "fa-clock",
+        "left-out-account": "fa-user-lock",
+        "left-out-addresses": "fa-bell",
+        "left-out-api-keys": "fa-plug",
+        "left-out-folders": "fa-folder-open",
+        "left-out-hand-edited": "fa-file-pen",
+        "left-out-hub": "fa-database",
+        "left-out-library": "fa-film",
+        "left-out-rules": "fa-shield-halved",
+        "left-out-run-state": "fa-clock-rotate-left",
+        "left-out-server": "fa-gauge",
+        "libraries-page": "fa-book",
+        "library-lists": "fa-table-list",
+        "library-overview": "fa-gauge",
+        "library-preset": "fa-book",
+        "library-read-only": "fa-lock",
+        "library-read-write": "fa-pen",
+        "library-sources": "fa-plug",
+        "link-app-tag": "fa-link",
+        "list-existing-subtitles": "fa-list-ul",
+        "live-version": "fa-circle-play",
+        "locked": "fa-lock",
+        "logs-page": "fa-file-lines",
+        "manual-tags": "fa-user-pen",
+        "match-confirm": "fa-check",
+        "match-not-on-provider": "fa-link-slash",
+        "matches-matched": "fa-check",
+        "matches-suggested": "fa-location-arrow",
+        "matches-to-decide": "fa-user-check",
+        "media-location": "fa-signs-post",
+        "media-server-rescans": "fa-satellite-dish",
+        "media-table-page": "fa-table-list",
+        "media-tools-page": "fa-screwdriver-wrench",
+        "metadata-choices": "fa-signature",
+        "metadata-field-order": "fa-arrow-down-1-9",
+        "metadata-lock": "fa-lock",
+        "metadata-page": "fa-id-card",
+        "metadata-provider-settings": "fa-language",
+        "missing-from-disk": "fa-file-circle-question",
+        "mixed-library-type": "fa-photo-film",
+        "more-actions": "fa-ellipsis-vertical",
+        "more-content": "fa-ellipsis",
+        "move-down": "fa-angle-down",
+        "move-first": "fa-angles-up",
+        "move-last": "fa-angles-down",
+        "move-to": "fa-scissors",
+        "move-up": "fa-angle-up",
+        "movie-type": "fa-film",
+        "music": "fa-music",
+        "music-library-type": "fa-compact-disc",
+        "new-subtitles": "fa-closed-captioning",
+        "new-task-key": "fa-hashtag",
+        "nfo-files": "fa-file-code",
+        "no-libraries": "fa-book-open",
+        "notifications-page": "fa-bell",
+        "open-full-page": "fa-maximize",
+        "open-in-player": "fa-up-right-from-square",
+        "open-in-table": "fa-table-list",
+        "open-on-site": "fa-up-right-from-square",
+        "options": "fa-sliders",
+        "other-library-type": "fa-shapes",
+        "outside-libraries-allowed": "fa-folder-open",
+        "outside-libraries-refused": "fa-circle-xmark",
+        "pages": "fa-flag",
+        "panel-tag-hidden": "fa-eye-slash",
+        "panel-tag-shown": "fa-eye",
+        "path-mapping": "fa-right-left",
+        "path-separator": "fa-chevron-right",
+        "performance": "fa-gauge-high",
+        "person-type": "fa-user",
+        "pin": "fa-thumbtack",
+        "preset-cards-compact": "fa-grip",
+        "preset-cards-expanded": "fa-table-cells-large",
+        "preset-collection": "fa-layer-group",
+        "preset-hide": "fa-eye-slash",
+        "preset-merge": "fa-object-group",
+        "preset-rows": "fa-list-ul",
+        "preset-show": "fa-eye",
+        "preview": "fa-eye",
+        "provider-site-add": "fa-plus",
+        "provider-site-edit": "fa-pen",
+        "provider-site-search": "fa-magnifying-glass",
+        "rating": "fa-star",
+        "rating-half": "fa-star-half-stroke",
+        "raw-subtitle-text": "fa-file-code",
+        "reach-anywhere": "fa-globe",
+        "reach-local-network": "fa-house-signal",
+        "reach-this-computer": "fa-desktop",
+        "read-detailed-retry": "fa-file-waveform",
+        "recent-items": "fa-clock-rotate-left",
+        "record-link-both-ways": "fa-right-left",
+        "record-link-one-way": "fa-arrow-right",
+        "release-info": "fa-circle-info",
+        "reload": "fa-arrow-rotate-right",
+        "remove-column": "fa-eye-slash",
+        "remove-item": "fa-xmark",
+        "renamed-file": "fa-i-cursor",
+        "reread-mediainfo": "fa-file-lines",
+        "rescan": "fa-arrows-rotate",
+        "reset": "fa-rotate-left",
+        "reset-changes": "fa-clock-rotate-left",
+        "restore-app-tag": "fa-rotate-left",
+        "restore-track": "fa-trash-arrow-up",
+        "restore-version": "fa-clock-rotate-left",
+        "reveal-hidden": "fa-eye",
+        "review-matches": "fa-clipboard-question",
+        "reviewed": "fa-circle-check",
+        "rolled-back": "fa-clock-rotate-left",
+        "run-dry": "fa-flask",
+        "run-files": "fa-folder-open",
+        "run-live": "fa-bolt",
+        "run-target": "fa-bullseye",
+        "run-task": "fa-play",
+        "save": "fa-floppy-disk",
+        "scan-and-update": "fa-arrows-spin",
+        "scanning-page": "fa-binoculars",
+        "schedules-page": "fa-clock",
+        "script-tasks-page": "fa-scroll",
+        "scroll-back": "fa-chevron-left",
+        "scroll-next": "fa-chevron-right",
+        "search": "fa-magnifying-glass",
+        "search-match": "fa-magnifying-glass-arrow-right",
+        "security": "fa-shield-halved",
+        "security-page": "fa-shield-halved",
+        "select-all": "fa-check-double",
+        "select-matching": "fa-filter",
+        "selected-check": "fa-check",
+        "send-test": "fa-paper-plane",
+        "series-type": "fa-tv",
+        "settings": "fa-gear",
+        "settings-general": "fa-sliders",
+        "setup": "fa-wand-magic-sparkles",
+        "setup-address-check": "fa-satellite-dish",
+        "setup-attention": "fa-exclamation",
+        "setup-summary": "fa-list-check",
+        "setup-welcome": "fa-hand-sparkles",
+        "share-preset": "fa-share-from-square",
+        "side-panel": "fa-table-columns",
+        "signal-score": "fa-equals",
+        "signal-sides": "fa-arrows-left-right",
+        "skip-back": "fa-rotate-left",
+        "source-audio": "fa-volume-high",
+        "source-fallback": "fa-database",
+        "source-general": "fa-box-archive",
+        "source-other": "fa-ellipsis",
+        "source-text": "fa-closed-captioning",
+        "sources-differ": "fa-code-compare",
+        "staged-accept": "fa-check",
+        "staged-changes": "fa-list-check",
+        "staged-files": "fa-box-open",
+        "staged-needs-look": "fa-glasses",
+        "staged-outputs": "fa-film",
+        "staged-play": "fa-play",
+        "staged-play-end": "fa-forward-step",
+        "staged-reject": "fa-xmark",
+        "staged-split": "fa-scissors",
+        "status-blocked": "fa-road-barrier",
+        "status-completed": "fa-check",
+        "status-deferred": "fa-hourglass-half",
+        "status-error": "fa-circle-exclamation",
+        "status-failed": "fa-circle-xmark",
+        "status-info": "fa-circle-info",
+        "status-negative": "fa-xmark",
+        "status-page": "fa-circle-info",
+        "status-skipped": "fa-forward",
+        "status-success": "fa-circle-check",
+        "status-unchanged": "fa-check",
+        "status-warning": "fa-triangle-exclamation",
+        "stays-private": "fa-lock",
+        "style-color": "fa-fill-drip",
+        "style-display": "fa-chart-simple",
+        "style-icon-only": "fa-text-slash",
+        "submenu-arrow": "fa-chevron-right",
+        "subtitle-ask-sync": "fa-wave-square",
+        "subtitle-basic-sync": "fa-gauge-high",
+        "subtitle-blacklist": "fa-thumbs-down",
+        "subtitle-bridged": "fa-arrows-left-right-to-line",
+        "subtitle-convert": "fa-right-left",
+        "subtitle-cue-dropped": "fa-eye-slash",
+        "subtitle-diff-warning": "fa-flag",
+        "subtitle-download-waiting": "fa-hourglass-half",
+        "subtitle-embed": "fa-file-import",
+        "subtitle-embedded": "fa-closed-captioning",
+        "subtitle-extract": "fa-file-export",
+        "subtitle-fix": "fa-wand-magic-sparkles",
+        "subtitle-from-bazarr": "fa-cloud-arrow-down",
+        "subtitle-from-extraction": "fa-file-export",
+        "subtitle-from-scan": "fa-magnifying-glass",
+        "subtitle-from-upload": "fa-upload",
+        "subtitle-ignore": "fa-eye-slash",
+        "subtitle-image-based": "fa-image",
+        "subtitle-jump-to-cue": "fa-forward-step",
+        "subtitle-label": "fa-language",
+        "subtitle-mark-checked": "fa-check",
+        "subtitle-nothing-to-say": "fa-circle-check",
+        "subtitle-received": "fa-file-arrow-up",
+        "subtitle-review": "fa-closed-captioning",
+        "subtitle-still-in-sync": "fa-check-double",
+        "subtitle-stop-ignoring": "fa-rotate-left",
+        "subtitle-tags-converted": "fa-code",
+        "subtitle-trimmed": "fa-scissors",
+        "subtitle-unmatched": "fa-circle-question",
+        "swap-orders": "fa-right-left",
+        "swap-places": "fa-arrows-up-down",
+        "switch-all-off": "fa-circle-xmark",
+        "switch-all-on": "fa-circle-check",
+        "sync-offset-later": "fa-plus",
+        "system-schedules-page": "fa-calendar-check",
+        "table-display": "fa-circle-half-stroke",
+        "tag": "fa-tag",
+        "tag-link-both-ways": "fa-right-left",
+        "tag-link-pushes": "fa-arrow-right",
+        "task-activity": "fa-bolt",
+        "task-category-audio": "fa-volume-high",
+        "task-category-check": "fa-stethoscope",
+        "task-category-connections": "fa-plug",
+        "task-category-convert": "fa-repeat",
+        "task-category-edit": "fa-sliders",
+        "task-category-export": "fa-file-export",
+        "task-category-find": "fa-magnifying-glass",
+        "task-category-fix": "fa-wrench",
+        "task-category-general": "fa-bolt",
+        "task-category-manage": "fa-folder-open",
+        "task-category-metadata": "fa-tags",
+        "task-category-rename": "fa-i-cursor",
+        "task-category-report": "fa-list-ul",
+        "task-category-subtitles": "fa-closed-captioning",
+        "task-category-system": "fa-toolbox",
+        "task-fallback": "fa-bolt",
+        "task-monitor": "fa-chart-line",
+        "task-presets-page": "fa-bookmark",
+        "tasks": "fa-list-check",
+        "time": "fa-clock",
+        "title": "fa-film",
+        "title-bar": "fa-window-restore",
+        "title-cast": "fa-user",
+        "title-details": "fa-circle-info",
+        "title-format": "fa-wand-magic-sparkles",
+        "title-tags": "fa-tags",
+        "tool-viewer": "fa-terminal",
+        "track-audio": "fa-volume-high",
+        "track-codec": "fa-cube",
+        "track-language": "fa-language",
+        "track-move": "fa-arrow-up-wide-short",
+        "track-position": "fa-list-ol",
+        "track-properties": "fa-star",
+        "track-text": "fa-closed-captioning",
+        "track-title": "fa-heading",
+        "track-type": "fa-music",
+        "track-video": "fa-video",
+        "transport-pause": "fa-pause",
+        "transport-play": "fa-play",
+        "triggers-page": "fa-tower-broadcast",
+        "undo": "fa-rotate-left",
+        "undo-lock": "fa-rotate-left",
+        "undo-rename": "fa-rotate-left",
+        "unknown-type": "fa-circle-question",
+        "unlink-app-tag": "fa-link-slash",
+        "update-preset": "fa-circle-up",
+        "upload": "fa-upload",
+        "version-tag": "fa-tag",
+        "view-log": "fa-file-lines",
+        "volume-high": "fa-volume-high",
+        "website": "fa-globe",
+        "workspace": "fa-layer-group",
+        "written-file": "fa-file-lines",
+        "your-apps": "fa-table-cells-large"
+    },
+    "buttons": [
+        "' + ' Cancel' + \"",
+        "' + iconHtml(\"remove-item\") + \"",
+        "' + iconHtml(\"task-monitor\") + \" Task Monitor\" + \"",
+        "' . Icon::Help->html() . '",
+        "' . Icon::OpenOnSite->html('button-icon') . '",
+        "'import', 'rows' => $key]) . '\" hx-include=\"#ttag-pane-state, #ttag-pane-search\" hx-target=\"#ttag-pane\" hx-swap=\"outerHTML\" aria-label=\"' . ViewEscape::escape('Import \"> Import",
+        "'skip', 'rows' => $key]) . '\" hx-include=\"#ttag-pane-state, #ttag-pane-search\" hx-target=\"#ttag-pane\" hx-swap=\"outerHTML\" aria-label=\"' . ViewEscape::escape('Skip \"> Skip",
+        "Accept",
+        "Add Again",
+        "Add Another Connection",
+        "Add Anyway",
+        "Add App",
+        "Add Connection",
+        "Add Favorite",
+        "Add Filter",
+        "Add It Manually",
+        "Add Library",
+        "Add Mapping",
+        "Add Monthly Schedule",
+        "Add Path",
+        "Add Rule",
+        "Add Schedule",
+        "Add Server Networks",
+        "Add Sort Rule",
+        "Add Tag Set",
+        "Add Tailscale",
+        "Add Target",
+        "Add Trigger",
+        "Add a Key",
+        "Add an Episode",
+        "Add to",
+        "Add to Plex",
+        "Add to Preset",
+        "All Help Pages",
+        "Allow Again",
+        "Allow Anywhere",
+        "Apply",
+        "Apply Edits",
+        "Apply to Row",
+        "Apply to These Tracks",
+        "Archive",
+        "Ask Bazarr to Sync",
+        "Ask the Website",
+        "Back",
+        "Back to Monitor",
+        "Back to New Subtitles",
+        "Back to Tag",
+        "Back to Tracks",
+        "Back to the library",
+        "Band options",
+        "Both Ways",
+        "Browse",
+        "Browse Included",
+        "Browse folders",
+        "Cancel",
+        "Cancel Task",
+        "Cancel requested",
+        "Change Keys",
+        "Change Program",
+        "Change Source",
+        "Change Task",
+        "Changed from the defaults",
+        "Check",
+        "Check Again",
+        "Check Now",
+        "Check Subtitle Content",
+        "Check from",
+        "Checked",
+        "Choose Backup Directory",
+        "Choose Folder",
+        "Choose Library List Folder",
+        "Choose Library Path",
+        "Choose Task",
+        "Choose Temp Directory",
+        "Choose This Folder",
+        "Choose Transcode Directory",
+        "Choose Trash Directory",
+        "Choose folder",
+        "Claim",
+        "Clean Options",
+        "Clear",
+        "Clear Data",
+        "Clear Decision",
+        "Clear Filter",
+        "Clear Filters",
+        "Clear My Choices",
+        "Clear Selection",
+        "Clear Startup Errors",
+        "Clear Titles",
+        "Clear the Choices",
+        "Clear the selection",
+        "Close",
+        "Collapse all",
+        "Compare",
+        "Compare Episodes",
+        "Compare in Full",
+        "Confirm",
+        "Connect",
+        "Continue",
+        "Continue on the Website",
+        "Convert Options",
+        "Convert and Play",
+        "Convert and Play This Once",
+        "Copy",
+        "Copy Address",
+        "Copy Here",
+        "Copy JSON",
+        "Copy Kept Languages",
+        "Copy Log",
+        "Copy address",
+        "Copy task ID",
+        "Copy to Clipboard",
+        "Copy to clipboard",
+        "Cover Options",
+        "Create",
+        "Create Backup",
+        "Create Export",
+        "Create Folder",
+        "Create Formats",
+        "Create Group",
+        "Create Log Export",
+        "Create Tag",
+        "Create Token",
+        "Custom Color",
+        "Customize",
+        "Delete & Purge",
+        "Delete Group",
+        "Delete Preset",
+        "Delete Rule",
+        "Delete Tag",
+        "Delete This Copy",
+        "Delete Title",
+        "Delete Workspace",
+        "Delete and Blacklist",
+        "Delete preset",
+        "Detect Mappings",
+        "Disable All",
+        "Disable Authentication",
+        "Discard",
+        "Discard Changes",
+        "Discard and Update",
+        "Dismiss",
+        "Dismiss Only",
+        "Do Not Convert",
+        "Done",
+        "Download",
+        "Download CSV",
+        "Download File",
+        "Download Update to",
+        "Dry Run & Monitor",
+        "Duplicate",
+        "Earlier by one step",
+        "Edit",
+        "Edit Connection",
+        "Edit Exceptions",
+        "Edit Group",
+        "Edit Metadata",
+        "Edit Preset",
+        "Edit Presets",
+        "Edit Schedule",
+        "Edit Title Tags",
+        "Edit Tracks",
+        "Edit favorite",
+        "Edit on",
+        "Empty Trash",
+        "Enable All",
+        "Exception",
+        "Exit Results",
+        "Exit Setup",
+        "Expand all",
+        "Explore Library",
+        "Export",
+        "Export Library List",
+        "Export Table as CSV",
+        "Export Tag Set",
+        "Fetch Other TMDB Orders",
+        "Filter",
+        "Filter options",
+        "Find Unrecorded Files",
+        "Fix Options",
+        "Flat View",
+        "Folder View",
+        "Forget",
+        "Forget Files",
+        "Forward",
+        "Get Started",
+        "Go up one directory level",
+        "Hide for This Series",
+        "Hide on This Title",
+        "Hide the list",
+        "Hide the preview",
+        "Ignore",
+        "Import",
+        "Import All",
+        "Import Preset",
+        "Import Template",
+        "Import from File",
+        "In Use",
+        "Install Everything Missing",
+        "Jump Down",
+        "Jump to Cue",
+        "Jump to End",
+        "Keep Both",
+        "Keep Data",
+        "Keep Held Libraries",
+        "Keep Libraries",
+        "Keep Names",
+        "Keep New Name",
+        "Keep Running",
+        "Keep as One Title",
+        "Later",
+        "Later by one step",
+        "Leave Page",
+        "Link",
+        "Link Another Tag",
+        "Link Instead",
+        "Link an App Tag",
+        "List Existing Subtitles",
+        "Load ${formattedCount} Files",
+        "Load from File",
+        "Look for New Orders",
+        "Mark Canceled",
+        "Mark Completed",
+        "Mark Failed",
+        "Mark Reviewed",
+        "Mark Unreviewed",
+        "Mark as Checked",
+        "Measure Now",
+        "Merge Into",
+        "Merge Presets",
+        "Merge and Delete",
+        "Monitor",
+        "More",
+        "More Icons",
+        "Move",
+        "Move Here",
+        "Move Title",
+        "Move to Trash",
+        "Navigate back",
+        "Navigate forward",
+        "New Group",
+        "New Policy",
+        "New Preset",
+        "New Rule",
+        "New Subtitles Settings",
+        "New Tag",
+        "New Task Key",
+        "New Token",
+        "Next",
+        "Next file",
+        "Next page",
+        "Not on",
+        "Now",
+        "OK",
+        "Open",
+        "Open Connections",
+        "Open Full Page",
+        "Open Media Table",
+        "Open Task #",
+        "Open Task Monitor",
+        "Open Viewer",
+        "Open in",
+        "Open in the Table",
+        "Open the task log for this file",
+        "Open the video in the player",
+        "Optimize",
+        "Original",
+        "Pages",
+        "Pause Updates",
+        "Pick a tag color",
+        "Pin to TVDB",
+        "Play the video",
+        "Preset actions",
+        "Preset menu",
+        "Preview",
+        "Preview Matches",
+        "Previous file",
+        "Previous page",
+        "Pull",
+        "Pull Radarr",
+        "Pull Sonarr",
+        "Purge Orphaned Files",
+        "Purge Scanned Data",
+        "Quit",
+        "Quit Anyway",
+        "Re-point Files",
+        "Read Again from Plex",
+        "Read Detailed MediaInfo and Run Again",
+        "Read Every File",
+        "Read Library",
+        "Read Missing MediaInfo",
+        "Reanalyze All",
+        "Recalculate Now",
+        "Recent paths",
+        "Redo",
+        "Refresh",
+        "Refresh current view",
+        "Refresh in Plex",
+        "Regenerate",
+        "Reject",
+        "Release",
+        "Release Cached Memory",
+        "Reload",
+        "Rematch",
+        "Remove Albums",
+        "Remove Block",
+        "Remove Empty Titles",
+        "Remove Held Libraries",
+        "Remove Key",
+        "Remove Libraries",
+        "Remove Tracks",
+        "Remove Work Folder",
+        "Remove mapping",
+        "Remove the Stored Headers",
+        "Remove the Stored Token",
+        "Rename to Episode Order",
+        "Replace Address",
+        "Rescan",
+        "Rescore",
+        "Reset",
+        "Reset All",
+        "Reset Defaults",
+        "Restart",
+        "Restore",
+        "Restore Backup",
+        "Restore Latest",
+        "Restore Original",
+        "Retry",
+        "Retry Deferred",
+        "Retry Failed",
+        "Retry Update",
+        "Retry deferred files",
+        "Retry failed files",
+        "Revert",
+        "Revert Titles",
+        "Revert the title",
+        "Review",
+        "Review All",
+        "Revoke",
+        "Run & Monitor",
+        "Run Again",
+        "Run Anyway",
+        "Run Now",
+        "Run Task",
+        "Run for Real",
+        "Save",
+        "Save & Close",
+        "Save All",
+        "Save Anyway",
+        "Save As",
+        "Save Connection",
+        "Save Mappings",
+        "Save Path Translation",
+        "Save Preset",
+        "Save Rule",
+        "Save Tag",
+        "Save Tags",
+        "Save Trigger",
+        "Save Watch History",
+        "Save Workspace",
+        "Save and Continue",
+        "Save and Delete Details",
+        "Save and Scan",
+        "Save as Format",
+        "Save as New Folder",
+        "Save as Preset",
+        "Save as a New Preset",
+        "Scan",
+        "Scan Libraries",
+        "Scan Running",
+        "Scanning Settings",
+        "Search",
+        "Search All Folders",
+        "Search Match",
+        "Search Missing",
+        "Search all settings",
+        "See What Changed",
+        "Select All",
+        "Select similar tracks",
+        "Send Test",
+        "Set Appearance",
+        "Set Flags",
+        "Set Group",
+        "Set Titles",
+        "Set in",
+        "Set in Plex",
+        "Share",
+        "Show All",
+        "Show Episodes",
+        "Show Every Field",
+        "Show Files",
+        "Show Hidden Tips Again",
+        "Show More Files",
+        "Show Paths",
+        "Show Recent Requests",
+        "Show Revoked and Expired Tokens",
+        "Show Them",
+        "Show all libraries",
+        "Show event details",
+        "Show in Library",
+        "Show newer titles",
+        "Show older titles",
+        "Show the first tag",
+        "Show the last tag",
+        "Show the list",
+        "Show the preview",
+        "Shut Down",
+        "Sign In",
+        "Sign In with Plex",
+        "Skip All",
+        "Sort Alphabetically",
+        "Start First Scan",
+        "Start First Scan Again",
+        "Start New Database",
+        "Start Scan",
+        "Start Setup",
+        "Starter Rules",
+        "Still Fits the Video",
+        "Stop Ignoring",
+        "Stop Keeping",
+        "Suggest",
+        "Swap the two orders",
+        "Switch On",
+        "Sync now",
+        "Sync settings",
+        "TMDB's Episode Groups",
+        "Table Options",
+        "Task results",
+        "Test Connection",
+        "Test Mappings",
+        "Title Case",
+        "Title commands",
+        "Title format",
+        "Title tags",
+        "Today",
+        "Trash All",
+        "Trash Selected",
+        "Tree View",
+        "Try Again",
+        "Turn On",
+        "Turn On and Run",
+        "Undo All",
+        "Undo First Source",
+        "Undo Lock",
+        "Undo Rename",
+        "Unhide",
+        "Unlink",
+        "Unlock",
+        "Update Paths",
+        "Upload",
+        "Use",
+        "Use Default",
+        "Use Default for All",
+        "Use Existing Token",
+        "Use Metadata Priority",
+        "Use One Address for All",
+        "Use Private Networks",
+        "Use Quick Connect",
+        "Use Them Here",
+        "Use a Different Address for Each App",
+        "Use the Suggested List",
+        "View Log",
+        "View More",
+        "View Newer Results",
+        "View Results",
+        "View Staged Files",
+        "View log",
+        "Write .plexmatch Files",
+        "Write Again",
+        "` + iconHtml(\"close\") + \"",
+        "action",
+        "applyLabel",
+        "cancel_requested",
+        "connectionId . '\" data-remote-key=\"\" aria-label=\"' . ViewEscape::escape('Unlink \"> Unlink",
+        "connectionId . '\" hx-target=\"#ctx-dialog-anchor\" hx-swap=\"innerHTML\"> Settings",
+        "connectionId . '/preview\" hx-vals=\\'{\"from\":\"settings\",\"show\":\"skipped\"}\\' hx-target=\"#ttag-sync-preview-layer\" hx-swap=\"innerHTML\">Show Skipped",
+        "connectionId . '/run\" hx-target=\"#ttag-apps\" hx-swap=\"outerHTML\" hx-sync=\"#ttag-apps:replace\"> Sync Now",
+        "data-after-options-changed",
+        "data-subtitle-part",
+        "in Tabularr",
+        "key)) . '\">' . Icon::Close->html() . '",
+        "noticeKey()) . '\" aria-label=\"Hide this tip\" data-tooltip=\"Hide this tip for good. Show Hidden Tips Again on brings it back.\">",
+        "notification-event-chevron",
+        "preview",
+        "remoteName . ' to a tag here') . '\"> Link To",
+        "remoteName) . '\">",
+        "section) . '\" data-action=\"diff-view.track\">",
+        "severity->isProblem() ? 'Dismiss this alert' : 'Dismiss this reminder') . '\" title=\"Dismiss\" hx-post=\"/settings/status/dismiss-health\" hx-vals=\"\" hx-target=\"#health\" hx-swap=\"outerHTML\" hx-headers=\"\">' . Icon::Close->html() . '",
+        "split",
+        "titleId . '\">Find a Match",
+        "titleId . '\">Metadata Choices",
+        "trash",
+        "× No Icon"
+    ],
+    "button_icons": {
+        "Back to the library": "fa-xmark",
+        "Band options": "fa-sliders",
+        "Browse folders": "fa-folder-open",
+        "Choose Backup Directory": "fa-folder-open",
+        "Choose Folder": "fa-folder-open",
+        "Choose Library List Folder": "fa-folder-open",
+        "Choose Library Path": "fa-folder-open",
+        "Choose Temp Directory": "fa-folder-open",
+        "Choose Transcode Directory": "fa-folder-open",
+        "Choose Trash Directory": "fa-folder-open",
+        "Choose folder": "fa-folder-open",
+        "Clear the selection": "fa-xmark",
+        "Collapse all": "fa-square-minus",
+        "Copy address": "fa-copy",
+        "Copy task ID": "fa-copy",
+        "Copy to clipboard": "fa-copy",
+        "Delete This Copy": "fa-trash",
+        "Delete preset": "fa-trash",
+        "Earlier by one step": "fa-minus",
+        "Edit Connection": "fa-pen",
+        "Edit favorite": "fa-star",
+        "Expand all": "fa-square-plus",
+        "Filter options": "fa-sliders",
+        "Flat View": "fa-list",
+        "Folder View": "fa-layer-group",
+        "Forward": "fa-arrow-right",
+        "Go up one directory level": "fa-arrow-up",
+        "Hide the list": "fa-angles-left",
+        "Hide the preview": "fa-angles-right",
+        "Later by one step": "fa-plus",
+        "Navigate back": "fa-arrow-left",
+        "Navigate forward": "fa-arrow-right",
+        "New Group": "fa-plus",
+        "Next file": "fa-chevron-down",
+        "Next page": "fa-angle-right",
+        "Open the task log for this file": "fa-file-lines",
+        "Open the video in the player": "fa-up-right-from-square",
+        "Pick a tag color": "fa-fill-drip",
+        "Play the video": "fa-play",
+        "Preset actions": "fa-bars",
+        "Preset menu": "fa-bars",
+        "Previous file": "fa-chevron-up",
+        "Previous page": "fa-angle-left",
+        "Recent paths": "fa-clock-rotate-left",
+        "Refresh current view": "fa-rotate-right",
+        "Reload": "fa-arrow-rotate-right",
+        "Remove mapping": "fa-xmark",
+        "Retry deferred files": "fa-circle-pause",
+        "Retry failed files": "fa-rotate-right",
+        "Revert the title": "fa-rotate-left",
+        "Search all settings": "fa-magnifying-glass",
+        "Select similar tracks": "fa-ellipsis-vertical",
+        "Show all libraries": "fa-xmark",
+        "Show event details": "fa-chevron-right",
+        "Show newer titles": "fa-chevron-left",
+        "Show older titles": "fa-chevron-right",
+        "Show the first tag": "fa-chevron-up",
+        "Show the last tag": "fa-chevron-down",
+        "Show the list": "fa-angles-right",
+        "Show the preview": "fa-angles-left",
+        "Swap the two orders": "fa-right-left",
+        "Sync now": "fa-arrows-rotate",
+        "Sync settings": "fa-gear",
+        "Table Options": "fa-sliders",
+        "Task results": "fa-list-check",
+        "Title commands": "fa-ellipsis-vertical",
+        "Title format": "fa-wand-magic-sparkles",
+        "Title tags": "fa-tags",
+        "Tree View": "fa-folder-tree",
+        "Unlink": "fa-link-slash",
+        "View log": "fa-file-lines"
+    },
+    "menu_items": [
+        "Activity",
+        "Add Column",
+        "Another App",
+        "Change Location",
+        "Column Builder",
+        "Copy Folder Path",
+        "Copy Full Path",
+        "Copy URL",
+        "Copy to Folder",
+        "Deep Scan & Update",
+        "Delete Connection",
+        "Delete Library",
+        "Delete Path",
+        "Delete Policy",
+        "Deliveries",
+        "Edit Policy",
+        "Edit Rule",
+        "Edit Tag",
+        "Expand All",
+        "Export This Tag",
+        "Fit Column to Content",
+        "Folder Name",
+        "Folder Path",
+        "Forget Earlier Server",
+        "Full Path",
+        "Full Paths",
+        "Get Latest Data",
+        "Highlight Column",
+        "History",
+        "Import Files",
+        "Import Files Here",
+        "Import Folders",
+        "Import Folders Here",
+        "Internal XML",
+        "Manage Path Mappings",
+        "Metadata Settings",
+        "Move to Folder",
+        "NFO Files",
+        "No paths yet",
+        "Open Task Log",
+        "Open in Media Table",
+        "Preview in App",
+        "Re-read MediaInfo",
+        "Re-read Names",
+        "Release Info",
+        "Remove Column",
+        "Remove Highlight",
+        "Rename Files Inside",
+        "Rename Folder",
+        "Rename Selected Files",
+        "Rescan All",
+        "Scan & Update",
+        "Select",
+        "Set Episode Order in Plex",
+        "Title Folder Exceptions",
+        "Title Metadata Choices",
+        "Title in",
+        "Upload Files Here"
+    ],
+    "either_buttons": [
+        "Add",
+        "Automatic",
+        "Basic Sync",
+        "Change",
+        "Changes",
+        "Columns",
+        "Delete",
+        "Details",
+        "Dry Run",
+        "Files",
+        "Flags",
+        "Hide",
+        "Language",
+        "Matcher Calibration",
+        "Metadata Matches",
+        "Outputs",
+        "Record in Trash",
+        "Remove",
+        "Rename",
+        "Replace",
+        "Result",
+        "Run",
+        "Settings",
+        "Show",
+        "Skip",
+        "Skipped",
+        "Task",
+        "Title",
+        "UPPERCASE",
+        "Undo",
+        "Update",
+        "View",
+        "hidden",
+        "icon",
+        "label",
+        "lowercase",
+        "sm"
+    ],
+    "other_controls": [
+        "Refresh Metadata",
+        "Upgrade Matching",
+        "Show Legacy Agent during library set up",
+        "Add Provider",
+        "Add Agent",
+        "Primary metadata provider",
+        "Additional Providers",
+        "Refresh All Metadata",
+        "Manage Library",
+        "Start Server",
+        "Stop Server",
+        "Remove from Sonarr",
+        "Subs",
+        "Subtitle managers",
+        "Sonarr Connection",
+        "Radarr Connection",
+        "As Set in Bazarr",
+        "Set in Bazarr",
+        "Add to Sonarr",
+        "Add to Radarr",
+        "Add to Lidarr",
+        "Open tag settings in Sonarr",
+        "Open tag settings in Radarr"
+    ]
+}

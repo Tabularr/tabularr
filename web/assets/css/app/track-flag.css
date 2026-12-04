@@ -1,0 +1,119 @@
+/* The track flag: one of a track's properties, such as forced, default or SDH, as a toggle
+   that shows its glyph alone.
+
+   The box is a `<label class="track-flag">` holding a checkbox stretched across it with no
+   appearance, and the flag's icon. The label carries `is-on` while the box is checked, which
+   the renderer and Edit Tracks keep in step. An idle flag is faded, and one that is on is the
+   accent glyph with no fill, so the color carries the whole difference and the box stays free
+   for the modified mark. A changed flag takes the modified border without a fill, because a
+   filled box reads as a pressed toggle, and a changed flag that ends off also takes a slash.
+   `.is-unknown` marks a flag the file's metadata does not report, and `--forced` lights the
+   Forced flag in the gold rather than the teal, so it reads apart from Default.
+   `--track-flag-size` is the box's side, the small control height unless a list sets it.
+   `.track-flag-group` lays a row's flags out. Edit tracks and Edit Subtitles' Label table
+   use it. */
+
+.track-flag-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.track-flag {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--track-flag-size, var(--ctl-height-sm));
+    height: var(--track-flag-size, var(--ctl-height-sm));
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-disabled);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.track-flag input {
+    position: absolute;
+    inset: -1px;
+    width: auto;
+    height: auto;
+    margin: 0;
+    border-radius: inherit;
+    outline: none;
+    appearance: none;
+    cursor: pointer;
+}
+
+.track-flag i {
+    font-size: var(--text-sm);
+    pointer-events: none;
+}
+
+.track-flag:hover {
+    background: var(--neutral-bg-emphasis);
+    color: var(--text-emphasis);
+}
+
+/* The real control is the checkbox, which covers the label's border box, so it draws the
+   focus ring itself. */
+.track-flag input:focus-visible {
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+.track-flag.is-on,
+.track-flag.is-on i,
+.track-flag input:checked ~ i {
+    color: var(--accent-icon);
+}
+
+/* Forced lights in the gold, so it reads apart from Default beside it, as a title's Tracks tab
+   draws the two badges. */
+.track-flag--forced.is-on,
+.track-flag--forced.is-on i,
+.track-flag--forced input:checked ~ i {
+    color: var(--accent2-icon);
+}
+
+/* A changed flag takes the modified border alone, as a changed button does. A fill reads
+   as a pressed toggle. */
+.track-flag.is-modified {
+    border-color: var(--modified);
+}
+
+/* A changed flag that ends off is struck through in its glyph's color, and the glyph is
+   cut away along each side of the line so it still reads across a solid glyph. `::after`
+   stays free for the unknown state's question mark. */
+.track-flag.is-modified:not(.is-on)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1.5em;
+    border-top: 1px solid currentcolor;
+    font-size: var(--text-sm);
+    pointer-events: none;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.track-flag.is-modified:not(.is-on) i {
+    mask-image: linear-gradient(45deg, black calc(50% - 1.5px), transparent calc(50% - 1.5px) calc(50% + 1.5px), black calc(50% + 1.5px));
+}
+
+.track-flag.is-unknown {
+    border-style: dashed;
+    color: var(--text-muted);
+    opacity: .75;
+}
+
+.track-flag.is-unknown::after {
+    content: "?";
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    color: var(--warning-icon);
+    font-size: var(--text-micro);
+    font-weight: 700;
+}

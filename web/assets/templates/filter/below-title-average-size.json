@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Below Title Average Size",
+  "category": "Field Comparisons",
+  "description": "Finds video and audio files at least 50% smaller than the title average file size.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "average",
+    "small",
+    "bytes"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "file",
+        "field": "file_size",
+        "operator": "percent_below_gte",
+        "values": [],
+        "compare_to": {
+          "source": "calc_title",
+          "field": "avg_file_size"
+        },
+        "percent": "50",
+        "connector": "or"
+      },
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "file",
+        "field": "file_size",
+        "operator": "percent_below_gte",
+        "values": [],
+        "compare_to": {
+          "source": "calc_title",
+          "field": "avg_file_size"
+        },
+        "percent": "50"
+      }
+    ],
+    "additional_files": ""
+  }
+}

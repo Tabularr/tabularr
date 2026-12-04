@@ -1,0 +1,11 @@
+{
+"creatingLibrary":{"name":"MediaInfoLib","version":"23.11","url":"https://mediaarea.net/MediaInfo"},
+"media":{"@ref":"Z:\\Music\\Lantern Yard\\Porch Sessions\\01 When I'm Away.mp3","track":[{"@type":"General","FileExtension":"mp3",
+"FileSize":"27811732",
+"StreamSize":"27811732",
+"File_Created_Date":"2026-05-27 20:46:43.000 UTC",
+"File_Created_Date_Local":"2026-05-27 13:46:43.000",
+"File_Modified_Date":"2026-05-27 20:46:43.000 UTC",
+"File_Modified_Date_Local":"2026-05-27 13:46:43.000"}]}
+}
+

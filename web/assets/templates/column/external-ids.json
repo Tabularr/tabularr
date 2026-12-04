@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "External IDs",
+  "category": "Metadata",
+  "description": "Shows external title identifiers for matching across services.",
+  "keywords": ["IMDb", "TMDb", "TVDb", "MusicBrainz"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.kind",
+      "label": "Kind",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.sub_type",
+      "label": "Sub type",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.release_year",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.tvdb_id",
+      "label": "TVDB",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.tmdb_id",
+      "label": "TMDB",
+      "width": "110px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.imdb_id",
+      "label": "IMDb",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.musicbrainz_release_id",
+      "label": "MusicBrainz release",
+      "width": "280px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.musicbrainz_recording_id",
+      "label": "Recording id",
+      "width": "280px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.musicbrainz_recording_id",
+      "shows_for": "music",
+      "label": "Tag recording id",
+      "width": "280px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.isrc",
+      "shows_for": "music",
+      "label": "ISRC",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.barcode",
+      "shows_for": "music",
+      "label": "Barcode",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.catalog_number",
+      "shows_for": "music",
+      "label": "Catalog number",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

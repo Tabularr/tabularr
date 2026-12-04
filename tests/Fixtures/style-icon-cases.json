@@ -1,0 +1,14 @@
+{
+  "_comment": "Shared icon cases. App\\MediaTable\\Presets\\StyleIcon::usable() in PHP and isDrawableIcon() of web/assets/js/app/icon-picker-validation.js read each one.",
+  "icons": [
+    "fa-star", "fa-solid-film", "fa-file-video-#00ae9e", "fa-star-#f00", "auto:language-flag", "auto:country-flag", "auto:file-type",
+    "utf:●", "utf:⏺", "utf:A", "utf:<", "utf:é", "utf:🇺🇸", "utf:👨‍👩‍👧‍👦", "utf:👍🏽", "utf:❤️", "utf:1️⃣", "utf:क्ष", "utf:நி", "utf:🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "sh-plex", "sh-home-assistant", "md-box-outline", "mdi-film", "si-plex", "simple-icons-plex", "so-star", "ti-star", "ph-star", "md-film-#ff0000"
+  ],
+  "none": [
+    "", "star", "unknown", "auto:", "auto:nope", "fa-", "fa-Star", "fa-star modal-overlay is-open", "fa-star\" onclick=\"x", "fa-star-#", "fa-star-#zzz", "fa-star-#12345",
+    "fa-star-#f00;position:fixed;inset:0", "fa--star", "fa-star\n", "sh-", "sh-../x", "sh-a/b", "sh-a b", "md-", "md-../x", "md-a?b", "md-film-#f00;x:y", "xx-film",
+    "utf:", "utf: ", "utf:AB", "utf:SIGN IN", "utf:\u202egpj.exe", "utf:\u202e", "utf:\u200b", "utf:a\u200b", "utf:\u3164", "utf:\u2800", "utf:\u0007", "utf:\u0335",
+    "utf:a\u0335\u0335\u0335\u0335", "utf:\ud83c\uddfa\ud83c\uddf8\ud83c\uddfa\ud83c\uddf8", "utf:a\n", "utf:👍🏽\u200d👍🏽\u200d👍🏽\u200d👍🏽\u200d👍🏽\u200d👍🏽\u200d👍🏽\u200d👍🏽"
+  ]
+}

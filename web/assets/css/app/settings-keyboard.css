@@ -1,0 +1,80 @@
+/* The Keyboard settings page: the wider control column each row's keys need, and the
+   capture popover Change opens. The rows, cards and sections are the shell's
+   (settings-shell.css), and the key caps are `key-caps.css`. */
+
+/* Rows */
+
+/* The control column holds the keys, Change and Reset, so it is wider than the shell's. */
+.settings-page .card .keyboard-row {
+    grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+/* A desktop command does nothing in a browser tab, so its name and keys are dimmed there.
+   The shell adds `is-desktop-shell` to <html>, which lifts the dimming. */
+.keyboard-row--desktop .settings-row-key,
+.keyboard-row--desktop .keyboard-keys {
+    opacity: 0.55;
+}
+
+.is-desktop-shell .keyboard-row--desktop .settings-row-key,
+.is-desktop-shell .keyboard-row--desktop .keyboard-keys {
+    opacity: 1;
+}
+
+/* Keys */
+
+/* The key caps of a row, from `key-caps.css`, pushed to the start of the control column. */
+.keyboard-keys {
+    margin-right: auto;
+}
+
+/* Capture popover */
+
+.keyboard-capture {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    width: 320px;
+}
+
+.keyboard-capture[hidden] {
+    display: none;
+}
+
+.keyboard-capture-title {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The field the next key press lands in. It shows the pressed key's caps, centered. */
+.keyboard-capture-field {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border: 1px dashed var(--ctl-border);
+    border-radius: var(--radius-md);
+    background: var(--ctl-bg);
+}
+
+.keyboard-capture-field:focus-visible,
+.keyboard-capture-field:focus {
+    border-style: solid;
+    border-color: var(--ctl-focus-border);
+    outline: none;
+}
+
+.keyboard-capture-field .keyboard-keys {
+    margin-right: 0;
+}
+
+.keyboard-capture-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.keyboard-capture-spacer {
+    flex: 1;
+}

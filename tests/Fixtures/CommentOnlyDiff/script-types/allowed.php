@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+?>
+<script type="application/json" id="panel-config">
+    {"label": "https://example.test//not-a-comment", "rows": 3}
+</script>
+<script type="module">
+    // Reads the configuration the server rendered into the JSON block above.
+    const config = JSON.parse(document.getElementById('panel-config').textContent);
+
+    document.title = config.label;
+</script>

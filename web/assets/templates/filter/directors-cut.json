@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Director's Cut",
+  "category": "Releases",
+  "description": "Finds releases with Director in their edition name.",
+  "keywords": ["extended", "edition", "alternate"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "edition",
+        "operator": "contains",
+        "values": [
+          "Director"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

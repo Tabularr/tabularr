@@ -1,0 +1,14 @@
+[
+  {"source":"Love.It.en.srt","name":"New.srt","tags":".en","restored":"New.en.srt","numbered":"Love.It.1.en.srt"},
+  {"source":"old.en.forced.srt","name":"new.srt","tags":".en.forced","restored":"new.en.forced.srt","numbered":"old.1.en.forced.srt"},
+  {"source":"old.pt-BR.forced.sdh.commentary.default.ASS","name":"new.ASS","tags":".pt-BR.forced.sdh.commentary.default","restored":"new.pt-BR.forced.sdh.commentary.default.ASS","numbered":"old.1.pt-BR.forced.sdh.commentary.default.ASS"},
+  {"source":"old.eng.srt","name":"new.eng.srt","tags":".eng","restored":"new.eng.srt","numbered":"old.1.eng.srt"},
+  {"source":"old.en.srt","name":"new.pt.sdh.srt","tags":".en","restored":"new.en.srt","numbered":"old.1.en.srt"},
+  {"source":"old.2.en.srt","name":"new.srt","tags":".en","restored":"new.en.srt","numbered":"old.2.1.en.srt"},
+  {"source":"old.Signs & Songs.en.forced.srt","name":"new.srt","tags":".en.forced","restored":"new.en.forced.srt","numbered":"old.Signs & Songs.1.en.forced.srt"},
+  {"source":"Part.II.srt","name":"new.srt","tags":"","restored":"new.srt","numbered":"Part.II.1.srt"},
+  {"source":"old.en.mkv","name":"new.mkv","tags":"","restored":"new.mkv","numbered":"old.en.1.mkv"},
+  {"source":"old.srt","name":"new.en.srt","tags":"","restored":"new.en.srt","numbered":"old.1.srt"},
+  {"source":"en.srt","name":"new.srt","tags":"","restored":"new.srt","numbered":"en.1.srt"},
+  {"source":"old.forced.en.srt","name":"new.srt","tags":".forced.en","restored":"new.forced.en.srt","numbered":"old.1.forced.en.srt"}
+]

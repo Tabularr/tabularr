@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Video Codec Colors",
+  "category": "Video",
+  "description": "Colors each video format by codec.",
+  "keywords": [
+    "HEVC",
+    "H.265",
+    "AVC",
+    "H.264",
+    "AV1"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "vc_hevc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "HEVC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_av1",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AV1"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_avc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AVC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_vp9",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VP9"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_mpeg4",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG-4 Visual"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_mpeg",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG Video"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_vc1",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VC-1"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-rose"
+        },
+        "when": []
+      },
+      {
+        "id": "vc_mjpeg",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "V_MJPEG"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-gray"
+        },
+        "when": []
+      }
+    ]
+  }
+}

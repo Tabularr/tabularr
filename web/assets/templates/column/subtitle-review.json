@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Subtitle Review",
+  "category": "Subtitles",
+  "description": "Shows subtitle formats, languages, counts, and track flags.",
+  "keywords": ["captions", "text", "forced", "SDH"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.kind",
+      "label": "Kind",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.volume_plus_entry",
+      "label": "Position",
+      "width": "110px",
+      "format": "standard",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.text_count",
+      "label": "Subtitles",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.language_normalized",
+      "label": "Subtitle language",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.format",
+      "label": "Subtitle format",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.title",
+      "label": "Subtitle title",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.forced",
+      "label": "Forced",
+      "width": "90px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.default",
+      "label": "Default",
+      "width": "90px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_text.language_count",
+      "label": "Subtitle languages",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_text.sdh_count",
+      "label": "SDH tracks",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.language_normalized",
+      "label": "Audio language",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_text.undefined_language_count",
+      "label": "Untagged subs",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

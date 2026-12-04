@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Processors;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Library\Cleanup\RegenerableFileDataCleaner;
+use App\Library\Files\MediaFileRepository;
+use App\Library\Release\MediaFileReleaseRepository;
+use App\Library\Services\ProcessedFileLineageService;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+
+/**
+ * Records in the library the moves of a run that was stopped between a video and its sidecars,
+ * for {@see StoppedSidecarMoves}, as a finished rename records its own once its files are done.
+ *
+ * A stopped run moved the video, and maybe some sidecars, without telling the library, so the
+ * library still lists them at their old paths. When the next run finds the video at its new name
+ * and moves the sidecars there, the library row of each file follows it here: the old row is set
+ * aside as renamed or moved and a new row at the new path keeps the item, the MediaInfo, the
+ * media manager's facts, and the release facts, as {@see OutputFileReconciler} keeps them for a
+ * finished rename and the library scan keeps them for a rename it finds. The next library scan
+ * then finds every file where the library has it, rather than a row it counts as missing.
+ *
+ * A file is left to the next library scan when the library has no live row at its old path, or
+ * already has one at its new path, or when the file at the new path differs in size or time from
+ * the row, as a new version that a task installed under a new name does, because its MediaInfo
+ * has to be read again. A failure is logged and changes nothing about the files.
+ */
+class StoppedMoveLibraryRows
+{
+    public function __construct(
+        private readonly MediaFileRepository             $mediaFiles,
+        private readonly ProcessedFileLineageService     $lineage,
+        private readonly MediaInfoRepository             $mediaInfo,
+        private readonly MediaManagerSatelliteRepository $mediaManagerSatellites,
+        private readonly MediaFileReleaseRepository      $releases,
+        private readonly RegenerableFileDataCleaner      $regenerableCleaner,
+        private readonly ResultHandler                   $resultHandler,
+        private readonly LoggerInterface                 $logger,
+    ) {}
+
+    /** Has the library row of the file that moved from `$oldPath` to `$newPath` follow it, and says whether it did. */
+    public function follow(string $oldPath, string $newPath): bool
+    {
+        $category = LogCategory::forClass(self::class);
+        $old = $this->mediaFiles->findLiveFileByPath($oldPath)->log($this->resultHandler, __METHOD__);
+        $new = $this->mediaFiles->findLiveFileByPath($newPath)->log($this->resultHandler, __METHOD__);
+        if ($old->isFailure() || $new->isFailure() || $old->getValue() === null || $new->getValue() !== null) {
+            return false;
+        }
+        $oldId = RowCast::int($old->getValue()['media_file_id'] ?? 0);
+        $row = $oldId > 0 ? $this->mediaFiles->findFileById($oldId)->log($this->resultHandler, __METHOD__) : null;
+        $file = $row?->isSuccess() === true ? $row->getValue() : null;
+        $stat = @stat(WindowsLongPath::forPhp($newPath));
+        if ($file === null || $stat === false) {
+            return false;
+        }
+        if ((int) $stat['size'] !== $file->fileSize || (int) $stat['mtime'] !== $file->fileMtime) {
+            $this->logger->verbose('The library keeps ' . $oldPath . ' for the next library scan, because the file at ' . $newPath . ' differs from it in size or time.', $category);
+
+            return false;
+        }
+
+        $moved = $this->lineage->recordFileMoved($oldId, $newPath, false)->log($this->resultHandler, __METHOD__);
+        if ($moved->isFailure()) {
+            return false;
+        }
+        $newId = RowCast::int($moved->getValue()['new_media_file_id'] ?? 0);
+        // The bytes did not change, so the MediaInfo the old row holds is the new row's, as the scan keeps it for a rename.
+        $this->mediaInfo->relinkMediaFileId($oldId, $newId)->log($this->resultHandler, __METHOD__);
+        $now = DbClock::now();
+        $this->mediaManagerSatellites->carryOverFile($oldId, $newId, $now)->log($this->resultHandler, __METHOD__);
+        $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
+        $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
+        $this->logger->verbose('The library row of ' . $oldPath . ' follows the file to ' . $newPath . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
+
+        return true;
+    }
+}

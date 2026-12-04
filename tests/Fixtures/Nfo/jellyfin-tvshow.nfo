@@ -1,0 +1,74 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<tvshow>
+  <plot>Show plot (edited)</plot>
+  <outline>Show plot (edited)</outline>
+  <customrating>LabRating</customrating>
+  <lockdata>false</lockdata>
+  <dateadded>2001-01-01 00:00:00</dateadded>
+  <title>Lab Show</title>
+  <originaltitle>Orig title</originaltitle>
+  <director>Dana Director</director>
+  <writer>Wes Writer</writer>
+  <writer>Wren Writer</writer>
+  <credits>Wes Writer</credits>
+  <credits>Wren Writer</credits>
+  <rating>6.6</rating>
+  <year>2001</year>
+  <sorttitle>Sort title</sorttitle>
+  <mpaa>Australia:MA</mpaa>
+  <imdb_id>tt9990003</imdb_id>
+  <tmdbid>99900002</tmdbid>
+  <language>en</language>
+  <countrycode>CA</countrycode>
+  <premiered>2001-02-03</premiered>
+  <releasedate>2001-02-03</releasedate>
+  <enddate>2005-06-07</enddate>
+  <criticrating>88</criticrating>
+  <runtime>44</runtime>
+  <tagline>The tagline</tagline>
+  <country>Canada</country>
+  <genre>One</genre>
+  <genre>Two</genre>
+  <studio>StudioA</studio>
+  <studio>StudioB</studio>
+  <tag>NfoTag</tag>
+  <tvdbid>99900001</tvdbid>
+  <tvmazeid>99900004</tvmazeid>
+  <art />
+  <actor>
+    <name>Ann Actor</name>
+    <role>Pilot</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Bo Guest</name>
+    <role>Cook</role>
+    <type>GuestStar</type>
+  </actor>
+  <id>99900001</id>
+  <episodeguide>
+    <url cache="99900001.xml">http://www.thetvdb.com/api/REDACTED/series/99900001/all/en.zip</url>
+  </episodeguide>
+  <season>-1</season>
+  <episode>-1</episode>
+  <status>Ended</status>
+  <uniqueid type="tvdb" default="true">99900001</uniqueid>
+  <uniqueid type="tmdb">99900002</uniqueid>
+  <uniqueid type="imdb">tt9990003</uniqueid>
+  <uniqueid type="tvmaze">99900004</uniqueid>
+  <ratings>
+    <rating name="imdb" max="10" default="true">
+      <value>7.5</value>
+      <votes>100</votes>
+    </rating>
+    <rating name="themoviedb" max="10">
+      <value>6.1</value>
+    </rating>
+  </ratings>
+  <producer>Pru Producer</producer>
+  <x-unknown>kept?</x-unknown>
+  <namedseason number="1">Named One</namedseason>
+  <episode_groups>
+    <group type="AIRED" season="1" episode="1" />
+  </episode_groups>
+</tvshow>

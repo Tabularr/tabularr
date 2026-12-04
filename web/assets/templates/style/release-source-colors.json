@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Release Source Colors",
+  "category": "Releases",
+  "description": "Colors each release source.",
+  "keywords": [
+    "Blu-ray",
+    "remux",
+    "WEB-DL",
+    "HDTV"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "rs_bluray",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "bluray"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_remux",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "remux"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_webdl",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "webdl"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_webrip",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "webrip"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_hdtv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "hdtv"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_dvd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "dvd"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "rs_sdtv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "source"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "sdtv"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      }
+    ]
+  }
+}

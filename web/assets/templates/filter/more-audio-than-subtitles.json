@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "More Audio Than Subtitles",
+  "category": "Field Comparisons",
+  "description": "Finds video with more audio tracks than subtitle tracks.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "tracks",
+    "audio",
+    "subtitles"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gt",
+        "values": [],
+        "compare_to": {
+          "source": "general",
+          "field": "text_count"
+        }
+      }
+    ],
+    "additional_files": ""
+  }
+}

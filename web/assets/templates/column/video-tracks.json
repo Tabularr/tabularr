@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Video Tracks",
+  "category": "Tracks",
+  "description": "Shows each file's video track, its format and codec, the container, the resolution, the bitrate, and the duration, for a screen too narrow for Media Tracks.",
+  "keywords": [
+    "video",
+    "codec",
+    "resolution",
+    "bitrate",
+    "narrow"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.track_id",
+      "shows_for": "video",
+      "label": "V:ID",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.format",
+      "shows_for": "video",
+      "label": "V:Format",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.codec_id",
+      "shows_for": "video",
+      "label": "Codec",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.format",
+      "label": "Format",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.resolution",
+      "shows_for": "video",
+      "label": "Resolution",
+      "width": "auto",
+      "format": "dimensions",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.overall_bit_rate",
+      "label": "Bitrate",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.duration",
+      "label": "Duration",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

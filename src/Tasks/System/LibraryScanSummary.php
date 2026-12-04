@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\Models\Result;
+use App\Library\Models\ScanStats;
+use App\Library\Scanner\ScanOutcomeSentence;
+use App\Tasks\Execution\Models\TaskRunSummary;
+
+/**
+ * A library scan's run summary, built one way for the worker's scan task and the CLI's
+ * owned-job scan so the two cannot report the same scan differently.
+ */
+final class LibraryScanSummary
+{
+    /**
+     * Maps ScanStats onto the job's result buckets.
+     *
+     * `total` counts the files seen on disk, as LIBRARY_SCAN_CONTRACT "A full scan takes in the
+     * folders that changed while it ran" requires, so a missing row is not one of them. `evaluated` excludes files
+     * with no owning library. `changed` is the items the scan changed in the database: new,
+     * renamed, moved, relinked and changed files plus the rows marked missing. The
+     * scanner surfaces no per-file failure disposition, so `failed` stays 0. `skipped` is the
+     * files the pipeline refused for having no owning library, so a run that walked 942 files
+     * and indexed none of them does not read as an ordinary success.
+     *
+     * `scopeIncomplete` is set when the run did not see everything it was asked to, because of
+     * a configured root the pre-flight could not open or a directory the walk met and could
+     * not enter. Neither is a failure, since every reachable file was indexed and no item
+     * errored, and neither is a no-op. It is the engine's completed-with-warning: terminal
+     * status `completed`, closed at warning level with its message kept. Files the walk could
+     * reach but could not stat are not here, because the scope was covered, and the closing
+     * sentence says so with a count.
+     *
+     * A run that walked no files counts what its closing sentence counts instead: every
+     * title, or file for media info, an enrichment phase refreshed or could not refresh, the
+     * ones whose values changed, and the ones it could not refresh as failed.
+     */
+    public static function fromStats(ScanStats $stats): TaskRunSummary
+    {
+        if ($stats->isEnrichmentOnly()) {
+            return self::fromEnrichmentOutcomes($stats);
+        }
+
+        $total = $stats->getTotalScanned();
+
+        return new TaskRunSummary(
+            total          : $total,
+            evaluated      : $total - $stats->getUnownedFiles(),
+            failed         : 0,
+            skipped        : $stats->getUnownedFiles(),
+            changed        : $stats->getNewFiles()
+                + $stats->getRenamed()
+                + $stats->getMoved()
+                + $stats->getRelinked()
+                + $stats->getChanged()
+                + $stats->getMissing(),
+            closingSentence: ScanOutcomeSentence::forStats($stats),
+            scopeIncomplete: $stats->getUnreadableDirectories() !== []
+                || $stats->getSkippedRoots() !== [],
+        );
+    }
+
+    /**
+     * Whether a scan's failure is one a targeted scan reports as completed.
+     *
+     * A scan named folders inside its libraries and none of them opened. The scan indexed and
+     * removed nothing, and {@see \App\Library\Health\MissingLibraryRootHealthCheck} and
+     * {@see \App\Core\Health\UnreachableRootHealthCheck} own a library folder that stays
+     * away, so a failed job would only add a failed-task alert about a path that has just
+     * gone, such as a watched folder deleted or a share unmounted while its scan waited. A
+     * scan named at a library path itself, or at every library, that opens nothing fails, as
+     * {@see \App\Library\Scanner\LibraryScanner} decides.
+     *
+     * @param Result<mixed> $scanResult
+     */
+    public static function isNothingToOpen(Result $scanResult): bool
+    {
+        return $scanResult->isFileNotFoundFailure();
+    }
+
+    /**
+     * The summary of a targeted scan that opened none of its paths. It closes completed, at
+     * warning level, with the scan's sentence naming each path and why it did not open.
+     */
+    public static function nothingToOpen(string $sentence): TaskRunSummary
+    {
+        return new TaskRunSummary(
+            total          : 0,
+            evaluated      : 0,
+            failed         : 0,
+            skipped        : 0,
+            changed        : 0,
+            closingSentence: $sentence,
+            scopeIncomplete: true,
+        );
+    }
+
+    /** The summary of a run that walked no files, from what its enrichment phases did. */
+    private static function fromEnrichmentOutcomes(ScanStats $stats): TaskRunSummary
+    {
+        $total = 0;
+        $failed = 0;
+        $changed = 0;
+        foreach ($stats->getEnrichmentOutcomes() as $outcome) {
+            $total += $outcome->refreshed + $outcome->failed;
+            $failed += $outcome->failed;
+            $changed += $outcome->changed ?? 0;
+        }
+
+        return new TaskRunSummary(
+            total          : $total,
+            evaluated      : $total,
+            failed         : $failed,
+            skipped        : 0,
+            changed        : $changed,
+            closingSentence: ScanOutcomeSentence::forStats($stats),
+            scopeIncomplete: $stats->getSkippedRoots() !== [],
+        );
+    }
+}

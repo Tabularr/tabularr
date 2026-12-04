@@ -1,0 +1,129 @@
+---
+title: Embed Subtitles
+description: Embed Subtitles puts the subtitle files beside an MKV or MP4 inside it as tracks, each with the language, forced, and SDH flags its name carries, so the subtitles travel with the video.
+order: 12
+covers:
+  - task:22da6dcb
+  - src/Tasks/User/Subtitles/EmbedSubtitles.php
+  - src/MediaProcessing/Subtitles/Embedding
+help:
+  - task:22da6dcb
+---
+
+## When to use it
+
+Reach for it when you want a video and its subtitles in one file: to copy it to a device, to keep a downloaded subtitle from getting lost, or because a player reads embedded tracks and not the files beside a video. It adds each subtitle file beside the video as a track, and moves the files to the trash once they are inside. {task:df956d14} does the opposite.
+
+## What it does
+
+A subtitle file beside a video belongs to it only by name. Copying the video alone, or renaming it, leaves the subtitle behind, and some players and devices never look beside the video at all. An embedded track goes wherever the video goes.
+
+The task reads each file's language and type from its name, as `Show - S01E01.en.forced.srt` reads as English and forced, and gives the track the same language and flags. A track titled by its language, such as "English (Forced)", lets a player's menu tell the tracks apart.
+
+## How it works
+
+<!-- task:summary 22da6dcb -->
+
+1. It takes each MKV and MP4 of the run. Another container is skipped unless *Convert Video to MKV* is on.
+2. It finds the subtitle files beside the video that share its name and have an extension of *Subtitle Formats to Embed*. A VobSub `.idx` is embedded with its `.sub`.
+3. A file whose name carries no language takes one from *Missing Subtitle Language*: none, the language its text reads as, or the one language you set. It keeps the files in a language of *Subtitle Languages to Embed*, or every file when that is blank.
+4. With *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* on, it leaves out a text file an MKV already carries: a track of the same format, language, and forced flag with as many lines. A video that carries every file is left with "The video already carries every subtitle file beside it".
+5. It converts each text file to UTF-8 for the embed when it is in another encoding, and with *Clean New Subtitle Tracks* on cleans it on the way, as {task:4b48ea81} cleans a file. The files beside the video stay as they are.
+6. It writes a new video with mkvmerge, or with ffmpeg for an MP4 that keeps its container. With *Keep Existing Subtitle Tracks* on, the video keeps its tracks and gains the new ones. With it off, the new tracks replace every subtitle track the video held. A video that cannot be read whole, as from a failing disk, stays as it was.
+7. It keeps the original video and installs the new one in its place. With *Keep Embedded Subtitle Files* off, its default, each embedded file moves to the trash.
+
+The task monitor's line says "Embedded 2 subtitles", with an *Embedded* tag for each, such as "English (Forced) · SRT", and a line for each file whose language came from *Missing Subtitle Language*.
+
+### Undo
+
+The task never holds its output in *Staged Files*. The original video moves to [the trash](/manual/tasks/trash), and so does each embedded subtitle file with *Keep Embedded Subtitle Files* off. [File History](/manual/tasks/file-history) records the new video as the next version and each file as moved to the trash. *Restore* there, or *Restore Original* in the run's task monitor, puts the original video back while the trash keeps it. The embedded subtitle files wait in the trash for as long as it keeps them, and restoring each from there puts it back beside the video.
+
+## What it needs
+
+<!-- task:needs 22da6dcb -->
+
+It needs mkvmerge for an MKV and for *Convert Video to MKV*, and ffmpeg for an MP4 that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined.
+
+## Options
+
+<!-- task:options 22da6dcb -->
+
+### Subtitle Languages to Embed and Missing Subtitle Language
+
+A file's language comes from its name first. *Missing Subtitle Language* decides for a file whose name carries none:
+
+- *Undetermined* embeds it with no language.
+- *Detect from Text* reads its text and embeds it as the language found, or as undetermined when the text is short or unclear.
+- *Set Language* gives it the one language of *Language to Set*.
+
+*Subtitle Languages to Embed* then keeps the files in its languages, after *Missing Subtitle Language* has decided.
+
+### Subtitle Formats to Embed
+
+SRT, ASS, and PGS by default. Blank embeds every format mkvmerge reads: SRT, ASS, SSA, VTT, PGS, VobSub, and USF. An extension group such as `@subtitle` stands for its extensions, and one mkvmerge cannot read is left out. An MP4 that keeps its container takes text formats only.
+
+### Keep Existing Subtitle Tracks
+
+The option is on by default. When it is on, the video keeps every subtitle track it had and the new tracks follow them. When it is off, the new tracks replace them all, which suits a video whose embedded subtitles are wrong.
+
+### Convert Video to MKV
+
+When the option is off, an MP4 stays an MP4 and an AVI or other container is skipped. When it is on, each video of the run becomes an MKV, which takes every subtitle format.
+
+## What it skips
+
+<!-- task:skips 22da6dcb -->
+
+A video skipped with a reason keeps every track as it was, and so do the files beside it.
+
+A video whose folder Tabularr may not list fails with "Could not look for subtitle files beside the video" and the system's reason, such as "Permission denied", and the run goes on with the next video. Give the account Tabularr runs as read access to the folder, then run the task again.
+
+## What overrides it
+
+<!-- task:overrides 22da6dcb -->
+
+*Skip Processed Files* starts off, so a video that gains a new subtitle file since the last run embeds it. A run from *Edit Subtitles* names the files to embed and their languages, which replace the search beside the video, *Subtitle Languages to Embed*, and *Subtitle Formats to Embed*.
+
+## Pitfalls and quirks
+
+### A second run knows an MKV's files only
+
+With *Keep Embedded Subtitle Files* on, the files stay beside the video. A second run over an MKV compares each text file with the tracks the media information lists, and leaves out the ones the video carries. An MP4's timed text and an image file such as PGS carry no line count to compare, so a second run over an MP4, or with an image file, embeds them again. Leave *Keep Embedded Subtitle Files* off for those, so each file is in the video once.
+
+A schedule and a trigger therefore can't run the task with *Keep Embedded Subtitle Files* on, unless *Keep Existing Subtitle Tracks* and *Convert Video to MKV* are on too, so that every video ends as an MKV whose tracks the next run checks. Bazarr calls a trigger once for each subtitle it saves beside a video, and on a test MP4 three such calls left the English subtitle in it three times and the French one twice. [A trigger whose preset would change the video again at each call](/manual/settings/triggers#a-trigger-whose-preset-would-change-the-video-again-at-each-call) says what happens to a trigger saved with it.
+
+A file cleaned on the way in, with *Clean New Subtitle Tracks* on, may lose lines, and then reads as a different file on the next run. Turn *Keep Existing Subtitle Tracks* off for that run, so the new tracks replace the old ones.
+
+### A language must be in the name
+
+With *Subtitle Languages to Embed* set and *Missing Subtitle Language* at *Undetermined*, a file named `Show - S01E01.srt` has no language and is not embedded. The video is left with a reason that gives a name that would match, such as `Show - S01E01.en.srt`.
+
+### A language the file cannot hold
+
+An MP4 holds a track's language as three letters, so `Show - S01E01.pt-BR.srt` becomes a Portuguese track there, and an MKV keeps the region. A tag that names no language, such as the `xx` of `Show - S01E01.xx.srt`, gives a track with no language. In an MKV, a tag mkvmerge does not know, such as `en-full`, is written as the part of it that it knows, English here.
+
+### An MP4 takes text subtitles only
+
+An MP4 that keeps its container cannot hold PGS or VobSub, so those files stay beside it. Turn *Convert Video to MKV* on to embed them.
+
+### The whole video is written again
+
+Embedding means writing the whole video: the task needs room for a second copy while it works, and the original then takes the same room in the trash.
+
+## Examples
+
+### A video with two subtitle files
+
+`Show - S01E01.mkv` has these files beside it:
+
+| File | Embedded as |
+|---|---|
+| `Show - S01E01.en.srt` | English, titled "English" |
+| `Show - S01E01.en.forced.srt` | English, forced, titled "English (Forced)" |
+| `Show - S01E01.fr.ass` | French, titled "French" |
+
+With the defaults, all three are embedded after the video's own tracks, and the three files move to the trash. The task orders the SRT files first among the new tracks, so the French ASS track comes last. The task monitor's line says "Embedded 3 subtitles".
+
+### An MP4 with a PGS file
+
+`Movie (2020).mp4` has `Movie (2020).en.sup` beside it. With the defaults, the MP4 takes text subtitles only, so the video is skipped with "MP4 accepts text subtitle sidecars only. Enable Convert Video to MKV for image subtitles".

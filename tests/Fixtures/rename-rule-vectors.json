@@ -1,0 +1,901 @@
+{
+    "_comment": "Cross-engine parity vectors for the bulk-rename transform. Consumed by BOTH tests/Unit/Library/Rename/RenameRuleEngineTest.php (via RenameRules::fromArray) and tests/js/rename-rules.test.js (via rulesFromForm). 'rules' are form-keyed (snake_case) request values; 'files' are inputs; 'expected' are the authoritative outputs.",
+    "vectors": [
+        {
+            "name": "replace-literal-dots-to-spaces",
+            "rules": {"find": ".", "replace_with": " "},
+            "files": ["a.b.c.mkv"],
+            "expected": ["a b c.mkv"]
+        },
+        {
+            "name": "replace-case-insensitive-by-default",
+            "rules": {"find": "THE", "replace_with": "A"},
+            "files": ["the.The.THE.mkv"],
+            "expected": ["A.A.A.mkv"]
+        },
+        {
+            "name": "replace-case-sensitive",
+            "rules": {"find": "THE", "replace_with": "A", "case_sensitive": "1"},
+            "files": ["the.The.THE.mkv"],
+            "expected": ["the.The.A.mkv"]
+        },
+        {
+            "name": "regex-capture-groups",
+            "rules": {"find": "S(\\d+)E(\\d+)", "replace_with": "$1-$2", "match_mode": "regex"},
+            "files": ["Show.S02E05.mkv"],
+            "expected": ["Show.02-05.mkv"]
+        },
+        {
+            "name": "literal-first-occurrence",
+            "rules": {"find": ".", "replace_with": " ", "occurrence": "first"},
+            "files": ["a.b.c.mkv"],
+            "expected": ["a b.c.mkv"]
+        },
+        {
+            "name": "literal-last-occurrence",
+            "rules": {"find": ".", "replace_with": " ", "occurrence": "last"},
+            "files": ["a.b.c.mkv"],
+            "expected": ["a.b c.mkv"]
+        },
+        {
+            "name": "literal-first-and-last-ignore-case",
+            "rules": {"find": "the", "replace_with": "A", "occurrence": "last"},
+            "files": ["the.The.THE.mkv"],
+            "expected": ["the.The.A.mkv"]
+        },
+        {
+            "name": "literal-last-counts-matches-left-to-right",
+            "rules": {"find": "aa", "replace_with": "X", "occurrence": "last"},
+            "files": ["aaaaa.mkv"],
+            "expected": ["aaXa.mkv"]
+        },
+        {
+            "name": "literal-replacement-takes-no-references",
+            "rules": {"find": "x", "replace_with": "$&$1"},
+            "files": ["axbx.mkv"],
+            "expected": ["a$&$1b$&$1.mkv"]
+        },
+        {
+            "name": "regex-first-occurrence",
+            "rules": {"find": "\\d+", "replace_with": "#", "match_mode": "regex", "occurrence": "first"},
+            "files": ["a1b22c333.mkv"],
+            "expected": ["a#b22c333.mkv"]
+        },
+        {
+            "name": "regex-last-occurrence",
+            "rules": {"find": "\\d+", "replace_with": "#", "match_mode": "regex", "occurrence": "last"},
+            "files": ["a1b22c333.mkv", "a1.mkv", "abc.mkv"],
+            "expected": ["a1b22c#.mkv", "a#.mkv", "abc.mkv"]
+        },
+        {
+            "name": "regex-last-expands-references",
+            "rules": {"find": "(\\d)(\\d*)", "replace_with": "$2$1", "match_mode": "regex", "occurrence": "last"},
+            "files": ["a12b345.mkv"],
+            "expected": ["a12b453.mkv"]
+        },
+        {
+            "name": "regex-last-keeps-lookbehind-context",
+            "rules": {"find": "(?<=b)\\d", "replace_with": "X", "match_mode": "regex", "occurrence": "last"},
+            "files": ["b1b2a3.mkv"],
+            "expected": ["b1bXa3.mkv"]
+        },
+        {
+            "name": "wildcard-black-clover",
+            "rules": {"find": "Black Clover - * - Patreon*", "replace_with": "*", "match_mode": "wildcard"},
+            "files": ["Black Clover - 001-002 - Patreon reaction.mkv"],
+            "expected": ["001-002.mkv"]
+        },
+        {
+            "name": "wildcard-question-marks-capture-one-character",
+            "rules": {"find": "*.S??E??*", "replace_with": "* ??x??", "match_mode": "wildcard"},
+            "files": ["Show.S01E05.720p.mkv"],
+            "expected": ["Show 01x05.mkv"]
+        },
+        {
+            "name": "wildcard-question-mark-is-one-unicode-character",
+            "rules": {"find": "?cole", "replace_with": "Ecole", "match_mode": "wildcard"},
+            "files": ["école.mkv", "ecole.mkv", "eécole.mkv"],
+            "expected": ["Ecole.mkv", "Ecole.mkv", "eécole.mkv"]
+        },
+        {
+            "name": "wildcard-captures-as-little-as-it-can",
+            "rules": {"find": "*-*", "replace_with": "*_*", "match_mode": "wildcard"},
+            "files": ["a-b-c.mkv"],
+            "expected": ["a_b-c.mkv"]
+        },
+        {
+            "name": "wildcard-matches-the-whole-name",
+            "rules": {"find": "Show", "replace_with": "Series", "match_mode": "wildcard"},
+            "files": ["Show.S01.mkv", "Show.mkv"],
+            "expected": ["Show.S01.mkv", "Series.mkv"]
+        },
+        {
+            "name": "wildcard-leaves-a-name-that-does-not-match",
+            "rules": {"find": "Movie*", "replace_with": "Film*", "match_mode": "wildcard"},
+            "files": ["Show.mkv", "Movie 2.mkv"],
+            "expected": ["Show.mkv", "Film 2.mkv"]
+        },
+        {
+            "name": "wildcard-escaped-star-and-question-mark-are-literal",
+            "rules": {"find": "Ep\\*\\??", "replace_with": "Episode \\*?", "match_mode": "wildcard"},
+            "files": ["Ep*?5.mkv", "Ep55.mkv"],
+            "expected": ["Episode *5.mkv", "Ep55.mkv"]
+        },
+        {
+            "name": "wildcard-backslash-before-other-text-is-literal",
+            "rules": {"find": "a\\b*", "replace_with": "*", "match_mode": "wildcard"},
+            "files": ["a\\bc.mkv"],
+            "expected": ["c.mkv"]
+        },
+        {
+            "name": "wildcard-ignores-case-by-default",
+            "rules": {"find": "show*", "replace_with": "Series*", "match_mode": "wildcard"},
+            "files": ["SHOW.S01.mkv"],
+            "expected": ["Series.S01.mkv"]
+        },
+        {
+            "name": "wildcard-case-sensitive",
+            "rules": {"find": "show*", "replace_with": "Series*", "match_mode": "wildcard", "case_sensitive": "1"},
+            "files": ["SHOW.S01.mkv", "show.S01.mkv"],
+            "expected": ["SHOW.S01.mkv", "Series.S01.mkv"]
+        },
+        {
+            "name": "wildcard-with-more-captures-than-find-changes-nothing",
+            "rules": {"find": "a*", "replace_with": "**", "match_mode": "wildcard"},
+            "files": ["abc.mkv"],
+            "expected": ["abc.mkv"]
+        },
+        {
+            "name": "wildcard-ignores-occurrences",
+            "rules": {"find": "*x", "replace_with": "*", "match_mode": "wildcard", "occurrence": "first"},
+            "files": ["axbx.mkv"],
+            "expected": ["axb.mkv"]
+        },
+        {
+            "name": "wildcard-with-extension",
+            "rules": {"find": "*.mkv", "replace_with": "*.mp4", "match_mode": "wildcard", "include_extension": "1"},
+            "files": ["a.b.mkv"],
+            "expected": ["a.b.mp4"]
+        },
+        {
+            "name": "remove-position-and-count",
+            "rules": {"remove_position": "2", "remove_count": "4"},
+            "files": ["ABCDefg.mkv"],
+            "expected": ["Afg.mkv"]
+        },
+        {
+            "name": "add-prefix-suffix-and-insert",
+            "rules": {"prefix": "P_", "suffix": "_S", "insert_text": "X", "insert_pos": "2"},
+            "files": ["abcd.mkv"],
+            "expected": ["P_abXcd_S.mkv"]
+        },
+        {
+            "name": "remove-from-start",
+            "rules": {"remove_position": "1", "remove_count": "2", "remove_from": "start"},
+            "files": ["abcdef.mkv"],
+            "expected": ["cdef.mkv"]
+        },
+        {
+            "name": "remove-from-end",
+            "rules": {"remove_position": "1", "remove_count": "2", "remove_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcd.mkv"]
+        },
+        {
+            "name": "remove-from-end-inner-position",
+            "rules": {"remove_position": "3", "remove_count": "2", "remove_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abef.mkv"]
+        },
+        {
+            "name": "remove-from-end-count-past-start-clamps",
+            "rules": {"remove_position": "5", "remove_count": "10", "remove_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["cdef.mkv"]
+        },
+        {
+            "name": "remove-from-end-position-past-name-removes-nothing",
+            "rules": {"remove_position": "9", "remove_count": "2", "remove_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcdef.mkv"]
+        },
+        {
+            "name": "remove-from-start-position-past-name-removes-nothing",
+            "rules": {"remove_position": "9", "remove_count": "2", "remove_from": "start"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcdef.mkv"]
+        },
+        {
+            "name": "remove-from-unknown-value-counts-from-start",
+            "rules": {"remove_position": "1", "remove_count": "2", "remove_from": "middle"},
+            "files": ["abcdef.mkv"],
+            "expected": ["cdef.mkv"]
+        },
+        {
+            "name": "insert-from-start",
+            "rules": {"insert_text": "-", "insert_pos": "2", "insert_from": "start"},
+            "files": ["abcdef.mkv"],
+            "expected": ["ab-cdef.mkv"]
+        },
+        {
+            "name": "insert-from-end",
+            "rules": {"insert_text": "-", "insert_pos": "2", "insert_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcd-ef.mkv"]
+        },
+        {
+            "name": "insert-from-end-position-zero-appends",
+            "rules": {"insert_text": "-", "insert_pos": "0", "insert_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcdef-.mkv"]
+        },
+        {
+            "name": "insert-from-end-past-name-clamps-to-start",
+            "rules": {"insert_text": "-", "insert_pos": "10", "insert_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["-abcdef.mkv"]
+        },
+        {
+            "name": "insert-from-start-past-name-clamps-to-end",
+            "rules": {"insert_text": "-", "insert_pos": "10", "insert_from": "start"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcdef-.mkv"]
+        },
+        {
+            "name": "insert-from-end-with-extension",
+            "rules": {"insert_text": "-", "insert_pos": "4", "insert_from": "end", "include_extension": "1"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcdef-.mkv"]
+        },
+        {
+            "name": "number-suffix-padded",
+            "rules": {"number_enabled": "1", "number_start": "1", "number_increment": "1", "number_padding": "2", "number_placement": "suffix"},
+            "files": ["a.mkv", "b.mkv", "c.mkv"],
+            "expected": ["a01.mkv", "b02.mkv", "c03.mkv"]
+        },
+        {
+            "name": "number-prefix-increment",
+            "rules": {"number_enabled": "1", "number_start": "5", "number_increment": "5", "number_padding": "3", "number_placement": "prefix"},
+            "files": ["x.mkv", "y.mkv"],
+            "expected": ["005x.mkv", "010y.mkv"]
+        },
+        {
+            "name": "number-suffix-with-separator",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_separator": "-", "number_placement": "suffix"},
+            "files": ["ep.mkv"],
+            "expected": ["ep-01.mkv"]
+        },
+        {
+            "name": "number-prefix-with-separator",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_separator": "-", "number_placement": "prefix"},
+            "files": ["ep.mkv"],
+            "expected": ["01-ep.mkv"]
+        },
+        {
+            "name": "number-at-position-with-separator",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_separator": "-", "number_placement": "pos", "number_pos": "1"},
+            "files": ["ep.mkv"],
+            "expected": ["e-01-p.mkv"]
+        },
+        {
+            "name": "number-at-position-from-start",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_separator": "-", "number_placement": "pos", "number_pos": "1", "number_pos_from": "start"},
+            "files": ["abcdef.mkv"],
+            "expected": ["a-01-bcdef.mkv"]
+        },
+        {
+            "name": "number-at-position-from-end",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_separator": "-", "number_placement": "pos", "number_pos": "1", "number_pos_from": "end"},
+            "files": ["abcdef.mkv", "uvwxyz.mkv"],
+            "expected": ["abcde-01-f.mkv", "uvwxy-02-z.mkv"]
+        },
+        {
+            "name": "number-at-position-from-end-past-name-clamps",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_placement": "pos", "number_pos": "10", "number_pos_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["01abcdef.mkv"]
+        },
+        {
+            "name": "number-suffix-ignores-position-end",
+            "rules": {"number_enabled": "1", "number_padding": "2", "number_placement": "suffix", "number_pos": "1", "number_pos_from": "end"},
+            "files": ["abcdef.mkv"],
+            "expected": ["abcdef01.mkv"]
+        },
+        {
+            "name": "pad-numbers-bounded-by-space-hyphen-underscore-and-brackets",
+            "rules": {"pad_numbers": "1"},
+            "files": ["Ep 5.mkv", "Show - 3 - Title.mkv", "a_1_b.mkv", "[7] (8) {9}.mkv", "-5-.mkv", "5.mkv"],
+            "expected": ["Ep 05.mkv", "Show - 03 - Title.mkv", "a_01_b.mkv", "[07] (08) {09}.mkv", "-05-.mkv", "05.mkv"]
+        },
+        {
+            "name": "pad-numbers-leaves-numbers-joined-by-a-dot",
+            "rules": {"pad_numbers": "1"},
+            "files": ["Movie 5.1 H.264 2.0 DD.mkv", "Show.1.mkv"],
+            "expected": ["Movie 5.1 H.264 2.0 DD.mkv", "Show.1.mkv"]
+        },
+        {
+            "name": "pad-numbers-leaves-numbers-joined-to-letters",
+            "rules": {"pad_numbers": "1"},
+            "files": ["S01E5 x5 5x Ep5.mkv"],
+            "expected": ["S01E5 x5 5x Ep5.mkv"]
+        },
+        {
+            "name": "pad-numbers-reads-the-stem-edge-as-a-name-edge",
+            "rules": {"pad_numbers": "1"},
+            "files": ["Episode 7.mkv", "Episode 7.mkv"],
+            "expected": ["Episode 07.mkv", "Episode 07.mkv"]
+        },
+        {
+            "name": "pad-numbers-with-the-extension-sees-the-dot",
+            "rules": {"pad_numbers": "1", "include_extension": "1"},
+            "files": ["Episode 7.mkv"],
+            "expected": ["Episode 7.mkv"]
+        },
+        {
+            "name": "pad-numbers-width-keeps-longer-numbers",
+            "rules": {"pad_numbers": "1", "pad_numbers_width": "3"},
+            "files": ["Track 1 - 22 - 333 - 4444.mkv"],
+            "expected": ["Track 001 - 022 - 333 - 4444.mkv"]
+        },
+        {
+            "name": "pad-numbers-width-clamps-to-one",
+            "rules": {"pad_numbers": "1", "pad_numbers_width": "0"},
+            "files": ["Ep 5.mkv"],
+            "expected": ["Ep 5.mkv"]
+        },
+        {
+            "name": "pad-numbers-blank-width-means-two",
+            "rules": {"pad_numbers": "1", "pad_numbers_width": ""},
+            "files": ["Ep 5.mkv"],
+            "expected": ["Ep 05.mkv"]
+        },
+        {
+            "name": "pad-numbers-off-by-default",
+            "rules": {"pad_numbers_width": "4"},
+            "files": ["Ep 5.mkv"],
+            "expected": ["Ep 5.mkv"]
+        },
+        {
+            "name": "pad-numbers-runs-before-the-sequential-number",
+            "rules": {"pad_numbers": "1", "pad_numbers_width": "3", "number_enabled": "1", "number_padding": "1", "number_separator": " ", "number_placement": "suffix"},
+            "files": ["Ep 5.mkv", "Ep 6.mkv"],
+            "expected": ["Ep 005 1.mkv", "Ep 006 2.mkv"]
+        },
+        {
+            "name": "pad-numbers-sees-text-the-earlier-rules-made",
+            "rules": {"pad_numbers": "1", "find": ".", "replace_with": " "},
+            "files": ["Show.1.mkv"],
+            "expected": ["Show 01.mkv"]
+        },
+        {
+            "name": "case-title",
+            "rules": {"case_transform": "title"},
+            "files": ["the.expanse-s02e05.mkv"],
+            "expected": ["The.Expanse-S02E05.mkv"]
+        },
+        {
+            "name": "case-title-known-spellings",
+            "rules": {"case_transform": "title"},
+            "files": ["movie.bluray.hdr.x265.webrip.mkv"],
+            "expected": ["Movie.BluRay.HDR.x265.WEBRip.mkv"]
+        },
+        {
+            "name": "case-title-audio-channels",
+            "rules": {"case_transform": "title"},
+            "files": ["movie.ddp5.1.truehd7.1.aac2.0.mkv"],
+            "expected": ["Movie.DDP5.1.TrueHD7.1.AAC2.0.mkv"]
+        },
+        {
+            "name": "case-title-episode-tokens",
+            "rules": {"case_transform": "title"},
+            "files": ["show.s01e01e02.1x05.mkv"],
+            "expected": ["Show.S01E01E02.1x05.mkv"]
+        },
+        {
+            "name": "case-title-resolution-and-4k",
+            "rules": {"case_transform": "title"},
+            "files": ["movie.1080P.720p.4k.mkv"],
+            "expected": ["Movie.1080p.720p.4K.mkv"]
+        },
+        {
+            "name": "case-title-keeps-capitals-in-a-mixed-name",
+            "rules": {"case_transform": "title"},
+            "files": ["The NBA Finals.mkv"],
+            "expected": ["The NBA Finals.mkv"]
+        },
+        {
+            "name": "case-title-media-tokens-do-not-make-a-name-mixed",
+            "rules": {"case_transform": "title"},
+            "files": ["THE.EXPANSE.S02E05.1080p.x265.mkv"],
+            "expected": ["The.Expanse.S02E05.1080p.x265.mkv"]
+        },
+        {
+            "name": "case-title-small-words",
+            "rules": {"case_transform": "title"},
+            "files": ["the.lord.of.the.rings.mkv"],
+            "expected": ["The.Lord.of.the.Rings.mkv"]
+        },
+        {
+            "name": "case-title-small-word-starts-a-phrase",
+            "rules": {"case_transform": "title"},
+            "files": ["movie - the sequel (the cut) [a b].mkv"],
+            "expected": ["Movie - The Sequel (The Cut) [A B].mkv"]
+        },
+        {
+            "name": "case-title-small-word-after-a-bare-hyphen",
+            "rules": {"case_transform": "title"},
+            "files": ["show-the-end.mkv"],
+            "expected": ["Show-the-End.mkv"]
+        },
+        {
+            "name": "case-title-other-words",
+            "rules": {"case_transform": "title"},
+            "files": ["EXPANSE.mkv"],
+            "expected": ["Expanse.mkv"]
+        },
+        {
+            "name": "case-title-ordinary-words-skip-spellings",
+            "rules": {"case_transform": "title"},
+            "files": ["mad.max.fury.road.web-dl.mkv"],
+            "expected": ["Mad.Max.Fury.Road.WEB-DL.mkv"]
+        },
+        {
+            "name": "case-title-apostrophes-and-combining-marks",
+            "rules": {"case_transform": "title"},
+            "files": ["don't.re\u0301sume\u0301.mkv"],
+            "expected": ["Don't.Re\u0301sume\u0301.mkv"]
+        },
+        {
+            "name": "case-title-single-capital-letter-is-not-a-word-in-capitals",
+            "rules": {"case_transform": "title"},
+            "files": ["live A live.mkv"],
+            "expected": ["Live a Live.mkv"]
+        },
+        {
+            "name": "case-upper-keeps-extension",
+            "rules": {"case_transform": "upper"},
+            "files": ["abc.mkv"],
+            "expected": ["ABC.mkv"]
+        },
+        {
+            "name": "case-lower",
+            "rules": {"case_transform": "lower"},
+            "files": ["ABC.mkv"],
+            "expected": ["abc.mkv"]
+        },
+        {
+            "name": "case-sentence",
+            "rules": {"case_transform": "sentence"},
+            "files": ["hELLO world.mkv"],
+            "expected": ["Hello world.mkv"]
+        },
+        {
+            "name": "case-sentence-first-word-holds-a-letter",
+            "rules": {"case_transform": "sentence"},
+            "files": ["01 - the prophecy.mkv"],
+            "expected": ["01 - The prophecy.mkv"]
+        },
+        {
+            "name": "case-title-first-word-holds-a-letter",
+            "rules": {"case_transform": "title"},
+            "files": ["2001 a space odyssey.mkv"],
+            "expected": ["2001 A Space Odyssey.mkv"]
+        },
+        {
+            "name": "case-sentence-keeps-media-tokens",
+            "rules": {"case_transform": "sentence"},
+            "files": ["the expanse s02e05 bluray x265 4k.mkv"],
+            "expected": ["The expanse S02E05 BluRay x265 4K.mkv"]
+        },
+        {
+            "name": "case-sentence-keeps-capitals-in-a-mixed-name",
+            "rules": {"case_transform": "sentence"},
+            "files": ["the NBA finals.mkv"],
+            "expected": ["The NBA finals.mkv"]
+        },
+        {
+            "name": "case-sentence-lowercases-an-all-capital-name",
+            "rules": {"case_transform": "sentence"},
+            "files": ["THE LORD OF THE RINGS.mkv"],
+            "expected": ["The lord of the rings.mkv"]
+        },
+        {
+            "name": "cleanup-problematic-path-characters",
+            "rules": {"cleanup_problematic_chars": "1", "cleanup_problematic_replacement": "-"},
+            "files": ["Movie: Part?*One|Two.mkv"],
+            "expected": ["Movie- Part-One-Two.mkv"]
+        },
+        {
+            "name": "cleanup-empty-brackets",
+            "rules": {"cleanup_empty_brackets": "1", "cleanup_collapse_spaces": "1", "cleanup_trim": "1"},
+            "files": ["Movie () [].mkv"],
+            "expected": ["Movie.mkv"]
+        },
+        {
+            "name": "extension-lower",
+            "rules": {"ext_transform": "lower"},
+            "files": ["Movie.MKV"],
+            "expected": ["Movie.mkv"]
+        },
+        {
+            "name": "extension-replace-normalizes-leading-dot",
+            "rules": {"ext_transform": "replace", "ext_replace": "mp4"},
+            "files": ["clip.mkv"],
+            "expected": ["clip.mp4"]
+        },
+        {
+            "name": "op-order-replace-then-title-case",
+            "rules": {"find": "_", "replace_with": " ", "case_transform": "title"},
+            "files": ["hello_world_foo.mkv"],
+            "expected": ["Hello World Foo.mkv"]
+        },
+        {
+            "name": "op-order-cleanup-then-number",
+            "rules": {"cleanup_problematic_chars": "1", "cleanup_problematic_replacement": "-", "number_enabled": "1", "number_start": "1", "number_padding": "2", "number_placement": "suffix"},
+            "files": ["A:One.mkv", "B?Two.mkv"],
+            "expected": ["A-One01.mkv", "B-Two02.mkv"]
+        },
+        {
+            "name": "unicode-upper",
+            "rules": {"case_transform": "upper"},
+            "files": ["café.mkv"],
+            "expected": ["CAFÉ.mkv"]
+        },
+        {
+            "name": "include-extension-applies-to-whole-name",
+            "rules": {"find": ".", "replace_with": "_", "include_extension": "1"},
+            "files": ["a.b.mkv"],
+            "expected": ["a_b_mkv"]
+        },
+        {
+            "name": "normalize-diacritics-preserves-case-and-script",
+            "rules": {"normalize_diacritics": "1"},
+            "files": ["Naïve Café 東京 が.mkv", "é-é.mkv"],
+            "expected": ["Naive Cafe 東京 が.mkv", "e-e.mkv"]
+        },
+        {
+            "name": "replace-unicode-symbol-runs",
+            "rules": {"replace_symbols": "1", "symbol_replacement": "-"},
+            "files": ["Song ♪♫ ★😀 👨‍👩‍👧 Mix.mkv"],
+            "expected": ["Song - - - Mix.mkv"]
+        },
+        {
+            "name": "remove-counts-code-points",
+            "rules": {"remove_position": "2", "remove_count": "1"},
+            "files": ["😀abc.mkv"],
+            "expected": ["😀bc.mkv"]
+        },
+        {
+            "name": "remove-from-end-counts-code-points",
+            "rules": {"remove_position": "2", "remove_count": "1", "remove_from": "end"},
+            "files": ["ab😀c.mkv"],
+            "expected": ["abc.mkv"]
+        },
+        {
+            "name": "insert-counts-code-points",
+            "rules": {"insert_text": "-", "insert_pos": "1"},
+            "files": ["😀ab.mkv"],
+            "expected": ["😀-ab.mkv"]
+        },
+        {
+            "name": "insert-from-end-counts-code-points",
+            "rules": {"insert_text": "-", "insert_pos": "2", "insert_from": "end"},
+            "files": ["😀😀😀.mkv"],
+            "expected": ["😀-😀😀.mkv"]
+        },
+        {
+            "name": "number-at-position-counts-code-points",
+            "rules": {"number_enabled": "1", "number_placement": "pos", "number_pos": "1"},
+            "files": ["😀ab.mkv"],
+            "expected": ["😀1ab.mkv"]
+        },
+        {
+            "name": "regex-with-dollar-zero-puts-back-the-match",
+            "rules": {"match_mode": "regex", "find": "b", "replace_with": "[$0]"},
+            "files": ["abc.mkv"],
+            "expected": ["a[b]c.mkv"]
+        },
+        {
+            "name": "regex-with-backslash-reference",
+            "rules": {"match_mode": "regex", "find": "(b)", "replace_with": "\\1\\1"},
+            "files": ["abc.mkv"],
+            "expected": ["abbc.mkv"]
+        },
+        {
+            "name": "regex-with-braced-reference",
+            "rules": {"match_mode": "regex", "find": "(b)", "replace_with": "${1}2"},
+            "files": ["abc.mkv"],
+            "expected": ["ab2c.mkv"]
+        },
+        {
+            "name": "regex-with-dollar-dollar-stays-literal",
+            "rules": {"match_mode": "regex", "find": "b", "replace_with": "$$"},
+            "files": ["abc.mkv"],
+            "expected": ["a$$c.mkv"]
+        },
+        {
+            "name": "regex-with-dollar-ampersand-stays-literal",
+            "rules": {"match_mode": "regex", "find": "b", "replace_with": "$&"},
+            "files": ["abc.mkv"],
+            "expected": ["a$&c.mkv"]
+        },
+        {
+            "name": "regex-with-unmatched-group-puts-back-nothing",
+            "rules": {"match_mode": "regex", "find": "(b)", "replace_with": "[$2]"},
+            "files": ["abc.mkv"],
+            "expected": ["a[]c.mkv"]
+        },
+        {
+            "name": "regex-with-two-digit-reference",
+            "rules": {"match_mode": "regex", "find": "(b)", "replace_with": "[$12]"},
+            "files": ["abc.mkv"],
+            "expected": ["a[]c.mkv"]
+        },
+        {
+            "name": "regex-with-escaped-dollar-stays-literal",
+            "rules": {"match_mode": "regex", "find": "(b)", "replace_with": "\\$1"},
+            "files": ["abc.mkv"],
+            "expected": ["a$1c.mkv"]
+        },
+        {
+            "name": "regex-with-escaped-backslash-before-reference",
+            "rules": {"match_mode": "regex", "find": "(b)", "replace_with": "\\\\$1"},
+            "files": ["abc.mkv"],
+            "expected": ["a\\bc.mkv"]
+        },
+        {
+            "name": "regex-inline-flag-turns-case-off",
+            "rules": {"match_mode": "regex", "find": "(?-i)B", "replace_with": "X"},
+            "files": ["abBc.mkv"],
+            "expected": ["abXc.mkv"]
+        },
+        {
+            "name": "regex-inline-flag-turns-case-on",
+            "rules": {"match_mode": "regex", "find": "(?i)B", "replace_with": "X", "case_sensitive": "1"},
+            "files": ["abc.mkv"],
+            "expected": ["aXc.mkv"]
+        },
+        {
+            "name": "regex-dot-matches-a-code-point",
+            "rules": {"match_mode": "regex", "find": "a.c", "replace_with": "X"},
+            "files": ["a😀c.mkv"],
+            "expected": ["X.mkv"]
+        },
+        {
+            "name": "regex-word-class-is-unicode",
+            "rules": {"match_mode": "regex", "find": "\\w+", "replace_with": "X"},
+            "files": ["café-1.mkv"],
+            "expected": ["X-X.mkv"]
+        },
+        {
+            "name": "regex-digit-class-is-unicode",
+            "rules": {"match_mode": "regex", "find": "\\d", "replace_with": "#"},
+            "files": ["a٣.mkv"],
+            "expected": ["a#.mkv"]
+        },
+        {
+            "name": "regex-word-boundary-is-unicode",
+            "rules": {"match_mode": "regex", "find": "\\bé", "replace_with": "E"},
+            "files": ["x é.mkv"],
+            "expected": ["x E.mkv"]
+        },
+        {
+            "name": "regex-escaped-punctuation",
+            "rules": {"match_mode": "regex", "find": "a\\-b\\ c", "replace_with": "X"},
+            "files": ["a-b c.mkv"],
+            "expected": ["X.mkv"]
+        },
+        {
+            "name": "regex-lone-brace-is-literal",
+            "rules": {"match_mode": "regex", "find": "a{", "replace_with": "X"},
+            "files": ["a{b.mkv"],
+            "expected": ["Xb.mkv"]
+        },
+        {
+            "name": "regex-counted-quantifier-without-minimum",
+            "rules": {"match_mode": "regex", "find": "b{,2}c", "replace_with": "X"},
+            "files": ["abbc.mkv"],
+            "expected": ["aX.mkv"]
+        },
+        {
+            "name": "regex-escaped-slash",
+            "rules": {"match_mode": "regex", "find": "\\/|b", "replace_with": "X"},
+            "files": ["abc.mkv"],
+            "expected": ["aXc.mkv"]
+        },
+        {
+            "name": "regex-quoted-span",
+            "rules": {"match_mode": "regex", "find": "\\Q.*\\E", "replace_with": "X"},
+            "files": ["a.*b.mkv"],
+            "expected": ["aXb.mkv"]
+        },
+        {
+            "name": "regex-python-named-group",
+            "rules": {"match_mode": "regex", "find": "(?P<n>b)(?P=n)", "replace_with": "X"},
+            "files": ["abbc.mkv"],
+            "expected": ["aXc.mkv"]
+        },
+        {
+            "name": "regex-extended-flag-skips-spaces-and-comments",
+            "rules": {"match_mode": "regex", "find": "(?x) b  c # comment", "replace_with": "X"},
+            "files": ["abc.mkv"],
+            "expected": ["aX.mkv"]
+        },
+        {
+            "name": "regex-property-without-braces",
+            "rules": {"match_mode": "regex", "find": "\\pL+", "replace_with": "X"},
+            "files": ["ab1.mkv"],
+            "expected": ["X1.mkv"]
+        },
+        {
+            "name": "literal-caseless-folds-unicode",
+            "rules": {"find": "É", "replace_with": "E"},
+            "files": ["café.mkv"],
+            "expected": ["cafE.mkv"]
+        },
+        {
+            "name": "literal-caseless-last-folds-unicode",
+            "rules": {"find": "é", "replace_with": "e", "occurrence": "last"},
+            "files": ["Été É.mkv"],
+            "expected": ["Été e.mkv"]
+        },
+        {
+            "name": "number-fields-ignore-trailing-text",
+            "rules": {"number_enabled": "1", "number_start": "3abc", "number_padding": "2x"},
+            "files": ["a.mkv"],
+            "expected": ["a1.mkv"]
+        },
+        {
+            "name": "number-fields-read-exponents-and-spaces",
+            "rules": {"number_enabled": "1", "number_start": "1e1", "number_increment": " 2 "},
+            "files": ["a.mkv", "b.mkv"],
+            "expected": ["a10.mkv", "b12.mkv"]
+        },
+        {
+            "name": "remove-position-ignores-trailing-text",
+            "rules": {"remove_position": "1x", "remove_count": "1"},
+            "files": ["abc.mkv"],
+            "expected": ["abc.mkv"]
+        }
+    ],
+    "_numbering_comment": "Number index vectors, consumed by RenameRuleEngineTest (via RenameRuleEngine::numberIndexes) and tests/js/rename-rules.test.js (via numberIndexes). Each file gives its filename, directory, modified time and season and episode, with null for a file on no entry. 'indexes' are each file's number index in the batch's own order, and 'expected' the names computeName gives with them.",
+    "numbering": [
+        {
+            "name": "selection-order-numbers-by-position",
+            "rules": {"number_enabled": "1", "number_order": "selection"},
+            "files": [
+                {"filename": "b.mkv", "directory": "/s", "modified": 2, "season": null, "episode": null},
+                {"filename": "a.mkv", "directory": "/s", "modified": 1, "season": null, "episode": null}
+            ],
+            "indexes": [0, 1],
+            "expected": ["b1.mkv", "a2.mkv"]
+        },
+        {
+            "name": "name-order-is-a-natural-sort",
+            "rules": {"number_enabled": "1", "number_order": "name", "number_separator": " "},
+            "files": [
+                {"filename": "Ep 10.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 2.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 1.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null}
+            ],
+            "indexes": [2, 1, 0],
+            "expected": ["Ep 10 3.mkv", "Ep 2 2.mkv", "Ep 1 1.mkv"]
+        },
+        {
+            "name": "name-order-ignores-case-and-leading-zeros-then-breaks-ties-by-code-point",
+            "rules": {"number_enabled": "1", "number_order": "name"},
+            "files": [
+                {"filename": "ep 1.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 01.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "EP 0.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 1a.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null}
+            ],
+            "indexes": [2, 1, 0, 3],
+            "expected": ["ep 13.mkv", "Ep 012.mkv", "EP 01.mkv", "Ep 1a4.mkv"]
+        },
+        {
+            "name": "name-order-keeps-selection-order-for-equal-names",
+            "rules": {"number_enabled": "1", "number_order": "name"},
+            "files": [
+                {"filename": "x.mkv", "directory": "/b", "modified": 0, "season": null, "episode": null},
+                {"filename": "x.mkv", "directory": "/a", "modified": 0, "season": null, "episode": null}
+            ],
+            "indexes": [0, 1],
+            "expected": ["x1.mkv", "x2.mkv"]
+        },
+        {
+            "name": "modified-order-is-oldest-first-then-by-name",
+            "rules": {"number_enabled": "1", "number_order": "modified"},
+            "files": [
+                {"filename": "c.mkv", "directory": "/s", "modified": 300, "season": null, "episode": null},
+                {"filename": "b.mkv", "directory": "/s", "modified": 100, "season": null, "episode": null},
+                {"filename": "a.mkv", "directory": "/s", "modified": 300, "season": null, "episode": null}
+            ],
+            "indexes": [2, 0, 1],
+            "expected": ["c3.mkv", "b1.mkv", "a2.mkv"]
+        },
+        {
+            "name": "episode-order-sorts-by-season-then-episode-and-puts-unnumbered-files-last-by-name",
+            "rules": {"number_enabled": "1", "number_order": "season_episode"},
+            "files": [
+                {"filename": "extra b.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "z.mkv", "directory": "/s", "modified": 0, "season": 2, "episode": 1},
+                {"filename": "y.mkv", "directory": "/s", "modified": 0, "season": 1, "episode": 10},
+                {"filename": "extra a.mkv", "directory": "/s", "modified": 0, "season": null, "episode": null},
+                {"filename": "x.mkv", "directory": "/s", "modified": 0, "season": 1, "episode": 2},
+                {"filename": "w.mkv", "directory": "/s", "modified": 0, "season": 0, "episode": 5}
+            ],
+            "indexes": [5, 3, 2, 4, 1, 0],
+            "expected": ["extra b6.mkv", "z4.mkv", "y3.mkv", "extra a5.mkv", "x2.mkv", "w1.mkv"]
+        },
+        {
+            "name": "episode-order-breaks-a-shared-episode-by-name",
+            "rules": {"number_enabled": "1", "number_order": "season_episode"},
+            "files": [
+                {"filename": "Show S01E01.srt", "directory": "/s", "modified": 0, "season": 1, "episode": 1},
+                {"filename": "Show S01E01.mkv", "directory": "/s", "modified": 0, "season": 1, "episode": 1}
+            ],
+            "indexes": [1, 0],
+            "expected": ["Show S01E012.srt", "Show S01E011.mkv"]
+        },
+        {
+            "name": "restart-in-each-folder-counts-each-folder-from-start",
+            "rules": {"number_enabled": "1", "number_start": "1", "number_increment": "10", "number_restart_per_folder": "1"},
+            "files": [
+                {"filename": "a.mkv", "directory": "/one", "modified": 0, "season": null, "episode": null},
+                {"filename": "b.mkv", "directory": "/two", "modified": 0, "season": null, "episode": null},
+                {"filename": "c.mkv", "directory": "/one", "modified": 0, "season": null, "episode": null},
+                {"filename": "d.mkv", "directory": "/two", "modified": 0, "season": null, "episode": null},
+                {"filename": "e.mkv", "directory": "/one", "modified": 0, "season": null, "episode": null}
+            ],
+            "indexes": [0, 0, 1, 1, 2],
+            "expected": ["a1.mkv", "b1.mkv", "c11.mkv", "d11.mkv", "e21.mkv"]
+        },
+        {
+            "name": "restart-in-each-folder-follows-the-order-within-each-folder",
+            "rules": {"number_enabled": "1", "number_order": "name", "number_restart_per_folder": "1"},
+            "files": [
+                {"filename": "Ep 10.mkv", "directory": "/one", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 3.mkv", "directory": "/two", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 9.mkv", "directory": "/one", "modified": 0, "season": null, "episode": null},
+                {"filename": "Ep 1.mkv", "directory": "/two", "modified": 0, "season": null, "episode": null}
+            ],
+            "indexes": [1, 1, 0, 0],
+            "expected": ["Ep 102.mkv", "Ep 32.mkv", "Ep 91.mkv", "Ep 11.mkv"]
+        },
+        {
+            "name": "restart-in-each-folder-tells-folders-apart-by-their-whole-path",
+            "rules": {"number_enabled": "1", "number_restart_per_folder": "1"},
+            "files": [
+                {"filename": "a.mkv", "directory": "/x/Season 1", "modified": 0, "season": null, "episode": null},
+                {"filename": "b.mkv", "directory": "/y/Season 1", "modified": 0, "season": null, "episode": null},
+                {"filename": "c.mkv", "directory": "/x/Season 1", "modified": 0, "season": null, "episode": null}
+            ],
+            "indexes": [0, 0, 1],
+            "expected": ["a1.mkv", "b1.mkv", "c2.mkv"]
+        },
+        {
+            "name": "an-unknown-order-falls-back-to-selection",
+            "rules": {"number_enabled": "1", "number_order": "size"},
+            "files": [
+                {"filename": "b.mkv", "directory": "/s", "modified": 2, "season": null, "episode": null},
+                {"filename": "a.mkv", "directory": "/s", "modified": 1, "season": null, "episode": null}
+            ],
+            "indexes": [0, 1],
+            "expected": ["b1.mkv", "a2.mkv"]
+        }
+    ],
+    "_regex_validity_comment": "Regex Find patterns, consumed by RenameRuleEngineTest (via RenameRuleEngine::validate) and tests/js/rename-rules.test.js (via replaceError). 'valid' says whether the server compiles the pattern, and the preview agrees.",
+    "regexValidity": [
+        {"find": "(?i)abc", "valid": true},
+        {"find": "a\\-b", "valid": true},
+        {"find": "a{", "valid": true},
+        {"find": "a{,3}", "valid": true},
+        {"find": "\\/", "valid": true},
+        {"find": "\\Q(\\E", "valid": true},
+        {"find": "\\p{Greek}", "valid": true},
+        {"find": "[S0", "valid": false},
+        {"find": "(unclosed", "valid": false},
+        {"find": "abc\\", "valid": false}
+    ]
+}

@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Pipeline\Processors;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
+use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\ToolPaths;
+
+/**
+ * MkvPropEditProcessor builds the mkvpropedit command string that CleanTrackTitles' in-place
+ * edit path runs. The binary is never invoked here: CommandRunner is mocked, the constructed
+ * command is captured, and intent is asserted on its arguments.
+ *
+ * Quoting differs between Windows ("...") and Linux ('...'), so expected fragments are
+ * built by calling CommandLine::quote() in the test. Never a hardcoded escaped literal.
+ * (Arguments reach mkvpropedit as an argv list; the rendered string asserted here is the
+ * loggable form of that list, and is what makes token boundaries visible in a diff.)
+ */
+#[AllowMockObjectsWithoutExpectations]
+final class MkvPropEditProcessorTest extends TestCase
+{
+    private const string PATH = '/media/movies/Some Movie (2020).mkv';
+
+    /** @var LoggerInterface&Stub */
+    private LoggerInterface $logger;
+    /** @var FileInstaller&Stub */
+    private FileInstaller $fileInstaller;
+    /** @var CommandRunner&MockObject */
+    private CommandRunner $execCommand;
+    /** @var ResultHandler&Stub */
+    private ResultHandler $resultHandler;
+
+    private MkvPropEditProcessor $processor;
+    private TaskRunFile $taskRunFile;
+
+    protected function setUp(): void
+    {
+        $this->logger = self::createStub(LoggerInterface::class);
+        $this->fileInstaller = self::createStub(FileInstaller::class);
+        $this->fileInstaller->method('planNewVersionPath')->willReturn(Result::success());
+        $this->execCommand = $this->createMock(CommandRunner::class);
+        $this->resultHandler = self::createStub(ResultHandler::class);
+
+        $guard = self::createStub(HardLinkGuard::class);
+        $guard->method('beforeInPlaceEdit')->willReturn(Result::success());
+        $this->processor = new MkvPropEditProcessor(
+            $this->logger,
+            $this->fileInstaller,
+            $this->execCommand,
+            $this->resultHandler,
+            ToolPaths::offPath(),
+            $guard,
+        );
+        // Skip the install/rename tail: we only care about command construction.
+        $this->processor->setFinalize(false);
+
+        $this->taskRunFile = new TaskRunFile(self::PATH);
+    }
+
+    // Guards
+
+    public function testApplyReturnsNoOpWhenNothingIsSet(): void
+    {
+        $this->execCommand->expects($this->never())->method('run');
+
+        $result = $this->processor->applyTrackProperties($this->taskRunFile);
+
+        $this->assertTrue($result->isNoOp());
+    }
+
+    public function testApplyReturnsNoOpDryRunWithoutRunningTheBinary(): void
+    {
+        $this->processor->setIsDryRun(true);
+        $this->processor->setContainerTitle('Anything');
+        $this->execCommand->expects($this->never())->method('run');
+
+        $result = $this->processor->applyTrackProperties($this->taskRunFile);
+
+        $this->assertTrue($result->isNoOp());
+    }
+
+    // Command construction
+
+    public function testCommandSetsContainerTitleUnderEditInfo(): void
+    {
+        $this->processor->setContainerTitle('My Show');
+
+        $command = $this->captureApplyCommand();
+
+        $this->assertSame(
+            // `title=<value>` is ONE argument, so quoting (when it is needed at all)
+            // goes around the whole token rather than around the value inside it.
+            'mkvpropedit ' . CommandLine::quote(self::PATH)
+            . ' --edit info --set ' . CommandLine::quote('title=My Show'),
+            $command,
+        );
+    }
+
+    public function testEmptyContainerTitleDeletesRatherThanSetsBlank(): void
+    {
+        $this->processor->setContainerTitle('');
+
+        $command = $this->captureApplyCommand();
+
+        $this->assertSame(
+            'mkvpropedit ' . CommandLine::quote(self::PATH) . ' --edit info --delete title',
+            $command,
+        );
+    }
+
+    public function testCommandAddressesTrackByUidWithNameAndFlag(): void
+    {
+        $this->processor->setTrackTitle('42', 'Director Commentary');
+        $this->processor->setTrackDefault('42', true);
+
+        $command = $this->captureApplyCommand();
+
+        $this->assertSame(
+            'mkvpropedit ' . CommandLine::quote(self::PATH)
+            . ' --edit track:=42'
+            . ' --set ' . CommandLine::quote('name=Director Commentary')
+            . ' --set flag-default=1',
+            $command,
+        );
+    }
+
+    public function testATrackNameAndBcp47LanguageAreDeletedRatherThanSetBlank(): void
+    {
+        $this->processor->deleteTrackTitle('42');
+        $this->processor->deleteTrackLanguageIetf('42');
+
+        self::assertSame(
+            'mkvpropedit ' . CommandLine::quote(self::PATH) . ' --edit track:=42 --delete name --delete language-ietf',
+            $this->captureApplyCommand(),
+        );
+    }
+
+    public function testBooleanFlagRendersZeroWhenFalse(): void
+    {
+        $this->processor->setTrackForced('7', false);
+
+        $command = $this->captureApplyCommand();
+
+        $this->assertStringContainsString('--edit track:=7 --set flag-forced=0', $command);
+    }
+
+    public function testAddTrackStatisticsBuildsTagCommand(): void
+    {
+        $command = null;
+        $this->execCommand->method('run')->willReturnCallback(function (CommandLine $c) use (&$command): Result {
+            $command = $c->render();
+            return Result::success();
+        });
+
+        $result = $this->processor->addTrackStatistics($this->taskRunFile);
+        $this->assertTrue($result->isSuccess());
+
+        $this->assertSame(
+            'mkvpropedit --add-track-statistics-tags ' . CommandLine::quote(self::PATH),
+            $command,
+        );
+    }
+
+    // Failure handling
+
+    public function testFailingCommandReturnsCommandFailure(): void
+    {
+        $this->processor->setContainerTitle('X');
+        $this->execCommand->method('run')->willReturn(Result::commandFailure('boom'));
+        $this->execCommand->method('returnCode')->willReturn(2);
+        $this->execCommand->method('output')->willReturn('err');
+
+        $result = $this->processor->applyTrackProperties($this->taskRunFile);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertSame('Applying track properties failed: boom', $result->getMessage());
+    }
+
+    public function testIgnoreErrorsSwallowsCommandFailure(): void
+    {
+        $this->processor->setIsIgnoreErrors(true);
+        $this->processor->setContainerTitle('X');
+        $this->execCommand->method('run')->willReturn(Result::commandFailure('boom'));
+
+        $result = $this->processor->applyTrackProperties($this->taskRunFile);
+
+        // finalize disabled. Success is returned once the failure is ignored.
+        $this->assertTrue($result->isSuccess());
+    }
+
+    // Helpers
+
+    private function captureApplyCommand(): string
+    {
+        $command = null;
+        $this->execCommand->method('run')->willReturnCallback(function (CommandLine $c) use (&$command): Result {
+            $command = $c->render();
+            return Result::success();
+        });
+
+        $result = $this->processor->applyTrackProperties($this->taskRunFile);
+        $this->assertTrue($result->isSuccess());
+
+        $this->assertIsString($command, 'CommandRunner::run was never called');
+        return $command;
+    }
+
+    /** Restore reads the three settings to put them back, so each reads what was last set. */
+    public function testTheSettingsReadBackAsSet(): void
+    {
+        // setUp turned finalize off, so a run of the tests never reaches the install.
+        self::assertSame([false, false, false], [$this->processor->isDryRun(), $this->processor->isIgnoreErrors(), $this->processor->isFinalize()]);
+
+        $this->processor->setIsDryRun(true);
+        $this->processor->setIsIgnoreErrors(true);
+        $this->processor->setFinalize(true);
+
+        self::assertSame([true, true, true], [$this->processor->isDryRun(), $this->processor->isIgnoreErrors(), $this->processor->isFinalize()]);
+    }
+}

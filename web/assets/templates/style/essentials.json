@@ -1,0 +1,535 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Essentials",
+  "category": "Packs",
+  "description": "Rating stars, file size bars, language flags, and a completion meter in one preset.",
+  "keywords": [
+    "starter",
+    "pack",
+    "basics",
+    "everyday"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "rs_10",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_community"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_critic"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_audience"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "plex_entry",
+            "field": "rating_audience"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_critic"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_audience"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "jellyfin_entry",
+            "field": "rating_audience"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_critic"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_audience"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "emby_entry",
+            "field": "rating_audience"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "themoviedb_volume",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "themoviedb_entry",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "nfo_entry",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "nfo_entry",
+            "field": "rating_tmdb"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "stars",
+            "number": false,
+            "from": "0",
+            "to": "10",
+            "color": "accent2-icon"
+          }
+        }
+      },
+      {
+        "id": "rs_100",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "title",
+            "field": "rating_metacritic"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_metacritic"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_metacritic"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "stars",
+            "number": false,
+            "from": "0",
+            "to": "100",
+            "color": "accent2-icon"
+          }
+        }
+      },
+      {
+        "id": "fsb_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "20GB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "fsb_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "4GB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "fsb_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "50MB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "language_flags",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "original_language"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "original_language"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "metadata_language"
+          },
+          {
+            "source": "video",
+            "field": "language"
+          },
+          {
+            "source": "video",
+            "field": "language_normalized"
+          },
+          {
+            "source": "audio",
+            "field": "language"
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized"
+          },
+          {
+            "source": "text",
+            "field": "language"
+          },
+          {
+            "source": "text",
+            "field": "language_normalized"
+          },
+          {
+            "source": "mediamanager_file",
+            "field": "languages"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "original_language"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "original_language_code"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "spoken_languages"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "asked_language"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "original_language"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "original_language_code"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "spoken_languages"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "asked_language"
+          },
+          {
+            "source": "nfo_title",
+            "field": "languages"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "auto:language-flag",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false
+        }
+      },
+      {
+        "id": "country_flags",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "music",
+            "field": "release_country"
+          },
+          {
+            "source": "title",
+            "field": "countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "origin_countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "production_countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "asked_country"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "origin_countries"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "production_countries"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "asked_country"
+          },
+          {
+            "source": "nfo_title",
+            "field": "countries"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "auto:country-flag",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false
+        }
+      },
+      {
+        "id": "cm",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "completion_percent"
+          },
+          {
+            "source": "calc_volume",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "meter",
+            "number": false,
+            "from": "0",
+            "to": "100",
+            "scale": [
+              "style-red",
+              "warning-icon",
+              "style-green"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

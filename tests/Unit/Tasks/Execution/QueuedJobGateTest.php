@@ -1,0 +1,415 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution;
+
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\QueuedJobGate;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\System\DatabaseOptimizeSystemTask;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Tasks\User\Subtitles\ExtractSubtitles;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * Eligibility + atomic-claim rules for the queue drain. These are the invariants
+ * both drain paths (TaskWorkerService in-process, TaskHandler subprocess) rely on.
+ */
+final class QueuedJobGateTest extends TestCase
+{
+    use \Tests\Support\AssertsResults;
+
+    public function testADisabledGlobalCapDoesNotReadTheWorkerTotal(): void
+    {
+        $this->config = self::createStub(Config::class);
+        $this->config->method('maxParallelTasks')->willReturn(0);
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->expects(self::never())->method('countTotalRunningWorkers');
+        $this->repo->expects(self::once())->method('claimQueuedJob')->willReturn(Result::successWithBool(true));
+        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+    }
+
+    /**
+     * A task that runs beside every other task starts under a full worker cap, the count of
+     * workers leaves its own runs out, and every other task still waits for a place.
+     */
+    public function testATaskBesideEveryTaskStartsUnderAFullCapAndTheOthersWait(): void
+    {
+        $beside = TaskKeys::of(\App\Tasks\System\ReadDetailedMediaInfoSystemTask::class);
+        $this->registry->method('keysBesideEveryTask')->willReturn([$beside]);
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $waiting = $this->queuedJob(10);
+        $besideJob = self::assertSucceeded(TaskJob::fromRow(['id' => 11, 'task_key' => $beside, 'status' => 'queued', 'target_paths_json' => '[]']));
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturnCallback(
+            static fn(array $keys): Result => Result::successWithArray(in_array(TaskKeys::of(CleanSubtitleFiles::class), $keys, true) ? [$waiting, $besideJob] : [$besideJob]),
+        );
+        $this->repo->expects(self::once())->method('countTotalRunningWorkers')->with([$beside])->willReturn(Result::successWithInt(4));
+        $this->repo->expects(self::once())->method('claimQueuedJob')->with(11, self::anything())->willReturn(Result::successWithBool(true));
+
+        self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), $beside], 99)?->id);
+    }
+
+    public function testAFirstNonduplicateRunCanClaimItsFile(): void
+    {
+        $this->registry->method('get')->willReturn($this->userDefinition(allowDuplicate: false));
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $this->repo->expects(self::once())->method('claimQueuedJobWithPathLocks')->willReturn(Result::successWithBool(true));
+        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+    }
+
+    public function testFailedGlobalCountClaimsNothing(): void
+    {
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::databaseFailure('Count unavailable.'));
+        $this->repo->expects(self::never())->method('claimQueuedJob');
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    /** @var TaskQueueRepository&MockObject */
+    private TaskQueueRepository $repo;
+    /** @var TaskRegistry&Stub */
+    private TaskRegistry $registry;
+    /** @var Config&Stub */
+    private Config $config;
+    /** @var array<string, int> Running-counts map returned by summarizeRunningByTaskKey. */
+    private array $runningByTaskKey = [];
+    /** @var Result<array<string, int>>|null Overrides the summarize stub with a fixed Result (e.g. a failure) when set. */
+    private ?Result $summarizeResult = null;
+    /** How many times claimNextEligible fetched the grouped map this test. */
+    private int $summarizeCalls = 0;
+
+    protected function setUp(): void
+    {
+        $this->repo = $this->createMock(TaskQueueRepository::class);
+        $this->registry = self::createStub(TaskRegistry::class);
+        $this->config = self::createStub(Config::class);
+        $this->runningByTaskKey = [];
+        $this->summarizeResult = null;
+        $this->summarizeCalls = 0;
+        // QueuedJobGate reads tasks.max_parallel_workers through Config::maxParallelTasks(),
+        // which resolves Automatic.
+        $this->config->method('maxParallelTasks')->willReturn(4);
+        // The mutating-task set scopes per-file exclusivity.
+        $this->registry->method('mutatingTaskKeys')->willReturn([TaskKeys::of(CleanSubtitleFiles::class)]);
+        // claimNextEligible reads a grouped running-counts map once
+        // instead of countRunningByTaskKey per job. The map is per-test state so a
+        // test can seed non-zero counts (or a failure) without re-stubbing the
+        // method. PHPUnit stubs registered twice for one method are fragile.
+        $that = $this;
+        $this->repo->method('summarizeRunningByTaskKey')->willReturnCallback(
+            static function () use ($that): Result {
+                $that->summarizeCalls++;
+                return $that->summarizeResult ?? Result::successWithArray($that->runningByTaskKey);
+            },
+        );
+    }
+
+    private function gate(): QueuedJobGate
+    {
+        return new QueuedJobGate(
+            $this->repo,
+            $this->registry,
+            $this->config,
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::createStub(LoggerInterface::class),
+        );
+    }
+
+    private function userDefinition(bool $allowDuplicate = true, int $parallelLimit = 2): TaskDefinition
+    {
+        return new TaskDefinition(
+            TaskKeys::of(CleanSubtitleFiles::class),
+            'App\\Tasks\\User\\Subtitles\\CleanSubtitleFiles',
+            'Clean Subtitle Files',
+            'desc',
+            true,            // canRunParallel
+            $allowDuplicate, // allowDuplicateWhileRunning
+            $parallelLimit,
+            TaskDefinition::SCOPE_USER,
+            [],
+            [],
+        );
+    }
+
+    /** A file-safe user task (produces new files / read-only). MutatesFiles = false. */
+    private function safeUserDefinition(): TaskDefinition
+    {
+        return new TaskDefinition(
+            TaskKeys::of(ExtractSubtitles::class),
+            'App\\Tasks\\User\\Subtitles\\ExtractSubtitles',
+            'Extract Subtitles',
+            'desc',
+            true,   // canRunParallel
+            true,   // allowDuplicateWhileRunning
+            2,      // parallelLimit
+            TaskDefinition::SCOPE_USER,
+            [],
+            [],
+            'fa-bolt',
+            'general',
+            true,   // supportsMultiSelect
+            false,  // offersUndo
+            [],     // resultColumns
+            false,  // mutatesFiles to file-safe
+        );
+    }
+
+    private function queuedJob(int $id = 10, string $path = '/media/a.mkv'): TaskJob
+    {
+        return self::assertSucceeded(TaskJob::fromRow([
+            'id'                => $id,
+            'task_key'           => TaskKeys::of(CleanSubtitleFiles::class),
+            'status'            => 'queued',
+            'target_paths_json' => json_encode([$path]),
+        ]));
+    }
+
+    public function testClaimsEligibleJob(): void
+    {
+        $job = $this->queuedJob(10);
+        $this->registry->method('get')->willReturn($this->userDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$job]));
+        $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+
+        // Mutating task to claims the job AND its per-file lock atomically.
+        $this->repo->expects($this->once())
+            ->method('claimQueuedJobWithPathLocks')
+            ->with(10, 99, ['/media/a.mkv'])
+            ->willReturn(Result::successWithBool(true));
+
+        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99);
+        $this->assertInstanceOf(TaskJob::class, $claimed);
+        $this->assertSame(10, $claimed->id);
+    }
+
+    public function testConflictingRunningTaskBlocksTheQueue(): void
+    {
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->registry->method('conflictingTaskKeys')->willReturn([TaskKeys::of(DatabaseOptimizeSystemTask::class)]);
+        $this->runningByTaskKey = [TaskKeys::of(DatabaseOptimizeSystemTask::class) => 1];
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    public function testConflictsAreResolvedOncePerTaskInASweep(): void
+    {
+        $registry = $this->createMock(TaskRegistry::class);
+        $registry->method('get')->willReturn($this->safeUserDefinition());
+        $registry->method('mutatingTaskKeys')->willReturn([TaskKeys::of(CleanSubtitleFiles::class)]);
+        $registry->expects($this->once())->method('conflictingTaskKeys')->willReturn([TaskKeys::of(DatabaseOptimizeSystemTask::class)]);
+        $this->registry = $registry;
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob(10), $this->queuedJob(11, '/media/b.mkv')]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->expects($this->exactly(2))->method('claimQueuedJob')->willReturnOnConsecutiveCalls(Result::successWithBool(false), Result::successWithBool(true));
+
+        self::assertSame(11, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+    }
+
+    public function testConflictingQueuedTaskDoesNotBlockTheQueue(): void
+    {
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->registry->method('conflictingTaskKeys')->willReturn([TaskKeys::of(DatabaseOptimizeSystemTask::class)]);
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->repo->expects($this->once())->method('claimQueuedJob')->willReturn(Result::successWithBool(true));
+
+        self::assertSame(10, $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99)?->id);
+    }
+
+    public function testSkipsWhenSamePathIsBusy(): void
+    {
+        $this->registry->method('get')->willReturn($this->userDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        // Another job is already active on this path to conflict.
+        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(true));
+
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    /**
+ * Regression guard for the lost-update bug: two file-mutating tasks on the SAME
+ * file must not run at once (each trashes the original and installs its own
+ * remux. Last writer wins, the other's work is lost). The check is scoped to
+ * MUTATING task ids, matches the EXACT file (last arg true), excludes the job's
+ * own id, and only counts RUNNING/STARTING jobs.
+ */
+    public function testMutatingTaskChecksExactFileAgainstOtherMutatingJobs(): void
+    {
+        $job = $this->queuedJob(10, '/media/a.mkv');
+        $this->registry->method('get')->willReturn($this->userDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$job]));
+        $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+
+        // A mutating job holds the exact file to not eligible. The argument shape
+        // (mutating scope, exclude self, runningOnly=true, exactPathMatch=true) is
+        // asserted so a regression in the scoping/matching fails loudly.
+        $this->repo->expects($this->once())
+            ->method('hasActiveJobForPath')
+            ->with('/media/a.mkv', [TaskKeys::of(CleanSubtitleFiles::class)], [10], true, true)
+            ->willReturn(Result::successWithBool(true));
+
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    public function testClaimsWhenNoMutatingJobHoldsTheExactFile(): void
+    {
+        $job = $this->queuedJob(10, '/media/a.mkv');
+        $this->registry->method('get')->willReturn($this->userDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$job]));
+        $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+
+        $this->repo->expects($this->once())
+            ->method('hasActiveJobForPath')
+            ->with('/media/a.mkv', [TaskKeys::of(CleanSubtitleFiles::class)], [10], true, true)
+            ->willReturn(Result::successWithBool(false));
+
+        // Mutating task to atomic claim-with-lock is the real arbiter.
+        $this->repo->expects($this->once())
+            ->method('claimQueuedJobWithPathLocks')
+            ->with(10, 99, ['/media/a.mkv'])
+            ->willReturn(Result::successWithBool(true));
+
+        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99);
+        $this->assertInstanceOf(TaskJob::class, $claimed);
+        $this->assertSame(10, $claimed->id);
+    }
+
+    public function testFileSafeTaskSkipsPerFileExclusivityEntirely(): void
+    {
+        // A read-only / produce-new task never touches the exclusivity query. No
+        // DB cost. And is claimed even if something else is on the same file.
+        $job = $this->queuedJob(10, '/media/a.mkv');
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$job]));
+        $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+
+        $this->repo->expects($this->never())->method('hasActiveJobForPath');
+        $this->repo->expects($this->once())
+            ->method('claimQueuedJob')
+            ->with(10, 99)
+            ->willReturn(Result::successWithBool(true));
+
+        $claimed = $this->gate()->claimNextEligible([TaskKeys::of(ExtractSubtitles::class)], 99);
+        $this->assertInstanceOf(TaskJob::class, $claimed);
+    }
+
+    public function testSkipsWhenParallelLimitReached(): void
+    {
+        $this->registry->method('get')->willReturn($this->userDefinition(true, 2));
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        // 2 already running, limit is 2, so no capacity (grouped map).
+        $this->runningByTaskKey = [TaskKeys::of(CleanSubtitleFiles::class) => 2];
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(2));
+        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    public function testSkipsWhenDuplicatesDisabledAndAlreadyRunning(): void
+    {
+        $this->registry->method('get')->willReturn($this->userDefinition(false, 2));
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->runningByTaskKey = [TaskKeys::of(CleanSubtitleFiles::class) => 1];
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(1));
+        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    public function testSkipsWhenGlobalWorkerCapReached(): void
+    {
+        $this->registry->method('get')->willReturn($this->userDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
+        // Global cap is 4 (see setUp); 4 workers already running everywhere.
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(4));
+        $this->repo->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+
+        $this->assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+
+    /**
+ * The grouped running-counts map is fetched ONCE per sweep, not
+ * once per queued job (the N+1 this replaces). Five queued jobs across two
+ * task ids still trigger exactly one summarizeRunningByTaskKey call and zero
+ * countRunningByTaskKey calls during the eligibility sweep.
+ */
+    public function testGroupedRunningCountsFetchedOnceNotOncePerQueuedJob(): void
+    {
+        $subJob = $this->queuedJob(10, '/media/a.mkv');
+        $subJobTwo = $this->queuedJob(11, '/media/b.mkv');
+        $extractJob = self::assertSucceeded(TaskJob::fromRow([
+            'id' => 12, 'task_key' => TaskKeys::of(ExtractSubtitles::class), 'status' => 'queued',
+            'target_paths_json' => json_encode(['/media/c.mkv']),
+        ]));
+
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$subJob, $subJobTwo, $extractJob]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+
+        // The per-job countRunningByTaskKey is never called (the N+1 is gone).
+        $this->repo->expects($this->never())->method('countRunningByTaskKey');
+
+        // Every claim loses the race, so the sweep visits all three jobs, which proves one
+        // grouped fetch covers the whole loop rather than just the first job.
+        $this->repo->method('claimQueuedJob')->willReturn(Result::successWithBool(false));
+
+        $this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class), TaskKeys::of(ExtractSubtitles::class)], 99);
+
+        // The grouped map was fetched exactly once across the whole sweep.
+        self::assertSame(1, $this->summarizeCalls);
+    }
+
+    /**
+ * A failed grouped-counts query must make the whole sweep a no-op. The same
+ * fail-safe the per-job countRunningByTaskKey had (failure ⇒ not eligible).
+ * Degrading a failure to "zero running everywhere" could launch a duplicate
+ * of a task that forbids duplicates.
+ */
+    public function testSummarizeFailureClaimsNothing(): void
+    {
+        $this->registry->method('get')->willReturn($this->safeUserDefinition());
+        $this->repo->method('listQueuedJobsByTaskKeys')->willReturn(Result::successWithArray([$this->queuedJob()]));
+        $this->repo->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
+        $this->summarizeResult = Result::databaseFailure('boom');
+
+        // No claim may even be attempted when the running counts are unknown.
+        $this->repo->expects($this->never())->method('claimQueuedJob');
+        $this->repo->expects($this->never())->method('claimQueuedJobWithPathLocks');
+
+        self::assertNull($this->gate()->claimNextEligible([TaskKeys::of(CleanSubtitleFiles::class)], 99));
+    }
+}

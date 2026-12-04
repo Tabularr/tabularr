@@ -1,0 +1,266 @@
+{
+  "title": "The Melancholy of Haruhi Suzumiya",
+  "alternateTitles": [
+    {
+      "title": "Suzumiya Haruhi no Yuuutsu",
+      "sceneSeasonNumber": -1
+    },
+    {
+      "title": "Die Melancholie der Haruhi Suzumiya",
+      "seasonNumber": -1
+    }
+  ],
+  "sortTitle": "melancholy of haruhi suzumiya",
+  "status": "ended",
+  "ended": true,
+  "overview": "A student starts a school club that looks for one strange thing every week.",
+  "network": "Sun Television",
+  "images": [
+    {
+      "coverType": "banner",
+      "url": "/MediaCover/28/banner.jpg?h=3104abe166086cc69043",
+      "remoteUrl": "https://artwork.example.com/series/1001/banner.jpg"
+    },
+    {
+      "coverType": "poster",
+      "url": "/MediaCover/28/poster.jpg?h=1c8d2a22e48871c9a2e6",
+      "remoteUrl": "https://artwork.example.com/series/1001/poster.jpg"
+    },
+    {
+      "coverType": "fanart",
+      "url": "/MediaCover/28/fanart.jpg?h=bc6976acef16633d7c4b",
+      "remoteUrl": "https://artwork.example.com/series/1001/fanart.jpg"
+    },
+    {
+      "coverType": "clearlogo",
+      "url": "/MediaCover/28/clearlogo.png?h=0338d5fffb1461b8ee93",
+      "remoteUrl": "https://artwork.example.com/series/1001/clearlogo.png"
+    }
+  ],
+  "language": {
+    "id": 1,
+    "name": "English"
+  },
+  "originalLanguage": {
+    "id": 8,
+    "name": "Japanese"
+  },
+  "seasonType": "official",
+  "seasons": [
+    {
+      "seasonNumber": 0,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 1,
+        "episodeCount": 1,
+        "totalEpisodeCount": 1,
+        "sizeOnDisk": 5357709,
+        "releaseGroups": [],
+        "percentOfEpisodes": 100
+      }
+    },
+    {
+      "seasonNumber": 1,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 14,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    },
+    {
+      "seasonNumber": 2,
+      "monitored": false,
+      "statistics": {
+        "episodeFileCount": 0,
+        "episodeCount": 0,
+        "totalEpisodeCount": 14,
+        "sizeOnDisk": 0,
+        "releaseGroups": [],
+        "percentOfEpisodes": 0
+      }
+    }
+  ],
+  "seasonTypes": [
+    {
+      "name": "Aired Order",
+      "type": "official",
+      "seasonNumbers": [
+        0,
+        1,
+        2
+      ],
+      "episodeCount": 28
+    },
+    {
+      "name": "DVD Order",
+      "type": "dvd",
+      "seasonNumbers": [
+        1,
+        2
+      ],
+      "episodeCount": 28
+    },
+    {
+      "name": "2009 Series",
+      "type": "alternate",
+      "seasonNumbers": [
+        1
+      ],
+      "episodeCount": 28
+    }
+  ],
+  "translations": [
+    {
+      "language": {
+        "id": 4,
+        "name": "German"
+      },
+      "title": "Die Melancholie der Haruhi Suzumiya",
+      "overview": "Eine Schülerin gründet einen Club, der jede Woche ein Rätsel sucht."
+    },
+    {
+      "language": {
+        "id": 1,
+        "name": "English"
+      },
+      "title": "The Melancholy of Haruhi Suzumiya",
+      "overview": "A student starts a school club that looks for one strange thing every week."
+    },
+    {
+      "language": {
+        "id": 2,
+        "name": "French"
+      },
+      "title": "La Mélancolie de Haruhi Suzumiya",
+      "overview": "Une élève fonde un club qui cherche chaque semaine un mystère."
+    },
+    {
+      "language": {
+        "id": 5,
+        "name": "Italian"
+      },
+      "title": "La malinconia di Haruhi Suzumiya",
+      "overview": "Una studentessa fonda un club che cerca un mistero ogni settimana."
+    },
+    {
+      "language": {
+        "id": 8,
+        "name": "Japanese"
+      },
+      "title": "涼宮ハルヒの憂鬱",
+      "overview": "ある生徒が部活を作り、毎週ひとつの謎を探しに出かける。"
+    },
+    {
+      "language": {
+        "id": 21,
+        "name": "Korean"
+      },
+      "title": "스즈미야 하루히의 우울",
+      "overview": "한 학생이 동아리를 만들고 매주 하나의 수수께끼를 찾아 나선다."
+    },
+    {
+      "language": {
+        "id": 18,
+        "name": "Portuguese"
+      },
+      "title": "Suzumiya Haruhi no Yuuutsu",
+      "overview": "Uma aluna funda um clube que procura um mistério a cada semana."
+    },
+    {
+      "language": {
+        "id": 11,
+        "name": "Russian"
+      },
+      "title": "Меланхолия Харухи Судзумии",
+      "overview": "Школьница создаёт клуб, который каждую неделю ищет новую загадку."
+    },
+    {
+      "language": {
+        "id": 3,
+        "name": "Spanish"
+      },
+      "title": "La Melancolía de Haruhi Suzumiya",
+      "overview": "Una alumna funda un club que busca un misterio cada semana."
+    },
+    {
+      "language": {
+        "id": 10,
+        "name": "Chinese"
+      },
+      "title": "凉宫春日的忧郁",
+      "overview": "一名学生创办了社团，每周都去寻找一个新的谜团。"
+    },
+    {
+      "language": {
+        "id": 10,
+        "name": "Chinese"
+      },
+      "title": "涼宮春日的憂鬱"
+    },
+    {
+      "language": {
+        "id": 10,
+        "name": "Chinese"
+      },
+      "title": "涼宮春日的憂鬱"
+    },
+    {
+      "language": {
+        "id": 18,
+        "name": "Portuguese"
+      },
+      "title": "The Melancholy of Haruhi Suzumiya",
+      "overview": "Um clube escolar anota a cada semana um enigma diferente."
+    }
+  ],
+  "year": 2006,
+  "path": "/tv/The Melancholy of Haruhi Suzumiya (2006) {tvdb-79414}",
+  "qualityProfileId": 1,
+  "seasonFolder": true,
+  "monitored": true,
+  "monitorNewItems": "all",
+  "useSceneNumbering": true,
+  "runtime": 25,
+  "tvdbId": 79414,
+  "tvRageId": 12494,
+  "tvMazeId": 14120,
+  "tmdbId": 42511,
+  "firstAired": "2006-04-03T00:00:00Z",
+  "lastAired": "2009-09-11T00:00:00Z",
+  "seriesType": "anime",
+  "cleanTitle": "themelancholyharuhisuzumiya",
+  "originalTitle": "涼宮ハルヒの憂鬱",
+  "cleanOriginalTitle": "涼宮ハルヒの憂鬱",
+  "imdbId": "tt0816407",
+  "titleSlug": "the-melancholy-of-haruhi-suzumiya",
+  "rootFolderPath": "/tv",
+  "certification": "TV-PG",
+  "genres": [
+    "Animation",
+    "Anime",
+    "Comedy",
+    "Fantasy",
+    "Science Fiction"
+  ],
+  "tags": [],
+  "added": "2026-10-09T02:32:38Z",
+  "ratings": {
+    "votes": 10308,
+    "value": 7.7
+  },
+  "statistics": {
+    "seasonCount": 2,
+    "episodeFileCount": 1,
+    "episodeCount": 1,
+    "totalEpisodeCount": 29,
+    "sizeOnDisk": 5357709,
+    "releaseGroups": [],
+    "percentOfEpisodes": 100
+  },
+  "languageProfileId": 1,
+  "id": 28
+}

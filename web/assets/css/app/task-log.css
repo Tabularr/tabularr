@@ -1,0 +1,27 @@
+/* Task log modal */
+.task-log-status {
+    flex: none;
+    font-size: var(--text-caption);
+    color: var(--text);
+}
+
+/* The run's progress line and the age of its last log line, cut to one line. */
+.task-log-progress {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.task-log-modal-content {
+    --list-toolbar-inset: var(--space-9);
+}
+
+.task-log-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0 var(--space-9) var(--space-9);
+}

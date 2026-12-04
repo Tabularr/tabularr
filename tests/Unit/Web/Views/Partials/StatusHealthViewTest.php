@@ -1,0 +1,341 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views\Partials;
+
+use App\Core\Health\HealthAction;
+use App\Core\Health\HealthIssue;
+use App\Core\Health\HealthSeverity;
+use App\Tasks\Execution\FailedTaskHealthCheck;
+use App\Tasks\Execution\HealthDismissReview;
+use App\Web\Templating\ViewRenderer;
+use DOMDocument;
+use DOMXPath;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Guards the Health island of Settings → Status: the whole section swaps, its header
+ * counts the items, the all-clear state is one green line, a warning and an error are
+ * rows with the severity's gutter, and only a dismissable issue carries the dismiss
+ * button.
+ */
+final class StatusHealthViewTest extends TestCase
+{
+    public function testTheIslandIsTheWholeSectionWithItsHeader(): void
+    {
+        $xpath = $this->xpath($this->render([]));
+
+        self::assertSame(1, $this->queryCount($xpath, '/html/body/section[@id="health"][contains(@class, "settings-section")]'));
+        self::assertSame(1, $this->queryCount($xpath, '//section[@id="health"]/header[contains(@class, "settings-section-head")]//h2[normalize-space()="Health"]'));
+    }
+
+    public function testTheHeaderCountsTheItemsThatNeedAttention(): void
+    {
+        $description = '//section[@id="health"]/header//p';
+
+        self::assertStringStartsWith('Nothing needs attention.', $this->text($this->xpath($this->render([])), $description));
+        self::assertStringStartsWith('1 item needs attention.', $this->text($this->xpath($this->render([$this->warning()])), $description));
+        self::assertStringStartsWith('2 items need attention.', $this->text($this->xpath($this->render([$this->warning(), $this->error()])), $description));
+    }
+
+    /** A reminder is listed in a calm row of its own tone, and the header counts it apart from what needs attention. */
+    public function testAReminderIsACalmRowThatTheHeaderCountsApart(): void
+    {
+        $reminder = new HealthIssue('security.authentication_off', HealthSeverity::Reminder, 'No password is set', 'Set a password.', dismissable: true);
+        $description = '//section[@id="health"]/header//p';
+
+        $alone = $this->xpath($this->render([$reminder]));
+        $row = '//li[contains(@class, "status-health-row--reminder")][@data-health-key="security.authentication_off"]';
+        self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@title="Reminder"]/i[contains(@class, "fa-circle-info")]'));
+        self::assertSame(0, $this->queryCount($alone, '//li[contains(@class, "status-health-row--warning")]'));
+        self::assertSame(1, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")][@aria-label="Dismiss this reminder"]'));
+        self::assertStringStartsWith('Nothing needs attention. 1 reminder is listed below.', $this->text($alone, $description));
+        self::assertStringStartsWith('1 item needs attention, and 1 reminder is listed below.', $this->text($this->xpath($this->render([$this->warning(), $reminder])), $description));
+    }
+
+    public function testHealthyStateRendersAsOneGreenLine(): void
+    {
+        $xpath = $this->xpath($this->render([]));
+
+        self::assertSame(1, $this->queryCount($xpath, '//p[contains(@class, "status-health-ok")]/span[normalize-space()="No problems detected."]'));
+        self::assertSame(1, $this->queryCount($xpath, '//p[contains(@class, "status-health-ok")]/i[contains(@class, "fa-circle-check")]'));
+        self::assertSame(0, $this->queryCount($xpath, '//ul[contains(@class, "status-health-list")]'));
+    }
+
+    public function testWarningIssuesRenderAsWarningRows(): void
+    {
+        $xpath = $this->xpath($this->render([
+            new HealthIssue(
+                'tool.mediainfo',
+                HealthSeverity::Warning,
+                'MediaInfo was not found',
+                'Tasks that inspect media will fail until it is installed.',
+                '/settings/tools',
+                'Install MediaInfo',
+            ),
+        ]));
+
+        $row = '//li[contains(@class, "status-health-row--warning")][@data-health-key="tool.mediainfo"]';
+        self::assertSame(1, $this->queryCount($xpath, $row));
+        self::assertSame(1, $this->queryCount($xpath, $row . '/span[contains(@class, "status-health-icon")]/i[contains(@class, "fa-triangle-exclamation")]'));
+        self::assertSame(1, $this->queryCount($xpath, $row . '//strong[contains(@class, "status-health-title")][normalize-space()="MediaInfo was not found"]'));
+        self::assertSame('/settings/tools', $xpath->evaluate('string(' . $row . '/a[contains(@class, "status-health-action")]/@href)'));
+        self::assertStringStartsWith('Install MediaInfo', $this->text($xpath, $row . '/a[contains(@class, "status-health-action")]'));
+    }
+
+    public function testErrorIssuesRenderAsErrorRowsWithoutADismissButton(): void
+    {
+        $xpath = $this->xpath($this->render([$this->error()]));
+
+        self::assertSame(1, $this->queryCount($xpath, '//li[contains(@class, "status-health-row--error")]'));
+        self::assertSame(1, $this->queryCount($xpath, '//li[contains(@class, "status-health-row--error")]/span[contains(@class, "status-health-icon")]/i[contains(@class, "fa-circle-exclamation")]'));
+        self::assertSame(0, $this->queryCount($xpath, '//li[contains(@class, "status-health-row--warning")]'));
+        self::assertSame(0, $this->queryCount($xpath, '//button[contains(@class, "status-health-dismiss")]'));
+    }
+
+    public function testDismissButtonIsPresentOnlyOnDismissableIssues(): void
+    {
+        $xpath = $this->xpath($this->render([
+            $this->warning(),
+            new HealthIssue(
+                'tool.ffmpeg',
+                HealthSeverity::Warning,
+                'FFmpeg was not found',
+                'Conversions will fail.',
+            ),
+        ]));
+
+        $dismiss = '//li[@data-health-key="task.failures"]//button[contains(@class, "status-health-dismiss")]';
+        self::assertSame(1, $this->queryCount($xpath, $dismiss));
+        self::assertSame(0, $this->queryCount($xpath, '//li[@data-health-key="tool.ffmpeg"]//button[contains(@class, "status-health-dismiss")]'));
+        self::assertSame('Dismiss this alert', $xpath->evaluate('string(' . $dismiss . '/@aria-label)'));
+        self::assertSame('/settings/status/dismiss-health', $xpath->evaluate('string(' . $dismiss . '/@hx-post)'));
+        self::assertSame('#health', $xpath->evaluate('string(' . $dismiss . '/@hx-target)'));
+        self::assertSame('outerHTML', $xpath->evaluate('string(' . $dismiss . '/@hx-swap)'));
+    }
+
+    /** With Ask stored the task item's button opens a three-button dialog that posts the rendered fingerprint. */
+    public function testATaskItemWithRunsToChooseForOpensTheDismissDialog(): void
+    {
+        $xpath = $this->xpath($this->render([$this->warning()], ['alertRunCounts' => ['task.failures' => 4]]));
+
+        $button = '//li[@data-health-key="task.failures"]//button[contains(@class, "status-health-dismiss")]';
+        self::assertSame('status.open-health-dismiss', $xpath->evaluate('string(' . $button . '/@data-action)'));
+        self::assertSame('health-dismiss-task-failures', $xpath->evaluate('string(' . $button . '/@data-dialog-id)'));
+        self::assertSame('', $xpath->evaluate('string(' . $button . '/@hx-post)'));
+
+        $dialog = '//section[@id="health"]//div[@id="health-dismiss-task-failures"][contains(@class, "modal-backdrop")][@hidden]';
+        self::assertSame('Dismiss Task Alert', $this->text($xpath, $dialog . '//h2[contains(@class, "modal-title")]'));
+        self::assertSame(
+            'The 4 runs this alert counts can also be marked reviewed, which hides them from the error filters on the Task Dashboard page.',
+            $this->text($xpath, $dialog . '//div[contains(@class, "modal-body")]/p[1]'),
+        );
+        self::assertSame(
+            '/tasks?status=errors',
+            $xpath->evaluate('string(' . $dialog . '//div[contains(@class, "modal-body")]/p[1]//a[contains(@class, "reference-link")]/@href)'),
+        );
+        $form = $dialog . '//form[@hx-post="/settings/status/dismiss-health"][@hx-target="#health"][@hx-swap="outerHTML"]';
+        self::assertSame(1, $this->queryCount($xpath, $form . '[@data-hx-before-request="status.health-dismiss-sent"]'));
+        self::assertSame('task.failures', $xpath->evaluate('string(' . $form . '//input[@name="key"]/@value)'));
+        self::assertSame('101', $xpath->evaluate('string(' . $form . '//input[@name="fingerprint"]/@value)'));
+        self::assertSame('Remember This Choice', $this->text($xpath, $form . '//label[input[@name="remember"][@value="1"]]'));
+        self::assertSame(
+            '/settings/tasks?setting=tasks.health_dismiss_review#health-alerts',
+            $xpath->evaluate('string(' . $form . '//p[contains(@class, "field-help")]//a/@href)'),
+        );
+
+        $buttons = $xpath->query($form . '//div[contains(@class, "modal-footer")]/button');
+        self::assertNotFalse($buttons);
+        $rows = [];
+        foreach ($buttons as $node) {
+            self::assertInstanceOf(\DOMElement::class, $node);
+            $rows[] = [trim($node->textContent), $node->getAttribute('class'), $node->getAttribute('value')];
+        }
+        self::assertSame([
+            ['Cancel', 'btn btn--ghost', ''],
+            ['Dismiss Only', 'btn btn--secondary', 'keep'],
+            ['Mark Reviewed', 'btn btn--primary', 'review'],
+        ], $rows);
+    }
+
+    /** A remembered choice dismisses at once, so the button posts and no dialog renders. */
+    public function testATaskItemWithARememberedChoicePostsWithItsFingerprint(): void
+    {
+        $xpath = $this->xpath($this->render([$this->warning()]));
+
+        $button = '//li[@data-health-key="task.failures"]//button[contains(@class, "status-health-dismiss")]';
+        self::assertSame('/settings/status/dismiss-health', $xpath->evaluate('string(' . $button . '/@hx-post)'));
+        self::assertSame('{"key":"task.failures","fingerprint":"101"}', $xpath->evaluate('string(' . $button . '/@hx-vals)'));
+        self::assertSame(0, $this->queryCount($xpath, '//div[contains(@class, "modal-backdrop")]'));
+    }
+
+    /**
+     * @return iterable<string, array{array{choice: HealthDismissReview, count: int, remembered: bool, failed: bool}, string, bool}>
+     */
+    public static function dismissOutcomes(): iterable
+    {
+        yield 'reviewed by a remembered choice' => [['choice' => HealthDismissReview::Review, 'count' => 4, 'remembered' => true, 'failed' => false], '4 runs marked reviewed.', true];
+        yield 'reviewed from the dialog' => [['choice' => HealthDismissReview::Review, 'count' => 1, 'remembered' => false, 'failed' => false], '1 run marked reviewed.', false];
+        yield 'nothing left to review' => [['choice' => HealthDismissReview::Review, 'count' => 0, 'remembered' => true, 'failed' => false], 'Alert dismissed, and its runs were already reviewed.', true];
+        yield 'kept' => [['choice' => HealthDismissReview::Keep, 'count' => 3, 'remembered' => true, 'failed' => false], 'Alert dismissed, and its 3 runs stay unreviewed.', true];
+        yield 'kept one' => [['choice' => HealthDismissReview::Keep, 'count' => 1, 'remembered' => false, 'failed' => false], 'Alert dismissed, and its run stays unreviewed.', false];
+        yield 'review failed' => [['choice' => HealthDismissReview::Review, 'count' => 0, 'remembered' => true, 'failed' => true], 'The runs could not be marked reviewed, so the alert stays.', false];
+    }
+
+    /**
+     * @param array{choice: HealthDismissReview, count: int, remembered: bool, failed: bool} $outcome
+     */
+    #[DataProvider('dismissOutcomes')]
+    public function testADismissalLeavesOneLineSayingWhatHappenedToTheRuns(array $outcome, string $line, bool $hint): void
+    {
+        $xpath = $this->xpath($this->render([], ['dismissOutcome' => $outcome]));
+
+        $result = '//section[@id="health"]//p[contains(@class, "status-health-result")][@role="status"]';
+        self::assertSame($line, $this->text($xpath, $result . '//span[contains(@class, "inline-status__text")]'));
+        self::assertSame($hint ? 1 : 0, $this->queryCount($xpath, $result . '//span[contains(@class, "status-health-result-hint")]//a[@href="/settings/tasks?setting=tasks.health_dismiss_review#health-alerts"]'));
+    }
+
+    public function testNoDismissalMeansNoResultLine(): void
+    {
+        self::assertSame(0, $this->queryCount($this->xpath($this->render([$this->warning()])), '//p[contains(@class, "status-health-result")]'));
+    }
+
+    public function testDismissButtonRendersOnAnErrorRowWhenTheIssueIsDismissable(): void
+    {
+        $xpath = $this->xpath($this->render([
+            new HealthIssue('future.error', HealthSeverity::Error, 'Something broke', 'Details.', '', '', true, '1'),
+        ]));
+
+        self::assertSame(
+            1,
+            $this->queryCount($xpath, '//li[contains(@class, "status-health-row--error")]//button[contains(@class, "status-health-dismiss")]'),
+        );
+    }
+
+    /**
+     * A button's request disables it and marks its row as at work, which shows the working label in
+     * the button and the working note in the row until the answer swaps the section, so nobody clicks
+     * it again or leaves while the apps are asked.
+     */
+    public function testAnActionButtonShowsThatItWorksWhileItsRequestRuns(): void
+    {
+        $xpath = $this->xpath($this->render([$this->withButton(running: false)], ['csrfToken' => 'tok']));
+
+        $button = '//li[@data-health-key="setup.webhooks_old_port"]//button[@hx-post="/settings/status/update-setup-webhooks"]';
+        self::assertSame(1, $this->queryCount($xpath, $button . '[@hx-disabled-elt="this"][@hx-indicator="closest .status-health-row"][not(@disabled)]'));
+        // htmx wraps a value that does not start with a brace in braces, so `[]` fails to parse at every click.
+        self::assertSame(1, $this->queryCount($xpath, $button . '[@hx-vals="{}"]'), 'an action with no fields posts an empty object');
+        self::assertSame('Update Webhooks', $this->text($xpath, $button . '/span[contains(@class, "status-health-button-label")]'));
+        self::assertSame('Updating Webhooks…', $this->text($xpath, $button . '/span[contains(@class, "status-health-button-working")]'));
+        self::assertSame(1, $this->queryCount($xpath, $button . '/span[contains(@class, "status-health-button-working")]//*[contains(@class, "spinner")]'));
+        self::assertSame(
+            'Tabularr is asking Sonarr to move its webhook now.',
+            $this->text($xpath, '//li[@data-health-key="setup.webhooks_old_port"][not(contains(@class, "is-working"))]//span[contains(@class, "status-health-working")][@role="status"]'),
+        );
+    }
+
+    /** A move another click started, which the page drawn after a reload finds at work, keeps the button disabled. */
+    public function testAnActionAtWorkWhenThePageIsDrawnKeepsItsButtonDisabled(): void
+    {
+        $xpath = $this->xpath($this->render([$this->withButton(running: true)], ['csrfToken' => 'tok']));
+
+        $row = '//li[@data-health-key="setup.webhooks_old_port"][contains(@class, "is-working")]';
+        self::assertSame(1, $this->queryCount($xpath, $row . '//button[@disabled][@aria-busy="true"][@hx-post="/settings/status/update-setup-webhooks"]'));
+        self::assertSame('Tabularr is asking Sonarr to move its webhook now.', $this->text($xpath, $row . '//span[contains(@class, "status-health-working")]'));
+    }
+
+    public function testTheStartupLogRendersUnderTheRowsWithItsClearAction(): void
+    {
+        $xpath = $this->xpath($this->render([], [
+            'bootErrorPath' => 'C:/data/boot-errors.log',
+            'bootErrorTail' => ['first line', 'second line'],
+            'csrfToken'     => 'tok',
+        ]));
+
+        $boot = '//section[@id="health"]//div[contains(@class, "status-health-boot")]';
+        self::assertSame(1, $this->queryCount($xpath, $boot . '/h3[normalize-space()="Startup Errors"]'));
+        self::assertSame("first line\nsecond line\n", $xpath->evaluate('string(' . $boot . '/pre)'));
+        self::assertSame(1, $this->queryCount($xpath, $boot . '/button[@hx-post="/settings/status/clear-boot-errors"][@hx-target="#health"][@hx-swap="outerHTML"]'));
+    }
+
+    private function warning(): HealthIssue
+    {
+        return new HealthIssue(
+            'task.failures',
+            HealthSeverity::Warning,
+            'A task failed',
+            'Subtitle Cleaner: ffmpeg missing',
+            FailedTaskHealthCheck::DASHBOARD_PATH,
+            'Show errors',
+            true,
+            '101',
+        );
+    }
+
+    private function withButton(bool $running): HealthIssue
+    {
+        return new HealthIssue(
+            'setup.webhooks_old_port',
+            HealthSeverity::Warning,
+            'Webhooks may still call the old port',
+            'The webhooks may still call port 7676.',
+            dismissable: true,
+            fingerprint: '2026-12-01T12:00:00+00:00',
+            button: new HealthAction(
+                '/settings/status/update-setup-webhooks',
+                'Update Webhooks',
+                [],
+                'Move the webhooks Setup added to port 7677?',
+                'Tabularr asks Sonarr for the webhook.',
+                'Not Now',
+                workingLabel: 'Updating Webhooks…',
+                workingNote: 'Tabularr is asking Sonarr to move its webhook now.',
+                running: $running,
+            ),
+        );
+    }
+
+    private function error(): HealthIssue
+    {
+        return new HealthIssue('boot.errors', HealthSeverity::Error, 'Boot failed', 'The app could not write its log directory.');
+    }
+
+    /**
+     * @param list<HealthIssue> $issues
+     * @param array<string, mixed> $extra
+     */
+    private function render(array $issues, array $extra = []): string
+    {
+        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))
+            ->render('partials/settings/status/health.php', $extra + ['healthIssues' => $issues]);
+    }
+
+    private function xpath(string $html): DOMXPath
+    {
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="UTF-8"><!DOCTYPE html><html lang="en"><body>' . $html . '</body></html>');
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        return new DOMXPath($document);
+    }
+
+    private function queryCount(DOMXPath $xpath, string $expression): int
+    {
+        $nodes = $xpath->query($expression);
+        self::assertNotFalse($nodes);
+
+        return $nodes->length;
+    }
+
+    private function text(DOMXPath $xpath, string $expression): string
+    {
+        $value = $xpath->evaluate('string(' . $expression . ')');
+        self::assertIsString($value);
+
+        return trim((string) preg_replace('/\s+/', ' ', $value));
+    }
+}

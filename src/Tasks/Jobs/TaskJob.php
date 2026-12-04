@@ -1,0 +1,481 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Jobs;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\StoredJsonProblem;
+use App\Tasks\Execution\Models\TaskResultSnapshot;
+
+/**
+ * Typed model for a row in the jobs table (main DB).
+ */
+final readonly class TaskJob
+{
+    /**
+     * The option that holds the files a watcher's events named, which a library scan reads the
+     * edge hash of. It is engine plumbing, as `scan_gates` is, and a join adds to it.
+     */
+    public const string WATCHED_FILES_OPTION = 'watched_files';
+
+    /**
+     * The option that holds the names of the libraries a schedule's scan left out, because
+     * their first scan has not started. It is engine plumbing, as `scan_gates` is, and the scan
+     * names them in its task log.
+     */
+    public const string LEFT_OUT_LIBRARIES_OPTION = 'first_scan_left_out';
+
+    /**
+     * The option that holds the ids each media server's change gave a folder that Get Recent
+     * Changes from Managers and Servers queued a scan of, so the scan fetches the folder's title
+     * by those ids rather than search for it by name. It is engine plumbing, as `scan_gates` is,
+     * a join adds to it, and it is stored as [connection key, title folder, ids] triples, because
+     * a key made only of digits would turn into a number.
+     */
+    public const string FEED_ITEM_IDS_OPTION = 'feed_item_ids';
+
+    /**
+     * Where the run was started from, which decides how it runs. It is the trigger source for
+     * every launch the app makes, and the route's own source for a launch whose caller picks
+     * its label, so `triggerSource` stays a label for filtering. A row without one takes its label.
+     */
+    public string $origin;
+
+    /** @param list<string> $targetPaths decoded from target_paths_json */
+    public function __construct(
+        public int     $id,
+        public string  $taskKey,
+        public string  $status,
+        public int     $percent,
+        /** @var list<string> */
+        public array   $targetPaths,
+        public string  $triggerSource,
+        public ?string $latestLogLine,
+        public ?string $errorMessage,
+        public int     $resultTotal,
+        public int     $resultEvaluated,
+        public int     $resultFailed,
+        public int     $resultSkipped,
+        public int     $resultChanged,
+        /** @var array<string, mixed> per-run option overrides decoded from options_json */
+        public array   $options,
+        /** @var array<string, mixed> structured per-file plan decoded from plan_json ([] when none) */
+        public array   $plan,
+        public ?int    $workerPid,
+        public ?string $cancelRequestedAt,
+        public ?string $canceledAt,
+        public string  $queuedAt,
+        public ?string $startedAt,
+        public ?string $finishedAt,
+        public string  $createdAt,
+        public string  $updatedAt,
+        public int     $resultMatched = 0,
+        public int     $resultWouldChange = 0,
+        /**
+         * Per-job snapshot of the task's result columns, decoded from result_columns_json.
+         * It is [] for a task that declares none until a generic Find run records its own.
+         *
+         * @var array<int, array{key: string, label: string, type: string, scope: string}>
+         */
+        public array   $resultColumns = [],
+        /** @var list<string> immutable source preset names captured at launch */
+        public array   $presetNames = [],
+        /** Regular files found in the requested paths before task input rules. */
+        public int     $scopeFileCount = 0,
+        /**
+         * Whether the caller that launched this job had finished writing the paths it
+         * named. {@see \App\Library\FileUse\WriterHandoverRegistry} reads it to veto
+         * the mtime probe's recency inference for those paths. It is false for every
+         * internal launch, and for any query that does not select the column.
+         */
+        public bool    $writerHandover = false,
+        /**
+         * The earliest this queued job may be claimed, or null for now.
+         *
+         * A directory webhook sets it
+         * {@see \App\Config\SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS} out, so
+         * the file the notification was about is old enough for the mtime probe to allow
+         * by the time the run starts.
+         */
+        public ?string $notBefore = null,
+        public ?int $deadlineClock = null,
+        public ?string $deadlineReason = null,
+        public ?string $targetSummary = null,
+        /** When the run was marked reviewed, in DbClock UTC, or null while it is unreviewed. */
+        public ?string $reviewedAt = null,
+        public ?ReviewSource $reviewSource = null,
+        /** The run this one retries, or null for a run that is not a retry. */
+        public ?int    $retryOfJobId = null,
+        /** The file the run is processing, or null between files and once the run is over. */
+        public ?int    $currentMediaFileId = null,
+        public int $resultDeferred = 0,
+        /** The result profile, words and layout stored at launch, or null for a run from before them. */
+        public ?TaskResultSnapshot $resultSnapshot = null,
+        string $origin = '',
+        /** The dry run this run carries out for real, or null for a run Run for Real did not start. */
+        public ?int    $realRunOfJobId = null,
+        /** @var list<string|null> the uid of each preset in {@see $presetNames}, null for one deleted since */
+        public array   $presetUids = [],
+        /** The start mark of the worker in {@see $workerPid}, as {@see ProcessIdentity} keeps it. */
+        public string  $workerStartMark = '',
+    ) {
+        $this->origin = $origin !== '' ? $origin : $triggerSource;
+    }
+
+    /**
+     * The job with the uid of each of its presets, in the order of {@see $presetNames}.
+     *
+     * @param list<string|null> $presetUids
+     */
+    public function withPresetUids(array $presetUids): self
+    {
+        return clone($this, ['presetUids' => $presetUids]);
+    }
+
+    /**
+     * @param array<string, mixed> $row raw SQLite ASSOC row
+     * @return Result<self>
+     */
+    public static function fromRow(array $row): Result
+    {
+        $problems = [];
+        $targetPaths = self::decodeTargetPaths($row['target_paths_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('jobs', 'target_paths_json', RowCast::int($row['id'] ?? null), $problem, 'no target paths');
+        }
+        $options = self::decodeOptions($row['options_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('jobs', 'options_json', RowCast::int($row['id'] ?? null), $problem, 'no options');
+        }
+        $plan = self::decodeOptions($row['plan_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('jobs', 'plan_json', RowCast::int($row['id'] ?? null), $problem, 'no plan');
+        }
+        $resultColumns = self::decodeResultColumns($row['result_columns_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('jobs', 'result_columns_json', RowCast::int($row['id'] ?? null), $problem, 'no result columns');
+        }
+        $resultSnapshot = TaskResultSnapshot::fromStored($row['result_snapshot_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('jobs', 'result_snapshot_json', RowCast::int($row['id'] ?? null), $problem, 'no result snapshot');
+        }
+        $presetNames = self::decodeStringList($row['preset_names_json'] ?? null, $problem);
+        if ($problem !== null) {
+            $problems[] = StoredJsonProblem::row('jobs', 'preset_names_json', RowCast::int($row['id'] ?? null), $problem, 'no preset names');
+        }
+
+        $model = new self(
+            targetSummary    : RowCast::nullableString($row['target_summary'] ?? null),
+            deadlineClock    : RowCast::nullableInt($row['deadline_clock'] ?? null),
+            deadlineReason   : RowCast::nullableString($row['deadline_reason'] ?? null),
+            id               : RowCast::int($row['id'] ?? null),
+            taskKey           : RowCast::string($row['task_key'] ?? null),
+            status           : RowCast::string($row['status'] ?? null),
+            percent          : RowCast::int($row['percent'] ?? null),
+            targetPaths      : $targetPaths,
+            triggerSource    : RowCast::string($row['trigger_source'] ?? null),
+            latestLogLine    : RowCast::nullableString($row['latest_log_line'] ?? null),
+            errorMessage     : RowCast::nullableString($row['error_message'] ?? null),
+            resultTotal      : RowCast::int($row['result_total'] ?? null),
+            resultEvaluated  : RowCast::int($row['result_evaluated'] ?? null),
+            resultFailed     : RowCast::int($row['result_failed'] ?? null),
+            resultSkipped    : RowCast::int($row['result_skipped'] ?? null),
+            resultDeferred   : RowCast::int($row['result_deferred'] ?? null),
+            resultChanged    : RowCast::int($row['result_changed'] ?? null),
+            options          : $options,
+            plan             : $plan,
+            workerPid        : RowCast::nullableInt($row['worker_pid'] ?? null),
+            cancelRequestedAt: RowCast::nullableString($row['cancel_requested_at'] ?? null),
+            canceledAt       : RowCast::nullableString($row['canceled_at'] ?? null),
+            queuedAt         : RowCast::string($row['queued_at'] ?? null),
+            startedAt        : RowCast::nullableString($row['started_at'] ?? null),
+            finishedAt       : RowCast::nullableString($row['finished_at'] ?? null),
+            createdAt        : RowCast::string($row['created_at'] ?? null),
+            updatedAt        : RowCast::string($row['updated_at'] ?? null),
+            resultMatched    : RowCast::int($row['result_matched'] ?? null),
+            resultWouldChange: RowCast::int($row['result_would_change'] ?? null),
+            resultColumns    : $resultColumns,
+            presetNames      : $presetNames,
+            scopeFileCount   : RowCast::int($row['scope_file_count'] ?? null),
+            writerHandover   : RowCast::bool($row['writer_handover'] ?? null),
+            notBefore        : RowCast::nullableString($row['not_before'] ?? null),
+            reviewedAt       : RowCast::nullableString($row['reviewed_at'] ?? null),
+            reviewSource     : ReviewSource::tryFrom(RowCast::string($row['review_source'] ?? null)),
+            retryOfJobId     : RowCast::nullableInt($row['retry_of_job_id'] ?? null),
+            currentMediaFileId: RowCast::nullableInt($row['current_media_file_id'] ?? null),
+            resultSnapshot   : $resultSnapshot,
+            origin           : RowCast::string($row['origin'] ?? null),
+            realRunOfJobId   : RowCast::nullableInt($row['real_run_of_job_id'] ?? null),
+            workerStartMark  : RowCast::string($row['worker_start_mark'] ?? null),
+        );
+        return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The worker this run recorded, with its start mark. */
+    public function worker(): ProcessIdentity
+    {
+        return new ProcessIdentity($this->workerPid ?? 0, $this->workerStartMark);
+    }
+
+    /** Whether the run finished without reaching a file because files were busy. */
+    public function accomplishedNothingBecauseFilesWereBusy(): bool
+    {
+        return $this->status === 'completed' && $this->resultEvaluated === 0
+            && $this->resultFailed === 0 && $this->resultDeferred > 0;
+    }
+
+    /** Whether the run carries the reviewed mark. */
+    public function isReviewed(): bool
+    {
+        return $this->reviewedAt !== null && $this->reviewedAt !== '';
+    }
+
+    /** Whether the run's status is one the reviewed mark applies to, failed or completed with errors. */
+    public function isReviewable(): bool
+    {
+        return in_array($this->status, TaskJobRepository::ERROR_STATUSES, true);
+    }
+
+    /** Whether the run was launched as a dry run, which reports and changes no file. */
+    public function isDryRun(): bool
+    {
+        return Cast::toBool($this->options['dry_run'] ?? false);
+    }
+
+    /** Whether the run covers its task's whole scope, which the launch asked for with `run_all`. */
+    public function runsWholeScope(): bool
+    {
+        return Cast::toBool($this->options['run_all'] ?? false);
+    }
+
+    /**
+     * The scan kind the run recorded, such as `scan` or `scan-and-update`, or null for a run
+     * that records none: a task outside the scan family, or a scan written before every scan
+     * job recorded its kind. Two kinds run under Library Scan's task, and this tells them
+     * apart.
+     */
+    /**
+     * The files a watcher's events named in a run's options, as non-empty strings.
+     *
+     * @param array<array-key, mixed> $options
+     * @return list<string>
+     */
+    public static function watchedFilesOf(array $options): array
+    {
+        $files = $options[self::WATCHED_FILES_OPTION] ?? [];
+        if (!is_array($files)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(Cast::toString(...), $files), static fn(string $file): bool => $file !== '')));
+    }
+
+    /**
+     * The names of the libraries a schedule's scan left out, from a run's options, as non-empty
+     * strings.
+     *
+     * @param array<array-key, mixed> $options
+     * @return list<string>
+     */
+    public static function leftOutLibrariesOf(array $options): array
+    {
+        $names = $options[self::LEFT_OUT_LIBRARIES_OPTION] ?? [];
+        if (!is_array($names)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map(Cast::toString(...), $names), static fn(string $name): bool => $name !== '')));
+    }
+
+    /**
+     * The ids each media server's change gave a queued folder, from a run's options, by
+     * connection key and then by title folder. A triple of another shape is left out.
+     *
+     * @param array<array-key, mixed> $options
+     * @return array<string, array<string, list<string>>>
+     */
+    public static function feedItemIdsOf(array $options): array
+    {
+        $triples = $options[self::FEED_ITEM_IDS_OPTION] ?? [];
+        if (!is_array($triples)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($triples as $triple) {
+            if (!is_array($triple) || !isset($triple[0], $triple[1])) {
+                continue;
+            }
+            $connection = Cast::toString($triple[0]);
+            $titlePath = Cast::toString($triple[1]);
+            $titleIds = Cast::toNonEmptyStringList($triple[2] ?? null);
+            if ($connection === '' || $titlePath === '' || $titleIds === []) {
+                continue;
+            }
+            $ids[$connection][$titlePath] = array_values(array_unique([...($ids[$connection][$titlePath] ?? []), ...$titleIds]));
+        }
+
+        return $ids;
+    }
+
+    /**
+     * The ids of `$ids` as the triples {@see FEED_ITEM_IDS_OPTION} holds, which
+     * {@see feedItemIdsOf()} reads back.
+     *
+     * @param array<string, array<string, list<string>>> $ids
+     * @return list<array{string, string, list<string>}>
+     */
+    public static function feedItemIdsOption(array $ids): array
+    {
+        $triples = [];
+        foreach ($ids as $connection => $byTitle) {
+            foreach ($byTitle as $titlePath => $titleIds) {
+                if ($titleIds !== []) {
+                    $triples[] = [(string) $connection, (string) $titlePath, array_values($titleIds)];
+                }
+            }
+        }
+
+        return $triples;
+    }
+
+    public function scanGates(): ?string
+    {
+        $gates = trim(Cast::toString($this->options['scan_gates'] ?? ''));
+
+        return $gates !== '' ? $gates : null;
+    }
+
+    /**
+     * The run's task options without `run_all`, `scan_gates`, the watcher's
+     * {@see WATCHED_FILES_OPTION}, a schedule's {@see LEFT_OUT_LIBRARIES_OPTION}, and the ids of
+     * {@see FEED_ITEM_IDS_OPTION}, which the launch writes beside them. A retry reads the first two from {@see $options}, and an answer
+     * reports each as its own field. A retry is a person's scan, which leaves no library out.
+     *
+     * @return array<string, mixed>
+     */
+    public function taskOptions(): array
+    {
+        $options = $this->options;
+        unset($options['run_all'], $options['scan_gates'], $options[self::WATCHED_FILES_OPTION], $options[self::LEFT_OUT_LIBRARIES_OPTION], $options[self::FEED_ITEM_IDS_OPTION]);
+
+        return $options;
+    }
+
+    /**
+     * Decodes the result_columns_json snapshot into a typed list of column definitions,
+     * dropping any malformed entry. A missing or invalid value yields an empty list,
+     * meaning no result columns.
+     *
+     * @return array<int, array{key: string, label: string, type: string, scope: string}>
+     */
+    private static function decodeResultColumns(mixed $value, ?string &$problem): array
+    {
+        $problem = null;
+        $s = is_scalar($value) ? (string) $value : '';
+        if (trim($s) === '') {
+            return [];
+        }
+        $decoded = Json::decodeStored($s, $jsonError);
+        if ($jsonError !== null || !is_array($decoded)) {
+            $problem = $jsonError ?? 'Expected an array or object.';
+        }
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $columns = [];
+        foreach ($decoded as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $key = trim(is_scalar($entry['key'] ?? null) ? (string) $entry['key'] : '');
+            if ($key === '') {
+                continue;
+            }
+            $label = is_scalar($entry['label'] ?? null) ? (string) $entry['label'] : $key;
+            $type = trim(is_scalar($entry['type'] ?? null) ? (string) $entry['type'] : '');
+            $scope = trim(is_scalar($entry['scope'] ?? null) ? (string) $entry['scope'] : '');
+            $columns[] = [
+                'key'   => $key,
+                'label' => $label,
+                'type'  => $type !== '' ? $type : 'text',
+                'scope' => $scope !== '' ? $scope : 'file',
+            ];
+        }
+        return $columns;
+    }
+
+    /**
+     * Decodes the per-run options_json object into a typed map. A malformed or non-object
+     * value yields an empty array, meaning no overrides.
+     *
+     * @return array<string, mixed>
+     */
+    private static function decodeOptions(mixed $value, ?string &$problem): array
+    {
+        $problem = null;
+        $s = is_scalar($value) ? (string) $value : '';
+        if (trim($s) === '') {
+            return [];
+        }
+        $decoded = Json::decodeStored($s, $jsonError);
+        if ($jsonError !== null || !is_array($decoded)) {
+            $problem = $jsonError ?? 'Expected an array or object.';
+        }
+        if (!is_array($decoded)) {
+            return [];
+        }
+        return Cast::toStringKeyedArray($decoded);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function decodeTargetPaths(mixed $value, ?string &$problem): array
+    {
+        $problem = null;
+        $s = is_scalar($value) ? (string) $value : '';
+        if (trim($s) === '') {
+            return [];
+        }
+        $decoded = Json::decodeStored($s, $jsonError);
+        if ($jsonError !== null || !is_array($decoded)) {
+            $problem = $jsonError ?? 'Expected an array or object.';
+        }
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $paths = [];
+        foreach (Cast::toStringList($decoded) as $path) {
+            if (!PathNormalizer::isBlank($path)) {
+                $paths[] = $path;
+            }
+        }
+        return array_values(array_unique($paths));
+    }
+
+    /** @return list<string> */
+    private static function decodeStringList(mixed $value, ?string &$problem): array
+    {
+        $problem = null;
+        $s = is_scalar($value) ? (string) $value : '';
+        if (trim($s) === '') {
+            return [];
+        }
+        $decoded = Json::decodeStored($s, $jsonError);
+        if ($jsonError !== null || !is_array($decoded)) {
+            $problem = $jsonError ?? 'Expected an array or object.';
+        }
+        if (!is_array($decoded)) {
+            return [];
+        }
+        return Cast::toTrimmedNonEmptyStringList($decoded);
+    }
+}

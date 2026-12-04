@@ -1,0 +1,663 @@
+/* Task Picker Modal */
+
+.task-picker-back-btn[hidden],
+.task-picker-browse-layout[hidden],
+.task-picker-body[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against button display rules */
+    display: none !important;
+}
+
+/* The picker stops at its height on a 1440p screen, since its lists end well short of a 4K
+   screen's. */
+.task-picker-dialog {
+    --modal-tall-max: 1240px;
+    min-height: 480px;
+}
+
+.task-picker-subtitle {
+    font-size: var(--text-label);
+    color: var(--accent-text);
+}
+
+.task-picker-body {
+    /* Flex column: the inner scroll region grows/shrinks while the launch footer
+       stays pinned below it as a flex sibling (only the body scrolls, never the
+       Run / Run & Monitor buttons). */
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.task-picker-configure-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-9) var(--space-10);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.task-picker-notices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.task-picker-notices:empty {
+    display: none;
+}
+
+/* Everything inside the frame is what a preset keeps: the preset on top, the tabs and the
+   run mode under it, and the chosen tab's options. The frame takes the height the dialog
+   leaves and its panel scrolls, so switching tabs moves nothing above the options. On a
+   window too short for that, the step itself scrolls. */
+
+.task-picker-frame {
+    flex: 1 1 320px;
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+}
+
+/* A task with one kind of options is often short, so its frame ends with its options. */
+.task-picker-frame--single {
+    flex: 0 1 auto;
+    min-height: 120px;
+}
+
+/* The preset editor's body scrolls as one, so its frame takes the options' own height. */
+.task-picker-preset-body > .task-picker-frame {
+    flex: none;
+    min-height: 0;
+}
+
+.task-picker-option-fields {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.task-picker-strip {
+    flex-shrink: 0;
+    background: var(--bg-surface);
+}
+
+.task-picker-kinds {
+    display: flex;
+    gap: var(--space-1);
+}
+
+.task-picker-run-mode {
+    margin: var(--space-3) 0 var(--space-3) auto;
+}
+
+.task-picker-mode-row {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 var(--space-7);
+    border-bottom: 1px solid var(--border);
+}
+
+.task-picker-run-mode-host:empty {
+    display: none;
+}
+
+.task-picker-run-mode-host > .task-picker-run-mode {
+    margin: 0;
+}
+
+.task-picker-panels {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* The first row stands clear of the tabs' line. */
+.task-picker-panel {
+    padding: var(--space-5) var(--space-9) var(--space-3);
+}
+
+.task-picker-panel[hidden] {
+    display: none;
+}
+
+/* A filter holds a list of extensions or regular expressions, so its control is wider. */
+.task-picker-filters {
+    --option-control-width: 380px;
+}
+
+.task-picker-panel-note {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.task-picker-panel-lead {
+    margin: var(--space-3) 0 0;
+}
+
+/* A filter with no value, folded away until the Add filter menu brings it back. It is
+   hidden rather than removed, so every reader of the form still finds its input. */
+.task-picker-field--collapsed {
+    display: none;
+}
+
+/* An option that only means something while the switch it depends on is on, folded away
+   while that switch is off, and hidden rather than removed for the same reason. */
+.task-picker-field--switched-off {
+    display: none;
+}
+
+.task-picker-remove-filter {
+    flex-shrink: 0;
+}
+
+/* The target row above the frame: the chip and Change, then the path list. */
+
+.task-picker-target-row {
+    flex-shrink: 0;
+}
+
+.task-picker-scope-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.task-picker-filters > .task-picker-scope-bar {
+    padding: var(--space-4) 0;
+}
+
+.task-picker-target {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: var(--ctl-height-sm);
+    padding: 0 var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-main);
+    font-size: var(--text-sm);
+    color: var(--text);
+}
+
+.task-picker-target:empty {
+    display: none;
+}
+
+.task-picker-target i {
+    color: var(--accent-icon);
+}
+
+.task-picker-target strong {
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+/* Files rejected in Staged files, which the chosen task skips whatever the options say. */
+.task-picker-target-rejected {
+    color: var(--warning-text);
+}
+
+/* The full path of every entry, wrapped rather than cut off. */
+.task-picker-target-list {
+    max-height: 220px;
+    margin: var(--space-4) 0 0;
+    padding: var(--space-3) var(--space-6);
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-main);
+}
+
+.task-picker-target-list[hidden] {
+    display: none;
+}
+
+.task-picker-target-list li {
+    padding: var(--space-1) 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.task-picker-target-list .task-picker-target-more {
+    font-family: var(--font-ui);
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+.task-picker-add-filter {
+    position: relative;
+}
+
+.task-picker-add-filter[hidden] {
+    display: none;
+}
+
+.task-picker-add-filter-group[hidden],
+.task-picker-add-filter-item[hidden] {
+    display: none;
+}
+
+/* Browse layout: sidebar + main */
+
+.task-picker-browse-layout {
+    flex: 1 1 0;
+    display: flex;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.task-picker-sidebar {
+    flex-shrink: 0;
+    width: 148px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: var(--space-4) var(--space-3);
+}
+
+/* Category navigation requires a valid folder selection. */
+.task-picker-sidebar.is-disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.task-picker-cat-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+/* The count of pinned tasks, at the end of the Pinned entry. */
+.task-picker-cat-count {
+    margin-left: auto;
+}
+
+.task-picker-main {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    overflow-y: auto;
+    padding: var(--space-7) var(--space-8);
+}
+
+.task-picker-search-wrap {
+    flex-shrink: 0;
+}
+
+.task-picker-category {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: 20px;
+}
+
+.task-picker-category-label {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    padding: 0 var(--space-1);
+}
+
+/* The recently used tasks sit on an accent tray, set apart from the category list below,
+   so a reader finds a task they just ran before scrolling for it. */
+.task-picker-category--recent {
+    padding: var(--space-5) var(--space-6) var(--space-6);
+    border: 1px solid var(--accent-border-muted);
+    border-radius: var(--radius-lg);
+    background: var(--accent-bg-muted);
+    margin-bottom: var(--space-9);
+}
+
+.task-picker-category--recent .task-picker-category-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--accent-text);
+}
+
+.task-picker-tile-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* Folder-selection step (dashboard entry, no media-table selection) */
+
+.task-picker-folders {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-height: 0;
+}
+
+.task-picker-folders[hidden] {
+    display: none;
+}
+
+.task-picker-folders-intro {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.task-picker-folders-picker {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The Libraries and Outside libraries switch, shown while tasks outside libraries are
+   allowed. It keeps its own width rather than stretching across the step. */
+.task-picker-folders-scope {
+    align-self: flex-start;
+    flex-shrink: 0;
+}
+
+.task-picker-folders-scope[hidden],
+.task-picker-folders-picker[hidden],
+.task-picker-folders-intro[hidden] {
+    display: none;
+}
+
+.task-picker-outside-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* The folder step's footer, shown only while the step is. */
+.task-picker-folders-actions[hidden] {
+    display: none;
+}
+
+
+.task-picker-tile {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+/* Hover draws what a hovered choice card draws, the `--border-hover` edge over the wash. */
+.task-picker-tile:hover {
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+    border-color: var(--border-hover);
+}
+
+/* A tile the app will not launch right now. It keeps its place and its text, which is
+   what tells the reader the feature exists, and carries the reason as its title. */
+.task-picker-tile.is-disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.task-picker-tile.is-disabled:hover {
+    background: var(--bg-surface);
+    border-color: var(--border);
+}
+
+.task-picker-tile-icon {
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--accent-icon);
+    font-size: var(--text-base);
+}
+
+.task-picker-tile-body {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.task-picker-tile-label {
+    font-size: var(--text-base);
+    font-weight: 500;
+    color: var(--text-emphasis);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A task's labels, after its name. */
+.task-picker-tile-labels {
+    margin-inline-start: var(--space-2);
+}
+
+.task-picker-tile-desc {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: var(--text-label);
+    color: var(--text);
+    overflow: hidden;
+}
+
+/* Why a task cannot run while the connection it works through is missing. */
+.task-picker-tile-refusal {
+    font-size: var(--text-label);
+    color: var(--warning-text);
+}
+
+.task-picker-pin-btn {
+    flex-shrink: 0;
+}
+
+/* The Pinned view: the order line above the rows, and the marks a dragged row leaves.
+   The drop marks match the Shared builder's rows. */
+.task-picker-pinned-order {
+    margin-bottom: var(--space-4);
+}
+
+/* The notice above the tiles that Library Access turned the tasks that change files off. */
+.task-picker-access-notice {
+    margin-bottom: var(--space-4);
+}
+
+.task-picker-tile.is-dragging {
+    opacity: 0.55;
+}
+
+/* Preset row: the preset bar, what the preset keeps, the last-run chip, and Reset All. */
+
+.task-picker-preset-row {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-6);
+    min-height: 36px;
+    padding: var(--space-5) var(--space-7);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
+}
+
+/* The strip below draws its own hairline, so the row above a strip draws none. */
+.task-picker-frame:not(.task-picker-frame--single) > .task-picker-preset-row {
+    border-bottom: 0;
+}
+
+/* A line of its own, so the row keeps its height when an edit changes what it says. */
+.task-picker-preset-says {
+    flex: 1 0 100%;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.task-picker-preset-says[hidden] {
+    display: none;
+}
+
+.task-picker-preset-says.is-unsaved {
+    color: var(--warning-text);
+}
+
+.task-picker-preset-end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    margin-left: auto;
+}
+
+.task-picker-preset-bar {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.task-picker-preset-bar-inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.task-picker-preset-label-text {
+    font-size: var(--text-label);
+    color: var(--text);
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* A folder option: the path box and its Browse button beside it, apart and at one height. */
+.task-picker-folder-control {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.task-picker-folder-control > .task-picker-field-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* Edit Tracks' bar has a note under its presets field, so its label, field and Edit Presets
+   button line up on the field's first line at one control height, not on the middle of the
+   field and its note. */
+.task-picker-preset-bar-inner--tracks {
+    align-items: flex-start;
+}
+
+.task-picker-preset-bar-inner--tracks .task-picker-preset-label-text {
+    line-height: var(--ctl-height);
+}
+
+.task-picker-preset-ids-field {
+    min-height: var(--ctl-height);
+}
+
+.task-picker-new-preset-input {
+    flex: 1 1 0;
+    min-width: 140px;
+}
+
+/* What will run, in one line pinned above the footer. */
+
+.task-picker-summary-bar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-5) var(--space-10);
+    border-top: 1px solid var(--border);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    color: var(--text);
+}
+
+.task-picker-summary-bar > i {
+    color: var(--accent-icon);
+}
+
+.task-picker-summary strong {
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+/* Save as Preset's list of what the preset keeps. */
+
+.task-picker-kept-title {
+    margin: var(--space-6) 0 var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.task-picker-kept {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-2) var(--space-6);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+}
+
+.task-picker-kept > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-6);
+    padding: var(--space-2) 0;
+}
+
+.task-picker-kept dt {
+    color: var(--text-emphasis);
+}
+
+.task-picker-kept dd {
+    margin: 0;
+    color: var(--text);
+}
+
+.task-picker-when-dry,
+.task-picker-dialog.is-dry-run .task-picker-when-live {
+    display: none;
+}
+
+.task-picker-dialog.is-dry-run .task-picker-when-dry {
+    display: inline;
+}
+
+/* A field that acts on what a live run writes, hidden while a dry run is chosen. */
+.task-picker-dialog.is-dry-run .option-row[data-live-only] {
+    display: none;
+}
+
+
+/* Edit Tracks' active presets, a token field over the note that explains the order. */
+
+.task-picker-preset-ids {
+    flex: 1 1 320px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}

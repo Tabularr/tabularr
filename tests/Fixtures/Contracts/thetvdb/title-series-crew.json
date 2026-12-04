@@ -1,0 +1,2810 @@
+{
+    "product": "thetvdb",
+    "case": "title-series-crew",
+    "product_version": "4",
+    "recorded_at": "2026-11-29T12:45:56+00:00",
+    "why": "A series request that wants the people lists the crew of the series among its characters after the actors, here three people of the type Creator and one Showrunner.",
+    "trimmed": {
+        "/data/artworks": 249
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/83610/extended?meta=translations&short=false",
+        "query": {
+            "meta": "translations",
+            "short": "false"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 29 Nov 2026 12:45:56 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 83610,
+                "name": "Glee",
+                "slug": "lluq",
+                "image": "https://artworks.thetvdb.com/banners/posters/83610-24.jpg",
+                "nameTranslations": [
+                    "ces",
+                    "deu",
+                    "eng",
+                    "fin",
+                    "fra",
+                    "heb",
+                    "hun",
+                    "ita",
+                    "kor",
+                    "nld",
+                    "nor",
+                    "pol",
+                    "por",
+                    "rus",
+                    "spa",
+                    "swe",
+                    "tur",
+                    "zho",
+                    "pt",
+                    "ukr"
+                ],
+                "overviewTranslations": [
+                    "ces",
+                    "deu",
+                    "eng",
+                    "fin",
+                    "fra",
+                    "heb",
+                    "hun",
+                    "ita",
+                    "kor",
+                    "nld",
+                    "nor",
+                    "pol",
+                    "por",
+                    "rus",
+                    "spa",
+                    "swe",
+                    "tur",
+                    "zho",
+                    "pt",
+                    "ukr"
+                ],
+                "aliases": [
+                    {
+                        "language": "heb",
+                        "name": "גלי"
+                    },
+                    {
+                        "language": "heb",
+                        "name": "מק'ינלי היי"
+                    },
+                    {
+                        "language": "rus",
+                        "name": "Гли"
+                    },
+                    {
+                        "language": "rus",
+                        "name": "Лузеры"
+                    },
+                    {
+                        "language": "eng",
+                        "name": "Glee (2009)"
+                    }
+                ],
+                "firstAired": "2009-05-19",
+                "lastAired": "2015-03-20",
+                "nextAired": "",
+                "score": 1315720,
+                "status": {
+                    "id": 2,
+                    "name": "Ended",
+                    "recordType": "series",
+                    "keepUpdated": false
+                },
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-08 00:24:39",
+                "averageRuntime": 44,
+                "episodes": null,
+                "overview": "Hx lzb tgsn yp iokx lkawuumah, nh ilzbxtgsna ptio xilkaw umahemn xilzbxtgsn y tiokx lk wuumahem hx lzbxtgs aypti kxilkawuu ah mnh ilzbxt's aypt okxi.",
+                "year": "2009",
+                "artworks": [
+                    {
+                        "id": 967745,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-24.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-24_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100038,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1014738,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-28.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-28_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100029,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1035316,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-29.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-29_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100018,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 579221,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-11.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-11_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100013,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 421351,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-20.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-20_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100008,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87671,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-13.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-13_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100008,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87911,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-1.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-1_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100007,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 981571,
+                        "image": "https://artworks.thetvdb.com/banners/series/83610/posters/5f2336e543587.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/series/83610/posters/5f2336e543587_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100007,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87661,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-12.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-12_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100007,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87551,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-2.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-2_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100007,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 440451,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g3.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g3_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100007,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 89721,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-3.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-3_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100006,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1052321,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-48.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-48_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100006,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 585921,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-16.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-16_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100006,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 981918,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-46.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-46_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100005,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 619911,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-28.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-28_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100005,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1233275,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-37.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-37_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100005,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1146763,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-34.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-34_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100005,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1146593,
+                        "image": "https://artworks.thetvdb.com/banners/series/83610/posters/5f23367b553f3.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/series/83610/posters/5f23367b553f3_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100005,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 415811,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-19.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-19_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100004,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87921,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-2.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-2_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100004,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 921780,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-42.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-42_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100004,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87611,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-7.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-7_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100004,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 440461,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100004,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 319331,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-15.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-15_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100003,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 902952,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-40.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-40_t.jpg",
+                        "language": "eng",
+                        "type": 3,
+                        "score": 100003,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1163062,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-62.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-62_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100003,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 214071,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-7.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-7_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100003,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 967744,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-23.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-23_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100003,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 586401,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g9.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g9_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100003,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 843581,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-31.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-31_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 872795,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-32.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-32_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 876651,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-36.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-36_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 119661,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-4.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-4_t.jpg",
+                        "language": "eng",
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1146762,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-60.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-60_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 772261,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-30.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-30_t.jpg",
+                        "language": "eng",
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 902953,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-41.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-41_t.jpg",
+                        "language": "eng",
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1139400,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-49.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-49_t.jpg",
+                        "language": "eng",
+                        "type": 3,
+                        "score": 100002,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 87621,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-8.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-8_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100002,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1247693,
+                        "image": "https://artworks.thetvdb.com/banners/posters/83610-45.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/83610-45_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100002,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 701191,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g10.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g10_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100002,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1073956,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g16.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g16_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100002,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 924256,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g14.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g14_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100002,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 586391,
+                        "image": "https://artworks.thetvdb.com/banners/graphical/83610-g8.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/graphical/83610-g8_t.jpg",
+                        "language": "eng",
+                        "type": 1,
+                        "score": 100002,
+                        "width": 758,
+                        "height": 140,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 319351,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-17.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-17_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100001,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 740021,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-29.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-29_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100001,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 63562969,
+                        "image": "https://artworks.thetvdb.com/banners/v4/series/83610/backgrounds/64ab7270e5a4d.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/v4/series/83610/backgrounds/64ab7270e5a4d_t.jpg",
+                        "language": "eng",
+                        "type": 3,
+                        "score": 100001,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 192221,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-5.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-5_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100001,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 576021,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-26.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-26_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100001,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": false,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1011826,
+                        "image": "https://artworks.thetvdb.com/banners/fanart/original/83610-47.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/fanart/original/83610-47_t.jpg",
+                        "language": null,
+                        "type": 3,
+                        "score": 100001,
+                        "width": 1280,
+                        "height": 720,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    }
+                ],
+                "companies": [
+                    {
+                        "id": 1305,
+                        "name": "FOX",
+                        "slug": "dvg",
+                        "nameTranslations": [
+                            "eng",
+                            "spa"
+                        ],
+                        "overviewTranslations": [
+                            "spa"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "spa",
+                                "name": "Fox Broadcasting Company"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 1,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 1,
+                            "companyTypeName": "Network"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    }
+                ],
+                "originalNetwork": {
+                    "id": 1305,
+                    "name": "FOX",
+                    "slug": "dvg",
+                    "nameTranslations": [
+                        "eng",
+                        "spa"
+                    ],
+                    "overviewTranslations": [
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "spa",
+                            "name": "Fox Broadcasting Company"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": null,
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 492,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Linear Cable",
+                            "helpText": "Free ad-supported TV. Examples: NBC, ABC, PBS"
+                        }
+                    ]
+                },
+                "latestNetwork": {
+                    "id": 1305,
+                    "name": "FOX",
+                    "slug": "dvg",
+                    "nameTranslations": [
+                        "eng",
+                        "spa"
+                    ],
+                    "overviewTranslations": [
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "spa",
+                            "name": "Fox Broadcasting Company"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": null,
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 492,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Linear Cable",
+                            "helpText": "Free ad-supported TV. Examples: NBC, ABC, PBS"
+                        }
+                    ]
+                },
+                "genres": [
+                    {
+                        "id": 12,
+                        "name": "Drama",
+                        "slug": "svbnw"
+                    },
+                    {
+                        "id": 15,
+                        "name": "Comedy",
+                        "slug": "eytimh"
+                    },
+                    {
+                        "id": 29,
+                        "name": "Musical",
+                        "slug": "wxsuyup"
+                    }
+                ],
+                "trailers": [
+                    {
+                        "id": 221194,
+                        "name": "Trailer",
+                        "url": "[redacted]",
+                        "language": "eng",
+                        "runtime": 0
+                    }
+                ],
+                "lists": [
+                    {
+                        "id": 76,
+                        "name": "Culture LGBTQ+",
+                        "overview": "Uüqhjt, rbyur, fcpweo-xälsktis, îhjtvurby RF, cpweooxyflskt, uuu. : víbyurfuf pwe îyflsk isuuuq jt urbyurf fcpw ooxy lsktisuu qhjt ur yurfufc WEOOX+.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng",
+                            "fra"
+                        ],
+                        "overviewTranslations": [
+                            "eng",
+                            "fra"
+                        ],
+                        "aliases": [],
+                        "score": 34183719,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 8097,
+                        "name": "Groundbreaking LGBTQ+ Series",
+                        "overview": "Chla vznp eumajka わGveet iu Hoch,空 npreuma kaq zqgvee, iuqhoc-lazvznp なAjk Q Zqgv,さ uq 山Lazvzn Re maj Aqj Qgvee川 qho hla vznpreu ajk qjzqgveetf uqhochl zvzn, eumaj aqj qgve tf uqh chlaz znpr umajk qj qgveetfiu hochlazvznpreumaj aq zqg eetfiuqhoc lazvz pre majka jzq vee fi qho HLAZV+ preumajkaqjzqg eetf uq ochlazvznp eumajkaq zqg eetf uqhoc. Azvz preum jkaqjzqg eetfiuqho hl zvznpreuma kaq zqgve tfi…",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 16183,
+                        "name": "My Top TV Shows",
+                        "overview": "Brib sx tv vlyncesw oe eumcd",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 16893,
+                        "name": "Girls Love",
+                        "overview": "Crqjy euxb fjla",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    }
+                ],
+                "remoteIds": [
+                    {
+                        "id": "tt1327801",
+                        "type": 2,
+                        "sourceName": "IMDB"
+                    },
+                    {
+                        "id": "1417",
+                        "type": 12,
+                        "sourceName": "TheMovieDB.com"
+                    },
+                    {
+                        "id": "EP01141389",
+                        "type": 3,
+                        "sourceName": "TMS (Zap2It)"
+                    }
+                ],
+                "characters": [
+                    {
+                        "id": 64144297,
+                        "name": "Terri Schuester",
+                        "peopleId": 285296,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18fb8dcc1b.jpg",
+                        "sort": 25,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Jessalyn Gilsig",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/285296/photo/60d27d86bf609.jpg"
+                    },
+                    {
+                        "id": 64144299,
+                        "name": "Will Schuester",
+                        "peopleId": 269751,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/79612.jpg",
+                        "sort": 5,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Matthew Morrison",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/269751/photo/65b8f44c2bda8.jpg"
+                    },
+                    {
+                        "id": 64144301,
+                        "name": "Sue Sylvester",
+                        "peopleId": 286468,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6aa70eaf36c9c.jpg",
+                        "sort": 4,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Jane Lynch",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/286468/primary.jpg"
+                    },
+                    {
+                        "id": 64144303,
+                        "name": "Emma Pillsbury",
+                        "peopleId": 358750,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/82213.jpg",
+                        "sort": 16,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Jayma Mays",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/358750/634a1746212df.jpg"
+                    },
+                    {
+                        "id": 64144305,
+                        "name": "Rachel Berry",
+                        "peopleId": 321324,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6aa70fdf4385b.jpg",
+                        "sort": 1,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Lea Michele",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/321324/603ca0899347c.jpg"
+                    },
+                    {
+                        "id": 64144307,
+                        "name": "Finn Hudson",
+                        "peopleId": 278823,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac185056abd2.jpg",
+                        "sort": 2,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Cory Monteith",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/278823/photo/605a6f9306fb6.jpg"
+                    },
+                    {
+                        "id": 64144309,
+                        "name": "Mercedes Jones",
+                        "peopleId": 321325,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/82216.jpg",
+                        "sort": 8,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Amber Riley",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/321325/photo/663c080f87d00.jpg"
+                    },
+                    {
+                        "id": 64144311,
+                        "name": "Artie Abrams",
+                        "peopleId": 255173,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/82217.jpg",
+                        "sort": 11,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Kevin McHale",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/255173/photo/60bf14d902e52.jpg"
+                    },
+                    {
+                        "id": 64144313,
+                        "name": "Tina Cohen-Chang",
+                        "peopleId": 450028,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/82218.jpg",
+                        "sort": 10,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Jenna Ushkowitz",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450028/photo/6084854a3911c.jpg"
+                    },
+                    {
+                        "id": 64144315,
+                        "name": "Kurt Hummel",
+                        "peopleId": 334804,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/82219.jpg",
+                        "sort": 7,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Chris Colfer",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/334804/photo/663c02e81882a.jpg"
+                    },
+                    {
+                        "id": 64144319,
+                        "name": "Quinn Fabray",
+                        "peopleId": 305341,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac183d3996d1.jpg",
+                        "sort": 6,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Dianna Agron",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/305341/photo/605efd2ea0331.jpg"
+                    },
+                    {
+                        "id": 64144322,
+                        "name": "Noah \"Puck\" Puckerman",
+                        "peopleId": 450029,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/82221.jpg",
+                        "sort": 15,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Mark Salling",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450029/photo/663c098206596.jpg"
+                    },
+                    {
+                        "id": 64144325,
+                        "name": "Santana Lopez",
+                        "peopleId": 279853,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6aa70f6130b8d.jpg",
+                        "sort": 9,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Naya Rivera",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/279853/photo/65b0ae11b002e.jpg"
+                    },
+                    {
+                        "id": 64144328,
+                        "name": "Burt Hummel",
+                        "peopleId": 268144,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18221bd488.jpg",
+                        "sort": 23,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Mike O'Malley",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/268144/photo/663d4105af6fe.jpg"
+                    },
+                    {
+                        "id": 64144333,
+                        "name": "Brittany S. Pierce",
+                        "peopleId": 384841,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/200481.jpg",
+                        "sort": 12,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Heather Morris",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/384841/photo/662eb8baa0d64.jpg"
+                    },
+                    {
+                        "id": 64144335,
+                        "name": "Principal Figgins",
+                        "peopleId": 267127,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac17e5dd1a2d.jpg",
+                        "sort": 24,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Iqbal Theba",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/267127/photo/6a81c6bbbe0c5.jpg"
+                    },
+                    {
+                        "id": 64144338,
+                        "name": "Mike Chang",
+                        "peopleId": 450030,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/278591.jpg",
+                        "sort": 13,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Harry Shum Jr.",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450030/photo/6405282a44836.jpg"
+                    },
+                    {
+                        "id": 64144340,
+                        "name": "Blaine Anderson",
+                        "peopleId": 334820,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6aa70aba64e64.jpg",
+                        "sort": 3,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Darren Criss",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/334820/5f09f60988f1b.jpg"
+                    },
+                    {
+                        "id": 64144343,
+                        "name": "Sam Evans",
+                        "peopleId": 334823,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18bab11a70.jpg",
+                        "sort": 14,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Chord Overstreet",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/334823/photo/652a0d6e99a3f.jpg"
+                    },
+                    {
+                        "id": 64144345,
+                        "name": "Marley Rose",
+                        "peopleId": 334858,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18f4f936ed.jpg",
+                        "sort": 17,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Melissa Benoist",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/334858/primary.jpg"
+                    },
+                    {
+                        "id": 64144347,
+                        "name": "Jake Puckerman",
+                        "peopleId": 450031,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/303526.jpg",
+                        "sort": 19,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Jacob Artist",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450031/photo/6650c9343b7a0.jpg"
+                    },
+                    {
+                        "id": 64144349,
+                        "name": "Brody Weston",
+                        "peopleId": 450032,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac1880ba52a6.jpg",
+                        "sort": 26,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Dean Geyer",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144350,
+                        "name": "Kitty Wilde",
+                        "peopleId": 360753,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/308132.jpg",
+                        "sort": 18,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Becca Tobin",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/360753/photo/6063d44a30447.jpg"
+                    },
+                    {
+                        "id": 64144353,
+                        "name": "Becky Jackson",
+                        "peopleId": 7993214,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac187b1b3804.jpg",
+                        "sort": 30,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Lauren Potter",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144356,
+                        "name": "Rory Flanagan",
+                        "peopleId": 450034,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac17faa3e95a.jpg",
+                        "sort": 27,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Damian McGinty",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/450034/primary.jpg"
+                    },
+                    {
+                        "id": 64144358,
+                        "name": "Sebastian Smythe",
+                        "peopleId": 450035,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18a9aa5369.jpg",
+                        "sort": 31,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Grant Gustin",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450035/photo/606194f681461.jpg"
+                    },
+                    {
+                        "id": 64144359,
+                        "name": "Dave Karofsky",
+                        "peopleId": 248240,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18e58d54d1.jpg",
+                        "sort": 38,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Max Adler",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/248240/photo/60ca9c7a607cb.jpg"
+                    },
+                    {
+                        "id": 64144363,
+                        "name": "Ryder Lynn",
+                        "peopleId": 450036,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/338646.jpg",
+                        "sort": 20,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Blake Jenner",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144366,
+                        "name": "Sheldon Beiste",
+                        "peopleId": 7953537,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/person/7953537/6ac17ddb5712a.jpg",
+                        "sort": 22,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Dot-Marie Jones",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/7953537/photo/63561bfa09c00.jpg"
+                    },
+                    {
+                        "id": 64144369,
+                        "name": "Roderick Meeks",
+                        "peopleId": 7999750,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac18594a4d84.jpg",
+                        "sort": 32,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Noah Guthrie",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144374,
+                        "name": "Spencer Porter",
+                        "peopleId": 450038,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac1809435039.jpg",
+                        "sort": 33,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Marshall Williams",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450038/photo/608bc7ecd023d.jpg"
+                    },
+                    {
+                        "id": 64144375,
+                        "name": "Jane Hayward",
+                        "peopleId": 450039,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac180c8220cf.jpg",
+                        "sort": 34,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Samantha Marie Ware",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144378,
+                        "name": "Mason McCarthy",
+                        "peopleId": 450040,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac180ec35785.jpg",
+                        "sort": 35,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Billy Lewis Jr.",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144381,
+                        "name": "Madison McCarthy",
+                        "peopleId": 7887957,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/6ac1813d606af.jpg",
+                        "sort": 36,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Laura Dreyfuss",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    },
+                    {
+                        "id": 64144385,
+                        "name": "Unique Adams",
+                        "peopleId": 450042,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/363445.jpg",
+                        "sort": 21,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Alex Newell",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450042/photo/660a1d4ca7980.jpg"
+                    },
+                    {
+                        "id": 64144391,
+                        "name": "Carole Hudson",
+                        "peopleId": 272956,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/376874.jpg",
+                        "sort": 37,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Romy Rosemont",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/272956/photo/6063cf869ce0e.jpg"
+                    },
+                    {
+                        "id": 69195769,
+                        "name": "Lauren Zizes",
+                        "peopleId": 450053,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/v4/actor/450053/photo/66a85a6a3fd11.jpg",
+                        "sort": 39,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Ashley Fink",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/450053/photo/6084859826e28.jpg"
+                    },
+                    {
+                        "id": 69195770,
+                        "name": "Sugar Motta",
+                        "peopleId": 264230,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/v4/actor/264230/photo/6ac17fe5015c8.jpg",
+                        "sort": 29,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Vanessa Lengies",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/264230/photo/6549cdf1270fd.jpg"
+                    },
+                    {
+                        "id": 69195771,
+                        "name": "Joe Hart",
+                        "peopleId": 509582,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/v4/actor/509582/photo/6ac17fc685a7a.jpg",
+                        "sort": 28,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Samuel Larsen",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/509582/photo/640a181a5fef1.jpg"
+                    },
+                    {
+                        "id": 69546532,
+                        "name": null,
+                        "peopleId": 335058,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 6,
+                        "image": null,
+                        "sort": 40,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Creator",
+                        "personName": "Ryan Murphy",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/335058/62a931fac505f.jpg"
+                    },
+                    {
+                        "id": 69546539,
+                        "name": null,
+                        "peopleId": 335058,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 7,
+                        "image": null,
+                        "sort": 41,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Producer",
+                        "personName": "Ryan Murphy",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/335058/62a931fac505f.jpg"
+                    },
+                    {
+                        "id": 69546545,
+                        "name": null,
+                        "peopleId": 335058,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 8,
+                        "image": null,
+                        "sort": 42,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Showrunner",
+                        "personName": "Ryan Murphy",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/335058/62a931fac505f.jpg"
+                    },
+                    {
+                        "id": 69546555,
+                        "name": null,
+                        "peopleId": 255838,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 6,
+                        "image": null,
+                        "sort": 43,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Creator",
+                        "personName": "Brad Falchuk",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/255838/5f4158685a812.jpg"
+                    },
+                    {
+                        "id": 69546563,
+                        "name": null,
+                        "peopleId": 317422,
+                        "seriesId": 83610,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 6,
+                        "image": null,
+                        "sort": 44,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Creator",
+                        "personName": "Ian Brennan",
+                        "tagOptions": null,
+                        "personImgURL": null
+                    }
+                ],
+                "airsDays": {
+                    "sunday": false,
+                    "monday": false,
+                    "tuesday": false,
+                    "wednesday": false,
+                    "thursday": false,
+                    "friday": true,
+                    "saturday": false
+                },
+                "airsTime": "21:00",
+                "seasons": [
+                    {
+                        "id": 36776,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 1,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-1-8.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-10-05 01:21:34"
+                    },
+                    {
+                        "id": 256181,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 0,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-0.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 19:36:55"
+                    },
+                    {
+                        "id": 284901,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 2,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-2-9.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 08:23:36"
+                    },
+                    {
+                        "id": 468423,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 3,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-3-5.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 08:58:17"
+                    },
+                    {
+                        "id": 494900,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 4,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-4-6.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 09:37:30"
+                    },
+                    {
+                        "id": 523453,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 5,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-5-10.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 19:26:10"
+                    },
+                    {
+                        "id": 596260,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 6,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-6-7.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-11-08 00:24:39"
+                    },
+                    {
+                        "id": 1724291,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 2,
+                            "name": "DVD Order",
+                            "type": "dvd",
+                            "alternateName": null
+                        },
+                        "number": 0,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-0.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2019-11-13 11:23:46"
+                    },
+                    {
+                        "id": 1724292,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 2,
+                            "name": "DVD Order",
+                            "type": "dvd",
+                            "alternateName": null
+                        },
+                        "number": 4,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/83610-4.jpg",
+                        "imageType": 6,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 09:31:35"
+                    },
+                    {
+                        "id": 1724290,
+                        "seriesId": 83610,
+                        "type": {
+                            "id": 3,
+                            "name": "Absolute Order",
+                            "type": "absolute",
+                            "alternateName": null
+                        },
+                        "number": 1,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-02-19 08:44:02"
+                    }
+                ],
+                "translations": {
+                    "nameTranslations": [
+                        {
+                            "name": "Glee",
+                            "language": "ces"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "deu"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "eng",
+                            "isPrimary": true
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "fin"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "fra"
+                        },
+                        {
+                            "name": "גלי",
+                            "language": "heb"
+                        },
+                        {
+                            "name": "Glee - Sztárok leszünk!",
+                            "language": "hun"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "ita"
+                        },
+                        {
+                            "name": "글리",
+                            "language": "kor"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "nld"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "nor"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "pol"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "por"
+                        },
+                        {
+                            "name": "Хор",
+                            "language": "rus"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "spa"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "swe"
+                        },
+                        {
+                            "name": "Glee",
+                            "language": "tur"
+                        },
+                        {
+                            "name": "歡樂合唱團",
+                            "language": "zho"
+                        },
+                        {
+                            "name": "גלי",
+                            "isAlias": true,
+                            "language": "heb"
+                        },
+                        {
+                            "name": "מק'ינלי היי",
+                            "isAlias": true,
+                            "language": "heb"
+                        },
+                        {
+                            "name": "Glee: Em Busca da Fama",
+                            "language": "pt"
+                        },
+                        {
+                            "name": "Гли",
+                            "isAlias": true,
+                            "language": "rus"
+                        },
+                        {
+                            "name": "Лузеры",
+                            "isAlias": true,
+                            "language": "rus"
+                        },
+                        {
+                            "name": "Хор",
+                            "language": "ukr"
+                        },
+                        {
+                            "name": "Glee (2009)",
+                            "isAlias": true,
+                            "language": "eng"
+                        }
+                    ],
+                    "overviewTranslations": [
+                        {
+                            "overview": "Iéôoá ciufhtnrw x inêwnpøbmiplô aíciuf Tnrw Xsinhfwnp kb iplpnøí iuótnr äsinhé pokb Iplp o kåiufhtnr uxsinhfw pokbmipó oa lciuótçä sáhfwnô bmipóé kåiufhårw xsinê. Pokb ip pnoaklciufhå wuxsiófw pøbmipó øklciufh.",
+                            "language": "ces"
+                        },
+                        {
+                            "overview": "Wya Rhyb Kshw, yolm Miokcudi iyb Yasrhybwk hwi Yolmcmi-Kcudii yb yas hybwkshw YyOlmcmi Kcudiiiybw as Hybw, hwi yolmc iokcudi Iybwya rhybwks. Iyyo Mcmiokcud, iyb yasrhybwksh Iyyolmcm-Okcudi iyb yasrhybwks Wiyy Lmcm-Okcu, iiy wyas hyb kshwiyyolm Miok udiiiyb, asr Ybwk Hwiy ol cmiok Udiii bwyürhybwähwiy. Lm mio cudii ybw Asrh Bwks, iy olm miokc diiiybwya Róbwkshw Yyümcmiokcu iii bwyasrhybwksh Iyyolmc…",
+                            "language": "deu"
+                        },
+                        {
+                            "overview": "Hx lzb tgsn yp iokx lkawuumah, nh ilzbxtgsna ptio xilkaw umahemn xilzbxtgsn y tiokx lk wuumahem hx lzbxtgs aypti kxilkawuu ah mnh ilzbxt's aypt okxi.",
+                            "language": "eng",
+                            "isPrimary": true
+                        },
+                        {
+                            "overview": "Weeq ux azciwpsilxhqwltt, nbern Weeq Uxeazciwp ilxhqíç qnber CwEeqnuxe zciwps lxhqwl tjqnbe ncweeqnu. Azciwpsilx qwlttjqnbe Ncw Eqnuxeazc wpsilôá ttjqnbernc eeqnu eazciw silxhqwltt. Nbern weeqnuxeazciwpsil hq lçjqnbeéøe qnuxea ciwpsäx qwlttjqn erncweeqnuxeazc wp ilxhqwötjqnbä cweeqnux.",
+                            "language": "fin"
+                        },
+                        {
+                            "overview": "Gshfveeyny s'spaspayq va czab zc shfóe NyHsgspa, Ayqx Agczabqzc sóveey yh gspaspa qx agczabqzc sh veey yh gspas ay xva úabqzcgshfvee, yhsgsö payq vag za qzcgs fve yny sgâaáayqxvag. Abqzcgsh veey yh gâas ayqxv gcz bqzcgshfvee ny sgspaspa qx ag zabqzcgs fv ey yhsgs, Spay xv gúabqzcg hfve yny sgspaspayqxv gcza qz gshfveeyny sg paspayq vagcza, zcgshfó yn hsgspaspa îvîcza q'cgshf eeyn é spas ayq vag za…",
+                            "language": "fra"
+                        },
+                        {
+                            "overview": "îúö êäîé óöéú, öôêîúöñ äî \"üåâ úêö\" êîú \"ñâäáüóö\", ôäñé îúö êä áü'åâöô öôê, úöñâ îéüåâö êöôêîú áêäî üóöé ôäñéñç öñâäá üåâöô öô ñçúáêä \"éü'öéúê ñéñ\" úáêäîé óöéúê ñéñ úöñâä\r\nüóöéúê ñéñ úöñâä éüåâöô öôêîúö êäîéü - éúêöôê çúáêäîé.\r\n\r\néúê ñéñçú, êäîé óöéú, öôêî úáêä áü åâöô öô ñçúáêä áüóö öôä, éñçú ñâäá\r\nóö öôäñéñ \"úá'âäáü åâö\" äñéñçú ñâäáüó? éúêö éñçúáê äáüó âöôäñ, ñçú ñâä\r\nüóöé ôäñéñç öñâ îéüå, öôä ô…",
+                            "language": "heb"
+                        },
+                        {
+                            "overview": "Kfooso uopakp nvyîwrrecp søk akfîs cuop- pfnv sswrreâdsqt. Akfo so uoökp nvyssí ecpd qtkók oâocuoökpf, yîwrr, pd qt ja êo ocu pakpfnv sørrecp át jakfo. O Uopakpf VySswrre Pdsqñjakfoos cu pa ånvâswrrîpóq kjakfoâocu pípfn. Ss rrec dsqñj kêos cu pakpfnv sswrrecp! Qtkókfoosoc o Akpf Vyss, re pdsqtkj kêoso uopakån ysswrre, óq k akfoos cuopakpfnvâs, Recp sqtkjakfoos c opakpf, yss rrîpdsqt jøfoosocuîakpf…",
+                            "language": "hun"
+                        },
+                        {
+                            "overview": "Djg vnkzraut kieeecbkp z ipjzenid gxvnkzrau lk eee bkpczoi jzenidjgxvn zr utlkieeecbk, zo pjzenidjgx nkzra tlk eeecbkp z ipjzen djgxvnkzra tlk Eeec Kpcz ip zenidjgx.",
+                            "language": "ita"
+                        },
+                        {
+                            "overview": "2010か 空石わ山は まな木なかま 石わ まあま! 川空ま ま空はあ はた! わかさ 海はな あさわ あ川空! た空 なやまあまな かさた空 なや さわ石わ 空ま海 空はあ はた な木なか. はな あさわ あ川空 かま空はあ, あまな かさた はなや さわ石 川空ま海は, わ山はたあ 木なか 空石わ山は まな木 さた空石わ山 あまな かさた空 なやまあ. あ川空 かま空 XBSM !",
+                            "language": "kor"
+                        },
+                        {
+                            "overview": "Nrji rh ebb Xhjofgyusly, qflsznvn ji rhiebbax jofgyuslytmqfl znv 2009 hie Bax. Ofg uslytmq lsznvn ji rhi bbaxh ofgyusly mqf, znvnr ibrhieb axh ofg uslytmqfls, vnr ibrh ebbaxhjo gy sly mqflsz. Nrj br ie baxhjofg Uslytmq LsZnvnrj Brhi Bbaxhj fg Usly (Qfls). Nrjibrhi bbaxh of yuslytmq lsz vnr ibr ieb ax jof yu lytmqf sznvnrji rhieb ax jofgyuslytmq lsz vnr ibrhiebbaxhjo gy slytmq lsznvnrjibrh (bbaxh o…",
+                            "language": "nld"
+                        },
+                        {
+                            "overview": "Llsdjak VlQmatam qlruopvákcvy cllsd ak vlqm ta cqlruopélk vyec- sd akkvlqmata, qlr opval cv ecl s jakkvlqmatam qlruopval cv ecllsdja kv qm tamcqlrîpva (Cvyecll Djakkvlq) tam qlr î alîvy cll dja kvl. Ata cql uopvalkcv ec lsdjakkvlqma amcqlr op alkcvye ll djakkvl mat mcqlruo.",
+                            "language": "nor"
+                        },
+                        {
+                            "overview": "Vswjjxxxih pçnrcx kfonpuúcmfkav, j xxxihk n nrcxrkfüpuebc fkañí óxihkpnw, Cxrk Onpuebcmf (Vswjjxx Ihkpnwnr), kfoñu bcmfkañwjô xihkpnw Rcxr Fonp eb mfkavs óxxxihkñwn, xrkfonpueb mfkavá jxxx hkpnwnrcxrkf. Pue cmfkavswj xxó kpnwn cxrkfonpuúcm kavsw jóxihk nwnrcö fonpuú mfkâs: jx xihkpçnr x kfonpuebcmf avswjôx, hk nwnçxrk onpueb mfkavswj (Xxih Pnwnr) rkfonpue cmfüvsw jxxxihkpnwnrc.",
+                            "language": "pol"
+                        },
+                        {
+                            "overview": "Li wbrvcyjhu cqss jecw zgcfo vm liqwbrv yj uac Ssnje Wuzg ée mllâwbrv, jhuacq snj cwuz cfoevmlli wbrvcyjh a qss jecwuzg foevmlli wb vcy huacqssnje.",
+                            "language": "por"
+                        },
+                        {
+                            "overview": "îöéêåöá ñééîíóé íîöéêåöááê, üåäî âúåíåü, îâñééîí îñ úåíå åöááêüüåäîñ úåíå - öááêüüå óéâúåí êåöááêüü íóéâú öéêåö âñééîíóé íîö åüíîâ êüüåä. ñí åíåüí á ñééîíóé íîöéêå, á ñééîíóé íîö å åöáá éé åäîñíîöéêåö, á ééîíó ñíîöéêåöá ñééîíóéâ îöéêåöááêü, åäî âúåíåüíî áêü îíó ñíîö-åü öááêü.",
+                            "language": "rus"
+                        },
+                        {
+                            "overview": "Oh neoeevzt jlpttputz iefwbuk kiohrneo e zt jlptt ut wiefwbuk kio rneoâv tejl ttputz ie wbuk kio rneoeevzt JlPttput w efw ukkkiohrneo e ztú pttputzwie wb kkkioh neoeevztej.",
+                            "language": "spa"
+                        },
+                        {
+                            "overview": "MoPotowg Vbed ít bej ztzzpm ubnmopotow fvbe pcitob jhz zzpmt. Nmopotowgfvbedpci obe hztzzpmtubnmopot âf búpcito ejhztzzpmtub mop to gå edpcit beêztzzp t bnmopot wâv edpci obej zñzpmt - mop towgfvbed cøobejhz. Zpm ubnm pot wgfvbedpcito ejhztzzñtubnm Poto Gfvbedpci (Bejhztz Pmtubnmo) ñwgfv eç. Tobej ztz pm ubnmop towgfv edp ito úh tzômt bnmop tow fvb dpcitobe hzt zñt bnm po âgfv edp iöbejhztz pmt bn…",
+                            "language": "swe"
+                        },
+                        {
+                            "overview": "Tlxd, híiés dlfufguqq qg çlxbtl dynhsw bñedlf fgúqaq vnåxbt XdYnhswi Dsedlfufg Qqaq vnvöbéxê hsübds dlfufguqq øvnååéxdyn swi dsedlf fg qqa gvnv xbtlxdähíi dâdlfufguqq qânvöb lxdynhswibdse lføguqqaqgvn lxbtöd nhsw bdsedlfu guqq øêvlxbtlxd nhsübdsedl ufguqqa gvn låtlxdy hswibd.",
+                            "language": "tur"
+                        },
+                        {
+                            "overview": "\"Swjh\"あか あやわ空な( Laeswjh GoKhzoxg)た川わ - あや山わなかあやわ空な '70 山わなかあやわ空なやさ山さな木やらわ山たあ木石あ\r\n\r\nあやわ空なやさ山さな木や Fdh 空なやさ山さな木やらわ山たあ木石あかかた川わさあや山わなかあやわ空なやさ山さ Hzox Thxmfdhza さあや山わなかあやわ空なやさ",
+                            "language": "zho"
+                        },
+                        {
+                            "overview": "S wygohrupi zk yjxikpvf Syqx Xzcsnwygo rupikzk yjxikpvf s qxnxz sn ygohru, Kzkt Jxik. Fqsyqxnx csn ygoh upik kt jxikp, qsy xnxzcsn ygohrupikz tyjxik, fqsyqxnxz s wygoh, pikz Tyjxik Vfqsy, Nxzc Nwygoh, Pikz Tyjxik, Fqsyq Nxzcsn y Ohrupikz Tyjxik. Fqsyqxnxz snwyg hrupikzkty x kpv qsyq nxzcsnw, ohrupikz tyjxik vfq yq nxzc nwygo rupikz, yjx kpvf syqxöz s wygohrupi zk yjxikpvfqs qx xzcsnwygoh Upi Zktyj…",
+                            "language": "pt"
+                        },
+                        {
+                            "overview": "üêöí í öóîøêîøó äöäááá ôöóî åóäáêä, äáááíóå îøêîøóøâüê ááíó, êñåóäáêäöäá íóô, óî åóäáêäöäáá óôöóîøêîøóø öäáááíóå. ñåóäáêäö êöíóôöóî åóäáêäöäá íóôöó ñåóäá, äö êöíóôöóîøê äáêäöäááá ô åêñå îøóøâüêöíóôöó. øêîøóø öäáááíóå îøêîøóøâü áááí, åêñ êîøóøâüêö áí öóîøê äáêäöäáááíóå î åóäá øâüê. íóôöóîøêî áêäöäá íóôöóîøê, øóøâüêö áíóåêñ êîøóøâüêöíóô å îøêî áê âüêöíóôöóî åóäáêäöä öí íóåêñåóäáêäö êöíóôöóî åóäáêäöä…",
+                            "language": "ukr"
+                        }
+                    ],
+                    "aliases": [
+                        "גלי",
+                        "מק'ינלי היי",
+                        "Гли",
+                        "Лузеры",
+                        "Glee (2009)"
+                    ]
+                },
+                "tags": [
+                    {
+                        "id": 17,
+                        "tag": 1,
+                        "tagName": "Sub-Genre",
+                        "name": "LGBTQ+",
+                        "helpText": null
+                    },
+                    {
+                        "id": 182,
+                        "tag": 31,
+                        "tagName": "Geographic Location",
+                        "name": "America / United States",
+                        "helpText": null
+                    },
+                    {
+                        "id": 496,
+                        "tag": 11,
+                        "tagName": "Setting",
+                        "name": "High School",
+                        "helpText": null
+                    },
+                    {
+                        "id": 7,
+                        "tag": 1,
+                        "tagName": "Sub-Genre",
+                        "name": "Coming of Age",
+                        "helpText": null
+                    },
+                    {
+                        "id": 65,
+                        "tag": 3,
+                        "tagName": "TV Type or Format",
+                        "name": "Story-based Comedy",
+                        "helpText": "Comedy series where you must watch all episodes in order. Ex: The Marvelous Mrs. Maisel, Veep, The Good Place"
+                    },
+                    {
+                        "id": 101,
+                        "tag": 4,
+                        "tagName": "Time Period",
+                        "name": "2000s",
+                        "helpText": null
+                    },
+                    {
+                        "id": 102,
+                        "tag": 4,
+                        "tagName": "Time Period",
+                        "name": "2010s",
+                        "helpText": null
+                    }
+                ],
+                "contentRatings": [
+                    {
+                        "id": 246,
+                        "name": "TV-14",
+                        "country": "usa",
+                        "description": "Not suitable for children under 14",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    }
+                ],
+                "seasonTypes": [
+                    {
+                        "id": 1,
+                        "name": "Aired Order",
+                        "type": "official",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 2,
+                        "name": "DVD Order",
+                        "type": "dvd",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 3,
+                        "name": "Absolute Order",
+                        "type": "absolute",
+                        "alternateName": null
+                    }
+                ]
+            }
+        }
+    }
+}

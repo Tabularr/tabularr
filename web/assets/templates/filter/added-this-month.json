@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Added This Month",
+  "category": "Files",
+  "description": "Finds files added to the library within the last 30 days.",
+  "keywords": ["recent", "new", "date"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "created_at",
+        "operator": "gte",
+        "values": [
+          "30 days ago"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

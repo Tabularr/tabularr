@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Multiple Episode Files",
+  "category": "Series",
+  "description": "Finds the videos of episodes with more than one media file, such as two versions or copies. Subtitle and image files do not count.",
+  "keywords": [
+    "multiple",
+    "duplicates",
+    "versions",
+    "copies",
+    "episode"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_entry",
+        "field": "media_file_count",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Batch\Results;
+
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\WritePolicy;
+use App\Tasks\Batch\Results\BlockedReasons;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Audio\RemoveAudioTracks;
+use App\Tasks\User\Audio\RemoveNonEnglishAudio;
+use App\Tasks\User\Convert\ConvertToMp4;
+use App\Tasks\User\Fix\RepairDurationMismatch;
+use App\Tasks\User\Manage\AddToMediaManager;
+use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Metadata\LockMetadataInPlex;
+use App\Tasks\User\Metadata\RemovePlexmatchFiles;
+use App\Tasks\User\Metadata\UnlockMetadataInPlex;
+use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use PHPUnit\Framework\TestCase;
+
+/** Pins how a stored reason is told to be one the task could not act on. */
+final class BlockedReasonsTest extends TestCase
+{
+    public function testADeclaredReasonIsRecognizedWithItsPlaceholdersFilled(): void
+    {
+        self::assertTrue(BlockedReasons::contain(RepairDurationMismatch::class, 'The difference of 12.5 s is over the 10 s that is trimmed automatically'));
+        self::assertFalse(BlockedReasons::contain(RepairDurationMismatch::class, 'The difference of 12.5 s'));
+    }
+
+    /** A file left because of an option the person set is an ordinary skip. */
+    public function testAReasonAnOptionGivesIsAnOrdinarySkip(): void
+    {
+        self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, 'MP4 cannot hold PGS and VobSub subtitles. Set Incompatible Subtitle Handling to Drop Tracks to convert it without them'));
+        $reason = new \ReflectionClassConstant(RemoveAudioTracks::class, 'EVERY_TRACK_OUTSIDE_KEEP')->getValue();
+        self::assertIsString($reason);
+        self::assertFalse(BlockedReasons::contain(RemoveAudioTracks::class, $reason));
+        self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, FileReport::REASON_RUN_TIME_LIMIT));
+    }
+
+    /** The advice names an option, and a run from before that option's rename still reads the same. */
+    public function testARenamedOptionInTheAdviceStillMatches(): void
+    {
+        self::assertTrue(BlockedReasons::contain(RemoveNonEnglishAudio::class, 'Audio tracks are removed from MKV, MP4, M4V, and MOV files only. Turn on an option of another name'));
+        self::assertTrue(self::selected(RemoveNonEnglishAudio::class, 'Audio tracks are removed from MKV, MP4, M4V, and MOV files only. Turn on an option of another name'));
+    }
+
+    /** No task's reason for a file that needed nothing reads as one of its blocked reasons. */
+    public function testNoNeutralReasonOfATaskReadsAsBlocked(): void
+    {
+        $neutral = 0;
+        foreach ((new TaskRegistry())->builtIn() as $definition) {
+            $class = $definition->getClassName();
+            for ($reflection = class_exists($class) ? new \ReflectionClass($class) : false; $reflection !== false; $reflection = $reflection->getParentClass()) {
+                foreach ($reflection->getReflectionConstants() as $constant) {
+                    $declared = ($constant->getAttributes(SkipReason::class)[0] ?? null)?->newInstance();
+                    $text = $constant->getValue();
+                    if ($declared !== null && is_string($text)) {
+                        self::assertSame($declared->blocked, BlockedReasons::contain($class, $text), $class . ': ' . $text);
+                        self::assertSame($declared->blocked, self::selected($class, $text), $class . ' in SQL: ' . $text);
+                        $neutral += $declared->blocked ? 0 : 1;
+                    }
+                }
+            }
+        }
+        self::assertGreaterThan(100, $neutral);
+    }
+
+    /** The condition a count reads agrees with the row's own answer. */
+    public function testTheConditionSelectsWhatTheRowShows(): void
+    {
+        $tasks = [RepairDurationMismatch::class, ConvertToMp4::class, LockMetadataInPlex::class, RenameFiles::class, RenameToEpisodeOrder::class, ''];
+        $reasons = [
+            'The difference of 12.5 s is over the 10 s that is trimmed automatically',
+            'the difference of 12.5 s is over the 10 s that is trimmed automatically',
+            "Allow Locking Metadata is off in Tabularr's Plex connection",
+            FileReport::REASON_NOT_FOUND,
+            WritePolicy::LIBRARY_READ_ONLY_START . '/media/[tv]. Change its access.',
+            'No change',
+            '*',
+            '',
+        ];
+        foreach ($tasks as $task) {
+            foreach ($reasons as $reason) {
+                self::assertSame(BlockedReasons::contain($task, $reason), self::selected($task, $reason), $task . ': ' . $reason);
+            }
+        }
+        self::assertTrue(self::selected(RepairDurationMismatch::class, $reasons[0]));
+    }
+
+    /** A declared text's own wildcard characters stand for themselves. */
+    public function testADeclaredWildcardIsLiteral(): void
+    {
+        $globText = new \ReflectionMethod(BlockedReasons::class, 'globText')->invoke(null, 'a [b]? *');
+        self::assertIsString($globText);
+        $db = new SqliteConnection(':memory:');
+        self::assertSame([1, 0, 0], [
+            $db->querySingle("SELECT 'a [b]? *' GLOB '{$globText}'"),
+            $db->querySingle("SELECT 'a bx c' GLOB '{$globText}'"),
+            $db->querySingle("SELECT 'a [b]? other' GLOB '{$globText}'"),
+        ]);
+    }
+
+    public function testAReasonThatNeededNothingIsNot(): void
+    {
+        self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, 'Already an MP4, and Required Extensions does not list mp4'));
+        self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, FileReport::REASON_PROCESSED));
+        self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, ''));
+    }
+
+    /** The engine's own reasons hold for every task, and for one the registry no longer has. */
+    public function testTheEnginesReasonsHoldForEveryTask(): void
+    {
+        foreach ([FileReport::REASON_NOT_FOUND, WritePolicy::GLOBAL_READ_ONLY_MESSAGE, WritePolicy::LIBRARY_READ_ONLY_START . '/media/tv. Change its access in Settings → Libraries.'] as $reason) {
+            self::assertTrue(BlockedReasons::contain(ConvertToMp4::class, $reason), $reason);
+            self::assertTrue(BlockedReasons::contain('', $reason), $reason);
+        }
+        self::assertFalse(BlockedReasons::contain('App\\Gone\\Task', 'A file with that name already exists'));
+    }
+
+    /** A run keeps the text it stored, so a reason worded before Tabularr named itself still reads as blocked. */
+    public function testAReasonAnEarlierReleaseWroteStillReadsAsBlocked(): void
+    {
+        foreach ([
+            [ConvertToMp4::class, 'The app cannot write to /media/tv/Show/a.mkv: Permission denied.'],
+            ['', 'The app cannot write to /media/[tv]/a.mkv.'],
+            [AddToMediaManager::class, 'The app has no quality profile for this title'],
+        ] as [$task, $reason]) {
+            self::assertTrue(BlockedReasons::contain($task, $reason), $task . ': ' . $reason);
+            self::assertTrue(self::selected($task, $reason), $task . ' in SQL: ' . $reason);
+        }
+        self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, 'The app has no quality profile for this title'));
+    }
+
+    /** A run from before the permissions started with Allow stored the connection's name first, which may hold any character. */
+    public function testAPermissionReasonWordedBeforeAllowStillReadsAsBlocked(): void
+    {
+        $names = ['Plex', "Attic & <Den> 'Q'", 'Mr. Den', 'a*b?[c]', "two\nlines", 'Allow Locking Metadata is off in Tabularr'];
+        foreach ($names as $name) {
+            foreach ([
+                [LockMetadataInPlex::class, $name . ' does not let Tabularr lock metadata'],
+                [UnlockMetadataInPlex::class, $name . ' does not let Tabularr lock metadata'],
+                [WritePlexmatchFiles::class, $name . ' does not let Tabularr write watch history'],
+                [RemovePlexmatchFiles::class, $name . ' does not let Tabularr write watch history'],
+            ] as [$task, $reason]) {
+                self::assertTrue(BlockedReasons::contain($task, $reason), $task . ': ' . $reason);
+                self::assertTrue(self::selected($task, $reason), $task . ' in SQL: ' . $reason);
+            }
+        }
+        foreach (['Plex does not let Tabularr lock metadata', ' does not let Tabularr lock metadata', 'Plex does not let Tabularr lock metadata.'] as $reason) {
+            self::assertFalse(BlockedReasons::contain(ConvertToMp4::class, $reason), $reason);
+            self::assertSame(BlockedReasons::contain(LockMetadataInPlex::class, $reason), self::selected(LockMetadataInPlex::class, $reason), $reason);
+        }
+        self::assertFalse(BlockedReasons::contain(LockMetadataInPlex::class, 'Plex does not let Tabularr write watch history'));
+    }
+
+    /** Each earlier wording stands beside a reason that is still blocked, so none outlives its reason. */
+    public function testEachEarlierWordingBelongsToABlockedReasonOfNow(): void
+    {
+        $blocked = [WritePolicy::LIBRARY_READ_ONLY_START, WritePolicy::NOT_WRITABLE_START];
+        foreach ((new TaskRegistry())->builtIn() as $definition) {
+            $class = $definition->getClassName();
+            for ($reflection = class_exists($class) ? new \ReflectionClass($class) : false; $reflection !== false; $reflection = $reflection->getParentClass()) {
+                foreach ($reflection->getReflectionConstants() as $constant) {
+                    $text = $constant->getValue();
+                    if (is_string($text) && ($constant->getAttributes(SkipReason::class)[0] ?? null)?->newInstance()->blocked === true) {
+                        $blocked[] = $text;
+                    }
+                }
+            }
+        }
+
+        $earlier = new \ReflectionClassConstant(BlockedReasons::class, 'EARLIER')->getValue();
+        self::assertIsArray($earlier);
+        self::assertNotSame([], $earlier);
+        self::assertSame([], array_values(array_diff(array_keys($earlier), $blocked)), 'These reasons are no longer blocked, so their earlier wording goes too.');
+    }
+
+    /** A child gives the reasons its parents declare too. */
+    public function testAParentsReasonsHoldForItsChild(): void
+    {
+        self::assertTrue(BlockedReasons::contain(LockMetadataInPlex::class, "Allow Locking Metadata is off in Tabularr's Plex connection"));
+    }
+
+    private static function selected(string $taskClass, string $reason): bool
+    {
+        $condition = BlockedReasons::condition($taskClass, 'summary', new SqlPlaceholderAllocator());
+        $db = new SqliteConnection(':memory:');
+        $statement = $db->prepare('SELECT ' . $condition->sql . ' FROM (SELECT :reason AS summary)');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':reason', $reason, SQLITE3_TEXT);
+        foreach ($condition->bindings as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+
+        return ($result->fetchArray(SQLITE3_NUM) ?: [0])[0] === 1;
+    }
+}

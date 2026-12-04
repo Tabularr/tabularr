@@ -1,0 +1,232 @@
+{
+  "floor": {
+    "chrome": 123,
+    "edge": 123,
+    "firefox": 128,
+    "safari": 17
+  },
+  "faults": {
+    "fault/replace-children-fragment": {
+      "without": {"safari": 17.4},
+      "instead": "Safari 17.0 shows nothing after replaceChildren(fragment). Spread the fragment's childNodes."
+    },
+    "fault/color-mix-no-hue-in-oklch": {
+      "without": {"chrome": null, "edge": null, "safari": null},
+      "instead": "The mix turns to another hue there. Mix in oklab, which draws the same color in today's browsers."
+    },
+    "fault/color-mix-none-hue": {
+      "without": {"chrome": null, "edge": null},
+      "instead": "Chrome 123 reads the missing hue as a lack of blue. Mix the ground's -mix token, whose hue is a number."
+    },
+    "fault/details-marker": {
+      "without": {"safari": null},
+      "instead": "Safari draws its triangle on the summary. Give one of its classes a ::-webkit-details-marker rule with display: none."
+    }
+  },
+  "resets": [
+    {
+      "file": "web/assets/css/app/base.css",
+      "selector": "button",
+      "declaration": "align-items: normal",
+      "reason": "Safari 17 and Chrome 123 start a button at flex-start, so a flex or grid button does not stretch its content there."
+    },
+    {
+      "file": "web/assets/css/app/base.css",
+      "selector": "input[type=\"search\"]",
+      "declaration": "appearance: none",
+      "reason": "WebKit on Linux, which the desktop window uses there, draws the system's search field under the app's."
+    },
+    {
+      "file": "web/assets/css/app/base.css",
+      "selector": "::placeholder",
+      "declaration": "opacity: 1",
+      "reason": "Firefox draws a placeholder at 54% of its color."
+    },
+    {
+      "file": "web/assets/css/app/base.css",
+      "selector": "::-webkit-scrollbar-thumb",
+      "declaration": "min-height: 32px",
+      "reason": "Safari before 18.2 shrinks a styled thumb to a sliver beside a long list."
+    }
+  ],
+  "degrades": {
+    "api/CSS/highlights_static": {
+      "reason": "Tested for first. Without it, a Bulk Rename selection is not highlighted on the other rows.",
+      "files": [
+        "web/assets/js/app/bulk-rename-selection-preview.js"
+      ]
+    },
+    "api/Highlight": {
+      "reason": "Tested for first, with CSS.highlights.",
+      "files": [
+        "web/assets/js/app/bulk-rename-selection-preview.js"
+      ]
+    },
+    "css/selectors/highlight": {
+      "reason": "The look of the same highlight.",
+      "files": [
+        "web/assets/css/app/bulk-rename.css"
+      ]
+    },
+    "api/Window/requestIdleCallback": {
+      "reason": "Tested for first. A timer stands in for it.",
+      "files": [
+        "web/assets/js/app/bulk-rename.js",
+        "web/assets/js/app/media-grid.js"
+      ]
+    },
+    "api/IdleDeadline/timeRemaining": {
+      "reason": "The timer that stands in for the idle callback passes its own.",
+      "files": [
+        "web/assets/js/app/media-grid.js"
+      ]
+    },
+    "api/Element/checkVisibility": {
+      "reason": "Tested for first. Without it, a hidden control counts as visible.",
+      "files": [
+        "web/assets/js/app/builder-keys.js",
+        "web/assets/js/app/modal-focus.js"
+      ]
+    },
+    "api/CanvasRenderingContext2D/letterSpacing": {
+      "reason": "Without it, the label on a status icon is drawn with no letter spacing, and the top search field measures its placeholder with none, which is the field's own spacing, so the measure is the same.",
+      "files": [
+        "web/assets/js/app/media-grid.js",
+        "web/assets/js/app/top-search.js"
+      ]
+    },
+    "api/CanvasRenderingContext2D/font": {
+      "reason": "Safari 17 reads every font the app sets and differs only in the weight it reads back."
+    },
+    "api/KeyboardEvent/repeat": {
+      "reason": "Chrome 123 has it and misses one case, several keys held down at once."
+    },
+    "css/types/color/oklch/relative_syntax": {
+      "reason": "Safari 17 reads all but a calculated hue, which tokens.css restates in degrees.",
+      "files": [
+        "web/assets/css/app/tokens.css"
+      ]
+    },
+    "css/properties/field-sizing": {
+      "reason": "A field keeps a fixed size where it would grow with its text."
+    },
+    "css/properties/field-sizing/content": {
+      "reason": "The same."
+    },
+    "css/properties/accent-color": {
+      "reason": "Safari 17 has it and does not raise the contrast of the mark in a checkbox."
+    },
+    "css/properties/scrollbar-color": {
+      "reason": "Safari draws its own scrollbar colors."
+    },
+    "css/properties/scrollbar-width": {
+      "reason": "Safari 17 draws scrollbars at its own width."
+    },
+    "css/properties/scrollbar-width/thin": {
+      "reason": "The same."
+    },
+    "css/properties/scrollbar-width/auto": {
+      "reason": "The same."
+    },
+    "css/properties/scrollbar-width/none": {
+      "reason": "The same."
+    },
+    "css/properties/scrollbar-gutter": {
+      "reason": "Safari 17 keeps no room for a scrollbar, so content moves by its width when one appears."
+    },
+    "css/properties/scrollbar-gutter/stable": {
+      "reason": "The same."
+    },
+    "css/properties/scrollbar-gutter/auto": {
+      "reason": "The same."
+    },
+    "css/properties/text-wrap": {
+      "reason": "A paragraph breaks its lines the usual way."
+    },
+    "css/properties/text-wrap/pretty": {
+      "reason": "The same."
+    },
+    "css/properties/text-wrap/balance": {
+      "reason": "The same."
+    },
+    "css/properties/overscroll-behavior": {
+      "reason": "Every browser has it and some ignore it on a box with nothing to scroll."
+    },
+    "css/properties/overscroll-behavior-x": {
+      "reason": "The same."
+    },
+    "css/properties/content-visibility": {
+      "reason": "Safari 17 draws the whole of a long list at once, which takes longer."
+    },
+    "css/properties/content-visibility/auto": {
+      "reason": "The same."
+    },
+    "css/properties/content-visibility/visible": {
+      "reason": "The same."
+    },
+    "css/properties/overflow-anchor": {
+      "reason": "Safari never anchors a scroll, which is what the app asks for."
+    },
+    "css/properties/overflow-anchor/none": {
+      "reason": "The same."
+    },
+    "css/properties/forced-color-adjust": {
+      "reason": "Safari has no forced colors to adjust to."
+    },
+    "css/properties/forced-color-adjust/none": {
+      "reason": "The same."
+    },
+    "css/properties/break-after/avoid": {
+      "reason": "A printed page may break after a heading."
+    },
+    "css/selectors/marker": {
+      "reason": "Safari reads the color and the size of a marker, which is what the app sets."
+    },
+    "css/selectors/details-content": {
+      "reason": "A closed disclosure prints closed.",
+      "files": [
+        "web/assets/css/app/reference-disclosure.css"
+      ]
+    },
+    "css/selectors/-webkit-scrollbar": {
+      "reason": "Firefox takes scrollbar-color and scrollbar-width instead.",
+      "files": [
+        "web/assets/css/app/base.css",
+        "web/assets/css/app/library-stats-panel.css"
+      ]
+    },
+    "css/selectors/-webkit-scrollbar-track": {
+      "reason": "Firefox takes scrollbar-color and scrollbar-width instead.",
+      "files": [
+        "web/assets/css/app/base.css"
+      ]
+    },
+    "css/selectors/-webkit-scrollbar-thumb": {
+      "reason": "Firefox takes scrollbar-color and scrollbar-width instead.",
+      "files": [
+        "web/assets/css/app/base.css"
+      ]
+    },
+    "css/selectors/-webkit-search-cancel-button": {
+      "reason": "Firefox draws no such button.",
+      "files": [
+        "web/assets/css/app/top-search.css"
+      ]
+    },
+    "html/global_attributes/autocorrect": {
+      "reason": "A sign-in field may be corrected as it is typed."
+    },
+    "html/global_attributes/autocapitalize": {
+      "reason": "It acts on a touch keyboard, which no Mac has."
+    },
+    "api/KeyboardEvent/isComposing": {
+      "reason": "Safari has it and answers false for the key that ends a composition."
+    },
+    "api/InputEvent/isComposing": {
+      "reason": "Safari has it and differs in the same case."
+    },
+    "api/Window/devicePixelRatio": {
+      "reason": "Safari has it and keeps its value when the page is zoomed."
+    }
+  }
+}

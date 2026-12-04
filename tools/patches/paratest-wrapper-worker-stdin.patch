@@ -1,0 +1,95 @@
+ParaTest writes each test line straight to its worker's stdin pipe.
+
+Written against brianium/paratest 7.24.1 and symfony/process 8.1.6.
+
+WrapperWorker handed each line to a Symfony Process InputStream. Symfony writes stdin only after
+stream_select reports the pipe writable, and PHP's Windows select() reports a pipe writable only
+while its handle is signaled. About one ParaTest run in 190 under load had one fresh stdin pipe
+that never was, so that worker waited in fgets(STDIN) for its first test and ParaTest waited for
+the worker forever. The patch reads the pipe through Symfony's private Process::$processPipes
+and writes to it directly. ParaTest keeps at most one test line and the exit command pending per
+worker, far below a pipe buffer, so the write never blocks. docs/MERGE_GATES.md "A stalled worker"
+has the measurements.
+
+--- a/src/WrapperRunner/WrapperWorker.php
++++ b/src/WrapperRunner/WrapperWorker.php
+@@ -5,6 +5,7 @@ declare(strict_types=1);
+ namespace ParaTest\WrapperRunner;
+ 
+ use ParaTest\Options;
++use ReflectionProperty;
+ use SplFileInfo;
+ use Symfony\Component\Console\Output\OutputInterface;
+ use Symfony\Component\Process\InputStream;
+@@ -16,11 +17,14 @@ use function assert;
+ use function clearstatcache;
+ use function file_get_contents;
+ use function filesize;
++use function fwrite;
+ use function implode;
+ use function is_array;
++use function is_resource;
+ use function is_string;
+ use function serialize;
+ use function sprintf;
++use function substr;
+ use function touch;
+ use function uniqid;
+ 
+@@ -45,6 +49,8 @@ final class WrapperWorker
+     private Process $process;
+     private int $inExecution = 0;
+     private InputStream $input;
++    /** @var resource|null */
++    private $stdin = null;
+     private int $exitCode = -1;
+ 
+     /** @param non-empty-string[] $parameters */
+@@ -171,6 +177,29 @@ final class WrapperWorker
+     public function start(): void
+     {
+         $this->process->start();
++        // Symfony Process writes stdin only after stream_select reports the pipe writable, and
++        // PHP's Windows select() never reports some fresh pipes writable, so a worker waited
++        // forever for its first test. Lines go straight to the pipe. The InputStream stays
++        // empty and open, so Symfony neither writes to stdin nor closes it.
++        $pipes = (new ReflectionProperty(Process::class, 'processPipes'))->getValue($this->process);
++        $this->stdin = $pipes->pipes[0] ?? null;
++    }
++
++    /**
++     * Writes a whole line to the worker's stdin, and nothing once the pipe has closed.
++     *
++     * A closed or broken pipe means the worker ended, which isRunning() reports as a crash.
++     */
++    private function writeLine(string $line): void
++    {
++        while ($line !== '' && is_resource($this->stdin)) {
++            $written = @fwrite($this->stdin, $line);
++            if ($written === false) {
++                return;
++            }
++
++            $line = substr($line, $written);
++        }
+     }
+ 
+     public function getWorkerCrashedException(?Throwable $previousException = null): WorkerCrashedException
+@@ -190,7 +219,7 @@ final class WrapperWorker
+             $this->output->write("Process {$this->token} executing: {$test}\n");
+         }
+ 
+-        $this->input->write($test . "\n");
++        $this->writeLine($test . "\n");
+         $this->currentlyExecuting = $test;
+         ++$this->inExecution;
+     }
+@@ -202,7 +231,7 @@ final class WrapperWorker
+ 
+     public function stop(): void
+     {
+-        $this->input->write(self::COMMAND_EXIT);
++        $this->writeLine(self::COMMAND_EXIT);
+     }
+ 
+     public function isFree(): bool

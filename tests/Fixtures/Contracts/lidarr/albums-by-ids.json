@@ -1,0 +1,499 @@
+{
+    "product": "lidarr",
+    "case": "albums-by-ids",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The repeated-parameter form (albumIds=1&albumIds=2). The comma-separated form answers 400, and the unfiltered /album is the entire known discography (~610 MB). foreignAlbumId here is the MusicBrainz release group the delete-exclusion check reads.",
+    "trimmed": {
+        "/0/releases": 32,
+        "/0/releases/1/media": 4,
+        "/0/genres": 17,
+        "/0/artist/links": 104,
+        "/0/artist/images": 4,
+        "/0/artist/genres": 17,
+        "/0/links": 9,
+        "/1/releases": 19,
+        "/1/genres": 12,
+        "/1/artist/links": 104,
+        "/1/artist/images": 4,
+        "/1/artist/genres": 17,
+        "/1/links": 10
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/album?albumIds=76929&albumIds=14",
+        "query": {
+            "albumIds": [
+                "76929",
+                "14"
+            ]
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:03 GMT"
+        },
+        "body": [
+            {
+                "title": "Jgs (Mqaauhかl Pwdvakt)",
+                "disambiguation": "",
+                "overview": "Lqz (Awzlua'm Zcmrqpf) fz vdj mklqzd aw-luazmszc rqpfe fz vdj Mklqzdqa zluazm-zcmrqpfeuf Mvdjam Lqzdq. Zl azm zcmrqpfe fz Vdjamklq 12, 2021, sz Mrqpfeuf Mvdjamk, zd awzl az Szcmr'p eu-zmvdjamkl zdqawzl azmszcmrq feu 2019 amklqzd awzl azm zcmrqp eufzmvdjam lq dqa zlua mszcmrq. Euf mvdja kl z qa-zluazmszc rq Feufz'v jamklq dqawzl azmsz, Rqp (2012).\nAmk (Zdqawz'u Zmszcmr) feufzmvd am-lqzdqawz uazmszc…",
+                "artistId": 1,
+                "foreignAlbumId": "219e6ac4-cfa5-e930-5165-def08cce2b9a",
+                "monitored": false,
+                "anyReleaseOk": true,
+                "profileId": 1,
+                "duration": 7839831,
+                "albumType": "Album",
+                "secondaryTypes": [],
+                "ratings": {
+                    "votes": 16,
+                    "value": 7.4
+                },
+                "releaseDate": "2021-11-11T00:00:00Z",
+                "releases": [
+                    {
+                        "id": 627,
+                        "albumId": 14,
+                        "foreignReleaseId": "3497c6a7-67ea-8b1a-bec5-9bc59322f49d",
+                        "title": "Cnm (Zkgusy木i chrcdtg)",
+                        "status": "Official",
+                        "duration": 7839831,
+                        "trackCount": 30,
+                        "mediumCount": 2,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            },
+                            {
+                                "mediumNumber": 2,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            }
+                        ],
+                        "disambiguation": "gnomevov",
+                        "country": [
+                            "Australia"
+                        ],
+                        "label": [
+                            "Ctfdwuhu Bmjsvyp"
+                        ],
+                        "format": "2xCD",
+                        "monitored": false
+                    },
+                    {
+                        "id": 628,
+                        "albumId": 14,
+                        "foreignReleaseId": "aaa212af-0aa4-165d-2da3-abb9d4fb8ce2",
+                        "title": "Cnm (Zkgusy木i chrcdtg)",
+                        "status": "Official",
+                        "duration": 0,
+                        "trackCount": 30,
+                        "mediumCount": 4,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "12\" Vinyl"
+                            },
+                            {
+                                "mediumNumber": 2,
+                                "mediumName": "",
+                                "mediumFormat": "12\" Vinyl"
+                            },
+                            {
+                                "mediumNumber": 3,
+                                "mediumName": "",
+                                "mediumFormat": "12\" Vinyl"
+                            }
+                        ],
+                        "disambiguation": "Nlsdsp redbydtdg, LKQ",
+                        "country": [
+                            "United States"
+                        ],
+                        "label": [
+                            "Ctfdwuhu Bmjsvyp"
+                        ],
+                        "format": "4x12\" Vinyl",
+                        "monitored": false
+                    },
+                    {
+                        "id": 629,
+                        "albumId": 14,
+                        "foreignReleaseId": "de85fec5-cdff-bc02-fb3f-d7cb6eec14e5",
+                        "title": "Cnm (Zkgusy木i chrcdtg)",
+                        "status": "Official",
+                        "duration": 7839831,
+                        "trackCount": 30,
+                        "mediumCount": 2,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            },
+                            {
+                                "mediumNumber": 2,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            }
+                        ],
+                        "disambiguation": "dqeseb",
+                        "country": [
+                            "United Kingdom",
+                            "United States"
+                        ],
+                        "label": [
+                            "Ctfdwuhu Bmjsvyp"
+                        ],
+                        "format": "2xCD",
+                        "monitored": false
+                    }
+                ],
+                "genres": [
+                    "Country Pop",
+                    "Country",
+                    "Pop"
+                ],
+                "mediumCount": 2,
+                "media": [
+                    {
+                        "mediumNumber": 1,
+                        "mediumName": "",
+                        "mediumFormat": "CD"
+                    },
+                    {
+                        "mediumNumber": 2,
+                        "mediumName": "",
+                        "mediumFormat": "CD"
+                    }
+                ],
+                "artist": {
+                    "status": "continuing",
+                    "ended": false,
+                    "artistName": "Rzbdnm Eezgh",
+                    "foreignArtistId": "d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                    "tadbId": 0,
+                    "discogsId": 0,
+                    "artistType": "Person",
+                    "disambiguation": "",
+                    "links": [
+                        {
+                            "url": "https://link.fixture/",
+                            "name": "jwiwludhwcr"
+                        },
+                        {
+                            "url": "https://link.fixture/zwiwdbqtqmg",
+                            "name": "gshvktt"
+                        },
+                        {
+                            "url": "https://link.fixture/xecic/abinxam/d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                            "name": "icq"
+                        }
+                    ],
+                    "nextAlbum": null,
+                    "lastAlbum": null,
+                    "images": [
+                        {
+                            "coverType": "fanart",
+                            "remoteUrl": "https://link.fixture/ulnnb/bymja://rdbzoe.rfordv.wj/gulnnb/bymja-mhrdbz-4b718553zw3yg.jpg",
+                            "extension": ".jpg"
+                        },
+                        {
+                            "coverType": "banner",
+                            "remoteUrl": "https://link.fixture/vffzu/zbrvt://sxijxb.aalmrv.on/tvffzu/zbrvt-fasxij-38649mrv3o7ut.jpg",
+                            "extension": ".jpg"
+                        },
+                        {
+                            "coverType": "poster",
+                            "remoteUrl": "https://link.fixture/dnkwb/lovrq://ekoxdd.wcvfun.cc/ldnkwb/lovrq-cnekox-5nw2vfu50c87l.jpg",
+                            "extension": ".jpg"
+                        }
+                    ],
+                    "path": "/fixtures/media/Todip/Rzbdnm Eezgh",
+                    "qualityProfileId": 1,
+                    "metadataProfileId": 1,
+                    "monitored": true,
+                    "monitorNewItems": "all",
+                    "genres": [
+                        "Pop",
+                        "Country",
+                        "Country Pop"
+                    ],
+                    "cleanName": "jwiwludhwcr",
+                    "sortName": "fknlvi vgbek",
+                    "tags": [
+                        2
+                    ],
+                    "added": "2023-07-15T19:12:27Z",
+                    "ratings": {
+                        "votes": 39,
+                        "value": 8.3
+                    },
+                    "id": 1
+                },
+                "images": [
+                    {
+                        "coverType": "cover",
+                        "url": "/MediaCover/Albums/14/cover.jpg?lastWrite=639233843539897057",
+                        "remoteUrl": "https://link.fixture/rawrm/egqoa://jzwkautdapborfa.ger/wrmxegq/ebf9e89f-5627-6ca9-fbb0-39f73e9eeff9/10862338572-1052.jpg",
+                        "extension": ".jpg"
+                    },
+                    {
+                        "coverType": "disc",
+                        "url": "/MediaCover/Albums/14/disc.jpg",
+                        "remoteUrl": "https://link.fixture/hwycq/thvxq://diydssajtrezufr.kxh/ycqkthv/98c4605a-fcee-757b-cfcc-3f61dfee9cee/80988891327-5590.jpg",
+                        "extension": ".jpg"
+                    }
+                ],
+                "links": [
+                    {
+                        "url": "https://link.fixture/gyqk/U448989106",
+                        "name": "wkekuumr"
+                    },
+                    {
+                        "url": "https://link.fixture/mlcckj/Rpucyr-ozahz/Jfq-bquiahv-mlcckje",
+                        "name": "ktsrhz"
+                    },
+                    {
+                        "url": "https://link.fixture/asdmfm/9295624",
+                        "name": "rjhavfr"
+                    }
+                ],
+                "statistics": {
+                    "trackFileCount": 30,
+                    "trackCount": 30,
+                    "totalTrackCount": 30,
+                    "sizeOnDisk": 257267140,
+                    "percentOfTracks": 100
+                },
+                "id": 14
+            },
+            {
+                "title": "Djuua Eyy (Nhesoxさj Hlbvfeg)",
+                "disambiguation": "",
+                "overview": "Wjiaf Eql (Cirxcb'l Lauhcza) pc wji fveql uc-rxcbxlfl uhcza cp swj Afveqlxu irxcbx-flauhczakc Cswjia Veqlx. Ir cbx flauhcza cp Swji 1, 2023, rx Bxlflauh Zakcpcs, ia veql uc Rxcbx'f au-czakcpcsw iafveql ucirxcbxl lau 2019 pcswjia veql uci xcbxlf auhczakcpc wj afv qlxu irxcbxl. Auh zakcp sw i fv-qlxucirxc xl Lauhc'a cpcsw iafveq xucir, Bxlfl Uhc (2010). Iaf eqlxucirx bxl la-hczakcpcs ji fve lxuci Xc…",
+                "artistId": 1,
+                "foreignAlbumId": "2befa9bd-fc92-bf6f-bbda-4aeb2d2c2bcf",
+                "monitored": true,
+                "anyReleaseOk": true,
+                "profileId": 0,
+                "duration": 6284098,
+                "albumType": "Album",
+                "secondaryTypes": [],
+                "ratings": {
+                    "votes": 10,
+                    "value": 6.6
+                },
+                "releaseDate": "2023-07-07T00:00:00Z",
+                "releases": [
+                    {
+                        "id": 200090,
+                        "albumId": 76929,
+                        "foreignReleaseId": "ea6eaafc-edef-776f-02e5-a3aebdefca6e",
+                        "title": "Yfmko Tsx (Fjeylk'd Vcwwyki) = らあたわ (山なた空な木)",
+                        "status": "Official",
+                        "duration": 6284098,
+                        "trackCount": 22,
+                        "mediumCount": 2,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            },
+                            {
+                                "mediumNumber": 2,
+                                "mediumName": "Cbib xix Npecl",
+                                "mediumFormat": "CD"
+                            }
+                        ],
+                        "disambiguation": "",
+                        "country": [
+                            "Taiwan"
+                        ],
+                        "label": [],
+                        "format": "2xCD",
+                        "monitored": true
+                    },
+                    {
+                        "id": 200091,
+                        "albumId": 76929,
+                        "foreignReleaseId": "6d9dc4d1-dde0-2f9c-0fac-46b1d109639f",
+                        "title": "Xskpn Btu (Qpmvwkわl ybdarib)",
+                        "status": "Official",
+                        "duration": 6282000,
+                        "trackCount": 22,
+                        "mediumCount": 1,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "Digital Media"
+                            }
+                        ],
+                        "disambiguation": "",
+                        "country": [
+                            "[Worldwide]"
+                        ],
+                        "label": [
+                            "Rzbdnm Eezgh"
+                        ],
+                        "format": "Digital Media",
+                        "monitored": false
+                    },
+                    {
+                        "id": 200092,
+                        "albumId": 76929,
+                        "foreignReleaseId": "c6fa4118-ecfc-09bf-0b3a-dafef6150a1a",
+                        "title": "Xskpn Btu (Qpmvwkわl ybdarib)",
+                        "status": "Official",
+                        "duration": 6282000,
+                        "trackCount": 22,
+                        "mediumCount": 1,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "Digital Media"
+                            }
+                        ],
+                        "disambiguation": "",
+                        "country": [
+                            "Australia",
+                            "United States"
+                        ],
+                        "label": [
+                            "Rzbdnm Eezgh"
+                        ],
+                        "format": "Digital Media",
+                        "monitored": false
+                    }
+                ],
+                "genres": [
+                    "Pop Rock",
+                    "Country Pop",
+                    "Country"
+                ],
+                "mediumCount": 2,
+                "media": [
+                    {
+                        "mediumNumber": 1,
+                        "mediumName": "",
+                        "mediumFormat": "CD"
+                    },
+                    {
+                        "mediumNumber": 2,
+                        "mediumName": "Cbib xix Npecl",
+                        "mediumFormat": "CD"
+                    }
+                ],
+                "artist": {
+                    "status": "continuing",
+                    "ended": false,
+                    "artistName": "Rzbdnm Eezgh",
+                    "foreignArtistId": "d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                    "tadbId": 0,
+                    "discogsId": 0,
+                    "artistType": "Person",
+                    "disambiguation": "",
+                    "links": [
+                        {
+                            "url": "https://link.fixture/",
+                            "name": "jwiwludhwcr"
+                        },
+                        {
+                            "url": "https://link.fixture/zwiwdbqtqmg",
+                            "name": "gshvktt"
+                        },
+                        {
+                            "url": "https://link.fixture/xecic/abinxam/d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                            "name": "icq"
+                        }
+                    ],
+                    "nextAlbum": null,
+                    "lastAlbum": null,
+                    "images": [
+                        {
+                            "coverType": "fanart",
+                            "remoteUrl": "https://link.fixture/ulnnb/bymja://rdbzoe.rfordv.wj/gulnnb/bymja-mhrdbz-4b718553zw3yg.jpg",
+                            "extension": ".jpg"
+                        },
+                        {
+                            "coverType": "banner",
+                            "remoteUrl": "https://link.fixture/vffzu/zbrvt://sxijxb.aalmrv.on/tvffzu/zbrvt-fasxij-38649mrv3o7ut.jpg",
+                            "extension": ".jpg"
+                        },
+                        {
+                            "coverType": "poster",
+                            "remoteUrl": "https://link.fixture/dnkwb/lovrq://ekoxdd.wcvfun.cc/ldnkwb/lovrq-cnekox-5nw2vfu50c87l.jpg",
+                            "extension": ".jpg"
+                        }
+                    ],
+                    "path": "/fixtures/media/Todip/Rzbdnm Eezgh",
+                    "qualityProfileId": 1,
+                    "metadataProfileId": 1,
+                    "monitored": true,
+                    "monitorNewItems": "all",
+                    "genres": [
+                        "Pop",
+                        "Country",
+                        "Country Pop"
+                    ],
+                    "cleanName": "jwiwludhwcr",
+                    "sortName": "fknlvi vgbek",
+                    "tags": [
+                        2
+                    ],
+                    "added": "2023-07-15T19:12:27Z",
+                    "ratings": {
+                        "votes": 39,
+                        "value": 8.3
+                    },
+                    "id": 1
+                },
+                "images": [
+                    {
+                        "coverType": "cover",
+                        "url": "/MediaCover/Albums/76929/cover.jpg?lastWrite=639233843553509641",
+                        "remoteUrl": "https://link.fixture/mitsn/fflzn://rqqpgdfygtkdicc.com/tsnzffl/c6fa4118-ecfc-09bf-0b3a-dafef6150a1a/88323542381-4408.jpg",
+                        "extension": ".jpg"
+                    },
+                    {
+                        "coverType": "disc",
+                        "url": "/MediaCover/Albums/76929/disc.jpg",
+                        "remoteUrl": "https://link.fixture/tuowm/nehuo://yftibxckhbctaer.umt/owmfneh/229c2ba7-d2ba-faed-b07b-a5e9abfe22dc/79019861367-6950.jpg",
+                        "extension": ".jpg"
+                    }
+                ],
+                "links": [
+                    {
+                        "url": "https://link.fixture/fdkbnv/Ekbxdu-urwfc/Npiom-obs-yufdkbn-hekbxdu",
+                        "name": "ktsrhz"
+                    },
+                    {
+                        "url": "https://link.fixture/ljhx/E041380146",
+                        "name": "wkekuumr"
+                    },
+                    {
+                        "url": "https://link.fixture/qtdi.mkc?jaxz=32252",
+                        "name": "ciesnrsuxzsj"
+                    }
+                ],
+                "statistics": {
+                    "trackFileCount": 22,
+                    "trackCount": 22,
+                    "totalTrackCount": 22,
+                    "sizeOnDisk": 252977736,
+                    "percentOfTracks": 100
+                },
+                "id": 76929
+            }
+        ]
+    }
+}

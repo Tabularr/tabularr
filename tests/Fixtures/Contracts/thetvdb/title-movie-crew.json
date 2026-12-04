@@ -1,0 +1,318 @@
+{
+    "product": "thetvdb",
+    "case": "title-movie-crew",
+    "product_version": "4",
+    "recorded_at": "2026-11-29T12:45:56+00:00",
+    "why": "A movie record lists its whole crew among its characters, here a Host and two people of the type Executive Producer before the actors and guest stars.",
+    "trimmed": {
+        "/data/characters": 35,
+        "/data/tagOptions": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/movies/364064/extended?meta=translations&short=true",
+        "query": {
+            "meta": "translations",
+            "short": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 29 Nov 2026 12:45:56 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 364064,
+                "name": "SNL50: The Homecoming Concert",
+                "slug": "nnm49-yel-bxehyyasoa-cfaldbd",
+                "image": "https://artworks.thetvdb.com/banners/v4/movie/364064/posters/67b1769c75844.jpg",
+                "nameTranslations": [
+                    "eng"
+                ],
+                "overviewTranslations": [
+                    "eng",
+                    "eng"
+                ],
+                "aliases": [],
+                "score": 0,
+                "runtime": 180,
+                "status": {
+                    "id": 5,
+                    "name": "Released",
+                    "recordType": "movie",
+                    "keepUpdated": true
+                },
+                "lastUpdated": "2025-11-10 23:03:22",
+                "year": "2025",
+                "trailers": null,
+                "genres": [
+                    {
+                        "id": 29,
+                        "name": "Musical",
+                        "slug": "wxsuyup"
+                    }
+                ],
+                "releases": [
+                    {
+                        "country": "usa",
+                        "date": "2025-02-14",
+                        "detail": null
+                    }
+                ],
+                "artworks": [
+                    {
+                        "id": 64254670,
+                        "image": "https://artworks.thetvdb.com/banners/v4/movie/364064/backgrounds/67b176df2f1f6.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/v4/movie/364064/backgrounds/67b176df2f1f6_t.jpg",
+                        "language": null,
+                        "type": 15,
+                        "score": 100000,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": false
+                    },
+                    {
+                        "id": 64255458,
+                        "image": "https://artworks.thetvdb.com/banners/v4/movie/364064/backgrounds/67b25fd9c2121.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/v4/movie/364064/backgrounds/67b25fd9c2121_t.jpg",
+                        "language": "eng",
+                        "type": 15,
+                        "score": 100000,
+                        "width": 1920,
+                        "height": 1080,
+                        "includesText": true
+                    },
+                    {
+                        "id": 64254668,
+                        "image": "https://artworks.thetvdb.com/banners/v4/movie/364064/posters/67b1769c75844.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/v4/movie/364064/posters/67b1769c75844_t.jpg",
+                        "language": "eng",
+                        "type": 14,
+                        "score": 100000,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true
+                    }
+                ],
+                "remoteIds": [
+                    {
+                        "id": "tt35635144",
+                        "type": 2,
+                        "sourceName": "IMDB"
+                    }
+                ],
+                "characters": [
+                    {
+                        "id": 69300899,
+                        "name": "Jimmy Fallon",
+                        "peopleId": 310808,
+                        "seriesId": null,
+                        "series": null,
+                        "movie": null,
+                        "movieId": 364064,
+                        "episodeId": null,
+                        "type": 10,
+                        "image": "",
+                        "sort": 1,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Host",
+                        "personName": "Jimmy Fallon",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/person/310808/primary.jpg"
+                    },
+                    {
+                        "id": 69300900,
+                        "name": null,
+                        "peopleId": 280194,
+                        "seriesId": null,
+                        "series": null,
+                        "movie": null,
+                        "movieId": 364064,
+                        "episodeId": null,
+                        "type": 11,
+                        "image": "",
+                        "sort": 2,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Executive Producer",
+                        "personName": "Lorne Michaels",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/280194/photo/6755de283c1a5.jpg"
+                    },
+                    {
+                        "id": 69300901,
+                        "name": null,
+                        "peopleId": 384852,
+                        "seriesId": null,
+                        "series": null,
+                        "movie": null,
+                        "movieId": 364064,
+                        "episodeId": null,
+                        "type": 11,
+                        "image": "",
+                        "sort": 3,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Executive Producer",
+                        "personName": "Mark Ronson",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/384852/photo/60ff246b5d2eb.jpg"
+                    }
+                ],
+                "budget": "0.00",
+                "boxOffice": "0.00",
+                "boxOfficeUS": "",
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "audioLanguages": null,
+                "subtitleLanguages": null,
+                "studios": null,
+                "awards": [
+                    {
+                        "id": 157108,
+                        "year": "2025",
+                        "details": null,
+                        "isWinner": false,
+                        "category": "Outstanding Variety Special (Live)",
+                        "name": "Primetime Emmy Awards",
+                        "series": null,
+                        "movie": null,
+                        "episode": null,
+                        "character": null
+                    }
+                ],
+                "tagOptions": [
+                    {
+                        "id": 212,
+                        "tag": 32,
+                        "tagName": "Geographic Location",
+                        "name": "New York City",
+                        "helpText": null
+                    },
+                    {
+                        "id": 657,
+                        "tag": 2,
+                        "tagName": "Sub-Genre",
+                        "name": "Concert Movie",
+                        "helpText": "A recorded concert, with no documentary or behind-the-scenes footage involved (unless it's as a part of the stage show). Ex: Taylor Swift: The 1989 World Tour; Adele: Live at the Royal Albert Hall"
+                    },
+                    {
+                        "id": 47,
+                        "tag": 2,
+                        "tagName": "Sub-Genre",
+                        "name": "Live Event",
+                        "helpText": null
+                    }
+                ],
+                "lists": [],
+                "translations": {
+                    "nameTranslations": [
+                        {
+                            "name": "SNL50: The Homecoming Concert",
+                            "language": "eng",
+                            "isPrimary": true
+                        }
+                    ],
+                    "overviewTranslations": [
+                        {
+                            "overview": "Dwcl brqz Nnlrp Cczp Wysdy Lxim, wcl BRQ nnnlrpgccz fwysdyplxim dwcl brqzn nlrpgccz fwysdyplx Mldwclyb Qznnn Rpgc zpfw-sd-plximl wcl brqznnnl pgcczpf ysdypl. ",
+                            "language": "eng",
+                            "isPrimary": true
+                        }
+                    ],
+                    "aliases": null
+                },
+                "contentRatings": null,
+                "companies": {
+                    "studio": [],
+                    "network": [
+                        {
+                            "id": 1320,
+                            "name": "Peacock",
+                            "slug": "sldqufo",
+                            "nameTranslations": null,
+                            "overviewTranslations": null,
+                            "aliases": null,
+                            "country": "usa",
+                            "primaryCompanyType": 1,
+                            "activeDate": "2020-07-15",
+                            "inactiveDate": null,
+                            "companyType": {
+                                "companyTypeId": 1,
+                                "companyTypeName": "Network"
+                            },
+                            "parentCompany": {
+                                "id": 30319,
+                                "name": "NBCUniversal",
+                                "relation": {
+                                    "id": null,
+                                    "typeName": null
+                                }
+                            },
+                            "tagOptions": null
+                        }
+                    ],
+                    "production": [
+                        {
+                            "id": 8410,
+                            "name": "Broadway Video",
+                            "slug": "xysudshg-ktbyo",
+                            "nameTranslations": null,
+                            "overviewTranslations": null,
+                            "aliases": null,
+                            "country": "usa",
+                            "primaryCompanyType": 2,
+                            "activeDate": null,
+                            "inactiveDate": null,
+                            "companyType": {
+                                "companyTypeId": 3,
+                                "companyTypeName": "Production Company"
+                            },
+                            "parentCompany": {
+                                "id": null,
+                                "name": null,
+                                "relation": {
+                                    "id": null,
+                                    "typeName": null
+                                }
+                            },
+                            "tagOptions": null
+                        }
+                    ],
+                    "distributor": [],
+                    "special_effects": []
+                },
+                "production_countries": [
+                    {
+                        "id": 286873,
+                        "country": "usa",
+                        "name": "United States of America"
+                    }
+                ],
+                "inspirations": [],
+                "spoken_languages": [
+                    "eng"
+                ],
+                "first_release": {
+                    "country": "usa",
+                    "date": "2025-02-14",
+                    "detail": null
+                }
+            }
+        }
+    }
+}

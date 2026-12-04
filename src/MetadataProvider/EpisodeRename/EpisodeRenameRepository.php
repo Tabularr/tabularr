@@ -1,0 +1,315 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MetadataProvider\EpisodeRename;
+
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\TitleYear;
+use App\Library\Extensions\FileTypeService;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
+
+/** Reads what a rename to an episode order needs of a series: its files, who holds it, and the order its provider's list is in. */
+class EpisodeRenameRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, SqliteRunnerFactory $runnerFactory, LoggerInterface $logger)
+    {
+        $this->runner = $runnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The titles the live files at these paths belong to.
+     *
+     * @param list<string> $paths
+     * @return Result<list<int>>
+     */
+    public function titleIdsOf(array $paths): Result
+    {
+        $ids = [];
+        foreach (array_chunk($paths, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('mf.file_path', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchColumnList(
+                'SELECT DISTINCT mi.media_title_id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.deleted_at IS NULL AND ' . $in->sql,
+                $in->bindings,
+                'titles of files',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $id) {
+                $ids[RowCast::int($id)] = true;
+            }
+        }
+
+        return Result::successWithArray(array_keys($ids), 'Titles of files read.', LogLevel::Debug);
+    }
+
+    /**
+     * The titles of these folders.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<list<int>>
+     */
+    public function titleIdsAt(array $titlePaths): Result
+    {
+        $ids = [];
+        foreach (array_chunk($titlePaths, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('title_path', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchColumnList('SELECT id FROM media_titles WHERE ' . $in->sql, $in->bindings, 'titles of folders', LogCategory::forClass(self::class));
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            array_push($ids, ...array_map(RowCast::int(...), $rows->getValue()));
+        }
+
+        return Result::successWithArray($ids, 'Titles of folders read.', LogLevel::Debug);
+    }
+
+    /**
+     * The series with a live file among these files or below these folders.
+     *
+     * @param list<int> $mediaFileIds
+     * @param list<string> $folders
+     * @return Result<list<int>>
+     */
+    public function seriesOf(array $mediaFileIds, array $folders): Result
+    {
+        $ids = [];
+        $allocator = new SqlPlaceholderAllocator();
+        $scopes = array_map(static fn(array $chunk): SqlFragment => SqlFragment::inList('mf.id', $chunk, $allocator), array_chunk($mediaFileIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE));
+        foreach (array_map(PathNormalizer::normalize(...), $folders) as $folder) {
+            [$low, $high] = PathNormalizer::prefixRange($folder);
+            $from = $allocator->next();
+            $to = $allocator->next();
+            $scopes[] = new SqlFragment("mf.file_path >= {$from} AND mf.file_path < {$to}", [$from => [$low, SQLITE3_TEXT], $to => [$high, SQLITE3_TEXT]]);
+        }
+        foreach ($scopes as $scope) {
+            $rows = $this->runner->fetchColumnList(
+                'SELECT DISTINCT mi.media_title_id FROM media_files mf
+                   JOIN media_items mi ON mi.id = mf.media_item_id
+                   JOIN media_titles mt ON mt.id = mi.media_title_id AND mt.kind = :kind
+                  WHERE mf.deleted_at IS NULL AND ' . $scope->sql,
+                $scope->bindings + [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
+                'series of a selection',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $id) {
+                $ids[RowCast::int($id)] = true;
+            }
+        }
+
+        return Result::successWithArray(array_keys($ids), 'Series of a selection read.', LogLevel::Debug);
+    }
+
+    /**
+     * A title's name, folder, and kind, empty when the app has no such title.
+     *
+     * @return Result<array{title?: string, titlePath?: string, kind?: string}>
+     */
+    public function title(int $titleId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT title, release_year, title_path, kind FROM media_titles WHERE id = :id',
+            [':id' => [$titleId, SQLITE3_INTEGER]],
+            'title to rename',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $title = $row->getValue();
+        $year = RowCast::int($title['release_year'] ?? null);
+
+        return Result::successWithArray($title === null ? [] : [
+            'title'     => TitleYear::name(RowCast::string($title['title'] ?? null), $year),
+            'titlePath' => RowCast::string($title['title_path'] ?? null),
+            'kind'      => RowCast::string($title['kind'] ?? null),
+        ], 'Title read.', LogLevel::Debug);
+    }
+
+    /**
+     * The video files of a series with the episodes each holds. A file without a season, such as a
+     * trailer, is left out.
+     *
+     * @return Result<list<EpisodeRenameFile>> By path.
+     */
+    public function files(int $titleId): Result
+    {
+        // CROSS JOIN keeps the read inside the title, as the episode map's own read does.
+        $rows = $this->runner->fetchAll(
+            'SELECT mf.id, mf.media_item_id, mf.file_path, mf.file_extension, mv.number AS season_number, me.number, me.id AS entry_id
+               FROM media_entries me
+              CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
+               JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number IS NOT NULL
+               JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+              WHERE me.media_title_id = :media_title_id
+              ORDER BY mf.file_path, mei.position',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'files to rename',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
+        $held = [];
+        foreach ($rows->getValue() as $row) {
+            if (!isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
+                continue;
+            }
+            $path = RowCast::string($row['file_path'] ?? null);
+            $held[$path]['id'] = RowCast::int($row['id'] ?? null);
+            $held[$path]['item'] = RowCast::int($row['media_item_id'] ?? null);
+            $held[$path]['season'] = RowCast::int($row['season_number'] ?? null);
+            $held[$path]['episodes'][] = RowCast::int($row['number'] ?? null);
+            $held[$path]['entries'][] = RowCast::int($row['entry_id'] ?? null);
+        }
+        $files = [];
+        foreach ($held as $path => $file) {
+            $files[] = new EpisodeRenameFile($file['id'], (string) $path, $file['season'], $file['episodes'], $file['entries'], mediaItemId: $file['item']);
+        }
+
+        return Result::successWithArray($files, 'Files read.', LogLevel::Debug);
+    }
+
+    /**
+     * The media managers that hold each of these titles, by type.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, list<string>>> By title, a title no manager holds left out.
+     */
+    public function managersOf(array $titleIds): Result
+    {
+        return $this->servicesOf('mediamanager_titles', $titleIds);
+    }
+
+    /**
+     * The media servers that hold each of these titles, by type.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, list<string>>> By title, a title no server holds left out.
+     */
+    public function serversOf(array $titleIds): Result
+    {
+        return $this->servicesOf('mediaserver_titles', $titleIds);
+    }
+
+    /**
+     * What each media server in use calls these series, by connection key.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<string, array<string, array{title: string, titleId: int}>>> The series by connection and by the server's id.
+     */
+    public function seriesOnServers(array $titleIds): Result
+    {
+        $series = [];
+        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('s.media_title_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: ConnectionInUseSql and the winning row builders give static SQL over literal aliases */
+            $rows = $this->runner->fetchAll(
+                "SELECT c.config_key, s.remote_id, s.media_title_id, COALESCE(NULLIF(s.title, ''), mt.title) AS title
+                   FROM mediaserver_titles s
+                   JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
+                   JOIN media_titles mt ON mt.id = s.media_title_id
+                  WHERE s.remote_id IS NOT NULL AND " . ConnectionInUseSql::predicate('s.connection_id') . ' AND ' . $in->sql . '
+                  ORDER BY c.config_key, s.remote_id',
+                $in->bindings,
+                'series on the media servers',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $series[RowCast::string($row['config_key'] ?? null)][RowCast::string($row['remote_id'] ?? null)] = [
+                    'title'   => RowCast::string($row['title'] ?? null),
+                    'titleId' => RowCast::int($row['media_title_id'] ?? null),
+                ];
+            }
+        }
+
+        return Result::successWithArray($series, 'Series on the media servers read.', LogLevel::Debug);
+    }
+
+    /**
+     * The order the provider's stored list of a series is in, empty where it holds none.
+     *
+     * @return Result<array{connectionId?: int, order?: string, name?: string, request?: string, fellBack?: bool}>
+     */
+    public function providerList(int $titleId, string $service): Result
+    {
+        /* sql-identifier: connectionIsOn() is literal SQL over a literal column */
+        $row = $this->runner->fetchOne(
+            'SELECT connection_id, episode_order, episode_order_name, episode_order_request, episode_order_fell_back
+               FROM metadataprovider_titles
+              WHERE media_title_id = :media_title_id AND service = :service AND episodes_fetched_at IS NOT NULL
+                AND ' . MetadataProviderWinningRow::connectionIsOn('connection_id') . '
+              ORDER BY connection_id, id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':service' => [$service, SQLITE3_TEXT]],
+            'provider list to rename to',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $list = $row->getValue();
+
+        return Result::successWithArray($list === null ? [] : [
+            'connectionId' => RowCast::int($list['connection_id'] ?? null),
+            'order'        => RowCast::string($list['episode_order'] ?? null),
+            'name'         => RowCast::string($list['episode_order_name'] ?? null),
+            'request'      => RowCast::string($list['episode_order_request'] ?? null),
+            'fellBack'     => RowCast::int($list['episode_order_fell_back'] ?? null) === 1,
+        ], 'Provider list read.', LogLevel::Debug);
+    }
+
+    /**
+     * @param 'mediamanager_titles'|'mediaserver_titles' $table
+     * @param list<int> $titleIds
+     * @return Result<array<int, list<string>>>
+     */
+    private function servicesOf(string $table, array $titleIds): Result
+    {
+        $services = [];
+        foreach (array_chunk($titleIds, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('s.media_title_id', $chunk, new SqlPlaceholderAllocator());
+            /* sql-identifier: $table is one of the two literals above */
+            $rows = $this->runner->fetchAll(
+                'SELECT DISTINCT s.media_title_id, s.service FROM ' . $table . ' s
+                   JOIN connections c ON c.id = s.connection_id AND c.deleted_at IS NULL
+                  WHERE ' . $in->sql . ' ORDER BY s.media_title_id, s.service',
+                $in->bindings,
+                'services that hold a title',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $services[RowCast::int($row['media_title_id'] ?? null)][] = RowCast::string($row['service'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($services, 'Services read.', LogLevel::Debug);
+    }
+}

@@ -1,0 +1,182 @@
+---
+title: The task monitor
+description: The task monitor follows one run from the queue to its end and says what happened to each file. Every run on the Task Dashboard opens one, finished runs included.
+order: 3
+where:
+  - Task Dashboard
+covers:
+  - src/Web/Views/partials/task-log-modal.php
+  - web/assets/js/app/settings-health.js
+  - src/Web/Views/partials/settings/status/health.php
+  - src/Web/Views/partials/task-monitor-modal.php
+  - src/Web/Views/partials/task-monitor-progress.php
+  - src/Web/Views/partials/task-monitor-state.php
+  - src/Web/Views/partials/task-monitor-tabs.php
+  - src/Web/Views/partials/task-monitor-files.php
+  - src/Web/Views/partials/task-monitor-row.php
+  - src/Web/Views/partials/task-monitor-failures.php
+  - src/Web/Views/partials/task-monitor-footer.php
+  - src/Web/Views/partials/task-monitor-side-panel.php
+  - src/Web/Views/partials/task-monitor-side-run.php
+  - src/Web/Views/partials/task-monitor-side-stages.php
+  - src/Web/Views/partials/task-monitor-stages.php
+  - src/Web/Views/partials/task-monitor-undo.php
+  - web/assets/js/app/task-monitor.js
+  - web/assets/js/app/task-monitor-actions.js
+  - src/Web/Controllers/TaskPartialsController.php
+  - src/Web/Models/TaskJobActions.php
+  - src/Web/Presenters/TaskResultPresenter.php
+  - src/Web/Presenters/TaskMonitorSidePanel.php
+  - src/Web/Presenters/RenameUndoButton.php
+  - src/Tasks/Execution/History/TaskMonitorTab.php
+  - src/Tasks/Execution/History/JobFileState.php
+  - src/Tasks/Execution/Models/JobLifecycle.php
+  - page:Tasks
+  - page:Settings.Tasks
+  - setting:tasks.alert_on_failure
+  - setting:library_read_only
+  - task:ee3206ea
+  - route:/jobs/{id}
+  - route:/jobs/{id}/files
+  - route:/jobs/{id}/cancel
+  - route:/jobs/{id}/retry
+help:
+  - dialog:task-monitor
+  - dialog:task-log#the-task-log
+  - dialog:dismiss-task-alert#dismiss-a-task-alert
+  - dialog:written-file#a-files-own-controls
+---
+
+## Open it
+
+*Run & Monitor* in [Run Task](run-task.md) starts a run and opens its monitor. On the [Task Dashboard](task-dashboard.md), the monitor button at the end of a run's row opens that run's monitor, whether the run is waiting, working, or finished long ago.
+
+![The Task Dashboard with the runs of the last month](shot:tasks "The Task Dashboard. The monitor button at the end of a row opens the monitor of that run.")
+
+The monitor updates as the run works. Closing it, with the close button at the top right or Esc, doesn't stop the run. The heading shows the task and the run's number, with a copy button beside the number. A dry run has a *Dry run* badge and a line saying no file will change. A task you added as a PHP file has a *Script* badge here, in *Run Task*, and in the task history. {page:Settings.ScriptTasks} lists those files.
+
+## Files or stages
+
+A run that works file by file lists its files. A run that works in steps, such as a library scan, lists its steps instead. Each is marked done, skipped, or nothing to do, with what it counted, such as the files a scan added, renamed, or found missing.
+
+While a scan reads a library of Plex, Jellyfin, or Emby, the count at the right end of that step's row says how far the read has come, as in "149,000 of 296,000 tracks", and the text beside the step's name says which pass and which library it reads. When the step ends, the count says what it read in all.
+
+A task that is a single step, such as a database backup, has no list. Its monitor shows what it is doing, and when it ends, what it did. A step that reads many items says how far it has come and updates as it goes, as in "Reading 3,494 titles again from Jellyfin (Movies: 1,000 of 3,347 movies)."
+
+The steps are known before the run starts, so they all show from the first second. A file list grows as the run reaches each file.
+
+When *Monitor for Changes* queues a library scan while another scan of the same folders is running, the running scan takes those folders on and walks them before it finishes. Its monitor says so, as in "3 folders changed during the running scan. Task #41 walks them before it finishes, and this run then ends.", and the {page:Tasks} shows that line on the running scan's card rather than a second card. [Library Scan](../system-tasks/library-scan.md#a-change-made-during-a-long-scan-is-scanned-by-it) covers when a folder is left to the queued scan.
+
+## Read the file list
+
+The tabs above the list sort the files by what happened to them, with a count on each.
+
+| Tab | Lists |
+|---|---|
+| *All* | Every file of the run, in the order the run found them, which is show, then season, then episode |
+| The task's own word, such as Edited | The files the run changed. A dry run calls the tab *Would Change*, and a finder names it after what it looks for. |
+| *Unchanged* | The files the task looked at and left alone |
+| *Staged* | The new files waiting in [Staged Files](staged-files.md), when the run held any |
+| *Skipped* | The files set aside, with the reason, such as one your options leave out |
+| *Deferred* | The files the run put off for a later run, because another program had them open or was still writing them, when the run has any. *Retry Deferred* runs them again. |
+| *Blocked* | The files the task would have worked on and could not, with the reason, such as a file whose new name is taken, when the run has any |
+| *Failed* | The files the task could not finish, with the cause |
+
+![The task monitor of a finished run of Check Browser Stream Skips](shot:monitor-check "A check that only reads: 2 of 6 episodes would skip in Plex Web, each skip with its time.")
+
+Under each file's name, a result line says what the task did, or why it left the file alone. The icon before the name says the same at a glance:
+
+| Icon | The file |
+|---|---|
+| A checkmark in a circle | The task changed it, or it passed a check |
+| A flask | A dry run would change it |
+| A magnifying glass | A finder found it |
+| A warning sign | A check flagged it |
+| An open box | Its new version waits in [Staged Files](staged-files.md) |
+| A gray checkmark | It needed nothing |
+| A forward arrow | It was set aside, such as a file your options leave out |
+| An hourglass | It was put off for a later run, because another program had it open or was still writing it |
+| An orange barrier | It was blocked |
+| A crossed circle | The task could not finish it |
+| A curved arrow | Its original was put back |
+
+A good result is in the accent color, a warning in orange, a failure in red, and a neutral result, such as a file that needed nothing, in a stronger text color. A task that works on a whole series or album, such as {task:7587aec0} writing a series' `tvshow.nfo`, names that file's row after the series or album, and *Full paths* shows its folder. A task that asks about each title once, such as [Rename Title Folders to Match Media Manager](../rename-tasks/rename-title-folders-to-match-media-manager.md), shows the title on one row named after the title folder, with the folder's path under it, and the title's other files say that the title is listed on the row of its first file. *Details* shows what lies behind that line, such as the tracks removed or what a tool said. A long name is cut at the row's edge, except where the name itself is the result, such as a name [Shorten Long Filenames](../rename-tasks/shorten-long-filenames.md) shortened, which is shown whole and wraps, with the words it cut struck through and the lines under it shown without *Details*. *Full paths* shows each file's folders, and *Times* when each file finished. Right-click a path, or press the *Row Menu* key while the path has the focus, to open a menu with *Copy Full Path* and *Copy Folder Path*. While the run works, *Following Live* keeps the file in progress in view. Choosing it again, scrolling away, or opening another page stops following, and the files in view still update as the run reaches them. When the run finishes files faster than anyone can read them, more than four a second, the list stops following by itself and says *Too fast to follow*. Choose *Follow Live* to follow the run anyway. Only the files whose state changed are redrawn, so text you have selected stays selected, and the list waits until you finish selecting before it updates again.
+
+The list shows 25 files a page. The page size at its foot goes up to 500 for that run, until you leave the page.
+
+![The task monitor of a finished run of Shorten Long Filenames](shot:monitor-run "A finished run, with its result for each file and the Run Info panel beside the list.")
+
+In a narrow window, tabs with no files are hidden and the failure causes start folded.
+
+A run with failed files groups them by cause above the list, the most common first, with the folder they share when they share one. Choose a cause to open the *Failed* tab.
+
+### A file's own controls
+
+| Control | Shows on | Does |
+|---|---|---|
+| *Files* | A file the run wrote or kept a copy of | Lists *Files from this run*: the original in the trash, the current file, the new version or the parts waiting in {page:Staged}, each file the run made from it, such as an extracted audio track, under *Added*, and any track the task took out first, named by its track. Each one plays or previews. When the file changed after the run, such as one a later scan read again, *Files* lists the file now at its path, marked *Changed after this run*. |
+| *Restore Original* | Inside *Files*, when the task replaced the file | The menu closes, the row reads *Restoring the original* while it works and then *Original restored*, and the row stays dimmed. It puts the original back, moves the version that replaced it to the trash, and tells your media managers and media servers, after asking. An {task:c89a360c} run that changed an MKV in place writes the old languages, titles, and flags back instead. A run that kept no copy reads *No copy was kept* in its place. For a video that {task:0dd0c39e} split, the dialog says that its parts and the subtitle files, NFO files, and thumbnails named for them move to the trash, and its own subtitle files, NFO file, and thumbnail come back. [File History](file-history.md) covers restoring. |
+| The compare button, and *Compare Before and After* in *Files* | A file the run replaced, while the original can still be read: a subtitle's copy in the trash, or a video or audio file's copy or the MediaInfo kept when it was replaced | Opens what changed between the original and the current file. A split opens its parts. [File History](file-history.md#compare-two-versions) explains the comparison. A dry run of {task:7587aec0} offers *Compare NFO File* on each file it would write, and on one somebody else wrote. |
+| The view button, and *Written* followed by the file's name in *Files* | A file beside which the run wrote a `.plexmatch` or NFO file, and the row of a series' `tvshow.nfo` or an album's `album.nfo` that the run wrote | Opens the text of that file as it is now, read only, and says so when the file changed after the run wrote it. It opens only the file at the place the run wrote it, so it says so when the file is gone or is now a link. |
+| The log button | A file with a log of its own | Opens that file's part of the task log |
+| *Retry* | A failed file | Runs the task again on that file. The row then reads "Retried in task #31", with a button such as "Open Task #31" in place of *Retry*, which opens the new run. |
+| *Allow Again* | A file skipped because you rejected its staged output | Lets the task process the file on its next run |
+
+When *Restore Original* can't work, it stays in place, dimmed, and its tooltip says why, such as the original no longer being in the trash. For an in-place track edit it runs the same check as [File History](file-history.md), so a file changed since the edit reads the same reason in both places.
+
+## Run Info
+
+*Run Info* opens a panel beside the list. Choose it again to hide it. In a narrow window the panel slides over the list, and Esc or a click beside it hides it again. Each number shows its unit.
+
+| Part | Holds |
+|---|---|
+| *Stages* | The steps of the run, such as finding the files, processing them, and asking Sonarr, Radarr, and the media servers to rescan. The line under the step in progress moves on with the file list, also when the page gets no live updates and reloads the list every few seconds instead. |
+| *Run* | When the run was queued, started, and finished, its *Origin*, the *Sources* of a waiting scan that later scans joined, which say who asked for it and how many times, as in "Check Files on Disk asked for this scan 32 times.", the run it retried or that retried it, and, for a run started by *Run for Real*, the dry run it came from under *Real run of*. The origin says how the run started and from where, such as *Started manually · Scan Libraries* or *Started on schedule*. A run another app started through the API shows *Started automatically · API* with the label the calling app sent after it in parentheses. *Task page* opens the task's page in the manual, once the task has one. |
+| *Settings* | The options the run used, with those *Changed for this run* first, and the preset it ran with. Libraries and connections show by name. |
+| *Scope* | The folders and files the run covered. Past the first five, the button under them continues the list with the rest, up to 100 in all, and a count names any beyond that. |
+
+## The footer
+
+The status bar on the left shows the run's state and how long it has been running or took. The buttons on the right depend on the run, and the run's next step, such as *View Results* or *Run for Real*, is the colored one.
+
+| Button | Shows | Does |
+|---|---|---|
+| *Cancel Task* | While the run waits or works | Stops it after asking. Files it already changed stay changed, files the run did not reach are listed as skipped, its progress stays at the percent it reached, and its log keeps every line written until then. |
+| *Retry Failed* | After a run with failed files | Starts a new run of the task on the failed files, offers to open it, and marks this run reviewed |
+| *Retry Deferred* | After a finished run that skipped files another program had open | Starts a new run on those files, and marks this run reviewed |
+| *Read Detailed MediaInfo and Run Again* | After a finished run that left files out because their *Detailed MediaInfo* was not read yet | Starts a new run on those files that reads the *Detailed MediaInfo* of each file just before it works on it, and marks this run reviewed |
+| The button that opens a retry, such as "Open Task #31" | After a later run retried this one, in place of every retry button | Opens the newest retry, where any file still left can be retried again |
+| *Run for Real* | After a dry run finished | Starts the same task on the same files with the dry run off, after asking. [Dry runs](../../guides/tasks/dry-runs.md) covers it. |
+| *View Staged Files* | After a run that staged files | Opens {page:Staged} on this run's files |
+| *View Results* | After a run of a finder, or of a task that adds its results as columns | Opens the *Media Table* on the files the run found |
+| *Download CSV* | After an [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) run finished, while its file is there | Saves the file the run wrote to your computer. If you have been signed out, it opens the sign-in page, and the download starts once you sign in. If the file has been deleted, a page says so. |
+| The log button | Always | Opens the run's log |
+
+While {setting:library_read_only} is *Read Only*, *Retry Failed* and *Retry Deferred* are dimmed for a task that changes files. *Run Info* says why, with a link to the setting. A run that did nothing because every file was busy ends as *Nothing done*.
+
+A run of {task:3b3ffe32} has a line above each series' files that says what the run does with the series, or why it skips it. *Compare Episodes* on that line opens the matches it went by. A card for Plex in the *Run Info* panel says how many episodes get another place there.
+
+A dry run of a rename highlights what changes in each name, just as a real run does.
+
+A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. It stays available as long as the run's file list is kept.
+
+A run that locked titles or summaries in Plex offers *Undo Lock* in the same places, which unlocks what that run locked. [Lock Titles and Summaries in Plex](/manual/metadata-tasks/lock-titles-and-summaries-in-plex) says what it leaves.
+
+## The task log
+
+The log button opens the run's log: when it was queued, started, and finished, its last line, and then everything the task wrote. *Copy Log* copies the whole log. *Back to Monitor*, at the bottom left, takes you back to the run when you came from its monitor. A run that wrote nothing says so.
+
+## Dismiss a task alert
+
+Dismissing the warning on {page:Settings.Status} asks what to do with the runs it counts, while {setting:tasks.health_dismiss_review} is *Ask*.
+
+| Choice | What it does |
+|---|---|
+| *Mark Reviewed* | Clears the warning and hides those runs from the error filters on the {page:Tasks} |
+| *Dismiss Only* | Clears the warning and leaves the runs unreviewed |
+
+*Remember This Choice* stores your choice in that setting, so the dialog stops asking.
+
+---
+
+[How long a run's list stays](task-dashboard.md#how-long-a-run-stays) says when a finished run's list and log are cleared. From a script, [Get a job](/api/jobs/get-job) and [List job files](/api/jobs/list-job-files) read the same run and its files.

@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Encoder Colors",
+  "category": "Video",
+  "description": "Colors each video encoder library.",
+  "keywords": [
+    "x264",
+    "x265",
+    "compression"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "en_x265",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "encoded_library_name"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "x265"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "en_x264",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "encoded_library_name"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "x264"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      }
+    ]
+  }
+}

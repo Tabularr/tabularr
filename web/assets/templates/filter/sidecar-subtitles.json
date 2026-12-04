@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Sidecar Subtitles",
+  "category": "Subtitles",
+  "description": "Finds separate subtitle files by extension.",
+  "keywords": ["external", "SRT", "ASS", "VTT", "IDX"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "srt",
+          "ass",
+          "ssa",
+          "sub",
+          "vtt",
+          "idx"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

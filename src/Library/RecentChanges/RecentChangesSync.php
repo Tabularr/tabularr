@@ -1,0 +1,965 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\RecentChanges;
+
+use App\Config\Model\PathMapper;
+use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRole;
+use App\Core\Http\TransferFailure;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Progress\WorkProgressListener;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DurationWords;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Scanner\ScanFence;
+use App\MediaManager\MediaManagerOwedReads;
+use App\MediaManager\MediaManagerScanSyncs;
+use App\MediaServer\MediaServerPause;
+use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerSyncStats;
+use App\MediaServer\Sync\MediaServerFeedTitles;
+use App\MediaServer\Sync\MediaServerOwedReadRunner;
+use App\MediaServer\Sync\MediaServerSync;
+use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\MediaServer\Sync\MediaServerWalkCover;
+
+/**
+ * Reads what each connection changed since its last read, and acts on it between scans.
+ *
+ * A title the library holds is read again from the connection that reported it. A file the
+ * library has not walked, or still holds after the service removed it, queues a plain scan of
+ * its title folder through {@see ChangeScanQueue}. Each run also works the owed media manager
+ * reads that are due. A cursor moves only past changes that were acted on, and a run that
+ * finds nothing writes nothing. docs/LIBRARY_SCAN_CONTRACT.md "Get Recent Changes from Managers and Servers reads what
+ * a service says changed" states what it may and may not conclude.
+ */
+class RecentChangesSync
+{
+    public function __construct(
+        private readonly ConnectionRegistry $connectionRegistry,
+        private readonly ConnectionChangeFeeds $feeds,
+        private readonly ConnectionChangeCursorRepository $cursors,
+        private readonly RecentChangeTargetRepository $targets,
+        private readonly TitlePathResolver $titlePaths,
+        private readonly LibraryRegistry $libraryRegistry,
+        private readonly MediaManagerScanSyncs $mediaManagerSyncs,
+        private readonly MediaManagerOwedReads $owedReads,
+        private readonly MediaServerSync $mediaServerSync,
+        private readonly ChangeScanQueue $scanQueue,
+        private readonly MediaServerPause $pause,
+        private readonly MediaServerOwedReadRunner $serverWaits,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+        private readonly MonotonicClock $clock,
+    ) {}
+
+    /**
+     * The usable media manager and media server connections whose type has a change feed.
+     *
+     * @return list<Connection>
+     */
+    public function feedConnections(): array
+    {
+        return array_values(array_filter($this->enabledWithFeed(), static fn(Connection $connection): bool => $connection->isUsable()));
+    }
+
+    /**
+     * The enabled connections of those types that hold no API key, which a run leaves out.
+     *
+     * @return list<Connection>
+     */
+    public function keylessFeedConnections(): array
+    {
+        return array_values(array_filter($this->enabledWithFeed(), static fn(Connection $connection): bool => $connection->lacksApiKey()));
+    }
+
+    /** @return list<Connection> */
+    private function enabledWithFeed(): array
+    {
+        return array_values(array_filter(
+            $this->connectionRegistry->getEnabledConnections(),
+            fn(Connection $connection): bool => in_array(ConnectionRole::forType($connection->type), [ConnectionRole::MediaManager, ConnectionRole::MediaServer], true)
+                && $this->feeds->forType($connection->type) !== null,
+        ));
+    }
+
+    /**
+     * One run over every connection with a feed, at `$now` in this machine's clock.
+     *
+     * Each connection is read in parts of at most
+     * {@see SettingsRegistry::RECENT_CHANGES_READ_PART_CHANGES} changes, and a media server's
+     * part also ends once its changes name {@see SettingsRegistry::RECENT_CHANGES_READ_PART_TITLES}
+     * titles, so its titles are read again by id rather than by walking their libraries. Each
+     * part is acted on at once, and the connection's cursor is saved after it, so a run that
+     * stops, fails, or dies never reads a finished part again. One connection's reading stops at
+     * {@see SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS}, keeps what it read,
+     * and the run goes on to the next connection, because on 2026-11-27 one Jellyfin that saved
+     * its whole library again held every run until it was stopped. From the second part of a run
+     * on, a media server's read of titles asks the same limit between its libraries and between
+     * its batches, and a part whose titles it did not finish keeps its cursor, so the next run
+     * reads that part again. The first part's read of titles asks only the run's own limit and
+     * Stop, so every run finishes at least one part, which a slow server that reads a part's
+     * titles for longer than the limit would otherwise never do.
+     *
+     * `$mayGoOn` is asked before each connection, between two pages, and before the titles of a
+     * part are read again, so the run's time limit or a Stop ends it there. A part that was read
+     * and not acted on is read again by the next run. `$progress` hears a sentence for each step,
+     * which the task shows on its row, and then how far the step has come, such as how many
+     * changed items or titles it read. Its second argument is true for a sentence that opens a
+     * step, because a step can wait a minute on its first page and its sentence must reach the
+     * row at once, while how far it has come may wait for the reporter's spacing.
+     *
+     * @param ?\Closure(): bool $mayGoOn
+     * @param ?\Closure(string, bool=): void $progress
+     */
+    public function run(?int $now = null, ?\Closure $mayGoOn = null, ?\Closure $progress = null): RecentChangesOutcome
+    {
+        $now ??= time();
+        $outcome = new RecentChangesOutcome();
+        $connections = $this->feedConnections();
+        foreach ($connections as $index => $connection) {
+            if ($mayGoOn !== null && !$mayGoOn()) {
+                $outcome->stopped = true;
+                break;
+            }
+            // A paused server's changes name another server's items, and its cursor stays where it was.
+            if (MediaServerService::tryFrom($connection->type) !== null && $this->pause->reasonForKey($connection->id, $connection->name) !== '') {
+                $outcome->paused[] = $connection->name;
+                continue;
+            }
+            $place = sprintf('%s, connection %d of %d', $connection->name, $index + 1, count($connections));
+            $progress?->__invoke(sprintf('Reading the recent changes of %s.', $place), true);
+            $this->readAndAct($connection, $place, $now, $outcome, $mayGoOn, $progress);
+            if ($outcome->stopped) {
+                break;
+            }
+        }
+
+        if (!$outcome->stopped) {
+            $outcome->owedReads = $this->readOwedTitles();
+            // A file a media server has not listed waits on the server's next scan of its
+            // library, and the run counts each scan the server made since, as a Library Scan
+            // does, so the wait ends after the server's scans whatever started them.
+            // docs/LIBRARY_SCAN_CONTRACT.md "A server that is not watching waits on its library's
+            // next scan" states the rule.
+            $outcome->serverWaitsRead = $this->serverWaits->runLibraryWaits();
+        }
+
+        return $outcome;
+    }
+
+    /**
+     * Reads at most one part of a media server connection's changes for a scan, under a limit of
+     * {@see SettingsRegistry::RECENT_CHANGES_SCAN_READ_LIMIT_SECONDS}, and queues a scan of each
+     * folder they name that Tabularr does not hold, as a run of the task does. A scan reads the
+     * feed after its walk, so a folder under the scan's own folders that Tabularr still does not
+     * hold arrived after the walk passed it, and it is queued too.
+     *
+     * The titles Tabularr holds that the changes name are handed back for the scan's own pass,
+     * with the server's id of each title where a change gave one, and the cursor is saved only
+     * once that pass read them, through {@see finishScanRead()}, so a scan that stops in the
+     * middle loses no change and a change is acted on once, by whichever reader takes it first.
+     * A read with no title to read saves its cursor at once. A server that saved most of what it
+     * holds again, a paused server, and a read that failed hand back nothing and keep the cursor,
+     * which leaves them to Get Recent Changes from Managers and Servers. docs/LIBRARY_SCAN_CONTRACT.md
+     * "A scan reads what each media server says changed before it reads the server" states the rule.
+     *
+     * `$fence` holds the scan's own folders. Only the titles it holds are handed back, and when
+     * the changes name a title Tabularr holds outside it, the cursor is not saved at all, so Get
+     * Recent Changes from Managers and Servers, or a scan that covers that title, reads those
+     * changes again.
+     * docs/LIBRARY_SCAN_CONTRACT.md "A scan over selected paths stays inside them" states the rule.
+     */
+    public function readForScan(Connection $connection, ScanFence $fence, ?int $now = null): ScanFeedRead
+    {
+        $now ??= time();
+        $nothing = new ScanFeedRead($connection);
+        if (MediaServerService::tryFrom(strtolower($connection->type)) === null || $this->feeds->forType($connection->type) === null) {
+            return $nothing;
+        }
+        // A paused server's changes name another server's items, and its cursor stays where it was.
+        if ($this->pause->reasonForKey($connection->id, $connection->name) !== '') {
+            return $nothing;
+        }
+        $began = $this->clock->now();
+        $read = $this->readConnection(
+            $connection,
+            $now,
+            fn(): bool => $this->clock->now() - $began < SettingsRegistry::RECENT_CHANGES_SCAN_READ_LIMIT_SECONDS,
+            null,
+        );
+        if (is_string($read)) {
+            $this->logger->notice('A scan read no recent change of ' . $connection->name . ': ' . $read, LogCategory::forClass(self::class));
+
+            return $nothing;
+        }
+        if ($read->savedAgain !== null) {
+            $this->logger->verbose(sprintf(
+                '%s saved %s of the %s items it holds again, so the scan reads none of its changes and leaves them to Get Recent Changes from Managers and Servers.',
+                $connection->name,
+                CountFormatter::format($read->savedAgain->saved),
+                CountFormatter::format($read->savedAgain->held),
+            ), LogCategory::forClass(self::class));
+
+            return $nothing;
+        }
+
+        $outcome = new RecentChangesOutcome();
+        $queued = $this->queueScans([new RecentChangeRead($connection, null, $read->scanTitles)], $outcome);
+        $upToPresent = $read->asked && $read->complete;
+        $readTitles = $fence->keep($read->readTitles);
+        $leftOut = count($read->readTitles) - count($readTitles);
+        if ($leftOut > 0) {
+            $this->logger->verbose(sprintf(
+                'The recent changes of %s name %s outside the scanned folders, so this scan reads none of %s and keeps the saved position of the changes, and Get Recent Changes from Managers and Servers reads them.',
+                $connection->name,
+                CountFormatter::withNoun($leftOut, 'title', 'titles'),
+                $leftOut === 1 ? 'it' : 'them',
+            ), LogCategory::forClass(self::class));
+        }
+        $result = new ScanFeedRead(
+            $connection,
+            $readTitles,
+            array_intersect_key($read->titleItemIds, array_fill_keys($readTitles, true)),
+            array_values(array_unique([...$read->readTitles, ...$read->scanTitles])),
+            $upToPresent,
+            $queued && $leftOut === 0 ? $read->cursor : null,
+            $read->changes,
+        );
+        if ($read->changes > 0) {
+            $this->logger->verbose(sprintf(
+                'A scan read %s of %s%s: %s to read in the scan, and %s queued for a scan of its own.',
+                CountFormatter::withNoun($read->changes, 'recent change', 'recent changes'),
+                $connection->name,
+                $upToPresent ? ' up to the present' : ', a part of them',
+                CountFormatter::withNoun(count($read->readTitles), 'title', 'titles'),
+                CountFormatter::withNoun($outcome->scannedFolders, 'folder', 'folders'),
+            ), LogCategory::forClass(self::class));
+        }
+        if ($readTitles !== []) {
+            return $result;
+        }
+        $this->finishScanRead($result, true);
+
+        return new ScanFeedRead($connection, [], [], $result->namedTitlePaths, $upToPresent, null, $read->changes);
+    }
+
+    /**
+     * Saves the cursor of a scan's read once the scan's pass read its titles, which
+     * `$titlesRead` says: the pass of that connection failed no page, was not stopped, and was
+     * not paused. A pass that did not read them keeps the cursor, so the next reader reads the
+     * same changes again.
+     */
+    public function finishScanRead(ScanFeedRead $read, bool $titlesRead): void
+    {
+        if ($read->cursor !== null && ($titlesRead || $read->titlePaths === [])) {
+            $this->cursors->save($read->connection->id, $read->cursor)->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * Reads one connection part by part, acts on each part, and saves its cursor after each, until
+     * the read is complete, its own limit passes, or the run stops. A connection that cannot be
+     * read, or that its limit stops, is put in the outcome with a sentence that says why and what
+     * the next run does.
+     *
+     * @param ?\Closure(): bool $mayGoOn
+     * @param ?\Closure(string, bool=): void $progress
+     */
+    private function readAndAct(Connection $connection, string $place, int $now, RecentChangesOutcome $outcome, ?\Closure $mayGoOn, ?\Closure $progress): void
+    {
+        $began = $this->clock->now();
+        $limit = SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS;
+        $withinLimit = fn(): bool => $this->clock->now() - $began < $limit;
+        $mayReadOn = static fn(): bool => ($mayGoOn === null || $mayGoOn()) && $withinLimit();
+        $tell = $progress === null ? null : static function (int $read, int $total) use ($progress, $place): void {
+            $progress($total > $read
+                ? sprintf('Reading the recent changes of %s: %s of %s changed items read.', $place, CountFormatter::format($read), CountFormatter::format($total))
+                : sprintf('Reading the recent changes of %s: %s read.', $place, CountFormatter::withNoun($read, 'changed item', 'changed items')));
+        };
+        $counted = false;
+        // The first part's read of titles asks only the run's own limit and Stop, because a part
+        // can name 1,500 titles, which a slow server reads for longer than the connection's
+        // limit, and a part that limit stopped would be read again from its first title by every
+        // run and never finish.
+        $firstPart = true;
+        while (true) {
+            $read = $this->readConnection($connection, $now, $mayReadOn, $tell);
+            if (is_string($read)) {
+                $outcome->notRead($connection->name, $read);
+
+                return;
+            }
+            if (!$counted) {
+                $outcome->connections++;
+                $counted = true;
+            }
+            // The titles it named were not read again, so the next run reads this part again.
+            if ($read->readTitles !== [] && $mayGoOn !== null && !$mayGoOn()) {
+                $outcome->stopped = true;
+
+                return;
+            }
+            if ($read->savedAgain !== null) {
+                $this->readSavedLibraries($read, $read->savedAgain, $outcome, $mayGoOn, $progress);
+
+                return;
+            }
+            $scanned = $this->queueScans([$read], $outcome);
+            $titleProgress = null;
+            if ($read->readTitles !== [] && $progress !== null) {
+                $titleProgress = new TitleReadProgress(
+                    $connection->name,
+                    count($read->readTitles),
+                    ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager,
+                    $progress,
+                );
+                $titleProgress->start();
+            }
+            $unread = $this->readTitles([$read], $outcome, $titleProgress, $firstPart ? $mayGoOn : $mayReadOn)[$connection->id] ?? null;
+            $firstPart = false;
+            if ($unread !== null && $unread->getPagesFailed() > 0) {
+                $outcome->notRead($connection->name, sprintf(
+                    'Reading again the %s that the recent changes of %s name failed on %s, so the next run reads these changes again.',
+                    CountFormatter::withNoun(count($read->readTitles), 'title', 'titles'),
+                    $connection->name,
+                    CountFormatter::withNoun($unread->getPagesFailed(), 'page', 'pages'),
+                ));
+
+                return;
+            }
+            if ($unread !== null) {
+                // The read stopped between two libraries or batches, so this part keeps its cursor.
+                if ($mayGoOn !== null && !$mayGoOn()) {
+                    $outcome->stopped = true;
+
+                    return;
+                }
+                $this->stopAtLimit($connection, $outcome, $progress, $began, sprintf(
+                    'Tabularr read %s for %s, past its limit of %s for one run, and stopped while it read again the titles of the last part of its changes, so the next run reads that part again.',
+                    $connection->name,
+                    DurationWords::format((int) round($this->clock->now() - $began)),
+                    DurationWords::format($limit),
+                ));
+
+                return;
+            }
+            // A part counts once its titles were read, so a part the next run reads again is not
+            // counted twice, the same as its titles.
+            $outcome->changes += $read->changes;
+            if ($read->cursor === null || ($read->scanTitles !== [] && !$scanned)) {
+                return;
+            }
+            $this->cursors->save($connection->id, $read->cursor)->log($this->resultHandler, __METHOD__);
+            if ($read->complete) {
+                return;
+            }
+            if ($mayGoOn !== null && !$mayGoOn()) {
+                $outcome->stopped = true;
+
+                return;
+            }
+            if (!$withinLimit()) {
+                $this->stopAtLimit($connection, $outcome, $progress, $began, sprintf(
+                    'Tabularr read %s for %s, past its limit of %s for one run, so it went on to the next connection, and the next run goes on from where this one stopped.',
+                    $connection->name,
+                    DurationWords::format((int) round($this->clock->now() - $began)),
+                    DurationWords::format($limit),
+                ));
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * Reads once each library of a media server that saved most of what it holds again, in place
+     * of its changes, and moves its cursor to the moment its first page answered at, so the next
+     * run asks only for what the server saved after that. The read is the scoped pass that reads
+     * changed titles again, with these libraries' folders as its titles, so it walks a library
+     * when walking costs less than asking for each title, and the shows a TV library's count check
+     * reads again, or a walk that the count check started in full, may remove the rows of items
+     * the server no longer lists. A server saves most of what
+     * it holds again only when a read starts afresh, so this read is always the run's first part,
+     * and like the first part's read of titles it asks only the run's own limit and Stop, because
+     * a slow server reads a library for longer than the connection's limit, and a read that limit
+     * stopped would be started again by every run and never finish. A read that a page failed or
+     * that the run stopped keeps the cursor, so the next run finds the same libraries and reads
+     * them again.
+     *
+     * @param ?\Closure(): bool $mayGoOn
+     * @param ?\Closure(string, bool=): void $progress
+     */
+    private function readSavedLibraries(RecentChangeRead $read, SavedLibraries $saved, RecentChangesOutcome $outcome, ?\Closure $mayGoOn, ?\Closure $progress): void
+    {
+        $connection = $read->connection;
+        $names = array_map(strval(...), array_keys($saved->folders));
+        $libraries = sprintf(
+            '%s %s',
+            CountFormatter::noun(count($names), 'library', 'libraries'),
+            count($names) <= ListWords::LISTED ? ListWords::joined($names) : ListWords::firstAndMore($names),
+        );
+        $lead = sprintf(
+            '%s had saved %s of the %s items it holds again',
+            $connection->name,
+            CountFormatter::format($saved->saved),
+            CountFormatter::format($saved->held),
+        );
+        $service = MediaServerService::tryFrom(strtolower($connection->type));
+        if ($read->libraryFolders === [] || $service === null) {
+            $this->saveCursor($read);
+            $outcome->readLibraries($connection->name, $lead . ', none of them in a library Tabularr reads, so the next run reads only what it saves after that.');
+
+            return;
+        }
+
+        $titleProgress = null;
+        if ($progress !== null) {
+            $titleProgress = new TitleReadProgress($connection->name, 0, false, $progress, sprintf('Reading the %s of %s once, because it saved most of what it holds again', $libraries, $connection->name));
+            $titleProgress->start();
+        }
+        $stats = $this->mediaServerSync->syncScopedForPaths($service, [], new MediaServerSyncRequest(
+            sweep: false,
+            respectWatermark: false,
+            fullWalk: false,
+            progress: $titleProgress,
+            pendingTitlePaths: [$connection->id => $read->libraryFolders],
+            mayGoOn: $mayGoOn,
+            sweepsAfterCountCheck: true,
+        ))[$connection->id] ?? null;
+        if ($stats !== null && $stats->getPagesFailed() > 0) {
+            $outcome->notRead($connection->name, sprintf(
+                '%s, and reading its %s once failed on %s, so the next run reads them again.',
+                $lead,
+                $libraries,
+                CountFormatter::withNoun($stats->getPagesFailed(), 'page', 'pages'),
+            ));
+
+            return;
+        }
+        // Only the run's own limit or Stop can stop this read, so a read stopped early is a run
+        // that was stopped.
+        if ($stats !== null && $stats->stoppedEarly()) {
+            $outcome->stopped = true;
+
+            return;
+        }
+        $this->saveCursor($read);
+        $outcome->readLibraries($connection->name, sprintf('%s, so Tabularr read its %s once rather than each change, and the next run reads only what it saves after that.', $lead, $libraries));
+    }
+
+    private function saveCursor(RecentChangeRead $read): void
+    {
+        if ($read->cursor !== null) {
+            $this->cursors->save($read->connection->id, $read->cursor)->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * Puts a connection whose read reached its limit in the outcome with `$sentence`, logs the
+     * sentence, and says on the task's line that the read stopped.
+     *
+     * @param ?\Closure(string, bool=): void $progress
+     */
+    private function stopAtLimit(Connection $connection, RecentChangesOutcome $outcome, ?\Closure $progress, float $began, string $sentence): void
+    {
+        $outcome->readInPart($connection->name, $sentence);
+        $this->logger->notice($sentence, LogCategory::forClass(self::class));
+        $progress?->__invoke(sprintf(
+            'Stopped reading %s after %s, past its limit of %s, and the next run goes on from there.',
+            $connection->name,
+            DurationWords::format((int) round($this->clock->now() - $began)),
+            DurationWords::format(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS),
+        ), true);
+    }
+
+    /**
+     * Reads one connection's changes since its cursor and sorts the titles they name. A first
+     * read places the cursor an hour before `$now` and asks nothing, so the next read reaches a
+     * server whose clock runs behind this machine's. A string is the sentence that says why the
+     * cursor, the service, or the library lookup did not answer, and what the next run does.
+     *
+     * @param \Closure(): bool $mayReadOn whether the read may ask for another page
+     * @param ?\Closure(int, int): void $tell hears how far the read has come
+     */
+    private function readConnection(Connection $connection, int $now, \Closure $mayReadOn, ?\Closure $tell): RecentChangeRead|string
+    {
+        $feed = $this->feeds->forType($connection->type);
+        $found = $this->cursors->find($connection->id)->log($this->resultHandler, __METHOD__);
+        if ($feed === null || $found->isFailure()) {
+            return sprintf('Tabularr could not read from its database where the last read of %s stopped, so the next run tries again.', $connection->name);
+        }
+        $cursor = $found->getValue();
+        if ($cursor === null) {
+            $this->logger->verbose('Recent changes of ' . $connection->name . ' are read from an hour ago on.', LogCategory::forClass(self::class));
+
+            return new RecentChangeRead($connection, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS), asked: false);
+        }
+        // The count of reads that ran out of time is Tabularr's own, so the adapter never sees
+        // it, and every cursor saved from here on leaves it out unless the read runs out again.
+        $timedOut = $cursor->timedOutReads();
+        $cursor = $cursor->withTimedOutReads(0);
+
+        $overlap = SettingsRegistry::RECENT_CHANGES_OVERLAP_SECONDS;
+        $mapper = new PathMapper($connection->pathMappings, $this->libraryRoots());
+        $titles = ConnectionRole::forType($connection->type) === ConnectionRole::MediaServer
+            ? new ChangedTitles(SettingsRegistry::RECENT_CHANGES_READ_PART_TITLES, fn(string $remote): ?string => $this->localPath($mapper, $remote)[1] ?? null)
+            : null;
+        $page = $feed->changesSince($connection, new ConnectionChangeQuery(
+            $cursor->since - $overlap,
+            $cursor->state,
+            SettingsRegistry::RECENT_CHANGES_READ_PART_CHANGES,
+            $mayReadOn,
+            $tell,
+            $titles,
+        ))
+            ->log($this->resultHandler, __METHOD__);
+        if ($page->isFailure()) {
+            if ($page->getFailureReason() === TransferFailure::TimeLimit) {
+                return $this->afterTimedOutRead($connection, $cursor, $timedOut + 1, $now);
+            }
+            if ($timedOut > 0) {
+                // A failure of another kind ends the row of reads that ran out of time.
+                $this->cursors->save($connection->id, $cursor)->log($this->resultHandler, __METHOD__);
+            }
+
+            return sprintf('The request for the recent changes of %s failed, so the next run asks again from the same place.', $connection->name);
+        }
+        $answer = $page->getValue();
+        $was = $cursor->state[ConnectionChangeFeed::SERVER_STATE] ?? '';
+        $is = $answer->state[ConnectionChangeFeed::SERVER_STATE] ?? '';
+        if ($was !== '' && $is !== '' && $was !== $is) {
+            // Its changes were stamped by another server's clock, and their keys are that server's.
+            $this->logger->notice($connection->name . ' answers as another server than its last read, so its recent changes are read from an hour ago on.', LogCategory::forClass(self::class));
+
+            return new RecentChangeRead($connection, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], [ConnectionChangeFeed::SERVER_STATE => $is]), asked: false);
+        }
+
+        if ($answer->savedAgain !== null) {
+            // Only a folder that overlaps a library path is read, so a server library Tabularr
+            // does not hold reads nothing.
+            $roots = $this->libraryRoots();
+            $folders = [];
+            /** @var array<string, list<string>> $held the server's libraries Tabularr holds, with their folders in the server's paths */
+            $held = [];
+            foreach ($answer->savedAgain->folders as $name => $remoteFolders) {
+                foreach ($remoteFolders as $remote) {
+                    foreach ($mapper->toLocalCandidates($remote) as $local) {
+                        foreach ($roots as $root) {
+                            if (PathNormalizer::pathsOverlap($local, $root)) {
+                                $folders[$local] = true;
+                                $held[(string) $name] = $remoteFolders;
+                            }
+                        }
+                    }
+                }
+            }
+            $savedAgain = new SavedLibraries($answer->savedAgain->saved, $answer->savedAgain->held, $held);
+            $this->logger->verbose(sprintf(
+                '%s saved %s of the %s items it holds again, in its libraries %s, so those Tabularr holds are read once rather than each change.',
+                $connection->name,
+                CountFormatter::format($answer->savedAgain->saved),
+                CountFormatter::format($answer->savedAgain->held),
+                ListWords::joined(array_map(strval(...), array_keys($answer->savedAgain->folders))),
+            ), LogCategory::forClass(self::class));
+
+            return new RecentChangeRead($connection, self::advance($cursor, $answer, $overlap), savedAgain: $savedAgain, libraryFolders: array_map(strval(...), array_keys($folders)));
+        }
+
+        // A change an earlier part of the same read took in was acted on as well.
+        $seen = array_fill_keys($cursor->seen, true) + $cursor->taken;
+        $fresh = array_values(array_filter($answer->changes, static fn(ConnectionChange $change): bool => !array_key_exists($change->key, $seen)));
+        if ($fresh === [] && $answer->state === $cursor->state && $answer->complete) {
+            $this->logger->debug($connection->name . ' reported no change.', LogCategory::forClass(self::class));
+
+            // A read that ran out of time before this one is saved without its count, so a later
+            // one starts a new row.
+            return new RecentChangeRead($connection, $timedOut > 0 ? $cursor : null);
+        }
+
+        $sorted = $this->sortTitles($mapper, $fresh);
+        if ($sorted === null) {
+            return sprintf('Tabularr could not look up in its database the files that the recent changes of %s name, so the next run reads these changes again.', $connection->name);
+        }
+        [$scanTitles, $readTitles, $titleItemIds] = $sorted;
+
+        $read = new RecentChangeRead($connection, self::advance($cursor, $answer, $overlap), $scanTitles, $readTitles, count($fresh), $answer->complete, titleItemIds: $titleItemIds);
+        if ($fresh !== []) {
+            $this->logger->verbose(sprintf(
+                '%s reported %s: %s to read, %s to scan.',
+                $connection->name,
+                CountFormatter::withNoun(count($fresh), 'change', 'changes'),
+                CountFormatter::withNoun(count($readTitles), 'title', 'titles'),
+                CountFormatter::withNoun(count($scanTitles), 'folder', 'folders'),
+            ), LogCategory::forClass(self::class));
+        }
+
+        return $read;
+    }
+
+    /**
+     * Counts a read whose answer began and did not arrive within its time, and answers the
+     * sentence for the run's closing line.
+     *
+     * A media manager answers only everything since a moment, so a history that took longer than
+     * the limit to arrive takes as long on every later run and grows with every import, which
+     * would hold the connection's cursor for good. The first such read keeps the cursor, because
+     * a manager that was only slow that once answers in time on the next run. After
+     * {@see SettingsRegistry::RECENT_CHANGES_TIMED_OUT_READS_BEFORE_MOVE} in a row the cursor is
+     * placed where a first read places it, an hour before the run, and the changes before it are
+     * left to the next library scan, which finds every file on the disk without them.
+     */
+    private function afterTimedOutRead(Connection $connection, ConnectionChangeCursor $cursor, int $count, int $now): string
+    {
+        $limit = DurationWords::format(SettingsRegistry::RECENT_CHANGES_CONNECTION_READ_LIMIT_SECONDS);
+        if ($count < SettingsRegistry::RECENT_CHANGES_TIMED_OUT_READS_BEFORE_MOVE) {
+            $this->cursors->save($connection->id, $cursor->withTimedOutReads($count))->log($this->resultHandler, __METHOD__);
+
+            return sprintf(
+                'The recent changes of %s took longer than %s to arrive, so the next run asks for them again, and if they take as long again, Tabularr reads its changes from an hour before that run on and leaves the earlier ones to the next library scan.',
+                $connection->name,
+                $limit,
+            );
+        }
+
+        $this->cursors->save($connection->id, new ConnectionChangeCursor($now - SettingsRegistry::RECENT_CHANGES_FIRST_READ_LOOKBACK_SECONDS, [], $cursor->state, $cursor->taken))
+            ->log($this->resultHandler, __METHOD__);
+        $this->logger->notice(sprintf(
+            'The recent changes of %s took longer than %s to arrive in %d runs in a row, so they are read from an hour ago on.',
+            $connection->name,
+            $limit,
+            $count,
+        ), LogCategory::forClass(self::class));
+
+        return sprintf(
+            'The recent changes of %s took longer than %s to arrive in %s runs in a row, so Tabularr now reads its changes from an hour ago on, and the earlier changes are left to the next library scan.',
+            $connection->name,
+            $limit,
+            CountFormatter::format($count),
+        );
+    }
+
+    /**
+     * The cursor after an answer: the newest moment it covers, and the keys inside the overlap
+     * before that moment, so a change stamped there is taken in once.
+     *
+     * A part of a read that is not finished keeps the moment and the seen keys, so the next part
+     * asks for the same changes, and adds the changes it took in to the cursor's `$taken`. The
+     * finished read then moves the cursor to the newest change of all its parts and counts every
+     * one of them inside the overlap as seen, because its last part holds only some of them. On
+     * lab guest 650 on 2026-12-01 a cursor built from the last part alone stayed for ten hours at
+     * a bulk add of 20,000 episodes, past the new episode the first part held, and each read
+     * named again the 316 shows of the earlier parts. A feed that gives the moment its answer
+     * covers keeps it, because only the feed knows how far a read in parts reached.
+     */
+    private static function advance(ConnectionChangeCursor $cursor, ConnectionChangePage $answer, int $overlap): ConnectionChangeCursor
+    {
+        $taken = $cursor->taken;
+        foreach ($answer->changes as $change) {
+            $taken[$change->key] = $change->stamp;
+        }
+        $stamps = array_values(array_filter($taken, 'is_int'));
+        $newest = $stamps === [] ? null : max($stamps);
+        if (!$answer->complete) {
+            return new ConnectionChangeCursor($cursor->since, $cursor->seen, $answer->state, self::within($taken, $newest ?? $cursor->since, $overlap));
+        }
+        $through = $answer->through ?? $newest;
+        $since = max($cursor->since, $through ?? $cursor->since);
+
+        return new ConnectionChangeCursor($since, array_map(strval(...), array_keys(self::within($taken, $since, $overlap))), $answer->state);
+    }
+
+    /**
+     * The changes of `$taken` with no stamp or a stamp inside the overlap before `$moment`, which
+     * a read from that moment less the overlap can list again.
+     *
+     * @param array<array-key, int|null> $taken
+     * @return array<string, int|null>
+     */
+    private static function within(array $taken, int $moment, int $overlap): array
+    {
+        $kept = [];
+        foreach ($taken as $key => $stamp) {
+            if ($stamp === null || $stamp >= $moment - $overlap) {
+                $kept[(string) $key] = $stamp;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Splits the title folders the changes name into those a scan must walk and those the
+     * library holds and only reads again. A folder needs a scan when a change left a file the
+     * library holds no live row for, or took away a file the library still holds. The third list
+     * holds, by title folder, every id the changes gave a title, because a movie folder that holds
+     * two release files is two movie items on Jellyfin and Emby, and a read of one of them leaves
+     * the other file with no row.
+     *
+     * @param list<ConnectionChange> $changes
+     * @return array{0: list<string>, 1: list<string>, 2: array<string, list<string>>}|null
+     */
+    private function sortTitles(PathMapper $mapper, array $changes): ?array
+    {
+        /** @var array<string, string> $present local file path => title folder */
+        $present = [];
+        /** @var array<string, string> $gone */
+        $gone = [];
+        /** @var array<string, array<string, true>> $itemIds title folder => the server's ids of the title */
+        $itemIds = [];
+        foreach ($changes as $change) {
+            foreach ($change->present as $remote) {
+                $local = $this->localPath($mapper, $remote);
+                if ($local !== null) {
+                    $present[$local[0]] = $local[1];
+                    if ($change->titleItemId !== null) {
+                        $itemIds[$local[1]][$change->titleItemId] = true;
+                    }
+                }
+            }
+            foreach ($change->gone as $remote) {
+                $local = $this->localPath($mapper, $remote);
+                if ($local !== null) {
+                    $gone[$local[0]] = $local[1];
+                }
+            }
+        }
+        if ($present === [] && $gone === []) {
+            return [[], [], []];
+        }
+
+        $live = $this->targets->liveFilePaths(array_keys($present + $gone))->log($this->resultHandler, __METHOD__);
+        $titles = array_values(array_unique([...array_values($present), ...array_values($gone)]));
+        $held = $this->targets->heldTitlePaths($titles)->log($this->resultHandler, __METHOD__);
+        if ($live->isFailure() || $held->isFailure()) {
+            return null;
+        }
+        $liveFiles = $live->getValue();
+
+        /** @var array<string, true> $scan */
+        $scan = [];
+        foreach ($present as $file => $title) {
+            if (!isset($liveFiles[$file])) {
+                $scan[$title] = true;
+            }
+        }
+        foreach ($gone as $file => $title) {
+            if (isset($liveFiles[$file]) && !isset($present[$file])) {
+                $scan[$title] = true;
+            }
+        }
+        $read = [];
+        foreach ($titles as $title) {
+            if (!isset($scan[$title]) && isset($held->getValue()[$title])) {
+                $read[] = $title;
+            }
+        }
+
+        return [array_map(strval(...), array_keys($scan)), $read, array_map(static fn(array $ids): array => array_map(strval(...), array_keys($ids)), $itemIds)];
+    }
+
+    /**
+     * The local spelling of a path the service reported, and its title folder, or null when
+     * no library holds it.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function localPath(PathMapper $mapper, string $remote): ?array
+    {
+        foreach ($mapper->toLocalCandidates($remote) as $candidate) {
+            $title = $this->titlePaths->getTitlePath($candidate);
+            if ($title !== '') {
+                return [$candidate, $title];
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function libraryRoots(): array
+    {
+        $roots = [];
+        foreach ($this->libraryRegistry->getLibraries() as $library) {
+            foreach ($library->paths as $libraryPath) {
+                $roots[] = $libraryPath->path;
+            }
+        }
+
+        return $roots;
+    }
+
+    /**
+     * Queues one scan of every folder a change left unwalked. A folder of a library whose first
+     * scan has not started is left to that scan. False means the queue refused it, and the
+     * connections that reported those folders keep their cursors.
+     *
+     * The scan carries every id a media server's changes gave each folder, by connection, so it
+     * fetches the folder's title by them, because this read takes the change and the scan's own
+     * read of the feed then names nothing. A media manager's ids are its own and go with none.
+     *
+     * @param list<RecentChangeRead> $reads
+     */
+    private function queueScans(array $reads, RecentChangesOutcome $outcome): bool
+    {
+        $folders = [];
+        foreach ($reads as $read) {
+            array_push($folders, ...$read->scanTitles);
+        }
+        $folders = $this->scanQueue->foldersToScan(array_values(array_unique($folders)));
+        if ($folders === []) {
+            return true;
+        }
+        $queuedFolders = array_fill_keys($folders, true);
+        $feedItemIds = [];
+        foreach ($reads as $read) {
+            if (ConnectionRole::forType(strtolower($read->connection->type)) === ConnectionRole::MediaManager) {
+                continue;
+            }
+            $ids = array_intersect_key($read->titleItemIds, $queuedFolders, array_fill_keys($read->scanTitles, true));
+            if ($ids !== []) {
+                $feedItemIds[$read->connection->id] = $ids;
+            }
+        }
+
+        $queued = $this->scanQueue->queue($folders, $feedItemIds)->log($this->resultHandler, __METHOD__);
+        if ($queued->isFailure()) {
+            return false;
+        }
+        $outcome->scannedFolders = count($folders);
+        $outcome->scanJobId = $queued->getValue();
+
+        return true;
+    }
+
+    /**
+     * Reads each held title from the connection that reported it, one pass per media manager
+     * type and one per media server. A media manager title is owed one more read first, so a
+     * title already settled as not listed is answered or settles again, and the owed read stands
+     * in for a read that fails. A media server read that fails a page owes nothing, so its
+     * connection keeps its cursor and the next run reads the same changes again, and so does a
+     * media server read that `$mayGoOn` stopped between two of its libraries or batches. A media
+     * server read walks a library its titles fall in even when the library's stamp is unchanged,
+     * and it carries the id each change gave its title, as a scan's read does, so a title with no
+     * stored id, or whose stored id the server no longer holds, is fetched by that id rather than
+     * searched for by name, which finds nothing when the server names the title otherwise than its
+     * folder. `$progress` hears how far each pass has come, which puts the count on the task's line.
+     *
+     * @param list<RecentChangeRead> $reads
+     * @param ?\Closure(): bool $mayGoOn asked by a media server's read between its libraries and batches
+     * @return array<string, MediaServerSyncStats> the media server connections whose read failed a page or stopped early, by key
+     */
+    private function readTitles(array $reads, RecentChangesOutcome $outcome, ?WorkProgressListener $progress = null, ?\Closure $mayGoOn = null): array
+    {
+        /** @var array<string, array<string, true>> $managerTitles type => title folders */
+        $managerTitles = [];
+        /** @var array<string, array<string, list<string>>> $serverTitles type => connection key => title folders */
+        $serverTitles = [];
+        /** @var array<string, array<string, MediaServerWalkCover>> $covers type => connection key => cover */
+        $covers = [];
+        /** @var array<string, array<string, MediaServerFeedTitles>> $feedTitles type => connection key => the titles with the ids the changes gave */
+        $feedTitles = [];
+        foreach ($reads as $read) {
+            if ($read->readTitles === []) {
+                continue;
+            }
+            $type = strtolower($read->connection->type);
+            if (ConnectionRole::forType($type) === ConnectionRole::MediaManager) {
+                $managerTitles[$type] = ($managerTitles[$type] ?? []) + array_fill_keys($read->readTitles, true);
+            } else {
+                $serverTitles[$type][$read->connection->id] = $read->readTitles;
+                // The id each change gave its title is read as a scan's read reads it, so a title
+                // the server names otherwise than its folder, which a search by name cannot find,
+                // is fetched by that id rather than left without a row.
+                $itemIds = array_intersect_key($read->titleItemIds, array_fill_keys($read->readTitles, true));
+                if ($itemIds !== []) {
+                    $feedTitles[$type][$read->connection->id] = new MediaServerFeedTitles($read->readTitles, $itemIds);
+                }
+                // A part that took every change up to the present names every title the server
+                // saved, so a new file whose title it did not name is not on the server yet.
+                if ($read->asked && $read->complete && $read->savedAgain === null) {
+                    $covers[$type][$read->connection->id] = new MediaServerWalkCover([...$read->readTitles, ...$read->scanTitles]);
+                }
+            }
+        }
+
+        foreach ($managerTitles as $type => $titles) {
+            $sync = $this->mediaManagerSyncs->forType($type);
+            if ($sync === null) {
+                continue;
+            }
+            $paths = array_map(strval(...), array_keys($titles));
+            $this->owedReads->reopen($paths);
+            $sync->syncChangedTitles($type, $paths, $progress);
+            $outcome->titlesRead += count($paths);
+        }
+
+        $unread = [];
+        foreach ($serverTitles as $type => $byConnection) {
+            $service = MediaServerService::tryFrom($type);
+            if ($service === null) {
+                continue;
+            }
+            // The read heeds no library stamp, because Jellyfin and Emby stamp a library with
+            // its newest item, which an edit of an item already there leaves as it was, so a
+            // library walked for the changed titles would be skipped as unchanged.
+            $stats = $this->mediaServerSync->syncScopedForPaths($service, [], new MediaServerSyncRequest(
+                sweep: false,
+                respectWatermark: false,
+                fullWalk: false,
+                progress: $progress,
+                pendingTitlePaths: $byConnection,
+                mayGoOn: $mayGoOn,
+                sweepsAfterCountCheck: true,
+                feedTitles: $feedTitles[$type] ?? [],
+                walkCovers: $covers[$type] ?? [],
+            ));
+            foreach ($byConnection as $key => $titles) {
+                $connectionStats = $stats[$key] ?? null;
+                if ($connectionStats !== null && ($connectionStats->getPagesFailed() > 0 || $connectionStats->stoppedEarly())) {
+                    $unread[$key] = $connectionStats;
+                    continue;
+                }
+                $outcome->titlesRead += count($titles);
+            }
+        }
+
+        return $unread;
+    }
+
+    /**
+     * Reads the owed media manager titles that are due, so the reads an hour and a day after a
+     * change happen then rather than at the next scan. A run with nothing due costs one query.
+     */
+    private function readOwedTitles(): int
+    {
+        // With no usable media manager nothing reads the owed titles, so none is counted as read.
+        $types = [];
+        foreach ($this->connectionRegistry->getEnabledConnections() as $connection) {
+            if (ConnectionRole::forType($connection->type) === ConnectionRole::MediaManager && $connection->isUsable()) {
+                $types[strtolower($connection->type)] = true;
+            }
+        }
+        $due = $types === [] ? [] : $this->owedReads->due();
+        if ($due === []) {
+            return 0;
+        }
+
+        foreach (array_keys($types) as $type) {
+            $this->mediaManagerSyncs->forType((string) $type)?->syncOwedTitles((string) $type, ScanFence::everyLibrary());
+        }
+
+        // A title whose read is still due was not read, because its media manager did not answer.
+        return count(array_diff($due, $this->owedReads->due()));
+    }
+}

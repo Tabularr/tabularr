@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Original Language First",
+  "category": "Language",
+  "description": "Puts audio in the title's original language first and makes the first audio track the default. Commentary and audio description come last, and subtitles stay as they are.",
+  "keywords": [
+    "original",
+    "audio",
+    "default",
+    "native",
+    "subbed"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "original"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    }
+  }
+}

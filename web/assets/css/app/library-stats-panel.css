@@ -1,0 +1,841 @@
+/* The library band, the media panel's idle view: the header at rest, the peek a shelf poster
+   opens, and the drawer Explore Library opens under the header.
+
+   The header is the band's height, a random title's artwork under the header shade, with the
+   library's name and figures on the left and the shelf of the newest titles on the right. The
+   drawer is a nav beside the section it shows, and its body scrolls inside the height
+   media-panel.css gives the frame's sheet while it is open. app/library-band drives both. */
+
+.library-stats-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+/* The header keeps the band's height while the frame grows to show the drawer, so opening it
+   uncovers the drawer rather than squeezing the header, as the detail band's sheet does. It is
+   not positioned, so the artwork's clip below spans the whole panel. */
+.library-stats-header {
+    flex: none;
+    height: var(--media-panel-band, 122px);
+    color: var(--header-text);
+}
+
+/* The artwork and its shade are clipped to the view's corners in a layer of their own, as the
+   detail view's are, so the shelf's peek can hang outside it. */
+.library-stats-clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+}
+
+/* The artwork is drawn at the band plus the drawer's height whether the drawer is open or not,
+   so opening it uncovers more of the same picture under the drawer's ground rather than moving
+   its crop. */
+.library-stats-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: calc(var(--media-panel-band, 122px) + var(--media-panel-sheet, 220px));
+    background-position: center 35%;
+    background-size: cover;
+}
+
+/* The header's left side holds only the library's name and figures, so the mask thins the
+   shade there to let more of the artwork through, and it reaches full strength by the middle.
+   The detail band keeps the full shade, since its left side holds more lines of text. */
+.library-stats-backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--header-overlay);
+    mask-image: linear-gradient(90deg, color-mix(in oklab, black 78%, transparent) 0%, black 50%);
+}
+
+/* A poster standing in for wide artwork, softened as the detail view's is. The shade is drawn
+   on ::after inside the blur, so it is blurred too, which changes nothing, since it is a
+   gradient already. */
+.library-stats-backdrop[data-backdrop="poster"] {
+    background-position: center;
+    filter: blur(6px) saturate(1.3);
+    transform: scale(1.08);
+}
+
+/* The background-refresh indicator for stale stats, an overlay badge on the scope line, where
+   it names the figures it is working on and stays clear of Explore Library. */
+.library-stats-activity {
+    display: flex;
+    pointer-events: none;
+}
+
+/*
+ * The stats are stale and nothing is running yet. The element stays in the DOM,
+ * because it is the only thing listening for the statistics-ready push and running the
+ * fallback poll, and it does not render as a badge. An empty pill would paint its
+ * background and padding in the corner of the panel, which misreports the state the
+ * same way the label did. See library-stats-panel.php.
+ */
+.library-stats-activity--idle {
+    display: none;
+}
+
+/* At rest: the name and figures, then the shelf, over the shade. The shelf is taller than the
+   padding leaves, so its row is centered to spill into both paddings alike rather than into the
+   bottom one alone. */
+.library-stats-rest {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(200px, 420px) minmax(0, 1fr);
+    align-content: center;
+    gap: var(--space-10);
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--space-5) var(--space-8);
+    text-shadow: var(--header-words-shadow);
+}
+
+.library-stats-head {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+/* One line of the scope's text tall whatever it holds, so neither the name nor the shelf moves
+   when a run starts. The badge is a little taller and overhangs it evenly. */
+.library-stats-scope-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    height: 1lh;
+    font-size: var(--text-caption);
+}
+
+.library-stats-scope {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.library-stats-name {
+    margin: 0;
+    overflow: hidden;
+    color: inherit;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.library-stats-figures {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-10);
+    margin-top: var(--space-4);
+    font-size: var(--text-caption);
+}
+
+.library-stats-figure {
+    white-space: nowrap;
+}
+
+/* The figure stands over its noun, as the mockup draws it. */
+.library-stats-figure b {
+    display: block;
+    line-height: 1.2;
+    font-size: var(--text-md);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.library-stats-shelf {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.library-stats-shelf__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.library-stats-shelf__eyebrow {
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    opacity: 0.9;
+}
+
+/* A link is never cut, so the words before it give way. */
+.library-stats-shelf__count {
+    display: flex;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.library-stats-shelf__count > * {
+    flex: none;
+}
+
+.library-stats-shelf__count > .library-stats-shelf__words {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.library-stats-shelf__link {
+    color: inherit;
+    font-weight: 600;
+}
+
+/* Where the shelf would be when nothing has artwork and nothing connected could bring any. */
+.library-stats-shelf__hint {
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-caption);
+}
+
+/* Explore Library sits on a tint of the header, so it reads over the palest picture where
+   the shade is lightest. */
+.library-stats-shelf__explore {
+    flex: none;
+    margin-left: auto;
+    border-radius: var(--radius-md);
+    background: var(--header-chip-bg);
+}
+
+.library-stats-shelf__chevron {
+    font-size: var(--text-micro);
+    transition: transform 0.15s ease;
+}
+
+[aria-expanded="true"] > .library-stats-shelf__chevron {
+    transform: rotate(180deg);
+}
+
+/* The newest titles in a row that scrolls sideways, fading out at an end with more past it.
+   app/library-band marks those ends on the strip and shows a step button there on hover. */
+.library-stats-shelf__strip {
+    position: relative;
+    min-width: 0;
+}
+
+.library-stats-shelf__row {
+    --shelf-fade-start: 0px;
+    --shelf-fade-end: 0px;
+    display: flex;
+    gap: var(--space-5);
+    min-height: 0;
+    padding: 2px;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, black var(--shelf-fade-start), black calc(100% - var(--shelf-fade-end)), transparent);
+}
+
+.library-stats-shelf__row::-webkit-scrollbar {
+    display: none;
+}
+
+[data-more-start] > .library-stats-shelf__row {
+    --shelf-fade-start: 48px;
+}
+
+[data-more-end] > .library-stats-shelf__row {
+    --shelf-fade-end: 48px;
+}
+
+/* An overlay icon button on the header chip ground, as Explore Library is, which shows while
+   the pointer is over the shelf or the button has the focus. */
+.library-stats-shelf__step {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    border-radius: var(--radius-md);
+    background: var(--header-chip-bg);
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 0.15s ease;
+}
+
+.library-stats-shelf__step--back {
+    left: var(--space-2);
+}
+
+.library-stats-shelf__step--next {
+    right: var(--space-2);
+}
+
+.library-stats-shelf__strip:hover .library-stats-shelf__step,
+.library-stats-shelf__step:focus-within {
+    opacity: 1;
+}
+
+.library-stats-shelf__step:hover {
+    background: var(--header-chip-bg-hover);
+}
+
+.library-stats-shelf__item {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 50px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    cursor: pointer;
+}
+
+.library-stats-shelf__item--album {
+    width: 75px;
+}
+
+.library-stats-shelf__item:hover,
+.library-stats-shelf__item:focus-visible,
+.library-stats-shelf__item.is-active {
+    outline: 2px solid var(--header-text);
+    outline-offset: 1px;
+}
+
+.library-stats-shelf__age {
+    position: absolute;
+    bottom: var(--space-2);
+    left: var(--space-2);
+}
+
+/* The peek hangs from the bottom of the header, over the drawer or the table, at the left
+   edge app/library-band gives it. */
+.library-stats-peek {
+    top: calc(var(--media-panel-band, 122px) - var(--space-4));
+    width: 460px;
+    max-width: calc(100% - var(--space-8));
+}
+
+.library-stats-peek__hero {
+    position: relative;
+    height: 132px;
+    background-color: var(--bg-deeper);
+    background-position: center 30%;
+    background-size: cover;
+}
+
+.library-stats-peek__hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 25%, var(--bg-elevated));
+}
+
+.library-stats-peek__sources {
+    position: absolute;
+    top: var(--space-5);
+    right: var(--space-5);
+    z-index: 1;
+    display: flex;
+    gap: var(--space-3);
+}
+
+.library-stats-peek__source {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-5);
+    border-radius: var(--radius-md);
+    background: var(--header-chip-bg);
+    color: var(--header-text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.library-stats-peek__source:hover {
+    background: var(--header-chip-bg-hover);
+}
+
+.library-stats-peek__id {
+    position: relative;
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: var(--space-7);
+    margin-top: -72px;
+    padding: 0 var(--space-8);
+}
+
+.library-stats-peek__poster {
+    align-self: end;
+}
+
+.library-stats-peek__heading {
+    align-self: end;
+    min-width: 0;
+}
+
+.library-stats-peek__title {
+    margin: 0 0 var(--space-1);
+    color: var(--text-emphasis);
+    font-size: var(--text-title);
+    line-height: 1.15;
+}
+
+.library-stats-peek__meta {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+}
+
+.library-stats-peek__ratings {
+    display: flex;
+    gap: var(--space-7);
+    margin-top: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.library-stats-peek__rating b {
+    color: var(--text-emphasis);
+}
+
+/* The gold's icon role, which a light theme takes a step deeper to show on white. */
+.library-stats-peek__star {
+    color: var(--accent2-icon);
+}
+
+.library-stats-peek__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-7) var(--space-8);
+    font-size: var(--text-caption);
+}
+
+.library-stats-peek__overview {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.library-stats-peek__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-7);
+    margin: 0;
+}
+
+.library-stats-peek__facts dt {
+    color: var(--text-muted);
+}
+
+.library-stats-peek__facts dd {
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.library-stats-peek__genres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.library-stats-peek__foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-8);
+    border-top: 1px solid var(--border-muted);
+    background: var(--bg-surface);
+    font-size: var(--text-caption);
+}
+
+.library-stats-peek__sites {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    margin-left: auto;
+}
+
+.library-stats-peek__sites a {
+    color: var(--text-emphasis);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.library-stats-peek__sites a:hover {
+    color: var(--accent-text-emphasis);
+}
+
+/* The drawer: the sections' nav, then the section shown, whose body scrolls. It takes the
+   height the frame adds for the sheet, the same as under the detail band. It has no
+   heading, since the nav marks the section, so the body starts at the top, and the pin and the
+   chevron float in its top right corner as the sheet's tools do, in a gutter the body keeps.
+   Its ground fades the artwork into the surface as the sheet's does, so its text keeps full
+   contrast. */
+.library-stats-drawer {
+    position: relative;
+    display: grid;
+    flex: none;
+    grid-template-columns: 190px minmax(0, 1fr);
+    height: var(--media-panel-sheet, 220px);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: linear-gradient(180deg, var(--sheet-veil) 0, var(--bg-surface) 120px);
+}
+
+.library-stats-drawer[hidden] {
+    display: none;
+}
+
+.library-stats-drawer__nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-6) var(--space-4);
+    overflow-y: auto;
+    border-right: 1px solid var(--border-muted);
+}
+
+.library-stats-drawer__note {
+    margin: var(--space-6) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+}
+
+.library-stats-drawer__nav .library-stats-drawer__note {
+    margin-top: auto;
+    padding: var(--space-4) var(--space-5) 0;
+    font-size: var(--text-micro);
+}
+
+.library-stats-drawer__content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.library-stats-drawer__body {
+    flex: 1;
+    min-height: 0;
+    padding: var(--space-7) calc(var(--space-6) + 76px) var(--space-7) var(--space-9);
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.library-stats-drawer__caption {
+    margin: 0 0 var(--space-6);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.library-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-9) var(--space-12);
+}
+
+/* A column stacks its sets, and one wide enough for two sets of 400px puts them side by side,
+   so a 4K drawer shows every set rather than the first of each column over a scroll. */
+.library-stats-grid__column {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr));
+    align-content: start;
+    gap: var(--space-9) var(--space-12);
+    min-width: 0;
+}
+
+/* History's note stays under the sets in its column rather than taking a set's place. */
+.library-stats-grid__column > .library-stats-drawer__note {
+    grid-column: 1 / -1;
+}
+
+.library-stats-set__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* The link reserves the spinner's gutter, so the spinner moves nothing when it shows. */
+.library-stats-set__all {
+    position: relative;
+    margin-left: auto;
+    padding-left: var(--space-8);
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+}
+
+/* All to the breakdown modal and Manage read as the section All's link button does. */
+a.library-stats-set__all {
+    color: var(--accent-text);
+    text-decoration: none;
+}
+
+a.library-stats-set__all:hover {
+    color: var(--accent-text-emphasis);
+}
+
+.library-stats-set__all > .htmx-indicator {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%);
+}
+
+/* A bar row: the value, its bar against the largest, its count and its share. */
+.library-stats-bars {
+    display: grid;
+    grid-template-columns: minmax(60px, max-content) minmax(40px, 1fr) max-content 34px;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    font-size: var(--text-caption);
+}
+
+.library-stats-bars--noted {
+    grid-template-columns: minmax(60px, max-content) minmax(40px, 1fr) max-content max-content 34px;
+}
+
+.library-stats-bars__label {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+a.library-stats-bars__label:hover,
+a.library-stats-bars__label:focus-visible {
+    color: var(--accent-text);
+}
+
+.library-stats-bars__note,
+.library-stats-bars__count,
+.library-stats-bars__pct {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.library-stats-bars__note,
+.library-stats-bars__pct {
+    color: var(--text-muted);
+}
+
+.library-stats-bars__count {
+    color: var(--text-emphasis);
+}
+
+/* Overview leads with the growth chart, and History gives its line the wider column. */
+.library-stats-grid--overview {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.library-stats-grid--history {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+/* The rule in the nav between the growth sections and the breakdowns. */
+.library-stats-drawer__rule {
+    width: 100%;
+    height: 1px;
+    margin: var(--space-3) 0;
+    border: 0;
+    background: var(--border-muted);
+}
+
+/* The busiest months, each a filter link beside its titles and storage. */
+.library-stats-busiest {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-3) var(--space-7);
+    margin: 0;
+    font-size: var(--text-caption);
+}
+
+.library-stats-busiest a {
+    color: var(--text-emphasis);
+    text-decoration: none;
+}
+
+.library-stats-busiest a:hover,
+.library-stats-busiest a:focus-visible {
+    color: var(--accent-text);
+}
+
+.library-stats-busiest dd {
+    margin: 0;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Sources: each connection's share of the library, with its gap as a filter link. */
+.library-stats-sources {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 48px 190px;
+    align-items: center;
+    gap: var(--space-5) var(--space-8);
+    max-width: 980px;
+    font-size: var(--text-caption);
+}
+
+.library-stats-sources__group {
+    grid-column: 1 / -1;
+    margin-top: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.library-stats-sources__group:first-child {
+    margin-top: 0;
+}
+
+.library-stats-sources__name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text-emphasis);
+    white-space: nowrap;
+}
+
+.library-stats-sources__pct {
+    color: var(--text-emphasis);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.library-stats-sources__missing {
+    color: var(--text-muted);
+}
+
+.library-stats-sources__complete {
+    color: var(--text-muted);
+}
+
+/* Below the Compact breakpoint three columns of bars no longer fit, so a column never gets
+   narrower than a set with all its figures, and the ones that do not fit wrap under the rest. */
+@media (width < 1200px) {
+    .library-stats-grid,
+    .library-stats-grid--overview {
+        grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+        gap: var(--space-8) var(--space-10);
+    }
+
+    .library-stats-grid--history {
+        grid-template-columns: minmax(0, 1.2fr) minmax(280px, 1fr);
+    }
+}
+
+/* Below the Narrow breakpoint the drawer's nav is a strip over the section, which takes the
+   panel's whole width. The strip ends in the pin and the chevron. Its rule and its note leave.
+   The shelf's head says Recently added and the count, and drops the days, so its link and
+   Explore Library stay whole. */
+@media (width < 960px) {
+    .library-stats-drawer {
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .library-stats-drawer__nav {
+        flex-direction: row;
+        align-items: center;
+        min-height: 34px;
+        padding: 0 84px 0 var(--space-8);
+        border-right: 0;
+        overflow: auto hidden;
+        scrollbar-width: none;
+    }
+
+    .library-stats-drawer__nav > * {
+        flex: none;
+    }
+
+    .library-stats-drawer__icon {
+        display: none;
+    }
+
+    .library-stats-drawer__rule,
+    .library-stats-drawer__nav .library-stats-drawer__note {
+        display: none;
+    }
+
+    .library-stats-drawer__content {
+        position: static;
+    }
+
+    .library-stats-drawer__body {
+        padding: 0 var(--space-8) var(--space-7);
+    }
+
+    /* Centered on the strip. */
+    .library-stats-drawer__content > .media-panel-tools {
+        top: 3px;
+    }
+
+    .library-stats-rest {
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: var(--space-8);
+    }
+
+    .library-stats-head {
+        max-width: 270px;
+    }
+
+    .library-stats-figures {
+        column-gap: var(--space-7);
+    }
+
+    .library-stats-shelf__since {
+        display: none;
+    }
+
+    /* The chart leads Overview at the section's whole width, and its libraries join the sets. */
+    .library-stats-grid__column--growth {
+        display: contents;
+    }
+
+    .library-stats-set--growth {
+        grid-column: 1 / -1;
+    }
+
+    .library-stats-sources {
+        grid-template-columns: minmax(90px, max-content) minmax(60px, 1fr) 40px max-content;
+        gap: var(--space-4) var(--space-6);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .library-stats-shelf__chevron {
+        transition: none;
+    }
+}

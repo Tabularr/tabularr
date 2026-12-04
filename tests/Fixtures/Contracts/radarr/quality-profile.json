@@ -1,0 +1,89 @@
+{
+    "product": "radarr",
+    "case": "quality-profile",
+    "product_version": "6.3.0.10514",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "ServarrQualityProfileClient REFUSES a profile carrying a key outside ServarrTypeMeta::qualityProfileKeys — it returns null and the scores are lost. Replaying this payload is what proves that list still matches the product.",
+    "trimmed": {
+        "/items": 23,
+        "/formatItems": 203
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://radarr.fixture/api/v3/qualityprofile/18",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:59 GMT"
+        },
+        "body": {
+            "name": "Bluray-1080p",
+            "upgradeAllowed": true,
+            "cutoff": 1003,
+            "items": [
+                {
+                    "quality": {
+                        "id": 0,
+                        "name": "Unknown",
+                        "source": "unknown",
+                        "resolution": 0,
+                        "modifier": "none"
+                    },
+                    "items": [],
+                    "allowed": false
+                },
+                {
+                    "quality": {
+                        "id": 24,
+                        "name": "WORKPRINT",
+                        "source": "workprint",
+                        "resolution": 0,
+                        "modifier": "none"
+                    },
+                    "items": [],
+                    "allowed": false
+                },
+                {
+                    "quality": {
+                        "id": 25,
+                        "name": "CAM",
+                        "source": "cam",
+                        "resolution": 0,
+                        "modifier": "none"
+                    },
+                    "items": [],
+                    "allowed": false
+                }
+            ],
+            "minFormatScore": 0,
+            "cutoffFormatScore": 1000,
+            "minUpgradeFormatScore": 1000,
+            "formatItems": [
+                {
+                    "format": 217,
+                    "name": "WiTH BSL",
+                    "score": -10000
+                },
+                {
+                    "format": 216,
+                    "name": "WiTH BASL",
+                    "score": -10000
+                },
+                {
+                    "format": 215,
+                    "name": "WiTH ASL",
+                    "score": -10000
+                }
+            ],
+            "language": {
+                "id": -2,
+                "name": "Original"
+            },
+            "id": 18
+        }
+    }
+}

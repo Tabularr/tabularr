@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Duplicate Files",
+  "category": "Files",
+  "description": "Finds files belonging to a duplicate group.",
+  "keywords": ["copies", "repeated", "cleanup"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_file",
+        "field": "duplicate_group_size",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

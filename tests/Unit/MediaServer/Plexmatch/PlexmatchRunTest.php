@@ -1,0 +1,814 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaServer\Plexmatch;
+
+use App\Config\AppDataRoot;
+use App\Config\InstallationId;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Core\Files\PrivateDataFile;
+use App\Core\Files\TransferMethod;
+use App\Core\Files\TransferReport;
+use App\Core\Files\TransferVerification;
+use App\Core\Models\Result;
+use App\Library\Merge\MetadataMergeService;
+use App\MediaServer\Plexmatch\PlexmatchDisk;
+use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchRecord;
+use App\MediaServer\Plexmatch\PlexmatchRefusal;
+use App\MediaServer\Plexmatch\PlexmatchRepository;
+use App\MediaServer\Plexmatch\PlexmatchResult;
+use App\MediaServer\Plexmatch\PlexmatchResultKind;
+use App\MediaServer\Plexmatch\PlexmatchRun;
+use App\MediaServer\Plexmatch\PlexmatchRunOptions;
+use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MediaServer\Plexmatch\PlexmatchText;
+use App\MediaServer\Plexmatch\PlexmatchWait;
+use App\MediaServer\Plexmatch\PlexmatchWatchHistory;
+use App\MediaServer\SeriesWriters\SeriesTwins;
+use App\MediaServer\SeriesWriters\SeriesWriters;
+use App\MediaServer\Support\MediaServerSyncStats;
+use App\MediaServer\Sync\MediaServerSync;
+use App\MediaServer\WatchHistory\MediaServerWatchHistories;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
+use App\MediaServer\WatchHistory\UnreadWatchAccount;
+use App\MediaServer\WatchHistory\WatchDatabaseIdentityRepository;
+use App\MediaServer\WatchHistory\WatchFileRepository;
+use App\MediaServer\WatchHistory\WatchHistoryRestorer;
+use App\MediaServer\WatchHistory\WatchHistorySave;
+use App\MediaServer\WatchHistory\WatchHistorySaver;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MediaServer\WatchHistory\WatchHistoryWriter;
+use App\MediaServer\WatchHistory\WatchRestoreRunFactory;
+use App\MediaServer\WatchHistory\WatchState;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\DataRoot\PinsATemporaryDataRoot;
+use Tests\Support\FakePlexmatchReader;
+use Tests\Support\FakeWatchHistory;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\PlexmatchDatabaseTest;
+use Tests\Support\SeriesWritersFactory;
+use Tests\Support\StubConnectionRegistry;
+
+/** Writing and removing one series' file, with a Plex server that reads it as Plex does. */
+final class PlexmatchRunTest extends PlexmatchDatabaseTest
+{
+    use PinsATemporaryDataRoot;
+
+    private const array PLACED = ['Season 01/S01E01.mkv' => '1:1', 'Season 01/S01E02.mkv' => '1:2', 'Season 02/S02E01.mkv' => '1:3', 'Season 02/S02E02.mkv' => '1:4'];
+    private const array OWN = ['Season 01/S01E01.mkv' => '1:1', 'Season 01/S01E02.mkv' => '1:2', 'Season 02/S02E01.mkv' => '2:1', 'Season 02/S02E02.mkv' => '2:2'];
+
+    private FakeWatchHistory $watched;
+
+    /** @var list<array<mixed>> the titles merged */
+    private array $merged = [];
+
+    private ?PlexmatchDisk $plexmatchDisk = null;
+
+    /** @var Result<null>|null Why the series' history may not be moved, or null. */
+    private ?Result $owed = null;
+
+    private ?PlexmatchRepository $plexmatchRecords = null;
+
+    /** @var list<string> the title folders read from the server again */
+    private array $synced = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->pinTemporaryDataRoot();
+        $this->watched = new FakeWatchHistory();
+        foreach (array_keys(self::OWN) as $index => $path) {
+            $this->watched->add((string) (5000 + $index), self::SERVER . '/' . $path, 1, $index + 1, 'Episode');
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        $this->unpinTemporaryDataRoot();
+        parent::tearDown();
+    }
+
+    public function testADryRunWritesNothingAndSaysWhatItWould(): void
+    {
+        $result = $this->plexmatchRun(dryRun: true)->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Would, 'Would write 2 lines for 4 files'], [$result->kind, $result->summary]);
+        self::assertContains('2 files are right by their names.', $result->details);
+        self::assertContains('2 files move to another season or number in Plex. Posters and locks set by hand on those episodes are lost.', $result->details);
+        self::assertSame(PlexmatchText::of(self::lines()), $result->file);
+        self::assertNull($this->file());
+        self::assertNull($this->record());
+        self::assertSame([], $this->plex->scanned);
+        self::assertSame([], $this->saves());
+    }
+
+    public function testALiveRunWritesHasPlexReadItAndPutsTheWatchHistoryBack(): void
+    {
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Done, 'Wrote 2 lines for 4 files'], [$result->kind, $result->summary]);
+        self::assertSame(PlexmatchText::of(self::lines()), $this->file());
+        self::assertSame(self::PLACED, $this->plex->places());
+        self::assertSame(['7 ' . self::SERVER], $this->plex->scanned);
+        self::assertSame([$this->folder], $this->synced, 'A moved file is another item of the server, so the app reads the series again.');
+        $record = $this->record();
+        self::assertSame([PlexmatchState::Written, false, 'tmdbAiring'], [$record?->state, $record?->readOwed, $record?->order]);
+        self::assertEquals(self::lines(), $record?->lines);
+        $saves = $this->saves();
+        self::assertSame([['900'], ['Some Show'], 'why'], [$saves[0]->seriesIds, $saves[0]->titles, $saves[0]->reason]);
+    }
+
+    public function testWhatASecondFileTookOverIsPutBack(): void
+    {
+        $this->watched->mark('1', '5002', new WatchState(true, 2, 500_000));
+        // Plex moves the state to the episode that takes the number, which is another file's.
+        $this->plex = new FakePlexmatchReader($this->folder, self::SERVER, function (): void {
+            $this->watched->mark('1', '5002', new WatchState());
+            $this->watched->mark('1', '5003', new WatchState(true, 2, 500_000));
+        });
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertContains('Watch history: 2 marks were put back.', $result->details, implode(' ', $result->details));
+        self::assertSame([2, 0], [$this->watched->states['1']['5002']->plays, $this->watched->states['1']['5003']->plays]);
+    }
+
+    public function testASecondRunHasNothingToDo(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->plex->scanned = [];
+
+        self::assertRefused(PlexmatchRefusal::Current, $this->plexmatchRun()->write($this->folder));
+        self::assertSame([], $this->plex->scanned);
+    }
+
+    public function testARenamedFileGetsItsLineAgain(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->renameFile(201, 'S02E01 [1080p].mkv');
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame('Changed 1 line', $result->summary);
+        self::assertStringContainsString('ep: S01E03: Season 02/S02E01 [1080p].mkv', (string) $this->file());
+        self::assertStringNotContainsString('S02E01.mkv', (string) $this->file());
+        self::assertSame('1:3', $this->plex->places()['Season 02/S02E01 [1080p].mkv']);
+    }
+
+    public function testALineThatIsNoLongerWantedIsTakenBackInPlexToo(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review' WHERE media_entry_id = 202");
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame('Changed 1 line', $result->summary);
+        self::assertSame('2:2', $this->plex->places()['Season 02/S02E02.mkv']);
+    }
+
+    public function testSomeoneElsesFileStays(): void
+    {
+        file_put_contents($this->folder . '/.plexmatch', "title: Some Show\n");
+
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun()->write($this->folder));
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun()->remove($this->folder));
+        self::assertSame("title: Some Show\n", $this->file());
+    }
+
+    /** The save of a large run takes minutes, and Sonarr writes its own file at any refresh. */
+    public function testAFileSomeoneWritesWhileTheHistoryIsSavedStays(): void
+    {
+        $this->watched->onRead = function (): void {
+            file_put_contents($this->folder . '/.plexmatch', "title: Some Show\n");
+        };
+
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun()->write($this->folder));
+        self::assertSame("title: Some Show\n", $this->file());
+        self::assertNull($this->record());
+    }
+
+    public function testAFileSomeoneChangesBeforeItIsEmptiedStays(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->watched->onRead = function (): void {
+            file_put_contents($this->folder . '/.plexmatch', "title: Some Show\n");
+        };
+
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun()->remove($this->folder));
+        self::assertSame("title: Some Show\n", $this->file());
+        self::assertNull($this->record());
+    }
+
+    /** The process ends between the file and its record, whichever is written first. */
+    /** A Write and a Remove of one series run at the same time, and the second finds the first one's file. */
+    public function testAFileAnotherRunOfTheAppChangesMeanwhileStaysTheApps(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->renameFile(201, 'S02E01 [1080p].mkv');
+        $this->watched->onRead = function (): void {
+            file_put_contents($this->folder . '/.plexmatch', "other");
+            self::assertSucceeded($this->records()->save(new PlexmatchRecord($this->folder, 1, PlexmatchState::Written, PlexmatchText::hash("other"), [], 'tmdbAiring')));
+        };
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame(PlexmatchResultKind::Failed, $result->kind);
+        self::assertSame("other", $this->file());
+        self::assertSame(PlexmatchText::hash("other"), $this->record()?->hash, 'The app still knows it.');
+    }
+
+    public function testAFileOfARunThatWasKilledIsStillTheApps(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->renameFile(201, 'S02E01 [1080p].mkv');
+        $before = $this->record();
+        self::assertNotNull($before);
+        $this->killedBefore('record');
+        self::assertStringContainsString('[1080p]', (string) $this->file());
+        self::assertSame('Wrote 2 lines for 4 files', $this->plexmatchRun()->write($this->folder)->summary);
+        self::assertSame([PlexmatchState::Written, false], [$this->record()?->state, $this->record()?->readOwed]);
+        self::assertRefused(PlexmatchRefusal::Current, $this->plexmatchRun()->write($this->folder));
+
+        $this->renameFile(202, 'S02E02 [1080p].mkv');
+        $this->killedBefore('file');
+        self::assertStringNotContainsString('S02E02 [1080p]', (string) $this->file());
+        self::assertSame('Wrote 2 lines for 4 files', $this->plexmatchRun()->write($this->folder)->summary);
+        self::assertStringContainsString('S02E02 [1080p]', (string) $this->file());
+
+        self::assertSame('Removed the file', $this->plexmatchRun()->remove($this->folder)->summary);
+        self::assertNull($this->file());
+    }
+
+    public function testAWriteTheFolderRefusesLeavesTheRecordAsItWas(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $before = $this->record();
+        $this->renameFile(201, 'S02E01 [1080p].mkv');
+        $this->plexmatchDisk = $this->refusingDisk();
+
+        self::assertSame(PlexmatchResultKind::Failed, $this->plexmatchRun()->write($this->folder)->kind);
+        self::assertEquals($before, $this->record());
+
+        $this->plexmatchDisk = $this->refusingDisk();
+        self::assertSame(PlexmatchResultKind::Failed, $this->plexmatchRun()->remove($this->folder)->kind);
+        self::assertEquals($before, $this->record());
+    }
+
+    /** A first run that was ended saved the history before Plex read the file, and a second would save what Plex made of it. */
+    public function testAReadThatWasOwedIsPutBackFromTheSaveBeforeTheFile(): void
+    {
+        $this->watched->mark('1', '5002', new WatchState(true, 2, 100));
+        $this->plex->scans = false;
+        $this->plexmatchRun()->write($this->folder);
+        // Plex reads the file by itself, and the mark goes to the episode that has the number now.
+        $this->watched->mark('1', '5002', new WatchState());
+        $this->watched->mark('1', '5003', new WatchState(true, 2, 100));
+        $this->plex->scans = true;
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertContains('Watch history: 2 marks were put back.', $result->details, implode(' ', $result->details));
+        self::assertSame([2, 0], [$this->watched->states['1']['5002']->plays, $this->watched->states['1']['5003']->plays]);
+        self::assertCount(1, $this->saves());
+    }
+
+    /** Another server at the address numbers its series from the same counter, and its marks are in no save of the first. */
+    public function testASaveOfAnotherServerAtTheAddressIsNotTheOneOfItsRun(): void
+    {
+        $this->watched->mark('1', '5002', new WatchState(true, 2, 100));
+        $this->plex->scans = false;
+        $this->plexmatchRun()->write($this->folder);
+        $this->watched->id = 'server-2';
+        $this->plex->scans = true;
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertCount(2, $this->saves());
+        self::assertSame([[], 2], [preg_grep('/could not be put back/', $result->details), $this->watched->states['1']['5002']->plays], implode(' ', $result->details));
+    }
+
+    public function testASaveFromLongBeforeTheFileIsNotTheOneOfItsRun(): void
+    {
+        $this->plex->scans = false;
+        $this->plexmatchRun()->write($this->folder);
+        $this->exec("UPDATE plexmatch_files SET written_at = datetime('now', '+2 days')");
+        $this->plex->scans = true;
+
+        $this->plexmatchRun()->write($this->folder);
+
+        self::assertCount(2, $this->saves());
+    }
+
+    public function testARemovalThatWasOwedIsPutBackFromTheSaveBeforeIt(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->watched->mark('1', '5002', new WatchState(true, 2, 100));
+        $this->plex->scans = false;
+        self::assertSame('Emptied the file, which the next run deletes', $this->plexmatchRun()->remove($this->folder)->summary);
+        $this->watched->mark('1', '5002', new WatchState());
+        $this->watched->mark('1', '5003', new WatchState(true, 2, 100));
+        $this->plex->scans = true;
+
+        self::assertSame('Removed the file', $this->plexmatchRun()->remove($this->folder)->summary);
+
+        self::assertSame([2, 0], [$this->watched->states['1']['5002']->plays, $this->watched->states['1']['5003']->plays]);
+    }
+
+    /** What the account watched would be in no save. */
+    public function testNothingIsWrittenWhenAnAccountCouldNotBeRead(): void
+    {
+        $this->watched->unread = [new UnreadWatchAccount('Home users and friends', 'plex.tv could not be reached.', failed: true, everyone: true)];
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame(PlexmatchResultKind::Failed, $result->kind);
+        self::assertStringContainsString('Home users and friends on Plex could not be read. plex.tv could not be reached. Run this again later', $result->summary);
+        self::assertNull($this->file());
+    }
+
+    public function testALineAddedByHandMakesTheFileTheirs(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        file_put_contents($this->folder . '/.plexmatch', "ep: S09E09: x.mkv\n", FILE_APPEND);
+        $held = $this->file();
+
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun(dryRun: true)->write($this->folder));
+        self::assertNotNull($this->record(), 'A dry run forgets nothing.');
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun()->write($this->folder));
+        self::assertRefused(PlexmatchRefusal::SomeoneElses, $this->plexmatchRun()->remove($this->folder));
+        self::assertSame($held, $this->file());
+        self::assertNull($this->record());
+    }
+
+    public function testAFileSomeoneDeletedIsWrittenAgain(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        unlink($this->folder . '/.plexmatch');
+
+        self::assertSame('Wrote 2 lines for 4 files', $this->plexmatchRun()->write($this->folder)->summary);
+        self::assertNotNull($this->file());
+    }
+
+    public function testNothingIsWrittenWhilePlexDoesNotAnswer(): void
+    {
+        $this->plex->answers = false;
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Failed, 'Plex did not answer.'], [$result->kind, $result->summary]);
+        self::assertNull($this->file());
+    }
+
+    /** A paused Plex is asked nothing by the stored id of the series, and no file is written. */
+    public function testNothingIsWrittenWhilePlexIsPaused(): void
+    {
+        $this->paused = 'Plex answers as another server.';
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Failed, 'Plex answers as another server.'], [$result->kind, $result->summary]);
+        self::assertNull($this->file());
+    }
+
+    public function testAFilePlexDidNotReadIsReadByTheNextRun(): void
+    {
+        $this->plex->scans = false;
+        $result = $this->plexmatchRun()->write($this->folder);
+        self::assertContains('Plex has not read the file yet. It reads it at its next scan. The watch history is saved, and Restore Watch History puts it back after that.', $result->details);
+        self::assertTrue($this->record()?->readOwed);
+        self::assertSame([], $this->synced);
+
+        $this->plex->scans = true;
+        self::assertSame('Would have Plex read the file', $this->plexmatchRun(dryRun: true)->write($this->folder)->summary);
+        self::assertSame('Asked Plex to read the file', $this->plexmatchRun()->write($this->folder)->summary);
+        self::assertSame(self::PLACED, $this->plex->places());
+        self::assertFalse($this->record()?->readOwed);
+        self::assertRefused(PlexmatchRefusal::Current, $this->plexmatchRun()->write($this->folder));
+    }
+
+    public function testWithRefreshOffPlexIsNotAsked(): void
+    {
+        $result = $this->plexmatchRun(refresh: false)->write($this->folder);
+
+        self::assertSame([], $this->plex->scanned);
+        self::assertContains('Plex reads the file at its next scan. Some episodes may wait for a refresh of the series.', $result->details);
+        self::assertContains('Watch history was saved, and Restore Watch History puts it back after that.', $result->details);
+        self::assertTrue($this->record()?->readOwed);
+        self::assertRefused(PlexmatchRefusal::Current, $this->plexmatchRun(refresh: false)->write($this->folder));
+    }
+
+    public function testEpisodesPlexHasNoneForAreCounted(): void
+    {
+        $this->plex->known = ['1:1', '1:2', '1:3'];
+
+        self::assertContains('Plex has no episode for 1 file yet.', $this->plexmatchRun()->write($this->folder)->details);
+    }
+
+    public function testAConnectionThatMayNotWriteWatchHistoryLeavesTheSeriesAlone(): void
+    {
+        $this->allowed = [];
+
+        $result = $this->plexmatchRun()->write($this->folder);
+        self::assertSame('Plex', $result->orderName);
+        self::assertRefused(PlexmatchRefusal::WatchHistoryNotAllowed, $result);
+        self::assertNull($this->file());
+
+        self::assertSame(PlexmatchResultKind::Done, $this->plexmatchRun(save: false)->write($this->folder)->kind);
+        self::assertSame([], $this->saves());
+    }
+
+    public function testAWatchHistoryThatCannotBeSavedLeavesTheSeriesAlone(): void
+    {
+        $result = $this->plexmatchRun(series: [])->write($this->folder);
+
+        self::assertSame(PlexmatchResultKind::Failed, $result->kind);
+        self::assertStringContainsString('The watch history of Plex could not be saved', $result->summary);
+        self::assertNull($this->file());
+    }
+
+    public function testAFileThatWasJustImportedIsMatchedBeforeTheLinesArePlanned(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        self::assertSame([], $this->merged, 'Every file was judged.');
+
+        $this->episode(2, 3, 'S02E03.mkv');
+        $this->exec("UPDATE metadataprovider_episode_orders SET members_json = replace(members_json, ']]', '],[1,5,null,\"45\"]]')");
+        $this->plexmatchRun(dryRun: true)->write($this->folder);
+        self::assertSame([], $this->merged, 'A dry run merges nothing.');
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([[1]], $this->merged);
+        self::assertSame('Changed 1 line', $result->summary);
+        self::assertStringContainsString('ep: S01E05: Season 02/S02E03.mkv', (string) $this->file());
+    }
+
+    public function testARemovalEmptiesTheFileHasPlexReadItAndDeletesIt(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+
+        $result = $this->plexmatchRun()->remove($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Done, 'Removed the file'], [$result->kind, $result->summary]);
+        self::assertContains('Plex shows 2 files by their own numbers again.', $result->details);
+        self::assertSame(self::OWN, $this->plex->places());
+        self::assertNull($this->file());
+        self::assertNull($this->record());
+        self::assertRefused(PlexmatchRefusal::NoneWritten, $this->plexmatchRun()->remove($this->folder));
+    }
+
+    public function testARemovalThatMayNotChangeTheSeriesNowAnswersWhy(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $held = $this->file();
+
+        $result = $this->plexmatchRun()->remove($this->folder, static fn(): Result => Result::success('In use.'));
+
+        self::assertSame([PlexmatchResultKind::Held, 'In use.', $held], [$result->kind, $result->failure?->getMessage(), $this->file()]);
+        self::assertSame(PlexmatchResultKind::Done, $this->plexmatchRun()->remove($this->folder, static fn(): null => null)->kind);
+    }
+
+    public function testADryRemovalChangesNothing(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $held = $this->file();
+
+        self::assertSame('Would remove the file', $this->plexmatchRun(dryRun: true)->remove($this->folder)->summary);
+        self::assertSame($held, $this->file());
+    }
+
+    public function testAFilePlexCouldNotBeAskedAboutStaysEmptyUntilTheNextRun(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->plex->scans = false;
+
+        $result = $this->plexmatchRun()->remove($this->folder);
+
+        self::assertSame('Emptied the file, which the next run deletes', $result->summary);
+        self::assertSame('', $this->file());
+        self::assertSame(PlexmatchState::Emptied, $this->record()?->state);
+        self::assertSame(self::PLACED, $this->plex->places());
+
+        $this->plex->scans = true;
+        self::assertSame('Removed the file', $this->plexmatchRun()->remove($this->folder)->summary);
+        self::assertSame(self::OWN, $this->plex->places());
+        self::assertNull($this->file());
+    }
+
+    /**
+     * A run that does not refresh Plex never sees Plex read the empty file, so it cannot delete it,
+     * and a second such run leaves the file as it is and says which run deletes it.
+     */
+    public function testAnEmptiedFileWaitsForARunThatRefreshesPlex(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+
+        $first = $this->plexmatchRun(refresh: false)->remove($this->folder);
+        $record = $this->record();
+        $second = $this->plexmatchRun(refresh: false)->remove($this->folder);
+
+        self::assertSame('Emptied the file, which a run that refreshes Plex deletes', $first->summary);
+        self::assertRefused(PlexmatchRefusal::WaitsForARefresh, $second);
+        self::assertSame('', $this->file());
+        self::assertEquals($record, $this->record(), 'The second run writes nothing.');
+        self::assertRefused(PlexmatchRefusal::WaitsForARefresh, $this->plexmatchRun(dryRun: true, refresh: false)->remove($this->folder));
+        self::assertSame('Removed the file', $this->plexmatchRun()->remove($this->folder)->summary);
+        self::assertNull($this->file());
+    }
+
+    public function testWhilePlexDoesNotAnswerTheFileIsEmptiedOnlyWithTheSaveOff(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->plex->answers = false;
+        $held = $this->file();
+
+        self::assertSame(PlexmatchResultKind::Failed, $this->plexmatchRun()->remove($this->folder)->kind);
+        self::assertSame($held, $this->file(), 'An emptied file moves what people watched at Plex\'s next scan, and nothing was saved.');
+
+        $result = $this->plexmatchRun(save: false)->remove($this->folder);
+        self::assertSame('Emptied the file, which the next run deletes', $result->summary);
+        self::assertContains('Plex did not answer. The file stays empty, because Plex keeps what a deleted one said.', $result->details);
+        self::assertSame('', $this->file());
+    }
+
+    public function testAConnectionThatWasTurnedOffLeavesTheFileEmpty(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+
+        $result = $this->plexmatchRun(save: false)->remove($this->folder);
+
+        self::assertContains('No Plex server could be asked. The file stays empty, because Plex keeps what a deleted one said.', $result->details);
+        self::assertSame(PlexmatchState::Emptied, $this->record()?->state);
+    }
+
+    public function testASeriesPlexNoLongerHoldsHasItsFileDeleted(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->plex->holds = false;
+
+        self::assertSame('Removed the file', $this->plexmatchRun(save: false)->remove($this->folder)->summary);
+        self::assertNull($this->file());
+    }
+
+    public function testAFileDeletedByHandIsEmptiedForPlexFirst(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        unlink($this->folder . '/.plexmatch');
+        self::assertSame(self::PLACED, $this->plex->places(), 'Plex keeps what a deleted file said.');
+
+        self::assertSame('Removed the file', $this->plexmatchRun()->remove($this->folder)->summary);
+        self::assertSame(self::OWN, $this->plex->places());
+    }
+
+    public function testAFileThatLeftTheSeriesHoldsNoRemovalUp(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        unlink($this->folder . '/Season 02/S02E01.mkv');
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 201");
+
+        self::assertSame('Removed the file', $this->plexmatchRun()->remove($this->folder)->summary);
+    }
+
+    public function testAFileThatCameAlongWithAMovedFolderIsStillTheApps(): void
+    {
+        $this->written([new PlexmatchLine('Season 02/S02E01.mkv', 1, 3), new PlexmatchLine('Season 02/S02E02.mkv', 1, 4)]);
+        $old = $this->folder;
+        $this->folder = dirname($old) . '/Moved Show';
+        rename($old, $this->folder);
+        $this->exec("UPDATE media_titles SET title_path = '" . $this->folder . "'");
+        $this->exec("UPDATE media_files SET file_path = replace(file_path, '" . $old . "/', '" . $this->folder . "/')");
+
+        self::assertSame(PlexmatchRefusal::Current, $this->plexmatchRun(dryRun: true)->write($this->folder)->refusal);
+        self::assertNull($this->record(), 'A dry run writes nothing down.');
+        self::assertSame(PlexmatchRefusal::Current, $this->plexmatchRun()->write($this->folder)->refusal);
+        self::assertSame($this->folder, $this->record()?->folder);
+    }
+
+    public function testAnOrderThatCameToFitSaysTheFileIsStillThere(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertRefused(PlexmatchRefusal::OrderFits, $result);
+        self::assertSame(['Its .plexmatch by Tabularr is still there. Remove .plexmatch Files takes it away.'], $result->details);
+    }
+
+    public function testAFolderOfNoSeriesIsRefused(): void
+    {
+        self::assertRefused(PlexmatchRefusal::NotSeries, $this->plexmatchRun()->write(dirname($this->folder)));
+        self::assertRefused(PlexmatchRefusal::NotSeries, $this->plexmatchRun()->remove(dirname($this->folder)));
+    }
+
+    public function testOnlyTheNewestSavesOfTheTaskAreKept(): void
+    {
+        for ($run = 0; $run < 12; $run++) {
+            $this->written([], true);
+            $this->assertNotSame(PlexmatchResultKind::Failed, $this->plexmatchRun()->write($this->folder)->kind);
+        }
+
+        self::assertCount(10, $this->saves());
+    }
+
+    /** A run whose process ends right before its file or right before its record is written. */
+    private function killedBefore(string $what): void
+    {
+        $disk = new class (FileTransferFactory::sameDevice()) extends PlexmatchDisk {
+            public bool $writes = true;
+
+            #[\Override]
+            public function write(string $titlePath, string $contents): Result
+            {
+                return $this->writes ? parent::write($titlePath, $contents) : Result::successWithObject(new TransferReport(TransferMethod::Write, 0, 1, TransferVerification::Size, 0, true, 'plexmatch'));
+            }
+        };
+        $disk->writes = $what === 'record';
+        $this->plexmatchDisk = $disk;
+        $this->plexmatchRecords = $this->recordsKilledBeforeTheLast();
+        self::assertSame(PlexmatchResultKind::Failed, $this->plexmatchRun()->write($this->folder)->kind);
+        $this->plexmatchDisk = null;
+        $this->plexmatchRecords = null;
+    }
+
+    private function refusingDisk(): PlexmatchDisk
+    {
+        return new class (FileTransferFactory::readOnlyUnder($this->folder)) extends PlexmatchDisk {};
+    }
+
+    private static function assertRefused(PlexmatchRefusal $refusal, PlexmatchResult $result): void
+    {
+        self::assertSame([PlexmatchResultKind::Refused, $refusal], [$result->kind, $result->refusal], $result->summary);
+    }
+
+    /** @return list<PlexmatchLine> */
+    private static function lines(): array
+    {
+        return [new PlexmatchLine('Season 02/S02E01.mkv', 1, 3), new PlexmatchLine('Season 02/S02E02.mkv', 1, 4)];
+    }
+
+    /** @return list<WatchHistorySave> */
+    private function saves(): array
+    {
+        return (new WatchHistoryStore($this->logger))->saves();
+    }
+
+    /** @param array<string, array<array-key, string>> $series */
+    private function plexmatchRun(bool $dryRun = false, bool $save = true, bool $refresh = true, array $series = ['plex-1' => ['900' => 'Some Show']]): PlexmatchRun
+    {
+        $registry = StubConnectionRegistry::of([$this->connection()]);
+        $histories = new MediaServerWatchHistories(['plex' => $this->watched]);
+        $files = new WatchFileRepository($this->main, $this->factory, $this->logger);
+        $installation = self::createStub(InstallationId::class);
+        $installation->method('value')->willReturn(Result::successWithString('0123456789abcdef'));
+        $databases = new WatchDatabaseIdentityRepository($this->main, $this->factory, $this->logger, $installation);
+        $store = new WatchHistoryStore($this->logger);
+        $sync = self::createStub(MediaServerSync::class);
+        $sync->method('syncConnection')->willReturnCallback(function (Connection $connection, mixed $request, ?array $paths): MediaServerSyncStats {
+            $this->synced = array_values(array_filter($paths ?? [], is_string(...)));
+
+            return new MediaServerSyncStats();
+        });
+        $clock = new SettableMonotonicClock(0.0);
+        $merge = self::createStub(MetadataMergeService::class);
+        $merge->method('mergeTitles')->willReturnCallback(function (array $titleIds): Result {
+            $this->merged[] = $titleIds;
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, joined, created_at, updated_at) VALUES (203, 'themoviedb', 'sure', '45', '[\"45\"]', 1, '" . self::NOW . "', '" . self::NOW . "')");
+
+            return Result::successWithInt(1);
+        });
+
+        return new PlexmatchRun(
+            new PlexmatchRunOptions($save, $refresh, $dryRun, 'why', [$this->folder]),
+            $this->decider(),
+            $this->places(),
+            $this->plexmatchRecords ?? $this->records(),
+            $this->seriesRepository(),
+            $this->plexmatchDisk ?? $this->disk(),
+            $this->finder(),
+            $merge,
+            new PlexmatchWatchHistory(
+                new WatchHistorySaver($histories, $registry, $files, $store, $databases, $this->handler()),
+                new WatchHistoryRestorer($histories, $registry, $files, $store, $databases, new WatchRestoreRunFactory(), $this->handler()),
+                $store,
+                $this->handler(),
+                'why',
+                $series,
+            ),
+            new PlexmatchWait($clock, static function () use ($clock): void {
+                $clock->advance(1.0);
+            }),
+            $sync,
+            $this->handler(),
+            $this->writers(),
+        );
+    }
+
+    private function writers(): SeriesWriters
+    {
+        $putBack = self::createStub(WatchPutBackService::class);
+        $putBack->method('free')->willReturnCallback(fn(): Result => $this->owed ?? Result::success());
+
+        return SeriesWritersFactory::in(AppDataRoot::runtimeDir() . '/series-writers', self::createStub(SeriesTwins::class), $putBack);
+    }
+
+    /** A run over many series takes hours, and what is watched meanwhile belongs to the file it was watched from. */
+    public function testAMarkSetBeforeTheSeriesTurnIsPutBackOnItsFile(): void
+    {
+        $this->watched->add('7001', '/data/Zebra/S01E01.mkv', 1, 1, 'Zebra', series: '950');
+        $this->watched->mark('1', '5002', new WatchState(true, 1, 100));
+        $run = $this->plexmatchRun(series: ['plex-1' => ['900' => 'Some Show', '950' => 'Zebra']]);
+        $this->firstOf($run);
+        $this->watched->clock += 600;
+        $this->watched->mark('1', '5002', new WatchState(true, 2, $this->watched->clock));
+        // Plex moves the state to the episode that takes the number.
+        $this->plex->onScan = function (): void {
+            $this->watched->mark('1', '5002', new WatchState());
+            $this->watched->mark('1', '5003', new WatchState(true, 2, $this->watched->clock));
+        };
+
+        $result = $run->write($this->folder);
+
+        self::assertSame(PlexmatchResultKind::Done, $result->kind, $result->summary);
+        self::assertSame([2, 0], [$this->watched->states['1']['5002']->plays, $this->watched->states['1']['5003']->plays]);
+        self::assertSame([['900'], ['900', '950']], array_map(static fn(WatchHistorySave $save): array => $save->seriesIds, $this->saves()));
+    }
+
+    public function testASeriesWhoseMarksCannotBeReadAgainIsLeftAsItIs(): void
+    {
+        $run = $this->plexmatchRun(series: ['plex-1' => ['900' => 'Some Show', '950' => 'Zebra']]);
+        $this->firstOf($run);
+        $this->watched->silent = ['2'];
+
+        $result = $run->write($this->folder);
+
+        self::assertSame(PlexmatchResultKind::Failed, $result->kind);
+        self::assertStringStartsWith('The watch history of Plex could not be read again, so the series is left as it is. Sam on Plex could not be read.', $result->summary);
+        self::assertNull($this->file());
+    }
+
+    public function testASeriesAnotherTaskWorksOnIsLeft(): void
+    {
+        $other = $this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, [$this->folder])->getValue();
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertRefused(PlexmatchRefusal::Busy, $result);
+        self::assertSame(['Set Episode Order in Plex is working on it. Run this again when that has ended.'], $result->details);
+        self::assertRefused(PlexmatchRefusal::Busy, $this->plexmatchRun()->remove($this->folder));
+        self::assertNull($this->file());
+        self::assertSame([], $this->saves());
+        self::assertSame(PlexmatchResultKind::Would, $this->plexmatchRun(dryRun: true)->write($this->folder)->kind, 'A dry run changes nothing and waits for nobody.');
+        $other->release();
+        self::assertSame(PlexmatchResultKind::Done, $this->plexmatchRun()->write($this->folder)->kind);
+    }
+
+    public function testASeriesWhoseMarksAreOwedIsLeft(): void
+    {
+        $this->owed = Result::runtimeFailure('Another run changes Some Show.');
+
+        self::assertRefused(PlexmatchRefusal::Busy, $this->plexmatchRun()->write($this->folder));
+        self::assertNull($this->file());
+    }
+
+    public function testASeriesIsGivenUpAfterItsTurn(): void
+    {
+        $this->plexmatchRun()->write($this->folder);
+
+        self::assertTrue($this->writers()->claim(SeriesWriters::RENAME, [$this->folder])->isSuccess());
+    }
+
+    /** Has the run save its server's history, as its first series does. */
+    private function firstOf(PlexmatchRun $run): void
+    {
+        $history = new \ReflectionProperty(PlexmatchRun::class, 'history')->getValue($run);
+        self::assertInstanceOf(PlexmatchWatchHistory::class, $history);
+        self::assertTrue($history->save($this->connection(), '950')->isSuccess());
+    }
+
+    /** The saves of a run's later series count as that run's, so the save of a run still kept never goes before one of its own. */
+    public function testTheSavesOfTheNewestRunsAreKept(): void
+    {
+        $runs = SettingsRegistry::PLEXMATCH_SAVES_KEPT + 1;
+        for ($run = 1; $run <= $runs; $run++) {
+            foreach (['why', 'why' . WatchHistorySaver::AGAIN, 'why' . WatchHistorySaver::AGAIN] as $later => $reason) {
+                $opened = WatchHistoryWriter::open(AppDataRoot::watchHistoryDir(), 1_700_000_000 + 100 * $run + $later, new PrivateDataFile());
+                self::assertTrue($opened->isSuccess(), $opened->getMessage());
+                self::assertTrue($opened->getValue()->finish(new WatchHistorySave('', 'plex-1', 'Plex', 'plex', 1_700_000_000 + 100 * $run + $later, 0, $reason, ['Some Show'], ['900'], [], [], [], serverId: 'server-1'))->isSuccess());
+            }
+        }
+        $opened = WatchHistoryWriter::open(AppDataRoot::watchHistoryDir(), 1_600_000_000, new PrivateDataFile());
+        self::assertTrue($opened->isSuccess() && $opened->getValue()->finish(new WatchHistorySave('', 'plex-1', 'Plex', 'plex', 1_600_000_000, 0, 'why', ['Some Show'], ['900'], [], [], [], serverId: 'server-0'))->isSuccess());
+
+        $this->plexmatchRun()->write($this->folder);
+
+        $kept = array_map(static fn(WatchHistorySave $save): string => $save->reason, $this->saves());
+        self::assertSame(SettingsRegistry::PLEXMATCH_SAVES_KEPT + 1, count(array_keys($kept, 'why', true)), 'The oldest is of another server at the address, and stays.');
+        self::assertSame(2 * (SettingsRegistry::PLEXMATCH_SAVES_KEPT - 1), count(array_keys($kept, 'why' . WatchHistorySaver::AGAIN, true)));
+        $saves = $this->saves();
+        self::assertSame(['server-0', 'why'], [$saves[count($saves) - 1]->serverId, $saves[count($saves) - 2]->reason], 'The oldest run that is kept has its first save.');
+    }
+}

@@ -1,0 +1,195 @@
+{
+    "product": "radarr",
+    "case": "item-detail",
+    "product_version": "6.3.0.10514",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The targeted item record. Its key set is what the title mappers read; the bulk projection is a subset of it.",
+    "trimmed": {
+        "/alternateTitles": 11,
+        "/keywords": 15,
+        "/tags": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://radarr.fixture/api/v3/movie/1",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:58 GMT"
+        },
+        "body": {
+            "title": "(519) Dajl px Qcdscw",
+            "originalTitle": "(519) Dajl px Qcdscw",
+            "originalLanguage": {
+                "id": 1,
+                "name": "English"
+            },
+            "alternateTitles": [
+                {
+                    "sourceType": "tmdb",
+                    "movieMetadataId": 1,
+                    "title": "(278) Xqes lke Nts",
+                    "id": 6
+                },
+                {
+                    "sourceType": "tmdb",
+                    "movieMetadataId": 1,
+                    "title": "738 Rgkr vaf Jsizgn",
+                    "id": 7
+                },
+                {
+                    "sourceType": "tmdb",
+                    "movieMetadataId": 1,
+                    "title": "836 néuu rhf xwtj",
+                    "id": 8
+                }
+            ],
+            "secondaryYearSourceId": 0,
+            "sortTitle": "276 fxgg rn jqknlk",
+            "sizeOnDisk": 3005958906,
+            "status": "released",
+            "overview": "Zxp, cmvfmomj-mchf lkorea hpz qjzxplzc vfmomjwm, fz koreah pzgqjzxplz mvf-omjwm hfzl ore hhpzgqjzxp, Cmvfmo, wmchfzlk reahh zgq. Xp zcmvfmom wm hfzlk 344 hpzg jzxplzcm fm mjw ch zlkore hhp gqjzx lzcmv momj mchfzl orea hpzg, zxp zc vfmom wm, Fzl oreahhpzgqj xpl cmvf omjwmchf lk reah.",
+            "inCinemas": "2009-07-17T00:00:00Z",
+            "physicalRelease": "2010-02-03T00:00:00Z",
+            "digitalRelease": "2011-10-05T00:00:00Z",
+            "releaseDate": "2010-02-03T00:00:00Z",
+            "images": [
+                {
+                    "coverType": "poster",
+                    "url": "/MediaCover/1/poster.jpg?lastWrite=639080576386988155",
+                    "remoteUrl": "https://link.fixture/y/d/gayuxyob/iQJlA0eG80iZQaPz99QyUDu4AYU.jpg"
+                },
+                {
+                    "coverType": "fanart",
+                    "url": "/MediaCover/1/fanart.jpg?lastWrite=639196802583676855",
+                    "remoteUrl": "https://link.fixture/h/a/mdolaoae/4S8z7Sjm47gyEZAySkRhdaYmdoL.jpg"
+                }
+            ],
+            "website": "https://link.fixture/tfrsjq/223-cifg-tj-swqpaq",
+            "year": 2009,
+            "youTubeTrailerId": "oBxR5zKg6uG",
+            "studio": "Tbq Hgvcyjlyoei Rzwucrva",
+            "path": "/fixtures/media/Videos/Fwvnxv/855 Mggd jg Sslcrq (2009) {tmdb-71064}",
+            "qualityProfileId": 18,
+            "hasFile": true,
+            "movieFileId": 81643,
+            "monitored": true,
+            "minimumAvailability": "released",
+            "isAvailable": true,
+            "folderName": "/fixtures/media/Videos/Fwvnxv/855 Mggd jg Sslcrq (2009) {tmdb-71064}",
+            "runtime": 95,
+            "cleanTitle": "946wnismqfbgq",
+            "imdbId": "tt2673147",
+            "tmdbId": 71064,
+            "titleSlug": "71064",
+            "rootFolderPath": "/fixtures/media/Videos/Fwvnxv",
+            "certification": "PG-13",
+            "genres": [
+                "Comedy",
+                "Drama",
+                "Romance"
+            ],
+            "keywords": [
+                "architect",
+                "date",
+                "fate"
+            ],
+            "tags": [
+                22,
+                16,
+                41
+            ],
+            "added": "2022-02-22T15:04:37Z",
+            "ratings": {
+                "imdb": {
+                    "votes": 625770,
+                    "value": 7.6,
+                    "type": "user"
+                },
+                "tmdb": {
+                    "votes": 11232,
+                    "value": 7.3,
+                    "type": "user"
+                },
+                "metacritic": {
+                    "votes": 0,
+                    "value": 76,
+                    "type": "user"
+                },
+                "rottenTomatoes": {
+                    "votes": 0,
+                    "value": 86,
+                    "type": "user"
+                },
+                "trakt": {
+                    "votes": 12408,
+                    "value": 7.52603,
+                    "type": "user"
+                }
+            },
+            "movieFile": {
+                "movieId": 1,
+                "relativePath": "217 Tghx fq Citqtc (2009) {tmdb-71064} {imdb-tt2673147} [GKt6][Bluray-1080p][DTS 5.1][8bit][x265] -XtG.mkv",
+                "path": "/fixtures/media/Videos/Fwvnxv/855 Mggd jg Sslcrq (2009) {tmdb-71064}/217 Tghx fq Citqtc (2009) {tmdb-71064} {imdb-tt2673147} [GKt6][Bluray-1080p][DTS 5.1][8bit][x265] -XtG.mkv",
+                "size": 3005958906,
+                "dateAdded": "2025-01-12T01:55:07Z",
+                "releaseGroup": "ZiM",
+                "edition": "",
+                "languages": [
+                    {
+                        "id": 1,
+                        "name": "English"
+                    }
+                ],
+                "quality": {
+                    "quality": {
+                        "id": 7,
+                        "name": "Bluray-1080p",
+                        "source": "bluray",
+                        "resolution": 1080,
+                        "modifier": "none"
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "indexerFlags": 0,
+                "mediaInfo": {
+                    "audioBitrate": 1536000,
+                    "audioChannels": 5.1,
+                    "audioCodec": "DTS",
+                    "audioLanguages": "eng/eng",
+                    "audioStreamCount": 2,
+                    "videoBitDepth": 8,
+                    "videoBitrate": 2639713,
+                    "videoCodec": "x265",
+                    "videoFps": 23.976,
+                    "videoDynamicRange": "",
+                    "videoDynamicRangeType": "",
+                    "resolution": "1920x800",
+                    "runTime": "1:35:04",
+                    "scanType": "Progressive",
+                    "subtitles": "eng"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 81643
+            },
+            "popularity": 15.3842,
+            "lastSearchTime": "2024-04-15T08:35:47Z",
+            "statistics": {
+                "movieFileCount": 1,
+                "sizeOnDisk": 3005958906,
+                "releaseGroups": [
+                    "EbP"
+                ]
+            },
+            "id": 1
+        }
+    }
+}

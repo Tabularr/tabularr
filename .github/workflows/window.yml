@@ -1,0 +1,44 @@
+# The desktop window's own tests, on a change that can reach them. They compile in the image the
+# Linux packages' window is built in, so they cover the Linux half of the code. The Windows and
+# macOS halves compile on the maintainer's machines.
+name: Desktop window
+
+on:
+  pull_request:
+    paths:
+      - desktop/**
+      - deploy/linux/desktop-build.Containerfile
+      - deploy/linux/tabularr.service
+      - src/Web/Views/pages/claim.php
+      - .github/workflows/window.yml
+  push:
+    branches: [develop, master]
+    paths:
+      - desktop/**
+      - deploy/linux/desktop-build.Containerfile
+      - deploy/linux/tabularr.service
+      - src/Web/Views/pages/claim.php
+      - .github/workflows/window.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --tag window-build - <deploy/linux/desktop-build.Containerfile
+      - name: Cargo tests
+        run: >-
+          docker run --rm --volume "$PWD:/src:ro" window-build
+          bash -euc 'cp -r /src /build && cd /build/desktop && cargo test --locked'

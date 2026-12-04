@@ -1,0 +1,19 @@
+{
+    "_comment": "Shared POSIX-client server→client translation vectors — the posix companion of path-display-vectors.json, pinning the same PHP/JS pair (MountMap::mapServerToClient / toClientPath) in client_filesystem=posix mode: identical matching rule, but client roots are absolute paths, output keeps forward slashes, and nothing is case-folded. Server values are drive paths on purpose — a posix client of a Windows-hosted deployment is exactly the configuration this mode exists for.",
+    "client_filesystem": "posix",
+    "mounts": {
+        "/mnt/media": "D:/Media",
+        "/mnt/nested": "D:/Media/Nested",
+        "/mnt/downloads": "D:/Downloads/"
+    },
+    "cases": [
+        { "why": "translation keeps forward slashes for a posix client", "server": "D:/Media/Movies/X.mkv", "client": "/mnt/media/Movies/X.mkv" },
+        { "why": "longest covering server root wins", "server": "D:/Media/Nested/a.mkv", "client": "/mnt/nested/a.mkv" },
+        { "why": "a path that IS the mount root translates to the bare client root", "server": "D:/Media", "client": "/mnt/media" },
+        { "why": "sibling directory sharing the root as a string prefix must not translate", "server": "D:/MediaX/y.mkv", "client": "D:/MediaX/y.mkv" },
+        { "why": "a trailing slash on the configured mount is tolerated", "server": "D:/Downloads/x.mkv", "client": "/mnt/downloads/x.mkv" },
+        { "why": "server-side matching stays byte-wise — a case-variant server path does not translate", "server": "d:/media/x.mkv", "client": "d:/media/x.mkv" },
+        { "why": "unmapped path is returned unchanged", "server": "/home/user/x.mkv", "client": "/home/user/x.mkv" },
+        { "why": "empty path is identity", "server": "", "client": "" }
+    ]
+}

@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Folder Review",
+  "category": "Files",
+  "description": "Shows file paths, extensions, and folder details for reviewing library organization.",
+  "keywords": ["directories", "locations", "storage"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_extension",
+      "label": "Extension",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_path",
+      "label": "Path",
+      "width": "auto",
+      "format": "path_lg",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.folder_name",
+      "label": "Folder",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.root_dir",
+      "label": "Root",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_file.parse_state",
+      "label": "Parse state",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_file.directory_file_count",
+      "label": "Files in folder",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_file.directory_extension_count",
+      "label": "Extensions in folder",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.distinct_extension_count",
+      "label": "Extensions in title",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.distinct_directory_count",
+      "label": "Folders in title",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_size",
+      "label": "Size",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_mtime",
+      "label": "Modified",
+      "width": "140px",
+      "format": "relative",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

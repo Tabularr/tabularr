@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "High Bitrate",
+  "category": "Video",
+  "description": "Finds video whose overall bitrate is above 5 Mbps.",
+  "keywords": [
+    "bitrate",
+    "large",
+    "quality",
+    "Mbps"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "overall_bit_rate",
+        "operator": "gt",
+        "values": [
+          "5Mbps"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

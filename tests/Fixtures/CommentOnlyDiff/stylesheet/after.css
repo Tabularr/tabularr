@@ -1,0 +1,10 @@
+/* The media table's sticky header. */
+.media-table thead th {
+    position: sticky;
+    top: 2px;
+}
+
+/* The pseudo-element keeps the header rule from overlapping the first row. */
+.media-table thead th::after {
+    content: "/* not a comment */";
+}

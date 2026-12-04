@@ -1,0 +1,6 @@
+# The Tabularr package repository. https://tabularr.com
+Types: deb
+URIs: {{BASE_URL}}/apt
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/tabularr.gpg

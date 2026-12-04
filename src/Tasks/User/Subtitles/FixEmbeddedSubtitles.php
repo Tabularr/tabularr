@@ -1,0 +1,310 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Config\Config;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixFailureReason;
+use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
+use App\MediaProcessing\Subtitles\Fixing\EmbeddedSubtitleFixer;
+use App\MediaProcessing\Subtitles\Fixing\FixPreview;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
+use App\MediaProcessing\Subtitles\SubtitleTrack;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\VideoSubtitlePlan;
+use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
+use App\Tasks\SubtitleApply\SkipsMovedPlanTracks;
+use App\Tasks\SubtitleApply\VideoSubtitlePlanAdmission;
+use App\Tasks\TrackSelection\SubtitleTrackSelectionFactory;
+use App\Tasks\TrackSelection\TrackTaskOption;
+
+/**
+ * Fix Subtitle Files for the SRT tracks inside a video: each track is extracted, fixed with the
+ * same options, and put back in its own position with its own properties in one rewrite.
+ *
+ * The options are Fix Subtitle Files' schema and defaults, so a preset or a preview means the
+ * same for a sidecar and an embedded track. Each track is fixed by {@see FixPreview}, the
+ * engine the Fix panel previews with, so the track written is the After text the user saw.
+ * An extracted track's name carries its language, which decides the clean's language
+ * gate as a sidecar's name does.
+ *
+ * An MP4 text track shows one cue at a time, and a cue that overlaps another is written with
+ * no duration. Fix Subtitle Files makes such overlaps, as when it moves a sound description to the
+ * top beside its dialogue. For an MP4 this task therefore removes every overlap as the last
+ * step of the fix, or with Remove MP4 Cue Overlaps off fails the video rather than lose
+ * the cues. A Matroska track keeps its overlaps.
+ *
+ * Every option is read live, because the task is a container singleton and one worker
+ * drains many jobs.
+ */
+#[Task(
+    key          : '2b024fe0',
+    label        : 'Fix Embedded Subtitles',
+    writesFiles  : true,
+    schedulable  : Schedulable::Yes,
+    triggerable  : Triggerable::Yes,
+    stagesOutput : true,
+    description  : 'The timing, line breaks, SDH placement, and pacing of the SRT tracks inside a video are fixed.',
+    icon         : 'fa-wand-magic-sparkles',
+    category     : 'subtitles',
+    defaults     : [
+        ...TrackTaskOption::DEFAULTS,
+        'include_extensions'   => ContainerFormat::EXTENSIONS,
+        'skip_processed' => false,
+        'check_file_use' => true,
+        ...FixSubtitleFiles::FIX_DEFAULTS,
+        self::MP4_OVERLAP_REMOVAL => self::DEFAULT_MP4_OVERLAP_REMOVAL,
+    ],
+    // Edit Subtitles replaces the run-wide Tracks selection with each video's planned tracks.
+    planClass    : VideoSubtitlePlan::class,
+    optionsSchema: [
+        // Required Track Roles stays open, and the two that narrow it further fold with the fix's own.
+        TrackTaskOption::FIELDS[0],
+        [...TrackTaskOption::FIELDS[1], 'folded' => true],
+        [...TrackTaskOption::POSITION_FIELD, 'folded' => true],
+        ...FixSubtitleFiles::OPTIONS_SCHEMA,
+        ['key'         => self::MP4_OVERLAP_REMOVAL, 'type' => 'checkbox', 'label' => 'Remove MP4 Cue Overlaps',
+            'description' => 'Cues that overlap in an MP4 are shortened or merged, because an MP4 text track shows one cue at a time. When this is off, a video whose fixed track would have overlapping cues fails and is left as it is.',
+            'heading'     => 'MP4 Files', 'folded' => true],
+    ],
+    builtInPresets: FixBuiltInPresets::EMBEDDED,
+    mutatesFiles : true,
+    leavesDiscTreesWhole: true,
+    toolsFor: [
+        ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+    ],
+)]
+class FixEmbeddedSubtitles extends AbstractBatchProcessor
+{
+    use SkipsFilesOffThePlan;
+    use SkipsMovedPlanTracks;
+    use SkipsStaleMediaInfo;
+
+    public const string MP4_OVERLAP_REMOVAL = 'mp4_overlap_removal';
+
+    public const bool DEFAULT_MP4_OVERLAP_REMOVAL = true;
+
+    private const string CATEGORY = self::class;
+
+    #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
+    private const string NO_SUBTITLE_TRACK = 'No subtitle track';
+
+    #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+
+    #[SkipReason(when: 'None of the selected tracks could be extracted as a subtitle the fix reads.')]
+    private const string NO_SRT_TRACK = 'No SRT subtitle track to fix';
+
+    #[SkipReason(when: 'The one selected track would come out of the fix with every cue as it was.')]
+    private const string TRACK_NEEDS_NO_FIX = '1 subtitle needs no fix';
+
+    #[SkipReason(when: 'Every selected track would come out of the fix with every cue as it was. The details name each track.')]
+    private const string TRACKS_NEED_NO_FIX = '{count} subtitles need no fix';
+
+    public function __construct(
+        Config                                             $config,
+        LoggerInterface                                    $logger,
+        ResultHandler                                      $resultHandler,
+        private readonly SubtitlesWorkflow                 $subtitlesWorkflow,
+        private readonly SubtitleTrackProvider             $subtitleTrackProvider,
+        private readonly MkvMergeProvider                  $mkvMergeProvider,
+        private readonly SubtitleHelper                    $subtitleHelper,
+        private readonly ContainerSubtitleTracks $containerTracks,
+        private readonly LiveFileQuery                     $liveFileQuery,
+        private readonly TaskRunOptions                    $taskRunOptions,
+        private readonly EmbeddedSubtitleFixer              $trackFixer,
+        private readonly VideoSubtitlePlanAdmission        $planAdmission,
+        private readonly SubtitleTrackSelectionFactory $trackSelection,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::QUERY;
+    }
+
+    /** Every live video holding an SRT text track, as the extension resolver names one. */
+    #[\Override]
+    public function getSearchQuery(): ?BuiltQuery
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $where = SqlFragment::raw(<<<SQL
+            (
+                mt.codec_id IN ('S_TEXT/UTF8', 'S_TEXT/ASCII')
+                OR UPPER(mt.codec_id) = 'TX3G'
+                OR UPPER(mt.format) IN ('UTF-8', 'SUBRIP', 'TIMED TEXT')
+              )
+            SQL);
+
+        return $this->liveFileQuery->select($this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', $where), $allocator);
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+        $this->logger->debug('processItem: ' . $realPath, LogCategory::forClass(self::CATEGORY));
+
+        $refusal = $this->planAdmission->refusal($realPath);
+        if ($refusal !== null) {
+            return $this->planSkip($refusal, $realPath, LogCategory::forClass(self::CATEGORY));
+        }
+
+        $tracksResult = $this->tracks($taskRunFile);
+        $staleSkip = $this->staleMediaInfoSkip($tracksResult, $realPath, LogCategory::forClass(self::CATEGORY));
+        if ($staleSkip !== null) {
+            return $staleSkip;
+        }
+        if ($tracksResult->isFailure()) {
+            return Result::dependencyFailure('Could not read the subtitle tracks')->withCause($tracksResult);
+        }
+        $tracks = $tracksResult->getValue();
+        if ($tracks->isEmpty()) {
+            return ItemResult::unchanged(TaskSkip::of(self::NO_SUBTITLE_TRACK))->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+
+        if ($this->planAdmission->tracksMoved($realPath, $tracks)) {
+            return $this->trackMovedSkip($realPath, LogCategory::forClass(self::CATEGORY));
+        }
+        $planned = $this->planAdmission->plannedTracks($realPath);
+        $selection = $this->trackSelection->select($tracks, $planned, [], ['srt']);
+        $tracks = $selection->tracks;
+        if ($tracks->isEmpty()) {
+            return ItemResult::unchanged($selection->skip(TaskSkip::of(self::NO_TRACK_MATCHES)));
+        }
+
+        $taskRunFile->setItemDataValue('tracks', $tracks);
+
+        // The workflow extracts, fixes and re-muxes the video from here on, so it is
+        // claimed for the whole duration. A dry run never claims.
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        // Read once per item and never latched, as the class docblock says.
+        $taskOptions = $this->taskRunOptions->all();
+        $oneCueAtATime = ContainerFormat::fromExtension($taskRunFile->getExtension()) === ContainerFormat::Mp4;
+        $removeOverlaps = Cast::toBool(
+            $taskOptions[self::MP4_OVERLAP_REMOVAL] ?? self::DEFAULT_MP4_OVERLAP_REMOVAL,
+            self::DEFAULT_MP4_OVERLAP_REMOVAL,
+        );
+        $result = $this->subtitlesWorkflow->extractFixEmbed(
+            $taskRunFile,
+            $tracks,
+            $planned,
+            fn(SubtitleTrack $track, string $text): Result => $this->trackFixer->fix($track, $text, $taskOptions, $oneCueAtATime, $removeOverlaps),
+            // SubFixer merges, splits, and retimes cues, so a check of the old timing no longer holds.
+            retimes: true,
+        )->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            for ($cause = $result; $cause !== null; $cause = $cause->getCause()) {
+                if ($cause->getFailureReason() === EmbeddedFixFailureReason::OverlapsRemain) {
+                    return Result::invalidArgumentFailure(EmbeddedSubtitleFixer::OVERLAPS_REMAIN, LogLevel::Error)->withCause($result);
+                }
+                if ($cause->getFailureReason() === EmbeddedFixFailureReason::OverlapRemovalDisabled) {
+                    return Result::invalidArgumentFailure(EmbeddedSubtitleFixer::OVERLAP_REMOVAL_DISABLED, LogLevel::Error)->withCause($result);
+                }
+            }
+            return Result::commandFailure('Could not fix the subtitles')->withCause($result);
+        }
+
+        $outcome = $result->getValue();
+        foreach ($outcome->unchanged as $left) {
+            $this->logger->verbose('Track ' . $left['track']->trackId . ' left as it is: ' . $left['reason'], LogCategory::forClass(self::CATEGORY));
+        }
+        if ($outcome->fixed === []) {
+            return ItemResult::unchanged($selection->skip($this->nothingFixed($outcome)), $result->getMessage());
+        }
+        $report = $selection->report(SubtitleFixReport::of($outcome));
+
+        if ($outcome->isDryRun()) {
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build(),
+                $result->getMessage(),
+                LogLevel::Verbose,
+            );
+        }
+
+        // The workflow installed the new version through the install choke point, which
+        // recorded the replacement on the item, so no path is declared.
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build(),
+        );
+    }
+
+    /** The reason a video whose selected tracks all stay as they were is left alone. */
+    private function nothingFixed(EmbeddedFixOutcome $outcome): TaskSkip
+    {
+        $left = count($outcome->unchanged);
+        $skip = match ($left) {
+            0       => TaskSkip::of(self::NO_SRT_TRACK),
+            1       => TaskSkip::of(self::TRACK_NEEDS_NO_FIX),
+            default => TaskSkip::of(self::TRACKS_NEED_NO_FIX, count: $left),
+        };
+        foreach (SubtitleFixReport::kept($outcome) as $kept) {
+            $skip = $skip->withDetail($kept);
+        }
+
+        return $skip;
+    }
+
+    #[\Override]
+    public function processItemCleanup(TaskRunFile $taskRunFile): void
+    {
+        /** @var SubtitleTrackCollection|array<int, SubtitleTrack>|null $tracks */
+        $tracks = $taskRunFile->getItemDataValue('tracks');
+        $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
+    }
+
+    /**
+     * The video's subtitle tracks: mkvmerge's for Matroska, and ffprobe's subtitle streams named
+     * by the stored MediaInfo for any other container, numbered as each extractor numbers them.
+     *
+     * @return Result<SubtitleTrackCollection>
+     */
+    private function tracks(TaskRunFile $taskRunFile): Result
+    {
+        if (strtolower($taskRunFile->getExtension()) === 'mkv') {
+            /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+            $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+
+            return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        return $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+    }
+}

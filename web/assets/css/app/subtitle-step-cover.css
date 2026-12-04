@@ -1,0 +1,92 @@
+/* Edit Subtitles, step 2's Cover panel: the box drawn over the video, and the Position strip.
+   The video's size and place are subtitle-step-layout.css's, and the file bar, the kinds and
+   the diff are subtitle-step.css's. */
+
+.sm-cover-player {
+    position: relative;
+}
+
+.sm-cover-player:is(.is-over-box, .is-dragging-box),
+.sm-cover-player:is(.is-over-box, .is-dragging-box) * {
+    cursor: ns-resize;
+}
+
+/* The bottom margin while the box is dragged, drawn from the picture's bottom edge. */
+.sm-cover-guide {
+    position: absolute;
+    z-index: 3;
+    border-top: 1px dashed var(--accent);
+    background: var(--accent-bg);
+    pointer-events: none;
+}
+
+.sm-cover-guide > b {
+    position: absolute;
+    top: var(--space-1);
+    right: var(--space-3);
+    color: var(--accent-text);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+}
+
+.sm-cover-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+}
+
+.sm-cover-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+.sm-cover-label {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sm-cover-range {
+    width: 130px;
+    accent-color: var(--accent);
+}
+
+.sm-cover-number {
+    width: 64px;
+}
+
+.sm-cover-nudges {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.sm-cover-nudge {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 13px;
+    padding: 0;
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--radius-sm);
+    background: var(--ctl-bg);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    line-height: 1;
+    cursor: pointer;
+}
+
+.sm-cover-nudge:hover {
+    border-color: var(--accent);
+    color: var(--text);
+}
+
+.sm-cover-percent {
+    min-width: 40px;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,533 @@
+{
+  "uniform": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": []
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "mixed": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "unknown-on": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Japanese", "audio_track_count": 1}],
+        ["file", 3, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Japanese", "audio_track_count": 1}],
+        ["file", 3, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "unknown-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Japanese", "audio_track_count": 1}],
+        ["file", 3, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Japanese", "audio_track_count": 1}],
+        ["file", 3, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 3 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "pair-on": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "pair-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Undetermined"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "Undetermined", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "The file has audio languages UND.",
+        "Track 1:  Language: UND            Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "all-unknown-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": []
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "all-unknown-off": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": []
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes share one audio layout", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "Undetermined", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "majority": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 3, 41, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The most common audio layout in the season", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The most common audio layout in the season", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unlike the most common audio layout in the season", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}],
+        ["file", 1, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, 41, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 3, 41, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The most common audio layout in the season", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The most common audio layout in the season", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unlike the most common audio layout in the season", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "missing-metadata": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, null, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, null, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "missing-identity": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  },
+  "recorder-failure": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}],
+        ["file", 1, null, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, null, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_layouts": "English; Japanese"}],
+        ["file", 1, null, {"language_layout": "English", "audio_track_count": 1}],
+        ["file", 2, null, {"language_layout": "Japanese", "audio_track_count": 1}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "English", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "One of 2 audio layouts in the season, which has no most common one", "details": [{"kind": "tags", "label": "Audio", "items": [{"text": "Japanese", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season layouts", "items": [{"text": "English", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "", "items": [{"text": "Japanese", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "The file has audio languages EN.",
+        "Track 1:  Language: EN             Codec: Unknown      Default: No    Forced: No     Title: N/A",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "The file has audio languages JA.",
+        "Track 1:  Language: JA             Codec: Unknown      Default: No    Forced: No     Title: N/A"
+      ]
+    }
+  }
+}

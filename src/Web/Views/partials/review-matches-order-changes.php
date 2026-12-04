@@ -1,0 +1,45 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Utils\DateFormatter;
+use App\MediaServer\EpisodeOrders\OrderChange;
+use App\MediaServer\EpisodeOrders\OrderOutcome;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The series whose order the app set, on Metadata Matches' Episode Orders view. One whose order
+ * was changed in Plex afterward has no undo, because the old order would overwrite that choice.
+ *
+ * @var list<OrderChange> $changes
+ * @var DateFormatter|null $dateFormatter
+ */
+$dateFormatter = $dateFormatter ?? null;
+?>
+<div class="so-box">
+<table class="data-table data-table--sm so-list">
+    <thead><tr><th>Series</th><th>Order Before</th><th>Order Now</th><th>Changed</th><th>Watch History</th><th class="data-table__fit"></th></tr></thead>
+    <tbody>
+    <?php foreach ($changes as $change): ?>
+        <tr<?= $change->changedSince() || $change->titleId === null ? ' class="is-disabled"' : '' ?>>
+            <td class="so-name"><?= ViewEscape::escape($change->title) ?></td>
+            <td class="data-table__muted" data-so-label="Order Before"><?= ViewEscape::escape($change->orderBeforeName) ?></td>
+            <td data-so-label="Order Now"><?= ViewEscape::escape($change->orderAfterName) ?></td>
+            <td class="data-table__muted" data-so-label="Changed"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($change->changedAt) : ViewEscape::escape($change->changedAt) ?></td>
+            <td<?= $change->outcome === '' ? '' : ' data-so-label="Watch History"' ?>><?php if ($change->outcome !== ''): ?><?= Badge::html($change->outcome, $change->outcomeKind === OrderOutcome::WARNING ? BadgeTone::Warning : BadgeTone::Success, small: true, wrap: true) ?><?php endif; ?></td>
+            <td class="data-table__actions">
+                <?php if ($change->titleId === null): ?>
+                    <?= Badge::html('No longer in the library', BadgeTone::Muted, small: true) ?>
+                <?php elseif ($change->changedSince()): ?>
+                    <?= Badge::html('Changed in Plex since', BadgeTone::Muted, small: true) ?>
+                <?php else: ?>
+                    <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="undo" data-set-order-titles="<?= (int) $change->titleId ?>">Undo…</button>
+                <?php endif; ?>
+            </td>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>

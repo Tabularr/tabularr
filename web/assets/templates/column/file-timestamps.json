@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "File Timestamps",
+  "category": "Files",
+  "description": "Shows when each file was modified, added, encoded, tagged, and imported by the media manager.",
+  "keywords": [
+    "dates",
+    "mtime",
+    "added",
+    "encoded",
+    "imported",
+    "history"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_mtime",
+      "label": "Modified",
+      "width": "160px",
+      "format": "datetime",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.created_at",
+      "label": "Added",
+      "width": "160px",
+      "format": "datetime",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.added_at",
+      "label": "Title Added",
+      "width": "160px",
+      "format": "datetime",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.encoded_date",
+      "label": "Encoded",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.tagged_date",
+      "label": "Tagged",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.remote_added_at",
+      "label": "Imported",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

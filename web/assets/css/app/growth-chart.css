@@ -1,0 +1,229 @@
+/* A growth chart's head: its name, then its switches. */
+.growth-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    margin-bottom: var(--space-5);
+}
+
+.growth-chart-head__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.growth-chart-head__switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+/* A chart of columns: one per period with its bar grown from the baseline against the
+   largest, and the running period in gold. The whole column is the hover and click target,
+   so a short bar is as easy to reach as a tall one. */
+.growth-chart {
+    position: relative;
+}
+
+.growth-chart[hidden] {
+    display: none;
+}
+
+.growth-chart__scale {
+    display: block;
+    margin-bottom: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+}
+
+.growth-chart__plot {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 96px;
+    border-top: 1px solid var(--border-muted);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.growth-chart__column {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    justify-content: center;
+    min-width: 0;
+    height: 100%;
+}
+
+.growth-chart__column:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 1px;
+}
+
+.growth-chart__bar {
+    width: 100%;
+    max-width: 24px;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: var(--accent-bg-emphasis);
+}
+
+.growth-chart__column:hover .growth-chart__bar,
+.growth-chart__column:focus-visible .growth-chart__bar {
+    background: var(--accent);
+}
+
+.growth-chart__bar.is-now,
+.growth-chart__column:hover .growth-chart__bar.is-now {
+    background: var(--accent2);
+}
+
+.growth-chart__axis {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    white-space: nowrap;
+}
+
+.growth-chart__axis b {
+    color: var(--text-emphasis);
+}
+
+/* The last period, with its value on the line under it, so the period's name stays at the
+   right edge over its own column rather than pushed left by the value. */
+.growth-chart__axis-end {
+    text-align: right;
+}
+
+.growth-chart__axis-end b {
+    display: block;
+}
+
+/* A chart of a line: the top of its scale over the plot, as a chart of columns', and its floor
+   at the plot's foot, then the plot, stretched to the column with its strokes kept at their
+   width. A column per point carries the crosshair. */
+.growth-chart__frame {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-4);
+}
+
+.growth-chart__ticks {
+    align-self: end;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* With its scale, head, and axis it fills the library drawer's body, so History opens
+   unscrolled. A dialog has room for a taller line. */
+.growth-chart__line-box {
+    position: relative;
+    height: 96px;
+}
+
+.growth-chart--lg .growth-chart__line-box {
+    height: 200px;
+}
+
+.growth-chart__line-plot {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.growth-chart__grid {
+    stroke: var(--border-muted);
+    stroke-width: 1;
+}
+
+.growth-chart__area {
+    fill: var(--accent-bg);
+}
+
+.growth-chart__line {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.growth-chart__end {
+    position: absolute;
+    right: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg-surface);
+    transform: translate(50%, 50%);
+}
+
+.growth-chart__hits {
+    position: absolute;
+    inset: 0;
+    display: flex;
+}
+
+.growth-chart__hit {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+/* The first and last points sit on the plot's edges, so their columns are half as wide and
+   the crosshair stands on the point. */
+.growth-chart__hit:first-child,
+.growth-chart__hit:last-child {
+    flex: 0.5;
+}
+
+.growth-chart__hit:only-child {
+    flex: 1;
+}
+
+.growth-chart__hit:hover::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    border-left: 1px solid var(--text-muted);
+    content: "";
+}
+
+.growth-chart__hit:first-child:hover::after {
+    left: 0;
+}
+
+.growth-chart__hit:last-child:hover::after {
+    left: 100%;
+}
+
+/* The tip app/growth-chart hangs over the column or the point under the pointer. */
+.growth-chart__tip {
+    position: absolute;
+    z-index: 5;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    box-shadow: 0 4px 12px var(--shadow);
+    color: var(--text-emphasis);
+    font-size: var(--text-micro);
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - var(--space-2)));
+}

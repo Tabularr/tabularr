@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Incomplete Seasons",
+  "category": "Series",
+  "description": "Finds the files of seasons with missing episodes.",
+  "keywords": [
+    "episodes",
+    "completion",
+    "gaps"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "calc_volume",
+        "field": "missing_entry_count",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

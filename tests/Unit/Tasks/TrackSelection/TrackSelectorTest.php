@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\TrackSelection;
+
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Tasks\TrackEdit\StreamKind;
+use App\Tasks\TrackEdit\TrackFlagState;
+use App\Tasks\TrackEdit\TrackRoleDetector;
+use App\Tasks\TrackEdit\TrackSnapshot;
+use App\Tasks\TrackSelection\TrackSelectionRule;
+use App\Tasks\TrackSelection\TrackSelector;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/** Checks role unions and position, language and format intersections on source tracks. */
+final class TrackSelectorTest extends TestCase
+{
+    private function selector(): TrackSelector
+    {
+        return new TrackSelector(new TrackRoleDetector(), new LanguageMatcher(new LanguageUtils()));
+    }
+
+    /** @param array<string, TrackFlagState> $flags */
+    private function track(array $flags = [], string $title = '', string $language = 'en', int $position = 1): TrackSnapshot
+    {
+        return new TrackSnapshot(null, StreamKind::Text, 20 + $position, $position - 1, $language, $language, $title, 'srt', null, '', '', $flags);
+    }
+
+    /** @return iterable<string, array{string, array<string, TrackFlagState>, string, string}> */
+    public static function roles(): iterable
+    {
+        yield 'forced flag' => ['forced', ['forced' => TrackFlagState::KnownTrue], '', 'en'];
+        yield 'forced title' => ['forced', [], 'Signs', 'en'];
+        yield 'SDH Flag' => ['sdh', ['hearing_impaired' => TrackFlagState::KnownTrue], '', 'en'];
+        yield 'SDH title' => ['sdh', [], 'English CC', 'en'];
+        yield 'commentary flag' => ['commentary', ['commentary' => TrackFlagState::KnownTrue], '', 'en'];
+        yield 'commentary title' => ['commentary', [], 'Director commentary', 'en'];
+        yield 'default' => ['default', ['default' => TrackFlagState::KnownTrue], '', 'en'];
+        yield 'undetermined' => ['undetermined', [], '', 'und'];
+        yield 'missing language' => ['undetermined', [], '', ''];
+    }
+
+    /** @param array<string, TrackFlagState> $flags */
+    #[DataProvider('roles')]
+    public function testEachRoleCanBeRequiredOrExcluded(string $role, array $flags, string $title, string $language): void
+    {
+        $track = $this->track($flags, $title, $language);
+        self::assertTrue($this->selector()->match($track, 4, new TrackSelectionRule([$role]))->selected);
+        $excluded = $this->selector()->match($track, 4, new TrackSelectionRule(excludedRoles: [$role]));
+        self::assertFalse($excluded->selected);
+        self::assertStringContainsString('Excluded Track Roles', $excluded->reason);
+        self::assertFalse($this->selector()->match($this->track(), 4, new TrackSelectionRule([$role]))->selected);
+        self::assertTrue($this->selector()->match($this->track(), 4, new TrackSelectionRule(excludedRoles: [$role]))->selected);
+    }
+
+    public function testValuesAddWithinGroupsAndGroupsNarrowEachOther(): void
+    {
+        $rule = new TrackSelectionRule(['forced', 'sdh'], ['commentary'], ['2', 'last']);
+        $forced = ['forced' => TrackFlagState::KnownTrue];
+        self::assertTrue($this->selector()->match($this->track($forced, position: 2), 4, $rule, ['en', 'ja'], ['srt', 'ass'])->selected);
+        self::assertTrue($this->selector()->match($this->track(title: 'SDH', position: 4), 4, $rule)->selected);
+        self::assertFalse($this->selector()->match($this->track($forced), 4, $rule)->selected);
+        self::assertFalse($this->selector()->match($this->track($forced, 'Commentary', position: 2), 4, $rule)->selected);
+        self::assertFalse($this->selector()->match($this->track($forced, language: 'fr', position: 2), 4, $rule, ['en'])->selected);
+        self::assertFalse($this->selector()->match($this->track($forced, position: 2), 4, $rule, formats: ['ass'])->selected);
+    }
+
+    public function testPositionsUseKindOrderAndLastAndMissingPositionsMatchNothing(): void
+    {
+        self::assertTrue($this->selector()->match($this->track(position: 2), 4, new TrackSelectionRule(positions: ['2']))->selected);
+        self::assertTrue($this->selector()->match($this->track(position: 4), 4, new TrackSelectionRule(positions: ['last']))->selected);
+        self::assertFalse($this->selector()->match($this->track(position: 2), 4, new TrackSelectionRule(positions: ['5']))->selected);
+        foreach (['0', '-1', 'same', 'none', '100', '2.5', 'garbage'] as $invalid) {
+            self::assertFalse($this->selector()->match($this->track(position: 2), 4, new TrackSelectionRule(positions: [$invalid]))->selected);
+        }
+    }
+}

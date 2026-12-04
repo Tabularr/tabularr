@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Track Flag Marks",
+  "category": "Tracks",
+  "description": "Marks the default and forced flags of audio and subtitle tracks with a check for yes and a gray X for no, and marks commentary and accessibility track titles.",
+  "keywords": [
+    "streams",
+    "captions",
+    "flags",
+    "icon only"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "tf_forced_text",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_no_forced_text",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "text-muted",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_default_text",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_no_default_text",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "text-muted",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_default_audio",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_no_default_audio",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "default"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "text-muted",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_forced_audio",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_no_forced_audio",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "forced"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "text-muted",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "tf_commentary",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "title"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "commentary"
+        ],
+        "decoration": {
+          "icon": "fa-comment",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "tf_sdh",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "title"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "sdh",
+          "hearing"
+        ],
+        "decoration": {
+          "icon": "fa-ear-listen",
+          "iconColor": "info",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      }
+    ]
+  }
+}

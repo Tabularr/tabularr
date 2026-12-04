@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Music Browser",
+  "category": "Music",
+  "description": "Shows albums, artists, track numbers, and audio details.",
+  "keywords": ["songs", "disc", "performer"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.album_performer",
+      "shows_for": "music",
+      "label": "Album artist",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.album",
+      "shows_for": "music",
+      "label": "Album",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.track_title",
+      "shows_for": "music",
+      "label": "Track",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.part_position",
+      "shows_for": "music",
+      "label": "Disc",
+      "width": "70px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.track_position",
+      "shows_for": "music",
+      "label": "Track number",
+      "width": "110px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.genre",
+      "shows_for": "music",
+      "label": "Genre",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.original_year",
+      "shows_for": "music",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.duration",
+      "label": "Duration",
+      "width": "100px",
+      "format": "hms",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.format",
+      "label": "Format",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.bit_rate",
+      "label": "Bitrate",
+      "width": "110px",
+      "format": "kbps",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.bit_depth",
+      "label": "Bit depth",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.sampling_rate",
+      "label": "Sample rate",
+      "width": "110px",
+      "format": "thousands",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.cover",
+      "shows_for": "music",
+      "label": "Cover",
+      "width": "80px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "music.label",
+      "shows_for": "music",
+      "label": "Label",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_size",
+      "label": "Size",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

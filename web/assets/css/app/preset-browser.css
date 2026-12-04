@@ -1,0 +1,1226 @@
+/* The preset browser: the Templates view of the column, filter, and style builders.
+
+   A bar of controls, a rail of categories, and the results fill the dialog. A result is an item:
+   in the Expanded and Compact views a box that is mostly the preset itself, in the List view a
+   row. One preset's details take the same room, with the preset in the main area and the facts
+   about it beside. Stars are gold, the accent added to the teal of a chosen thing. */
+
+.preset-browser {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The browser on a page, the Title Tags page's Tag Sets view, fills the room the page gives it, with a foot. */
+.preset-browser-page {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+}
+
+.preset-browser-page-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.preset-browser-page-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    border-top: 1px solid var(--border);
+}
+
+.preset-browser-page-actions {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.preset-browser-kept {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-set-rules p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: normal;
+}
+
+.preset-browser-set-rules b {
+    color: var(--text-emphasis);
+}
+
+/* A tag set's table gives its rules the room, since a tag and its group are short. The Import Tag
+   Set dialog draws the same table. */
+.preset-browser-marks--details.preset-browser-marks--set .preset-browser-mark-sample {
+    width: 170px;
+}
+
+/* A group's name wraps rather than ending in an ellipsis, so a long name and the New mark of a
+   group the set brings both stay whole. */
+.preset-browser-marks--details.preset-browser-marks--set .preset-browser-mark-columns {
+    width: 130px;
+    white-space: normal;
+}
+
+/* What the browser hides takes no room, whatever display its own stylesheet gives it. */
+.preset-browser [hidden] {
+    display: none;
+}
+
+/* With nothing to browse, the bar keeps only where the presets come from. */
+.preset-browser[data-mode="empty"] :is(.preset-browser-search, .preset-browser-pick, .preset-browser-views) {
+    display: none;
+}
+
+.preset-browser[data-mode="details"] .preset-browser-bar,
+.preset-browser[data-mode="review"] .preset-browser-bar {
+    display: none;
+}
+
+/* The bar: where from, the words, the narrowing, and the view. */
+.preset-browser-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-5);
+    padding: var(--space-5) var(--space-6);
+    border-bottom: 1px solid var(--border);
+}
+
+/* Where the presets come from takes a set width, its choices sharing it. The view switch ends at
+   its last choice. */
+.preset-browser-bar > .segmented-control--fill {
+    flex: none;
+    width: 300px;
+}
+
+.preset-browser-search {
+    flex: 1 1 260px;
+    min-width: 200px;
+}
+
+.preset-browser-pick {
+    flex: none;
+}
+
+.preset-browser-views {
+    flex: none;
+    margin-left: auto;
+}
+
+.preset-browser-origin-count {
+    margin-left: var(--space-2);
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.preset-browser-origin-count:empty {
+    display: none;
+}
+
+/* The rail and the results beside it. */
+.preset-browser-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+}
+
+.preset-browser-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: var(--space-5) var(--space-4);
+    border-right: 1px solid var(--border);
+    overflow: auto;
+}
+
+.preset-browser-rail-head {
+    margin: 0 var(--space-4) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.preset-browser-rail-item {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.preset-browser-rail-item:hover {
+    background: var(--bg-hover);
+}
+
+.preset-browser-rail-item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.preset-browser-rail-item[aria-current="true"] {
+    background: var(--bg-selected);
+    color: var(--text-selected);
+    font-weight: 600;
+}
+
+.preset-browser-rail-count {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.preset-browser-rail-item[aria-current="true"] .preset-browser-rail-count {
+    color: inherit;
+}
+
+.preset-browser-rail-note {
+    margin: var(--space-5) var(--space-4) 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.45;
+}
+
+.preset-browser-results {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.preset-browser-status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: var(--ctl-height-sm);
+    padding: var(--space-3) var(--space-6);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-status b {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.preset-browser-works {
+    margin-left: auto;
+}
+
+.preset-browser-note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: var(--space-4) var(--space-6) 0;
+}
+
+.preset-browser-note > .callout {
+    flex: 1;
+}
+
+.preset-browser-items {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0 var(--space-6) var(--space-6);
+}
+
+/* The Expanded and Compact views: items in a grid, each mostly the preset. */
+.preset-browser-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+    align-content: start;
+}
+
+.preset-browser-grid--compact {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.preset-browser-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+}
+
+.preset-browser-item:hover {
+    border-color: var(--border-emphasis);
+}
+
+.preset-browser-item.is-selected,
+.preset-browser-item.is-checked {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.preset-browser-item.is-refused {
+    opacity: 0.7;
+}
+
+/* The whole item opens the preset, through a button over it that the keyboard reaches. */
+.preset-browser-open {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    cursor: pointer;
+}
+
+.preset-browser-open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.preset-browser-check {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--border-emphasis);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--accent-text);
+    font-size: var(--text-micro);
+    pointer-events: none;
+}
+
+.preset-browser-item.is-checked .preset-browser-check {
+    border-color: var(--accent);
+}
+
+.preset-browser-sample {
+    box-sizing: border-box;
+    height: 140px;
+    padding: var(--space-4) var(--space-5);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--border);
+    background: var(--table-bg);
+}
+
+/* A style preset shows one style a row and is worth seeing more of, and a tag set's chips take a
+   little more room than a filter's rules or a column preset's headers. */
+.preset-browser[data-kind="style"] .preset-browser-item--expanded .preset-browser-sample {
+    height: 226px;
+}
+
+.preset-browser[data-kind="tag_set"] .preset-browser-item--expanded .preset-browser-sample {
+    height: 150px;
+}
+
+.preset-browser-item--compact .preset-browser-sample {
+    height: 96px;
+    padding: var(--space-3) var(--space-4);
+}
+
+.preset-browser-sample-none {
+    margin: auto;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-sample-more {
+    margin: auto 0 0;
+    padding-top: var(--space-3);
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.preset-browser-item-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.preset-browser-item--compact .preset-browser-item-body {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.preset-browser-item-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+}
+
+.preset-browser-item-head h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preset-browser-item--compact .preset-browser-item-head h3 {
+    font-size: var(--text-sm);
+}
+
+.preset-browser-size {
+    flex: none;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.preset-browser-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-item-meta > .badge {
+    margin-left: auto;
+}
+
+.preset-browser-by {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preset-browser-item-description {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+}
+
+/* A sample: a style's marks beside their columns, a filter's rules, or a column preset's headers. */
+.preset-browser-marks {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: var(--text-label);
+}
+
+.preset-browser-marks td {
+    box-sizing: border-box;
+    height: 29px;
+    padding: 0 var(--space-3) 0 0;
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.preset-browser-marks tr:last-child td {
+    border-bottom: 0;
+}
+
+.preset-browser-mark-sample {
+    width: 44%;
+}
+
+.preset-browser-item--compact .preset-browser-marks td {
+    height: 25px;
+    font-size: var(--text-caption);
+}
+
+.preset-browser-item--compact .preset-browser-mark-sample {
+    width: 60%;
+}
+
+/* A sample wider than its slot ends in an ellipsis, as a column name does. */
+.preset-browser-mark-sample > *,
+.preset-browser-row-sample > * {
+    display: inline-block;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.preset-browser-mark-columns,
+.preset-browser-mark-condition {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-rules {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    line-height: 1.35;
+}
+
+.preset-browser-rules li {
+    overflow: hidden;
+    color: var(--text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preset-browser-item--compact .preset-browser-rules {
+    gap: 4px;
+    font-size: var(--text-caption);
+}
+
+.preset-browser-item--compact .preset-browser-rules li {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.preset-browser-field {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.preset-browser-value {
+    color: var(--accent-text);
+}
+
+.preset-browser-join {
+    display: inline-block;
+    min-width: 2.6em;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+.preset-browser-more {
+    font-size: var(--text-caption);
+}
+
+.preset-browser-headers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    overflow: hidden;
+}
+
+/* Three rows of headers fill a Compact sample, and a fourth would show cut in half. */
+.preset-browser-item--compact .preset-browser-headers {
+    max-height: 70px;
+}
+
+.preset-browser-headers > span {
+    padding: 2px var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    color: var(--text-emphasis);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.preset-browser-headers > .preset-browser-headers-more {
+    border-style: dashed;
+    color: var(--text-muted);
+}
+
+/* Stars, gold, with the average and how many rated. */
+.preset-browser-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    color: var(--accent2-icon);
+    font-size: var(--text-micro);
+    white-space: nowrap;
+}
+
+.preset-browser-stars .fa-regular {
+    opacity: 0.55;
+}
+
+.preset-browser-stars b {
+    margin-left: var(--space-2);
+    color: var(--text-emphasis);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.preset-browser-stars em {
+    margin-left: 2px;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-style: normal;
+}
+
+.preset-browser-stars--large {
+    gap: 2px;
+    font-size: var(--text-heading);
+}
+
+.preset-browser-stars--large b {
+    font-size: var(--text-lg);
+}
+
+.preset-browser-few {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The List view: one row a preset, sorted by a header. */
+.preset-browser-list {
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--text-sm);
+    table-layout: fixed;
+}
+
+.preset-browser-list th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: var(--space-3) var(--space-5);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-hover);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.preset-browser-list th button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.preset-browser-list th.is-sorted {
+    color: var(--accent-text);
+}
+
+.preset-browser-list td {
+    box-sizing: border-box;
+    height: 40px;
+    padding: var(--space-3) var(--space-5);
+    overflow: hidden;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.preset-browser-list tr:last-child td {
+    border-bottom: 0;
+}
+
+.preset-browser-row {
+    position: relative;
+}
+
+.preset-browser-list tbody tr:hover td {
+    background: var(--bg-hover);
+}
+
+.preset-browser-row:is(.is-selected, .is-checked) td {
+    background: var(--bg-selected);
+}
+
+.preset-browser-td--name {
+    position: relative;
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.preset-browser-td--name .preset-browser-check {
+    position: static;
+    display: inline-grid;
+    margin-right: var(--space-3);
+    vertical-align: middle;
+}
+
+.preset-browser-td--number {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* A column of numbers lines up on the right, its header with its values. */
+.preset-browser-list th.preset-browser-th--number {
+    text-align: right;
+}
+
+.preset-browser-th--name {
+    width: 24%;
+}
+
+.preset-browser-th--first {
+    width: 44%;
+}
+
+.preset-browser-th--category {
+    width: 16%;
+}
+
+.preset-browser-list--online .preset-browser-th--name {
+    width: 18%;
+}
+
+.preset-browser-list--online .preset-browser-th--first {
+    width: 23%;
+}
+
+.preset-browser-list--online .preset-browser-th--category {
+    width: 10%;
+}
+
+.preset-browser-list--online .preset-browser-th--size {
+    width: 7%;
+}
+
+.preset-browser-list--online .preset-browser-th--rating {
+    width: 13%;
+}
+
+.preset-browser-list--online .preset-browser-th--saves {
+    width: 7%;
+}
+
+.preset-browser-list--online .preset-browser-th--by {
+    width: 12%;
+}
+
+.preset-browser-list .preset-browser-rules {
+    font-size: var(--text-caption);
+}
+
+.preset-browser-row-sample {
+    display: inline-block;
+    max-width: 32%;
+    margin-right: var(--space-3);
+    vertical-align: middle;
+}
+
+/* One preset: the preset in the main area, the facts beside. */
+.preset-browser-details {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+}
+
+.preset-browser-detail-main {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+}
+
+.preset-browser-detail-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.preset-browser-detail-steps {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+.preset-browser-detail-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+}
+
+.preset-browser-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.preset-browser-detail-search {
+    flex: 0 1 420px;
+    margin-left: auto;
+}
+
+.preset-browser-tab-count {
+    margin-left: var(--space-2);
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.preset-browser-detail-part {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.preset-browser-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    min-height: 0;
+    overflow: hidden;
+}
+
+.preset-browser-detail-frame {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--table-bg);
+}
+
+.preset-browser-marks--details {
+    font-size: var(--text-label);
+}
+
+.preset-browser-marks--details td {
+    height: 36px;
+    padding: 6px var(--space-5);
+}
+
+.preset-browser-marks--details .preset-browser-mark-sample {
+    width: 210px;
+}
+
+.preset-browser-marks--details .preset-browser-mark-columns {
+    width: 42%;
+    color: var(--text-emphasis);
+    font-size: var(--text-label);
+}
+
+/* A preset's rows, which its builder draws read-only, scroll inside the frame, and a row keeps its
+   width where the frame is narrower. */
+.preset-browser-detail-rows {
+    padding: var(--space-4) var(--space-5);
+}
+
+.preset-browser-detail-rows [hidden] {
+    display: none;
+}
+
+.preset-browser-detail-frame > .preset-browser-rules {
+    gap: 0;
+}
+
+.preset-browser-detail-frame > .preset-browser-rules li {
+    padding: var(--space-3) var(--space-5);
+    white-space: normal;
+}
+
+.preset-browser-detail-frame > .preset-browser-rules li + li {
+    border-top: 1px solid var(--border);
+}
+
+
+.preset-browser-detail-lead,
+.preset-browser-detail-note,
+.preset-browser-detail-none {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-detail-lead {
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.preset-browser-detail-none {
+    padding: var(--space-6);
+    text-align: center;
+}
+
+.preset-browser-file {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: var(--space-5);
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--ctl-bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: 1.55;
+    white-space: pre;
+}
+
+.preset-browser-yours {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.preset-browser-yours-frame {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--table-bg);
+}
+
+.preset-browser-yours-frame col {
+    width: var(--col, auto);
+}
+
+.preset-browser-side {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    overflow: auto;
+    font-size: var(--text-sm);
+}
+
+.preset-browser-kicker {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-side h2 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-lg);
+    line-height: 1.25;
+}
+
+.preset-browser-side-description {
+    margin: 0;
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.preset-browser-refused {
+    margin: 0;
+    color: var(--danger-text);
+    line-height: 1.5;
+}
+
+.preset-browser-score {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-score > .preset-browser-stars {
+    flex-basis: 100%;
+}
+
+.preset-browser-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-3) var(--space-6);
+    margin: 0;
+}
+
+.preset-browser-facts dt {
+    color: var(--text-muted);
+}
+
+.preset-browser-facts dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text-emphasis);
+    overflow-wrap: anywhere;
+}
+
+.preset-browser-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-top: auto;
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+}
+
+.preset-browser-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.preset-browser-link:hover {
+    color: var(--accent-text-emphasis);
+}
+
+/* What stands in place of a list: asking, off, the website down, or no preset shared yet. */
+.preset-browser-instead {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-5);
+    padding: var(--space-8);
+    overflow: auto;
+    text-align: center;
+}
+
+.preset-browser-instead > .empty-state {
+    max-width: 44rem;
+}
+
+.preset-browser-instead-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-4);
+}
+
+.preset-browser-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+    max-width: 760px;
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+
+.preset-browser-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+}
+
+.preset-browser-steps b {
+    flex: none;
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+}
+
+/* A sentence under the problem, such as when Try Again failed again, which is body text because the muted color is under 4.5:1 at this size. */
+.preset-browser-instead-line {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.preset-browser-multiple {
+    display: inline-flex;
+    align-items: center;
+}
+
+.preset-browser-multiple[hidden] {
+    display: none;
+}
+
+/* The Title Tags page gives the browser less room than a dialog, so it keeps fewer items to a row. */
+.preset-browser-page .preset-browser-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.preset-browser-page .preset-browser-grid--compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Its List keeps the name, the tags, and the standing, as a narrow window does. */
+.preset-browser-page .preset-browser-list :is(th, td):is([data-column="category"], [data-column="size"], [data-column="by"]) {
+    display: none;
+}
+
+.preset-browser-page .preset-browser-list--online .preset-browser-th--name {
+    width: 21%;
+}
+
+.preset-browser-page .preset-browser-list--online .preset-browser-th--first {
+    width: 31%;
+}
+
+.preset-browser-page .preset-browser-list--online .preset-browser-th--rating {
+    width: 23%;
+}
+
+.preset-browser-page .preset-browser-list--online .preset-browser-th--saves {
+    width: 9%;
+}
+
+/* A compact window keeps two items to a row and a slimmer rail. */
+@media (width < 1200px) {
+    .preset-browser-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .preset-browser-grid--compact {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .preset-browser-main {
+        grid-template-columns: 170px minmax(0, 1fr);
+    }
+
+    .preset-browser-details {
+        grid-template-columns: minmax(0, 1fr) 280px;
+    }
+}
+
+/* A narrow window puts the facts under the preset, and the origin switch takes its own width. */
+@media (width < 960px) {
+    .preset-browser-bar > .segmented-control--fill {
+        width: auto;
+    }
+
+    .preset-browser-grid--compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .preset-browser-main {
+        grid-template-columns: 150px minmax(0, 1fr);
+    }
+
+    .preset-browser-details {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) minmax(0, auto);
+    }
+
+    .preset-browser-detail-search {
+        flex-basis: 220px;
+    }
+
+    .preset-browser-detail-main {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .preset-browser-list :is(th, td):is([data-column="category"], [data-column="size"], [data-column="by"]) {
+        display: none;
+    }
+
+    .preset-browser-list--online .preset-browser-th--name {
+        width: 26%;
+    }
+
+    .preset-browser-list--online .preset-browser-th--first {
+        width: 28%;
+    }
+
+    .preset-browser-list--online .preset-browser-th--rating {
+        width: 20%;
+    }
+
+    .preset-browser-list--online .preset-browser-th--saves {
+        width: 10%;
+    }
+
+    .preset-browser-side {
+        max-height: 150px;
+        padding: var(--space-4) var(--space-6);
+    }
+}
+
+/* A narrow window keeps one set to a row on the Title Tags page. */
+@media (width < 960px) {
+    .preset-browser-page .preset-browser-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .preset-browser-page .preset-browser-grid--compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
+
+/** One file on the side by side list: its episode on the left and the order's on the right. */
+final readonly class EpisodeCompareRow
+{
+    /**
+     * @param list<string> $proofs
+     * @param list<array{value: string, label: string}> $options What the file's first list offers.
+     * @param string $chosen What the first list has chosen: `auto`, `none`, or the first episode of a person's answer.
+     * @param list<array{value: string, label: string}> $further The further episodes of a person's answer, for a file that holds more than one, each with a list of its own.
+     */
+    public function __construct(
+        public int $entryId,
+        public string $number,
+        public string $name,
+        public string $date,
+        public string $orderNumber,
+        public string $orderName,
+        public string $orderDate,
+        public EpisodeMatchState $state,
+        public array $proofs,
+        public ?EpisodeOrderFit $fit,
+        public array $options,
+        public string $chosen,
+        public array $further = [],
+    ) {}
+
+    /** Whether a person may add another episode to the file's answer, which holds one already. */
+    public function canAdd(): bool
+    {
+        return $this->state === EpisodeMatchState::Person && $this->chosen !== 'none';
+    }
+
+    public function stateLabel(): string
+    {
+        return match ($this->state) {
+            EpisodeMatchState::Sure   => 'Sure',
+            EpisodeMatchState::Review => 'Review',
+            EpisodeMatchState::None   => 'No Match',
+            EpisodeMatchState::Person => 'Yours',
+        };
+    }
+
+    public function stateTone(): BadgeTone
+    {
+        return match ($this->state) {
+            EpisodeMatchState::Sure   => BadgeTone::Success,
+            EpisodeMatchState::Review => BadgeTone::Warning,
+            EpisodeMatchState::None   => BadgeTone::Danger,
+            EpisodeMatchState::Person => BadgeTone::Accent,
+        };
+    }
+
+    /**
+     * The filter the row is under: how it fits the order, except that a review at its own number
+     * is under Review, as its state says.
+     */
+    public function filter(): ?EpisodeOrderFit
+    {
+        return $this->fit === EpisodeOrderFit::Same && $this->state === EpisodeMatchState::Review ? EpisodeOrderFit::Review : $this->fit;
+    }
+
+    /** What the last column says, empty for a file at its own number. */
+    public function note(): string
+    {
+        return $this->fit === null || $this->fit === EpisodeOrderFit::Same ? '' : $this->fit->label();
+    }
+}

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing TMDB ID",
+  "category": "Metadata",
+  "description": "Finds movies and series with no TMDB ID.",
+  "keywords": [
+    "TMDB",
+    "TheMovieDB",
+    "identifier",
+    "matching",
+    "metadata"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie",
+          "series"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "tmdb_id",
+        "operator": "is_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

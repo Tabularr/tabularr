@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Multiple Audio Tracks",
+  "category": "Audio",
+  "description": "Finds files with more than one audio track, such as a dub beside the original audio or a commentary track.",
+  "keywords": [
+    "dubs",
+    "languages",
+    "tracks",
+    "count",
+    "commentary"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,1258 @@
+/* Table frame & meta */
+
+/* The header of the Posters view, whose names are as wide as their words. */
+.virtual-table-shell .media-table--posters {
+    width: max-content;
+    table-layout: auto;
+}
+
+/* The line under that header goes on under the scrollbar's room, which no cell reaches. */
+.virtual-table-shell[data-view="posters"] {
+    background-image: linear-gradient(var(--border), var(--border));
+    background-position: 0 calc(var(--media-grid-head-height, 0px) - 1px);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+}
+
+/* The flush card that holds the path bar above the table. `.card[hidden]` outranks the
+   `display: flex` here, so a hidden frame stays hidden. */
+.media-table-frame {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The path bar inside the card drops its standalone card look and joins the card, which clips
+   its outer corners. */
+.media-table-frame .path-nav-bar {
+    border-width: 0 0 1px;
+    border-radius: 0;
+    margin-bottom: 0;
+    background: var(--bg-surface);
+}
+
+/* The table below the bar draws no border or radius, because the card does. */
+.media-table-frame > :where(#media-table-wrapper) {
+    flex: 1 1 0;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+}
+
+/* The summary text at the right end of the table footer. */
+.media-table-meta-summary {
+    font-size: var(--text-label);
+    color: var(--text);
+    margin-left: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.media-table-meta-summary strong {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.table-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-5) var(--space-6);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+}
+
+.media-table-meta-status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+/* Media table overlay */
+
+.media-table-overlay {
+    display: flex;
+    position: fixed;
+    top: var(--overlay-top, 0);
+    left: var(--overlay-left, 0);
+    width: var(--overlay-width, 100px);
+    height: var(--overlay-height, 100px);
+    background: var(--overlay-loading);
+    -webkit-backdrop-filter: blur(1px);
+    backdrop-filter: blur(1px);
+    align-items: center;
+    justify-content: center;
+    z-index: var(--z-table-overlay);
+    color: var(--text);
+    font-size: var(--text-md);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease, visibility 0.15s ease;
+    overflow-y: auto;
+}
+
+.media-table-overlay.is-visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* The empty table's picture starts below the column headers, so it covers no control and takes
+   the wheel, which scrolls the words of a short table into view. */
+.media-table-overlay[data-overlay-mode="empty"] {
+    container-type: size;
+    pointer-events: auto;
+}
+
+/* A table too short for the robot and the words together, such as one the open statistics panel
+   leaves on a small screen, shows the words alone, which say what to do. */
+@container (height < 340px) {
+    .media-table-overlay-inner .empty-state__art {
+        display: none;
+    }
+}
+
+/* The overlay hides through opacity and visibility so that it can fade, which leaves
+   the fa-spin gear setMediaTableLoading() injected animating behind the invisible
+   overlay. The compositor never goes idle and the tab burns CPU while the page does
+   nothing. This pauses every animation inside the hidden overlay. It wins over
+   FontAwesome's `animation` shorthand, because the vendor layer loses to this one,
+   and it resumes with `.is-visible`. */
+.media-table-overlay:not(.is-visible) * {
+    animation-play-state: paused;
+}
+
+/* A single inner container, because the script swaps innerHTML rather than toggling
+   a hidden attribute. */
+
+/* Its auto margins center it, and a picture taller than a short table starts at the overlay's
+   top and scrolls, because auto margins give way where `align-items: center` would push its top
+   out of reach. */
+.media-table-overlay-inner {
+    pointer-events: auto;
+    max-width: 480px;
+    margin-block: auto;
+}
+
+/* A fresh install's welcome sits half a control height above the center, with its line on one
+   row. */
+.media-table-overlay-inner.is-lifted {
+    max-width: 640px;
+    transform: translateY(calc(var(--ctl-height) / -2));
+}
+
+/* Get Started keeps the space the overlay's other links take above them. */
+.media-table-overlay-start {
+    margin-top: var(--space-4);
+}
+
+/* The overlay's spinner and text each sit on a compositor layer of their own, with the
+   text antialiased, as they did before the overlay drew the shared empty state. */
+.media-table-overlay .fa-spin {
+    will-change: transform;
+}
+
+.media-table-overlay :is(.empty-state__title, .empty-state__hint) {
+    -webkit-font-smoothing: antialiased;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+}
+
+.media-table-overlay-inner .path-nav-chip-label span {
+    font-size: var(--text-base);
+}
+
+/* Filter chips (built by JS, reuse path-nav-chip classes) */
+
+.media-table-overlay-filters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 520px;
+    gap: var(--space-2);
+}
+
+/* Suppress chip hover backgrounds inside the overlay. The pencil is listed alongside the X:
+   an editable chip (a temporary filter) shows both, and without this it would be the only
+   part of the chip lighting up in here. */
+.media-table-overlay .path-nav-chip--filter:hover .path-nav-chip-label,
+.media-table-overlay .path-nav-chip--filter:hover .path-nav-chip-edit-filter,
+.media-table-overlay .path-nav-chip--filter:hover .path-nav-chip-clear-filter {
+    background: transparent;
+}
+
+/* In the path-nav bar the chip actions are absolute and revealed on hover, because
+   room there is scarce and the chips are incidental. Here they are the subject of the
+   screen and there is room to spare, so they go back in flow and stay visible. It is
+   the same markup read for a different surface. */
+.media-table-overlay .path-nav-chip--filter :is(.path-nav-chip-clear-filter, .path-nav-chip-edit-filter) {
+    position: static;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.media-table-overlay .path-nav-chip--filter::after {
+    display: none;
+}
+
+/* Links inside overlay (built by JS) */
+
+/* `media-table-overlay-link` carries the look, and the `-clear-` and `-scan-`
+   classes are behavior hooks for the delegated click handler. A link that only
+   navigates, such as Check library paths pointing at the Libraries settings page, wears
+   the base class alone, so it is styled without being intercepted. */
+.media-table-overlay-link {
+    display: inline-block;
+    margin-top: var(--space-4);
+    padding: var(--space-4) var(--space-8);
+    font-size: var(--text-base);
+    font-weight: 500;
+    color: var(--ctl-active-text);
+    background: var(--ctl-active-bg);
+    border: 1px solid var(--ctl-active-border);
+    border-radius: var(--ctl-radius);
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    -webkit-user-select: none;
+    user-select: none;
+    line-height: 1;
+}
+
+.media-table-overlay-link:hover {
+    background: var(--ctl-active-bg-hover);
+    border-color: var(--ctl-active-border-hover);
+    color: var(--ctl-active-text-hover);
+    text-decoration: none;
+}
+
+:where(#per-page) {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-emphasis);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+}
+
+/* Virtual Table Shell */
+
+/* There is no `scroll-behavior: smooth` here. Wheel scrolling never honors it and every
+   programmatic scroll does, including the grid's move that keeps a row in place after a
+   reload, which has to be instant. Animated, it drifts toward the target over many frames,
+   and each frame's scroll event asks for the blocks of a position the reader never chose. */
+.virtual-table-shell {
+    max-height: calc(100vh - 210px);
+    overflow: auto;
+    scrollbar-gutter: stable;
+
+    /* The grid's body box changes height with the row count, and the grid sets scrollTop
+       itself when a reload keeps a row in place. Native scroll anchoring would add a
+       correction of its own on top of that one, so it is off. */
+    overflow-anchor: none;
+}
+
+/* The id lets Slim table scrollbars override the app-wide setting here. */
+:where(#media-table-wrapper)[data-table-thin-scrollbars="1"] .virtual-table-shell {
+    scrollbar-width: thin;
+}
+
+/* The id lets Slim table scrollbars restore the operating system bar here. */
+:where(#media-table-wrapper)[data-table-thin-scrollbars="0"] .virtual-table-shell {
+    scrollbar-width: auto;
+}
+
+.virtual-table-shell .media-table {
+    width: 100%;
+}
+
+/* Container-level compensation above is more reliable than per-cell padding. */
+
+/* The row separator is drawn per cell, by `.media-table th, .media-table td` below,
+   and never on the <tr>. A `tr` border renders under border-collapse:collapse alone,
+   and this table is `separate`. See the .media-table rule. */
+
+.virtual-table-shell tbody tr:hover {
+    background: var(--table-bg-hover);
+}
+
+/* Media table */
+
+/* It is `separate` rather than `collapse`, and the pinned sticky columns are the
+   reason. A collapsed border does not belong to the cell that declares it, because
+   the table owns the whole border grid and paints it in its own layer. A sticky th or
+   td is painted at its scrolled-to offset while that grid stays behind at the cell's
+   static position, so the moment a pinned column or the header row leaves rest
+   position its opaque background slides over the line and the separator disappears.
+   It returns when scrolling puts the cell back, which is the reported symptom, and it
+   reappears unevenly, because which of the two layers wins per row depends on
+   subpixel rounding and therefore on the display's zoom and device pixel ratio.
+
+   With `separate` every cell paints its own border, so the line travels with the cell
+   it belongs to and a pinned column keeps its separators at any scroll offset.
+   `border-spacing: 0` keeps the cells flush, and only bottom borders are declared, so
+   no two cells can double a line up. */
+.media-table {
+    /* The Table options button and every first-level folder chevron share one column. Each
+       centers this far left of the first data column's edge, in the select column's free
+       right side, so the folder icon lines up with the column title. */
+    --select-chevron-inset: 8.5px;
+
+    border-collapse: separate;
+    border-spacing: 0;
+    min-width: 100%;
+    table-layout: fixed;
+    font-size: var(--text-sm);
+}
+
+.media-table th,
+.media-table td {
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.media-table td {
+    text-overflow: ellipsis;
+}
+
+/* Grid Lines off clears the line under each body row. The canvas grid's probe sits inside
+   the wrapper, so the grid reads the same transparent edge and draws none. */
+:where(#media-table-wrapper)[data-grid-lines="0"] .media-table tbody td {
+    border-bottom-color: transparent;
+}
+
+/* A table drawn outside the Media page, such as a preset's Preview, whose columns take the widths
+   its <col> elements set, as the Media page's columns do, so a long value ends in an ellipsis rather
+   than widening its column. It fills its box when the columns are narrower than the box. */
+.media-table--col-widths {
+    width: max-content;
+    min-width: 100%;
+    table-layout: fixed;
+}
+
+/* Every column is nowrap, which holds the row height at var(--table-row-height). */
+.media-table--fixed-rows th,
+.media-table--fixed-rows td {
+    height: var(--table-row-height);
+}
+
+/* The canvas grid draws every row at one height, so the scroll position maps to a row by
+   arithmetic. The grid's probe builds its cells in a shell like this one, so the probe's
+   rows take that height and keep each cell to one line.
+
+   MediaTableMetadata::VIRTUAL_SCROLL_ROW_HEIGHT_PX holds the authoritative value.
+   layout.php injects it as --table-row-height, and media-grid.js reads it from
+   data-row-height on the shell div. The pixel value is not hard-coded here. */
+.virtual-table-shell[data-virtual-scroll="true"] .media-table tbody td {
+    height: var(--table-row-height);
+    box-sizing: border-box; /* border-bottom: 1px counted within the 36px total */
+}
+
+/* One .vc wrapper per cell caps the row height. It is the only reliable way in HTML
+   table layout to keep a style decoration, a pill badge or a tall icon from inflating
+   a <td> past its intended height. A <td> cannot cap itself, and only a block child
+   with a fixed height and overflow:hidden can. The wrapper is also the ellipsis box,
+   because a flex container cannot ellipsize its own bare text, so a cell that does
+   not wrap stays `display:block` with a line-height equal to the 35px inner height,
+   which centers it vertically. A wrapping column switches to flex, because wrapping
+   and ellipsis never happen together. A file row's keyed cells hold the wrapper, and a
+   folder row's cells never do. The grid's probe builds such cells in a shell like this one
+   to read the styles it draws with. */
+:where(.virtual-table-shell[data-virtual-scroll="true"] .media-table) tbody :where(tr.media-row) > td[data-column-key] {
+    padding: 0;
+}
+
+.media-table td > .vc {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+:where(.virtual-table-shell[data-virtual-scroll="true"] .media-table) tbody td > .vc {
+    height: 100%; /* fills <td> content area (36px - 1px border = 35px) */
+    box-sizing: border-box;
+    padding: 0 var(--space-5);
+    line-height: calc(var(--table-row-height) - 1px);
+}
+
+/* Wrap columns never ellipsize, so flex is safe for vertical centering.  Keep
+   overflow:hidden so the 35px cap still holds. */
+.media-table td[data-wrap="1"] > .vc {
+    display: flex;
+    align-items: center;
+    line-height: normal;
+    white-space: normal;
+    text-overflow: clip;
+}
+
+/* The divider between the values of a multi-track cell, which MediaRowPresenter
+   emits as <span class="mv-sep">. It is a real glyph rather than a pseudo-element,
+   because only a token that matches a style rule gets a .style-deco wrapper, so a
+   sibling-combinator ::before would skip a mixed cell holding one decorated value
+   among plain ones.
+
+   Muting the color alone leaves the bar at full mass, because the glyph's stroke and
+   height come from the font. Dropping a step down the type scale, where the cell is
+   --text-sm, trims both together, which is the axis color cannot reach. Literal
+   spaces around the span, in MULTI_SEPARATOR, keep the separator on the clipboard,
+   and the padding here is on top of those.
+
+   `line-height: 1` changes the layout rather than the look. In virtual mode the
+   cell's line-height is a fixed 35px, and a fixed line-height is inherited as a
+   length, so this smaller-font span would take the same 35px and split it as
+   half-leading around its own shorter content area. That puts its inline box's bottom
+   edge about 0.6px below the 14px text's, and the line box grows to cover both, so a
+   row holding a multi-track cell is 36.6px against 36px everywhere else. Virtual
+   scroll sizes its spacers from one exact row height, so the mismatch shows as a
+   scroll that jitters as those rows come into view. Re-deriving the leading from this
+   span's own font-size keeps its box inside the line's strut. `.style-deco` carries
+   the same declaration for the same reason. */
+.mv-sep {
+    color: var(--table-divider);
+    padding: 0 0.14em;
+    font-size: var(--text-xs);
+    line-height: 1;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* The note that ends a long list cell, such as "and 361 more", which MediaRowPresenter writes
+   after the values it shows. It reads as a note about the list, not as one of its values. */
+.mv-more {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.media-table th {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-table-header);
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    text-align: left;
+    font-weight: 600;
+}
+
+/* Pinned columns */
+.media-table th.is-pinned-col,
+.media-table td.is-pinned-col {
+    position: sticky;
+    z-index: 2;
+}
+
+/* A faint accent wash on the pinned column's title cell marks which columns are
+   pinned. It sits on the header alone, so the body rows keep reading as rows rather
+   than growing a tinted band down the left.
+
+   It is --table-header-bg-pinned rather than the translucent --accent-bg, because this
+   cell is sticky and the rows scrolling underneath would show through it. That token
+   composes the same 10% over the header's --bg-elevated in tokens.css.
+
+   There is no shadow on the last pinned column. A `box-shadow: 3px 0 6px 2px` here
+   never rendered, because a browser does not paint box-shadow on a table cell under
+   `border-collapse: collapse`, which this table used until the fix above. Switching
+   to `separate` turned it on for the first time and its positive spread bled a drop
+   shadow above and below every pinned row. It is removed rather than repaired,
+   because the tint below marks the pinned columns without putting a dark edge down
+   the middle of the table. */
+.media-table th.is-pinned-col {
+    z-index: 6; /* above body pinned cells when header is also sticky-top */
+    background: var(--table-header-bg-pinned);
+}
+
+/* The select header takes the tint when the first data column is pinned, so the band
+   starts at the table's edge. applyPinnedColumnOffsets() in table-layout.js sets the
+   class. A `:has()` rule over the table cannot carry it, because WebKit then searches
+   the table again for every change below it, which made a 200-row page cost 270 ms to
+   2.4 s in the Linux window. */
+.media-table thead th.col-select.is-before-pinned {
+    background: var(--table-header-bg-pinned);
+}
+
+.media-table td.is-pinned-col {
+    background: inherit;
+}
+
+/* Header cells & sort indicator */
+
+.media-table-header-cell {
+    position: relative;
+}
+
+/* A column the preset highlights carries the highlight's tint from its header down. The tint
+   lies over a row's own state, so a selected or hovered row reads as one. The header cell is
+   opaque over the rows it covers, so it wears the tint over its fill. */
+:is(th, td)[data-highlight="1"] {
+    background-image: linear-gradient(var(--table-bg-column-highlight), var(--table-bg-column-highlight));
+}
+
+/* Add Column points out the column it brought. The canvas fades the column's cells with it. */
+.media-table th.is-column-added {
+    animation: media-table-column-added 1.2s ease-out 1;
+}
+
+@keyframes media-table-column-added {
+    0%,
+    33% {
+        box-shadow: inset 0 0 0 999px var(--table-bg-column-added);
+    }
+    100% {
+        box-shadow: inset 0 0 0 999px transparent;
+    }
+}
+
+/* A header being dragged to move its column. Its own place dims, its name follows the pointer,
+   and a line runs down the edge it lands on. */
+.media-table-header-cell.is-dragging .media-table-header-label {
+    opacity: 0.4;
+}
+
+.media-table-column-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: var(--z-ctx-menu);
+    padding: var(--space-3) var(--space-5);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    box-shadow: 0 8px 24px var(--shadow);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.media-table-column-ghost.is-refused {
+    border-color: var(--border);
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.media-table-column-line {
+    position: fixed;
+    z-index: var(--z-ctx-menu);
+    width: var(--space-1);
+    background: var(--accent);
+    pointer-events: none;
+}
+
+/* The Add Column search, wide enough for a field and its source on one line. */
+.media-table-column-picker {
+    width: 380px;
+    max-height: min(560px, calc(100vh - var(--space-8)));
+}
+
+/* Task result values carry an accent wash. The complete current and recorded context
+   block carries its boundary through data-task-block. */
+[data-task-result="1"] {
+    background: var(--accent-bg-muted);
+}
+
+:not([data-task-block="1"]) + [data-task-block="1"] {
+    border-left: 2px solid var(--accent-border);
+}
+
+/* The server marks a block's last column, because a cell cannot see the cell after it. */
+[data-task-block-end="1"] {
+    border-right: 2px solid var(--accent-border);
+}
+
+/* The strip of a task's results, one row of the table's card between the path bar and the
+   column headers. It is flush with both, so it draws a bottom edge and no corners. */
+.task-result-context {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: var(--space-2) var(--space-6);
+    padding: var(--space-2) var(--space-5);
+    border-bottom: 1px solid var(--accent-border);
+    background: linear-gradient(to right, var(--accent-bg), transparent), var(--accent-bg);
+    font-size: var(--text-label);
+}
+
+.task-result-context > header,
+.task-result-context > nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+}
+
+.task-result-context > nav {
+    margin-left: auto;
+}
+
+.task-result-context-label {
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.task-result-context-when {
+    color: var(--text-muted);
+}
+
+.task-result-value {
+    color: var(--text-emphasis);
+}
+
+.task-result-empty {
+    color: var(--text-muted);
+}
+
+.media-table-header-cell .media-table-header-label {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+
+.media-table-header-cell.is-sortable {
+    cursor: pointer;
+}
+
+.media-table-sort-indicator {
+    display: inline-block;
+    margin-left: 0;
+    width: 0;
+    overflow: hidden;
+    color: var(--accent-icon);
+    opacity: 0.75;
+    vertical-align: middle;
+}
+
+/* The label leaves the room the sort arrow takes, its margin and its width, so a column as wide as
+   the label and the arrow shows the whole label. */
+.media-table-header-cell.is-sortable.is-sorted-asc .media-table-header-label,
+.media-table-header-cell.is-sortable.is-sorted-desc .media-table-header-label {
+    max-width: calc(100% - var(--space-3) - var(--space-5));
+}
+
+.media-table-header-cell.is-sortable.is-sorted-asc .media-table-sort-indicator,
+.media-table-header-cell.is-sortable.is-sorted-desc .media-table-sort-indicator {
+    margin-left: var(--space-3);
+    width: var(--space-5);
+}
+
+.media-table-header-cell.is-sortable.is-sorted-asc .media-table-sort-indicator::before {
+    content: "\2191";
+}
+
+.media-table-header-cell.is-sortable.is-sorted-desc .media-table-sort-indicator::before {
+    content: "\2193";
+}
+
+/* Column resize handle */
+
+.media-table-resize-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 16px;
+    height: 100%;
+    cursor: col-resize;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.media-table-resize-handle::after {
+    content: "";
+    position: absolute;
+    top: 18%;
+    bottom: 18%;
+    right: 0;
+    width: 1px;
+    background: var(--border-emphasis);
+}
+
+.media-table tbody tr:hover {
+    background: var(--table-bg-hover);
+}
+
+.media-row {
+    background: var(--table-bg);
+    color: var(--table-text);
+    cursor: pointer;
+}
+
+/* Checkbox select column. It holds the row checkboxes, each file row's status lane and the
+   Table options button. With checkboxes drawn it is wide enough for a checkbox and the lane
+   side by side, see row-status.css. */
+col.col-select {
+    width: 62px;
+}
+
+/* The master checkbox lines up with the row checkboxes below it. The Table options button
+   sits in the cell's right gutter, positioned against the sticky `<th>`, above the folder chevrons. */
+.col-select-head {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* The head box sits on the header's text baseline, which leaves the master checkbox 3 px
+   above the middle of the column titles' capitals, where the Table options button sits. */
+.col-select-head > .row-select-cb-master {
+    translate: 0 3px;
+}
+
+.col-select-options-btn {
+    position: absolute;
+    top: 50%;
+    right: calc(var(--select-chevron-inset) - 6.5px);
+    /* Centering the box leaves the sliders' ink half a pixel above the middle of the column
+       titles' capitals, because the titles sit low in their line. */
+    translate: 0 calc(-50% + 0.5px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: var(--ctl-height-xs);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-label);
+    cursor: pointer;
+}
+
+.col-select-options-btn:hover,
+.col-select-options-btn[aria-expanded="true"] {
+    background: var(--bg-hover);
+    color: var(--accent-text);
+}
+
+.col-select-options-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+}
+
+th.col-select,
+td.col-select {
+    width: 62px;
+    min-width: 62px;
+    max-width: 62px;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    text-align: left;
+    padding: 0 0 0 10px;
+    box-sizing: border-box;
+}
+
+/* Row checkboxes off narrows the column to the Table options button, the chevrons and the status lane below
+   it, with room left of them so they stay off the table's edge. The checkboxes stay in the page, because
+   selection reads and writes them, and Quick select mode draws them again. */
+:where(#media-table-wrapper)[data-row-checkboxes="0"]:not([data-select-mode="1"]) col.col-select {
+    width: 32px;
+}
+
+:where(#media-table-wrapper)[data-row-checkboxes="0"]:not([data-select-mode="1"]) :is(th, td).col-select {
+    width: 32px;
+    min-width: 32px;
+    max-width: 32px;
+    padding: 0;
+}
+
+:where(#media-table-wrapper)[data-row-checkboxes="0"]:not([data-select-mode="1"]) :is(.row-select-cb, .row-select-cb-master) {
+    display: none;
+}
+
+:where(#media-table-wrapper)[data-row-checkboxes="0"]:not([data-select-mode="1"]) .col-select-options-btn {
+    right: calc(var(--select-chevron-inset) - 8px);
+    width: 16px;
+}
+
+tbody th.col-select,
+tbody td.col-select {
+    background: inherit;
+}
+
+/* Ensure the sticky checkbox cell sits above data cells when scrolling */
+thead th.col-select {
+    z-index: 6;
+}
+
+/* `.is-focused` is the one row a pointer gesture pointed at: the right-clicked row,
+   or the one whose checkbox was just checked. See web/assets/js/app/row-focus.js. It
+   reads like a checkbox selection, because the user is being told that this row is
+   what the menu is about, and a second differently styled highlight would be one more
+   thing to decode. It is a separate class so that dropping it can never take a
+   checked row's highlight with it. */
+.media-row.is-selected,
+.media-row.is-focused,
+.folder-row.is-selected,
+.folder-row.is-focused,
+.folder-row.is-folder-selected {
+    outline: none;
+    background: var(--table-bg-selected);
+}
+
+.media-row.is-selected:hover,
+.media-row.is-focused:hover,
+.folder-row.is-selected:hover,
+.folder-row.is-focused:hover,
+.folder-row.is-folder-selected:hover {
+    background: var(--table-bg-selected-hover);
+}
+
+/* A selected row also takes a 4px gold bar on its leading edge. It is wider than a side list's
+   3px bar, because beside a pale selected wash a thinner gold reads faded. It goes on the first cell,
+   because an inset shadow on a <tr> renders nowhere under `border-collapse: separate`. The
+   `:where()` keeps it at the drop target's weight, so a drop target's rules, which come
+   later, still draw on that cell. */
+:where(.media-row, .folder-row):is(.is-selected, .is-focused, .is-folder-selected) > td:first-child {
+    box-shadow: inset 4px 0 0 var(--accent2);
+}
+
+.row-select-cb,
+.row-select-cb-master {
+    display: block;
+    margin: 0;
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
+    accent-color: var(--ctl-check-accent);
+}
+
+/* A row that cannot be selected keeps its box, grayed, so the column stays whole. */
+.row-select-cb:disabled {
+    cursor: default;
+    opacity: var(--ctl-disabled-opacity);
+}
+
+/* Filename column: icon + ellipsizing text (+ optional task badge) are direct
+   children of the merged .vc.  Grid, not flex: the badge occupies a full row
+   via grid-column, matching the layout the dropped filename wrapper used. */
+.media-table td[data-column-key="file.filename"] > .vc {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-1);
+    line-height: normal;
+    text-overflow: clip;
+}
+
+.vc-filename > :is(i, img.file-icon, .style-deco-icon-wrap) {
+    width: 14px;
+    height: 14px;
+    text-align: center;
+}
+
+.vc-filename > img.file-icon {
+    object-fit: contain;
+}
+
+/* The NFO Files icon, which takes the media table's color for an .nfo file wherever it is drawn. */
+.file-icon--nfo {
+    color: var(--file-nfo);
+}
+
+.vc-filename > i.fa-file-video {
+    color: var(--file-video);
+}
+
+.vc-filename > i.fa-closed-captioning {
+    color: var(--file-subtitle);
+}
+
+.vc-filename > i.fa-image {
+    color: var(--file-image);
+}
+
+.vc-filename > i.fa-file-audio {
+    color: var(--file-audio);
+}
+
+.vc-filename > i.fa-file-lines {
+    color: var(--file-text);
+}
+
+.vc-filename > i.fa-file {
+    color: var(--text);
+}
+
+.filename-cell-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Text the top search matched, as a highlighter wash behind the filename's own color. It
+   adds no padding or line height, so a row keeps the grid's one row height.
+   The wash disappears into the teal tint of a selected row, so there it is the solid
+   highlight. */
+.filename-match {
+    border-radius: var(--radius-xs);
+    background: var(--accent-highlight-bg-emphasis);
+    color: inherit;
+}
+
+.media-row.is-selected .filename-match {
+    background: var(--accent-highlight);
+    color: var(--accent-highlight-content);
+}
+
+/* Tree view / Directory view */
+
+.folder-row {
+    /* same background as regular file rows */
+    background: var(--table-bg);
+    color: var(--table-text);
+    cursor: pointer;
+}
+
+/* Folder Row Style, from the wrapper's `data-folder-row-style`, sets a folder row apart from the
+   file rows and never changes a file row. Normal draws a folder row as a file row. Dim draws its
+   name and the values its files share in the dimmest text that reads at 4.5 to 1. Shaded gives
+   it a band of its own, and Accent draws its name and values in the accent text color. The
+   `:where()` keeps each rule at a plain class's weight, so a hover, a selection, a focus, and a
+   drop target still win. The canvas grid's probe rows sit inside the wrapper and follow them.
+   A cell a style marks, which the server wraps in `.folder-value-styled`, keeps the style's own
+   colors at full strength and its plain text in the row's text color, because dimmed text reads
+   badly on a style's bar or fill. Only the cells no style marks take the folder's look. */
+:where([data-folder-row-style="shaded"]) .folder-row {
+    background: var(--table-folder-bg-shaded);
+}
+
+.folder-name,
+.folder-name--fullpath,
+.folder-value,
+.folder-value :is(span, i):not(.style-deco, .style-deco *, .style-shape, .style-shape *) {
+    color: var(--table-text);
+}
+
+:where([data-folder-row-style="dim"]) :is(.folder-name, .folder-name--fullpath, .folder-value, .folder-value :is(span, i):not(.style-deco, .style-deco *, .style-shape, .style-shape *, .folder-value-styled, .folder-value-styled *)) {
+    color: var(--table-folder-text-dim);
+}
+
+:where([data-folder-row-style="accent"]) :is(.folder-name, .folder-name--fullpath, .folder-value, .folder-value :is(span, i):not(.style-deco, .style-deco *, .style-shape, .style-shape *, .folder-value-styled, .folder-value-styled *)) {
+    color: var(--accent-text);
+}
+
+.folder-value-styled {
+    color: var(--table-text);
+}
+
+.folder-row > td {
+    cursor: pointer;
+}
+
+/* `.is-hovered` is the canvas grid's probe of a folder row under the pointer. */
+.folder-row:is(:hover, .is-hovered) {
+    background: var(--table-bg-hover);
+}
+
+:where([data-folder-row-style="shaded"]) .folder-row:is(:hover, .is-hovered) {
+    background: var(--table-folder-bg-shaded-hover);
+}
+
+/* A folder row under the pointer lifts its text to the row color, as a selected one does
+   below, so a dimmed or accented name reads plainly on the hover and on the teal selection. */
+.folder-row:hover .folder-expand-btn,
+.folder-row:hover .folder-chevron,
+.folder-row:hover .folder-name,
+.folder-row:hover .folder-name--fullpath,
+.folder-row:hover .path-crumb--clickable,
+.folder-row:hover .folder-file-count,
+.folder-row:hover .folder-value,
+.folder-row:hover .folder-value :is(span, i):not(.style-deco, .style-deco *, .style-shape, .style-shape *) {
+    color: inherit;
+}
+
+.folder-row.is-selected .folder-expand-btn,
+.folder-row.is-selected .folder-chevron,
+.folder-row.is-selected .folder-name,
+.folder-row.is-selected .folder-name--fullpath,
+.folder-row.is-selected .path-crumb--clickable,
+.folder-row.is-selected .folder-file-count,
+.folder-row.is-focused .folder-expand-btn,
+.folder-row.is-focused .folder-chevron,
+.folder-row.is-focused .folder-name,
+.folder-row.is-focused .folder-name--fullpath,
+.folder-row.is-focused .path-crumb--clickable,
+.folder-row.is-focused .folder-file-count,
+.folder-row.is-folder-selected .folder-expand-btn,
+.folder-row.is-folder-selected .folder-chevron,
+.folder-row.is-folder-selected .folder-name,
+.folder-row.is-folder-selected .folder-name--fullpath,
+.folder-row.is-folder-selected .path-crumb--clickable,
+.folder-row.is-folder-selected .folder-file-count,
+.folder-row:is(.is-selected, .is-focused, .is-folder-selected) .folder-value,
+.folder-row:is(.is-selected, .is-focused, .is-folder-selected) .folder-value :is(span, i):not(.style-deco, .style-deco *, .style-shape, .style-shape *) {
+    color: inherit;
+}
+
+.folder-row:hover .path-crumb--clickable:hover,
+.folder-row.is-selected .path-crumb--clickable:hover,
+.folder-row.is-focused .path-crumb--clickable:hover,
+.folder-row.is-folder-selected .path-crumb--clickable:hover {
+    background: var(--table-bg);
+    color: var(--accent-text-emphasis);
+}
+
+
+/* Folder name text: pointer cursor so users know it's interactive */
+.folder-name {
+    cursor: pointer;
+    margin-left: var(--space-1);
+    font-weight: 500;
+    word-break: break-all;
+}
+
+/* Base .media-table td has stronger specificity; override it explicitly for folder rows. */
+.media-table tr.folder-row > td.folder-cell {
+    overflow: visible;
+    text-overflow: clip;
+    padding-left: 0;
+}
+
+.folder-cell {
+    /* keep display:table-cell so that colspan works correctly */
+    overflow: visible;
+}
+
+/* Keep pinned folder cells sticky; only raise stacking so text can paint over tail cells. */
+.folder-row > td.folder-cell.is-pinned-col {
+    z-index: 1;
+}
+
+/* A folder row's chevron reaches into the select column, so that cell stacks below the
+   folder cell instead of painting over the chevron. It still covers unpinned folder text
+   scrolled under it, because a positioned cell paints above in-flow content. */
+.media-table tbody tr.folder-row > td.col-select {
+    z-index: 0;
+}
+
+.folder-cell-inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: max-content;
+}
+
+.folder-expand-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    background: none;
+    border: none;
+    color: var(--text-emphasis);
+    cursor: pointer;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-lg);
+    font-size: inherit;
+    font-family: inherit;
+    padding-left: calc((var(--tree-depth, 1) - 1) * 18px + var(--space-5));
+    min-width: max-content;
+    text-align: left;
+}
+
+/* The chevron leaves the flow and centers under the Table options button, see
+   --select-chevron-inset. Each deeper tree level moves it one indent step right, with the
+   folder icon it belongs to. */
+.folder-chevron {
+    position: absolute;
+    top: 50%;
+    left: calc((var(--tree-depth, 1) - 1) * 18px - var(--select-chevron-inset) - 6px);
+    width: 12px;
+    translate: 0 -50%;
+    text-align: center;
+    font-size: var(--text-caption);
+    transition: transform 0.15s ease;
+    color: var(--text-muted);
+}
+
+.folder-icon-open {
+    display: none;
+    color: var(--table-folder);
+}
+
+.folder-icon-closed {
+    color: var(--table-folder);
+}
+
+.folder-row.is-expanded .folder-chevron {
+    transform: rotate(90deg);
+}
+
+.folder-row.is-expanded .folder-icon-closed {
+    display: none;
+}
+
+.folder-row.is-expanded .folder-icon-open {
+    display: inline-block;
+}
+
+/* A folder's file count is a small badge beside its name. */
+/* The badges after a folder's name: Missing, then its file count, match total or task total.
+   The folder cell centers them on the name. */
+.folder-missing,
+.folder-file-count {
+    margin-left: var(--space-2);
+}
+
+/* The library-root rows are the configured library paths, with a hard-drive icon in
+   blue. */
+.folder-row--library-root > td.folder-cell {
+    border-top: 1px solid var(--border-muted);
+}
+
+.folder-row--library-root .folder-icon-closed,
+.folder-row--library-root .folder-icon-open {
+    color: var(--table-folder);
+}
+
+/* The path-jump root rows hold a path the user typed, with the regular yellow folder
+   icon and blue text. */
+.folder-row--path-jump-root > td.folder-cell {
+    border-top: 1px solid var(--border-muted);
+}
+
+.folder-name--fullpath {
+    font-size: var(--text-label);
+    font-family: var(--font-mono);
+    font-weight: 400;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    max-width: 60vw;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.folder-row .folder-name--fullpath {
+    max-width: none;
+}
+
+/* Breadcrumb segments inside fullpath rows */
+.path-crumb {
+    display: inline;
+}
+
+.path-sep {
+    opacity: 0.5;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.path-crumb--clickable {
+    cursor: pointer;
+    border-radius: var(--radius-xs);
+    padding: 0 var(--space-1);
+}
+
+/* The crumb under the pointer takes the link color, which reads on a plain and on a selected
+   row, where the accent reads at 2.8 to 1 on a selected row of the light theme. */
+.path-crumb--clickable:hover,
+.path-crumb--clickable:focus-visible {
+    color: var(--accent-text);
+    background: var(--bg-hover);
+    outline: none;
+}
+
+/* A file's icon lines up with its folder's name, one indent step right of the folder icon. */
+.folder-file-row td:nth-child(2) {
+    padding-left: calc(var(--tree-depth, 1) * 18px - 10px);
+}
+
+/* Table Footer Bar */
+.table-footer-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 0 var(--space-6);
+    min-height: 40px;
+    border-top: 1px solid var(--border);
+    position: relative;
+}
+
+.table-empty {
+    text-align: left;
+    color: var(--text);
+    padding: var(--space-10);
+}
+
+/* Filter-empty message row (tree view) */
+.filter-empty-row {
+    pointer-events: none; /* It is a message rather than a control, so it is not clickable. */
+}
+
+.filter-empty-msg {
+    text-align: left;
+    color: var(--text);
+    padding: var(--space-6) var(--space-4);
+    font-style: italic;
+    white-space: nowrap;
+}
+
+.filter-empty-icon {
+    margin-right: var(--space-2);
+    opacity: 0.6;
+}
+
+/* Table render time */
+.table-render-time {
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    opacity: 0.65;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* The folder a dropped file would land in.
+   It appears in the desktop shell alone, where the OS drag stream in
+   drop-import.js moves this class from row to row while a drag is in flight.
+
+   It is not the selection highlight. Mid-drag the user is reading one question off
+   the table, which folder is about to receive these files, and answering it with the
+   styling that means the row is checked is how a drop lands in the wrong place. The
+   highlight's mint wash inside a ring of the highlight is a combination no other row
+   state draws.
+
+   The ring goes on the cells, because this table is `border-collapse: separate`, under
+   which a border or an inset shadow on a <tr> renders nowhere. Every cell draws its top
+   and bottom, and the end cells close the sides. The top rule leads each list, because
+   the canvas grid reads the ring's color and width from the first one. */
+.folder-row.is-drop-target,
+.folder-row.is-drop-target:hover {
+    background: var(--table-bg-drop-target);
+}
+
+.folder-row.is-drop-target > td {
+    box-shadow: inset 0 2px 0 var(--accent-highlight), inset 0 -2px 0 var(--accent-highlight);
+}
+
+.folder-row.is-drop-target > td:first-child {
+    box-shadow: inset 0 2px 0 var(--accent-highlight), inset 0 -2px 0 var(--accent-highlight),
+        inset 2px 0 0 var(--accent-highlight);
+}
+
+.folder-row.is-drop-target > td:last-child {
+    box-shadow: inset 0 2px 0 var(--accent-highlight), inset 0 -2px 0 var(--accent-highlight),
+        inset -2px 0 0 var(--accent-highlight);
+}
+
+/* Pinned columns turned off, from the table options menu or the Media Table settings
+   page. The flag is `data-pinned-columns` on #media-table-wrapper, matched by the
+   attribute alone because an id would put the selector over this project's specificity
+   ceiling. The server stops emitting data-pinned and applyPinnedColumnOffsets() returns
+   early, so this covers only the header cells already drawn when the setting changed. */
+[data-pinned-columns="0"] .media-table th.is-pinned-col,
+[data-pinned-columns="0"] .media-table td.is-pinned-col {
+    position: static;
+    left: auto;
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Changed This Week",
+  "category": "Files",
+  "description": "Finds files modified within the last seven days.",
+  "keywords": ["recent", "updated", "date"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_mtime",
+        "operator": "gte",
+        "values": [
+          "7 days ago"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

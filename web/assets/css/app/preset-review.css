@@ -1,0 +1,259 @@
+/* What moves a preset in or out of a builder: Import's paste box, the review before a save, the review
+   of a newer version, the line that says one is out, and Share. `app/preset-review`, `app/preset-update`,
+   and `app/preset-share` draw them. */
+
+/* Each builder pins the review's own footer, which the rule hides outside the review. */
+.shared-builder-modal:not([data-view="review"]) .preset-review-only {
+    display: none;
+}
+
+.preset-review {
+    display: none;
+}
+
+.shared-builder-modal[data-view="review"] .preset-review {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: var(--space-8);
+    align-content: start;
+    padding: var(--space-2) var(--space-2) var(--space-6);
+}
+
+.preset-review--even {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.preset-review--one {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.preset-review-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.preset-review h4 {
+    margin: 0 0 var(--space-3);
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.preset-review-lead {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+.preset-review-name {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.preset-review-name label {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.preset-review-help {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* What a preset does, one line a style, a rule, or a column. */
+.preset-review-lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.preset-review-lines > li {
+    display: flex;
+    gap: var(--space-4);
+    align-items: center;
+    padding: var(--space-4) var(--space-5);
+    overflow-wrap: anywhere;
+}
+
+.preset-review-lines > li + li {
+    border-top: 1px solid var(--border);
+}
+
+.preset-review-lines > li.is-refused {
+    background: var(--danger-bg-muted);
+}
+
+.preset-review-sample {
+    flex: none;
+    min-width: 92px;
+    max-width: 220px;
+    overflow: hidden;
+}
+
+.preset-review-end {
+    margin-left: auto;
+    flex: none;
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.preset-review-lines > li.is-refused .preset-review-end {
+    color: var(--danger-text);
+}
+
+/* The side notes: where a preset comes from, and what saving sends. */
+.preset-review-note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    font-size: var(--text-sm);
+}
+
+.preset-review-note h5 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.preset-review-note p {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.preset-review-loading {
+    grid-column: 1 / -1;
+}
+
+/* Import's paste box, and what it says of a link. */
+.preset-review-paste .preset-review-paste-box {
+    height: 64px;
+    resize: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+}
+
+.preset-review-problem {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+}
+
+.preset-review-problem > .callout {
+    flex: 1;
+}
+
+.preset-review-problem[hidden],
+.preset-review-about[hidden],
+.preset-review-note[hidden] {
+    display: none;
+}
+
+.preset-review-about {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+}
+
+/* A sentence with an icon before it, under a review. */
+.preset-review-aside {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+}
+
+.preset-review-aside > i {
+    margin-top: 3px;
+    color: var(--accent-icon);
+}
+
+/* What changed between two versions. */
+.preset-review-change {
+    flex: none;
+    width: 74px;
+    font-size: var(--text-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.preset-review-change--added {
+    color: var(--success-text);
+}
+
+.preset-review-change--changed {
+    color: var(--warning-text);
+}
+
+.preset-review-change--removed {
+    color: var(--danger-text);
+}
+
+.preset-review-lines del {
+    color: var(--text-muted);
+}
+
+.preset-review-lines ins {
+    text-decoration: none;
+    color: var(--text-emphasis);
+}
+
+/* The line under a saved preset whose author published a newer version. */
+.preset-newer {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    margin-left: var(--space-3);
+}
+
+/* Share: what the website's form needs. */
+.preset-share-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-6);
+}
+
+.preset-share-description {
+    resize: none;
+}
+
+/* One preset of a collection's review. */
+.preset-review-member {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.preset-review-member-name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* The review's own buttons, drawn into one holder of the footer's actions. */
+.preset-review-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}

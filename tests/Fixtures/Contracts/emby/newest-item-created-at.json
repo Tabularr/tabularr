@@ -1,0 +1,48 @@
+{
+    "product": "emby",
+    "case": "newest-item-created-at",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The freshness probe: one sorted-desc Limit=1 request. DateLastSaved is absent as a field on both servers, so DateCreated is the only additions signal.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Items?ParentId=77683&Recursive=true&IncludeItemTypes=Movie&SortBy=DateCreated&SortOrder=Descending&Limit=1&Fields=DateCreated",
+        "query": {
+            "ParentId": "77683",
+            "Recursive": "true",
+            "IncludeItemTypes": "Movie",
+            "SortBy": "DateCreated",
+            "SortOrder": "Descending",
+            "Limit": "1",
+            "Fields": "DateCreated"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:16 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "Ewsk-Oita Gmnlrdw",
+                    "ServerId": "[redacted]",
+                    "Id": "1071688",
+                    "DateCreated": "2026-08-27T14:28:08.0000000Z",
+                    "RunTimeTicks": 2854850000,
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "ImageTags": {
+                        "Primary": "241c65e09a3816ca32a0bcb271abd17a"
+                    },
+                    "BackdropImageTags": [],
+                    "MediaType": "Video"
+                }
+            ],
+            "TotalRecordCount": 937
+        }
+    }
+}

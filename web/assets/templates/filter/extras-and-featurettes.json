@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Extras and Featurettes",
+  "category": "Movies",
+  "description": "Finds the extras of a film, such as featurettes, trailers, and deleted scenes.",
+  "keywords": [
+    "bonus",
+    "behind the scenes",
+    "trailers",
+    "deleted scenes",
+    "interviews"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_file",
+        "field": "parse_state",
+        "operator": "eq",
+        "values": [
+          "Extra"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

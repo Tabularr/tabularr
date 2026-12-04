@@ -1,0 +1,95 @@
+/* Shared paging footer for lists, tables, and modal result sets. */
+
+.app-pagination {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-6);
+    margin-top: var(--space-6);
+    padding: var(--space-5) var(--space-10);
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+/* A pager inside a bar that already draws its own edge and spacing, such as a modal footer. */
+.app-pagination--inline {
+    margin-top: 0;
+    padding: 0;
+    border-top: 0;
+}
+
+.app-pagination-summary {
+    margin-right: auto;
+    white-space: nowrap;
+}
+
+.app-pagination-controls,
+.app-pagination-size {
+    display: flex;
+    align-items: center;
+}
+
+.app-pagination-controls {
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.app-pagination-size {
+    gap: var(--space-4);
+    white-space: nowrap;
+}
+
+.app-pagination-size-select {
+    flex: 0 0 auto;
+    width: 76px;
+}
+
+.app-pagination-pages {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.app-pagination-number {
+    min-width: 30px;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The current page takes the active fill. */
+.app-pagination-number.is-current:disabled {
+    border-color: var(--border);
+    background: var(--ctl-active-bg);
+    color: var(--ctl-active-text);
+    opacity: 1;
+    cursor: default;
+}
+
+.app-pagination-gap {
+    min-width: 20px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+@media (width < 960px) {
+    .app-pagination {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .app-pagination-summary {
+        margin-right: 0;
+    }
+
+    .app-pagination-controls {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        width: 100%;
+    }
+
+    .app-pagination-size {
+        margin-right: auto;
+    }
+}

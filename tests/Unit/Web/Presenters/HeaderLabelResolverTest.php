@@ -1,0 +1,323 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Presenters;
+
+use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\Tasks\Execution\TaskRegistry;
+use App\Web\Config\TaskResultColumns;
+use App\Web\Presenters\HeaderLabelResolver;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The header-label contract: bare when unambiguous, qualified when not, and never
+ * overriding what the user typed.
+ *
+ * Metadata rows are built from the real catalog ({@see catalogRow()}) rather than
+ * hand-written, so a label these tests assert on is the label the table actually shows.
+ * A drifting catalog label fails here loudly instead of quietly making the fixture the
+ * only place the old name still exists.
+ */
+final class HeaderLabelResolverTest extends TestCase
+{
+    public function testAnUncontestedLabelStaysBare(): void
+    {
+        $resolved = $this->resolve(['video.format', 'file.filename']);
+
+        self::assertSame('Format', $resolved['video.format']['label']);
+        self::assertSame('Filename', $resolved['file.filename']['label']);
+    }
+
+    public function testTwoGroupsSharingALabelBothGetQualified(): void
+    {
+        $resolved = $this->resolve(['video.format', 'audio.format']);
+
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('A:Format', $resolved['audio.format']['label']);
+    }
+
+    public function testOnlyTheCollidingColumnsAreQualified(): void
+    {
+        $resolved = $this->resolve(['video.format', 'audio.format', 'file.filename']);
+
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('A:Format', $resolved['audio.format']['label']);
+        self::assertSame('Filename', $resolved['file.filename']['label'], 'A column with no rival must stay bare.');
+    }
+
+    public function testAThreeWayCollisionAcrossFamiliesUsesTheShortFamilyTag(): void
+    {
+        $resolved = $this->resolve(['title.genres', 'plex_title.genres', 'mediamanager_title.genres']);
+
+        self::assertSame('T:Genres', $resolved['title.genres']['label']);
+        self::assertSame('Plex:Genres', $resolved['plex_title.genres']['label']);
+        self::assertSame('MM:Genres', $resolved['mediamanager_title.genres']['label']);
+    }
+
+    /**
+     * "Format" is the worst real case in the catalog. Four mediainfo groups define it.
+     * All four are separable at level 1, so none of them has to spend the longer tag.
+     */
+    public function testTheFourWayFormatCollisionStaysOnShortTags(): void
+    {
+        $resolved = $this->resolve(['general.format', 'video.format', 'audio.format', 'text.format']);
+
+        self::assertSame('G:Format', $resolved['general.format']['label']);
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('A:Format', $resolved['audio.format']['label']);
+        self::assertSame('S:Format', $resolved['text.format']['label']);
+    }
+
+    /**
+     * Two grains of the *same* service collide on the family tag ("Plex" twice), so both
+     * escalate to the grain-qualified tag. This is the case the second level exists for.
+     */
+    public function testTwoGrainsOfOneServiceEscalateToTheGrainTag(): void
+    {
+        $resolved = $this->resolve(['plex_title.summary', 'plex_entry.summary']);
+
+        self::assertSame('Plex-T:Summary', $resolved['plex_title.summary']['label']);
+        self::assertSame('Plex-E:Summary', $resolved['plex_entry.summary']['label']);
+    }
+
+    /**
+     * Escalation is per-tag, not per-collision: the two Plex columns need their grains
+     * spelled out, but Jellyfin is alone in the set and stays on the short tag.
+     */
+    public function testOnlyTheDuplicatedFamilyEscalates(): void
+    {
+        $resolved = $this->resolve(['plex_title.summary', 'plex_entry.summary', 'jellyfin_title.summary']);
+
+        self::assertSame('Plex-T:Summary', $resolved['plex_title.summary']['label']);
+        self::assertSame('Plex-E:Summary', $resolved['plex_entry.summary']['label']);
+        self::assertSame('JF:Summary', $resolved['jellyfin_title.summary']['label']);
+    }
+
+    public function testACustomLabelIsNeverRewritten(): void
+    {
+        $resolved = $this->resolve(
+            ['video.format', 'audio.format'],
+            ['audio.format' => 'Sound Format'],
+        );
+
+        self::assertSame('Sound Format', $resolved['audio.format']['label']);
+    }
+
+    /**
+     * The custom label removed the clash, so its neighbor has nothing to disambiguate
+     * against and goes back to being bare.
+     */
+    public function testRenamingOneColumnLeavesTheOtherBare(): void
+    {
+        $resolved = $this->resolve(
+            ['video.format', 'audio.format'],
+            ['audio.format' => 'Sound Format'],
+        );
+
+        self::assertSame('Format', $resolved['video.format']['label']);
+    }
+
+    /**
+     * A user who renames "Codec ID" to "Format" has manufactured a collision with the
+     * real Format column. The typed label is still left alone. But it does not get to
+     * hide the ambiguity, so the default-labeled sibling qualifies itself.
+     */
+    public function testACustomLabelStillCountsTowardACollision(): void
+    {
+        $resolved = $this->resolve(
+            ['video.format', 'audio.codec_id'],
+            ['audio.codec_id' => 'Format'],
+        );
+
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('Format', $resolved['audio.codec_id']['label']);
+    }
+
+    public function testCollisionDetectionIgnoresCase(): void
+    {
+        $resolved = $this->resolve(
+            ['video.format', 'audio.format'],
+            ['audio.format' => 'format'],
+        );
+
+        self::assertSame('V:Format', $resolved['video.format']['label'], 'A differently-cased twin still reads as ambiguous.');
+        self::assertSame('format', $resolved['audio.format']['label']);
+    }
+
+    /**
+     * The builder stores the catalog default into every saved config, so a config that
+     * merely repeats the default must be treated as "not customized". Otherwise every
+     * saved preset would be exempt from qualification and the feature would be dead for
+     * exactly the presets that need it.
+     */
+    public function testAConfigThatRepeatsTheCatalogDefaultIsTreatedAsDefault(): void
+    {
+        $resolved = $this->resolve(
+            ['video.format', 'audio.format'],
+            ['video.format' => 'Format', 'audio.format' => 'Format'],
+        );
+
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('A:Format', $resolved['audio.format']['label']);
+    }
+
+    public function testEveryColumnCarriesAnIdentityTooltip(): void
+    {
+        $resolved = $this->resolve(['video.format', 'plex_title.rating_audience']);
+
+        self::assertSame('Video: Format', $resolved['video.format']['tooltip']);
+        self::assertSame('Plex Title: Rating Audience', $resolved['plex_title.rating_audience']['tooltip']);
+    }
+
+    /**
+     * A calculated column's builder-facing group heading is prefixed ("Calc: Season /
+     * Disc"). A tooltip spells that identity out instead, so it
+     * says the whole thing. An average across a season is not a column on one.
+     */
+    public function testACalculatedColumnsTooltipSaysItIsCalculated(): void
+    {
+        $resolved = $this->resolve(['calc_volume.avg_file_size']);
+
+        self::assertSame('Calculated Season / Disc: Season / Disc Avg Size', $resolved['calc_volume.avg_file_size']['tooltip']);
+    }
+
+    /** The tooltip is the way back from a renamed column to what it actually is. */
+    public function testTheTooltipReportsTheCatalogLabelNotTheCustomOne(): void
+    {
+        $resolved = $this->resolve(['audio.format'], ['audio.format' => 'Sound Format']);
+
+        self::assertSame('Audio: Format', $resolved['audio.format']['tooltip']);
+    }
+
+    public function testAnUnknownColumnFallsBackToItsKeyAndIsLeftBare(): void
+    {
+        $resolver = new HeaderLabelResolver();
+        $resolved = $resolver->resolve(['mystery.column', 'video.format'], [], ['video.format' => $this->catalogRow('video.format')]);
+
+        self::assertSame('mystery.column', $resolved['mystery.column']['label']);
+        self::assertSame('mystery.column', $resolved['mystery.column']['tooltip']);
+    }
+
+    /**
+     * A column with no catalog row cannot be qualified (there is no group to name), but
+     * it must not drag its rival down with it. The known side still qualifies.
+     */
+    public function testAnUnknownColumnDoesNotBlockItsRivalFromQualifying(): void
+    {
+        $resolver = new HeaderLabelResolver();
+        $metadata = ['video.format' => $this->catalogRow('video.format')];
+        $resolved = $resolver->resolve(
+            ['video.format', 'mystery.column'],
+            ['mystery.column' => ['key' => 'mystery.column', 'label' => 'Format']],
+            $metadata,
+        );
+
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('Format', $resolved['mystery.column']['label']);
+    }
+
+    /**
+     * The builder's "duplicate row" action can place one column twice. Two headers
+     * reading "Format" are then the same column, not an ambiguity, so neither is
+     * qualified. There is nothing to tell apart.
+     */
+    public function testAColumnPlacedTwiceDoesNotCollideWithItself(): void
+    {
+        $resolved = $this->resolve(['video.format', 'video.format']);
+
+        self::assertSame('Format', $resolved['video.format']['label']);
+    }
+
+    /**
+     * A task-result column is synthetic. It has no catalog row, and its config carries
+     * its label under `meta` (built here by the real {@see TaskResultColumns} so the
+     * fixture cannot drift from the shape the results view actually injects). The header
+     * must say the declared label, never the raw `task_result.*` key, and the tooltip
+     * names the block the column belongs to.
+     */
+    public function testATaskResultColumnUsesItsDeclaredLabelAndTooltip(): void
+    {
+        $resolved = (new HeaderLabelResolver())->resolve(
+            ['task_result.language_layout'],
+            ['task_result.language_layout' => $this->taskResultConfig('language_layout', 'Language Layout')],
+            [],
+        );
+
+        self::assertSame('Language Layout', $resolved['task_result.language_layout']['label']);
+        self::assertSame('Task run values: Language Layout', $resolved['task_result.language_layout']['tooltip']);
+    }
+
+    /**
+     * A declared task-result label joins collision detection like any other visible
+     * label. Its catalog-backed twin qualifies itself. But the task-result column has
+     * no group tag, so it is never qualified itself.
+     */
+    public function testATaskResultLabelCountsTowardACollisionButIsNeverQualified(): void
+    {
+        $resolver = new HeaderLabelResolver();
+        $resolved = $resolver->resolve(
+            ['video.format', 'task_result.format'],
+            [
+                'video.format'       => ['key' => 'video.format', 'label' => 'Format'],
+                'task_result.format' => $this->taskResultConfig('format', 'Format'),
+            ],
+            ['video.format' => $this->catalogRow('video.format')],
+        );
+
+        self::assertSame('V:Format', $resolved['video.format']['label']);
+        self::assertSame('Format', $resolved['task_result.format']['label']);
+    }
+
+    public function testResolutionCoversEveryVisibleColumnInOrder(): void
+    {
+        $keys = ['file.filename', 'video.format', 'audio.format'];
+
+        self::assertSame($keys, array_keys($this->resolve($keys)));
+    }
+
+    /**
+     * @param  list<string>          $columnKeys
+     * @param  array<string, string> $customLabels
+     * @return array<string, array{label: string, tooltip: string}>
+     */
+    private function resolve(array $columnKeys, array $customLabels = []): array
+    {
+        $metadata = [];
+        $configs = [];
+        foreach ($columnKeys as $key) {
+            $metadata[$key] = $this->catalogRow($key);
+            // Mirrors the column builder, which writes the catalog default into every
+            // saved config when the user leaves the name field empty.
+            $configs[$key] = [
+                'key'   => $key,
+                'label' => $customLabels[$key] ?? $metadata[$key]['label'],
+            ];
+        }
+
+        return (new HeaderLabelResolver())->resolve($columnKeys, $configs, $metadata);
+    }
+
+    /**
+     * One synthetic column config in the exact shape the results view injects.
+     *
+     * @return array<string, mixed>
+     */
+    private function taskResultConfig(string $key, string $label): array
+    {
+        $configs = (new TaskResultColumns(new TaskRegistry()))->toPresetColumnsFor([
+            ['key' => $key, 'label' => $label, 'type' => 'text', 'scope' => 'file'],
+        ]);
+
+        return $configs[0];
+    }
+
+    /** @return array<string, mixed> */
+    private function catalogRow(string $key): array
+    {
+        $columns = MediaColumnReferenceCatalog::columns();
+        self::assertArrayHasKey($key, $columns, "Fixture references a column the catalog does not define: {$key}");
+
+        return $columns[$key];
+    }
+}

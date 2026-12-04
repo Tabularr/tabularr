@@ -1,0 +1,202 @@
+[Unit]
+Description=Tabularr Server
+After=network.target network-online.target
+# Wants rather than Requires, because the app binds a local socket and its outbound work
+# retries, so it needs no routable connectivity to start. Requires= would stop the unit
+# whenever network-online.target went away.
+Wants=network-online.target
+Documentation=https://tabularr.com/guides
+
+# No start limit, so an operator's restarts are never refused.
+#
+# systemd counts every start toward StartLimitBurst=, `systemctl restart` included, so a limit
+# of 5 in 300 s refused the sixth restart in five minutes with `start-limit-hit` and left the
+# service stopped. systemd 252, which Debian 12 and Rocky 9 run, has no RestartSteps= to back
+# off with instead.
+#
+# run-app.sh stops a start that keeps failing. It retries a server that dies before it has listened
+# for 60 s after a doubling wait, and after six such failures in a row it exits 69, which
+# RestartPreventExitStatus= below turns into `failed` with the reason as the journal's last
+# line. A configuration refusal exits 78 and fails on the first attempt. A port another
+# program holds is no such failure: run-app.sh waits for it, with the unit active and its
+# Status: line saying so, and starts the server once it is free, so neither a restart loop here
+# nor a stopped unit follows.
+StartLimitIntervalSec=0
+
+[Service]
+# Type=exec rather than Type=notify. A server that holds the notification socket sends
+# STOPPING=1 on every in-app Restart, which parks the unit in `deactivating` until systemd
+# SIGKILLs the cgroup. Readiness buys nothing here and the Restart button is a feature. See
+# docs/PACKAGING.md "Supervision".
+Type=exec
+
+# run-app.sh says on the `Status:` line of `systemctl status` whether the server runs, waits for
+# a port another program holds, or is being tried again. The unit stays `active` through all of
+# it. systemd's `activating` would tell them apart too, but under it `systemctl start`, a package
+# install, and the boot all wait until the server is up, and a held port can stay held for days.
+# The value is all because a child of run-app.sh sends the line. run-app.sh keeps the socket from
+# the server, so the STOPPING=1 above is never sent.
+NotifyAccess=all
+
+# /run/tabularr, which every account can list and only the service can write. run-app.sh puts
+# the reason a start is not done yet there for the window, whose account cannot open the data
+# root. Preserved, because the reason a start was given up on is read after the unit has failed.
+RuntimeDirectory=tabularr
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+
+User=tabularr
+Group=tabularr
+
+# TABULARR_DATA_DIR is the unit's single input, and every path below is derived from it.
+#
+# It is pinned rather than left to run-app.sh's <app>/data fallback, which resolves to
+# /opt/tabularr/data, where the package puts nothing. CLI entry points run by hand
+# inherit the operator's shell rather than this unit, so they need TABULARR_DATA_DIR exported there
+# too or they read a different database.
+#
+# The packaged default comes first and the operator's override on the distro-conventional
+# defaults file second. EnvironmentFile= is applied after Environment=, so a TABULARR_DATA_DIR set in
+# the file wins. The '-' makes the file optional, so a missing override is not a failure.
+# Both spellings are listed because the same unit ships in the .deb and the .rpm, the two
+# families put the file in different places, and only the one that exists is read.
+#
+# The override has to reach provision, the Caddyfile render and the server, or the unit
+# provisions one data root and serves another. A lab guest measured that on an NFS
+# run, where provisioning wrote the Caddyfile onto the share while FrankenPHP loaded the
+# packaged one. Writing ${TABULARR_DATA_DIR}/… in every line below makes that mismatch inexpressible,
+# so no data-root path is hardcoded in ExecStartPre, ExecStart or ExecReload.
+Environment="TABULARR_DATA_DIR=/var/lib/tabularr"
+EnvironmentFile=-/etc/default/tabularr
+EnvironmentFile=-/etc/sysconfig/tabularr
+
+# APP_LIFECYCLE_SUPERVISED, MERCURE_HUB_URL and the Mercure keys are not set here.
+# run-app.sh exports the first itself, and the rest are owned by config.json, so setting
+# them here would give the app one value and its own consistency check another.
+Environment="NO_PROXY=127.0.0.1,localhost,::1"
+Environment="no_proxy=127.0.0.1,localhost,::1"
+
+# PHPRC names the php.ini that turns PHP's URL reads off. run-app.sh exports the same value
+# for the server, and ExecReload's render below runs outside run-app.sh, so the unit names it.
+Environment="PHPRC=/opt/tabularr/deploy/php.posix.ini"
+
+# GOMEMLIMIT bounds the Go side, Caddy and Mercure. The MALLOC_* trio keeps glibc from
+# parking freed SQLite pages in per-thread arenas that never return to the OS. See
+# App\Core\Diagnostics\LibcMallocTrimmer.
+Environment="GOMEMLIMIT=64MiB"
+Environment="MALLOC_ARENA_MAX=2"
+Environment="MALLOC_TRIM_THRESHOLD_=131072"
+Environment="MALLOC_MMAP_THRESHOLD_=131072"
+
+WorkingDirectory=/opt/tabularr
+
+# provision and the Caddyfile render are not ExecStartPre lines. run-app.sh runs them, in
+# that order, as part of the main process, because systemd applies
+# RestartPreventExitStatus= below only to the main process, so a provision refusal raised
+# from an ExecStartPre is retried whatever it exits with. `systemctl status` prints the
+# journal of the current invocation, and after a retry that is the rate-limited invocation
+# which never ran provision, so the FATAL appears in `journalctl` every ten seconds and
+# never in `systemctl status`.
+#
+# Both write into the data root and never into /opt. The program directory is read-only at
+# run time, which is what lets the same renderer serve a container running as an arbitrary
+# uid. run-app.ps1 does the same on Windows.
+
+# run-app.sh sits between systemd and the server because PHP is embedded in the server
+# process, so the app cannot stop itself. The in-app Restart and Shut down buttons write an
+# intent file that the supervisor acts on, and pointing ExecStart straight at frankenphp
+# leaves those buttons doing nothing.
+ExecStart=/opt/tabularr/deploy/run-app.sh /opt/tabularr/runtime/frankenphp/frankenphp run --config ${TABULARR_DATA_DIR}/runtime/Caddyfile
+
+ExecReload=-/opt/tabularr/runtime/frankenphp/frankenphp php-cli /opt/tabularr/bin/render-caddyfile.php --write
+ExecReload=/opt/tabularr/runtime/frankenphp/frankenphp reload --config ${TABULARR_DATA_DIR}/runtime/Caddyfile --force
+
+# on-failure rather than always. run-app.sh propagates the server's status when it dies on
+# its own after it had started, so a crash restarts while a shutdown from the UI exits 0 and
+# stays down. `always` would make the Shut down button do nothing.
+Restart=on-failure
+RestartSec=10
+
+# OOMPolicy=continue is in the drop-in tabularr.service.d/oom-policy.conf, which says why, because
+# systemd 239, which Rocky 8 runs, does not know the directive and warns about it on every reload.
+# The .rpm installs that drop-in only where systemd knows it.
+
+# 78 is bin/provision.php's configuration refusal, sysexits.h EX_CONFIG, and it is the one
+# failure retrying cannot fix, because a database directory on an SMB share does not stop
+# being one. Naming it here makes the unit fail on the first attempt, which is what gets the
+# refusal onto the screen. `systemctl status` prints the journal of the current invocation,
+# so a restart loop leaves the FATAL in `journalctl` every ten seconds and never in
+# `systemctl status`. An ordinary provisioning failure exits 1 and still gets its restarts.
+# run-app.sh exits 78 too, for a FrankenPHP whose Mercure cannot serve the app and for a
+# failed render whose previous Caddyfile serves another install's folder, which a restart
+# cannot fix either.
+#
+# 69 is run-app.sh giving up after six failed starts in a row. It has retried for 155 s, and
+# restarting it would start the same retries again forever.
+RestartPreventExitStatus=69 78
+
+# It exceeds run-app.sh's own 30 s patience timer, APP_LIFECYCLE_STOP_TIMEOUT, or systemd
+# SIGKILLs the cgroup mid-drain, including the request that asked for the restart. A stop
+# takes the PHP requests in flight plus the Caddyfile's 5 s grace_period, which ends the
+# Mercure subscriptions of open browser tabs.
+TimeoutStopSec=45s
+
+LimitNOFILE=1048576
+LimitNPROC=65535
+
+SyslogIdentifier=tabularr
+StandardOutput=journal
+StandardError=journal
+
+# What a stop leaves running after TimeoutStopSec= gets SIGKILL, which is systemd's own default, so
+# the unit does not say FinalKillSignal=, which systemd 239 does not know.
+KillMode=control-group
+KillSignal=SIGTERM
+
+# Hardening. Every directive below is one this workload can afford, and the three that are
+# absent are absent on purpose.
+#
+# ProtectSystem and ProtectHome are not set. The app reads and writes operator-configured
+# media paths, which live wherever the operator put them and often under /home, so a
+# read-only or hidden /home makes a library there read as a library that vanished. That
+# failure surfaces as missing media rather than as a permission error, which is the worst
+# shape a hardening directive can take.
+#
+# RestrictSUIDSGID is not set. A folder the app creates in a library takes its parent's
+# mode, and a group-shared library is 2775, so the new folder needs the setgid bit. The
+# directive refuses every chmod that sets it, which leaves the folder 2750, a mode the other
+# members of the group cannot write into. NoNewPrivileges still keeps a setuid file from
+# raising this service's own privileges.
+#
+# PrivateTmp gives the service its own /tmp. Nothing outside this unit reads what the app
+# puts there: the app's own scratch is under the data root, a task's output is written
+# beside the file it replaces, and the one tool that runs frankenphp against /tmp by hand,
+# deploy/linux/verify-install.sh, is a shell script with the real /tmp of its own session.
+# ffmpeg and mkvtoolnix see the private one, which is all they need.
+#
+# SystemCallArchitectures=native leaves the native ABI alone and refuses the others, which
+# a 64-bit server binary never uses. ProtectKernelTunables and ProtectControlGroups make
+# /proc/sys and /sys/fs/cgroup read-only rather than absent, so the memory readings the
+# runtime takes from them still work.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+# 0027 makes a file this service creates 0640 and a directory 0750. That is what the data
+# root wants, where the logs and config.json's credentials live. The databases and backups
+# are 0600 whatever the umask, through App\Core\Files\PrivateDataFile.
+#
+# A library is governed by its folders instead. What the app writes outside the data root
+# then takes the group and mode of the folder it lands in, through App\Core\Files\FileTransfer,
+# so a 2775 library gets 0664 files that every member of its group can change. Giving the
+# service a library's group is `usermod -aG <group> tabularr` and a restart, because
+# systemd starts it with every group its account belongs to.
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

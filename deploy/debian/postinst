@@ -1,0 +1,416 @@
+#!/bin/sh
+#
+# Finishes a Tabularr install. It creates the service account and the data root, mints
+# this installation's Mercure keys, renders the Caddyfile and enables the service.
+#
+# This is the Debian translation of deploy/windows/installer/post-install.ps1. The steps run
+# in the same order, for the same reasons. Read that file before changing this one.
+#
+# Every step is idempotent, so the script is safe to re-run. That is also what makes an
+# upgrade work, because dpkg runs `configure` again with the old version in $2.
+
+set -e
+
+APP_DIR=/opt/tabularr
+DATA_ROOT=/var/lib/tabularr
+FRANKENPHP="$APP_DIR/runtime/frankenphp/frankenphp"
+# Every php-cli run below reads the php.ini that turns PHP's URL reads off, as the server
+# does under run-app.sh. runuser passes it on to the account's runs.
+export PHPRC="$APP_DIR/deploy/php.posix.ini"
+PROVISION="$APP_DIR/bin/provision.php"
+RENDER="$APP_DIR/bin/render-caddyfile.php"
+SUMMARY="$APP_DIR/bin/install-summary.php"
+TOOL_REPORT="$APP_DIR/bin/tool-report.php"
+CADDYFILE="$DATA_ROOT/runtime/Caddyfile"
+USER=tabularr
+TRIGGER=tabularr-installed
+# The trigger that moves the closing report behind the triggers of every other package. See
+# deploy/debian/triggers.
+LAST_TRIGGER=tabularr-report-last
+# What deb-systemd-invoke asks before it starts, restarts, or stops a service.
+POLICY=/usr/sbin/policy-rc.d
+
+log() {
+    echo "[tabularr] $*"
+}
+
+# Runs a command as the service account, with the data root named.
+#
+# Everything under the data root belongs to the account, which can replace any entry there
+# with a symbolic link. A root write, chown or chmod on such a path follows the link to a
+# file anywhere on the host, so root writes nothing below the data root. run-app.sh does the
+# same provisioning and rendering as the account on every start.
+as_account() {
+    runuser -u "$USER" -- env TABULARR_DATA_DIR="$DATA_ROOT" TABULARR_CLAIM_CODE="${CLAIM_CODE_SWITCH:-}" "$@"
+}
+
+# The claim code's switch, which is off unless a person turned it on before the first install
+# with the line TABULARR_CLAIM_CODE=1 in /etc/default/tabularr or /etc/sysconfig/tabularr, the
+# files the service reads its environment from. Provisioning mints a code only on a first
+# install, which is this script's, so this reads the same files in the order the service does,
+# where the last line wins. A value given to the install command itself wins over both.
+# App\Config\Deployment\ClaimCodeSwitch reads the value.
+claim_code_switch() {
+    if [ -n "${TABULARR_CLAIM_CODE:-}" ]; then
+        echo "$TABULARR_CLAIM_CODE"
+        return 0
+    fi
+    sed -n 's/^[[:space:]]*TABULARR_CLAIM_CODE=//p' /etc/default/tabularr /etc/sysconfig/tabularr 2>/dev/null |
+        tail -n 1 | tr -d "\"' \t\r"
+}
+CLAIM_CODE_SWITCH="$(claim_code_switch)"
+
+# The end of a setup step, with $1 what a first install adds to it. After an upgrade, which is a
+# `configure` that names an earlier version, the old server may still run.
+EARLIER_VERSION="${2:-}"
+on_a_first_install() {
+    [ -n "$EARLIER_VERSION" ] || echo "$1"
+}
+
+# Starts, restarts, or stops the service as Debian asks of a maintainer script, through
+# deb-systemd-invoke, which first asks /usr/sbin/policy-rc.d and does nothing when it refuses. A
+# chroot, an image build, or a container that installs the package puts a refusing policy-rc.d in
+# place so that no service starts there, and a plain systemctl would start Tabularr anyway.
+# deb-systemd-invoke comes with init-system-helpers, which the package depends on, as debhelper's
+# own scripts assume.
+service_action() {
+    deb-systemd-invoke "$1" tabularr.service
+}
+
+# Whether policy-rc.d forbids the action $1 on the service now, which it says with exit 101, as
+# deb-systemd-invoke reads it. The report asks it again rather than remembering what
+# deb-systemd-invoke did, so it can say why the service was not started or not restarted.
+policy_forbids() {
+    [ -x "$POLICY" ] || return 1
+    status=0
+    "$POLICY" tabularr.service "$1" >/dev/null 2>&1 || status=$?
+    [ "$status" = 101 ]
+}
+
+# Whether the running server started before this package's files were written, which means it
+# still runs the version installed before them. dpkg writes each file under a new name and renames
+# it into place, so the change time of the runtime is the moment this package was unpacked, and an
+# upgrade's restart comes after it.
+server_predates_the_files() {
+    started="$(systemctl show tabularr.service -p ActiveEnterTimestamp --value --timestamp=unix 2>/dev/null | tr -d '@')"
+    unpacked="$(stat -c %Z "$FRANKENPHP" 2>/dev/null || true)"
+    case "$started$unpacked" in
+    '' | *[!0-9]*) return 1 ;;
+    esac
+    [ "$started" -lt "$unpacked" ]
+}
+
+# Ends a step that could not set the install up. The cause is printed by the step itself.
+not_set_up() {
+    echo "Tabularr is installed but not set up$(on_a_first_install ', and it will not start')." >&2
+    echo "Fix the cause above, then run:" >&2
+    echo "    sudo dpkg --configure tabularr" >&2
+    exit 1
+}
+
+# Prints the closing report, from the trigger rather than from `configure`. See
+# deploy/debian/triggers for why that slot is both the last one and the truthful one.
+#
+# Everything it says is re-derived here rather than carried over from the configure run. By
+# the time this executes the rest of the transaction has happened, so a variable set earlier
+# would be a claim about a moment that has passed. Asking again costs one systemctl call.
+closing_report() {
+    # ffmpeg, mediainfo, mkvtoolnix and inotify-tools are Recommends rather than Depends,
+    # because the app starts and indexes without them and their paths are configurable in
+    # Settings. A server that runs with `APT::Install-Recommends "false"`, which
+    # OpenMediaVault ships in /etc/apt/apt.conf.d/99openmediavault-norecommends, then gets
+    # an install that succeeds, a service that starts, a library that indexes, and every
+    # file left unenriched with nothing pointing at why. Naming the missing tool here is
+    # what makes that diagnosable.
+    #
+    # The package promises that a tool is present or named, and this is the naming half.
+    # The .rpm can never depend on ffmpeg, because RPM Fusion ships in neither Fedora nor
+    # EL, so Depends: would fork the tool policy per package shape. An appliance that turns
+    # Recommends off is also expressing an admin preference a package has no business
+    # overriding. deploy/linux/verify-install.sh's T17 reads this report, and missing tools
+    # pass there only when this ran and named them.
+    #
+    # A missing tool is a note rather than a failure, because it is a supported
+    # configuration. The note names the fix and the install carries on.
+    #
+    # bin/tool-report.php writes the note. It names only the binaries missing from PATH and
+    # takes the command that installs their packages from HostPackageManager, the authority
+    # Settings → Media Tools reads, so the install and the page cannot name different
+    # commands. It names the page where explicit paths are set.
+    if [ -x "$FRANKENPHP" ] && [ -f "$TOOL_REPORT" ]; then
+        "$FRANKENPHP" php-cli "$TOOL_REPORT" || true
+    fi
+
+    # A payload missing the runtime or the summary says nothing rather than ending the
+    # install with a PHP error about a file the operator has never heard of.
+    if [ ! -x "$FRANKENPHP" ] || [ ! -f "$SUMMARY" ]; then
+        return 0
+    fi
+
+    # A chroot, an image build or a WSL distro booted without init has no systemd to ask and
+    # nothing started. That is not a fault, so the report says so and where the files went.
+    # --service is omitted, because `systemctl status` is not advice here.
+    if [ ! -d /run/systemd/system ]; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --state=no-systemd || true
+        return 0
+    fi
+
+    # `activating` counts as running. Type=exec settles quickly, and a unit caught mid-start
+    # is coming up rather than failed. The probe waits, so it has its answer either way, and
+    # treating the state as not running would make the report a race with systemd.
+    UNIT_STATE="$(systemctl is-active tabularr.service 2>/dev/null || true)"
+    case "$UNIT_STATE" in
+    active | activating)
+        # An upgrade under a policy-rc.d that forbids a restart leaves the earlier version's
+        # server running from files dpkg has replaced. It answers the probe below, which would
+        # call this version running, so the report says which one runs and how to restart it.
+        if policy_forbids try-restart && server_predates_the_files; then
+            TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=not-restarted || true
+            return 0
+        fi
+        # A non-zero exit means nothing answered, which the report has already said in
+        # words. dpkg must not fail a good install over a health probe. The startup issue is
+        # run-app.sh's, and says when the service waits for a port another program holds.
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr \
+            --startup-issue=/run/tabularr/startup-issue.txt --wait-seconds=20 || true
+        ;;
+    failed)
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=failed || true
+        ;;
+    *)
+        # A service the administrator turned off would stay stopped without the policy too, so
+        # that is the reason the report gives.
+        if ! systemctl is-enabled --quiet tabularr.service 2>/dev/null; then
+            TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=turned-off || true
+        elif policy_forbids start; then
+            TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=not-allowed || true
+        else
+            TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=stopped || true
+        fi
+        ;;
+    esac
+}
+
+# Whether another package still has triggers for dpkg to process, whose lines would follow
+# the report. dpkg-query reads the state dpkg has written so far, and when it cannot be asked
+# the answer is no, which prints the report now.
+other_triggers_are_pending() {
+    dpkg-query -W -f='${db:Status-Status} ${binary:Package}\n' 2>/dev/null \
+        | grep -v ' tabularr$' | grep -q '^triggers-pending '
+}
+
+# Moves the report behind the triggers that are pending, by activating this package's second
+# trigger. dpkg puts the package at the end of its queue again, so the next `triggered` call
+# comes when the others are done. It is asked for once: the call that names the second
+# trigger always prints, so the two calls cannot follow each other without end.
+report_moves_behind_the_other_triggers() {
+    case " $1 " in
+    *" $LAST_TRIGGER "*) return 1 ;;
+    esac
+    other_triggers_are_pending && dpkg-trigger --no-await "$LAST_TRIGGER" 2>/dev/null
+}
+
+case "$1" in
+configure) ;;
+triggered)
+    # $2 names the triggers that were activated.
+    report_moves_behind_the_other_triggers "${2:-}" || closing_report
+    exit 0
+    ;;
+abort-upgrade | abort-remove | abort-deconfigure)
+    exit 0
+    ;;
+*)
+    exit 0
+    ;;
+esac
+
+if [ ! -x "$FRANKENPHP" ]; then
+    echo "This Tabularr package is incomplete: $FRANKENPHP is missing. Download the package again." >&2
+    exit 1
+fi
+
+# The service account is a system account with no login shell and no home of its own.
+# useradd numbers a system account down from the top of the system range, as it does for
+# most services installed outside Debian's archive, where adduser counts up from 100.
+# --home-dir points at the data root without creating it, so the next step creates it with
+# the ownership this script wants rather than useradd's.
+getent group "$USER" >/dev/null || groupadd --system "$USER"
+if ! getent passwd "$USER" >/dev/null; then
+    useradd --system --gid "$USER" --no-create-home --home-dir "$DATA_ROOT" \
+        --shell /usr/sbin/nologin --comment "Tabularr service account" "$USER"
+    log "created the $USER account, which runs the service"
+fi
+
+# The data root is 0750 rather than 0755. It holds both Mercure JWT signing keys in
+# config.json, the login credential in the database's users table, and the auth policy,
+# which is enough to forge hub tokens and subscribe to live task events. The Windows
+# installer replaces the inherited ACL outright for the same reason.
+#
+# Root creates the data root alone, because /var/lib is root's and nothing the account
+# controls lies on that path. The account creates the folders inside it.
+[ -d "$DATA_ROOT" ] || CREATED_DATA_ROOT=1
+install -d -o "$USER" -g "$USER" -m 0750 "$DATA_ROOT"
+as_account mkdir -p -m 0750 "$DATA_ROOT/logs" "$DATA_ROOT/runtime"
+[ -z "${CREATED_DATA_ROOT:-}" ] || log "created the data folder $DATA_ROOT"
+
+# config.json is created here and never shipped. It lives inside the data root and is
+# per-machine, and a shipped one carries one machine's db_dir onto another.
+#
+# One command does both halves, seeding from the bundled template and then minting the
+# per-install Mercure keys the template ships empty. bin/provision.php is the single
+# authority for the minting, shared with the Windows installer, the Docker entrypoint and
+# manual installs. It is idempotent, so a reinstall or an upgrade over an existing data root
+# leaves live keys untouched.
+if ! "$FRANKENPHP" php-cli "$APP_DIR/bin/clean-retired-task-files.php"; then
+    exit 1
+fi
+if ! as_account "$FRANKENPHP" php-cli "$PROVISION"; then
+    not_set_up
+fi
+
+CONFIG="$DATA_ROOT/config.json"
+if [ ! -f "$CONFIG" ]; then
+    echo "Tabularr could not create its settings file, $CONFIG." >&2
+    not_set_up
+fi
+
+# 0640, like the Caddyfile beside it, set by the account that owns the file. A failure
+# leaves the mode as it was and is not worth a failed install.
+as_account chmod 0640 "$CONFIG" || log "could not limit who may read $CONFIG, so its permissions stay as they were"
+
+# The Caddyfile is rendered on this machine because it embeds absolute paths, and before
+# the service starts because the service is what reads it. It is rendered with the shipped
+# frankenphp through its php-cli subcommand, because a freshly installed machine has no
+# other PHP, and the renderer uses no extensions so it works on a bare bundle with no
+# php.ini.
+#
+# The Caddyfile serves the directory this code runs from, which CaddyfileSettingsFactory
+# resolves at render time, so it points at /opt/tabularr without this script writing a
+# path anywhere.
+#
+# The template is read from /opt and the rendered file is written under the data root, at
+# App\Config\AppDataRoot::caddyfilePath(). as_account names TABULARR_DATA_DIR for this call, which
+# is what tells the renderer which root to write into.
+if ! as_account "$FRANKENPHP" php-cli "$RENDER" --write || [ ! -f "$CADDYFILE" ]; then
+    echo "Tabularr could not create the web server's settings$(on_a_first_install ', so it cannot start')." >&2
+    not_set_up
+fi
+
+# The Caddyfile lands in the data root rather than in the root-owned /opt tree. The unit
+# re-renders it on every start from ExecStartPre, so a settings change through the UI
+# reaches the hub, and that runs as User=tabularr. /opt stays read-only at runtime on
+# every package shape. The renderer makes it 0640, like config.json beside it, because the
+# file inlines both Mercure JWT signing keys.
+
+# The service steps are guarded on /run/systemd/system. A chroot, a container image build or
+# a WSL distro booted without systemd has no init to talk to, and an unguarded systemctl
+# turns those into a failed install rather than a deferred start.
+#
+# Enablement is delegated to deb-systemd-helper, which is the only thing that remembers
+# whether the admin disabled this service. systemd cannot tell never enabled from disabled
+# once the unit file has been removed and put back.
+#
+# The decision is never taken from "$2", the previously configured version. dpkg passes the
+# old version for a remove-then-reinstall too, so that reads as an upgrade, takes the
+# try-restart branch, finds nothing running and leaves the service stopped.
+if [ -x /usr/bin/deb-systemd-helper ]; then
+    # postrm masks on remove, so undo that before asking anything about enablement.
+    deb-systemd-helper unmask tabularr.service >/dev/null || true
+
+    if deb-systemd-helper --quiet was-enabled tabularr.service; then
+        deb-systemd-helper enable tabularr.service >/dev/null || true
+        SHOULD_RUN=1
+    else
+        # Disabled by the admin. Record the state and leave it alone.
+        deb-systemd-helper update-state tabularr.service >/dev/null || true
+        SHOULD_RUN=0
+    fi
+else
+    SHOULD_RUN=1
+fi
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+
+    if systemctl is-active --quiet tabularr.service; then
+        # A live upgrade replaces the running server and does not touch enablement.
+        #
+        # There is no port pre-flight on this branch. The process holding server.port is
+        # this app, the running server about to be replaced, so a check here would report a
+        # conflict on every upgrade. try-restart hands the port over within one process's
+        # lifetime, which the checker cannot tell from a clash.
+        # dpkg passes the version configured before this one, which apt and a store replace with
+        # an older one without a question.
+        if [ -n "${2:-}" ] && dpkg --compare-versions "$2" gt "$(dpkg-query -W -f='${Version}' tabularr)"; then
+            log "this is an older version than the one that was installed. If it cannot read the database, the page says so and changes nothing."
+        fi
+        log "restarting the service"
+        service_action try-restart || true
+    elif [ "$SHOULD_RUN" = 1 ]; then
+        # The port pre-flight runs only on the cold-start branch, for the reason above. A
+        # bind clash is among the least legible failures this deployment has. frankenphp
+        # exits 1 with "listen tcp :7676: bind: address already in use", run-app.sh
+        # relaunches it after a doubling wait, and the unit settles Failed while the install
+        # has already claimed the app is answering.
+        #
+        # The app's own port is the one checked, as on Windows. Caddy's admin endpoint is a
+        # socket in the data root's runtime folder, so it holds no port.
+        #
+        # The service is started whatever the check says. run-app.sh waits for a port another
+        # program holds and starts within a second of it being free, so a service left
+        # stopped here would stay stopped for nothing. The report names the holder while the
+        # person is at the terminal.
+        #
+        # The check runs as root, because only root can name the process holding a port
+        # another account opened. --no-log keeps its report on the console. Its log files
+        # would land in logs/, which the account controls like the rest of the data root.
+        PORT_CHECK_STATUS=0
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$APP_DIR/bin/check-port.php" \
+            --wait-seconds=10 --no-log || PORT_CHECK_STATUS=$?
+
+        # A check that could not ask the host has said so, and starts the service too.
+        if [ "$PORT_CHECK_STATUS" = 3 ]; then
+            log "starting the service, which waits until the port is free"
+        else
+            log "starting the service"
+        fi
+        service_action start || true
+    else
+        log "the service is turned off on this computer, so it was left stopped"
+    fi
+fi
+
+# A user who added the package repository holds its public keys in /etc/apt/keyrings. This
+# replaces that file when it is one the repository published earlier, so a new signing key
+# arrives with an upgrade, before the old key expires. It never creates the file, and it leaves
+# one it does not know alone, so it adds no repository and undoes nobody's change.
+KEYRING=/etc/apt/keyrings/tabularr.gpg
+KEYRING_SHIPPED=/usr/share/tabularr/archive-keyring
+if [ -f "$KEYRING" ] && [ ! -L "$KEYRING" ] && [ -f "$KEYRING_SHIPPED/tabularr.gpg" ]; then
+    KEYRING_HASH="$(sha256sum <"$KEYRING" | cut -d' ' -f1)"
+    if grep -qxF "$KEYRING_HASH" "$KEYRING_SHIPPED/superseded.txt"; then
+        if install -m 0644 "$KEYRING_SHIPPED/tabularr.gpg" "$KEYRING.new" && mv -f "$KEYRING.new" "$KEYRING"; then
+            log "refreshed the package repository's public keys in $KEYRING"
+        fi
+    fi
+fi
+
+# A signed-in desktop reloads its icons, so a new logo shows on its panel and menu now. See
+# deploy/linux/refresh-icons.sh.
+if [ -x "$APP_DIR/desktop/refresh-icons" ]; then
+    "$APP_DIR/desktop/refresh-icons" || true
+fi
+
+# The report itself is closing_report(), which runs from the trigger rather than from here.
+# This line only books the slot.
+#
+# The fallback matters. dpkg-trigger fails when this script is run by hand outside a dpkg
+# run, and on any dpkg too old to know the trigger name, and a summary that does not print
+# cannot be told from an install that did nothing. A slot that cannot be booked therefore
+# takes the worse slot rather than none.
+if ! dpkg-trigger --no-await "$TRIGGER" 2>/dev/null; then
+    closing_report
+fi
+
+exit 0

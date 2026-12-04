@@ -1,0 +1,46 @@
+/* A style's Only When cell and the panel of conditions under its row. `app/style-when` draws
+   them, and condition-rows.css owns the rows in the panel. */
+
+.style-when-trigger {
+    max-width: 100%;
+}
+
+/* The button gives up its icon where the row takes two lines. */
+@media (width < 1200px) {
+    .shared-builder-fold .style-when-trigger > i {
+        display: none;
+    }
+}
+
+/* The panel takes the row's whole width under its cells. */
+.style-when {
+    grid-column: 2 / -1;
+    padding: var(--space-4);
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent-border);
+    border-radius: var(--radius-md);
+}
+
+.style-when-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+    color: var(--text-emphasis);
+    font-size: var(--ctl-font-size-compact);
+}
+
+.style-when-head > .btn {
+    margin-left: auto;
+}
+
+.style-when > .shared-builder-rows {
+    margin-bottom: 0;
+}
+
+@media (width < 1200px) {
+    .shared-builder-fold .style-when {
+        grid-column: 1 / -1;
+    }
+}

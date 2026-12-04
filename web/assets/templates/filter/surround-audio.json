@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Surround Audio",
+  "category": "Audio",
+  "description": "Finds video with a maximum audio channel count of at least six.",
+  "keywords": ["5.1", "7.1", "multichannel"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_audio",
+        "field": "max_channels",
+        "operator": "gte",
+        "values": [
+          "6"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

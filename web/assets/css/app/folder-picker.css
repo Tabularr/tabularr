@@ -1,0 +1,283 @@
+/*
+ * The reusable folder-selection screen, driven by folder-picker.js and
+ * FolderPickerController. It embeds inside a modal or a panel at a fixed height,
+ * scrolls internally, and never resizes the surrounding dialog.
+ */
+
+.folder-picker {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.folder-picker__level {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    transition: opacity 0.15s ease;
+}
+
+/* Stretches down a flex column rather than stopping at 320px of rows, as Run task's folder
+   step does. */
+.folder-picker--fill {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.folder-picker--fill .folder-picker__level {
+    flex: 1 1 auto;
+}
+
+.folder-picker--fill .folder-picker__rows {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+}
+
+/* No frame, inside a panel that draws its own, as the settings directory popover does.
+   The rows then run to the panel's edges. */
+.folder-picker--flush {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.folder-picker__level.is-loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* Breadcrumb */
+
+.folder-picker__breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-5) var(--space-6);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--text-label);
+}
+
+.folder-picker__up {
+    /* Keep the button's target while placing its glyph over the folder-glyph column. */
+    margin-left: -8px;
+    margin-right: var(--space-2);
+}
+
+.folder-picker__crumb {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: var(--text);
+    font-size: var(--text-label);
+    cursor: pointer;
+}
+
+.folder-picker__crumb:hover {
+    color: var(--accent-text);
+}
+
+.folder-picker__crumb.is-current {
+    color: var(--text-emphasis);
+    font-weight: 500;
+}
+
+.folder-picker__crumb-sep {
+    color: var(--text-muted);
+}
+
+/* Rows */
+
+.folder-picker__rows {
+    max-height: 320px;
+    overflow: auto;
+}
+
+.folder-picker__row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    background: transparent;
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    text-align: left;
+}
+
+.folder-picker__rows > .folder-picker__row:first-child {
+    border-top: none;
+}
+
+.folder-picker__row:hover {
+    background: var(--bg-hover);
+}
+
+.folder-picker__row.is-selected {
+    background: var(--bg-selected);
+}
+
+.folder-picker__row.is-selected:hover {
+    background: var(--bg-selected-hover);
+}
+
+.folder-picker__row-select {
+    display: none;
+    flex-shrink: 0;
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    width: var(--ctl-height-lg);
+    min-height: var(--ctl-height-lg);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+/* The checkbox stays compact inside the full-height selection button. */
+.folder-picker__row-select > i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--ctl-check-size);
+    height: var(--ctl-check-size);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: transparent;
+    font-size: var(--text-micro);
+}
+
+.folder-picker__row-select:hover {
+    background: var(--ctl-bg-hover);
+}
+
+/* Selection column only makes sense once a picker is actually driving choice. */
+[data-folder-picker] .folder-picker__row-select {
+    display: inline-flex;
+}
+
+.folder-picker__row.is-selected .folder-picker__row-select > i {
+    background: var(--ctl-active-bg);
+    border-color: var(--ctl-active-border);
+    color: var(--ctl-active-text);
+}
+
+/* Single-select pickers: no checkbox column, whole row is the affordance. */
+[data-folder-picker][data-multi="0"] .folder-picker__row-select {
+    display: none;
+}
+
+/* With no checkbox to show its check mark, the chosen folder takes the gold bar of a selected
+   section nav item. */
+[data-folder-picker][data-multi="0"] .folder-picker__row.is-selected {
+    box-shadow: inset 3px 0 0 var(--accent2);
+}
+
+.folder-picker__row-open {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+    width: 100%;
+    padding: var(--space-3) var(--space-6);
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+[data-folder-picker][data-multi="1"] .folder-picker__row-open {
+    padding-left: var(--space-5);
+}
+
+.folder-picker__row-icon {
+    flex-shrink: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+}
+
+.folder-picker__row-name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The chevron shows that the row opens the folder. */
+.folder-picker__row-enter {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--ctl-height-sm);
+    height: var(--ctl-height-sm);
+    margin-left: var(--space-2);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    font-size: var(--text-caption);
+    line-height: 1;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.folder-picker__row:hover .folder-picker__row-enter {
+    border-color: var(--border-hover);
+    color: var(--text-emphasis);
+}
+
+/* Footer */
+
+.folder-picker__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    border-top: 1px solid var(--border);
+}
+
+.folder-picker__footer:empty {
+    display: none;
+}
+
+.folder-picker__selected-count {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.folder-picker__selection-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.folder-picker__clear {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.folder-picker__clear:hover {
+    color: var(--accent-text-emphasis);
+}
+
+.folder-picker__selected-count:empty {
+    display: none;
+}
+
+.folder-picker__select-all {
+    margin-left: auto;
+}

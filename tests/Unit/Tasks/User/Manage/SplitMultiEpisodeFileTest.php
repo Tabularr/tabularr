@@ -1,0 +1,331 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Manage;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\Library\Cleanup\TrashPathProvider;
+use App\MediaInfo\Models\MediaInfoGeneral;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Splitting\BlackScreenDetector;
+use App\MediaProcessing\Splitting\MediaSplitter;
+use App\MediaProcessing\Splitting\SplitSegmentNamer;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Staging\StagedOutputInstaller;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\BuildsASplitEpisodeResolver;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\OutputTempPaths;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolPaths;
+
+/**
+ * SplitMultiEpisodeFile decides whether a file is worth splitting and where to cut
+ * it, then hands the cuts to MediaSplitter. This pins the DECISION side of that:
+ *
+ * - a filename that is not multi-episode, or unreadable duration, or no cut points
+ * -> the right no-op / failure, never a spurious split;
+ * - a forced dry run -> cut points ARE computed and it reports "would change"
+ * without touching the file.
+ *
+ * The cut and install paths are covered by SplitMultiEpisodeFileStagingTest, which drives
+ * a scripted ffmpeg. Every path exercised below returns before MediaSplitter is called,
+ * so the real, never-invoked splitter instance is harmless.
+ *
+ * The episodes come from SplitEpisodeResolver. A TaskRunFile built here has no database
+ * identity resolver attached, so its entry list is empty and the resolver falls back to
+ * EpisodeParser, which is the path a file no scan could read takes.
+ *
+ * Uses the real SplitSegmentNamer (final) with genuine filenames and the real
+ * BlackScreenDetector (final), which short-circuits to a not-found failure on an
+ * absent path. So no ffmpeg process is ever spawned.
+ */
+final class SplitMultiEpisodeFileTest extends TestCase
+{
+    use BuildsASplitEpisodeResolver;
+    use CreatesTemporaryDirectories;
+
+    // A real two-episode filename under a path that does not exist on disk, so the
+    // black-screen detector returns file-not-found (no ffmpeg) rather than scanning.
+    private const string TWO_EP = '/nonexistent-xyz/Show/Season 01/Show S01E01-E02 Both Titles.mkv';
+    private const string SINGLE = '/nonexistent-xyz/Show/Season 01/Ordinary Movie.mkv';
+
+    /** Splitting reports each early decision and the dry run's part count. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('reportCases')]
+    public function testEachResultCarriesItsReport(string $case): void
+    {
+        $resolver = null;
+        $file = null;
+        if (in_array($case, ['no season', 'no filename number'], true)) {
+            $identity = self::createStub(\App\Library\Identity\MediaIdentityRepository::class);
+            $identity->method('findEntryById')->willReturnCallback(static fn(int $id): Result => Result::successWithArray(['number' => $id, 'media_volume_id' => 10]));
+            $identity->method('findVolumeById')->willReturn(Result::successWithArray(['number' => $case === 'no season' ? null : 1]));
+            $resolver = new \App\MediaProcessing\Splitting\SplitEpisodeResolver($identity, self::createStub(\App\Library\Identity\MediaItemIdentityResolver::class), self::createStub(LoggerInterface::class));
+            $file = new TaskRunFile('/private/Show/episodes.mkv');
+            $file->setDbIdentityResolver(static fn(): array => ['media_entry_ids' => [1, 2]]);
+        }
+        $path = match ($case) {
+            'single' => '/private/Show/Show S01E01.mkv', 'no episodes' => self::SINGLE, default => self::TWO_EP,
+        };
+        $info = $case === 'probe failure' ? Result::commandFailure('tool output /private/file') : $this->mediainfoOk($case === 'duration' ? 0.0 : 3600.0);
+        $result = $this->task($info, allowUnconfirmedCuts: $case !== 'review', dryRun: $case !== 'cut failure', resolver: $resolver)->processItem($file ?? new TaskRunFile($path));
+        if (in_array($case, ['duration', 'probe failure', 'cut failure'], true)) {
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame($case === 'duration' ? 'Could not read the duration' : ($case === 'cut failure' ? 'Could not split the file' : 'Could not read the MediaInfo'), $report->summary);
+            self::assertStringNotContainsString('/private', $report->summary);
+            if ($case === 'probe failure') {
+                self::assertStringContainsString('tool output', $report->details[0]->text);
+            }
+            return;
+        }
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertSame(\App\Tasks\Batch\Results\ItemResolution::Evaluated, $outcome->resolution);
+        self::assertFalse($outcome->changed);
+        self::assertFalse($outcome->matched);
+        self::assertSame(in_array($case, ['dry', 'review'], true), $outcome->wouldChange);
+        self::assertSame(match ($case) {
+            'single' => 'The file holds 1 episode', 'no episodes' => 'The file holds 0 episodes', 'no season' => 'The episodes belong to no season', 'no filename number' => 'The filename carries no episode number', default => 'Would split into 2 parts',
+        }, $outcome->report?->summary);
+        if ($case === 'review') {
+            self::assertStringContainsString('No black screen', $outcome->report->details[0]->text);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function reportCases(): iterable
+    {
+        foreach (['single', 'no episodes', 'no season', 'no filename number', 'duration', 'probe failure', 'cut failure', 'dry', 'review'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    /**
+     * @param Result<MediaInfoRecord> $mediainfo
+     * @param array<string, mixed> $options
+     */
+    private function task(Result $mediainfo, bool $allowUnconfirmedCuts, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = []): SplitMultiEpisodeFile
+    {
+        $config = self::createStub(Config::class);
+        $masterOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($masterOptions);
+        $config->method('getTrashDir')->willReturn('');
+        $masterOptions->method('isDebug')->willReturn(false);
+        $masterOptions->method('isDryRun')->willReturn($dryRun);
+
+        $mediainfoService = self::createStub(MediaInfoService::class);
+        $mediainfoService->method('getMediaInfoWithInMemoryFallback')->willReturn($mediainfo);
+
+        $execCommand = self::createStub(CommandRunner::class);
+        $resultHandler = self::createStub(ResultHandler::class);
+        $logger = self::createStub(LoggerInterface::class);
+
+        $detector = new BlackScreenDetector($ffmpeg ?? $execCommand, $resultHandler, $logger, ToolPaths::offPath());
+        $splitter = new MediaSplitter(
+            new SplitSegmentNamer(),
+            $execCommand,
+            $resultHandler,
+            $logger,
+            ToolPaths::offPath(),
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused/.tmp/source.mkv'),
+            namePolicy: \Tests\Support\Config\FixedLongNameConfig::policy(),
+            partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
+        );
+
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize($options + ['allow_unconfirmed_cuts' => $allowUnconfirmedCuts]);
+
+        return new SplitMultiEpisodeFile(
+            $config,
+            $logger,
+            $resultHandler,
+            $mediainfoService,
+            $splitter,
+            $detector,
+            $resolver ?? $this->resolverParsingFromTheFilename(),
+            new SplitSegmentNamer(),
+            $trashPaths ?? $this->trashPaths(),
+            $runOptions,
+            self::createStub(StagedOutputInstaller::class),
+            \Tests\Support\FfprobeChaptersFactory::none(),
+            \Tests\Support\Tasks\LiveFileQueryFactory::create(),
+            \Tests\Support\SplitSubtitleCutters::findingNone(),
+            self::createStub(\App\MediaProcessing\Splitting\SplitSidecarRows::class),
+            self::createStub(\App\Tasks\Staging\StagedOutputHolder::class),
+            \Tests\Support\SidecarFilesFactory::findingNothing(),
+        );
+    }
+
+    /**
+ * @param ?float $duration
+ * @return Result<MediaInfoRecord>
+ */
+    private function mediainfoOk(?float $duration): Result
+    {
+        return Result::successWithObject(
+            new MediaInfoRecord(general: new MediaInfoGeneral(duration: $duration)),
+            'ok',
+        );
+    }
+
+    /**
+     * Split Only Multi-Episode Filenames is on by default, so a file whose name names one
+     * episode is left alone even when Sonarr links it to two, and turned off, the file is split.
+     */
+    public function testAFileWhoseNameNamesOneEpisodeIsSplitOnlyWhenTheOptionIsOff(): void
+    {
+        self::assertTrue((new \ReflectionClass(SplitMultiEpisodeFile::class))->getAttributes(\App\Tasks\Contracts\Task::class)[0]->newInstance()->defaults[SplitMultiEpisodeFile::ONLY_MULTI_EPISODE_NAMES]);
+        $identity = self::createStub(\App\Library\Identity\MediaIdentityRepository::class);
+        $identity->method('findEntryById')->willReturnCallback(static fn(int $id): Result => Result::successWithArray(['number' => $id, 'media_volume_id' => 10]));
+        $identity->method('findVolumeById')->willReturn(Result::successWithArray(['number' => 1]));
+        $resolver = new \App\MediaProcessing\Splitting\SplitEpisodeResolver($identity, self::createStub(\App\Library\Identity\MediaItemIdentityResolver::class), self::createStub(LoggerInterface::class));
+        $file = static function (): TaskRunFile {
+            $file = new TaskRunFile('/nonexistent-xyz/Show/Season 01/Show - S01E01 - Both Halves.mkv');
+            $file->setDbIdentityResolver(static fn(): array => ['media_entry_ids' => [1, 2]]);
+
+            return $file;
+        };
+
+        $left = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, resolver: $resolver)->processItem($file());
+        self::assertTrue($left->isSuccess());
+        self::assertFalse($left->getValue()->wouldChange);
+        self::assertSame('The name has no multi-episode format, such as S01E01-E02', $left->getValue()->report?->summary);
+
+        $split = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, resolver: $resolver, options: [SplitMultiEpisodeFile::ONLY_MULTI_EPISODE_NAMES => false])->processItem($file());
+        self::assertTrue($split->isSuccess());
+        self::assertSame('Would split into 2 parts', $split->getValue()->report?->summary);
+    }
+
+    public function testNonMultiEpisodeFilenameIsARealNoOp(): void
+    {
+        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: false)
+            ->processItem(new TaskRunFile(self::SINGLE));
+
+        self::assertTrue($result->isSuccess(), 'a non-multi-episode file is nothing to split');
+        self::assertFalse($result->getValue()->wouldChange, 'this is a real skip, not the dry-run gate');
+    }
+
+    public function testMediaInfoFailureIsPropagated(): void
+    {
+        $result = $this->task(Result::commandFailure('mediainfo unavailable'), allowUnconfirmedCuts: false, dryRun: false)
+            ->processItem(new TaskRunFile(self::TWO_EP));
+
+        self::assertTrue($result->isFailure(), 'a mediainfo failure must not be swallowed');
+    }
+
+    public function testZeroDurationIsAnInvalidMetadataFailure(): void
+    {
+        $result = $this->task($this->mediainfoOk(0.0), allowUnconfirmedCuts: false, dryRun: false)
+            ->processItem(new TaskRunFile(self::TWO_EP));
+
+        self::assertTrue($result->isFailure());
+        self::assertTrue($result->isInvalidMetadataFailure(), 'no positive duration cannot be split');
+    }
+
+    /**
+     * No black screen was found and Force is off, so the cut falls on the exact half and the
+     * parts would wait in Staged files for a look rather than the split being refused.
+     */
+    public function testNoBlackCandidateWithoutForceWouldSplitForALook(): void
+    {
+        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true)
+            ->processItem(new TaskRunFile(self::TWO_EP));
+
+        self::assertTrue($result->isSuccess());
+        self::assertTrue($result->getValue()->wouldChange);
+        self::assertSame('No black screen near 30:00, so the cut is at the exact half. Play from the cut to check where episode 2 starts.', $result->getValue()->report?->details[0]->text);
+    }
+
+    /**
+     * A short file whose Expected Intro Length reaches past the search window still has its
+     * black screen at the half found. The intro moves the search at most half the window, so the
+     * search still covers the exact half, and the black from 0:12 to 0:15 of a 27 second file is
+     * the cut.
+     */
+    public function testABlackScreenAtTheHalfOfAShortFileIsFound(): void
+    {
+        $folder = $this->createTemporaryDirectory('split-short');
+        $file = $folder . '/Show S01E01-E02 Both Titles.mkv';
+        file_put_contents($file, 'video');
+        $ranges = [];
+        $ffmpeg = self::createStub(CommandRunner::class);
+        $ffmpeg->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$ranges): Result {
+            $ranges[] = $command->argv();
+
+            return Result::success();
+        });
+        // The stand-in ffmpeg reports the black from 12 to 15 seconds where the range it is given covers it.
+        $ffmpeg->method('output')->willReturnCallback(static function () use (&$ranges): string {
+            $argv = end($ranges) ?: [];
+            $at = array_search('-ss', $argv, true);
+            $for = array_search('-t', $argv, true);
+            $from = $at === false ? 0.0 : (float) $argv[$at + 1];
+            $to = $for === false ? 27.0 : $from + (float) $argv[$for + 1];
+            $start = max(12.0, $from);
+            $end = min(15.0, $to);
+
+            return $end > $start ? sprintf('[blackdetect @ 0x1] black_start:%.3f black_end:%.3f black_duration:%.3f', $start - $from, $end - $from, $end - $start) : '';
+        });
+
+        $result = $this->task($this->mediainfoOk(27.0), allowUnconfirmedCuts: false, dryRun: true, ffmpeg: $ffmpeg)->processItem(new TaskRunFile($file));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $report = $result->getValue()->report;
+        self::assertNotNull($report);
+        // A cut a black screen confirms near where it was expected leaves no doubt to report.
+        self::assertSame([], array_map(static fn($detail): string => (string) $detail->text, $report->details));
+        $at = array_search('-ss', $ranges[0], true);
+        self::assertNotFalse($at);
+        self::assertLessThan(13.5, (float) $ranges[0][$at + 1], 'The search starts before the exact half.');
+    }
+
+    public function testForcedDryRunComputesCutsThenReportsWouldSplit(): void
+    {
+        // Force on supplies exact-fraction cut points even with no black-screen
+        // candidate, so the decision reaches the dry-run gate: cuts exist, but the
+        // file is left alone and a "would change" no-op is returned. It reserves no trash
+        // destination, because that creates the trash folders.
+        $trashPaths = $this->createMock(TrashPathProvider::class);
+        $trashPaths->method('unavailableReason')->willReturn('');
+        $trashPaths->expects(self::never())->method('getTrashFile');
+
+        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, trashPaths: $trashPaths)
+            ->processItem(new TaskRunFile(self::TWO_EP));
+
+        self::assertTrue($result->isSuccess());
+        self::assertTrue($result->getValue()->wouldChange, 'a forced dry run reports the would-split no-op');
+    }
+
+    /** An unavailable trash refuses the item with its own sentence before anything is read or cut. */
+    public function testAnUnavailableTrashRefusesBeforeTheSplit(): void
+    {
+        $trashPaths = $this->createMock(TrashPathProvider::class);
+        $trashPaths->method('unavailableReason')->willReturn('The trash directory does not exist: /gone.');
+        $trashPaths->expects(self::never())->method('getTrashFile');
+
+        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: false, trashPaths: $trashPaths)
+            ->processItem(new TaskRunFile(self::TWO_EP));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The trash is unavailable for the original file', \App\Tasks\Batch\Results\FileReport::failure($result)->summary);
+        self::assertSame('The trash directory does not exist: /gone.', \App\Tasks\Batch\Results\FileReport::failure($result)->details[0]->text);
+    }
+
+    private function trashPaths(): TrashPathProvider
+    {
+        $provider = self::createStub(TrashPathProvider::class);
+        $provider->method('getTrashFile')->willReturn(Result::successWithString('/archive/source.mkv.trashed'));
+        return $provider;
+    }
+}

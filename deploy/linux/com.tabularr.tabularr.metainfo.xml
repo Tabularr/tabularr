@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AppStream metainfo, which a software center such as KDE Discover, GNOME Software or
+  dnfdragora reads to describe this application.
+
+  Both packages install it to /usr/share/metainfo/com.tabularr.tabularr.metainfo.xml.
+  Without it the app has no name, no icon, no summary and no description outside `apt show`,
+  and a software center listing the installed package falls back to the package name.
+
+  * The id matches the .desktop basename beside this file. AppStream's convention is a
+    reverse-DNS id, all lowercase, which appstreamcli's pedantic mode requires and which
+    lines up with the desktop shell's bundle identifier com.tabularr.tabularr.shell.
+  * project_license is spelled as deploy/rpm/tabularr.spec spells it.
+    deploy/debian/copyright states the same license in Debian's vocabulary, and the
+    repository root carries the full text as LICENSE.
+  * metadata_license covers this file rather than the app.
+  * {{VERSION}} is substituted by the build scripts from the stager's VERSION, so the
+    release a software center shows is the one that was built. A literal version here would
+    be a second place to remember to bump.
+  * pkgname ties the component to the package that installs this file. Without it KDE
+    Discover does not find the installed app at all, in its list or in a search. The .deb,
+    the .rpm, and the Arch package all have the name tabularr.
+  * developer_name repeats the developer, because AppStream before 1.0, which Debian 12
+    has, reads only that spelling. Debian 12's Discover draws a red cross where a
+    component has no screenshot, so there is one, served by the website.
+
+  Validate after editing. The build scripts do too, when appstreamcli is present, with
+  `appstreamcli validate` and its pedantic and no-net flags. Those flags cannot be written
+  out here, because a doubled hyphen is illegal inside an XML comment and libxml2 rejects
+  the whole document over it rather than the comment alone. The validator caught that when
+  this header was written.
+-->
+<component type="desktop-application">
+  <id>com.tabularr.tabularr</id>
+
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <pkgname>tabularr</pkgname>
+
+  <name>Tabularr</name>
+  <summary>Manage a library of movies, series, and music</summary>
+
+  <developer id="com.tabularr">
+    <name>Christian Malazarte</name>
+  </developer>
+  <developer_name>Christian Malazarte</developer_name>
+
+  <description>
+    <p>
+      Tabularr indexes your movies, series, and music, reads what is inside each file, adds
+      what Sonarr, Radarr, Lidarr, and Plex know about it, and runs tasks on the files, such
+      as fixing subtitles, editing tracks, and converting.
+    </p>
+    <p>
+      It runs in the background and opens in its own window. Any web browser can open it too,
+      at http://localhost:7676. Closing the window leaves it running.
+    </p>
+    <p>
+      Open it right after the install, because the first person who opens it sets up its
+      sign-in in Setup.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">com.tabularr.tabularr.desktop</launchable>
+  <icon type="stock">com.tabularr.tabularr</icon>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>The Media Table, grouped by show and season</caption>
+      <image>https://tabularr.com/shots/light/hero.jpg</image>
+    </screenshot>
+  </screenshots>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Video</category>
+  </categories>
+
+  <keywords>
+    <keyword>media</keyword>
+    <keyword>library</keyword>
+    <keyword>movies</keyword>
+    <keyword>subtitles</keyword>
+    <keyword>mediainfo</keyword>
+  </keywords>
+
+  <url type="homepage">https://tabularr.com</url>
+  <url type="help">https://tabularr.com/guides</url>
+
+  <provides>
+    <binary>tabularr-ui</binary>
+  </provides>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="{{VERSION}}" date="{{RELEASE_DATE}}" />
+  </releases>
+</component>

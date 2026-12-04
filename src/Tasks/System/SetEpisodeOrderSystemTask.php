@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRepository;
+use App\Core\Cache\VersionedCache;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\ResultHandler;
+use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
+use App\MediaServer\EpisodeOrders\OrderOutcome;
+use App\MediaServer\EpisodeOrders\OrderRequest;
+use App\MediaServer\EpisodeOrders\OrderRunReport;
+use App\MediaServer\EpisodeOrders\OrderServerFactory;
+use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\MediaServerPause;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * Set Episode Order in Plex: sets the order series follow on a media server, with the watch marks saved
+ * before and put back after.
+ *
+ * What it logs is titles, orders, counts, and account names. Who watched what is in the save alone.
+ */
+final readonly class SetEpisodeOrderSystemTask implements ExecutableTask
+{
+    /** The one connection, by row id. */
+    public const string OPTION_CONNECTION = 'connection_ids';
+
+    /** The series with the order each is to follow, such as `123=order:tvdbDvd`. */
+    public const string OPTION_SERIES = 'series';
+
+    /** Saves every account's watch history of the series first. */
+    public const string OPTION_SAVE = 'save_first';
+
+    /** Puts back what the change moved, which needs the save and the connection's permission. */
+    public const string OPTION_PUT_BACK = 'put_back';
+
+    /**
+     * The series whose watch history is saved and put back, by title, because their change can move
+     * watch marks. Empty means every series of the run.
+     */
+    public const string OPTION_PRESERVE = 'preserve';
+
+    public const string OPTION_DRY_RUN = 'dry_run';
+
+    public function __construct(
+        private OrderServerFactory $servers,
+        private ConnectionRegistry $connections,
+        private ConnectionRepository $repository,
+        private EpisodeOrderRunner $runner,
+        private TaskDeadline $deadline,
+        private VersionedCache $cache,
+        private ResultHandler $resultHandler,
+        private MediaServerPause $pause,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        $asked = $this->asked($context)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return Result::invalidArgumentFailure(ReaderMessage::of($asked), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $asked = $this->asked($context)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return $asked;
+        }
+        [$connection, $request] = $asked->getValue();
+        $withdrawn = '';
+        $ran = $this->runner->run(
+            $connection,
+            $request,
+            static fn(string $message, int $percent) => $reporter->emit('running', $percent, $message, null, 'info'),
+            function () use ($reporter, $connection, $request, &$withdrawn): bool {
+                $withdrawn = $withdrawn === '' ? $this->withdrawn($connection, $request) : $withdrawn;
+
+                return $withdrawn !== '' || $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
+            },
+        )->log($this->resultHandler, __METHOD__);
+        if ($ran->isFailure()) {
+            return Result::runtimeFailure(ReaderMessage::of($ran))->withCategory(LogCategory::forClass(self::class));
+        }
+        $report = $ran->getValue();
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+        $message = self::sentence($report, $request) . ($withdrawn === '' ? '' : ' The run ended early. ' . $withdrawn);
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $report->set !== [] || !$request->dryRun, $withdrawn !== '' || $report->hasWarnings()), $message)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Why the run may not go on: its connection was changed or turned off, or its permission is gone. Read from the settings as they are now. */
+    private function withdrawn(Connection $began, OrderRequest $request): string
+    {
+        $this->cache->beginRequest();
+        $now = $this->connections->getConnection($began->id);
+
+        return match (true) {
+            $now === null || !$now->enabled => $began->name . ' is off or no longer connected.',
+            [$now->address, $now->port, $now->ssl, $now->baseUrl, $now->apiKey] !== [$began->address, $began->port, $began->ssl, $began->baseUrl, $began->apiKey] => $now->name . ' was changed while it ran.',
+            !$request->dryRun && !$now->allows(ConnectionChange::EpisodeOrders) => ConnectionChange::EpisodeOrders->isOffIn($now),
+            !$request->dryRun && $request->putBack && !$now->allows(ConnectionChange::WatchHistory) => ConnectionChange::WatchHistory->isOffIn($now),
+            $request->dryRun => '',
+            default => $this->pause->reasonForKey($now->id, $now->name),
+        };
+    }
+
+    /** The closing line. It names the first series of each kind, and the run's log names every one. */
+    public static function sentence(OrderRunReport $report, OrderRequest $request): string
+    {
+        $set = count($report->set);
+        $series = CountFormatter::withNoun($set, 'series', 'series');
+        $sentences = [match (true) {
+            $set === 0       => $request->dryRun ? 'No order would be set.' : 'No order was set.',
+            $request->dryRun => 'The order of ' . $series . ' would be set.',
+            default          => 'The order of ' . $series . ' is set.',
+        }];
+        if ($report->same !== []) {
+            $sentences[] = CountFormatter::withNoun(count($report->same), 'series follows its order already.', 'series follow their order already.');
+        }
+        $good = [];
+        $warned = 0;
+        foreach ($report->outcomes as $name => $outcome) {
+            if ($outcome->kind === OrderOutcome::WARNING) {
+                if (++$warned <= ListWords::LISTED) {
+                    $sentences[] = $name . ': ' . $outcome->text . '.';
+                }
+            } elseif ($outcome->text !== '') {
+                $good[] = $outcome->text;
+            }
+        }
+        if ($warned > ListWords::LISTED) {
+            $sentences[] = CountFormatter::withNoun($warned - ListWords::LISTED, 'more series needs a look', 'more series need a look') . ', and the log of the run names ' . ($warned - ListWords::LISTED === 1 ? 'it.' : 'them.');
+        }
+        if ($good !== []) {
+            $sentences[] = count($good) === 1 ? 'Watch history: ' . lcfirst($good[0]) . '.' : 'The watch history of ' . CountFormatter::withNoun(count($good), 'series', 'series') . ' is as saved.';
+        }
+        if ($report->unsaved !== []) {
+            $sentences[] = 'The watch history of ' . ListWords::joined($report->unsaved) . ' was not saved.';
+        }
+        if ($report->owed) {
+            $sentences[] = 'Restore Watch History After Renames puts back what is left.';
+        }
+        $left = [];
+        foreach ($report->left as $name => $reason) {
+            $left[$reason][] = $name;
+        }
+        foreach ($left as $reason => $names) {
+            $sentences[] = (count($names) > ListWords::LISTED ? ListWords::firstAndMore($names) : ListWords::joined($names)) . (count($names) === 1 ? ' was' : ' were') . ' left out. ' . $reason;
+        }
+
+        return implode(' ', $sentences);
+    }
+
+    /** @return Result<array{Connection, OrderRequest}> */
+    private function asked(TaskExecutionContext $context): Result
+    {
+        $config = $context->getConfig();
+        $rowId = Cast::toUniquePositiveIntList($config[self::OPTION_CONNECTION] ?? null)[0] ?? 0;
+        $row = $this->repository->resolveById($rowId);
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $connection = $this->connections->getConnection($row->getValue()['config_key'] ?? '');
+        if ($connection === null || !array_any($this->servers->connections(), static fn(Connection $of): bool => $of->id === $connection->id)) {
+            return self::refused('The media server is off, deleted, or has no episode orders.');
+        }
+        $wishes = [];
+        foreach (Cast::toNonEmptyStringList($config[self::OPTION_SERIES] ?? null) as $text) {
+            [$titleId, $name] = [...explode('=', $text, 2), ''];
+            $wish = OrderWish::of($name);
+            if (Cast::toInt($titleId) < 1 || $wish === null) {
+                return self::refused('The order ' . $text . ' does not read.');
+            }
+            $wishes[Cast::toInt($titleId)] = $wish;
+        }
+        if ($wishes === []) {
+            return self::refused('No series was chosen.');
+        }
+        $request = new OrderRequest(
+            $wishes,
+            Cast::toBool($config[self::OPTION_SAVE] ?? false),
+            Cast::toBool($config[self::OPTION_PUT_BACK] ?? false),
+            Cast::toBool($config[self::OPTION_DRY_RUN] ?? false),
+            Cast::toUniquePositiveIntList($config[self::OPTION_PRESERVE] ?? null),
+        );
+        $problem = match (true) {
+            $request->dryRun                                                              => '',
+            !$connection->allows(ConnectionChange::EpisodeOrders)                         => ConnectionChange::EpisodeOrders->isOffIn($connection),
+            $request->putBack && !$request->save                                          => 'Watch history can be put back only when it is saved first.',
+            $request->putBack && !$connection->allows(ConnectionChange::WatchHistory)     => ConnectionChange::WatchHistory->isOffIn($connection),
+            default                                                                       => $this->pause->reasonForKey($connection->id, $connection->name),
+        };
+
+        return $problem === '' ? Result::successWithArray([$connection, $request]) : self::refused($problem);
+    }
+
+    /** @return Result<never> */
+    private static function refused(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+}

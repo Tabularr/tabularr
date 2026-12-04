@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "MKV Files",
+  "category": "Files",
+  "description": "Finds files with an MKV extension.",
+  "keywords": ["Matroska", "container", "format"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "mkv"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

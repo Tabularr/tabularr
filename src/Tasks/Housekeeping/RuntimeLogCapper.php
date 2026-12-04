@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Housekeeping;
+
+use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DirectoryTools;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\Notifications\NotificationSenderLauncher;
+use App\Tasks\Execution\WorkerBootstrapLog;
+use App\Tasks\Scripts\ScriptTaskProbeLauncher;
+
+/**
+ * Caps the raw stdout logs under the runtime directory, and expires Windows' per-job ones.
+ *
+ * Six of these files exist, one per detached launcher, and none is a
+ * {@see \App\Core\Logging\FileLogSink} file. `runtime/worker-bootstrap.log` holds every
+ * task worker's stdout, shared as one file on POSIX.
+ * `runtime/background/background-runner.log` holds the always-on background runner's.
+ * `runtime/migrate.log` holds the detached migration runner's.
+ * `runtime/embedded-text-extract.log` holds the embedded text extraction workers'.
+ * `runtime/notification-worker.log` holds the notification sender's.
+ * `runtime/script-task-probe.log` holds the script task probe's.
+ *
+ * They are shell `>>` redirect targets, so the size cap and rotation that
+ * {@see \App\Core\Logging\FileLogSink} applies never runs on them, and
+ * {@see LogFilePruner} cannot reach them either, because it sweeps the log directory and
+ * matches rotation archive names alone. On a production server, measured 2026-08-23,
+ * `worker-bootstrap.log` reached 321 MB and grew until someone deleted it by hand.
+ *
+ * {@see \App\Core\Logging\ConsoleOutput} stops the flood at the source, so a healthy
+ * install writes almost nothing here. This step is the backstop for the day that regresses,
+ * and for output from third-party tools the app does not route.
+ *
+ * On Windows each worker gets its own `runtime/task-worker/worker-<jobId>.log`, because
+ * {@see \App\Core\Process\DetachedProcess} hands the child a descriptor it owns and one
+ * shared file would mean every concurrent worker holding the same handle. That directory
+ * therefore grows by one file per job. Those expire on age. The only reader is
+ * {@see \App\Tasks\Jobs\TaskJobLifecycleRepository}, which reads a job's file when it
+ * reaps that job, long before the TTL.
+ *
+ * It owns no cadence. The Clean Up Tabularr Data schedule triggers {@see run()}.
+ */
+class RuntimeLogCapper
+{
+    public function __construct(
+        private readonly DirectoryTools  $directoryTools,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /**
+     * Truncate oversized runtime logs, then expire Windows per-job bootstrap logs.
+     *
+     * @return Result<int> bytes reclaimed
+     */
+    public function run(): Result
+    {
+        $reclaimed = 0;
+        $truncated = 0;
+
+        foreach ($this->cappedLogs() as $path) {
+            $size = @filesize($path);
+            if ($size === false || $size <= SettingsRegistry::RUNTIME_LOG_MAX_BYTES) {
+                continue;
+            }
+
+            $freed = $this->directoryTools->truncate($path);
+            if ($freed < 1) {
+                $this->logger->warning('Could not truncate runtime log: ' . $path, LogCategory::forClass(self::class));
+                continue;
+            }
+
+            $reclaimed += $freed;
+            $truncated++;
+            // This is an info line rather than a debug one. A log that needed truncating
+            // means something is still writing volume that was meant to be silenced.
+            $this->logger->info(sprintf(
+                'Truncated the oversized runtime log %s, which had grown to %s bytes against a cap of %s.',
+                $path,
+                CountFormatter::format($freed),
+                CountFormatter::format(SettingsRegistry::RUNTIME_LOG_MAX_BYTES),
+            ), LogCategory::forClass(self::class));
+        }
+
+        $expired = $this->expireWindowsWorkerLogs();
+
+        return Result::successWithInt($reclaimed, sprintf(
+            'Truncated %d oversized runtime log(s) reclaiming %d byte(s); '
+            . 'expired %d per-job bootstrap log(s).',
+            $truncated,
+            $reclaimed,
+            $expired,
+        ), $truncated + $expired > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The raw redirect targets, named explicitly.
+     *
+     * A glob over `runtime/*.log` would be shorter and wrong. The runtime directory also
+     * holds state this must never touch, and a future file landing there would be truncated
+     * by a rule nobody wrote for it.
+     *
+     * @return list<string>
+     */
+    private function cappedLogs(): array
+    {
+        $runtime = AppDataRoot::runtimeDir();
+
+        return [
+            $runtime . '/worker-bootstrap.log',
+            $runtime . '/background/background-runner.log',
+            $runtime . '/migrate.log',
+            $runtime . '/' . EmbeddedTextExtractionLauncher::LOG_FILE,
+            $runtime . '/' . NotificationSenderLauncher::LOG_FILE,
+            $runtime . '/' . ScriptTaskProbeLauncher::LOG_FILE,
+        ];
+    }
+
+    /** Delete Windows per-job bootstrap logs past their TTL. @return int how many */
+    private function expireWindowsWorkerLogs(): int
+    {
+        $directory = WorkerBootstrapLog::windowsDirectory();
+        if (!is_dir($directory)) {
+            return 0;
+        }
+
+        $cutoff = time() - SettingsRegistry::WORKER_BOOTSTRAP_LOG_TTL_SECONDS;
+        $deleted = 0;
+
+        foreach ((array) glob($directory . DIRECTORY_SEPARATOR . 'worker-*.log') as $path) {
+            if (!is_string($path) || !is_file($path)) {
+                continue;
+            }
+            $mtime = @filemtime($path);
+            if ($mtime === false || $mtime >= $cutoff) {
+                continue;
+            }
+            if (@unlink($path)) {
+                $deleted++;
+                continue;
+            }
+            $this->logger->debug('Could not delete expired worker log: ' . $path, LogCategory::forClass(self::class));
+        }
+
+        if ($deleted > 0) {
+            $this->logger->debug('Expired ' . $deleted . ' per-job bootstrap log(s).', LogCategory::forClass(self::class));
+        }
+
+        return $deleted;
+    }
+}

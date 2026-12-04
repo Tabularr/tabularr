@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Variable Frame Rate",
+  "category": "Video",
+  "description": "Finds video with a variable frame rate.",
+  "keywords": ["VFR", "timing", "frames"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "frame_rate_mode",
+        "operator": "eq",
+        "values": [
+          "VFR"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

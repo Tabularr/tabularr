@@ -1,0 +1,792 @@
+/* The data table: a list of like-for-like records or measurements.
+
+   `.data-table` has a 34px head strip in uppercase micro type on the surface tint, 44px rows on
+   subtle rules, which fit two lines, and numbers right-aligned in tabular figures. `--sm` is
+   30px rows for a dialog or a panel, and `--lg` is the settings list, whose rows of two lines are
+   76px, and `--lg --one-line` a settings list whose rows hold one line, 40px. In each of these a taller cell grows its row and keeps
+   the padding above and below it. `--log` is a long log of 40px rows, one line each. `--inset` pads the first and last cell by the card gutter, for
+   a table that fills a flush card, and `--flush` pads them by nothing and drops the strip, for a
+   table inside a padded box. `--pan` is a comparison that scrolls sideways under its first column in a narrow view. `--grouped` draws the head of a table with group rows on the card, so
+   it and the group strips alternate. `--share` shares the spare width of a table of four or more
+   columns among them in a wide window. `--prose` is a table in running text. `--sticky`, `--fixed`, `--hover` and `--select` add what a
+   context needs. `--stack`, in a `.data-table-stack` box, turns each row into a block where the box
+   has no room for the columns. It is a `<table>` rather than a grid, so a row is a row to a screen reader and a column
+   can leave at a width by hiding its cells. */
+
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--text);
+    font-size: var(--text-label);
+    table-layout: auto;
+}
+
+.data-table :is(th, td) {
+    height: 44px;
+    padding: var(--space-2) var(--space-6);
+    border-top: 1px solid var(--border-muted);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.data-table thead th {
+    height: 34px;
+    border-top: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* A table with no head starts on its first row, which takes no rule above it. */
+.data-table > tbody:first-child > tr:first-child > * {
+    border-top: 0;
+}
+
+/* A `th` in the body labels its row. The table sits in `:where()`, so a group row's own
+   type outranks this. */
+:where(.data-table) tbody th {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.data-table--sm :is(th, td) {
+    height: 30px;
+    padding: var(--space-2) var(--space-4);
+}
+
+.data-table--sm thead th {
+    height: 28px;
+}
+
+/* The settings list. Every row takes its height from the one token rather than from what its
+   cells hold, and the padding only shows in a row of more lines than that height fits. The
+   total is as tall as a group strip. */
+.data-table--lg td {
+    height: var(--list-row-height);
+    padding: var(--list-row-padding) var(--space-6);
+}
+
+/* A settings list whose rows hold one line each, such as a path, a name, or a size, with at most
+   a button, a badge, or a mark beside it. A row that holds one line is shorter than a row that
+   holds two, and a cell that wraps still grows its row. */
+.data-table--lg.data-table--one-line td {
+    height: var(--list-row-height-one-line);
+    padding-block: var(--list-row-padding-one-line);
+}
+
+.data-table--lg .data-table__group > th {
+    height: 48px;
+}
+
+.data-table--lg .data-table__total > td {
+    height: 48px;
+}
+
+/* A long log, read down more than across. Its rows are one line and take no padding, so a badge
+   and a compact button set no height of their own. */
+.data-table--log td {
+    height: 40px;
+    padding: 0 var(--space-6);
+}
+
+/* The inset is padding on the first and last cell rather than on the card, so the head
+   strip, the group strips and the row rules still run to the card's edges. */
+.data-table--inset :is(th, td):first-child {
+    padding-inline-start: var(--space-10);
+}
+
+.data-table--inset :is(th, td):last-child {
+    padding-inline-end: var(--space-10);
+}
+
+/* The checkbox that selects a row, beside the cell that names it. */
+.data-table .data-table__select {
+    width: 34px;
+    padding-inline-end: 0;
+}
+
+/* A first column that is hidden leaves the gutter to the one after it. */
+.data-table--inset :where([hidden]:first-child) + :is(th, td) {
+    padding-inline-start: var(--space-10);
+}
+
+/* Inside a padded box the box's padding is the gutter, and a strip that stops short of
+   the box's edges would read as a stray bar, so the head keeps no fill. */
+.data-table--flush :is(th, td):first-child {
+    padding-inline-start: 0;
+}
+
+.data-table--flush :is(th, td):last-child {
+    padding-inline-end: 0;
+}
+
+.data-table--flush thead th {
+    background: none;
+}
+
+/* Rows whose cells can hold two or three lines, such as a name that wraps: each cell keeps 12px
+   above and below its text, so the row grows with its tallest cell rather than keeping the height
+   of one line, and its buttons and badges stay in the middle of the row. */
+.data-table--roomy td {
+    height: auto;
+    padding-block: var(--space-6);
+}
+
+/* Rows whose cells wrap to several lines read from the top of each cell. */
+.data-table--top td {
+    vertical-align: top;
+}
+
+/* A table in running text, a step smaller than the text and wrapped like it: the rows take their
+   height from their words and read from the top, with the room between them on full rules. */
+.data-table--prose {
+    font-size: var(--text-base);
+    line-height: 1.5;
+}
+
+.data-table--prose thead th {
+    height: auto;
+    padding-block: var(--space-4);
+    white-space: normal;
+}
+
+.data-table--prose td {
+    height: auto;
+    padding-block: var(--space-7);
+    border-top-color: var(--border);
+    vertical-align: top;
+}
+
+/* The head stays on top of the box that scrolls the rows. A sticky cell stops inside the box's
+   padding, so a box with top padding sets `--sticky-top` to that padding taken away, and the
+   head then meets the box's top edge with no strip of rows above it. */
+.data-table--sticky thead th {
+    position: sticky;
+    top: var(--sticky-top, 0);
+    z-index: 1;
+}
+
+/* A wide table that scrolls sideways inside its box keeps its actions column at the box's right
+   edge, over the cells that scroll under it, so its buttons stay in reach. The head cell keeps
+   the head's background and every other cell the box's. */
+.data-table--pin-actions .data-table__actions {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: var(--bg-elevated);
+    box-shadow: inset 1px 0 0 var(--border-muted);
+}
+
+.data-table--pin-actions thead .data-table__actions {
+    background: var(--bg-surface);
+}
+
+/* A fixed layout takes the column widths from the head row alone, so one long value
+   cannot widen the table past its box. A cell then wraps rather than spills. */
+.data-table--fixed {
+    table-layout: fixed;
+}
+
+.data-table--fixed td {
+    overflow-wrap: anywhere;
+}
+
+.data-table--hover tbody tr:hover > :is(th, td) {
+    background: var(--bg-hover);
+}
+
+/* A row that a click selects. Text selection would fight the click. */
+.data-table--select tbody tr {
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.data-table tbody tr.is-warning > td {
+    background: var(--warning-bg);
+}
+
+.data-table tbody tr.is-selected > td {
+    background: var(--bg-selected);
+}
+
+.data-table--hover tbody tr.is-selected:hover > td {
+    background: var(--bg-selected-hover);
+}
+
+.data-table tbody tr.is-selected > td:first-child {
+    box-shadow: inset 4px 0 0 var(--accent2);
+}
+
+/* A group row spans the table and names the rows under it. */
+.data-table__group > :is(th, td) {
+    height: 32px;
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* A table with group rows alternates: the head on the card, a group strip on the tint, its rows on
+   the card. The change of color is the line above a strip, and one rule closes it below. */
+.data-table--grouped thead th {
+    border-bottom: 0;
+    background: none;
+}
+
+.data-table--grouped .data-table__group > :is(th, td) {
+    border-top: 0;
+    padding-block: 0;
+}
+
+/* The open state of the row above it, spanning the table: the block of text or controls is as
+   tall as it is, on the surface tint. */
+.data-table .data-table__detail > td {
+    height: auto;
+    padding: var(--space-6) var(--space-10);
+    background: var(--bg-surface);
+    white-space: normal;
+}
+
+/* An open state that reads as part of the row above it: the row's own background, no rule
+   between them, and an empty first cell, so the block starts under the row's second column. */
+.data-table .data-table__detail--inline > td {
+    padding: 0 var(--space-6) var(--space-6);
+    border-top: 0;
+    background: none;
+}
+
+/* A total row closes the table on the surface tint. */
+.data-table__total > td {
+    background: var(--bg-surface);
+    font-weight: 600;
+}
+
+/* A column that shrinks to its content. */
+.data-table__fit {
+    width: 1%;
+    white-space: nowrap;
+}
+
+/* The widest values a fit column can show, inside its head cell. They take no height and are
+   never seen, but they set the column's width, so it stays the same on every page. They take
+   the body's type, because they stand for values in the rows. */
+.data-table__reserve {
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-size: var(--text-label);
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.data-table__reserve > span {
+    display: block;
+}
+
+/* A fit column whose cells are one glyph, centered under the word that names it. The
+   head is then the widest thing in the column, which is as narrow as a named column
+   gets, and the width it gives up goes to the fill column beside it. */
+.data-table .data-table__icon {
+    padding-inline: var(--space-4);
+    text-align: center;
+}
+
+/* A number: right-aligned with the actions cell below, tabular, and never wrapped
+   mid-figure. */
+.data-table__num {
+    width: 1%;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* The column that takes what is left and clips with an ellipsis. `max-width: 0` drops
+   its minimum to nothing, so a long name widens nothing and the card never scrolls
+   sideways. */
+.data-table__fill {
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A table of four or more columns shares its spare width among them, so it looks relaxed rather
+   than squished at one end. Without this the fill column takes every pixel the others leave, and
+   they crowd at the far edge. Here each fit and number column takes its content's width and a
+   share of what is spare, while the fill column takes `--data-table-fill-share` of the table, 50%
+   unless the table's own stylesheet sets another share, and still gives way first and clips where
+   the table is narrow. Its share is a part of the table rather than of what its rows hold, so the
+   columns keep their places when the rows change. The actions column stays as narrow as its
+   buttons at the end of the row, and so do a checkbox and an icon column. Only a window of the
+   Full tier, 1200px and wider, has width to spare, so in a narrower one the fill column takes what
+   the others leave, as it does without this modifier. A table of two or three columns stays at its
+   columns' natural widths rather than spreading them apart, so it never takes this modifier. */
+@media (width >= 1200px) {
+    .data-table--share :is(.data-table__fit, .data-table__num):not(.data-table__select, .data-table__icon, .data-table__actions) {
+        width: auto;
+    }
+
+    .data-table--share td.data-table__fill {
+        width: var(--data-table-fill-share, 50%);
+    }
+
+    /* A path or an address in the code font is read to its end, so its column takes 60%. */
+    .data-table--share td.data-table__fill.data-table__mono {
+        width: var(--data-table-fill-share, 60%);
+    }
+}
+
+/* A path, an address or a table name, which a user reads or types exactly. A filename, a
+   code and a count stay in the interface font. */
+.data-table__mono {
+    font-family: var(--font-mono);
+}
+
+.data-table__muted {
+    color: var(--text-muted);
+}
+
+/* A value that is missing, such as the dash for no group. */
+.data-table__none {
+    color: var(--text-muted);
+}
+
+/* A column of short marks, a check or a rank, centered under its heading. */
+.data-table .data-table__center {
+    text-align: center;
+}
+
+/* A cell whose value is told apart by its whole text, such as a path or a verdict, wraps
+   rather than clipping. It follows `__fill` and `__actions`, so it wins over their single
+   line. */
+.data-table__wrap {
+    overflow: visible;
+    white-space: normal;
+}
+
+/* A sentence, such as an error, that is read in full and may hold an unbroken string. */
+.data-table__whole {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+/* A heading wraps too, where its table has no room for one line. */
+.data-table thead th.data-table__wrap {
+    white-space: normal;
+}
+
+/* A name cut in the middle, with its end always shown. */
+.data-table__cut {
+    display: flex;
+    min-width: 0;
+}
+
+.data-table__cut-head {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+}
+
+.data-table__cut-tail {
+    flex: none;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+}
+
+/* One value of several stacked in a cell, each on its own clipped line. */
+.data-table__line {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A row whose item is switched off, such as a paused schedule, a disabled rule or a disabled
+   connection, dims its content cells. The actions cell is left out, because opacity on the
+   row would also composite a menu built in place, and a child cannot un-fade from under a
+   parent's opacity. A `data-table__control` cell holds a control that still works in a row
+   that is off, such as a rule's Run Now, and keeps its strength so it does not read as
+   disabled. */
+.data-table tr.is-disabled > td:not(.data-table__actions, .data-table__control) {
+    opacity: var(--ctl-disabled-opacity);
+}
+
+/* The actions cell: right-aligned, and the buttons in it are the compact ghost ones. */
+.data-table__actions {
+    width: 1%;
+    white-space: nowrap;
+}
+
+/* Scoped to the table, so it outranks the left alignment every cell starts with. */
+.data-table :is(.data-table__num, .data-table__actions) {
+    text-align: right;
+}
+
+.data-table__actions > .btn + .btn {
+    margin-left: var(--space-1);
+}
+
+/* A sortable head is a button that keeps the head's type. Its arrow is there only once the
+   rows are out of their default order, which `is-sorted` marks, and the head's `aria-sort`
+   says the order either way. */
+.data-table__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.data-table__sort:hover,
+.data-table__sort.is-sorted {
+    color: var(--text-emphasis);
+}
+
+.data-table__sort:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+/* A number's head is right-aligned, so its arrow leads the label. */
+.data-table__num > .data-table__sort {
+    flex-direction: row-reverse;
+}
+
+.data-table__sort-icon {
+    color: var(--accent-icon);
+    font-size: var(--text-caption);
+}
+
+/* The stacked layout. A `data-table--stack` in a `.data-table-stack` box keeps its columns while
+   the box has room for them, and below that each row is a block: the cell that names it, the
+   `__main`, beside its checkbox and its actions, then a line of the other cells, each led by its
+   `data-label`. The box is measured rather than the window, because a dialog and a pane are
+   narrower than it. 720px is the window's floor, so a table that fills a page stacks near the
+   floor and a table in a large dialog stacks once the dialog is as narrow as that. */
+.data-table-stack {
+    container: data-table-stack / inline-size;
+}
+
+/* A table that fills a page stacks where the window is narrow, below 960px, rather than at its
+   floor. The box reads 160px narrower than it is, so one set of rules serves both. */
+.data-table-stack--wide {
+    padding-inline-end: 160px;
+}
+
+.data-table-stack--wide > .data-table {
+    width: calc(100% + 160px);
+}
+
+@container data-table-stack (width < 720px) {
+    .data-table--stack,
+    .data-table--stack > :is(thead, tbody) {
+        display: block;
+    }
+
+    /* A row of headings over blocks labels nothing, so it leaves but for the sort buttons and the
+       controls marked `__stack-head`, which have no other place. */
+    .data-table--stack > thead > tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-6);
+        padding-inline: var(--space-6);
+        background: var(--bg-surface);
+    }
+
+    .data-table--stack.data-table--inset > thead > tr {
+        padding-inline: var(--space-10);
+    }
+
+    .data-table--stack > thead > tr > th:not(.data-table__stack-head),
+    .data-table--stack > thead > tr > th[hidden] {
+        display: none;
+    }
+
+    .data-table--stack > thead > tr > .data-table__stack-head:not([hidden]) {
+        display: flex;
+        align-items: center;
+        width: auto;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .data-table--stack > thead > tr > .data-table__actions {
+        margin-inline-start: auto;
+    }
+
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-6);
+        padding: var(--space-5) var(--space-6);
+        border-top: 1px solid var(--border);
+    }
+
+    .data-table--stack.data-table--inset > tbody > tr:not(.data-table__group, .data-table__detail) {
+        padding-inline: var(--space-10);
+    }
+
+    /* A row's tint is the block's, its padding and gaps with it. */
+    .data-table--stack > tbody > tr.is-warning {
+        background: var(--warning-bg);
+    }
+
+    .data-table--stack > tbody > tr.is-warning > td {
+        background: none;
+    }
+
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail)[hidden] {
+        display: none;
+    }
+
+    /* An inline open state is a block under its row, and its empty first cell leaves. */
+    .data-table--stack > tbody > .data-table__detail--inline:not([hidden]),
+    .data-table--stack > tbody > .data-table__detail--inline > td {
+        display: block;
+    }
+
+    .data-table--stack > tbody > .data-table__detail--inline > td:first-child {
+        display: none;
+    }
+
+    .data-table--stack.data-table--inset > tbody > .data-table__detail--inline > td {
+        padding-inline: var(--space-10);
+    }
+
+    .data-table--stack > tbody > .data-table__group {
+        display: flex;
+    }
+
+    .data-table--stack > tbody > .data-table__group > th {
+        display: flex;
+        flex: 1;
+        align-items: center;
+    }
+
+    /* The break after the first line. The cells that follow it have the higher order. */
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail)::before {
+        order: 1;
+        flex: 0 0 100%;
+        height: 0;
+        content: "";
+    }
+
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) > td {
+        display: flex;
+        order: 2;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+        width: auto;
+        min-width: 0;
+        max-width: 100%;
+        height: auto;
+        padding: 0;
+        border: 0;
+        text-align: start;
+    }
+
+    .data-table--stack > tbody > tr > td[data-label]::before {
+        color: var(--text-muted);
+        font-size: var(--text-caption);
+        content: attr(data-label);
+    }
+
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) > .data-table__main {
+        display: block;
+        order: 0;
+        flex: 1 1 0;
+    }
+
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) > :is(.data-table__actions, .data-table__end) {
+        order: 0;
+        flex: none;
+        flex-wrap: nowrap;
+        align-self: flex-start;
+    }
+
+    /* The checkbox is a column of its own beside all of the row's lines, on the line of the name. */
+    .data-table--stack.data-table--stack-select > tbody > tr:not(.data-table__group, .data-table__detail) {
+        position: relative;
+        padding-inline-start: calc(44px + var(--space-6));
+    }
+
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) > .data-table__select {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        align-items: flex-start;
+        justify-content: center;
+        width: 44px;
+        padding-top: calc(var(--space-5) + var(--space-1));
+        border-inline-end: 1px solid var(--border);
+        background: var(--bg-surface);
+    }
+
+    .data-table--stack.data-table--stack-select > thead > tr {
+        padding-inline-start: 0;
+    }
+
+    .data-table--stack-select > thead > tr > .data-table__select:not([hidden]) {
+        justify-content: center;
+        width: 44px;
+    }
+
+    /* A value told apart by its whole text takes a line of its own and wraps in it. */
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) > .data-table__whole {
+        display: block;
+        flex: 0 0 100%;
+    }
+
+    .data-table--stack > tbody > tr > .data-table__whole[data-label]::before {
+        margin-inline-end: var(--space-3);
+    }
+
+    .data-table--stack > tbody > tr > .data-table__whole > div:first-child {
+        display: inline;
+    }
+
+    /* A cell with no value says nothing in a line of facts. */
+    .data-table--stack > tbody > tr:not(.data-table__group, .data-table__detail) > :is(.data-table__blank, [hidden]) {
+        display: none;
+    }
+}
+
+/* A list whose cells hold several lines where its box has no room for one: the rows are as tall as
+   their lines and read from the top, between rules, and the checkbox is a column of its own on the
+   line of the name. */
+@container data-table-stack (width < 860px) {
+    .data-table--lines {
+        table-layout: fixed;
+    }
+
+    .data-table--lines td {
+        height: auto;
+        padding-block: var(--space-6);
+        border-top-color: var(--border);
+        line-height: 24px;
+        vertical-align: top;
+    }
+
+    .data-table--lines .data-table__main {
+        white-space: normal;
+    }
+
+    .data-table--lines :is(th, td).data-table__select {
+        width: 44px;
+        padding-inline: 0;
+        border-inline-end: 1px solid var(--border);
+        background: var(--bg-surface);
+        text-align: center;
+    }
+
+    .data-table--lines .data-table__actions > * {
+        margin-block: calc(-1 * var(--space-1));
+    }
+}
+
+/* A caption under a table, or in its place while the table loads or when it is empty. */
+.data-table-caption {
+    margin: var(--space-5) var(--space-6) var(--space-6);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.45;
+}
+
+/* The foot: a caption on the left and the pager on the right, under the last row. */
+.data-table-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-10);
+    border-top: 1px solid var(--border);
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+/* A pager closes the table above the foot, so the foot drops its own rule. */
+.app-pagination + .data-table-foot {
+    border-top: 0;
+    padding-top: 0;
+}
+
+/* The name takes what the other columns leave, and no less than its heading's floor. */
+td.data-table__name {
+    width: 100%;
+    max-width: 0;
+}
+
+th.data-table__name {
+    min-width: 240px;
+}
+
+/* A comparison of more columns than a narrow view holds. Each row stays one line in smaller type,
+   and the table scrolls sideways under its first column. */
+@media (width < 960px) {
+    .data-table--pan {
+        background: var(--bg-surface);
+        font-size: var(--text-caption);
+    }
+
+    .data-table--pan :is(th, td) {
+        height: 26px;
+        padding-inline: var(--space-3);
+        white-space: nowrap;
+    }
+
+    .data-table--pan td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background: var(--bg-surface);
+    }
+
+    .data-table--pan thead th:first-child {
+        left: 0;
+        z-index: 3;
+    }
+
+    /* A column whose every cell is empty gives its room to the rest. */
+    .data-table--pan .data-table__empty {
+        display: none;
+    }
+
+    .data-table--pan .data-table__wrap {
+        white-space: normal;
+    }
+
+    .data-table--pan tr:is(.is-selected, :hover) > td:first-child {
+        background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--bg-surface);
+    }
+}
+
+/* The foot stacks the caption over the pager. */
+@media (width < 960px) {
+    .data-table-foot {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

@@ -1,0 +1,151 @@
+/* The compare: two versions of one file and what changed between them, read only.
+
+   The dialog is a column of the head, `.compare-files` naming each version, the diff and
+   `.compare-foot`. `.compare-diff` holds the kind chips and switches in `.compare-bar` and
+   the rows in `.compare-scroll`, where the diff is a bordered card inside the dialog's
+   padding, so a row's colored edge never touches the dialog's border. The card clips
+   rather than hides its overflow, so the diff's head stays sticky in the scroll.
+   `.compare-diff--inline` is the same inside a panel, as /staged draws it: one card around
+   the bar and the rows, which scroll in a box of their own. The MediaInfo compare puts the
+   summary strip, `.compare-summary`, over `.compare-parts`, which holds one `.compare-diff`
+   per After file and shows the part picked. `.compare-callout` says the Before side is a
+   snapshot. The written file dialog puts the text of one file, `.compare-text`, in the same
+   card inside `.compare-scroll`. */
+
+.compare-files {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-5);
+    padding: var(--space-5) var(--space-7);
+    border-bottom: 1px solid var(--border-muted);
+    font-size: var(--text-caption);
+}
+
+.compare-files__side {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.compare-files__name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.compare-files__meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.compare-diff,
+.compare-parts {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.compare-diff[hidden],
+.compare-files > [hidden] {
+    display: none;
+}
+
+.compare-callout {
+    margin: var(--space-4) var(--space-7) 0;
+}
+
+.compare-summary {
+    padding: var(--space-4) var(--space-7);
+    border-bottom: 1px solid var(--border-muted);
+    background: var(--bg-main);
+}
+
+.compare-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    padding: var(--space-3) var(--space-7);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.compare-bar__spacer {
+    flex: 1;
+}
+
+/* The diff's head sticks at the box's top edge rather than under its padding. */
+.compare-scroll {
+    --sticky-top: calc(-1 * var(--space-5));
+
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--space-5) var(--space-7);
+}
+
+.compare-scroll > .diff-view {
+    overflow: clip;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.compare-text {
+    margin: 0;
+    padding: var(--space-5) var(--space-7);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text);
+    font: var(--text-caption)/1.5 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.compare-scroll > .diff-view > .diff-view__row:last-child,
+.compare-scroll > .diff-view > .diff-view__fold:last-child {
+    border-bottom: 0;
+}
+
+.compare-foot {
+    margin: 0;
+    padding: var(--space-4) var(--space-7);
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.compare-diff--inline {
+    overflow: hidden;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.compare-diff--inline .compare-bar {
+    padding: var(--space-3) var(--space-6);
+}
+
+.compare-diff--inline .compare-scroll {
+    --sticky-top: 0px;
+
+    max-height: 360px;
+    padding: 0;
+}
+
+.compare-diff--inline .compare-scroll > .diff-view {
+    border: 0;
+    border-radius: 0;
+}

@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Playback Summary",
+  "category": "Video",
+  "description": "Shows resolution, codecs, audio channels, and subtitles for checking playback compatibility.",
+  "keywords": ["player", "streaming", "formats"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.volume_plus_entry",
+      "label": "Position",
+      "width": "110px",
+      "format": "standard",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.resolution",
+      "shows_for": "video",
+      "label": "Resolution",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.format",
+      "shows_for": "video",
+      "label": "Video",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.format",
+      "label": "Audio",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.channels",
+      "label": "Channels",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.language_normalized",
+      "label": "Audio language",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.text_count",
+      "label": "Subtitles",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.language_normalized",
+      "label": "Subtitle language",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.duration",
+      "label": "Duration",
+      "width": "100px",
+      "format": "hms",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_size",
+      "label": "Size",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Subtitle Format Colors",
+  "category": "Subtitles",
+  "description": "Colors each subtitle format.",
+  "keywords": [
+    "captions",
+    "SRT",
+    "ASS",
+    "PGS",
+    "VobSub"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "sf_srt",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "UTF-8",
+          "SRT",
+          "SubRip"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "sf_ass",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ASS"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "sf_ssa",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "SSA"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-violet"
+        },
+        "when": []
+      },
+      {
+        "id": "sf_pgs",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PGS"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "sf_vob",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VobSub"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "sf_dvb",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "DVB Subtitle"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "sf_tt",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "text",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Timed Text",
+          "S_TEXT/WEBVTT"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      }
+    ]
+  }
+}

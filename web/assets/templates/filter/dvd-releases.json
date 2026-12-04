@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "DVD Releases",
+  "category": "Releases",
+  "description": "Finds releases with a DVD source.",
+  "keywords": ["disc", "rip", "SD"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "source",
+        "operator": "eq",
+        "values": [
+          "dvd"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

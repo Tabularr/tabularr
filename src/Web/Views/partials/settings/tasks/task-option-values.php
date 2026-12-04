@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Utils\CountFormatter;
+use App\Web\Presenters\StateDot;
+use App\Web\Presenters\StateDotTone;
+use App\Web\Presenters\TaskOptionValues;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The list under a run option's switch on Settings → Tasks of every task that has the option,
+ * with the value each one runs with and whether that value comes from the switch or from the
+ * task. The page changes the values of the tasks that follow the switch as the switch changes,
+ * through settings-task-option-values.js.
+ *
+ * @var string $taskDefaultKey The master run option key, such as `check_file_use`.
+ * @var TaskOptionValues $optionValues
+ */
+?>
+<details class="reference-disclosure settings-row-extra" data-task-default="<?= ViewEscape::escape($taskDefaultKey) ?>">
+    <summary>Each Task's Value (<?= ViewEscape::escape(CountFormatter::format(count($optionValues->tasks))) ?>)</summary>
+    <table class="data-table data-table--sm data-table--flush">
+        <thead>
+        <tr>
+            <th>Task</th>
+            <th class="data-table__fit">Value</th>
+            <th class="data-table__fit">Set By</th>
+        </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($optionValues->tasks as $task): ?>
+            <tr data-task-key="<?= ViewEscape::escape($task->key) ?>"<?= $task->followsSwitch ? ' data-follows-switch' : '' ?>>
+                <th scope="row"><?= ViewEscape::escape($task->label) ?></th>
+                <td class="data-table__fit"><?= StateDot::html($task->on ? StateDotTone::Live : StateDotTone::Muted) ?> <span data-task-option-value><?= $task->on ? 'On' : 'Off' ?></span></td>
+                <td class="data-table__fit"><?= $task->followsSwitch ? 'This switch' : 'The task' ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</details>

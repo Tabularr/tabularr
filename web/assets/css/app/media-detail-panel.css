@@ -1,0 +1,1681 @@
+/* The media panel's details view, the loaded title or file, and its selection view, the band
+   of two or more selected files. The frame, its height and the band options are
+   media-panel.css. */
+
+/* The selection band keeps the detail band's frame and grid with no poster: the count and the
+   pinned tasks on the left, Clear Selection on the right, and the Files and Totals tabs along
+   the bottom. It draws the bundled placeholder under the header shade in place of artwork,
+   which the page's markup names through TitleBackdrop, and with no poster its panes start at
+   the band's own edge. */
+.media-detail.media-selection {
+    --media-detail-indent: var(--media-detail-pad);
+}
+
+.media-selection__info {
+    gap: var(--space-6);
+}
+
+.media-selection__count {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-6);
+    min-width: 0;
+}
+
+.media-selection__size {
+    flex: none;
+    font-size: var(--text-md);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.media-selection__tasks,
+.media-selection__pinned {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+/* The row of pinned tasks and Choose Task has room above and below it, so its buttons do not
+   touch the count over them or the tabs under them. The pinned tasks sit inside this row, so
+   they take no room of their own, which would make the row taller as soon as a task is pinned. */
+.media-selection__tasks {
+    padding: var(--space-2) 0;
+}
+
+/* The pinned tasks take the room Choose Task leaves, and the ones that do not fit fold into +N. */
+.media-selection__pinned {
+    flex: 0 1 auto;
+}
+
+.media-selection__tasks > .btn,
+.media-selection__pinned > * {
+    flex: none;
+}
+
+.media-selection__lead {
+    font-size: var(--text-caption);
+}
+
+.media-selection__side {
+    align-items: flex-end;
+}
+
+/* The slim band keeps the count, the tasks and Clear Selection on one line. */
+.media-panel-shell[data-band="slim"] :is(.media-selection__info, .media-selection__count) {
+    gap: var(--space-6);
+}
+
+.media-panel-shell[data-band="slim"] :is(.media-selection__lead, .media-selection__info .inline-status) {
+    display: none;
+}
+
+/* The detail view: the band over the artwork, and the sheet under it while a tab is open.
+   app/media-panel-sheet opens and closes the sheet. */
+.media-detail {
+    --media-detail-pad: var(--space-8);
+    --media-detail-top: var(--space-7);
+    --media-detail-poster: 64px;
+    --media-detail-indent: calc(var(--media-detail-pad) + var(--media-detail-poster) + var(--space-8));
+    --media-detail-ground: linear-gradient(180deg, var(--sheet-veil) 0, var(--bg-surface) 120px);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+    color: var(--header-text);
+}
+
+/* The artwork and its shade are clipped to the view's corners in a layer of their own, so
+   the band's menus can hang outside it. */
+.media-detail__clip {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+}
+
+/* The artwork is drawn at the band plus the sheet's height whether the sheet is open or not,
+   so opening the sheet uncovers more of the same picture rather than moving its crop. */
+.media-detail__backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: calc(var(--media-panel-band, 122px) + var(--media-panel-sheet, 220px));
+    background-position: center 30%;
+    background-size: cover;
+}
+
+/* A poster standing in for the wide artwork the title lacks. A poster stretched to the band's
+   width shows its pixels, so a light blur softens them and leaves the picture recognizable.
+   The scale pushes the blur's soft edge outside the clip. */
+.media-detail__backdrop[data-backdrop="poster"] {
+    background-position: center;
+    filter: blur(6px) saturate(1.3);
+    transform: scale(1.08);
+}
+
+.media-detail__shade {
+    position: absolute;
+    inset: 0;
+    background: var(--header-overlay);
+}
+
+/* The band: the poster spans its height, the title, its facts and the location stack from the
+   top of the first row beside the links, and the tabs run along its bottom edge. */
+.media-detail__band {
+    --copy-slot-hover: var(--header-control-bg-hover);
+    --tabs-ground: var(--sheet-tab-ground);
+    position: relative;
+    display: grid;
+    flex: none;
+    grid-template-columns: var(--media-detail-poster) minmax(0, 1fr) max-content;
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: var(--space-8);
+    box-sizing: border-box;
+    height: var(--media-panel-band, 122px);
+    padding: var(--media-detail-top) var(--media-detail-pad) 0;
+}
+
+/* The tabs sit on the band's bottom edge with no padding under them, so the poster takes the
+   top padding back to center on the band's whole height rather than on what is under it. */
+.media-detail__poster {
+    grid-row: 1 / -1;
+    align-self: center;
+    margin-top: calc(-1 * var(--media-detail-top));
+    width: var(--media-detail-poster);
+    overflow: visible;
+}
+
+.media-detail__poster-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+/* The three lines hold together as one block at the top, across from the tabs on the bottom
+   edge, rather than spreading over the row. */
+.media-detail__info,
+.media-detail__side {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* A band with no poster gives the poster's column to the info. The poster comes first in
+   the band, so a band that has one puts the info back in its own column. */
+.media-detail__info {
+    grid-column: 1 / 3;
+    gap: var(--space-1);
+}
+
+.media-detail__poster ~ .media-detail__info {
+    grid-column: auto;
+}
+
+.media-detail__line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.media-detail__title {
+    margin: 0;
+    overflow: hidden;
+    color: inherit;
+    font-size: var(--text-title);
+    font-weight: 700;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    text-shadow: var(--header-title-glow);
+}
+
+/* The icon after the title that lists its alternate titles, a chip tooltip's host: a hover
+   opens the list, and a click or Enter pins it. The list is in the sheet's ink on the
+   tooltip's elevated ground, one name to a line, and scrolls once it is long. */
+.media-detail__aka {
+    flex: none;
+    margin-left: var(--space-3);
+}
+
+.media-detail__aka-icon {
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    opacity: 0.8;
+}
+
+.media-detail__aka:is(:hover, :focus-visible, .is-open) .media-detail__aka-icon {
+    background: var(--header-control-bg-hover);
+    opacity: 1;
+}
+
+.media-detail__aka-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    max-height: 40vh;
+    overflow-y: auto;
+    color: var(--text-emphasis);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    text-shadow: none;
+}
+
+.media-detail__artist {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+}
+
+.media-detail__badges,
+.media-detail__ratings {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.media-detail__badges {
+    --badge-overlay-bg: var(--header-badge-bg);
+}
+
+.media-detail__ratings {
+    gap: var(--space-6);
+    font-size: var(--text-caption);
+}
+
+.media-detail__rating {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.media-detail__rating b {
+    font-weight: 700;
+}
+
+/* One star leads each score, as on the library's peek card, rather than a row of stars, which
+   would take five times the width and read a 7.8 no more exactly. It is gold, on the band's
+   dark shade in either theme. */
+.media-detail__star {
+    color: var(--accent2);
+    font-size: var(--text-micro);
+}
+
+.media-detail__tags {
+    display: flex;
+    min-width: 0;
+}
+
+/* The metadata providers' data credits end the facts line in the band's own text color, which
+   stays readable on the artwork, and every band layout keeps them, as the providers' terms
+   require. */
+.media-detail__metadata-credit {
+    flex: none;
+    color: inherit;
+    font-size: var(--text-micro);
+}
+
+.media-detail__line--location {
+    gap: var(--space-4);
+    font-size: var(--text-caption);
+}
+
+/* The episode code and the library name what the band shows, so each is marked by an edge
+   rather than a fill, apart from the facts above. The code is in the band's own font with even
+   digits, on one baseline with the library, and a double click selects it to copy. */
+.media-detail__code,
+.media-detail__library {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    box-sizing: border-box;
+    height: 18px;
+    padding: 0 var(--space-4);
+    border: 1px solid var(--header-mark-border);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+}
+
+/* The short location walks down from the library's chip: a chip for each folder above the
+   title's, then the title's folder and those under it, a chevron between each. */
+.media-detail__location {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.media-detail__crumb {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+}
+
+.media-detail__crumb-sep {
+    margin: 0 var(--space-3);
+    font-size: var(--text-micro);
+}
+
+/* The line's gap already stands before the first chevron, so its own margin makes up the rest.
+   It comes after the rule above, which would otherwise put the full margin back. */
+.media-detail__crumb-sep--lead {
+    margin-left: calc(var(--space-3) - var(--space-4));
+}
+
+/* The right side: links out, then the two tools, and the IDs under them. Its text sits on the
+   lightest part of the shade, so it takes the title's shadow to stay readable on the picture. */
+.media-detail__side {
+    align-items: flex-end;
+    gap: var(--space-2);
+    text-shadow: 0 var(--space-1) var(--radius-lg) var(--shadow-text);
+}
+
+.media-detail__links,
+.media-detail__connections,
+.media-detail__tools,
+.media-detail__ids {
+    display: flex;
+    align-items: center;
+}
+
+.media-detail__links,
+.media-detail__connections {
+    gap: var(--space-3);
+}
+
+.media-detail__tools {
+    gap: var(--space-2);
+    margin-left: var(--space-2);
+}
+
+/* A rule between the tools and Back to the Library, so the X reads as leaving the panel
+   rather than as a third tool, with room either side against a misclick. */
+.media-detail__tools-divider {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 var(--space-2);
+    background: var(--header-divider);
+}
+
+/* The options and the title commands each sit on the header's chip ground, as the chips beside
+   them and the library band's Explore Library do, so their glyphs read over the palest picture.
+   They are two buttons rather than one split control, since neither is the other's menu. */
+.media-detail__tool {
+    display: inline-flex;
+    border-radius: var(--radius-md);
+    background: var(--header-chip-bg);
+}
+
+.media-detail__ids {
+    gap: var(--space-2);
+}
+
+/* A connection and an ID sit on the header's translucent chip ground, a dot or a logo beside
+   the name, with no edge until the pointer is over them, so the right side reads as links
+   rather than as a row of boxed labels. The ground keeps the header text readable where the
+   shade is lightest, over a pale picture or none. Under the pointer the dot turns into the
+   link-out glyph. */
+.media-detail__connection,
+.media-detail__id {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: var(--header-chip-bg);
+    color: inherit;
+    font-size: var(--text-caption);
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.media-detail__connection {
+    --media-detail-connection: var(--accent);
+    /* As tall as the tools beside it. */
+    height: var(--ctl-height-sm);
+    padding: 0 var(--space-5);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.media-detail__connection::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--media-detail-connection);
+}
+
+/* Font Awesome's own sheet is unlayered, so the glyph is switched through its display
+   variable rather than `display`. */
+.media-detail__connection-glyph {
+    --fa-display: none;
+    width: 8px;
+    color: var(--media-detail-connection);
+    font-size: var(--text-micro);
+    text-align: center;
+}
+
+.media-detail__connection:is(:hover, :focus-visible)::before {
+    display: none;
+}
+
+.media-detail__connection:is(:hover, :focus-visible) .media-detail__connection-glyph {
+    --fa-display: inline-block;
+}
+
+/* An ID chip links its site's name and shows its ID as plain text beside it, so a double
+   click selects the ID to copy rather than opening the site. A MusicBrainz chip is one link of
+   the site's name and the entity it opens. The chip has no copy button, which would appear
+   under the pointer and push the link aside; the Links pane copies the IDs. */
+.media-detail__id {
+    height: 24px;
+    padding: 0 var(--space-4);
+    text-decoration: none;
+}
+
+/* A site whose metadata provider has an enabled connection leads with the provider's dot, as a
+   connection chip does. The dot stays under the pointer, since only the site's name links. */
+.media-detail__id--provider::before {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--media-detail-connection);
+}
+
+.media-detail__connection:is(:hover, :focus-visible),
+.media-detail__id:is(:hover, :focus-visible) {
+    border-color: var(--header-control-border-hover);
+    background: var(--header-chip-bg-hover);
+}
+
+/* The site's name leads an ID chip in text, since a logo at the chip's size does not read. */
+.media-detail__id-site {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+}
+
+.media-detail__id > a {
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+}
+
+/* The number is plain text that a click selects whole, ready to copy. */
+.media-detail__id-number {
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-micro);
+    -webkit-user-select: all;
+    user-select: all;
+}
+
+/* A site's logo in the Links pane, in its own colors for the theme. */
+.media-detail__logo {
+    display: block;
+    width: 20px;
+    height: 20px;
+}
+
+.media-detail__tabs {
+    grid-column: 1 / -1;
+    align-self: end;
+}
+
+.media-detail__poster ~ .media-detail__tabs {
+    grid-column: 2 / -1;
+}
+
+/* The band options. Each part of the band an option can hide carries `data-band-part`, and
+   the panel shell's data attribute for that option hides it, so a change from the options
+   menu needs no new render. The library's chip carries none, since Location Off keeps it.
+   Summaries on the Tabs hides the tabs' counts too, as the narrow widths below do. */
+.media-panel-shell[data-ratings="0"] .media-detail [data-band-part="ratings"],
+.media-panel-shell[data-title-tags="0"] .media-detail [data-band-part="title-tags"],
+.media-panel-shell[data-location="off"] .media-detail :is([data-band-part="location-short"], [data-band-part="location-full"]),
+.media-panel-shell[data-location="short"] .media-detail [data-band-part="location-full"],
+.media-panel-shell[data-location="full"] .media-detail [data-band-part="location-short"],
+.media-panel-shell[data-tab-summaries="0"] .media-detail :is([data-band-part="tab-summaries"], [data-band-part="tab-counts"]),
+.media-panel-shell[data-connections="0"] .media-detail [data-band-part="connections"],
+.media-panel-shell[data-ids="0"] .media-detail [data-band-part="ids"],
+.media-panel-shell[data-id-numbers="0"] .media-detail [data-band-part="id-numbers"] {
+    display: none;
+}
+
+/* The band's shedding order at narrow widths. See STYLE_GUIDELINES §12. The tab summaries, the
+   tab counts and the ID numbers go first, then the ratings, the title tags and the ID logos.
+   The title truncates, and the connections and the tools are never shed. */
+@media (width < 1200px) {
+    .media-detail :is([data-band-part="tab-summaries"], [data-band-part="tab-counts"]),
+    .media-detail [data-band-part="id-numbers"] {
+        display: none;
+    }
+}
+
+@media (width < 960px) {
+    .media-detail [data-band-part="ratings"],
+    .media-detail [data-band-part="title-tags"],
+    .media-detail [data-band-part="ids"] {
+        display: none;
+    }
+
+    /* The full band's lines each end in what they leave room for: the title's in the tools, and
+       the facts' in the connections, so the title and the location take the width a column for
+       both would hold empty. The tabs start at the band's edge, under the poster, and end in the
+       sheet's tools. */
+    .media-panel-shell[data-band="full"] .media-detail {
+        --media-detail-poster: 52px;
+        --media-detail-indent: var(--media-detail-pad);
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__band {
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+        align-items: center;
+        row-gap: var(--space-1);
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) :is(.media-detail__info, .media-detail__side, .media-detail__links) {
+        display: contents;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__poster {
+        grid-row: 1 / 4;
+        align-self: start;
+        margin-top: 0;
+    }
+
+    /* The title's line runs under the connections' column to the tools, which take 118px. */
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__line {
+        grid-row: 1;
+        grid-column: 2 / -1;
+        padding-inline-end: 118px;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__line--facts {
+        grid-row: 2;
+        grid-column: 2;
+        padding-inline-end: 0;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__line--location {
+        grid-row: 3;
+        grid-column: 2 / -1;
+        padding-inline-end: 0;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__tools {
+        grid-row: 1;
+        grid-column: 3;
+        justify-self: end;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__connections {
+        grid-row: 2;
+        grid-column: 3;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__connection {
+        height: 20px;
+        padding: 0 var(--space-4);
+    }
+
+    /* The selection's tasks run under Clear Selection rather than beside it. */
+    .media-panel-shell[data-band="full"] .media-selection__info {
+        display: contents;
+    }
+
+    .media-panel-shell[data-band="full"] .media-selection .media-detail__band {
+        grid-template-rows: auto auto minmax(0, 1fr);
+        row-gap: var(--space-2);
+    }
+
+    .media-panel-shell[data-band="full"] .media-selection__count {
+        grid-column: 1 / 3;
+    }
+
+    .media-panel-shell[data-band="full"] .media-selection__tasks {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+
+    .media-panel-shell[data-band="full"] .media-selection .media-detail__tabs {
+        grid-row: 3;
+    }
+
+    .media-panel-shell[data-band="full"] :where(.media-detail:not(.media-selection)) .media-detail__tabs {
+        grid-row: 4;
+        grid-column: 1 / -1;
+    }
+}
+
+/* The slim band: one line that keeps the title, the code and the links. Its sheet stays shut. */
+.media-panel-shell[data-band="slim"] .media-detail {
+    --media-detail-top: 0;
+    --media-detail-poster: 22px;
+}
+
+.media-panel-shell[data-band="slim"] .media-detail__band {
+    grid-template-rows: auto;
+    align-items: center;
+    column-gap: var(--space-6);
+    height: 44px;
+    padding: 0 var(--space-6) 0 var(--space-7);
+}
+
+.media-panel-shell[data-band="slim"] .media-detail__info {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+.media-panel-shell[data-band="slim"] .media-detail__side {
+    flex-direction: row;
+    align-items: center;
+}
+
+.media-panel-shell[data-band="slim"] .media-detail__title {
+    font-size: var(--text-md);
+}
+
+.media-panel-shell[data-band="slim"] :is(.media-detail__ratings, .media-detail__badges, .media-detail__library, .media-detail__location, .media-detail__ids, .media-detail__tabs, .media-detail__sheet) {
+    display: none;
+}
+
+/* The sheet: one pane at a time under the band, on a ground that fades the artwork into the
+   surface so its text keeps full contrast. */
+.media-detail__sheet {
+    --copy-slot-hover: var(--bg-hover);
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    height: var(--media-panel-sheet, 220px);
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: var(--media-detail-ground);
+    color: var(--text);
+    text-shadow: none;
+}
+
+.media-detail__sheet[hidden],
+.media-detail__pane[hidden] {
+    display: none;
+}
+
+.media-detail__pane {
+    box-sizing: border-box;
+    height: 100%;
+    overflow: auto;
+    padding: var(--space-7) calc(var(--space-8) + 80px) var(--space-7) var(--media-detail-indent);
+    scrollbar-width: thin;
+}
+
+.media-detail__pane--flush {
+    padding-top: 0;
+}
+
+/* Overview's first page stops at its width on a 1080p screen, as File's facts do, so on a wider
+   one the overview keeps a readable line and the ratings stay beside it. */
+.media-detail__columns {
+    display: grid;
+    grid-auto-columns: minmax(min-content, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-12);
+    max-width: 1700px;
+}
+
+.media-detail__block--wide {
+    grid-column: span 2;
+}
+
+/* The ratings keep room for three tiles that each name their scale in full, which a file's
+   four columns would otherwise squeeze. */
+.media-detail__block--ratings {
+    min-width: 400px;
+}
+
+.media-detail__block-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: 24px;
+    margin: 0 0 var(--space-4);
+}
+
+.media-detail__block-end {
+    margin-left: auto;
+}
+
+/* The end of a source's head row: a note on the source, then its own button. */
+.media-detail__head-end {
+    display: flex;
+    flex-shrink: 1;
+    gap: var(--space-5);
+    align-items: center;
+    min-width: 0;
+}
+
+/* A short note in the head row's empty room, right-aligned and only as wide as its words, which
+   wraps before it pushes the button out, so the sheet loses no row to it. The note flows as one
+   run of text, so its icon stays beside its first word when it wraps. */
+.media-detail__head-note {
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    text-align: right;
+}
+
+.media-detail__head-note > i {
+    margin-right: var(--space-2);
+    color: var(--info-text);
+}
+
+.media-detail__head-note .btn--link {
+    margin-left: var(--space-2);
+}
+
+.media-detail__eyebrow {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.media-detail__block-title {
+    display: flex;
+    margin: 0 0 var(--space-2);
+    color: var(--text-emphasis);
+    font-size: var(--text-heading);
+}
+
+.media-detail__meta {
+    margin-bottom: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.media-detail__summary {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+.media-detail__summary--clamped {
+    -webkit-line-clamp: 4;
+}
+
+.media-detail__summary[hidden] {
+    display: none;
+}
+
+/* An artist's text keeps its own lines, in the Overview cut like an overview and in the title's
+   details whole. */
+.media-detail__summary--lines,
+.media-detail__summary--whole {
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.media-detail__summary--whole {
+    display: block;
+    max-width: 90ch;
+}
+
+.media-detail__artist-text {
+    margin-top: var(--space-8);
+}
+
+.media-detail__muted {
+    color: var(--text-muted);
+}
+
+.media-detail__genres {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+}
+
+.media-detail__genres .media-detail__meta {
+    margin: 0 0 0 var(--space-3);
+}
+
+.media-detail__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    align-content: start;
+}
+
+/* The ratings' marks stand on the 28px grounds below. */
+.media-detail__tiles--ratings {
+    --stat-tile-mark-size: 28px;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* A rating is a `stat-tile--mark`: the site's logo beside the score, with the scale's name
+   under the score, short enough that three rows, the nine a title can have, fit the first page
+   whole. A scale with no logo in the set shows the rating star in its place.
+
+   The logo sits on a 28px square of its brand's own dark ground, `--imdb-bg` and the rest, and
+   draws its file for a dark ground, which are the same in both themes, so each mark looks the
+   same in the light and the dark theme. Drawn on the tile alone, Plex's dark square vanished into
+   the dark theme's tile and Sonarr's and Jellyfin's marks changed file with the theme. The star of a
+   scale with no logo stands in the same 28px column. */
+.media-detail__rating-ground {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-md);
+    background: var(--media-detail-rating-ground);
+}
+
+.media-detail__rating-mark {
+    --logo-light-display: none;
+    --logo-dark-display: block;
+
+    width: 20px;
+    height: 20px;
+}
+
+/* The gold's icon role, as on the peek card, which a light theme deepens to show on its sheet. */
+.media-detail__rating-star {
+    color: var(--accent2-icon);
+    font-size: var(--text-md);
+    text-align: center;
+}
+
+/* Overview's two pages: the overview and ratings, then the title's details. The pane snaps
+   to the top of each, and each is as tall as the pane, so neither rests half in view. The
+   first page leaves room at its foot for the details' heading, which tells the reader the
+   second page is there and puts no cut-off row at the pane's edge. The first page's snap point
+   takes in the pane's top padding, and the second has its own. sheet.php renders the
+   modifier only when the details page is there. */
+.media-detail__pane.media-detail__pane--pages {
+    --media-detail-fold: calc(var(--space-7) + 24px);
+    padding-bottom: 0;
+    scroll-snap-type: y mandatory;
+}
+
+.media-detail__pane.media-detail__pane--pages > .media-detail__page {
+    scroll-snap-align: start;
+}
+
+.media-detail__pane.media-detail__pane--pages > .media-detail__columns {
+    box-sizing: border-box;
+    min-height: calc(100% - var(--media-detail-fold));
+    scroll-margin-top: var(--space-7);
+}
+
+.media-detail__fold {
+    box-sizing: border-box;
+    min-height: calc(100% + var(--space-7));
+    padding-top: var(--space-7);
+}
+
+.media-detail__fold-head {
+    display: flex;
+    align-items: center;
+    height: 24px;
+    margin: 0;
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* A part a pane loads on its first open: the title's details under Overview, and the cast. */
+.media-detail__lazy {
+    display: block;
+}
+
+/* A grid of label and value pairs, two or three pairs to a row. */
+.media-detail__facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+    margin: 0;
+    font-size: var(--text-caption);
+}
+
+.media-detail__facts--three {
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+}
+
+/* A narrow pane has no room for a value beside each of three labels, so fewer pairs share a row. */
+@media (width < 1200px) {
+    .media-detail__facts--three {
+        grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+    }
+}
+
+@media (width < 960px) {
+    .media-detail__facts--three {
+        grid-template-columns: max-content minmax(0, 1fr);
+    }
+}
+
+.media-detail__facts dt {
+    color: var(--text-muted);
+}
+
+.media-detail__facts dd {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* What a person chose for the title's metadata, over its details. */
+.media-detail__choices {
+    grid-template-columns: max-content minmax(0, 1fr);
+    margin-bottom: var(--space-4);
+}
+
+/* A notice over the overview or a source's facts. */
+.media-detail__callout {
+    margin-bottom: var(--space-4);
+}
+
+/* What the app locked of a title on a media server, with its Unlock, one server to a line. */
+.media-detail__locks {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.media-detail__lock-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-4);
+}
+
+/* Names that are each a value of their own, such as alternate titles, one to a line, with the
+   rest behind Show N More. */
+.media-detail__name-lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.media-detail__name-line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.media-detail__name-more {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.media-detail__name-more > summary {
+    color: var(--accent-text);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.media-detail__name-more > summary::-webkit-details-marker {
+    display: none;
+}
+
+.media-detail__name-more[open] > summary {
+    display: none;
+}
+
+/* File: the name and the folder as a head over a rule, then the facts beside the tiles. The
+   facts stop at their width on a 1080p screen, so on a wider one each value stays near its
+   label and the tiles stay beside them. */
+.media-detail__file {
+    display: grid;
+    grid-template-columns: minmax(0, 1400px) 300px;
+    gap: var(--space-12);
+}
+
+.media-detail__file-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+    padding-bottom: var(--space-6);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.media-detail__file-name,
+.media-detail__file-folder {
+    display: flex;
+    min-width: 0;
+}
+
+.media-detail__file-name {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.media-detail__file-folder {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.media-detail__folder-icon {
+    margin-right: var(--space-3);
+}
+
+.media-detail__truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The row over a pane's table: Tracks' filter by kind with Edit Tracks at its end, or a
+   comparison's volumes and notes with Columns at its end, or the eyebrow of Totals. It is as
+   tall as a row holding a control even when it holds text alone, so the table always starts a
+   gap under the tabs, on the sheet's ground, and its sticky header pins over the row only once
+   the pane scrolls. It keeps to one line, and the volumes in it fold rather than wrap. */
+.media-detail__filters {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: calc(var(--ctl-height-sm) + var(--space-6) + var(--space-4));
+    padding: var(--space-6) 0 var(--space-4);
+}
+
+.media-detail__filters-end {
+    margin-left: auto;
+}
+
+/* Order: how a series' files fit each order, and beside it the order each metadata provider
+   follows, a form to a provider. On a narrower pane the choices move under the orders, and a line
+   over them says which are chosen. The choices take 400px, so each line of what the stored
+   episodes hold, such as "TVDB's episodes are in the Absolute Order, from the media manager.",
+   stays on one line. */
+.media-detail__order {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    gap: var(--space-8) var(--space-12);
+    max-width: 1700px;
+}
+
+/* In a narrower window the choices take 340px, so the orders beside them keep the room their
+   table needs, and a line of what the stored episodes hold may wrap. */
+@media (width < 1500px) {
+    .media-detail__order {
+        grid-template-columns: minmax(0, 1fr) 340px;
+    }
+}
+
+.media-detail__order-fit {
+    min-width: 0;
+}
+
+.media-detail__order-now {
+    display: none;
+    margin: 0;
+    font-size: var(--text-label);
+}
+
+.media-detail__order-set,
+.media-detail__order-forms {
+    display: grid;
+    align-content: start;
+    gap: var(--space-6) var(--space-12);
+}
+
+@media (width < 1200px) {
+    .media-detail__order {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .media-detail__order-source,
+    .media-detail__order-choices {
+        display: contents;
+    }
+
+    .media-detail__order-now {
+        display: block;
+        order: -1;
+    }
+
+    .media-detail__order-forms {
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+}
+
+/* A series' episode order for a metadata provider: the order, and what the stored episodes
+   hold. The label and its dropdown share the first row and every line runs under both, so the
+   Order tab shows both providers' choices and the description without a scroll. */
+.media-detail__episode-order {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+}
+
+.media-detail__episode-order > * {
+    grid-column: 1 / -1;
+}
+
+.media-detail__episode-order > .media-detail__episode-order-label {
+    grid-row: 1;
+    grid-column: 1;
+}
+
+.media-detail__episode-order > .media-detail__episode-order-field {
+    grid-row: 1;
+    grid-column: 2;
+}
+
+.media-detail__episode-order-field {
+    max-width: 300px;
+}
+
+.media-detail__episode-order-label {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.media-detail__episode-order-text {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+/* A comparison's volumes, or a folder's subfolders, take the room the row has left and fold
+   the ones that do not fit into a +N item, which app/media-panel-sheet adds and which opens a
+   menu of the folded ones. The kind filter and the note keep their width. */
+.media-detail__volumes {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+/* Each volume keeps its width, so the ones that do not fit spill and fold rather than squeeze. */
+.media-detail__volumes > .segmented-control__item {
+    flex: none;
+}
+
+.media-detail__file-kinds,
+.media-detail__filters > .media-detail__note {
+    flex: none;
+}
+
+/* A folder's Files: the kind chosen hides the rows of every other kind. */
+
+.media-detail__comparison[data-file-filter="video"] tr[data-file-kind]:not([data-file-kind="video"]),
+.media-detail__comparison[data-file-filter="audio"] tr[data-file-kind]:not([data-file-kind="audio"]),
+.media-detail__comparison[data-file-filter="subtitle"] tr[data-file-kind]:not([data-file-kind="subtitle"]),
+.media-detail__comparison[data-file-filter="image"] tr[data-file-kind]:not([data-file-kind="image"]),
+.media-detail__comparison[data-file-filter="text"] tr[data-file-kind]:not([data-file-kind="text"]),
+.media-detail__comparison[data-file-filter="other"] tr[data-file-kind]:not([data-file-kind="other"]) {
+    display: none;
+}
+
+.media-detail__pane[data-track-filter="video"] tr[data-track-kind]:not([data-track-kind="video"]),
+.media-detail__pane[data-track-filter="audio"] tr[data-track-kind]:not([data-track-kind="audio"]),
+.media-detail__pane[data-track-filter="subtitle"] tr[data-track-kind]:not([data-track-kind="subtitle"]) {
+    display: none;
+}
+
+/* A value that differs from the others, marked with a dot after it. A value cut in the middle
+   shares one line with its dot, so the mark never starts a line of its own. */
+.media-detail__odd {
+    color: var(--info-text);
+    font-weight: 600;
+}
+
+.media-detail__odd-cut {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.media-detail__odd:not(.media-detail__cut)::after,
+.media-detail__odd-cut::after {
+    content: "";
+    flex: none;
+    align-self: center;
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: var(--space-3);
+    border-radius: 50%;
+    background: var(--info);
+    vertical-align: 1px;
+}
+
+/* Sources: one at a time, picked from a list that says which ones differ. The source's facts
+   stop at their width on a 1080p screen, as File's do. */
+.media-detail__sources {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1500px);
+    gap: var(--space-10);
+}
+
+.media-detail__source-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+/* A source is a choice of one, so it takes the button's corner, as a segmented control's frame does. */
+.media-detail__source-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-5);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-label);
+    text-align: left;
+    cursor: pointer;
+}
+
+.media-detail__source-item:hover {
+    background: var(--bg-hover);
+}
+
+.media-detail__source-item.is-active {
+    background: var(--accent-bg);
+    color: var(--accent-text-emphasis);
+    font-weight: 600;
+}
+
+.media-detail__note {
+    margin-left: auto;
+    color: var(--info-text);
+    font-size: var(--text-micro);
+    font-weight: 600;
+}
+
+.media-detail__source-lines {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+}
+
+.media-detail__source-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.media-detail__source-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* The comparison hides the fields every source agrees on until Show Every Field. */
+.media-detail__source-body [data-show-every="0"] tr[data-same] {
+    display: none;
+}
+
+.media-detail__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.media-detail__list-label {
+    margin-right: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* Links: the media managers and servers, and the sites, each a column of the same rows. */
+/* Up to three lists side by side: the managers and servers, the sites with IDs of their own,
+   and the lookups by another site's ID. */
+.media-detail__link-lists {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 420px));
+    gap: var(--space-14);
+}
+
+.media-detail__list-heading {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* A list owns its columns and each row is a subgrid of them, so the name column is as wide
+   as the longest name in that list, such as MusicBrainz Artist, and the rows still line up. */
+.media-detail__link-list {
+    display: grid;
+    grid-template-columns: 22px minmax(92px, max-content) minmax(0, 1fr) max-content;
+    align-content: start;
+    column-gap: var(--space-5);
+}
+
+.media-detail__link-list > .media-detail__list-heading {
+    grid-column: 1 / -1;
+}
+
+.media-detail__link-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: 26px;
+    border-bottom: 1px solid var(--border-muted);
+    font-size: var(--text-caption);
+}
+
+.media-detail__link-row:last-child {
+    border-bottom: 0;
+}
+
+.media-detail__link-row > a {
+    color: var(--text-emphasis);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.media-detail__link-row > a:hover {
+    color: var(--accent-text);
+}
+
+.media-detail__link-row > .state-dot {
+    justify-self: center;
+}
+
+.media-detail__link-row > .media-detail__muted {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-detail__connection,
+    .media-detail__id {
+        transition: none;
+    }
+}
+
+/* The title's details, which Overview loads: what the title is, what the library holds of it,
+   and the format and language counts across its files, each table a column as wide as what it
+   holds, so a value stays beside its label. The columns wrap to a new row on a narrow pane. */
+.detail-source-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-6) var(--space-10);
+    padding-top: var(--space-2);
+}
+
+.detail-source-grid > .chip-tooltip-table {
+    flex: none;
+    width: auto;
+    min-width: 100px;
+    max-width: 300px;
+    margin: 0;
+}
+
+/* The cast, which the Cast pane loads: actors in as many columns as the pane has room for, each
+   a photo beside the name with the character under it. A pane up to 1080p wide holds four, a
+   wider one adds a column for every 340px, and a narrower one drops to three, then two, then
+   one, since a column is never narrower than 220px. */
+.detail-cast-list {
+    --detail-cast-gap: var(--space-6);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(clamp(220px, (100% - 3 * var(--detail-cast-gap)) / 4, 340px), 1fr));
+    gap: var(--space-4) var(--detail-cast-gap);
+}
+
+.detail-cast-row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.detail-cast-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.detail-cast-photo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.detail-cast-initials {
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.detail-cast-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.detail-cast-image[hidden] {
+    display: none;
+}
+
+.detail-cast-name {
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.detail-cast-character,
+.detail-cast-more {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.detail-cast-more {
+    margin-top: var(--space-5);
+}
+
+/* Episodes, Tracklist, a folder's Files and its Totals: a table that fills its pane, under a
+   row holding the volume control and the note on what a mark means. */
+.media-detail__comparison {
+    display: block;
+}
+
+/* A row that opens its file reads as the rest of the row, and its title takes the keyboard. */
+.media-detail__file-open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: inherit;
+}
+
+/* Tags: one group per source, side by side while they fit. A group lists its tags under its
+   heading, then says how they change. */
+.media-detail__tag-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: var(--space-8) var(--space-12);
+}
+
+.media-detail__tag-group > .media-detail__list-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.media-detail__tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.media-detail__tag-group > .media-detail__note {
+    margin: 0 0 var(--space-2);
+    font-weight: 400;
+}
+
+/* The sheet below the Narrow breakpoint: a pane takes the panel's whole width. The pin and the
+   chevron hang over the sheet's top edge, at the end of the tabs, so no pane keeps a gutter for
+   them. */
+@media (width < 960px) {
+    .media-detail__band {
+        --tabs-end: 76px;
+    }
+
+    .media-detail__pane {
+        padding-right: var(--media-detail-pad);
+    }
+
+    .media-detail__columns {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-8) var(--space-10);
+    }
+
+    .media-detail__columns > .media-detail__block--wide:first-child,
+    .media-detail__block--ratings {
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .media-detail__block--wide {
+        grid-column: auto;
+    }
+
+    .media-detail__tiles--ratings {
+        grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    }
+
+    /* A page taller than the pane scrolls through to its end before the next one. */
+    .media-detail__pane.media-detail__pane--pages {
+        scroll-snap-type: none;
+    }
+
+    .media-detail__file {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-7);
+    }
+
+    .media-detail__tiles--file {
+        grid-row: 1;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .media-detail__facts dd {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .media-detail__link-lists {
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: var(--space-8) var(--space-10);
+    }
+
+    .media-detail__link-list {
+        grid-template-columns: 22px max-content minmax(0, 1fr) minmax(0, auto);
+    }
+
+    .media-detail__link-row > .copy-slot {
+        min-width: 0;
+    }
+
+    .media-detail__link-row .media-detail__id-number {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+/* A folder's file name, cut in its middle where its column has no room for it. */
+.media-detail__name > .copy-slot {
+    max-width: 100%;
+}
+
+.media-detail__name .media-detail__file-open {
+    display: flex;
+    min-width: 0;
+}
+
+/* A folder's Files: each column but the name and Full Path, such as Folder, Size, or Modified,
+   takes the width its values need on one line, and Subtitle Files does so up to a cap past which
+   a value is cut in the middle. The name takes what is left. While Full Path shows a value it
+   takes a third of that room beside the name's two thirds, cut in the middle as the name is. The
+   two shares add up to the whole row, because a table gives what percentages leave over to the
+   other columns. A width of 0 holds a column at the width of its longest value, which no wrap
+   lets shrink. */
+.media-detail__files .media-detail__fit {
+    width: 0;
+    white-space: nowrap;
+}
+
+.media-detail__files td.media-detail__capped > .data-table__cut {
+    max-width: 18em;
+}
+
+.media-detail__files--shared td.data-table__name {
+    width: 67%;
+}
+
+.media-detail__files--shared td.media-detail__shared {
+    width: 33%;
+    max-width: 0;
+}
+
+.media-detail__files th.media-detail__shared {
+    width: 0;
+    white-space: nowrap;
+}
+
+.media-detail__files td.media-detail__shared.data-table__empty {
+    width: 0;
+}
+
+/* An album's artist beside its overview. Where the ratings would go under both, they go over them,
+   so they stay in sight. A track's or a disc's block takes the first place, and the artist then
+   takes a row. */
+@media (width < 1400px) {
+    .media-detail__pane.media-detail__pane--artist {
+        scroll-snap-type: none;
+    }
+
+    .media-detail__columns--artist {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-6) var(--space-10);
+    }
+
+    .media-detail__columns.media-detail__columns--artist > .media-detail__block--wide {
+        grid-column: auto;
+    }
+
+    .media-detail__columns--artist > .media-detail__block:not(.media-detail__block--wide) ~ .media-detail__block--artist {
+        grid-column: 1 / -1;
+    }
+
+    .media-detail__columns--artist > .media-detail__block--ratings {
+        order: -1;
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .media-detail__columns--artist .media-detail__tiles--ratings {
+        grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    }
+}

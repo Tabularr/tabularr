@@ -1,0 +1,119 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\Health;
+
+use App\Config\AppSettingsRepository;
+use App\Core\Health\HealthSeverity;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Cleanup\HeldConfigRemoval;
+use App\Library\Health\BulkDeletionGuardHealthCheck;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The half of the refusal that makes it usable.
+ *
+ * Without this the guard turns a mass deletion into an install that silently declines to
+ * apply its own config.json, which from the outside is indistinguishable from an install
+ * where editing config.json does nothing at all.
+ */
+final class BulkDeletionGuardHealthCheckTest extends TestCase
+{
+    public function testNothingIsReportedWhenNoSyncHasBeenRefused(): void
+    {
+        self::assertSame([], $this->check([])->issues());
+    }
+
+    public function testARefusedSyncIsReportedWithBothCountsAndTheShare(): void
+    {
+        $issues = $this->check([
+            'config_sync.blocked_affected'   => 136787,
+            'config_sync.blocked_live_total' => 136994,
+        ])->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame(BulkDeletionGuardHealthCheck::KEY, $issues[0]->key);
+        self::assertSame(HealthSeverity::Warning, $issues[0]->severity);
+        self::assertStringContainsString('136,787', $issues[0]->message);
+        self::assertStringContainsString('136,994', $issues[0]->message);
+        self::assertStringContainsString('99.8%', $issues[0]->message);
+        self::assertSame('/settings/status#health', $issues[0]->actionUrl, 'the user needs somewhere to go, not just a number');
+    }
+
+    /**
+     * The message has to carry both ways out, because nothing in the input tells them
+     * apart: a config.json that does not know this database, and a config.json that
+     * really did drop those libraries. A save on the Libraries page is neither, because after a
+     * restore it keeps what the person means to remove.
+     */
+    public function testTheMessageNamesBothAnswersAndNoSaveOnTheLibrariesPage(): void
+    {
+        $issues = $this->check([
+            'config_sync.blocked_affected'   => 136787,
+            'config_sync.blocked_live_total' => 136994,
+        ])->issues();
+
+        self::assertStringContainsString('This happens when config.json does not match the database, as it can after a restore. In the Health section of the ' . SettingsPath::Status->value . ' page', $issues[0]->message);
+        self::assertStringContainsString('page, press Remove Held Libraries when the libraries were taken out of config.json on purpose, or press Keep Held Libraries when config.json is wrong', $issues[0]->message);
+        self::assertStringContainsString("as it can be after a restore, and config.json then takes the libraries in Tabularr's database in place of its own.", $issues[0]->message);
+        self::assertStringContainsString('correct the libraries in config.json', $issues[0]->message);
+        self::assertStringContainsString('nothing was changed', $issues[0]->message);
+        self::assertStringNotContainsString(SettingsPath::Libraries->value, $issues[0]->message);
+    }
+
+    /**
+     * A zero counter is the retired record, not a refusal of nothing. The sync retires
+     * these rows on completion, and a check that reported "0 files were not deleted"
+     * would keep the topbar lit forever after the fault was fixed.
+     */
+    public function testAZeroedRecordIsNotReported(): void
+    {
+        self::assertSame([], $this->check([
+            'config_sync.blocked_affected'   => 0,
+            'config_sync.blocked_live_total' => 136994,
+        ])->issues());
+    }
+
+    /** Half a record cannot be described, so it is not reported as half a fault. */
+    public function testAPartialRecordIsNotReported(): void
+    {
+        self::assertSame([], $this->check(['config_sync.blocked_affected' => 136787])->issues());
+    }
+
+    /**
+     * "I could not tell" is not a fault to report, the HealthCheck contract, and a check
+     * that reported its own read failure would make the health list the thing needing
+     * debugging.
+     */
+    public function testAnUnreadableSettingsStoreReportsNothing(): void
+    {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturn(Result::databaseFailure('app_settings unreadable'));
+
+        self::assertSame([], $this->checkOver($settings)->issues());
+    }
+
+    /** @param array<string, int> $stored */
+    private function check(array $stored): BulkDeletionGuardHealthCheck
+    {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturnCallback(
+            static fn(string $key): Result => Result::successWithArray(
+                array_key_exists($key, $stored) ? ['value' => $stored[$key]] : [],
+                '',
+                LogLevel::Debug,
+            ),
+        );
+
+        return $this->checkOver($settings);
+    }
+
+    private function checkOver(AppSettingsRepository $settings): BulkDeletionGuardHealthCheck
+    {
+        return new BulkDeletionGuardHealthCheck(new HeldConfigRemoval($settings, self::createStub(ResultHandler::class)));
+    }
+}

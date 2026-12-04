@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Custom Format Score",
+  "category": "Releases",
+  "description": "Colors custom format scores green above zero, gray at zero, and red below zero.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "TRaSH",
+    "CF",
+    "score",
+    "negative"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "cfs_negative",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "custom_format_score"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cfs_zero",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "custom_format_score"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cfs_positive",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "custom_format_score"
+          }
+        ],
+        "operator": "gt",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      }
+    ]
+  }
+}

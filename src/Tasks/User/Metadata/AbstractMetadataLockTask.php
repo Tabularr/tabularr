@@ -1,0 +1,290 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Metadata;
+
+use App\Config\Config;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\MetadataLocks\LockField;
+use App\MediaServer\MetadataLocks\LockRefusal;
+use App\MediaServer\MetadataLocks\LockResult;
+use App\MediaServer\MetadataLocks\LockResultKind;
+use App\MediaServer\MetadataLocks\MetadataLockRun;
+use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
+use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\MetadataChangeFact;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\Results\TaskResultRepository;
+
+/**
+ * What the two lock tasks share: one row for each series or movie, which stands for its chosen files,
+ * and the reasons.
+ */
+abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface
+{
+    #[SkipReason(when: 'The file belongs to no series or movie of the library, or lies outside its title folder.')]
+    private const string NOT_SERIES = 'The file belongs to no series or movie';
+
+    #[SkipReason(when: 'Set Episode Order in Plex, Rename to Episode Order, or a .plexmatch task changes the series while its episodes are to be locked, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    private const string BUSY = 'Another task is working on the series';
+
+    #[SkipReason(when: 'No enabled Plex connection holds the series or the movie, as of its last sync.', blocked: true)]
+    private const string NOT_THERE = 'It is not in Plex';
+
+    #[SkipReason(when: 'Plex matched the series or the movie to another work, and *Skip Wrong Episodes* is on.', blocked: true)]
+    private const string ANOTHER_WORK = 'Plex shows it as another series or movie';
+
+    #[SkipReason(when: '*Allow Locking Metadata* is off in the connection. A dry run needs no permission.', blocked: true)]
+    private const string NOT_ALLOWED = "Allow Locking Metadata is off in Tabularr's {server} connection";
+
+    #[SkipReason(when: 'Plex shows every chosen episode or movie wrong, with no match, or empty, or shows other items than its last sync or the dry run. The details say which.', blocked: true)]
+    private const string NOTHING_TO_LOCK = 'Nothing in the series or movie can be locked';
+
+    #[SkipReason(when: 'Every chosen field is locked in Plex, by Tabularr, a person, or another app.')]
+    private const string LOCKED_ALREADY = 'It is locked already';
+
+    #[SkipReason(when: 'No chosen field is locked, or only locks that the task leaves.')]
+    private const string NOTHING_TO_UNLOCK = 'The series or movie has nothing to unlock';
+
+    #[SkipReason(when: 'The Plex connection reaches another server than the one Tabularr locked the series or movie on, by its machine identifier. Nothing there is unlocked, and the locks stay in the record until that server answers at the connection again, or until Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets them.', blocked: true)]
+    private const string ANOTHER_SERVER = 'Its locks are on another Plex server';
+
+    #[SkipReason(when: 'The connection or its permission was changed while the task ran, or Plex stopped answering, and every series and movie after that is left.', blocked: true)]
+    private const string ENDED = 'The run ended before it reached the series or movie';
+
+    /** What a run keeps of a series or movie it could not finish, so that a retry of its row takes the same. */
+    private const string FAILED_GROUP = 'metadata-lock-failed-';
+    private const string KEPT_FILES = 'files';
+    private const string KEPT_PREVIEWED = 'previewed';
+    protected const string KEPT_ITEMS = 'items';
+
+    private ?MetadataLockRun $run = null;
+
+    /** @var array<string, list<string>> the chosen files, by title folder */
+    private array $chosen = [];
+
+    public function __construct(
+        Config $config,
+        LoggerInterface $logger,
+        ResultHandler $resultHandler,
+        private readonly TitlePathResolver $titlePathResolver,
+        private readonly MetadataLockRunFactory $runs,
+        private readonly TaskResultRepository $results,
+        protected readonly TaskRunOptions $taskRunOptions,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /**
+     * What this task does to one series or movie.
+     *
+     * @param list<string> $paths The chosen files of it.
+     * @param array<string, string>|null $preview What a dry run showed of it, null for none.
+     */
+    abstract protected function processSeries(MetadataLockRun $run, string $titlePath, array $paths, ?array $preview): LockResult;
+
+    /**
+     * What the dry run this run carries out showed of one series or movie, null where it carries out none.
+     *
+     * @return Result<array<string, string>|null>
+     */
+    protected function preview(string $titlePath): Result
+    {
+        /** @var Result<array<string, string>|null> */
+        return Result::success('The run carries out no dry run.', LogLevel::Debug);
+    }
+
+    /** The durable note a file's history keeps of it. */
+    abstract protected function fact(string $fields): MetadataChangeFact;
+
+    #[\Override]
+    public function getDefaultBatchMode(): string
+    {
+        return BatchMode::TITLE;
+    }
+
+    /** One file for each title folder, which stands for the ones that were chosen. */
+    #[\Override]
+    public function narrowFoundFiles(array $files): array
+    {
+        $this->run = null;
+        $this->chosen = [];
+        $first = [];
+        foreach ($files as $file) {
+            $titlePath = $this->titlePathResolver->getTitlePath($file);
+            $first[$titlePath === '' ? $file : $titlePath] ??= $file;
+            if ($titlePath !== '') {
+                $this->chosen[$titlePath][] = $file;
+            }
+        }
+
+        return array_values($first);
+    }
+
+    /** The series or movie the row stands for, named by its title folder, because the run takes one file for each title folder. */
+    #[\Override]
+    public function rowSubject(string $path): string
+    {
+        $titlePath = $this->titlePathResolver->getTitlePath($path);
+
+        return $titlePath === '' ? '' : basename(PathNormalizer::toUnix($titlePath));
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $titlePath = $this->titlePathResolver->getTitlePath($taskRunFile->getRealPath());
+        if ($titlePath === '') {
+            return ItemResult::skipped(TaskSkip::of(self::NOT_SERIES));
+        }
+        $this->run ??= $this->runs->create();
+        if ($this->run->ended() !== '') {
+            return ItemResult::skipped(TaskSkip::of(self::ENDED)->withDetail(FileReportDetail::text($this->run->ended())));
+        }
+        $paths = $this->chosen[$titlePath] ?? [$taskRunFile->getRealPath()];
+        unset($this->chosen[$titlePath]);
+        $result = $this->settleSeries($this->run, $titlePath, $taskRunFile->getRealPath(), $paths);
+
+        return match ($result->kind) {
+            LockResultKind::Failed  => Result::commandFailure('The series or movie could not be finished')->withCause($result->failure ?? Result::runtimeFailure('The run ended early'))->withCategory(LogCategory::forClass(self::class)),
+            LockResultKind::Refused => $this->refused($result),
+            LockResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report(self::report($result))->build()),
+            LockResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange($this->fact($result->fields))->report(self::report($result))->build()),
+        };
+    }
+
+    /**
+     * A series or movie with what a run that could not finish it had, where this one retries it. That run's row
+     * stands for its chosen files, and the retry is given the row's own file alone.
+     *
+     * @param list<string> $paths
+     */
+    private function settleSeries(MetadataLockRun $run, string $titlePath, string $file, array $paths): LockResult
+    {
+        $retried = $this->runOptions->getRetriedJobId();
+        $kept = $retried === null ? Result::successWithArray([], '', LogLevel::Debug) : $this->keptBy($retried, self::FAILED_GROUP . hash('sha256', $titlePath));
+        if ($kept->isFailure()) {
+            return LockResult::failed($kept);
+        }
+        $shown = $this->preview($titlePath);
+        if ($shown->isFailure()) {
+            return LockResult::failed($shown);
+        }
+        $preview = $shown->getValue();
+        $files = Cast::toNonEmptyStringList($kept->getValue()[self::KEPT_FILES] ?? []);
+        if (in_array($file, $files, true)) {
+            $paths = array_values(array_unique([...$paths, ...$files]));
+            $preview ??= Cast::toBool($kept->getValue()[self::KEPT_PREVIEWED] ?? false) ? self::items($kept->getValue()) : null;
+        }
+        $result = $this->processSeries($run, $titlePath, $paths, $preview);
+        if ($result->kind === LockResultKind::Failed) {
+            $this->recorder()?->recordGroup(self::FAILED_GROUP . hash('sha256', $titlePath), null, [self::KEPT_FILES => $paths, self::KEPT_PREVIEWED => $preview !== null, self::KEPT_ITEMS => $preview ?? []]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    protected static function items(array $values): array
+    {
+        return array_map(Cast::toString(...), Cast::toStringKeyedArray($values[self::KEPT_ITEMS] ?? []));
+    }
+
+    /**
+     * @param array<string, LockField> $switches The options that choose a field, by key.
+     * @return list<LockField>
+     */
+    protected function fields(array $switches): array
+    {
+        $fields = [];
+        foreach ($switches as $option => $field) {
+            if (Cast::toBool($this->taskRunOptions->get($option, true))) {
+                $fields[] = $field;
+            }
+        }
+
+        return $fields;
+    }
+
+    /** The run's recorder, whose values the run it is a preview of reads. Null on the command line. */
+    protected function recorder(): ?TaskResultRecorder
+    {
+        return $this->getResultRecorder();
+    }
+
+    /**
+     * What a run kept under a name, null where it kept nothing.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    protected function keptBy(int $jobId, string $groupKey): Result
+    {
+        return $this->results->findGroupValues($jobId, $groupKey)->log($this->resultHandler, __METHOD__);
+    }
+
+    /** @return Result<ProcessOutcome> */
+    private function refused(LockResult $result): Result
+    {
+        $skip = match ($result->refusal) {
+            LockRefusal::Busy                => TaskSkip::of(self::BUSY),
+            LockRefusal::NotThere, null      => TaskSkip::of(self::NOT_THERE),
+            LockRefusal::AnotherWork         => TaskSkip::of(self::ANOTHER_WORK),
+            LockRefusal::NotAllowed          => TaskSkip::of(self::NOT_ALLOWED, server: $result->server),
+            LockRefusal::NothingToLock       => TaskSkip::of(self::NOTHING_TO_LOCK),
+            LockRefusal::LockedAlready       => TaskSkip::of(self::LOCKED_ALREADY),
+            LockRefusal::NothingToUnlock     => TaskSkip::of(self::NOTHING_TO_UNLOCK),
+            LockRefusal::AnotherServer       => TaskSkip::of(self::ANOTHER_SERVER),
+        };
+        foreach (self::details($result) as $detail) {
+            $skip = $skip->withDetail($detail);
+        }
+
+        return $result->refusal?->isDone() === true ? ItemResult::unchanged($skip) : ItemResult::skipped($skip);
+    }
+
+    private static function report(LockResult $result): FileReport
+    {
+        $report = FileReport::summary($result->summary);
+        foreach (self::details($result) as $detail) {
+            $report = $report->withDetail($detail);
+        }
+
+        return $report;
+    }
+
+    /** @return list<FileReportDetail> */
+    private static function details(LockResult $result): array
+    {
+        $details = array_map(FileReportDetail::text(...), $result->details);
+        foreach ($result->episodes as $label => $episodes) {
+            $details[] = FileReportDetail::tags($label, $episodes, FileReportTagTone::Kept);
+        }
+
+        return $details;
+    }
+}

@@ -1,0 +1,162 @@
+--- a/ext/standard/proc_open.c
++++ b/ext/standard/proc_open.c
+@@ -35,7 +35,7 @@
+ #include <fcntl.h>
+ #endif
+ 
+-#if defined(HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP) || defined(HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR)
++#if defined(HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP) || defined(HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR) || defined(__GLIBC__)
+ /* Only defined on glibc >= 2.29, FreeBSD CURRENT, musl >= 1.1.24,
+  * MacOS Catalina or later..
+  * It should be possible to modify this so it is also
+@@ -59,6 +59,26 @@
+ #define POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR posix_spawn_file_actions_addchdir_np
+ #elif defined(HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR)
+ #define POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR posix_spawn_file_actions_addchdir
++#elif !defined(HAVE_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP)
++/* Tabularr's Linux runtime is built against glibc 2.28. Its posix_spawn() starts a child with
++ * CLONE_VM and CLONE_VFORK and copies no page tables, and it lacks
++ * posix_spawn_file_actions_addchdir_np(). glibc 2.29 and later have that, so it is looked up when
++ * a spawn asks for a working directory. Without it the spawn fails rather than starting the
++ * child in the wrong directory. */
++#include <dlfcn.h>
++#include <errno.h>
++static int tabularr_spawn_addchdir(posix_spawn_file_actions_t *actions, const char *path)
++{
++	int (*addchdir)(posix_spawn_file_actions_t *, const char *);
++
++	*(void **) &addchdir = dlsym(RTLD_DEFAULT, "posix_spawn_file_actions_addchdir_np");
++	return addchdir ? addchdir(actions, path) : ENOSYS;
++}
++#define POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR tabularr_spawn_addchdir
++/* Marks that POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR can fail with ENOSYS at run time on this build,
++ * which is true only for tabularr_spawn_addchdir() above. The real posix_spawn_file_actions_addchdir(_np)
++ * is resolved at link time and never returns ENOSYS. */
++#define TABULARR_ADDCHDIR_MAY_BE_MISSING 1
+ #else
+ #define POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR posix_spawn_file_actions_addchdir_np
+ #endif
+@@ -1181,6 +1201,30 @@
+ 	return SUCCESS;
+ }
+ #endif
++#ifdef TABULARR_ADDCHDIR_MAY_BE_MISSING
++/* Identical to the HAVE_FORK-only close_parentends_of_pipes() above, kept under its own name
++ * because USE_POSIX_SPAWN is always defined on glibc here, which already defines that name with
++ * the posix_spawn_file_actions_t signature. Used only by the fork() fallback below, when this
++ * glibc has no posix_spawn_file_actions_addchdir_np(). */
++static zend_result close_parentends_of_pipes_fork(descriptorspec_item *descriptors, int ndesc)
++{
++	for (int i = 0; i < ndesc; i++) {
++		if (descriptors[i].type != DESCRIPTOR_TYPE_STD) {
++			close(descriptors[i].parentend);
++		}
++		if (descriptors[i].childend != descriptors[i].index) {
++			if (dup2(descriptors[i].childend, descriptors[i].index) < 0) {
++				php_error_docref(NULL, E_WARNING, "Unable to copy file descriptor %d (for pipe) into " \
++					"file descriptor %d: %s", descriptors[i].childend, descriptors[i].index, strerror(errno));
++				return FAILURE;
++			}
++			close(descriptors[i].childend);
++		}
++	}
++
++	return SUCCESS;
++}
++#endif
+ #endif
+ 
+ static void close_all_descriptors(descriptorspec_item *descriptors, int ndesc)
+@@ -1402,6 +1446,9 @@
+ #elif defined(USE_POSIX_SPAWN)
+ 	posix_spawn_file_actions_t factions;
+ 	int r;
++#ifdef TABULARR_ADDCHDIR_MAY_BE_MISSING
++	bool use_fork_fallback = false;
++#endif
+ 	posix_spawn_file_actions_init(&factions);
+ 
+ 	if (close_parentends_of_pipes(&factions, descriptors, ndesc) == FAILURE) {
+@@ -1411,22 +1458,71 @@
+ 
+ 	if (cwd) {
+ 		r = POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR(&factions, cwd);
++#ifdef TABULARR_ADDCHDIR_MAY_BE_MISSING
++		if (r == ENOSYS) {
++			/* This glibc has no posix_spawn_file_actions_addchdir_np(). Run this one child the
++			 * way every child ran before posix_spawn() support existed, rather than failing a
++			 * spawn the fork() path below has always been able to do. */
++			use_fork_fallback = true;
++		} else
++#endif
+ 		if (r != 0) {
+ 			php_error_docref(NULL, E_WARNING, ZEND_TOSTR(POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR) "() failed: %s", strerror(r));
++			posix_spawn_file_actions_destroy(&factions);
++			goto exit_fail;
+ 		}
+ 	}
+ 
+-	if (argv) {
+-		r = posix_spawnp(&child, ZSTR_VAL(command_str), &factions, NULL, argv, (env.envarray ? env.envarray : environ));
+-	} else {
+-		r = posix_spawn(&child, "/bin/sh" , &factions, NULL,
+-				(char * const[]) {"sh", "-c", ZSTR_VAL(command_str), NULL},
+-				env.envarray ? env.envarray : environ);
+-	}
+-	posix_spawn_file_actions_destroy(&factions);
+-	if (r != 0) {
+-		php_error_docref(NULL, E_WARNING, "posix_spawn() failed: %s", strerror(r));
+-		goto exit_fail;
++#ifdef TABULARR_ADDCHDIR_MAY_BE_MISSING
++	if (use_fork_fallback) {
++		posix_spawn_file_actions_destroy(&factions);
++
++		child = fork();
++
++		if (child == 0) {
++			/* This is the child process */
++
++			if (close_parentends_of_pipes_fork(descriptors, ndesc) == FAILURE) {
++				_exit(127);
++			}
++
++			php_ignore_value(chdir(cwd));
++
++			if (argv) {
++				/* execvpe() is non-portable, use environ instead. */
++				if (env.envarray) {
++					environ = env.envarray;
++				}
++				execvp(ZSTR_VAL(command_str), argv);
++			} else {
++				if (env.envarray) {
++					execle("/bin/sh", "sh", "-c", ZSTR_VAL(command_str), NULL, env.envarray);
++				} else {
++					execl("/bin/sh", "sh", "-c", ZSTR_VAL(command_str), NULL);
++				}
++			}
++
++			php_error_docref(NULL, E_WARNING, "Exec failed: %s", strerror(errno));
++			_exit(127);
++		} else if (child < 0) {
++			php_error_docref(NULL, E_WARNING, "Fork failed: %s", strerror(errno));
++			goto exit_fail;
++		}
++	} else
++#endif
++	{
++		if (argv) {
++			r = posix_spawnp(&child, ZSTR_VAL(command_str), &factions, NULL, argv, (env.envarray ? env.envarray : environ));
++		} else {
++			r = posix_spawn(&child, "/bin/sh" , &factions, NULL,
++					(char * const[]) {"sh", "-c", ZSTR_VAL(command_str), NULL},
++					env.envarray ? env.envarray : environ);
++		}
++		posix_spawn_file_actions_destroy(&factions);
++		if (r != 0) {
++			php_error_docref(NULL, E_WARNING, "posix_spawn() failed: %s", strerror(r));
++			goto exit_fail;
++		}
+ 	}
+ #elif defined(HAVE_FORK)
+ 	/* the Unix way */

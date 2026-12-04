@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Audio Tracks",
+  "category": "Tracks",
+  "description": "Shows each file's audio tracks with their titles, codecs, channels, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.",
+  "keywords": [
+    "audio",
+    "sound",
+    "channels",
+    "languages",
+    "narrow"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.audio_count",
+      "label": "#",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.track_id",
+      "label": "ID",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.title",
+      "label": "Title",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.codec_id",
+      "label": "Codec",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.channels",
+      "label": "Channels",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.language_normalized",
+      "label": "Language",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.default",
+      "label": "Default",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.forced",
+      "label": "Forced",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

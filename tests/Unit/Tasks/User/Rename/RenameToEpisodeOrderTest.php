@@ -1,0 +1,969 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Core\Exceptions\FileNotFoundException;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\TransferOptions;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Library\Merge\MetadataMergeService;
+use App\Library\Rename\SidecarFiles;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaServer\Plexmatch\PlexmatchNumbers;
+use App\MediaServer\SeriesWriters\SeriesTwins;
+use App\MediaServer\SeriesWriters\SeriesWriters;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackStart;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\ItemResolution;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Manage\FollowingSidecars;
+use App\Tasks\User\Rename\EpisodeRenameRun;
+use App\Tasks\User\Rename\EpisodeRenameRunFactory;
+use App\Tasks\User\Rename\RenameMoveList;
+use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Tasks\User\Rename\SeriesRenameGroup;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
+use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\EpisodeRenameDatabaseTest;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\SeriesWritersFactory;
+
+#[CoversClass(RenameToEpisodeOrder::class)]
+#[CoversClass(EpisodeRenameRun::class)]
+#[CoversClass(EpisodeRenameRunFactory::class)]
+#[CoversClass(SeriesRenameGroup::class)]
+#[UsesClass(RenameMoveList::class)]
+final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
+{
+    /** @var array<string, array<string, mixed>> The job's groups by key. */
+    private array $groups = [];
+
+    /** @var list<array<string, mixed>> The job's moves. */
+    private array $moves = [];
+
+    /** @var array<int, int> When the run that wrote each move of {@see $moves} began writing its list, by the move's index. */
+    private array $movesSince = [];
+
+    /** @var list<array{0: list<string>, 1: bool, 2: list<string>}> */
+    private array $told = [];
+
+    private ?FileTransfer $transfer = null;
+
+    /** The queue a run claims its files through, when a test watches the claims. */
+    private ?\App\Tasks\Jobs\TaskQueueRepository $claims = null;
+
+    private string $closingNote = '';
+
+    /** Whether the job's move list takes no entry, as when the data folder's disk is full. */
+    private bool $undoListRefuses = false;
+
+    /** @var array{places: array<string, string>, foreign: bool} */
+    private array $plexmatch = ['places' => [], 'foreign' => false];
+
+    public function testASeriesIsRenamedWithItsSubtitlesAndItsEmptiedFolderGoes(): void
+    {
+        $this->twoSeasonsIntoOne();
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21.en.srt', 'subtitle');
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([
+            'Season 01/Show - S01E01 - Title 11.mkv' => 'bytes of Season 01/Show - S01E01 - Title 11.mkv',
+            'Season 01/Show - S01E02 - Title 12.mkv' => 'bytes of Season 01/Show - S01E02 - Title 12.mkv',
+            'Season 01/Show - S01E03 - Title 21.en.srt' => 'subtitle',
+            'Season 01/Show - S01E03 - Title 21.mkv' => 'bytes of Season 02/Show - S02E01 - Title 21.mkv',
+            'Season 01/Show - S01E04 - Title 22.mkv' => 'bytes of Season 02/Show - S02E02 - Title 22.mkv',
+        ], $this->onDisk());
+        self::assertDirectoryDoesNotExist($this->show . '/Season 02');
+        $first = $outcomes['Show - S02E01 - Title 21.mkv'];
+        self::assertSame('Renamed, with 1 sidecar file, and moved to Season 01', $first->report?->summary);
+        self::assertSame([OutputKind::Move, OutputKind::MoveAuxiliary], array_map(static fn(OutputFile $output): OutputKind => $output->kind, $first->outputs));
+        self::assertSame('Renamed and moved to Season 01', $outcomes['Show - S02E02 - Title 22.mkv']->report?->summary);
+        self::assertSame('The file already has its number in the order', $outcomes['Show - S01E01 - Title 11.mkv']->report?->summary);
+        self::assertSame(
+            ['Show - S02E01 - Title 21.mkv', 'Show - S02E01 - Title 21.en.srt', 'Show - S02E02 - Title 22.mkv'],
+            array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves),
+        );
+        self::assertSame(
+            '4 of 4 files stand in TMDB Aired. 2 changed their numbers, and 2 moved from Season 02 to Season 01.',
+            $this->groups['series:' . $this->show]['summary'],
+        );
+    }
+
+    public function testADryRunChangesNothingAndSaysWhatItWould(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+
+        $outcomes = $this->runTask([], dryRun: true);
+
+        self::assertSame($before, $this->onDisk());
+        $outcome = $outcomes['Show - S02E01 - Title 21.mkv'];
+        self::assertTrue($outcome->wouldChange);
+        self::assertSame('Would be renamed and moved to Season 01', $outcome->report?->summary);
+        self::assertStringContainsString('Show - S01E03 - Title 21.mkv', (string) json_encode($outcome->report->toJson()));
+        self::assertSame('4 of 4 files stand in TMDB Aired. 2 change their numbers, and 2 move from Season 02 to Season 01.', $this->groups['series:' . $this->show]['summary']);
+        self::assertSame([], $this->told);
+    }
+
+    public function testASkippedSeriesSaysWhyOnItsLineAndOnEveryFile(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->episode('Season 02/Show - S02E11 - The Long Tide.mkv', 2, [11], ['']);
+        $this->episode('Season 02/Show - S02E12 - Salt.mkv', 2, [12], ['x'], 'review');
+        $this->order[] = [1, 9, 'x'];
+
+        $outcomes = $this->runTask([]);
+
+        $group = $this->groups['series:' . $this->show];
+        self::assertSame(['Skipped. The order does not hold 2 of 6 files.', 'skipped', 'S02E11 has no place in it. S02E12 waits for your review.', 1, 'themoviedb'], [
+            $group['summary'], $group['result'], $group['detail'], $group['compare'], $group['service'],
+        ]);
+        foreach ($outcomes as $outcome) {
+            self::assertSame([ItemResolution::Skipped, 'The order does not hold 2 of 6 files'], [$outcome->resolution, $outcome->report?->summary]);
+        }
+        self::assertSame([], $this->moves);
+    }
+
+    public function testASeriesSonarrHoldsSaysSo(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at) VALUES (1, 4, 'sonarr', '7', '" . self::NOW . "', '" . self::NOW . "')");
+
+        $outcomes = $this->runTask([]);
+
+        self::assertSame('Sonarr manages this series and would rename its files back', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertSame('Skipped. Sonarr manages this series and would rename its files back.', $this->groups['series:' . $this->show]['summary']);
+    }
+
+    public function testRenameInPartRenamesTheRest(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->episode('Season 02/Show - S02E11.mkv', 2, [11], ['']);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::IN_PART => true, RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertTrue($outcomes['Show - S02E01 - Title 21.mkv']->changed);
+        self::assertSame('The order gives the file no number', $outcomes['Show - S02E11.mkv']->report?->summary);
+        self::assertFileExists($this->show . '/Season 02/Show - S02E11.mkv');
+    }
+
+    public function testNothingIsRenamedWhenWatchHistoryCannotBeSaved(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->onPlex();
+        $before = $this->onDisk();
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::dependencyFailure('Plex was not saved. It does not answer.'));
+
+        $outcomes = $this->runTask([], watchHistory: $service);
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame('Watch history could not be saved', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+    }
+
+    public function testWatchHistoryIsSavedForTheSeriesThatChangeAndTheMediaServersAreTold(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->onPlex();
+        $service = $this->createMock(WatchPutBackService::class);
+        $service->expects(self::once())->method('begin')
+            ->with([$this->show], ['plex-1' => ['900' => 'Show']], 'Rename to Episode Order')
+            ->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+
+        $this->runTask([], watchHistory: $service);
+
+        self::assertSame([[[$this->show], true, [
+            $this->show . '/Season 01/Show - S01E03 - Title 21.mkv',
+            $this->show . '/Season 01/Show - S01E04 - Title 22.mkv',
+        ]]], $this->told);
+        self::assertSame(['episodes' => 2, 'dry_run' => false, 'asked' => true], $this->groups[SeriesRenameGroup::SERVER_KEY]);
+    }
+
+    public function testASeriesThatStaysIsNotSaved(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->onPlex();
+        $this->order = [[1, 1, 'e11'], [1, 2, 'e12'], [2, 1, 'e21'], [2, 2, 'e22']];
+        $service = $this->createMock(WatchPutBackService::class);
+        $service->expects(self::never())->method('begin');
+
+        $this->runTask([], watchHistory: $service);
+
+        self::assertSame('4 of 4 files stand in TMDB Aired. None changes its number.', $this->groups['series:' . $this->show]['summary']);
+    }
+
+    public function testAFileThatAppearsAtANewNameIsNeverOverwrittenAndWhatWaitsForItStays(): void
+    {
+        // S01E02 waits for S01E03 to leave its name, and a stranger takes the name S01E03 goes to.
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->episode('Season 01/Show S01E03.mkv', 1, [3], ['c']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b'], [1, 4, 'c']];
+        $taken = $this->show . '/Season 01/Show S01E04.mkv';
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], afterPlan: static function () use ($taken): void {
+            file_put_contents($taken, 'stranger');
+        });
+
+        self::assertSame('stranger', file_get_contents($taken));
+        self::assertSame([
+            'Season 01/Show S01E01.mkv' => 'bytes of Season 01/Show S01E01.mkv',
+            'Season 01/Show S01E02.mkv' => 'bytes of Season 01/Show S01E02.mkv',
+            'Season 01/Show S01E03.mkv' => 'bytes of Season 01/Show S01E03.mkv',
+            'Season 01/Show S01E04.mkv' => 'stranger',
+        ], $this->onDisk());
+        self::assertSame('A file with the new name already exists', $outcomes['Show S01E03.mkv']->report?->summary);
+        self::assertSame('Another file still has the new number', $outcomes['Show S01E02.mkv']->report?->summary);
+        self::assertSame('Another file still has the new number', $outcomes['Show S01E01.mkv']->report?->summary);
+    }
+
+    /**
+     * A step that throws ends the file in the batch engine without a word to the task, so the file
+     * that waits for its number asks whether that file was renamed, not whether it stayed.
+     */
+    public function testAFileWaitsForANumberWhoseFileAStepThatThrewLeftInPlace(): void
+    {
+        // The names differ, so only the number S01E02 ties the two files together. The first renames
+        // in its folder and its step throws, and the second moves from another folder.
+        $this->episode('Season 01/Show S01E02 - Bar.mkv', 1, [2], ['b']);
+        $this->episode('Season 02/Show S02E01 - Foo.mkv', 2, [1], ['a']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+        $real = FileTransferFactory::sameDevice();
+        $transfer = self::createStub(FileTransfer::class);
+        $transfer->method('rename')->willThrowException(new FileNotFoundException('The share went away.'));
+        $transfer->method('move')->willReturnCallback($real->move(...));
+        $transfer->method('createDirectory')->willReturnCallback($real->createDirectory(...));
+        $this->transfer = $transfer;
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([
+            'Season 01/Show S01E02 - Bar.mkv' => 'bytes of Season 01/Show S01E02 - Bar.mkv',
+            'Season 02/Show S02E01 - Foo.mkv' => 'bytes of Season 02/Show S02E01 - Foo.mkv',
+        ], $this->onDisk());
+        self::assertSame('Another file still has the new number', $outcomes['Show S02E01 - Foo.mkv']->report?->summary);
+    }
+
+    public function testAShareThatRefusesLeavesEveryFileAtItsName(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $this->transfer = FileTransferFactory::readOnlyUnder($this->root);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame(ItemResolution::Failed, $outcomes['Show - S02E01 - Title 21.mkv']->resolution);
+        self::assertSame([], $this->moves);
+    }
+
+    /** The claim holds every sidecar a file takes to its new number, so no other run changes a subtitle while it moves. */
+    public function testTheClaimHoldsEverySidecarTheRenameTakes(): void
+    {
+        $this->twoSeasonsIntoOne();
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21.en.srt', 'mine');
+        $claimed = [];
+        $this->claims = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
+        $this->claims->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along = []) use (&$claimed): Result {
+            $claimed[basename((string) $path)] = array_map(static fn(mixed $file): string => basename(is_string($file) ? $file : ''), $along);
+
+            return Result::successWithBool(true);
+        });
+        $this->claims->method('releaseFileClaim')->willReturn(Result::successWithInt(1));
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame(['Show - S02E01 - Title 21.en.srt'], $claimed['Show - S02E01 - Title 21.mkv'] ?? null);
+        self::assertFileExists($this->show . '/Season 01/Show - S01E03 - Title 21.en.srt');
+    }
+
+    public function testASidecarNameThatIsTakenKeepsItsVideo(): void
+    {
+        $this->twoSeasonsIntoOne();
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21.en.srt', 'mine');
+        file_put_contents($this->show . '/Season 01/Show - S01E03 - Title 21.en.srt', 'stranger');
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame('The sidecar name Show - S01E03 - Title 21.en.srt is taken', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertSame('stranger', file_get_contents($this->show . '/Season 01/Show - S01E03 - Title 21.en.srt'));
+        self::assertFileExists($this->show . '/Season 02/Show - S02E01 - Title 21.mkv');
+    }
+
+    /** A dry run says what the real run does, so a file whose sidecar name is taken is not one it would rename. */
+    public function testADryRunSaysThatASidecarNameIsTaken(): void
+    {
+        $this->twoSeasonsIntoOne();
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21.en.srt', 'mine');
+        file_put_contents($this->show . '/Season 01/Show - S01E03 - Title 21.en.srt', 'stranger');
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], dryRun: true);
+
+        self::assertSame('The sidecar name Show - S01E03 - Title 21.en.srt is taken', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertTrue($outcomes['Show - S02E02 - Title 22.mkv']->wouldChange);
+        self::assertSame('stranger', file_get_contents($this->show . '/Season 01/Show - S01E03 - Title 21.en.srt'));
+    }
+
+    /** A sidecar name that a rename earlier in the same plan frees is free in a dry run too, as it is when the real run gets there. */
+    public function testADryRunCountsASidecarNameAnEarlierRenameFreesAsFree(): void
+    {
+        $this->episode('Season 01/Show - S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show - S01E02.mkv', 1, [2], ['b']);
+        file_put_contents($this->show . '/Season 01/Show - S01E01.en.srt', 'one');
+        file_put_contents($this->show . '/Season 01/Show - S01E02.en.srt', 'two');
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+
+        $dry = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], dryRun: true);
+        $real = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertTrue($dry['Show - S01E01.mkv']->wouldChange);
+        self::assertTrue($dry['Show - S01E02.mkv']->wouldChange);
+        self::assertTrue($real['Show - S01E01.mkv']->changed);
+        self::assertSame('one', file_get_contents($this->show . '/Season 01/Show - S01E02.en.srt'));
+        self::assertSame('two', file_get_contents($this->show . '/Season 01/Show - S01E03.en.srt'));
+    }
+
+    /** The library shows a renamed file at its new number, with its item, and its matches go along, before the run is over. */
+    public function testEachFilesItemAndMatchesTakeItsNewNumberAtOnce(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->episode('Season 02/Show - S02E03-E04 - Two.mkv', 2, [3, 4], ['e23', 'e24']);
+        $this->order = [[1, 1, 'e11'], [1, 2, 'e12'], [1, 3, 'e21'], [1, 4, 'e22'], [1, 5, 'e23'], [1, 6, 'e24']];
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person' WHERE provider_id = 'e21'");
+        $held = [];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], beforeEnd: function () use (&$held): void {
+            $held = $this->rows("SELECT mei.media_item_id - 100 AS item, mv.number AS season, me.number, m.provider_id, m.state FROM media_entry_items mei
+                JOIN media_entries me ON me.id = mei.media_entry_id JOIN media_volumes mv ON mv.id = me.media_volume_id
+                JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id ORDER BY mei.media_item_id, mei.position");
+        });
+
+        self::assertSame([
+            [1, 1, 1, 'e11', 'sure'], [2, 1, 2, 'e12', 'sure'], [3, 1, 3, 'e21', 'person'], [4, 1, 4, 'e22', 'sure'],
+            [5, 1, 5, 'e23', 'sure'], [5, 1, 6, 'e24', 'sure'],
+        ], array_map(array_values(...), $held));
+        self::assertSame([], $this->rows('SELECT m.id FROM metadataprovider_entry_matches m WHERE NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_entry_id = m.media_entry_id)'));
+    }
+
+    /** Numbers that go around in a circle have no file that could go first. */
+    public function testFilesThatSwapTheirNumbersKeepTheirOwnMatches(): void
+    {
+        $this->episode('Season 01/Show - S01E01 - One.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show - S01E02 - Two.mkv', 1, [2], ['b']);
+        $this->episode('Season 01/Show - S01E03 - Three.mkv', 1, [3], ['c']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b'], [1, 1, 'c']];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([[1, 'c', 103], [2, 'a', 101], [3, 'b', 102]], array_map(array_values(...), $this->rows('SELECT me.number, m.provider_id, mei.media_item_id FROM metadataprovider_entry_matches m
+            JOIN media_entries me ON me.id = m.media_entry_id JOIN media_entry_items mei ON mei.media_entry_id = me.id ORDER BY me.number')));
+    }
+
+    /** A file that takes the number of one renamed before it does not keep that one's match. */
+    public function testANumberThatIsPassedOnPassesItsMatchOnToo(): void
+    {
+        $this->episode('Season 01/Show - S01E01 - One.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show - S01E02 - Two.mkv', 1, [2], ['b']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([[2, 'a'], [3, 'b']], array_map(array_values(...), $this->rows('SELECT me.number, m.provider_id FROM metadataprovider_entry_matches m JOIN media_entries me ON me.id = m.media_entry_id ORDER BY me.number')));
+    }
+
+    /** Two versions of an episode share one item, so a run that ends between them leaves the item at the first one's new number. */
+    public function testAVersionThatKeptItsNameIsRenamedByTheNextRun(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->version(103, 'Season 02/Show - S02E01 - Title 21 - 2160p.mkv');
+        $taken = $this->show . '/Season 01/Show - S01E03 - Title 21 - 2160p.mkv';
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], afterPlan: static function () use ($taken): void {
+            file_put_contents($taken, 'stranger');
+        });
+        self::assertFileExists($this->show . '/Season 02/Show - S02E01 - Title 21 - 2160p.mkv');
+        self::assertFileExists($this->show . '/Season 01/Show - S01E03 - Title 21.mkv');
+        // The library learns the new names, as the run's reconciler has it, and the stranger goes.
+        $this->exec("UPDATE media_files SET file_path = '{$this->show}/Season 01/Show - S01E03 - Title 21.mkv' WHERE id = 103");
+        $this->exec("UPDATE media_files SET file_path = '{$this->show}/Season 01/Show - S01E04 - Title 22.mkv' WHERE id = 104");
+        unlink($taken);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertTrue($outcomes['Show - S02E01 - Title 21 - 2160p.mkv']->changed, $outcomes['Show - S02E01 - Title 21 - 2160p.mkv']->report->summary ?? '');
+        self::assertFileExists($taken);
+    }
+
+    /** A subtitle that could not follow stays at the old name, so no other video may take that name. */
+    public function testAFileWhoseSidecarStayedKeepsItsNameFromTheNext(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+        $subtitle = $this->show . '/Season 01/Show S01E02.en.srt';
+        file_put_contents($subtitle, 'of the second');
+        $this->transfer = FileTransferFactory::refusingToMoveFrom($subtitle);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertFileExists($this->show . '/Season 01/Show S01E03.mkv');
+        self::assertFileExists($subtitle);
+        self::assertSame("Another file's Show S01E02.en.srt is at the new name", $outcomes['Show S01E01.mkv']->report?->summary);
+        self::assertFileDoesNotExist($this->show . '/Season 01/Show S01E02.mkv');
+    }
+
+    /**
+     * The moves the task wrote down show whose subtitle stayed behind, so a later run moves it to its
+     * video at the new number and the next video takes the name it held.
+     */
+    public function testALaterRunMovesASubtitleThatStayedBehindToItsVideo(): void
+    {
+        $this->subtitleStaysBehind();
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([
+            'Season 01/Show S01E02.mkv' => 'bytes of Season 01/Show S01E01.mkv',
+            'Season 01/Show S01E03.en.srt' => 'of the second',
+            'Season 01/Show S01E03.mkv' => 'bytes of Season 01/Show S01E02.mkv',
+        ], $this->onDisk());
+        self::assertTrue($outcomes['Show S01E01.mkv']->changed, $outcomes['Show S01E01.mkv']->report->summary ?? '');
+        $subtitleMove = array_values(array_filter($this->moves, static fn(array $move): bool => str_ends_with(Cast::toString($move['old_path'] ?? ''), '.srt')));
+        self::assertSame([[
+            'old_path' => $this->show . '/Season 01/Show S01E02.en.srt',
+            'new_path' => $this->show . '/Season 01/Show S01E03.en.srt',
+            RenameMoveList::SIDECAR_OF_KEY => $this->show . '/Season 01/Show S01E03.mkv',
+        ]], $subtitleMove);
+    }
+
+    /** A subtitle no written move names stays where it is, and keeps the video that would take its name. */
+    public function testASubtitleNoRecordNamesStillKeepsTheNextVideoFromItsName(): void
+    {
+        $this->subtitleStaysBehind();
+        $this->moves = [];
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertFileExists($this->show . '/Season 01/Show S01E02.en.srt');
+        self::assertFileExists($this->show . '/Season 01/Show S01E01.mkv');
+        self::assertSame("Another file's Show S01E02.en.srt is at the new name", $outcomes['Show S01E01.mkv']->report?->summary);
+    }
+
+    /**
+     * A subtitle written at the old name after the earlier rename, such as one a video that took the
+     * name and was deleted since left behind, is not the moved video's, so it stays where it is and
+     * still keeps the next video from the name.
+     */
+    public function testASubtitleWrittenAfterTheMoveIsNotCarriedOn(): void
+    {
+        $this->subtitleStaysBehind();
+        $subtitle = $this->show . '/Season 01/Show S01E02.en.srt';
+        touch($subtitle, time() + 120);
+        clearstatcache();
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertFileExists($subtitle);
+        self::assertFileDoesNotExist($this->show . '/Season 01/Show S01E03.en.srt');
+        self::assertFileExists($this->show . '/Season 01/Show S01E01.mkv');
+        self::assertSame("Another file's Show S01E02.en.srt is at the new name", $outcomes['Show S01E01.mkv']->report?->summary);
+    }
+
+    /** A first run renames S01E02 to S01E03, its subtitle cannot follow, and the library learns the new name. */
+    private function subtitleStaysBehind(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+        $subtitle = $this->show . '/Season 01/Show S01E02.en.srt';
+        file_put_contents($subtitle, 'of the second');
+        $this->transfer = FileTransferFactory::refusingToMoveFrom($subtitle);
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertFileExists($this->show . '/Season 01/Show S01E03.mkv');
+        self::assertFileExists($subtitle);
+        $this->exec("UPDATE media_files SET file_path = '{$this->show}/Season 01/Show S01E03.mkv', filename = 'Show S01E03.mkv' WHERE file_path = '{$this->show}/Season 01/Show S01E02.mkv'");
+        $this->transfer = null;
+    }
+
+    public function testTheClosingLineCountsTheNfoFilesThatMovedAlong(): void
+    {
+        $this->twoSeasonsIntoOne();
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21.nfo', 'x');
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21-thumb.jpg', 'x');
+        file_put_contents($this->show . '/Season 01/Show - S01E01 - Title 11.nfo', 'of a file that keeps its number');
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], dryRun: true);
+        self::assertSame('1 NFO file would move along and keep its old number. A media server that reads NFO files goes by it.', $this->closingNote);
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertSame('1 NFO file moved along and keeps its old number. A media server that reads NFO files goes by it.', $this->closingNote);
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertSame('', $this->closingNote);
+    }
+
+    /** The process may end right after the rename, and the undo needs the entry then. */
+    public function testAMoveIsWrittenDownBeforeItIsMade(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $seen = [];
+        $this->transfer = $this->transferThat(function (string $from) use (&$seen): void {
+            $seen[basename($from)] = array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves);
+        });
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame(['Show - S02E01 - Title 21.mkv'], $seen['Show - S02E01 - Title 21.mkv'] ?? null);
+    }
+
+    /** A rename the undo could not find again is not made, because Undo is what the task promises. */
+    public function testAFileWhoseUndoEntryCannotBeWrittenKeepsItsName(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $this->undoListRefuses = true;
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        self::assertFalse($outcomes['Show - S02E01 - Title 21.mkv']->changed);
+        self::assertSame([], $this->moves);
+    }
+
+    /**
+     * A move that throws before the file reached its new number takes its entry away, so the undo
+     * lists no rename that was never made.
+     */
+    public function testAMoveThatThrowsLeavesNoEntryForAnUndo(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $this->transfer = FileTransferFactory::recordingMoves(static function (): never {
+            // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a step that ends before the move)
+            throw new \RuntimeException('The disk went away.');
+        });
+
+        try {
+            $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+            // @phpstan-ignore catch.swallowedException (the throw is the step under test, and the entry is what it checks)
+        } catch (\RuntimeException) {
+            // Whether the batch ends the run or only the file, the entry is gone.
+        }
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame([], $this->moves);
+    }
+
+    public function testEachMoveSaysWhichFileItWas(): void
+    {
+        $this->twoSeasonsIntoOne();
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([103, 104], array_column($this->moves, 'item_id'));
+    }
+
+    /** An undo after another change: a file that was there no more at the rename has a number an undone file had. */
+    public function testAnUndoGivesNoNumberAnotherFileHas(): void
+    {
+        $one = $this->episode('Season 01/Show - S01E13 - One.mkv', 1, [13], ['a']);
+        $two = $this->episode('Season 01/Show - S01E14 - Two.mkv', 1, [14], ['b']);
+        $this->episode('Season 01/Show - S01E15 - Three.mkv', 1, [15], ['c']);
+        $this->episode('Season 02/Show - S02E01 - New.mkv', 2, [1], ['d']);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('free')->willReturn(Result::success());
+        $run = $this->runs($service, self::createStub(LibraryChangeBroadcaster::class))->create();
+        self::assertTrue($run->begin([$this->show], false, 'Undo Rename')->isSuccess());
+
+        self::assertSame([$one => 'S02E01'], $run->keptByNumber([
+            $one => $this->show . '/Season 02/Show - S02E01 - One.mkv',
+            $two => $this->show . '/Season 02/Show - S02E02 - Two.mkv',
+        ]));
+        // Two takes the number One leaves, and One stays.
+        self::assertSame([$one => 'S02E01', $two => 'S01E13'], $run->keptByNumber([
+            $one => $this->show . '/Season 02/Show - S02E01 - One.mkv',
+            $two => $this->show . '/Season 01/Show - S01E13 - Two.mkv',
+        ]));
+        // Files that trade numbers are free of each other once both are done.
+        self::assertSame([], $run->keptByNumber([
+            $one => $this->show . '/Season 01/Show - S01E14 - One.mkv',
+            $two => $this->show . '/Season 01/Show - S01E13 - Two.mkv',
+        ]));
+    }
+
+    /** @param \Closure(string): void $onMove Called right before a file moves to another folder. */
+    private function transferThat(\Closure $onMove): FileTransfer
+    {
+        $real = FileTransferFactory::sameDevice();
+        $transfer = self::createStub(FileTransfer::class);
+        $transfer->method('move')->willReturnCallback(static function (string $from, string $to, TransferOptions $options) use ($real, $onMove): Result {
+            $onMove($from);
+
+            return $real->move($from, $to, $options);
+        });
+        $transfer->method('rename')->willReturnCallback($real->rename(...));
+        $transfer->method('createDirectory')->willReturnCallback($real->createDirectory(...));
+
+        return $transfer;
+    }
+
+    private function version(int $itemId, string $name): void
+    {
+        $path = $this->show . '/' . $name;
+        file_put_contents($path, 'bytes of ' . $name);
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (190, {$itemId}, '{$path}', '" . basename($path) . "', 'mkv', 1, 1, '" . self::NOW . "')");
+    }
+
+    private function runs(WatchPutBackService $watchHistory, LibraryChangeBroadcaster $broadcaster): EpisodeRenameRunFactory
+    {
+        $merge = self::createStub(MetadataMergeService::class);
+        $merge->method('mergeTitles')->willReturn(Result::success());
+
+        return new EpisodeRenameRunFactory($this->renameRepository(), $this->renumberedItems(), $this->map(), $merge, $watchHistory, $broadcaster, new ResultHandler($this->logger), $this->planner(), $this->writers(), $this->plexmatchNumbers());
+    }
+
+    private function writers(): SeriesWriters
+    {
+        $putBack = self::createStub(WatchPutBackService::class);
+        $putBack->method('free')->willReturn(Result::success());
+
+        return SeriesWritersFactory::in($this->root . '/series-writers', self::createStub(SeriesTwins::class), $putBack);
+    }
+
+    private function plexmatchNumbers(): PlexmatchNumbers
+    {
+        $numbers = self::createStub(PlexmatchNumbers::class);
+        $numbers->method('of')->willReturnCallback(fn(): array => $this->plexmatch);
+
+        return $numbers;
+    }
+
+    private function onPlex(): void
+    {
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, title, created_at, updated_at) VALUES (1, 2, 'plex', '900', 'Show', '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param (\Closure(): void)|null $afterPlan Called after the run's plan and before its first rename.
+     * @param (\Closure(): void)|null $afterStart Called after the run planned every series.
+     * @param (\Closure(): void)|null $beforeEnd Called after the last batch, as the reconciler would be.
+     * @return array<string, ProcessOutcome> By the file's old name.
+     */
+    private function runTask(array $options, bool $dryRun = false, ?WatchPutBackService $watchHistory = null, ?\Closure $afterPlan = null, ?\Closure $beforeEnd = null, ?\Closure $afterStart = null): array
+    {
+        $config = self::createStub(Config::class);
+        $runOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $runOptions->method('isDryRun')->willReturn($dryRun);
+        $runOptions->method('isAskConnectionsToRescan')->willReturn(true);
+        $taskOptions = new TaskRunOptions();
+        $taskOptions->initialize($options);
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('afterRenumber')->willReturnCallback(function (array $titles, bool $ask, array $files): void {
+            $this->told[] = [Cast::toNonEmptyStringList($titles), $ask, Cast::toNonEmptyStringList($files)];
+        });
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('upsertGroup')->willReturnCallback(function (int $jobId, string $key, ?string $label, array $values): Result {
+            $this->groups[$key] = Cast::toStringKeyedArray($values);
+
+            return Result::successWithInt(1);
+        });
+        $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $key, string $list, array $item): Result {
+            if ($this->undoListRefuses) {
+                return Result::databaseFailure('database or disk is full');
+            }
+            $this->moves[] = Cast::toStringKeyedArray($item);
+            $this->movesSince[count($this->moves) - 1] = time();
+
+            return Result::successWithInt(1);
+        });
+        $results->method('dropLastOfGroupList')->willReturnCallback(function (): Result {
+            array_pop($this->moves);
+
+            return Result::successWithInt(1);
+        });
+        // Every run of a test writes job 7's list, so the list holds the moves of the earlier runs too.
+        $results->method('groupListItemsStartingWith')->willReturnCallback(function (string $groupKey, string $listKey, string $field, string $prefix): Result {
+            $rows = [];
+            foreach ($this->moves as $index => $move) {
+                if (str_starts_with(Cast::toString($move[$field] ?? ''), $prefix)) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $move, 'since' => $this->movesSince[$index] ?? null];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $handler = new ResultHandler($this->logger);
+        $transfer = $this->transfer ?? FileTransferFactory::sameDevice();
+        $sidecars = new SidecarFiles($transfer, $handler, FixedLongNameConfig::policy('refuse'), \Tests\Support\Library\OwedSidecarMovesFactory::repository());
+        if ($watchHistory === null) {
+            $watchHistory = self::createStub(WatchPutBackService::class);
+            $watchHistory->method('free')->willReturn(Result::success());
+        }
+        $task = new class ($config, $this->logger, $handler, $taskOptions, $this->planner(), $this->renameRepository(), $this->orders(), $this->runs($watchHistory, $broadcaster), $transfer, $sidecars, new FollowingSidecars($sidecars, $transfer, $handler, FixedLongNameConfig::policy('refuse')), $this->plexmatchNumbers()) extends RenameToEpisodeOrder {
+            public ?\Closure $afterPlan = null;
+
+            #[\Override]
+            protected function beforeBatch(BatchContext $batch): void
+            {
+                parent::beforeBatch($batch);
+                if ($this->afterPlan !== null) {
+                    ($this->afterPlan)();
+                }
+            }
+        };
+        $task->afterPlan = $afterPlan;
+        $paths = Cast::toNonEmptyStringList(array_column($this->rows('SELECT file_path FROM media_files WHERE deleted_at IS NULL ORDER BY file_path'), 'file_path'));
+        $files = array_map(static fn(string $path): TaskRunFile => new TaskRunFile($path), $paths);
+        $batch = new BatchContext($files);
+        $batch->setResultRecorder(new TaskResultRecorder($results, self::createStub(TaskJobLifecycleRepository::class), $this->logger, 7));
+        if ($this->claims !== null) {
+            $batch->setFileMutationClaim(new \App\Tasks\Batch\Locking\FileMutationClaim($this->claims, $this->logger, 7, new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock())));
+        }
+        $task->beforeRun($paths);
+        if ($afterStart !== null) {
+            $afterStart();
+        }
+        $task->processBatch($batch);
+        if ($beforeEnd !== null) {
+            $beforeEnd();
+        }
+        $task->afterRun();
+        $this->closingNote = $task->closingNote();
+
+        $outcomes = [];
+        foreach ($files as $file) {
+            $outcome = $batch->getOutcome($file);
+            self::assertNotNull($outcome, $file->getRealPath());
+            $outcomes[basename($file->getRealPath())] = $outcome;
+        }
+
+        return $outcomes;
+    }
+
+    public function testAVideosOwnFoldersGoAlong(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $season = $this->show . '/Season 02';
+        $this->folder($season . '/Show - S02E01 - Title 21.trickplay/320 - 10x10', '0.jpg');
+        $this->folder($season . '/Subs/Show - S02E01 - Title 21', '2_English.srt');
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertFileExists($this->show . '/Season 01/Show - S01E03 - Title 21.trickplay/320 - 10x10/0.jpg');
+        self::assertFileExists($this->show . '/Season 01/Subs/Show - S01E03 - Title 21/2_English.srt');
+        self::assertDirectoryDoesNotExist($season, 'The emptied Subs goes with its season.');
+        $outcome = $outcomes['Show - S02E01 - Title 21.mkv'];
+        self::assertSame('Renamed, with 2 sidecar folders, and moved to Season 01', $outcome->report?->summary);
+        self::assertContains(
+            [$this->show . '/Season 01/Subs/Show - S01E03 - Title 21/2_English.srt', OutputKind::MoveAuxiliary, $season . '/Subs/Show - S02E01 - Title 21/2_English.srt'],
+            array_map(static fn(OutputFile $output): array => [$output->path, $output->kind, $output->fromPath], $outcome->outputs),
+            'The library follows a subtitle in the folder.',
+        );
+        self::assertContains([$season . '/Subs/Show - S02E01 - Title 21', $this->show . '/Season 01/Subs/Show - S01E03 - Title 21', $this->show . '/Season 01/Show - S01E03 - Title 21.mkv'], array_map(
+            static fn(array $move): array => [$move['old_path'] ?? '', $move['new_path'] ?? '', $move['sidecar_of'] ?? ''],
+            $this->moves,
+        ), 'Undo knows the folder.');
+    }
+
+    /** A folder of a name two videos have is nobody's own, whichever of them goes first. */
+    public function testAFolderSeveralVideosShareStaysAndNoOtherVideoTakesItOver(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->version(102, 'Season 01/Show S01E02.mp4');
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+        $shared = $this->show . '/Season 01/Show S01E02.trickplay';
+        $this->folder($shared, '0.jpg');
+        $this->folder($this->show . '/Season 01/Subs/Show S01E02', '1.srt');
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertFileExists($this->show . '/Season 01/Show S01E03.mkv');
+        self::assertFileExists($this->show . '/Season 01/Show S01E03.mp4');
+        self::assertFileExists($shared . '/0.jpg');
+        self::assertFileExists($this->show . '/Season 01/Subs/Show S01E02/1.srt');
+        self::assertFileExists($this->show . '/Season 01/Show S01E01.mkv');
+        self::assertSame("Another file's Show S01E02.trickplay is at the new name", $outcomes['Show S01E01.mkv']->report?->summary);
+    }
+
+    public function testAFolderThatCannotMoveIsNamedAndKeepsItsName(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        $this->order = [[1, 2, 'a'], [1, 3, 'b']];
+        $folder = $this->show . '/Season 01/Show S01E02.trickplay';
+        $this->folder($folder, '0.jpg');
+        $this->transfer = FileTransferFactory::refusingToMoveFrom($folder);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertFileExists($this->show . '/Season 01/Show S01E03.mkv');
+        self::assertStringContainsString('Show S01E02.trickplay', (string) json_encode($outcomes['Show S01E02.mkv']->report?->toJson()));
+        self::assertSame("Another file's Show S01E02.trickplay is at the new name", $outcomes['Show S01E01.mkv']->report?->summary);
+    }
+
+    public function testADryRunNamesTheFolders(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->folder($this->show . '/Season 02/Show - S02E01 - Title 21.trickplay', '0.jpg');
+
+        $outcomes = $this->runTask([], dryRun: true);
+
+        self::assertSame('Would be renamed, with 1 sidecar folder, and moved to Season 01', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertDirectoryExists($this->show . '/Season 02/Show - S02E01 - Title 21.trickplay');
+    }
+
+    public function testASeriesAnotherTaskWorksOnIsLeftWhole(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $other = $this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, [$this->show])->getValue();
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame('Another task is working on the series', $outcomes['Show - S02E01 - Title 21.mkv']->report?->summary);
+        self::assertStringContainsString('Set Episode Order in Plex is working on it.', (string) json_encode($outcomes['Show - S02E01 - Title 21.mkv']->report->toJson()));
+        self::assertSame('Another task is working on the series', $outcomes['Show - S02E02 - Title 22.mkv']->report?->summary);
+        $other->release();
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertTrue($this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, [$this->show])->isSuccess(), 'It is given up with the run.');
+    }
+
+    /** Until the run has told the servers, what they show of the series is no longer so. */
+    public function testASeriesIsHeldUntilTheRunsEnd(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $held = null;
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], beforeEnd: function () use (&$held): void {
+            $held = $this->writers()->claim(SeriesWriters::SET_EPISODE_ORDER, [$this->show])->getMessage();
+        });
+
+        self::assertSame('Rename to Episode Order is working on it. Run this again when that has ended.', $held);
+    }
+
+    public function testNothingIsRenamedWhileMarksAreOwedThoughNoneAreSaved(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('free')->willReturn(Result::runtimeFailure('Another run changes Show.'));
+        $before = $this->onDisk();
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], watchHistory: $service);
+
+        self::assertSame($before, $this->onDisk());
+    }
+
+    /** A run over several series reads the marks of each again right before its first rename. */
+    public function testASeriesWhoseMarksCannotBeReadAgainIsLeftWhole(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->onPlex();
+        $before = $this->onDisk();
+        $service = $this->createMock(WatchPutBackService::class);
+        $start = new WatchPutBackStart(['Plex']);
+        $service->method('begin')->willReturn(Result::successWithObject($start));
+        $service->expects(self::once())->method('readAgain')->with($start, $this->show, ['plex-1' => ['900' => 'Show']])
+            ->willReturn(Result::dependencyFailure('Plex was not read again. Kim on Plex could not be read.'));
+        $run = $this->runs($service, self::createStub(LibraryChangeBroadcaster::class))->create();
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (2, 'Other', '{$this->root}/Other', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertTrue($run->begin([$this->show, $this->root . '/Other'], true, SeriesWriters::RENAME)->isSuccess());
+        self::assertSame('Plex was not read again. Kim on Plex could not be read.', $run->turn($this->show)->getMessage());
+        self::assertFalse($run->turn($this->show)->isRuntimeFailure(), 'The answer stays, and the servers are not asked for every file.');
+        self::assertTrue($run->turn($this->root . '/Third')->isFailure(), 'A series the run saved nothing of is not renamed.');
+        $run->release();
+        self::assertSame($before, $this->onDisk());
+    }
+
+    /** A series the run did not expect to rename is in none of its saves. */
+    public function testARefusedTurnSkipsEveryFileAndSaysWhy(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $before = $this->onDisk();
+        $order = $this->order;
+        $this->order = [[1, 1, 'e11'], [1, 2, 'e12'], [2, 1, 'e21'], [2, 2, 'e22']];
+
+        $outcomes = $this->runTask([], afterStart: function () use ($order): void {
+            $this->order = $order;
+        });
+
+        self::assertSame($before, $this->onDisk());
+        foreach (['Show - S02E01 - Title 21.mkv', 'Show - S02E02 - Title 22.mkv'] as $name) {
+            self::assertSame('Its watch history could not be read again', $outcomes[$name]->report?->summary);
+            self::assertStringContainsString('files changed after the run began', (string) json_encode($outcomes[$name]->report->toJson()));
+        }
+    }
+
+    /** The app's .plexmatch names the new files and numbers, those of files that keep their names too, and the undo knows what it said. */
+    public function testTheAppsPlexmatchTakesTheNewNumbers(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->plexmatch = ['places' => [
+            $this->show . '/Season 01/Show - S01E02 - Title 12.mkv' => '5:2',
+            $this->show . '/Season 02/Show - S02E01 - Title 21.mkv' => '5:3',
+        ], 'foreign' => false];
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([
+            $this->show . '/Season 01/Show - S01E03 - Title 21.mkv' => '1:3',
+            $this->show . '/Season 01/Show - S01E02 - Title 12.mkv' => '1:2',
+        ], $outcomes['Show - S02E01 - Title 21.mkv']->outputs[0]->plexPlaces);
+        self::assertSame([], $outcomes['Show - S02E02 - Title 22.mkv']->outputs[0]->plexPlaces, 'A file no line names gets none.');
+        self::assertSame([
+            $this->show . '/Season 01/Show - S01E02 - Title 12.mkv' => '5:2',
+            $this->show . '/Season 02/Show - S02E01 - Title 21.mkv' => '5:3',
+        ], $this->moves[0][RenameMoveList::LINES_KEY] ?? null);
+        self::assertArrayNotHasKey(RenameMoveList::LINES_KEY, $this->moves[1]);
+        self::assertSame('', $this->closingNote);
+    }
+
+    public function testAPlexmatchOfSomeoneElseStaysAndTheResultNamesTheSeries(): void
+    {
+        $this->twoSeasonsIntoOne();
+        $this->plexmatch = ['places' => [], 'foreign' => true];
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], dryRun: true);
+        self::assertSame('The .plexmatch of Show (2019) was not written by Tabularr and stays as it is.', $this->closingNote);
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+        self::assertSame('The .plexmatch of Show (2019) was not written by Tabularr and stays as it is.', $this->closingNote);
+        self::assertSame('Its .plexmatch was not written by Tabularr and stays as it is, so Plex goes by what it says.', $this->groups['series:' . $this->show]['detail']);
+    }
+
+    private function folder(string $path, string $file): void
+    {
+        mkdir($path, 0o777, true);
+        file_put_contents($path . '/' . $file, 'x');
+    }
+
+    /** The task carries the Experimental label, with the reason its tooltip shows. */
+    public function testTheTaskIsLabeledExperimental(): void
+    {
+        $definition = (new \App\Tasks\Execution\TaskRegistry())->get(\Tests\Support\Tasks\TaskKeys::of(RenameToEpisodeOrder::class));
+
+        self::assertNotNull($definition);
+        self::assertStringContainsString('Sonarr', $definition->experimentalReason());
+    }
+}

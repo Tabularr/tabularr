@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "AV1 Video",
+  "category": "Video",
+  "description": "Finds video encoded with AV1.",
+  "keywords": ["codec", "compression"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "AV1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

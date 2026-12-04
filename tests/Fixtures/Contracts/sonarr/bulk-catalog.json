@@ -1,0 +1,405 @@
+{
+    "product": "sonarr",
+    "case": "bulk-catalog",
+    "product_version": "4.0.19.3007",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The catalog endpoint ServarrBulkClient projects through itemKeys. A field read off a bulk item must appear here, or it is present on the targeted path and absent on this one.",
+    "trimmed": {
+        "/0/images": 4,
+        "/0/genres": 6,
+        "/1/images": 4,
+        "/1/seasons": 5,
+        "/1/genres": 7,
+        "/2/images": 4,
+        "/2/seasons": 5,
+        "/2/genres": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://sonarr.fixture/api/v3/series",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": true,
+        "headers": {},
+        "body": [
+            {
+                "title": "44.70.91",
+                "alternateTitles": [
+                    {
+                        "title": "96 15 81",
+                        "seasonNumber": -1
+                    },
+                    {
+                        "title": "32 03 86 - Fqe Rnltclmp",
+                        "seasonNumber": -1
+                    }
+                ],
+                "sortTitle": "642786",
+                "status": "ended",
+                "ended": true,
+                "overview": "Gbbr Yupoql, ty eovldvse jfrq kmgbbr yupoqlt, yr ovldvsedj rqmk g bruyup ql ftyreo ldvsedj. Qmkm b ruyupoql ftyreo ldvse Jfrq kmg br yupoql ftyr ov dvse, fr mkmgb Ruyu oqlt t reovldv ed frq kmgb ruyupo lt tyre vl vsedjfrq: mgbbruyu oql ftyreovldvsed fr Mkmg B. Yupoqlt ty Eov. 72, 1963. Mgbb uyupoql ftyreo ldvs djf qmkm bbru upo ltft re vl vsedjfr, kmg bruy poq tftyreov dv edjfrq kmg bruyup ql ftyr…",
+                "previousAiring": "2016-04-04T04:00:00Z",
+                "network": "Ewbj",
+                "airTime": "00:00",
+                "images": [
+                    {
+                        "coverType": "banner",
+                        "url": "/MediaCover/1/banner.jpg?lastWrite=639083419281629895",
+                        "remoteUrl": "https://link.fixture/dortvyg/odyiyryst/599293-z.jpg"
+                    },
+                    {
+                        "coverType": "poster",
+                        "url": "/MediaCover/1/poster.jpg?lastWrite=639083419282229912",
+                        "remoteUrl": "https://link.fixture/uptclpy/kkpeuuy/599293-6.jpg"
+                    },
+                    {
+                        "coverType": "fanart",
+                        "url": "/MediaCover/1/fanart.jpg?lastWrite=639083419283109936",
+                        "remoteUrl": "https://link.fixture/daotsvr/vugvue/jnlvohtg/599293-3.jpg"
+                    }
+                ],
+                "originalLanguage": {
+                    "id": 1,
+                    "name": "English"
+                },
+                "seasons": [
+                    {
+                        "seasonNumber": 0,
+                        "monitored": false,
+                        "statistics": {
+                            "episodeFileCount": 0,
+                            "episodeCount": 0,
+                            "totalEpisodeCount": 1,
+                            "sizeOnDisk": 0,
+                            "releaseGroups": [],
+                            "percentOfEpisodes": 0
+                        }
+                    },
+                    {
+                        "seasonNumber": 1,
+                        "monitored": true,
+                        "statistics": {
+                            "previousAiring": "2016-04-04T04:00:00Z",
+                            "episodeFileCount": 8,
+                            "episodeCount": 8,
+                            "totalEpisodeCount": 8,
+                            "sizeOnDisk": 8068073458,
+                            "releaseGroups": [
+                                "playWEB"
+                            ],
+                            "percentOfEpisodes": 100
+                        }
+                    }
+                ],
+                "year": 2016,
+                "path": "/fixtures/media/Hdeues/TV-MAIN/62.57.88 (2016) {tvdb-599293}",
+                "qualityProfileId": 7,
+                "seasonFolder": true,
+                "monitored": true,
+                "monitorNewItems": "all",
+                "useSceneNumbering": false,
+                "runtime": 55,
+                "tvdbId": 599293,
+                "tvRageId": 0,
+                "tvMazeId": 1320,
+                "tmdbId": 62881,
+                "firstAired": "2016-02-15T00:00:00Z",
+                "lastAired": "2016-04-04T00:00:00Z",
+                "seriesType": "standard",
+                "cleanTitle": "642786",
+                "imdbId": "tt8174959",
+                "titleSlug": "642786",
+                "rootFolderPath": "/fixtures/media/Hdeues/TV-MAIN",
+                "certification": "TV-MA",
+                "genres": [
+                    "Drama",
+                    "Mini-Series",
+                    "Mystery"
+                ],
+                "tags": [
+                    72,
+                    153,
+                    53
+                ],
+                "added": "2022-02-22T13:38:48Z",
+                "ratings": {
+                    "votes": 125590,
+                    "value": 8
+                },
+                "statistics": {
+                    "seasonCount": 1,
+                    "episodeFileCount": 8,
+                    "episodeCount": 8,
+                    "totalEpisodeCount": 9,
+                    "sizeOnDisk": 8068073458,
+                    "releaseGroups": [
+                        "playWEB"
+                    ],
+                    "percentOfEpisodes": 100
+                },
+                "languageProfileId": 1,
+                "id": 1
+            },
+            {
+                "title": "24 Lsjbipj",
+                "alternateTitles": [
+                    {
+                        "title": "24 Yvagf",
+                        "seasonNumber": -1
+                    }
+                ],
+                "sortTitle": "96 ymatstu",
+                "status": "ended",
+                "ended": true,
+                "overview": "Fjmay m ulngbbixc mom fvabrfgh ifjmay me lngb ixcymo, Fvab fghsifj aypm u ngbb-xcymomufvab fghsif ma pme lngbbix ymo. Fva rfghsif ma pm ulngbb xcy omufvabrf hsi jmaypm ul g bixcym mufvab fghs fjma pmeulngbbi cymomufv 19.2% if may meuln bbix.",
+                "previousAiring": "2018-07-06T04:43:00Z",
+                "network": "KUNQ",
+                "images": [
+                    {
+                        "coverType": "banner",
+                        "url": "/MediaCover/2/banner.jpg?lastWrite=639083419282509920",
+                        "remoteUrl": "https://link.fixture/jnqihjt/oqwmptehb/827092-z4.jpg"
+                    },
+                    {
+                        "coverType": "poster",
+                        "url": "/MediaCover/2/poster.jpg?lastWrite=639083419283229939",
+                        "remoteUrl": "https://link.fixture/hhsfruw/hieymwh/827092-93.jpg"
+                    },
+                    {
+                        "coverType": "fanart",
+                        "url": "/MediaCover/2/fanart.jpg?lastWrite=639083419284069963",
+                        "remoteUrl": "https://link.fixture/bibyrdm/douvrj/yociodrm/827092-33.jpg"
+                    }
+                ],
+                "originalLanguage": {
+                    "id": 1,
+                    "name": "English"
+                },
+                "seasons": [
+                    {
+                        "seasonNumber": 0,
+                        "monitored": false,
+                        "statistics": {
+                            "episodeFileCount": 0,
+                            "episodeCount": 0,
+                            "totalEpisodeCount": 17,
+                            "sizeOnDisk": 0,
+                            "releaseGroups": [],
+                            "percentOfEpisodes": 0
+                        }
+                    },
+                    {
+                        "seasonNumber": 1,
+                        "monitored": true,
+                        "statistics": {
+                            "previousAiring": "2015-04-10T04:00:00Z",
+                            "episodeFileCount": 13,
+                            "episodeCount": 13,
+                            "totalEpisodeCount": 13,
+                            "sizeOnDisk": 13790932710,
+                            "releaseGroups": [],
+                            "percentOfEpisodes": 100
+                        }
+                    },
+                    {
+                        "seasonNumber": 2,
+                        "monitored": true,
+                        "statistics": {
+                            "previousAiring": "2016-07-18T04:00:00Z",
+                            "episodeFileCount": 13,
+                            "episodeCount": 13,
+                            "totalEpisodeCount": 13,
+                            "sizeOnDisk": 13610871000,
+                            "releaseGroups": [],
+                            "percentOfEpisodes": 100
+                        }
+                    }
+                ],
+                "year": 2015,
+                "path": "/fixtures/media/Hdeues/TV-MAIN/14 Ijzzzng (2015) {tvdb-827092}",
+                "qualityProfileId": 1,
+                "seasonFolder": true,
+                "monitored": true,
+                "monitorNewItems": "all",
+                "useSceneNumbering": false,
+                "runtime": 43,
+                "tvdbId": 827092,
+                "tvRageId": 70600,
+                "tvMazeId": 614,
+                "tmdbId": 11164,
+                "firstAired": "2015-01-16T00:00:00Z",
+                "lastAired": "2018-07-06T00:00:00Z",
+                "seriesType": "standard",
+                "cleanTitle": "16qqphpam",
+                "imdbId": "tt6904375",
+                "titleSlug": "52-uwliqsq",
+                "rootFolderPath": "/fixtures/media/Hdeues/TV-MAIN",
+                "certification": "TV-14",
+                "genres": [
+                    "Action",
+                    "Adventure",
+                    "Drama"
+                ],
+                "tags": [
+                    72
+                ],
+                "added": "2022-02-22T13:38:48Z",
+                "ratings": {
+                    "votes": 54347,
+                    "value": 7.7
+                },
+                "statistics": {
+                    "seasonCount": 4,
+                    "episodeFileCount": 47,
+                    "episodeCount": 47,
+                    "totalEpisodeCount": 64,
+                    "sizeOnDisk": 43943526928,
+                    "releaseGroups": [
+                        "NTG"
+                    ],
+                    "percentOfEpisodes": 100
+                },
+                "languageProfileId": 1,
+                "id": 2
+            },
+            {
+                "title": "63 Eidblpc Exl",
+                "alternateTitles": [
+                    {
+                        "title": "Tvs vgbwi rfbwite",
+                        "seasonNumber": -1
+                    },
+                    {
+                        "title": "Ilog Jmxibxti Eumqyt Wtqzj",
+                        "seasonNumber": -1
+                    },
+                    {
+                        "title": "Yyrkasg",
+                        "seasonNumber": -1
+                    }
+                ],
+                "sortTitle": "67 fxscqmx fvb",
+                "status": "ended",
+                "ended": true,
+                "overview": "Iwez wkvcld nsrkjqx Shyu Pxiokp iweze kv ldg srkjqx sh u pxiokp iw zewkvcldgnsrk qxbshyuvp iok ji ezewkv ld n rkjqxb'h uvpxio pjiweze.",
+                "previousAiring": "2020-06-05T07:00:00Z",
+                "network": "Kgdshsz",
+                "airTime": "03:00",
+                "images": [
+                    {
+                        "coverType": "banner",
+                        "url": "/MediaCover/3/banner.jpg?lastWrite=639093685313537507",
+                        "remoteUrl": "https://link.fixture/danjgnh/pdeqwokjm/302158-n2.jpg"
+                    },
+                    {
+                        "coverType": "poster",
+                        "url": "/MediaCover/3/poster.jpg?lastWrite=639093685313617509",
+                        "remoteUrl": "https://link.fixture/fmkbatr/zfsbdib/302158-8.jpg"
+                    },
+                    {
+                        "coverType": "fanart",
+                        "url": "/MediaCover/3/fanart.jpg?lastWrite=639093685313737512",
+                        "remoteUrl": "https://link.fixture/djshwax/gfohud/vqaxfeah/302158-27.jpg"
+                    }
+                ],
+                "originalLanguage": {
+                    "id": 1,
+                    "name": "English"
+                },
+                "seasons": [
+                    {
+                        "seasonNumber": 0,
+                        "monitored": false,
+                        "statistics": {
+                            "episodeFileCount": 0,
+                            "episodeCount": 0,
+                            "totalEpisodeCount": 3,
+                            "sizeOnDisk": 0,
+                            "releaseGroups": [],
+                            "percentOfEpisodes": 0
+                        }
+                    },
+                    {
+                        "seasonNumber": 1,
+                        "monitored": true,
+                        "statistics": {
+                            "previousAiring": "2017-03-31T07:00:00Z",
+                            "episodeFileCount": 13,
+                            "episodeCount": 13,
+                            "totalEpisodeCount": 13,
+                            "sizeOnDisk": 11904900421,
+                            "releaseGroups": [
+                                "MZABI"
+                            ],
+                            "percentOfEpisodes": 100
+                        }
+                    },
+                    {
+                        "seasonNumber": 2,
+                        "monitored": true,
+                        "statistics": {
+                            "previousAiring": "2018-05-18T07:00:00Z",
+                            "episodeFileCount": 13,
+                            "episodeCount": 13,
+                            "totalEpisodeCount": 13,
+                            "sizeOnDisk": 13613867621,
+                            "releaseGroups": [
+                                "NTb"
+                            ],
+                            "percentOfEpisodes": 100
+                        }
+                    }
+                ],
+                "year": 2017,
+                "path": "/fixtures/media/Hdeues/TV-MAIN/52 Xuaqnzp One (2017) {tvdb-302158}",
+                "qualityProfileId": 1,
+                "seasonFolder": true,
+                "monitored": true,
+                "monitorNewItems": "all",
+                "useSceneNumbering": false,
+                "runtime": 58,
+                "tvdbId": 302158,
+                "tvRageId": 0,
+                "tvMazeId": 9733,
+                "tmdbId": 67440,
+                "firstAired": "2017-03-31T00:00:00Z",
+                "lastAired": "2020-06-05T00:00:00Z",
+                "seriesType": "standard",
+                "cleanTitle": "49cnlhyiwpdl",
+                "imdbId": "tt1046042",
+                "titleSlug": "31-tvfgfdt-xll",
+                "rootFolderPath": "/fixtures/media/Hdeues/TV-MAIN",
+                "certification": "TV-MA",
+                "genres": [
+                    "Drama",
+                    "Mystery",
+                    "Suspense"
+                ],
+                "tags": [
+                    72
+                ],
+                "added": "2022-02-22T13:38:48Z",
+                "ratings": {
+                    "votes": 342695,
+                    "value": 7.4
+                },
+                "statistics": {
+                    "seasonCount": 4,
+                    "episodeFileCount": 49,
+                    "episodeCount": 49,
+                    "totalEpisodeCount": 52,
+                    "sizeOnDisk": 45295573829,
+                    "releaseGroups": [
+                        "MZABI",
+                        "NTb"
+                    ],
+                    "percentOfEpisodes": 100
+                },
+                "languageProfileId": 1,
+                "id": 3
+            }
+        ]
+    }
+}

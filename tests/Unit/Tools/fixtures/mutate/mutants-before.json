@@ -1,0 +1,165 @@
+{
+    "stats": {
+        "totalMutantsCount": 12,
+        "killedCount": 2,
+        "killedByStaticAnalysisCount": 1,
+        "notCoveredCount": 1,
+        "escapedCount": 4,
+        "errorCount": 1,
+        "syntaxErrorCount": 1,
+        "skippedCount": 0,
+        "ignoredCount": 1,
+        "timeOutCount": 1,
+        "msi": 25,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 90
+    },
+    "escaped": [
+        {
+            "mutator": {
+                "mutatorName": "Plus",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $a - $b;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 20
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $a - $b;\n",
+            "processOutput": ""
+        },
+        {
+            "mutator": {
+                "mutatorName": "GreaterThan",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $a >= $b;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 31
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $a >= $b;\n",
+            "processOutput": ""
+        },
+        {
+            "mutator": {
+                "mutatorName": "Minus",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $a + $b;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 44
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $a + $b;\n",
+            "processOutput": ""
+        },
+        {
+            "mutator": {
+                "mutatorName": "Concat",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $b . $a;",
+                "originalFilePath": "/tree/src/Demo/Formatter.php",
+                "originalStartLine": 12
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $b . $a;\n",
+            "processOutput": ""
+        }
+    ],
+    "timeouted": [
+        {
+            "mutator": {
+                "mutatorName": "While_",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "while (true) {",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 70
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+while (true) {\n",
+            "processOutput": ""
+        }
+    ],
+    "killed": [
+        {
+            "mutator": {
+                "mutatorName": "LessThan",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $a <= $b;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 25
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $a <= $b;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nF                                                                   1 / 1 (100%)\n\nTime: 00:00.004, Memory: 26.00 MB\n\nThere was 1 failure:\n\n1) Tests\\Unit\\Demo\\CalculatorTest::testAdds\nFailed asserting that 1 is identical to 3.\n\nTests: 1, Assertions: 1, Failures: 1."
+        },
+        {
+            "mutator": {
+                "mutatorName": "Decrement",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "--$i;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 60
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+--$i;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nF                                                                   1 / 1 (100%)\n\nTime: 00:00.004, Memory: 26.00 MB\n\nThere was 1 failure:\n\n1) Tests\\Unit\\Demo\\CalculatorTest::testAdds\nFailed asserting that 1 is identical to 3.\n\nTests: 1, Assertions: 1, Failures: 1."
+        }
+    ],
+    "killedByStaticAnalysis": [
+        {
+            "mutator": {
+                "mutatorName": "PublicVisibility",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "private function add()",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 75
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+private function add()\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nF                                                                   1 / 1 (100%)\n\nTime: 00:00.004, Memory: 26.00 MB\n\nThere was 1 failure:\n\n1) Tests\\Unit\\Demo\\CalculatorTest::testAdds\nFailed asserting that 1 is identical to 3.\n\nTests: 1, Assertions: 1, Failures: 1."
+        }
+    ],
+    "errored": [
+        {
+            "mutator": {
+                "mutatorName": "Throw_",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "throw new RuntimeException();",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 80
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+throw new RuntimeException();\n",
+            "processOutput": ""
+        }
+    ],
+    "syntaxErrors": [
+        {
+            "mutator": {
+                "mutatorName": "UnwrapArrayMap",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return [;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 85
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return [;\n",
+            "processOutput": ""
+        }
+    ],
+    "uncovered": [
+        {
+            "mutator": {
+                "mutatorName": "TrueValue",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return false;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 90
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return false;\n",
+            "processOutput": ""
+        }
+    ],
+    "ignored": [
+        {
+            "mutator": {
+                "mutatorName": "Concat",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "'Starting: ' . 'x'",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 95
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+'Starting: ' . 'x'\n",
+            "processOutput": ""
+        }
+    ]
+}

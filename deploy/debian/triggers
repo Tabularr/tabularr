@@ -1,0 +1,43 @@
+# The two triggers move the closing report to the end of a dpkg run, behind the lines of
+# every other package.
+#
+# postinst runs during `configure`, which is the middle of a transaction rather than its
+# end. An `apt install` of the package on a clean box pulls in the Recommends and
+# their 16 or so libraries, and dpkg configures packages in dependency order, so a report
+# printed from `configure` scrolls away under other packages being set up. A Debian 13
+# install measured 15 `Setting up` lines and an apt notice after this package's.
+#
+# dpkg defers trigger processing until every package in the run is configured, so
+# `postinst triggered` runs after all of those lines, under its own
+# "Processing triggers for tabularr" header. postinst activates tabularr-installed for that.
+#
+# One trigger is not enough, because dpkg processes the packages with pending triggers in
+# the order in which their triggers were activated. A package that is configured after
+# this one and activates a trigger of its own, as aspell-en does for dictionaries-common, is
+# processed after this one. An Ubuntu 24.04 install measured 16 lines after the report, and
+# other installs 25 to 50, which is enough to scroll the claim code out of sight.
+#
+# So when another package still has triggers pending, the first `triggered` call prints
+# nothing and activates tabularr-report-last. dpkg then puts this package at the end of its
+# queue again, and the second call prints the report after the others. The second trigger
+# has a name of its own because dpkg takes a package that comes round again with the same
+# trigger pending for a loop, and gives up on it. The call that names the second trigger
+# always prints, so there is never a third call. Measured on Debian 13 with dpkg 1.22.22 and
+# on Ubuntu 24.04, with `apt install` and with a plain `dpkg -i`.
+#
+# What a package manager runs after dpkg still follows the report, such as apt's own notices
+# and needrestart's summary where that is installed. No package can print after those.
+#
+# The late slot also makes the report true:
+#
+#   - The Recommends are configured by then, so `command -v mediainfo` answers about an
+#     installed tool rather than one that is unpacked and three `Setting up` lines away.
+#     From `configure` that check can report a tool the same apt run is about to install.
+#   - The server has had the rest of the transaction to come up, so the health probe asks a
+#     settled service.
+#
+# noawait rather than await, because nothing in the transaction is waiting on the report.
+# `await` would park the package in triggers-awaited state, which makes other apt operations
+# on the host refuse to proceed, purely to print a message.
+interest-noawait tabularr-installed
+interest-noawait tabularr-report-last

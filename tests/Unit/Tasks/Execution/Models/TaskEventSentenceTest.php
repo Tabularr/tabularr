@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution\Models;
+
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\Models\TaskEventSentence;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\User\Manage\AddReleaseGroupTags;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+
+final class TaskEventSentenceTest extends TestCase
+{
+    public function testANotableOutcomeNamesTheActionAndItsDeclaredResult(): void
+    {
+        $summary = new TaskRunSummary(total: 3, evaluated: 3, failed: 0, skipped: 0, changed: 2);
+
+        self::assertSame(
+            "'Add Release Group Tags' finished: 2 of 3 files tagged.",
+            TaskEventSentence::forSummary($summary, $this->definition()),
+        );
+    }
+
+    public function testAUserStartedNoOpStillExplainsTheOutcome(): void
+    {
+        $summary = new TaskRunSummary(total: 3, evaluated: 3, failed: 0, skipped: 0, changed: 0);
+
+        self::assertSame(
+            "'Add Release Group Tags' finished: 3 files were checked; no changes were needed.",
+            TaskEventSentence::forSummary($summary, $this->definition()),
+        );
+    }
+
+    public function testItemFailuresNameTheTaskWithoutGenericSuccessLanguage(): void
+    {
+        $summary = new TaskRunSummary(total: 3, evaluated: 2, failed: 1, skipped: 0, changed: 1);
+
+        self::assertSame(
+            "'Add Release Group Tags' finished with 1 file failed; 1 of 3 files tagged.",
+            TaskEventSentence::forSummary($summary, $this->definition()),
+        );
+    }
+
+    public function testRunLimitKeepsTheStopSentenceInTheEvent(): void
+    {
+        $summary = new TaskRunSummary(total: 3, evaluated: 1, failed: 1, skipped: 1, changed: 0, runTimeLimitReachedSeconds: 5, notReached: 1);
+        self::assertSame($summary->terminalMessage(), TaskEventSentence::forSummary($summary, $this->definition()));
+    }
+
+    public function testCompleteChangesAndMultipleFailuresHaveReadableCounts(): void
+    {
+        self::assertSame(
+            "'Add Release Group Tags' finished: 2 files tagged.",
+            TaskEventSentence::forSummary(new TaskRunSummary(2, 2, 0, 0, 2), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished with 2 files failed.",
+            TaskEventSentence::forSummary(new TaskRunSummary(2, 0, 2, 0, 0), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished: 1 file was checked; no changes were needed.",
+            TaskEventSentence::forSummary(new TaskRunSummary(1, 1, 0, 0, 0), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished: 0 files were checked; no changes were needed.",
+            TaskEventSentence::forSummary(new TaskRunSummary(0, 0, 0, 0, 0), $this->definition()),
+        );
+    }
+
+    public function testBlankAndTrimmedClosingSentences(): void
+    {
+        self::assertSame(
+            "'Add Release Group Tags' finished: 0 files were checked; no changes were needed.",
+            TaskEventSentence::forSummary(new TaskRunSummary(0, 0, 0, 0, 0, closingSentence: '  '), $this->definition()),
+        );
+        self::assertSame(
+            'Scope is incomplete.',
+            TaskEventSentence::forSummary(new TaskRunSummary(0, 0, 0, 0, 0, closingSentence: '  Scope is incomplete.  '), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished: nothing was processed: 1 file was deferred because another program was using it. Retry it from the task list once it is free.",
+            TaskEventSentence::forSummary(new TaskRunSummary(1, 0, 0, 1, 0, deferred: 1), $this->definition()),
+        );
+        self::assertSame(
+            "'Add Release Group Tags' finished: completed: 1 checked of 1.",
+            TaskEventSentence::forSummary(new TaskRunSummary(1, 1, 0, 0, 0, scopeIncomplete: true), $this->definition()),
+        );
+    }
+
+    public function testAFinderCountsItsMatchesInItsOwnWords(): void
+    {
+        $finder = new TaskDefinition(
+            key: 'abcd0001',
+            className: 'Tests\\Fixture\\FindUntracked',
+            label: 'Find Untracked Episode Files',
+            description: 'Find files.',
+            canRunParallel: false,
+            allowDuplicateWhileRunning: false,
+            parallelLimit: 1,
+            scope: TaskDefinition::SCOPE_USER,
+            optionsSchema: [],
+            defaultOptions: [],
+            resultProfile: TaskResultProfile::Finder,
+            resultWords: ['match' => 'Untracked'],
+        );
+
+        self::assertSame(
+            "'Find Untracked Episode Files' finished: 12 untracked of 3,600 checked.",
+            TaskEventSentence::forSummary(new TaskRunSummary(3600, 3600, 0, 0, 0, matched: 12), $finder),
+        );
+    }
+
+    private function definition(): TaskDefinition
+    {
+        return new TaskDefinition(
+            key: TaskKeys::of(AddReleaseGroupTags::class),
+            className: 'Tests\\Fixture\\AddReleaseGroupTags',
+            label: 'Add Release Group Tags',
+            description: 'Tag files.',
+            canRunParallel: false,
+            allowDuplicateWhileRunning: false,
+            parallelLimit: 1,
+            scope: TaskDefinition::SCOPE_USER,
+            optionsSchema: [],
+            defaultOptions: [],
+            resultProfile: TaskResultProfile::Metadata,
+            changeVerb: 'tagged',
+        );
+    }
+}

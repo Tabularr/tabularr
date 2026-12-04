@@ -1,0 +1,6 @@
+[Script Info]
+Title: x
+
+[Events]
+Format: Layer, Text
+Dialogue: 0,Hello

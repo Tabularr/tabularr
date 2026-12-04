@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\Plexmatch;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeMap\EpisodeMatch;
+use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
+
+/**
+ * Decides whether a series gets a `.plexmatch` and plans its lines.
+ *
+ * It gets one where no order Plex lists fits its files, because an order writes nothing beside the
+ * media. TheTVDB's order counts only for a series that ended, since Plex gets no more of
+ * TheTVDB's episodes and a new one would not fit. The lines hold the numbers of the TMDB order
+ * Plex shows the series in now.
+ */
+class PlexmatchDecider
+{
+    /** The ids Plex gives TheTVDB's Aired order, the second on a series it has not refreshed. */
+    private const array TVDB_AIRED = ['tvdbAiring', 'aired'];
+
+    public function __construct(
+        private readonly PlexmatchSeriesRepository $series,
+        private readonly EpisodeOrderRepository $orders,
+        private readonly EpisodeMapRepository $map,
+        private readonly MetadataProviderTitlesRegistry $titles,
+    ) {}
+
+    /** @return Result<PlexmatchSeries|null> */
+    public function seriesAt(string $titlePath): Result
+    {
+        return $this->series->atPath($titlePath, $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb));
+    }
+
+    /** @return Result<PlexmatchSeries|null> */
+    public function series(int $titleId): Result
+    {
+        return $this->series->find($titleId, $this->service(ExternalIdScheme::Tmdb), $this->service(ExternalIdScheme::Tvdb));
+    }
+
+    /**
+     * @param list<PlexmatchPlace> $places
+     * @return Result<PlexmatchDecision>
+     */
+    public function decide(PlexmatchSeries $series, array $places): Result
+    {
+        if ($places === []) {
+            return self::refused(PlexmatchRefusal::NotInPlex);
+        }
+        if (array_any($places, static fn(PlexmatchPlace $place): bool => $place->library->readsNfo)) {
+            return self::refused(PlexmatchRefusal::ReadsNfo);
+        }
+        $current = $places[0];
+        if (array_any($places, static fn(PlexmatchPlace $place): bool => $place->order !== $current->order)) {
+            return self::refused(PlexmatchRefusal::OrdersDiffer);
+        }
+        $stored = $this->orders->ordersOf([$series->id], $this->service(ExternalIdScheme::Tmdb), members: true);
+        if ($stored->isFailure()) {
+            return $stored;
+        }
+        $currentFits = self::fits($series, $current->order, $current->tmdb, $stored->getValue());
+        if ($currentFits === true) {
+            return self::refused(PlexmatchRefusal::OrderFits, $current->orderName);
+        }
+        $unread = $currentFits === null;
+        foreach ($places as $place) {
+            foreach ($place->show->orders as $one) {
+                $fits = self::fits($series, $one['id'], $one['tmdb'], $stored->getValue());
+                if ($fits === true) {
+                    return self::refused(PlexmatchRefusal::AnotherOrderFits, $one['name']);
+                }
+                $unread = $unread || $fits === null;
+            }
+        }
+        if ($current->tmdb === '') {
+            return self::refused(PlexmatchRefusal::NotTmdbOrder, $current->orderName);
+        }
+        $order = self::storedAs($current->tmdb, $stored->getValue());
+        if ($unread || $order === null) {
+            return self::refused(PlexmatchRefusal::OrdersUnread);
+        }
+
+        return $this->plan($series, $order, $current->order, $current->orderName);
+    }
+
+    /**
+     * Whether the episode map found an episode for every file that holds one. It has not for a file
+     * that arrived since the series was merged last, such as one a media manager just imported.
+     *
+     * @return Result<bool>
+     */
+    public function judged(PlexmatchSeries $series): Result
+    {
+        $files = $this->series->files($series);
+        $matches = $files->isFailure() ? $files : $this->map->matches($series->id, $this->service(ExternalIdScheme::Tmdb));
+        if ($matches->isFailure()) {
+            return Result::databaseFailure($matches->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $found = array_filter($matches->getValue(), static fn(EpisodeMatch $match): bool => $match->state !== EpisodeMatchState::None);
+
+        return Result::successWithBool(array_all(
+            $files->getValue(),
+            static fn(PlexmatchSourceFile $file): bool => !$file->holdsOneEpisode() || isset($found[$file->entryIds[0]]),
+        ), '', LogLevel::Debug);
+    }
+
+    /**
+     * The lines the series' files get in an order Plex showed it in before, asking no server.
+     *
+     * @return Result<PlexmatchDecision>
+     */
+    public function planFor(PlexmatchSeries $series, string $plexOrder, string $tmdb): Result
+    {
+        $stored = $this->orders->ordersOf([$series->id], $this->service(ExternalIdScheme::Tmdb), members: true);
+        if ($stored->isFailure()) {
+            return $stored;
+        }
+        $order = self::storedAs($tmdb, $stored->getValue());
+
+        return $order === null ? self::refused(PlexmatchRefusal::OrdersUnread) : $this->plan($series, $order, $plexOrder, $order->label());
+    }
+
+    /** @return Result<PlexmatchDecision> */
+    private function plan(PlexmatchSeries $series, StoredEpisodeOrder $order, string $plexOrder, string $orderName): Result
+    {
+        $files = $this->series->files($series);
+        $matches = $files->isFailure() ? $files : $this->map->matches($series->id, $this->service(ExternalIdScheme::Tmdb));
+        if ($matches->isFailure()) {
+            return $matches;
+        }
+
+        return Result::successWithObject(PlexmatchDecision::planned(
+            PlexmatchPlanner::plan($files->getValue(), $matches->getValue(), $order->members()),
+            $plexOrder,
+            $orderName,
+        ), '', LogLevel::Debug);
+    }
+
+    /**
+     * Whether every file stands at its own number in an order, or null when the app has not counted.
+     *
+     * @param list<StoredEpisodeOrder> $stored
+     */
+    private static function fits(PlexmatchSeries $series, string $id, string $tmdb, array $stored): ?bool
+    {
+        if ($tmdb === '') {
+            return $series->ended && $series->tvdbAiredFits && in_array($id, self::TVDB_AIRED, true);
+        }
+        $order = self::storedAs($tmdb, $stored);
+        if ($order?->score !== null) {
+            return $order->score->fits();
+        }
+
+        return $tmdb === EpisodeOrder::Aired->value && $series->tmdbAired && $series->tmdbFits === true ? true : null;
+    }
+
+    /** @param list<StoredEpisodeOrder> $stored */
+    private static function storedAs(string $tmdb, array $stored): ?StoredEpisodeOrder
+    {
+        return array_find($stored, static fn(StoredEpisodeOrder $order): bool => $tmdb === EpisodeOrder::Aired->value
+            ? $order->order === EpisodeOrder::Aired && $order->orderId === ''
+            : $order->orderId === $tmdb);
+    }
+
+    private function service(ExternalIdScheme $scheme): string
+    {
+        return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === $scheme) ?? '';
+    }
+
+    /** @return Result<PlexmatchDecision> */
+    private static function refused(PlexmatchRefusal $refusal, string $orderName = ''): Result
+    {
+        return Result::successWithObject(PlexmatchDecision::refused($refusal, $orderName), '', LogLevel::Debug);
+    }
+}

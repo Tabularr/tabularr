@@ -1,0 +1,459 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Pipeline\Processors;
+
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\ToolPaths;
+
+/**
+ * Covers {@see FfprobeClient}, previously untested.
+ *
+ * Two things here are easy to break and invisible once broken. The first is the flag
+ * set: `-select_streams a` is what makes audioStreams() audio-only, and losing it turns
+ * a two-channel answer into every stream in the file without any error. The second is
+ * `clearOutput()`. CommandRunner accumulates output across runs, so a probe that
+ * forgets to clear hands the *previous* file's JSON to the next caller, which parses
+ * perfectly and describes the wrong file.
+ *
+ * The failure policy is deliberately asymmetric and pinned as such: a non-zero exit
+ * that still printed something is NOT a failure (ffprobe warns on nearly every real
+ * file), while a non-zero exit with no output at all is.
+ */
+final class FfprobeClientTest extends TestCase
+{
+    private const string PATH = '/media/movies/Film (2020)/Film.mkv';
+
+    private CommandRunner&Stub $runner;
+    private FfprobeClient $client;
+
+    /** @var list<string> */
+    private array $commands = [];
+
+    private int $clearCalls = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->runner = self::createStub(CommandRunner::class);
+        $this->runner->method('clearOutput')->willReturnCallback(function (): void {
+            $this->clearCalls++;
+        });
+        $this->client = new FfprobeClient($this->runner, new ResultHandler(new SpyLogger()), ToolPaths::offPath());
+    }
+
+    // Command shapes
+
+    public function testShowStreamsProbesWithoutFormatByDefault(): void
+    {
+        $this->runReturns(Result::success('ok'), 'codec_type=audio');
+
+        $result = $this->client->showStreams(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(
+            'ffprobe -v error -show_streams ' . escapeshellarg(self::PATH),
+            $this->commands[0],
+        );
+    }
+
+    public function testShowStreamsAddsShowFormatOnlyWhenAsked(): void
+    {
+        $this->runReturns(Result::success('ok'), 'codec_type=audio');
+
+        self::assertTrue($this->client->showStreams(self::PATH, true)->isSuccess());
+        self::assertSame(
+            'ffprobe -v error -show_streams -show_format ' . escapeshellarg(self::PATH),
+            $this->commands[0],
+        );
+    }
+
+    /**
+     * `-select_streams a` is the whole difference between "the audio streams" and
+     * "every stream". Dropping it still returns valid JSON that decodes cleanly, so
+     * nothing downstream would notice.
+     */
+    public function testAudioStreamsSelectsAudioOnlyAndAsksForJson(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":[{"index":1}]}');
+
+        self::assertTrue($this->client->audioStreams(self::PATH)->isSuccess());
+        self::assertSame(
+            'ffprobe -v error -show_streams -select_streams a -print_format json '
+            . escapeshellarg(self::PATH),
+            $this->commands[0],
+        );
+    }
+
+    /** streamData is the opposite: every stream, plus format, no stream selector. */
+    public function testStreamDataAsksForEveryStreamPlusFormat(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":[{"index":0}]}');
+
+        self::assertTrue($this->client->streamData(self::PATH)->isSuccess());
+        self::assertSame(
+            'ffprobe -v error -show_streams -show_format -print_format json '
+            . escapeshellarg(self::PATH),
+            $this->commands[0],
+        );
+        self::assertStringNotContainsString(
+            '-select_streams',
+            $this->commands[0],
+            'streamData needs the complete inventory, not just audio.',
+        );
+    }
+
+    // Output buffer hygiene
+
+    /**
+     * Every probe must clear the shared CommandRunner buffer. Without it the next
+     * probe reads this one's leftovers. Valid JSON describing the wrong file, which
+     * is far worse than an error.
+     */
+    public function testEveryProbeClearsTheSharedOutputBuffer(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":[]}');
+
+        self::assertTrue($this->client->showStreams(self::PATH)->isSuccess());
+        self::assertTrue($this->client->audioStreams(self::PATH)->isSuccess());
+        self::assertTrue($this->client->streamData(self::PATH)->isSuccess());
+
+        self::assertSame(3, $this->clearCalls, 'One clearOutput() per probe, always.');
+    }
+
+    // The asymmetric failure policy
+
+    /**
+     * ffprobe exits non-zero on almost every real-world file (unknown tags, minor
+     * container complaints) while still printing a complete probe. Treating that as a
+     * failure would break audio processing across the library, so output wins over
+     * exit code.
+     */
+    public function testANonZeroExitThatStillPrintedOutputIsNotAFailure(): void
+    {
+        $this->runReturns(Result::commandFailure('exit 1'), 'codec_type=audio');
+
+        $result = $this->client->showStreams(self::PATH);
+
+        self::assertTrue($result->isSuccess(), 'Output present means the probe ran.');
+        self::assertSame('codec_type=audio', $result->getValue());
+    }
+
+    /** No output *and* a non-zero exit means ffprobe never ran, that is a failure. */
+    public function testANonZeroExitWithNoOutputIsAFailure(): void
+    {
+        $this->runReturns(Result::commandFailure('not found'), '');
+
+        $result = $this->client->showStreams(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString(self::PATH, $result->getMessage());
+    }
+
+    /**
+     * A successful exit with empty output is still success for showStreams. The
+     * contract hands the text back and lets the caller judge it. Pinned so the
+     * `&& $output === ''` half of the guard cannot be widened into "empty is failure"
+     * without a deliberate decision.
+     */
+    public function testAnEmptyOutputOnASuccessfulExitIsStillHandedBack(): void
+    {
+        $this->runReturns(Result::success('ok'), '');
+
+        $result = $this->client->showStreams(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame('', $result->getValue());
+    }
+
+    // JSON handling
+
+    public function testAudioStreamsReturnsTheDecodedStreamListReindexed(): void
+    {
+        $this->runReturns(
+            Result::success('ok'),
+            '{"streams":{"3":{"index":3,"codec_name":"aac"},"7":{"index":7,"codec_name":"ac3"}}}',
+        );
+
+        $result = $this->client->audioStreams(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        // array_values(): callers index positionally, so the ffprobe keys must not leak.
+        self::assertSame([0, 1], array_keys($result->getValue()));
+        self::assertSame('aac', $result->getValue()[0]['codec_name']);
+    }
+
+    public function testAudioStreamsFailsWhenTheJsonCarriesNoStreamsKey(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"format":{"duration":"1.0"}}');
+
+        $result = $this->client->audioStreams(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('no audio streams', $result->getMessage());
+    }
+
+    public function testAudioStreamsFailsOnUndecodableOutput(): void
+    {
+        $this->runReturns(Result::success('ok'), 'not json at all');
+
+        self::assertTrue($this->client->audioStreams(self::PATH)->isFailure());
+    }
+
+    /**
+     * The two JSON probes report bad output differently. AudioStreams as a command
+     * failure, streamData as an invalid-JSON failure. That distinction is what lets a
+     * caller tell "this file has no audio" from "ffprobe emitted garbage", so it is
+     * pinned rather than left to drift together.
+     */
+    public function testStreamDataReportsBadJsonAsAnInvalidJsonFailureNotACommandFailure(): void
+    {
+        $this->runReturns(Result::success('ok'), 'not json at all');
+
+        $result = $this->client->streamData(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('invalid stream data', $result->getMessage());
+    }
+
+    /**
+     * The asymmetric failure policy belongs to all three probes, not only showStreams.
+     * An Infection baseline left the `isFailure() && $output === ''` guard in the
+     * two JSON probes escaped in both directions.
+     */
+    public function testAJsonProbesNonZeroExitThatStillPrintedJsonIsNotAFailure(): void
+    {
+        $this->runReturns(Result::commandFailure('exit 1'), '{"streams":[{"index":1}]}');
+
+        self::assertTrue($this->client->audioStreams(self::PATH)->isSuccess());
+    }
+
+    public function testAJsonProbeWithNoOutputAndANonZeroExitNamesTheFileItFailedOn(): void
+    {
+        $this->runReturns(Result::commandFailure('not found'), '');
+
+        $result = $this->client->audioStreams(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        // The path is the only actionable part of the message. An operator reading it
+        // needs to know WHICH file ffprobe could not open.
+        self::assertSame('ffprobe (json) produced no output for: ' . self::PATH, $result->getMessage());
+    }
+
+    public function testAnEmptyOutputOnASuccessfulExitIsAJsonFailureNotAnEmptyStreamList(): void
+    {
+        // The exit code says fine, so the "no output" guard does not fire; the decode
+        // does. Reporting an empty list here would tell the caller the file has no
+        // audio at all.
+        $this->runReturns(Result::success('ok'), '');
+
+        self::assertTrue($this->client->audioStreams(self::PATH)->isFailure());
+    }
+
+    public function testStreamDataWithNoOutputAndANonZeroExitNamesTheFileItFailedOn(): void
+    {
+        $this->runReturns(Result::commandFailure('not found'), '');
+
+        $result = $this->client->streamData(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('ffprobe produced no stream data for: ' . self::PATH, $result->getMessage());
+    }
+
+    public function testStreamDataAcceptsANonZeroExitThatStillPrintedJson(): void
+    {
+        $this->runReturns(Result::commandFailure('exit 1'), '{"streams":[{"index":0}]}');
+
+        self::assertTrue($this->client->streamData(self::PATH)->isSuccess());
+    }
+
+    public function testVerificationRefusesANonZeroExitEvenWithStreamJson(): void
+    {
+        $this->runReturns(Result::commandFailure('exit 1'), '{"streams":[{"index":0}]}');
+        self::assertTrue($this->client->streamData(self::PATH, true)->isFailure());
+        self::assertSame(1, $this->clearCalls);
+    }
+
+    /**
+     * ffprobe exits 0 with valid JSON and still prints decoder warnings to stderr. Job
+     * 37532 failed 48 files this way when the merged output was decoded.
+     */
+    public function testStreamDataDecodesStdoutAloneWhenStderrCarriesWarnings(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":[{"index":0}]}', '[eac3 @ 0x1] exponent 25 is out-of-range');
+
+        $result = $this->client->streamData(self::PATH, true);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(0, $result->getValue()[0]['index']);
+    }
+
+    public function testAudioStreamsDecodesStdoutAloneWhenStderrCarriesWarnings(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":[{"index":1}]}', '[hevc @ 0x1] VPS 0 does not exist');
+
+        self::assertTrue($this->client->audioStreams(self::PATH)->isSuccess());
+    }
+
+    /** Warnings alone on stderr are not stream data, although the merged output is not empty. */
+    public function testStreamDataFailsWhenOnlyStderrPrintedAnything(): void
+    {
+        $this->runReturns(Result::success('ok'), '', '[matroska @ 0x1] EBML header parsing failed');
+
+        $result = $this->client->streamData(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('ffprobe returned invalid stream data for: ' . self::PATH, $result->getMessage());
+    }
+
+    public function testStreamDataFailsWhenTheStreamsKeyIsNotAList(): void
+    {
+        // Decodable JSON with a `streams` that is not an array. `?? null` makes the
+        // missing case and the wrong-type case the same refusal.
+        $this->runReturns(Result::success('ok'), '{"streams":"none"}');
+
+        $result = $this->client->streamData(self::PATH);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('ffprobe returned invalid stream data for: ' . self::PATH, $result->getMessage());
+    }
+
+    public function testStreamDataFailsWhenThereIsNoStreamsKeyAtAll(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"format":{"duration":"1.0"}}');
+
+        self::assertTrue($this->client->streamData(self::PATH)->isFailure());
+    }
+
+    public function testStreamDataReindexesTheStreamsPositionally(): void
+    {
+        $this->runReturns(
+            Result::success('ok'),
+            '{"streams":{"2":{"index":2,"codec_type":"video"},"5":{"index":5,"codec_type":"audio"}}}',
+        );
+
+        $result = $this->client->streamData(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        // Track-edit snapshots address streams by position; leaking ffprobe's own keys
+        // would make `$streams[0]` miss.
+        self::assertSame([0, 1], array_keys($result->getValue()));
+        self::assertSame('video', $result->getValue()[0]['codec_type']);
+    }
+
+    public function testAudioStreamsFailureNamesTheFileToo(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"format":{}}');
+
+        self::assertSame(
+            'ffprobe returned no audio streams for: ' . self::PATH,
+            $this->client->audioStreams(self::PATH)->getMessage(),
+        );
+    }
+
+    public function testShowStreamsFailureNamesTheFileToo(): void
+    {
+        $this->runReturns(Result::commandFailure('not found'), '');
+
+        self::assertSame(
+            'ffprobe produced no output for: ' . self::PATH,
+            $this->client->showStreams(self::PATH)->getMessage(),
+        );
+    }
+
+    // Helpers
+
+    /** Each chapter's start comes back in seconds and ascending, whatever order ffprobe printed. */
+    public function testChapterStartsReadsEachChapterStartInOrder(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"chapters":[{"start_time":"740.139400"},{"start_time":"0.000000"},{"start_time":"730.129400"}]}', '[hevc @ 0x1] Duplicate POC');
+
+        $result = $this->client->chapterStarts(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame([0.0, 730.1294, 740.1394], $result->getValue());
+        self::assertSame('ffprobe -v error -show_chapters -print_format json ' . escapeshellarg(self::PATH), $this->commands[0]);
+    }
+
+    /** Each chapter carries its title, and one with none has an empty one. */
+    public function testChaptersCarryTheirTitlesInOrder(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"chapters":[{"start_time":"5.5","tags":{"title":"Middle"}},{"start_time":"0.000000"},{"tags":{"title":"No start"}}]}');
+
+        self::assertSame(
+            [['start' => 0.0, 'title' => ''], ['start' => 5.5, 'title' => 'Middle']],
+            $this->client->chapters(self::PATH)->getValue(),
+        );
+    }
+
+    /** A file with no chapters answers an empty list, and a failed probe is a failure. */
+    public function testChapterStartsOfAFileWithoutChaptersIsEmptyAndAFailedProbeFails(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"chapters":[]}');
+        self::assertSame([], $this->client->chapterStarts(self::PATH)->getValue());
+
+        $failing = self::createStub(CommandRunner::class);
+        $failing->method('run')->willReturn(Result::commandFailure('exit 1'));
+        $client = new FfprobeClient($failing, new ResultHandler(new SpyLogger()), ToolPaths::offPath());
+        self::assertTrue($client->chapterStarts(self::PATH)->isFailure());
+    }
+
+    /** `-select_streams s` keeps the list to subtitle streams, in the order `-map 0:s:N` counts. */
+    public function testSubtitleStreamsSelectsSubtitlesOnlyInOrder(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":{"3":{"index":2,"codec_name":"mov_text"},"4":{"index":3,"codec_name":"subrip"}}}', '[h264 @ 0x1] warning');
+
+        $result = $this->client->subtitleStreams(self::PATH);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame([2, 3], array_column($result->getValue(), 'index'));
+        self::assertSame('ffprobe -v error -show_streams -select_streams s -print_format json ' . escapeshellarg(self::PATH), $this->commands[0]);
+        self::assertSame(1, $this->clearCalls);
+    }
+
+    /** A file with no subtitle streams answers an empty list, and bad JSON or a failed run fails. */
+    public function testSubtitleStreamsOfAFileWithoutThemIsEmptyAndAFailedProbeFails(): void
+    {
+        $this->runReturns(Result::success('ok'), '{"streams":[]}');
+        self::assertSame([], $this->client->subtitleStreams(self::PATH)->getValue());
+
+        $garbled = self::createStub(CommandRunner::class);
+        $garbled->method('run')->willReturn(Result::success('ok'));
+        $garbled->method('stdout')->willReturn('not json');
+        $client = new FfprobeClient($garbled, new ResultHandler(new SpyLogger()), ToolPaths::offPath());
+        self::assertTrue($client->subtitleStreams(self::PATH)->isFailure());
+
+        $failing = self::createStub(CommandRunner::class);
+        $failing->method('run')->willReturn(Result::commandFailure('exit 1'));
+        $failing->method('stdout')->willReturn('{"streams":[]}');
+        $client = new FfprobeClient($failing, new ResultHandler(new SpyLogger()), ToolPaths::offPath());
+        self::assertTrue($client->subtitleStreams(self::PATH)->isFailure());
+    }
+
+    /**
+     * $output is stdout followed by $stderr, as the runner merges them.
+     *
+     * @param Result<mixed> $execResult
+     */
+    private function runReturns(Result $execResult, string $stdout, string $stderr = ''): void
+    {
+        $this->runner->method('run')->willReturnCallback(
+            function (CommandLine $command) use ($execResult): Result {
+                $this->commands[] = $command->render();
+
+                return $execResult;
+            },
+        );
+        $this->runner->method('output')->willReturn(trim($stdout . "\n" . $stderr));
+        $this->runner->method('stdout')->willReturn($stdout);
+    }
+}

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+        bootstrap="tests/bootstrap.php"
+        colors="true"
+        cacheDirectory=".phpunit.cache"
+        executionOrder="depends,defects"
+        failOnPhpunitNotice="true"
+        failOnPhpunitDeprecation="true"
+        failOnWarning="true"
+        failOnNotice="true"
+>
+
+    <!-- PHPUnit notices, PHPUnit deprecations, warnings and notices are at zero, and these
+         keep them there. The suite spent a round retyping about 3,800 doubles to clear 6,344
+         "no expectations were configured" notices, and without failOnPhpunitNotice the next
+         createMock() that meant createStub() exits 0. failOnWarning and failOnNotice fail a run
+         on any PHP or user warning or notice, one raised in a test file included: <source>
+         leaves tests/ out, but restrictWarnings and restrictNotices are off, so PHPUnit still
+         reports it. A failed fwrite() raises a notice, so a fixture write that does not land
+         fails the run where it happened, not later as an empty read. -->
+
+    <!-- Custom PHPStan-rule tests tokenize/analyze source in-process, which blows
+         past PHP's default 128M limit; raise it so `composer test` runs clean. -->
+    <php>
+        <ini name="memory_limit" value="1G"/>
+    </php>
+
+    <!-- Fails the run if a test scaffolds `<checkout>/data`. A stray data root makes a
+         preview server started from this checkout open the empty database inside it, so
+         every page renders and every list is merely blank — see docs/DATA_DIRECTORY.md. -->
+    <!-- The leaked process guard ends what a test leaves running on Windows, where a timed-out
+         case's tree kill misses a Git bash script whose parent already exited. See
+         docs/TESTING.md "The leaked process guard". -->
+    <!-- The outbound request switch stays set before every test class and every test, so no
+         test and no child process a test starts, such as a scan's parallel lanes, sends a
+         request off this machine. See docs/TESTING.md "No request leaves a test run". -->
+    <extensions>
+        <bootstrap class="Tests\Support\DataRoot\StrayDataRootGuardExtension"/>
+        <bootstrap class="Tests\Support\Process\LeakedProcessGuardExtension"/>
+        <bootstrap class="Tests\Support\Outbound\NoOutboundRequestsExtension"/>
+    </extensions>
+
+    <!-- Scopes deprecation/notice attribution (and any coverage someone requests).
+
+         tools/ is here for the second reason, not the first: `tools/mutate.php` mutation-
+         proves the tool halves that have unit tests, such as mutate-resolve.php,
+         and a file outside <source> gets no coverage recorded at all — Infection then reports
+         "No source code from the diff was executed by the test framework", in a green [OK]
+         box, and exits 0. Infection preserves this element verbatim on PHPUnit >= 12
+         (InitialConfigBuilder's 12.0+ branch), so this is the only place that scope can be
+         widened. -->
+    <source>
+        <include>
+            <directory>src</directory>
+            <directory>bin</directory>
+            <directory>web</directory>
+            <directory>tools</directory>
+        </include>
+
+        <exclude>
+            <directory>tests</directory>
+            <directory>vendor</directory>
+        </exclude>
+    </source>
+
+    <!-- No <coverage> report block, deliberately. Declaring reports here makes EVERY
+         plain `vendor/bin/phpunit` run request coverage; with Xdebug loaded but not in
+         coverage mode, PHPUnit then raises the "XDEBUG_MODE=coverage has to
+         be set" runner warning — and a runner warning alone exits 1, so every green run
+         reported failure. Coverage still works on demand: set XDEBUG_MODE=coverage and
+         pass the coverage-html (or coverage-text) CLI option explicitly. -->
+
+
+    <testsuites>
+        <testsuite name="unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

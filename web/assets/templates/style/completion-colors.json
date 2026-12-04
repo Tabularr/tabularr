@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Completion Colors",
+  "category": "Series",
+  "description": "Shows complete titles and seasons in green badges and incomplete ones in amber badges.",
+  "keywords": [
+    "missing",
+    "episodes",
+    "seasons",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "cp_done",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "100"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "cp_open",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "100"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "cp_season_done",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_volume",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "100"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "cp_season_open",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_volume",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "100"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

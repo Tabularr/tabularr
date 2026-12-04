@@ -1,0 +1,248 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Missing IDs",
+  "category": "Metadata",
+  "description": "Marks an empty ID a title should have with an amber warning: TVDB and TVmaze on a series, TMDB and IMDb on a movie or series, and MusicBrainz on an album.",
+  "keywords": [
+    "IMDb",
+    "TMDB",
+    "TVDB",
+    "MusicBrainz",
+    "MBID",
+    "identifier",
+    "empty",
+    "icon only"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "mid_title_tvdb_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "tvdb_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_tmdb_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "tmdb_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie",
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_imdb_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "imdb_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie",
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_tvmaze_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "tvmaze_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_musicbrainz_artist_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "musicbrainz_artist_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_musicbrainz_release_group_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "musicbrainz_release_group_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_musicbrainz_release_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "musicbrainz_release_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      }
+    ]
+  }
+}

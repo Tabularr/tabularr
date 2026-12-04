@@ -1,0 +1,513 @@
+/* Forms: the shared form controls, groups and hints. */
+
+/* Labeled field */
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-8);
+}
+
+.field:last-child {
+    margin-bottom: 0;
+}
+
+/* `display: flex` above ties with the UA's `[hidden] { display: none }` on
+   specificity and wins on source order, so a field a script hides with the
+   `hidden` attribute stayed fully visible. The import dialog's scope picker is
+   one: it showed "Not in this file" against every group before a bundle had even
+   been loaded, because the "there is nothing to scope yet" state never hid. */
+.field[hidden] {
+    display: none;
+}
+
+/* A description written as <p class="field-help"> brings the user agent's 1em block
+   margins with it, so a field that has one read as three evenly spaced blocks, with
+   16px between the label, the description and the control, while a field without one
+   read as a label 4px above its control. The user agent margin is dropped and the
+   space is spent below, because the description belongs to the label above it rather
+   than to the control. */
+.field > p {
+    margin: 0;
+}
+
+/* Whatever follows a description is the control it describes, so that is where
+   the break goes. Two stacked descriptions stay tight to each other. */
+.field > .field-help + :not(.field-help) {
+    margin-top: var(--space-3);
+}
+
+.field > label {
+    display: block;
+    font-weight: 600;
+    font-size: var(--ctl-label-size);
+    color: var(--ctl-label-color);
+    text-transform: none;
+}
+
+/* The text field. `.control` is a text, number or password input, a select or a
+   textarea, and a `.field` draws the same look on the controls inside it without the
+   class.
+
+   `.combobox-input` is excluded from the `.field` form: the combobox owns its own field
+   chrome, and the `padding` shorthand here out-specifies the component's reserved
+   chevron gutter (`.combobox .combobox-input { padding-right: 34px }`), collapsing it
+   so long values run under the chevron. Same exclusion as shared-builder.css. The
+   token field's text and edit inputs are left out for the same reason: the field draws
+   the box and the focus ring around its tokens, and the inputs inside it are bare. A
+   `.control` inside a `.field` is left out of the `.field` form too, because that form
+   is 0,2,1 and would beat `.control--sm`, `.control--mono` and the states. */
+.control,
+.field :is(input:not([type="checkbox"], [type="radio"], .combobox-input, .token-field-text, .token-field-edit, .control), select:not(.control), textarea:not(.control)) {
+    height: var(--ctl-height);
+    padding: 0 var(--ctl-padding-x);
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+    color: var(--ctl-text);
+    font-family: inherit;
+    font-size: var(--ctl-font-size);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.field :is(input:not([type="checkbox"], [type="radio"], .combobox-input, .token-field-text, .token-field-edit, .control), select:not(.control), textarea:not(.control)) {
+    width: 100%;
+    padding-block: var(--ctl-padding-y);
+}
+
+.control:focus:not(.control--bare),
+.field :is(input:not([type="checkbox"], [type="radio"], .token-field-text, .token-field-edit, .control), select:not(.control), textarea:not(.control)):focus {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+.control::placeholder,
+.field :is(input:not([type="checkbox"], [type="radio"]), textarea)::placeholder {
+    color: var(--ctl-placeholder);
+}
+
+textarea.control,
+.field textarea {
+    height: auto;
+    resize: vertical;
+    min-height: 80px;
+}
+
+/* A textarea that fills the height its container gives it, which a resize handle cannot change. */
+textarea.control--fill {
+    resize: none;
+}
+
+/* A textarea control fills its row, as the JSON a dialog shows, takes or exports does in
+   `control control--mono`. */
+textarea.control {
+    width: 100%;
+    padding-block: var(--ctl-padding-y);
+}
+
+.control:disabled,
+.field :is(input, select, textarea):disabled {
+    opacity: var(--ctl-disabled-opacity);
+    cursor: not-allowed;
+}
+
+/* A select draws the chevron the combobox draws, in a cell as wide as the combobox's toggle
+   with the same divider, so a select and a combobox side by side end alike. The browser's own
+   arrow sits a few pixels from the border whatever the padding says, so it is turned off. The
+   chevron is two short diagonal strokes in `--text`, the color of the combobox's chevron, and
+   the text stops 2px before the cell, as the combobox's text does. */
+select.control,
+.field select:not(.control) {
+    --ctl-chevron-cell: 32px;
+
+    appearance: none;
+    padding-right: calc(var(--ctl-chevron-cell) + 2px);
+    background-image:
+        linear-gradient(var(--ctl-border), var(--ctl-border)),
+        linear-gradient(45deg, transparent calc(50% - 0.8px), var(--text) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px)),
+        linear-gradient(-45deg, transparent calc(50% - 0.8px), var(--text) calc(50% - 0.8px) calc(50% + 0.8px), transparent calc(50% + 0.8px));
+    background-position:
+        calc(100% - var(--ctl-chevron-cell)) 0,
+        calc(100% - var(--ctl-chevron-cell) / 2) calc(50% + 1px),
+        calc(100% - var(--ctl-chevron-cell) / 2 + 5px) calc(50% + 1px);
+    background-size: 1px 100%, 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+/* The small size, for a toolbar, a dense row or a dialog's rule rows. A textarea keeps
+   its own height. */
+.control.control--sm {
+    padding-inline: var(--ctl-padding-x-compact);
+    font-size: var(--ctl-font-size-compact);
+}
+
+.control.control--sm:not(textarea) {
+    height: var(--ctl-height-sm);
+}
+
+/* The small select takes the small combobox's narrower cell. It restates the padding, because
+   the small size's own padding outranks the select's. */
+select.control.control--sm {
+    --ctl-chevron-cell: 24px;
+
+    padding-right: calc(var(--ctl-chevron-cell) + 2px);
+}
+
+/* A control inside a wrapper that draws the frame, as Edit tracks' language field and its
+   picker share one outline. It follows the sizes, so it fills the wrapper at any of them. */
+.control.control--bare:not(textarea) {
+    height: 100%;
+    background-color: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+/* A control sized to its value, as Edit tracks' language code is so the language's name
+   reads beside it. A browser without `field-sizing` keeps the width its feature sets. */
+.control.control--fit {
+    field-sizing: content;
+}
+
+/* A path, a list of extensions or a filename layout, which read by the character. */
+.control.control--mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+}
+
+/* A value the field shows as text rather than takes, such as an API token in a `code`
+   element. It keeps the field's frame and ends a long value in an ellipsis. */
+.control.control--static {
+    display: block;
+    overflow: hidden;
+    color: var(--text-emphasis);
+    line-height: calc(var(--ctl-height) - 2px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A value with an unsaved edit, such as a changed track title in Edit tracks. The mark
+   is a 1px border in `--modified` with the `--modified-bg` tint behind the value.
+   `.btn.is-modified` draws the border alone. It sets the color alone, because the
+   `background` shorthand would also clear the image that draws a select's chevron. */
+.control.is-modified {
+    border-color: var(--modified);
+    background-color: var(--modified-bg);
+}
+
+/* A value the feature refuses, such as a Bulk rename rule that cannot apply. */
+.control.is-invalid,
+.control.is-invalid:focus {
+    border-color: var(--ctl-invalid-border);
+    box-shadow: 0 0 0 2px var(--ctl-invalid-ring);
+}
+
+/* A label that wraps its own checkbox instead of captioning a control below it.
+   The block `.field > label` rule would leave the box baseline-aligned against a
+   600-weight caption; this keeps the two on one centered line. */
+.field > label.field-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.field--inline-checks {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-8) var(--space-12);
+}
+
+.field--inline-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* `display: inline-flex` above beats the UA `[hidden] { display: none }` rule. */
+.field--inline-checks label[hidden] {
+    display: none;
+}
+
+.field--inline-checks input[type="checkbox"] {
+    width: auto;
+}
+
+.field-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ctl-gap);
+    padding: var(--space-4);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.field-group > .field {
+    margin: 0;
+    padding: var(--space-3);
+    transition: background 0.15s;
+}
+
+.field-group > .field:focus-within {
+    background: var(--bg-hover);
+}
+
+/* Subtle label annotations */
+label small {
+    font-weight: normal;
+    color: var(--text-muted);
+}
+
+/* Form hint (explanatory text below a label/input) */
+.field-help {
+    color: var(--ctl-help-color);
+    font-size: var(--ctl-help-size);
+    line-height: 1.5;
+}
+
+/* Why an option is off, a line of its own under the option, which `OptionReason` writes. */
+.field-help--reason {
+    display: block;
+}
+
+.field-help--reason[hidden] {
+    display: none;
+}
+
+/* The warning that lived here, a left accent bar over a wash, is now
+   `.callout .callout--warning .callout--sm` in base.css, which is the same idea
+   drawn once. Two warning treatments in one app is one too many, because the reader
+   learns what a worried app looks like and it has to look like one thing. */
+
+/* The affixed control, which is a chip riding inside the field.
+   It is the shared home for a field that has something to say about itself: the
+   default-value hint every settings path, tool and interval field carries, through
+   App\Web\Presenters\SettingsDefaultHint, and the unit chip a number field carries,
+   through SettingsUnitChip. It is owned here rather than by settings.css, because it
+   is a control recipe rather than a page one, and a second copy in the next page
+   that wants it is the drift the CSS module contract gate catches.
+
+   The wrapper adds a positioning context and no box of its own, so the input keeps
+   the width its surroundings gave it. One thing moves out here: the wrapper becomes
+   the flex item, so a percentage width floor the input carried resolves against the
+   wrapper and collapses. Such a floor is set on `.control-affix` instead, which is
+   what settings.css does for the settings rows' `min(220px, 100%)`. */
+.control-affix {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.control-affix > :is(input, select, textarea) {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* A small icon button inside the field's trailing edge, such as a revert. The field pads its
+   end only while the button shows, so a field without one keeps its whole width for text.
+   The script that shows the button marks the wrapper `has-action`. */
+.control-affix-action {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    transform: translateY(-50%);
+}
+
+.control-affix.has-action > .control {
+    padding-right: var(--ctl-height-sm);
+}
+
+/* A field joined with the buttons at its end, so they share one frame, as a directory field
+   and its Browse button do, or a token and its Show and Copy buttons. Each button is an end
+   cap as tall as the field with the field's corner radius, and the field gives up its end
+   corners while the join carries `has-end`. The markup renders it when an end shows, and a
+   script that shows the first end adds it. */
+.control-join {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+}
+
+.control-join > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.control-join:where(.has-end) > .control,
+.control-join:where(.has-end) > :first-child > .control {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+.control-join > .control-join__end {
+    flex: none;
+    width: var(--ctl-height);
+    height: auto;
+    min-height: var(--ctl-height);
+    margin-inline-start: -1px;
+    border-start-start-radius: 0;
+    border-start-end-radius: var(--ctl-radius);
+    border-end-start-radius: 0;
+    border-end-end-radius: var(--ctl-radius);
+}
+
+.control-join > .control-join__end:not(:last-child) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+/* A value the app shows and does not let the user edit, such as a path set at install, with
+   a lock in the last column. The path ellipsizes before the lock rather than running under
+   it. */
+.control-affix--readonly {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--ctl-height);
+}
+
+.control-affix--readonly > input[readonly] {
+    min-width: 0;
+    overflow: hidden;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+    background: var(--bg-surface);
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: default;
+}
+
+/* The lock that ends a read-only field, in the frame the field gives up at its end, so a Settings
+   page and a dialog show a value a person cannot edit in the same way. */
+.control-affix__lock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    border: 1px solid var(--ctl-border);
+    border-left: 0;
+    border-start-end-radius: var(--ctl-radius);
+    border-end-end-radius: var(--ctl-radius);
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* It is laid over the field's own text line, from leading edge to trailing edge,
+   holding the resolved value where a placeholder would sit. Stretching to both edges
+   rather than sizing to content is what gives the value something to truncate
+   against.
+
+   A chip pinned to the trailing edge alone left about 290px of empty box beside it on
+   a 400px field, which read as a lozenge adrift rather than a description of the
+   field, and worst in the light theme, where that box is pure white. The `:focus`
+   rule below handles the caret collision that arrangement avoided. */
+.control-affix-hint {
+    position: absolute;
+    top: 50%;
+    left: var(--ctl-padding-x);
+    right: var(--ctl-padding-x);
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    /* The field is the click target, all of it. A hint that ate pointer events
+       would give the control a dead zone; the untruncated value lives on the
+       wrapper's `title` instead, which the input inherits on hover. */
+    pointer-events: none;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+/* It stands in for a placeholder, so it is typed like one, at the same size and in
+   the same muted color as `::placeholder` on this control, which is what stops it
+   reading as a value already in the field.
+
+   A default is usually a filesystem path, so this is also the part that gives way,
+   under invariant 2 in STYLE_GUIDELINES §12: truncate, and keep the full value in a
+   `title`. `min-width: 0` is what lets it, because without it the flex item reports
+   the whole path as its floor and pushes the hint past the field's trailing edge. */
+.control-affix-hint-value {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--ctl-placeholder);
+    font-size: var(--ctl-font-size);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A unit such as MB, seconds or minutes sits on the trailing edge of the field as
+   plain uppercase text, so the value and its unit read as one field. The user agent's
+   spinner is invisible until hover or focus, so reserving a spinner-width gutter on the
+   far right left the unit floating in empty space. The unit takes that edge, and the
+   extra padding-right on the input is the unit alone, so the native arrows land in the
+   content box to its left when they appear. syncControlAffixUnits() sizes a
+   variable-length label into --control-unit-width, and the fallback is wide enough for
+   SECONDS, so the layout holds with JavaScript off. pointer-events: none keeps the field
+   the click target, under invariant 5 in STYLE_GUIDELINES §12. The wrapper of a field with
+   a unit carries `control-affix--with-unit`, because a `:has()` test for the chip restyles
+   every input on the page at each DOM insertion. */
+.control-affix-unit {
+    position: absolute;
+    top: 50%;
+    right: var(--ctl-padding-x);
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.control-affix--with-unit {
+    --control-unit-end: calc(var(--space-2) + var(--control-unit-width, 4.75rem));
+}
+
+.control-affix--with-unit > input[type="number"] {
+    padding-right: calc(var(--ctl-padding-x) + var(--control-unit-end));
+}
+
+.control-affix > input:disabled ~ .control-affix-unit {
+    opacity: var(--ctl-disabled-opacity);
+}
+
+/* A number field's spinner occupies the trailing gutter, so the hint stops short of
+   it, or a long default runs underneath the arrows. A unit chip sits in that same
+   gutter, so the hint stops short of the chip as well. */
+.control-affix > input[type="number"] ~ .control-affix-hint {
+    right: calc(
+        var(--ctl-padding-x)
+        + var(--ctl-number-spinner-width)
+        + var(--control-unit-end, 0px)
+    );
+}
+
+/* A default is news only while the field is empty and unattended.
+
+   `:placeholder-shown` is the selector for an input with no value, which is why a
+   hinted input carries a single-space placeholder. See SettingsDefaultHint. `:focus`
+   is the other half, because the hint starts where the caret does and a caret
+   blinking underneath a tag reads as a broken field. Focus means the field is in
+   use. */
+.control-affix > input:not(:placeholder-shown) ~ .control-affix-hint,
+.control-affix > input:focus ~ .control-affix-hint {
+    display: none;
+}
+
+/* "Load from file…" and its loaded-file note on one line above the textarea. */
+.control-file-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}

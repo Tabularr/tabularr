@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Series",
+  "category": "Series",
+  "description": "Finds files associated with series titles.",
+  "keywords": ["television", "TV", "episodes"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

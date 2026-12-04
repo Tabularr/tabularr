@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "HEVC Video",
+  "category": "Video",
+  "description": "Finds video encoded with HEVC.",
+  "keywords": ["H.265", "h265", "codec"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "HEVC"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

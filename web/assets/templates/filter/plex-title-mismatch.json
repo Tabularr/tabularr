@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Plex Title Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds titles whose library name differs from the Plex title.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "name",
+    "Plex",
+    "metadata"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "title",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "plex_title",
+          "field": "title"
+        }
+      },
+      {
+        "source": "title",
+        "field": "title",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "plex_title",
+        "field": "title",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

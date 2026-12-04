@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Ended and Incomplete Series",
+  "category": "Series",
+  "description": "Finds series that have ended with episodes still missing from the library.",
+  "keywords": [
+    "finished",
+    "canceled",
+    "missing",
+    "episodes",
+    "gaps",
+    "completion"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "status",
+        "operator": "eq",
+        "values": [
+          "ended"
+        ]
+      },
+      {
+        "source": "calc_title",
+        "field": "missing_entry_count",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

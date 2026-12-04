@@ -1,0 +1,106 @@
+/* Change list: what changed between an original and its output, a row per change.
+
+   `partials/_change-list.php` is the one markup source, and `StagedChangesPresenter::summary()`
+   builds its rows. A row is a label and its value: `__removed` and `__added` chips, a badge
+   for a plain item, `__from`, `__arrow` and `__to` for a value that changed, and a muted
+   `__note` after it. Each label and value sit in an `__item`, which the grid does not see.
+   The Staged Files Changes panel draws it as a grid, and `change-list--strip` draws it on
+   one wrapping line, as the compare's summary. */
+
+.change-list {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: var(--space-3) var(--space-7);
+    align-items: baseline;
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.change-list__item {
+    display: contents;
+}
+
+.change-list--strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3) var(--space-8);
+    font-size: var(--text-caption);
+}
+
+/* A label keeps its place left of its value, whose chips wrap under each other. */
+.change-list--strip .change-list__item {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.change-list--strip .change-list__item > dt {
+    flex: none;
+}
+
+.change-list--strip .change-list__item > dd {
+    min-width: 0;
+}
+
+.change-list dt {
+    color: var(--text-muted);
+}
+
+.change-list dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+}
+
+.change-list__from {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.change-list__arrow {
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+}
+
+.change-list__to {
+    font-weight: 600;
+}
+
+.change-list__note {
+    color: var(--text-muted);
+}
+
+.change-list__removed,
+.change-list__added {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 1px var(--space-4);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-caption);
+}
+
+.change-list__removed {
+    border: 1px solid var(--danger-border);
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.change-list__removed > i {
+    color: var(--danger-icon);
+}
+
+.change-list__added {
+    border: 1px solid var(--success-border);
+    background: var(--success-bg);
+    color: var(--success-text);
+}
+
+.change-list__added > i {
+    color: var(--success-icon);
+}

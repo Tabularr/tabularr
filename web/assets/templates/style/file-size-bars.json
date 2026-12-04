@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "File Size Bars",
+  "category": "Files",
+  "description": "Draws a thin bar under every file size, full at 20 GB for a movie, 4 GB for an episode, and 50 MB for a track.",
+  "keywords": [
+    "disk",
+    "space",
+    "large",
+    "chart",
+    "GB"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "fsb_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "20GB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "fsb_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "4GB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "fsb_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "50MB",
+            "color": "style-teal"
+          }
+        }
+      }
+    ]
+  }
+}

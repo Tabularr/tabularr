@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "MP4 Files",
+  "category": "Files",
+  "description": "Finds files with an MP4 or M4V extension.",
+  "keywords": ["MPEG-4", "container", "format"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "mp4",
+          "m4v"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

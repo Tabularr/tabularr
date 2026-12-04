@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--created on 2026-11-23 12:00:00 by tinyMediaManager 5.2 for KODI-->
+<episodedetails>
+  <title>Lab Invented 1</title>
+  <originaltitle/>
+  <showtitle>Lab Invented Show</showtitle>
+  <season>1</season>
+  <episode>1</episode>
+  <displayseason>1</displayseason>
+  <displayepisode>1</displayepisode>
+  <id>99910001</id>
+  <uniqueid default="true" type="tvdb">99910001</uniqueid>
+  <uniqueid default="false" type="tmdb">99920001</uniqueid>
+  <ratings>
+    <rating default="true" max="10" name="themoviedb">
+      <value>7.5</value>
+      <votes>100</votes>
+    </rating>
+  </ratings>
+  <userrating>0.0</userrating>
+  <plot>Plot of 1</plot>
+  <runtime>20</runtime>
+  <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  <mpaa>US:TV-14</mpaa>
+  <premiered>2001-02-01</premiered>
+  <aired>2001-02-01</aired>
+  <watched>false</watched>
+  <playcount>0</playcount>
+  <studio>Lab Studio</studio>
+  <credits tmdbid="5">Wren Writer</credits>
+  <director tmdbid="4">Dana Director</director>
+  <actor>
+    <name>Ann Actor</name>
+    <role>Pilot</role>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+    <profile>https://www.themoviedb.org/person/1</profile>
+    <tmdbid>1</tmdbid>
+  </actor>
+  <actor>
+    <name>Bo Guest</name>
+    <role>Cook</role>
+    <type>GuestStar</type>
+    <tmdbid>2</tmdbid>
+  </actor>
+  <dateadded>2026-11-23 12:00:00</dateadded>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <aspect>1.78</aspect>
+        <width>1920</width>
+        <height>1080</height>
+        <resolution>1080p</resolution>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>AAC</codec>
+        <language>eng</language>
+        <channels>2</channels>
+      </audio>
+      <subtitle>
+        <language>eng</language>
+      </subtitle>
+    </streamdetails>
+  </fileinfo>
+  <epbookmark/>
+  <code/>
+  <!--tinyMediaManager meta data-->
+  <source>BLURAY</source>
+  <edition>NONE</edition>
+  <original_filename>lab.invented.show.s01e01.mkv</original_filename>
+  <user_note>A note</user_note>
+  <episode_groups>
+    <group episode="1" id="AIRED" name="" season="1"/>
+    <group episode="11" id="ABSOLUTE" name="" season="1"/>
+  </episode_groups>
+  <english_title>Lab Invented 1</english_title>
+  <crc32>A1B2C3D4</crc32>
+  <crew>
+    <name>Cas Crew</name>
+    <role subrole="Editor">Editing</role>
+    <tmdbid>3</tmdbid>
+  </crew>
+</episodedetails>

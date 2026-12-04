@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing MusicBrainz ID",
+  "category": "Music",
+  "description": "Finds albums without a MusicBrainz release identifier.",
+  "keywords": ["MBID", "metadata", "matching"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "album"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "musicbrainz_release_id",
+        "operator": "is_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

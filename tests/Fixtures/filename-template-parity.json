@@ -1,0 +1,1043 @@
+{
+  "_comment": "Shared filename-template parity cases. Run through the PHP renderer (App\\Library\\Rename\\FilenameTemplateEngine) and the JS renderer (web/assets/js/app/filename-template.js renderFilenameTemplate). scope is the file's MediaKind value or null, and required_by_scope names the context keys each scope requires. context is keyed by simplified token id or group.field with ALREADY-RESOLVED values. skip is a reason string when the file must not be renamed, otherwise null and expected is the stem.",
+  "trash": {
+    "standard": "{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+    "daily": "{Series CleanTitleWithoutYear} {(Series Year)} - {Air-Date} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+    "anime": "{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+    "movie": "{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}"
+  },
+  "known_keys": [
+    "seriestitle",
+    "seriescleantitle",
+    "seriestitleyear",
+    "seriescleantitleyear",
+    "seriestitlewithoutyear",
+    "seriescleantitlewithoutyear",
+    "seriestitlethe",
+    "seriescleantitlethe",
+    "seriestitletheyear",
+    "seriescleantitletheyear",
+    "seriestitlethewithoutyear",
+    "seriescleantitlethewithoutyear",
+    "seriestitlefirstcharacter",
+    "seriesyear",
+    "season",
+    "episode",
+    "absolute",
+    "airdate",
+    "episodetitle",
+    "episodecleantitle",
+    "originaltitle",
+    "originalfilename",
+    "releasegroup",
+    "releasehash",
+    "qualityfull",
+    "qualitytitle",
+    "qualityproper",
+    "qualityreal",
+    "mediainfovideo",
+    "mediainfovideocodec",
+    "mediainfovideobitdepth",
+    "mediainfoaudio",
+    "mediainfoaudiocodec",
+    "mediainfoaudiochannels",
+    "mediainfoaudiolanguages",
+    "mediainfoaudiolanguagesall",
+    "mediainfosubtitlelanguages",
+    "mediainfosubtitlelanguagesall",
+    "mediainfosimple",
+    "mediainfofull",
+    "mediainfovideodynamicrange",
+    "mediainfovideodynamicrangetype",
+    "mediainfo3d",
+    "customformats",
+    "customformat",
+    "preferredwords",
+    "imdbid",
+    "tvdbid",
+    "tmdbid",
+    "tvmazeid",
+    "movietitle",
+    "moviecleantitle",
+    "movietitlethe",
+    "moviecleantitlethe",
+    "movietitlefirstcharacter",
+    "movieoriginaltitle",
+    "moviecleanoriginaltitle",
+    "moviecertification",
+    "moviecollection",
+    "moviecollectionthe",
+    "moviecleancollectionthe",
+    "releaseyear",
+    "editiontags",
+    "artistname",
+    "albumtitle",
+    "medium",
+    "track",
+    "tracktitle"
+  ],
+  "number_keys": [
+    "season",
+    "episode",
+    "absolute",
+    "medium",
+    "track"
+  ],
+  "required_by_scope": {
+    "series": [
+      "season",
+      "episode"
+    ],
+    "movie": [],
+    "music": []
+  },
+  "blocked_fields": [
+    "file.file_path",
+    "file.folder_path",
+    "file.root_dir",
+    "title.title_path"
+  ],
+  "blocked_column_names": [
+    "extra",
+    "misc"
+  ],
+  "blocked_address_names": [
+    "homepage",
+    "official_site",
+    "facebook",
+    "instagram",
+    "twitter",
+    "youtube",
+    "reddit",
+    "tiktok",
+    "trailers",
+    "based_on"
+  ],
+  "cases": [
+    {
+      "name": "plain series title",
+      "template": "{Series Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "The Series Title"
+      },
+      "expected": "The Series Title",
+      "skip": null
+    },
+    {
+      "name": "title.title and Series Title both read the title",
+      "template": "{title.title} / {Series Title}",
+      "scope": "series",
+      "context": {
+        "title.title": "Khloe",
+        "seriestitle": "Khloe"
+      },
+      "expected": "Khloe / Khloe",
+      "skip": null
+    },
+    {
+      "name": "season and episode padding",
+      "template": "S{season:00}E{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 2
+      },
+      "expected": "S01E02",
+      "skip": null
+    },
+    {
+      "name": "absolute padding",
+      "template": "{absolute:000}",
+      "scope": "series",
+      "context": {
+        "absolute": 7
+      },
+      "expected": "007",
+      "skip": null
+    },
+    {
+      "name": "wrapping drops when empty",
+      "template": "{Series Title}{[Quality Full]}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Name",
+        "qualityfull": "",
+        "releasegroup": ""
+      },
+      "expected": "Name",
+      "skip": null
+    },
+    {
+      "name": "wrapping keeps brackets when present",
+      "template": "{[Quality Full]}",
+      "scope": null,
+      "context": {
+        "qualityfull": "WEBDL-1080p"
+      },
+      "expected": "[WEBDL-1080p]",
+      "skip": null
+    },
+    {
+      "name": "release group hyphen wrap",
+      "template": "Show{-Release Group}",
+      "scope": null,
+      "context": {
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "Show-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "unknown token stays literal",
+      "template": "X {Nope} Y",
+      "scope": null,
+      "context": {},
+      "expected": "X {Nope} Y",
+      "skip": null
+    },
+    {
+      "name": "escaped braces",
+      "template": "{{Series Title}}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Nope"
+      },
+      "expected": "{Series Title}",
+      "skip": null
+    },
+    {
+      "name": "custom formats joined",
+      "template": "{Custom Formats}",
+      "scope": "series",
+      "context": {
+        "customformats": "AMZN HDR10"
+      },
+      "expected": "AMZN HDR10",
+      "skip": null
+    },
+    {
+      "name": "custom format named token",
+      "template": "{Custom Format:AMZN}",
+      "scope": "series",
+      "context": {
+        "customformats": "AMZN HDR10",
+        "customformat:AMZN": "AMZN"
+      },
+      "expected": "AMZN",
+      "skip": null
+    },
+    {
+      "name": "custom format named token missing",
+      "template": "{Custom Format:NF}",
+      "scope": "series",
+      "context": {
+        "customformats": "AMZN HDR10",
+        "customformat:AMZN": "AMZN"
+      },
+      "expected": null,
+      "skip": "No metadata resolved for this file."
+    },
+    {
+      "name": "custom formats exclude filter",
+      "template": "{Custom Formats:-AMZN}",
+      "scope": "series",
+      "context": {
+        "customformats": "AMZN HDR10"
+      },
+      "expected": "HDR10",
+      "skip": null
+    },
+    {
+      "name": "empty brackets leftover from missing custom formats and quality",
+      "template": "{Series Title} [{Custom Formats} {Quality Full}]",
+      "scope": null,
+      "context": {
+        "seriestitle": "Title"
+      },
+      "expected": "Title",
+      "skip": null
+    },
+    {
+      "name": "truncation",
+      "template": "{Episode CleanTitle:10}",
+      "scope": "series",
+      "context": {
+        "episodecleantitle": "A Very Long Episode Title"
+      },
+      "expected": "A Very...",
+      "skip": null
+    },
+    {
+      "name": "air date with hyphen separator",
+      "template": "{Air-Date}",
+      "scope": "series",
+      "context": {
+        "airdate": "2013 10 30"
+      },
+      "expected": "2013-10-30",
+      "skip": null
+    },
+    {
+      "name": "lowercase season token",
+      "template": "{season}",
+      "scope": "series",
+      "context": {
+        "season": 4
+      },
+      "expected": "4",
+      "skip": null
+    },
+    {
+      "name": "edition wrap present",
+      "template": "{edition-{Edition Tags}}",
+      "scope": null,
+      "context": {
+        "editiontags": "Directors Cut"
+      },
+      "expected": "{edition-Directors Cut}",
+      "skip": null
+    },
+    {
+      "name": "edition wrap missing",
+      "template": "{Movie Title} {edition-{Edition Tags}} Year",
+      "scope": null,
+      "context": {
+        "movietitle": "Movie"
+      },
+      "expected": "Movie Year",
+      "skip": null
+    },
+    {
+      "name": "every id tag prints its braces around a value",
+      "template": "{Series Title} {imdb-{ImdbId}} {tmdb-{TmdbId}} {tvdb-{TvdbId}} {tmdbid-{TmdbId}} {tvdbid-{TvdbId}}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Show",
+        "imdbid": "tt0079833",
+        "tmdbid": 15371,
+        "tvdbid": 81189
+      },
+      "expected": "Show {imdb-tt0079833} {tmdb-15371} {tvdb-81189} {tmdbid-15371} {tvdbid-81189}",
+      "skip": null
+    },
+    {
+      "name": "every id tag drops with its braces when the id is missing",
+      "template": "{Series Title} {imdb-{ImdbId}} {tmdb-{TmdbId}} {tvdb-{TvdbId}} {tmdbid-{TmdbId}} {tvdbid-{TvdbId}} - End",
+      "scope": null,
+      "context": {
+        "seriestitle": "Show"
+      },
+      "expected": "Show - End",
+      "skip": null
+    },
+    {
+      "name": "file.file_path is refused",
+      "template": "{file.file_path}",
+      "scope": null,
+      "context": {
+        "file.file_path": "/media/x.mkv"
+      },
+      "expected": null,
+      "skip": "This template includes a file path."
+    },
+    {
+      "name": "video.extra is refused",
+      "template": "{video.extra}",
+      "scope": null,
+      "context": {},
+      "expected": null,
+      "skip": "This template includes a JSON document."
+    },
+    {
+      "name": "a link of a provider's Details is refused",
+      "template": "{Series Title} {thetvdb_details.official_site}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Show"
+      },
+      "expected": null,
+      "skip": "This template includes a web address, which a file name cannot hold."
+    },
+    {
+      "name": "the trailers of a provider's Details are refused",
+      "template": "{themoviedb_details.trailers}",
+      "scope": null,
+      "context": {},
+      "expected": null,
+      "skip": "This template includes a web address, which a file name cannot hold."
+    },
+    {
+      "name": "a provider's homepage is refused",
+      "template": "{themoviedb_title.homepage}",
+      "scope": null,
+      "context": {},
+      "expected": null,
+      "skip": "This template includes a web address, which a file name cannot hold."
+    },
+    {
+      "name": "title.title_path is refused",
+      "template": "{Series Title} {title.title_path}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Show",
+        "title.title_path": "/media/Series/Show"
+      },
+      "expected": null,
+      "skip": "This template includes a file path."
+    },
+    {
+      "name": "a film's extra keeps its own name",
+      "template": "{Movie CleanTitle} {(Release Year)}",
+      "scope": "movie",
+      "context": {
+        "movietitle": "Metropolis",
+        "releaseyear": 1927,
+        "file.film_role": "trailer"
+      },
+      "expected": null,
+      "skip": "An extra keeps its own name."
+    },
+    {
+      "name": "a disc's own files keep their names",
+      "template": "{Movie CleanTitle} {(Release Year)}",
+      "scope": "movie",
+      "context": {
+        "movietitle": "The Kid",
+        "releaseyear": 1921,
+        "file.film_role": "disc"
+      },
+      "expected": null,
+      "skip": "A disc's own files keep their names."
+    },
+    {
+      "name": "each part of a multi-part film keeps its name",
+      "template": "{Movie CleanTitle} {(Release Year)}",
+      "scope": "movie",
+      "context": {
+        "movietitle": "Sherlock Jr.",
+        "releaseyear": 1924,
+        "file.film_parts": 2
+      },
+      "expected": null,
+      "skip": "Each part of a multi-part film keeps its name."
+    },
+    {
+      "name": "each part of an episode in parts keeps its name",
+      "template": "{Series Title} - S{season:00}E{episode:00} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "009-1",
+        "season": 1,
+        "episode": 4,
+        "episodetitle": "Infiltrators",
+        "file.episode_parts": 2
+      },
+      "expected": null,
+      "skip": "Each part of an episode in parts keeps its name."
+    },
+    {
+      "name": "series missing season skips not S00",
+      "template": "S{season:00}E{episode:00}",
+      "scope": "series",
+      "context": {
+        "episode": 1
+      },
+      "expected": null,
+      "skip": "Season is missing."
+    },
+    {
+      "name": "series missing episode skips",
+      "template": "S{season:00}E{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 1
+      },
+      "expected": null,
+      "skip": "Episode is missing."
+    },
+    {
+      "name": "a film with no season skips a template that names one",
+      "template": "{Movie Title}{season:00}",
+      "scope": "movie",
+      "context": {
+        "movietitle": "Film"
+      },
+      "expected": null,
+      "skip": "Season is missing."
+    },
+    {
+      "name": "a file in a work folder skips a template whose numbers it lacks",
+      "template": "{Series Title} - S{season:00}E{episode:00}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Show"
+      },
+      "expected": null,
+      "skip": "Season is missing."
+    },
+    {
+      "name": "a file in a work folder with its numbers renders them",
+      "template": "{Series Title} - S{season:00}E{episode:00}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 9
+      },
+      "expected": "Show - S01E09",
+      "skip": null
+    },
+    {
+      "name": "season zero is a specials number not a skip",
+      "template": "S{season:00}E{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 0,
+        "episode": 1
+      },
+      "expected": "S00E01",
+      "skip": null
+    },
+    {
+      "name": "colon in title becomes dash",
+      "template": "{Series Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show: The Beginning"
+      },
+      "expected": "Show - The Beginning",
+      "skip": null
+    },
+    {
+      "name": "a separator replaces the spaces before the colon is cleaned, as Sonarr's ReplaceToken does",
+      "template": "{Series.Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Missing: Dead or Alive?"
+      },
+      "expected": "Missing-.Dead.or.Alive!",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Standard full",
+      "template": "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Custom Formats} {Quality Full}]{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriestitleyear": "The Series Title (2010)",
+        "season": 1,
+        "episode": 1,
+        "episodecleantitle": "Episode Title 1",
+        "customformats": "AMZN",
+        "qualityfull": "WEBDL-1080p Proper",
+        "mediainfovideodynamicrangetype": "DV HDR10",
+        "mediainfoaudiocodec": "DTS",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfovideocodec": "x264",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Series Title (2010) - S01E01 - Episode Title 1 [AMZN WEBDL-1080p Proper][DV HDR10][DTS 5.1][x264]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Standard missing optional tokens",
+      "template": "{Series TitleYear} - S{season:00}E{episode:00} - {Episode CleanTitle} [{Custom Formats} {Quality Full}]{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriestitleyear": "The Series Title (2010)",
+        "season": 1,
+        "episode": 1,
+        "episodecleantitle": "Episode Title 1"
+      },
+      "expected": "The Series Title (2010) - S01E01 - Episode Title 1",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Daily full",
+      "template": "{Series TitleYear} - {Air-Date} - {Episode CleanTitle} [{Custom Formats} {Quality Full}]{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriestitleyear": "The Series Title (2010)",
+        "airdate": "2013 10 30",
+        "episodecleantitle": "Episode Title 1",
+        "customformats": "AMZN",
+        "qualityfull": "WEBDL-1080p Proper",
+        "mediainfovideodynamicrangetype": "DV HDR10",
+        "mediainfoaudiocodec": "DTS",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfovideocodec": "x264",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Series Title (2010) - 2013-10-30 - Episode Title 1 [AMZN WEBDL-1080p Proper][DV HDR10][DTS 5.1][x264]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Anime full",
+      "template": "{Series TitleYear} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle} [{Custom Formats} {Quality Full}]{[MediaInfo VideoDynamicRangeType]}[{MediaInfo VideoBitDepth}bit]{[MediaInfo VideoCodec]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriestitleyear": "The Series Title (2010)",
+        "season": 1,
+        "episode": 1,
+        "absolute": 1,
+        "episodecleantitle": "Episode Title 1",
+        "customformats": "iNTERNAL",
+        "qualityfull": "HDTV-720p v2",
+        "mediainfovideodynamicrangetype": "HDR10",
+        "mediainfovideobitdepth": "10",
+        "mediainfovideocodec": "x264",
+        "mediainfoaudiocodec": "DTS",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfoaudiolanguages": "[JA]",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Series Title (2010) - S01E01 - 001 - Episode Title 1 [iNTERNAL HDTV-720p v2][HDR10][10bit][x264][DTS 5.1][JA]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Movie full",
+      "template": "{Movie Title} ({Release Year}) {edition-{Edition Tags}} {[Custom Formats]}{[Quality Full]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+      "scope": null,
+      "context": {
+        "movietitle": "The Movie",
+        "releaseyear": 2019,
+        "editiontags": "Directors Cut",
+        "customformats": "AMZN",
+        "qualityfull": "Bluray-1080p",
+        "mediainfovideodynamicrangetype": "DV HDR10",
+        "mediainfoaudiocodec": "DTS-HD MA",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfovideocodec": "x265",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Movie (2019) {edition-Directors Cut} [AMZN][Bluray-1080p][DV HDR10][DTS-HD MA 5.1][x265]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Movie missing optional tokens",
+      "template": "{Movie Title} ({Release Year}) {edition-{Edition Tags}} {[Custom Formats]}{[Quality Full]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoCodec]}{-Release Group}",
+      "scope": null,
+      "context": {
+        "movietitle": "The Movie",
+        "releaseyear": 2019
+      },
+      "expected": "The Movie (2019)",
+      "skip": null
+    },
+    {
+      "name": "audio languages two codes",
+      "template": "{MediaInfo AudioLanguagesAll}",
+      "scope": "series",
+      "context": {
+        "mediainfoaudiolanguagesall": "[EN+JA]"
+      },
+      "expected": "[EN+JA]",
+      "skip": null
+    },
+    {
+      "name": "every token empty is a skip, not a rename to the bare extension",
+      "template": "{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "scope": null,
+      "context": {},
+      "expected": null,
+      "skip": "Season is missing."
+    },
+    {
+      "name": "a series template with no title renders SE, so it is a skip too",
+      "template": "S{season:00}E{episode:00} - {Episode CleanTitle}",
+      "scope": null,
+      "context": {},
+      "expected": null,
+      "skip": "Season is missing."
+    },
+    {
+      "name": "a template of only literals still renders",
+      "template": "Archive Copy",
+      "scope": null,
+      "context": {},
+      "expected": "Archive Copy",
+      "skip": null
+    },
+    {
+      "name": "a template that cleans away to nothing is a skip",
+      "template": "...",
+      "scope": null,
+      "context": {},
+      "expected": null,
+      "skip": "The template renders an empty name."
+    },
+    {
+      "name": "an unknown token stays literal and does not count as resolved",
+      "template": "{Nonsense Token}",
+      "scope": null,
+      "context": {},
+      "expected": "{Nonsense Token}",
+      "skip": null
+    },
+    {
+      "name": "a file holding episodes in a row names them as a range",
+      "template": "{Series Title} - S{season:00}E{episode:00} - {absolute:000} - {Episode Title}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Burn the Witch",
+        "season": 1,
+        "episode": 1,
+        "lastepisode": 3,
+        "absolute": 1,
+        "lastabsolute": 3,
+        "episodetitle": "Witches Blow a New Pipe and Ghillie Suit",
+        "entry.count": 3
+      },
+      "expected": "Burn the Witch - S01E01-E03 - 001-003 - Witches Blow a New Pipe and Ghillie Suit",
+      "skip": null
+    },
+    {
+      "name": "a range after an x keeps the x",
+      "template": "{season}x{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 17,
+        "lastepisode": 18,
+        "entry.count": 2
+      },
+      "expected": "1x17-x18",
+      "skip": null
+    },
+    {
+      "name": "a range keeps the case of its letter",
+      "template": "s{season:00}e{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 1,
+        "lastepisode": 2,
+        "entry.count": 2
+      },
+      "expected": "s01e01-e02",
+      "skip": null
+    },
+    {
+      "name": "an absolute number alone names the range",
+      "template": "{Series Title} - {absolute:000}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "absolute": 17,
+        "lastabsolute": 18,
+        "entry.count": 2
+      },
+      "expected": "Show - 017-018",
+      "skip": null
+    },
+    {
+      "name": "a template with no letter before the episode cannot name a range",
+      "template": "{Series Title} Episode {episode}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 1,
+        "lastepisode": 2,
+        "entry.count": 2
+      },
+      "expected": null,
+      "skip": "This template cannot name a range of episodes without an E or x right before {episode}."
+    },
+    {
+      "name": "episodes with a gap are not named as a range",
+      "template": "S{season:00}E{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 1,
+        "entry.count": 2
+      },
+      "expected": null,
+      "skip": "The file's episodes are not numbered in a row."
+    },
+    {
+      "name": "absolute numbers with a gap are not named as one number",
+      "template": "{Series Title} - {absolute:000}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episode": 17,
+        "absolute": 17,
+        "entry.count": 2
+      },
+      "expected": null,
+      "skip": "The file's absolute numbers are not in a row."
+    },
+    {
+      "name": "a blank absolute number beside an episode range is not named as one number",
+      "template": "S{season:00}E{episode:00} - {absolute:000}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 1,
+        "lastepisode": 2,
+        "absolute": 1,
+        "entry.count": 2
+      },
+      "expected": null,
+      "skip": "The file's absolute numbers are not in a row."
+    },
+    {
+      "name": "a multi-episode file with no absolute numbers leaves the absolute token empty",
+      "template": "S{season:00}E{episode:00} - {absolute:000}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 1,
+        "lastepisode": 2,
+        "entry.count": 2
+      },
+      "expected": "S01E01-E02",
+      "skip": null
+    },
+    {
+      "name": "a file holding one episode is not multi-episode",
+      "template": "S{season:00}E{episode:00}",
+      "scope": "series",
+      "context": {
+        "season": 1,
+        "episode": 1,
+        "entry.count": 1
+      },
+      "expected": "S01E01",
+      "skip": null
+    },
+    {
+      "name": "a multi-episode count only matters to a template naming the episode",
+      "template": "{Series Title} S{season:00}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "entry.count": 3
+      },
+      "expected": "Show S01",
+      "skip": null
+    },
+    {
+      "name": "a dropped middle token leaves one separator, not two",
+      "template": "{Series Title} - {absolute:000} - {Episode CleanTitle}",
+      "scope": "series",
+      "context": {
+        "seriestitle": "Show",
+        "season": 1,
+        "episodecleantitle": "Pilot"
+      },
+      "expected": "Show - Pilot",
+      "skip": null
+    },
+    {
+      "name": "a double hyphen inside a word stays a hyphen",
+      "template": "{Series Title}",
+      "scope": null,
+      "context": {
+        "seriestitle": "Blu--ray Nights"
+      },
+      "expected": "Blu-ray Nights",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Standard, custom formats empty, quality present",
+      "template": "{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriescleantitlewithoutyear": "The Series Title!",
+        "seriesyear": 2010,
+        "season": 1,
+        "episode": 1,
+        "episodecleantitle": "Episode Title 1",
+        "customformats": "",
+        "qualityfull": "WEBDL-1080p",
+        "mediainfoaudiocodec": "DTS",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfovideocodec": "x264",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Series Title! (2010) - S01E01 - Episode Title 1 [WEBDL-1080p][DTS 5.1][x264]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Standard, custom formats present",
+      "template": "{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriescleantitlewithoutyear": "The Series Title!",
+        "seriesyear": 2010,
+        "season": 1,
+        "episode": 1,
+        "episodecleantitle": "Episode Title 1",
+        "customformats": "AMZN",
+        "qualityfull": "WEBDL-1080p Proper",
+        "mediainfoaudiocodec": "DTS",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfovideocodec": "x264",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Series Title! (2010) - S01E01 - Episode Title 1 [AMZN][WEBDL-1080p Proper][DTS 5.1][x264]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Anime with no bit depth keeps the bracket the guide string writes",
+      "template": "{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}",
+      "scope": "series",
+      "context": {
+        "seriescleantitlewithoutyear": "The Series Title!",
+        "seriesyear": 2010,
+        "season": 1,
+        "episode": 1,
+        "episodecleantitle": "Episode Title 1",
+        "qualityfull": "HDTV-720p v2",
+        "mediainfovideocodec": "x264",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Series Title! (2010) - S01E01 - Episode Title 1 [HDTV-720p v2][x264 bit]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "TRaSH Movie renders the imdb and edition wraps",
+      "template": "{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}",
+      "scope": null,
+      "context": {
+        "moviecleantitle": "The Movie Title",
+        "releaseyear": 2010,
+        "imdbid": "tt0066921",
+        "editiontags": "Ultimate Extended Edition",
+        "customformats": "CF Name",
+        "qualityfull": "Bluray-2160p Proper",
+        "mediainfoaudiocodec": "EAC3 Atmos",
+        "mediainfoaudiochannels": "5.1",
+        "mediainfovideodynamicrangetype": "DV HDR10",
+        "mediainfovideocodec": "x265",
+        "releasegroup": "RlsGrp"
+      },
+      "expected": "The Movie Title (2010) {imdb-tt0066921} - {edition-Ultimate Extended Edition} [CF Name][Bluray-2160p Proper][EAC3 Atmos 5.1][DV HDR10][x265]-RlsGrp",
+      "skip": null
+    },
+    {
+      "name": "a wrapped group.field keeps its prefix",
+      "template": "{Series.Title}{-video.height}",
+      "scope": null,
+      "context": {
+        "seriestitle": "A B",
+        "video.height": 1080
+      },
+      "expected": "A.B-1080",
+      "skip": null
+    },
+    {
+      "name": "a wrapped group.field drops the prefix when the column is empty",
+      "template": "{Series Title}{-video.height}",
+      "scope": null,
+      "context": {
+        "seriestitle": "A B"
+      },
+      "expected": "A B",
+      "skip": null
+    },
+    {
+      "name": "a bare group.field is unaffected by the wrap change",
+      "template": "{title.title} / {Series Title}",
+      "scope": null,
+      "context": {
+        "title.title": "Khloe",
+        "seriestitle": "Khloe"
+      },
+      "expected": "Khloe / Khloe",
+      "skip": null
+    },
+    {
+      "name": "lidarr default track format",
+      "template": "{Artist Name} - {Album Title} - {track:00} - {Track Title} {Quality Full}",
+      "scope": "music",
+      "context": {
+        "artistname": "Alamat",
+        "albumtitle": "Destino",
+        "releaseyear": 2025,
+        "tracktitle": "Hapag",
+        "medium": 1,
+        "track": 3,
+        "qualityfull": "FLAC"
+      },
+      "expected": "Alamat - Destino - 03 - Hapag FLAC",
+      "skip": null
+    },
+    {
+      "name": "music disc 2 track pads medium and track",
+      "template": "{Album Title} ({Release Year}) - {medium:00}{track:00} - {Track Title}",
+      "scope": "music",
+      "context": {
+        "artistname": "Alamat",
+        "albumtitle": "Destino",
+        "releaseyear": 2025,
+        "tracktitle": "Dreadlock Holiday",
+        "medium": 2,
+        "track": 1
+      },
+      "expected": "Destino (2025) - 0201 - Dreadlock Holiday",
+      "skip": null
+    },
+    {
+      "name": "music unpadded medium and track",
+      "template": "{medium:0}-{track:0} {Track Title}",
+      "scope": "music",
+      "context": {
+        "artistname": "Alamat",
+        "albumtitle": "Destino",
+        "releaseyear": 2025,
+        "tracktitle": "Hapag",
+        "medium": 2,
+        "track": 1
+      },
+      "expected": "2-1 Hapag",
+      "skip": null
+    },
+    {
+      "name": "music missing artist drops the token",
+      "template": "{Artist Name} - {Album Title} - {track:00} - {Track Title}",
+      "scope": "music",
+      "context": {
+        "albumtitle": "Destino",
+        "medium": 2,
+        "track": 3,
+        "tracktitle": "Hapag"
+      },
+      "expected": "Destino - 03 - Hapag",
+      "skip": null
+    },
+    {
+      "name": "music missing track does not skip",
+      "template": "{track:00} - {Track Title}",
+      "scope": "music",
+      "context": {
+        "artistname": "Alamat",
+        "albumtitle": "Destino",
+        "releaseyear": 2025,
+        "tracktitle": "Hapag",
+        "medium": 1
+      },
+      "expected": "Hapag",
+      "skip": null
+    },
+    {
+      "name": "music artist with dot separator",
+      "template": "{Artist.Name}.{Album.Title}.{track:00}",
+      "scope": "music",
+      "context": {
+        "artistname": "The Artist",
+        "albumtitle": "An Album",
+        "releaseyear": 2025,
+        "tracktitle": "Hapag",
+        "track": 7
+      },
+      "expected": "The.Artist.An.Album.07",
+      "skip": null
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+    "source": "TMDB errors page, status code 25, read 2026-10-28. A 429 is not provoked on purpose, so it is not recorded.",
+    "recorded_at": null,
+    "why": "TMDB answers a request over its rate limit 429 and status code 25.",
+    "request": "GET https://api.themoviedb.org/3/authentication",
+    "response": {
+        "status": 429,
+        "headers": {"content-type": "application/json;charset=utf-8"},
+        "body": {"success": false, "status_code": 25, "status_message": "Your request count (#) is over the allowed limit of (40)."}
+    }
+}

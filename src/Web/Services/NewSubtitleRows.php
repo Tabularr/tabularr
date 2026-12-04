@@ -1,0 +1,538 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services;
+
+use App\Core\Files\WritePolicy;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\ExtensionGroupService;
+use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAccess;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
+use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueFacts;
+use App\MediaProcessing\Subtitles\Facts\EmbeddedTrackCueRead;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonStatus;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
+use App\MediaProcessing\Subtitles\Facts\SubtitleLineCoverage;
+use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleTextLanguage;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryRepository;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\Realtime\Mercure\MercureSettings;
+use App\Realtime\Mercure\MercureTopics;
+use App\Web\Presenters\NewSubtitleAlerts;
+use App\Web\Presenters\NewSubtitlePageRow;
+use App\Web\Presenters\NewSubtitlesView;
+use App\Web\Repositories\NewSubtitleDetailsRepository;
+
+/**
+ * Turns one page of New Subtitles listings into the rows the page draws, with each subtitle's
+ * language and flags as Edit Subtitles reads them, the episode's title, and the alerts.
+ *
+ * A file's language and flags come from its name, and a track's from its video's stored
+ * MediaInfo, so drawing a page reads no file and lists no folder. The alerts of a file come
+ * from the facts kept for its content, and a row whose facts are not kept yet says it was not
+ * read yet until {@see self::readMissing()} reads it. A track's come from what MediaInfo read
+ * for it, as {@see self::trackFacts()} says, unless its length is unknown or under half the
+ * video's, as {@see self::readsTrackCues()} says. Such a track's own cues are read before the
+ * row says where they stop, because a length that short can mean a first cue that comes late
+ * as well as cues that stop early, and only the cues tell which.
+ *
+ * A subtitle file Bazarr reported, or one a scan found, shows the provider and the score that the
+ * subtitle manager's history recorded, which {@see SubtitleDownloadRepository} keeps by the
+ * subtitle's content hash, so the page shows them while the service is down. A subtitle with
+ * nothing kept yet, such as one that arrived before the connection existed or one a scan listed,
+ * says that its history is not read yet, and {@see self::readMissing()} asks the background to
+ * read it, because no page request waits on a subtitle manager. Whether the row offers the
+ * requests to the subtitle manager follows {@see SubtitleManagerOffer}.
+ *
+ * A subtitle file's facts and its comparison are kept by its content hash, which a scan writes.
+ * A file another program rewrote in place keeps its old hash until the next scan, so when the
+ * file's size or modified time is not what the library holds, the row keeps them by a key of
+ * that version of the file, as {@see self::contentKey()} says, and reads its text again rather
+ * than show what its old text held. That costs one look at each file a page draws.
+ *
+ * Each row also says how its subtitle's timing compares with another subtitle of the video, from
+ * the answer {@see SubtitleComparisonService} kept. A row whose subtitle is not compared yet says
+ * so until {@see self::readMissing()} compares it, and one whose comparison waits for a track to
+ * be extracted names the extraction's topic, as a track's cues do.
+ *
+ * @phpstan-type Context array{rows: array<int, array{hash: string, videoId: int|null, path: string, stamp: string, contentKey: string}>, videos: array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null}>, episodes: array<int, list<array{season: int|null, episode: int, name: string}>>, tracks: array<int, list<SubtitleSource>>, trackReadings: array<int, array<int, array{lengthMs: int|null, cues: int|null}>>}
+ */
+readonly class NewSubtitleRows
+{
+    public function __construct(
+        private NewSubtitleDetailsRepository $details,
+        private SubtitleInventoryRepository $inventoryRepository,
+        private SubtitleInventoryService $inventory,
+        private SubtitleNameParser $names,
+        private SubtitleContentFactsService $facts,
+        private ExtensionGroupService $extensionGroups,
+        private LanguageUtils $languages,
+        private ResultHandler $resultHandler,
+        private EmbeddedTrackCueFacts $trackCues,
+        private MercureSettings $mercure,
+        private SubtitleComparisonService $comparisons,
+        private SubtitleDownloadRepository $downloads,
+        private SubtitleDownloadReader $downloadReader,
+        private SubtitleManagerRequestRepository $requests,
+        private WritePolicy $writePolicy,
+        private LanguageTagChecker $languageTags,
+    ) {}
+
+    /**
+     * The rows of these listings, in their order. A read that fails leaves its part out, so
+     * the rows still draw with what the other reads found.
+     *
+     * @param list<NewSubtitleListing> $listings
+     * @param array<int, string> $ignoredAt When each ignored row was ignored, by row id.
+     * @param array<string, EmbeddedTrackCueRead> $trackReads What {@see self::readMissing()} found for each track it read, by the row's subtitle hash.
+     * @param array<string, SubtitleComparison> $compared What {@see self::readMissing()} compared, by {@see SubtitleComparisonRequest::key()}.
+     * @return list<NewSubtitlePageRow>
+     */
+    public function rows(array $listings, array $ignoredAt = [], array $trackReads = [], array $compared = []): array
+    {
+        if ($listings === []) {
+            return [];
+        }
+        $context = $this->context($listings);
+        $known = $this->facts->known(array_values(array_unique(array_filter(array_column($context['rows'], 'contentKey'), static fn(string $key): bool => $key !== ''))));
+        $requests = $this->comparisonRequests($listings, $context);
+        $comparisons = $compared + $this->comparisons->known(array_values($requests), time());
+        $downloads = $this->downloadsOf($listings, $context);
+        $asks = $this->downloadReader->hasReader();
+        $reads = $downloads['owed'] !== [] && $asks;
+        $fileOfRow = [];
+        foreach ($listings as $listing) {
+            $fileOfRow[$listing->id] = $listing->mediaFileId;
+        }
+        $latest = $this->requests->latestOf($fileOfRow)->log($this->resultHandler, __METHOD__);
+        $managerRequests = $latest->isSuccess() ? $latest->getValue() : [];
+
+        $rows = [];
+        foreach ($listings as $listing) {
+            $request = $requests[$listing->id] ?? null;
+            $comparison = $request === null ? null : ($comparisons[$request->key()] ?? SubtitleComparison::pending());
+            $hash = $context['rows'][$listing->id]['hash'] ?? '';
+            $download = $downloads['known'][$hash] ?? null;
+            $offers = $asks && SubtitleManagerOffer::offers($listing, $download);
+            $row = $this->row($listing, $context, $known, $ignoredAt[$listing->id] ?? null, $trackReads, $comparison, $request?->videoId, $download, $managerRequests[$listing->id] ?? null, $offers, $offers ? SubtitleManagerRequestAccess::refusal($this->writePolicy, $listing->filePath) : '');
+            $rows[] = $reads && in_array($listing->id, $downloads['owed'], true) ? self::owingDownload($row, $downloads['againAt'][$listing->id] ?? null) : $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The downloads kept for the subtitle files among these listings that may be a subtitle
+     * manager's, by hash, and the ids of the listings whose download nothing is kept for yet and
+     * the background can read, as {@see SubtitleDownloadRepository::unreadAmong()} says. A scan's
+     * listing is among them, because a subtitle someone uploaded in Bazarr calls no trigger. Of
+     * those, the ones whose last read no subtitle manager answered come with the time the
+     * background asks again, as {@see SubtitleDownloadRepository::askedAgainAt()} says.
+     *
+     * @param list<NewSubtitleListing> $listings
+     * @param Context $context
+     * @return array{known: array<string, SubtitleDownloadRecord>, owed: list<int>, againAt: array<int, string>}
+     */
+    private function downloadsOf(array $listings, array $context): array
+    {
+        $hashes = [];
+        foreach ($listings as $listing) {
+            $hash = $context['rows'][$listing->id]['hash'] ?? '';
+            if ($listing->source->mayComeFromASubtitleManager() && !$listing->isTrack() && $hash !== '') {
+                $hashes[$listing->id] = $hash;
+            }
+        }
+        if ($hashes === []) {
+            return ['known' => [], 'owed' => [], 'againAt' => []];
+        }
+        $known = $this->downloads->known(array_values($hashes))->log($this->resultHandler, __METHOD__);
+        $owed = $this->downloads->unreadAmong(array_keys($hashes))->log($this->resultHandler, __METHOD__);
+        if ($known->isFailure()) {
+            return ['known' => [], 'owed' => [], 'againAt' => []];
+        }
+        $owedIds = $owed->isSuccess() ? $owed->getValue() : [];
+        $againAt = $owedIds === [] ? null : $this->downloads->askedAgainAt($owedIds)->log($this->resultHandler, __METHOD__);
+
+        return ['known' => $known->getValue(), 'owed' => $owedIds, 'againAt' => $againAt !== null && $againAt->isSuccess() ? $againAt->getValue() : []];
+    }
+
+    private static function owingDownload(NewSubtitlePageRow $row, ?string $againAt): NewSubtitlePageRow
+    {
+        return new NewSubtitlePageRow($row->listing, $row->status, $row->episodeTitle, $row->languageCode, $row->languageName, $row->forced, $row->default, $row->hearingImpaired, $row->trackTitle, $row->trackKey, $row->alerts, $row->ignoredAt, $row->justMarked, $row->videoId, $row->commentary, $row->factsWaitUrl, $row->factsWaitVideo, $row->download, true, $row->request, $row->asksManager, $row->refusal, $againAt);
+    }
+
+    /**
+     * Reads the content of the subtitle files among these listings whose facts are not kept
+     * yet, at most {@see SubtitleContentFactsService::READ_LIMIT} of them, and the cues of the
+     * tracks {@see self::readsTrackCues()} names, asks the background to read the subtitle
+     * manager's history for the rows that have none stored, and answers the rows again with what
+     * it read.
+     *
+     * A track's cues come from the embedded text cache, which answers at once for a video it
+     * extracted before and otherwise starts one extraction of the video in the background. A
+     * track of such a video stays not read yet, and its row names the topic on which the end of
+     * the extraction is published, so the page asks again then. A track that cannot be read is
+     * measured from MediaInfo, as before.
+     *
+     * @param list<NewSubtitleListing> $listings
+     * @param array<int, string> $ignoredAt
+     * @return list<NewSubtitlePageRow>
+     */
+    public function readMissing(array $listings, array $ignoredAt = []): array
+    {
+        $context = $this->context($listings);
+        $paths = [];
+        /** @var array<int, array{path: string, uids: array<int, string|null>, hashes: array<int, string>}> $tracks */
+        $tracks = [];
+        foreach ($listings as $listing) {
+            $hash = $context['rows'][$listing->id]['contentKey'] ?? '';
+            if ($hash === '') {
+                continue;
+            }
+            if (!$listing->isTrack()) {
+                $paths[$hash] = $listing->filePath;
+            } elseif ($this->readsCuesOf($listing, $context)) {
+                $order = (int) $listing->trackNumber;
+                $tracks[$listing->mediaFileId] ??= ['path' => $listing->filePath, 'uids' => [], 'hashes' => []];
+                $tracks[$listing->mediaFileId]['uids'][$order] = self::trackSource($listing, $context)?->uniqueId;
+                $tracks[$listing->mediaFileId]['hashes'][$order] = $hash;
+            }
+        }
+        $this->facts->readMissing($paths)->log($this->resultHandler, __METHOD__);
+        // A subtitle manager is never asked inside this request, because one that is slow would
+        // hold a web worker. The background reads the rows this asks for and tells the page.
+        $owed = $this->downloadReader->hasReader() ? $this->downloadsOf($listings, $context)['owed'] : [];
+        if ($owed !== []) {
+            $this->downloads->ask($owed)->log($this->resultHandler, __METHOD__);
+        }
+
+        $trackReads = [];
+        foreach ($tracks as $videoId => $video) {
+            $kept = $this->facts->known(array_values($video['hashes']));
+            $unread = array_filter($video['uids'], static fn(int $order): bool => !isset($kept[$video['hashes'][$order]]), ARRAY_FILTER_USE_KEY);
+            foreach ($this->trackCues->read($videoId, $video['path'], $unread, self::TRACK_NOT_CLEANED) as $order => $read) {
+                $hash = $video['hashes'][$order] ?? '';
+                if ($hash === '') {
+                    continue;
+                }
+                if ($read->facts !== null) {
+                    $this->facts->keep($hash, $read->facts);
+                }
+                $trackReads[$hash] = $read;
+            }
+        }
+
+        $requests = $this->comparisonRequests($listings, $context);
+        $now = time();
+        $kept = $this->comparisons->known(array_values($requests), $now);
+        $compared = [];
+        foreach ($requests as $request) {
+            if (isset($kept[$request->key()]) || count($compared) >= SubtitleComparisonService::COMPARE_LIMIT) {
+                continue;
+            }
+            $comparison = $this->comparisons->compare($request, $now);
+            if ($comparison !== null) {
+                $compared[$request->key()] = $comparison;
+            }
+        }
+
+        return $this->rows($listings, $ignoredAt, $trackReads, $compared);
+    }
+
+    /**
+     * The comparison each listing's subtitle asks for, by listing id. A subtitle whose video is
+     * not known, an image track, and a file whose cues Tabularr cannot read have nothing to
+     * compare, so they ask for none.
+     *
+     * @param list<NewSubtitleListing> $listings
+     * @param Context $context
+     * @return array<int, SubtitleComparisonRequest>
+     */
+    private function comparisonRequests(array $listings, array $context): array
+    {
+        $requests = [];
+        foreach ($listings as $listing) {
+            $detail = $context['rows'][$listing->id] ?? ['contentKey' => '', 'videoId' => null];
+            $videoId = $detail['videoId'];
+            if ($detail['contentKey'] === '' || $videoId === null) {
+                continue;
+            }
+            $video = $context['videos'][$videoId] ?? null;
+            $stamp = SubtitleComparisonRequest::stamp($video['size'] ?? null, $video['mtime'] ?? null);
+            $language = $this->languageOf($listing, $context)[0];
+            if ($listing->isTrack()) {
+                $track = self::trackSource($listing, $context);
+                if ($track === null || !$track->format->isText()) {
+                    continue;
+                }
+                $requests[$listing->id] = new SubtitleComparisonRequest($detail['contentKey'], $videoId, $stamp, $language, null, (int) $listing->trackNumber, $track->uniqueId);
+            } elseif (CueListLoader::canRead(pathinfo($listing->filePath, PATHINFO_EXTENSION))) {
+                $requests[$listing->id] = new SubtitleComparisonRequest($detail['contentKey'], $videoId, $stamp, $language, $listing->filePath);
+            }
+        }
+
+        return $requests;
+    }
+
+    /**
+     * Whether a track's own cues are read before its row says where they stop: when MediaInfo
+     * read no length for a track that holds cues, or a length under half the video's.
+     * MediaInfo's length runs from the first cue to the end of the last, so a short one can mean
+     * a first cue that comes late as well as cues that stop early, and only the cues tell which.
+     * A video whose length is unknown measures nothing, so its tracks are not read.
+     *
+     * @param int|null $lengthMs the length MediaInfo read for the track, or null
+     * @param int|null $cues how many cues MediaInfo counted, or null
+     * @param int|null $videoMs the video's length, or null when no scan has read it
+     */
+    public static function readsTrackCues(?int $lengthMs, ?int $cues, ?int $videoMs): bool
+    {
+        if ($cues === 0 || $videoMs === null || $videoMs <= 0) {
+            return false;
+        }
+
+        return $lengthMs === null || $lengthMs <= 0 || $lengthMs * 2 < $videoMs;
+    }
+
+    /** What the cleaner's sentence says of a track, which it does not run on. */
+    public const string TRACK_NOT_CLEANED = 'The cleaner runs on subtitle files, so it does not look at a track inside a video.';
+
+    /**
+     * The facts of a subtitle track inside a video, from what MediaInfo read for it, and the
+     * cleaner, which reads subtitle files, says it did not look.
+     *
+     * A track MediaInfo counted no cue in holds no cues. Otherwise the facts need its length,
+     * and a track without one is not read yet. MediaInfo's length runs from the first cue to the
+     * end of the last, and MediaInfo reads no time for the first cue, so the facts start the
+     * cues at the video's start. The last cue then ends no later than it really does, so a track
+     * is never said to end late when it does not, and one whose first cue comes late in the video
+     * could be said to stop earlier than it does, which is why a track whose length is under half
+     * the video's has its own cues read, as {@see self::readsTrackCues()} says.
+     *
+     * @param int|null $lengthMs the length MediaInfo read, or null
+     * @param int|null $cues how many cues MediaInfo counted, or null when it counted none
+     */
+    public static function trackFacts(?int $lengthMs, ?int $cues): ?SubtitleContentFacts
+    {
+        if ($cues === 0) {
+            return new SubtitleContentFacts(0, null, null, null, self::TRACK_NOT_CLEANED, '');
+        }
+
+        return $lengthMs === null || $lengthMs <= 0 ? null : new SubtitleContentFacts($cues ?? 1, 0, $lengthMs, null, self::TRACK_NOT_CLEANED, '');
+    }
+
+    /**
+     * The key a subtitle's facts and its comparison are kept by: its content hash, or, for a
+     * subtitle file whose size or modified time is not what the library holds, the hash with the
+     * file's size and time now, because another program rewrote it and the hash is of its old
+     * text until the next scan. A track, a file the library holds no time for, and a file that
+     * cannot be looked at keep the hash.
+     *
+     * @param array{hash: string, videoId: int|null, path: string, stamp: string} $row
+     */
+    public static function contentKey(array $row): string
+    {
+        if ($row['hash'] === '' || $row['stamp'] === '' || $row['path'] === '') {
+            return $row['hash'];
+        }
+        $now = SubtitleComparisonService::fileStamp($row['path']);
+
+        return $now === SubtitleComparisonService::GONE || $now === $row['stamp'] ? $row['hash'] : SubtitleContentFactsService::versionKey($row['hash'], $now);
+    }
+
+    /**
+     * @param list<NewSubtitleListing> $listings
+     * @return Context
+     */
+    private function context(array $listings): array
+    {
+        $ids = array_map(static fn(NewSubtitleListing $listing): int => $listing->id, $listings);
+        $rows = $this->details->rows($ids, $this->videoExtensions())->log($this->resultHandler, __METHOD__);
+        $rowsById = array_map(
+            static fn(array $row): array => [...$row, 'contentKey' => self::contentKey($row)],
+            $rows->isSuccess() ? $rows->getValue() : [],
+        );
+        $videoIds = array_values(array_filter(array_column($rowsById, 'videoId'), static fn(?int $id): bool => $id !== null));
+        $videos = $this->details->videos($videoIds)->log($this->resultHandler, __METHOD__);
+        $episodes = $this->inventoryRepository->findEpisodes(array_map(static fn(NewSubtitleListing $listing): int => $listing->mediaFileId, $listings))->log($this->resultHandler, __METHOD__);
+        $trackVideos = array_values(array_unique(array_map(
+            static fn(NewSubtitleListing $listing): int => $listing->mediaFileId,
+            array_filter($listings, static fn(NewSubtitleListing $listing): bool => $listing->isTrack()),
+        )));
+        $tracks = $trackVideos === [] ? null : $this->inventory->tracksOf($trackVideos)->log($this->resultHandler, __METHOD__);
+        $trackReadings = $this->details->trackReadings($trackVideos)->log($this->resultHandler, __METHOD__);
+
+        return [
+            'rows' => $rowsById,
+            'videos' => $videos->isSuccess() ? $videos->getValue() : [],
+            'episodes' => $episodes->isSuccess() ? $episodes->getValue() : [],
+            'tracks' => $tracks !== null && $tracks->isSuccess() ? $tracks->getValue() : [],
+            'trackReadings' => $trackReadings->isSuccess() ? $trackReadings->getValue() : [],
+        ];
+    }
+
+    /**
+     * @param Context $context
+     * @param array<string, SubtitleContentFacts> $known
+     * @param array<string, EmbeddedTrackCueRead> $trackReads
+     * @param SubtitleComparison|null $comparison how the subtitle's timing compares, or null when it asks for no comparison
+     * @param int|null $comparedVideo the video the comparison belongs to
+     */
+    private function row(NewSubtitleListing $listing, array $context, array $known, ?string $ignoredAt, array $trackReads, ?SubtitleComparison $comparison, ?int $comparedVideo, ?SubtitleDownloadRecord $download = null, ?SubtitleManagerRequest $managerRequest = null, bool $asksManager = false, string $refusal = ''): NewSubtitlePageRow
+    {
+        $detail = $context['rows'][$listing->id] ?? ['hash' => '', 'videoId' => null];
+        $video = $detail['videoId'] === null ? null : ($context['videos'][$detail['videoId']] ?? null);
+        $episode = $context['episodes'][$listing->mediaFileId][0]['name'] ?? '';
+
+        [$languageCode, $language, $forced, $default, $hearingImpaired, $commentary, $trackTitle, $trackKey] = $this->languageOf($listing, $context);
+
+        $content = $known[$detail['contentKey'] ?? ''] ?? null;
+        $waitsFor = '';
+        $waitsForVideo = null;
+        if ($listing->isTrack()) {
+            $reading = $context['trackReadings'][$listing->mediaFileId][(int) $listing->trackNumber] ?? ['lengthMs' => null, 'cues' => null];
+            $measured = self::trackFacts($reading['lengthMs'], $reading['cues']);
+            $read = $trackReads[$detail['hash']] ?? null;
+            if (!$this->readsCuesOf($listing, $context)) {
+                $content = $measured;
+            } elseif ($content === null && $read !== null && $read->failedToRead()) {
+                $content = $measured;
+            } elseif ($content === null && $read !== null && $read->pending) {
+                $waitsFor = $this->mercure->subscribeUrl([MercureTopics::embeddedText($listing->mediaFileId)]);
+                $waitsForVideo = $listing->mediaFileId;
+            }
+        }
+        if ($waitsFor === '' && $comparison !== null && $comparison->status === SubtitleComparisonStatus::Waiting && $comparedVideo !== null) {
+            $waitsFor = $this->mercure->subscribeUrl([MercureTopics::embeddedText($comparedVideo)]);
+            $waitsForVideo = $comparedVideo;
+        }
+        $facts = SubtitleRowFacts::describe($content, $video['lengthMs'] ?? null, $video['fps'] ?? null, SubtitleLineCoverage::runsTheWholeVideo($forced, $trackTitle), $comparison, $this->textLanguage($content, $languageCode));
+
+        return new NewSubtitlePageRow(
+            listing: $listing,
+            status: $ignoredAt !== null ? NewSubtitlesView::Ignored : ($listing->isWaiting() ? NewSubtitlesView::Waiting : NewSubtitlesView::Checked),
+            episodeTitle: $episode,
+            languageCode: $languageCode,
+            languageName: $languageCode === '' ? '' : $this->languages->displayName($language !== '' ? $language : $languageCode),
+            forced: $forced,
+            default: $default,
+            hearingImpaired: $hearingImpaired,
+            trackTitle: $trackTitle,
+            trackKey: $trackKey,
+            alerts: NewSubtitleAlerts::of($listing->reason, $facts),
+            ignoredAt: $ignoredAt,
+            videoId: $detail['videoId'],
+            commentary: $commentary,
+            factsWaitUrl: $waitsFor,
+            factsWaitVideo: $waitsForVideo,
+            download: $download,
+            request: $managerRequest,
+            asksManager: $asksManager,
+            refusal: $refusal,
+        );
+    }
+
+    /**
+     * How the language the subtitle's text reads as compares with its tag, under the rule of the
+     * task that checks subtitle languages, or null when its text was not read, as for an image
+     * subtitle or a track whose cues are measured from MediaInfo alone.
+     */
+    private function textLanguage(?SubtitleContentFacts $content, string $languageCode): ?SubtitleTextLanguage
+    {
+        $detection = $content?->language;
+        if ($detection === null) {
+            return null;
+        }
+        $name = fn(string $iso2): string => $this->languages->getNameFromIso2($iso2) ?? $iso2;
+
+        return SubtitleTextLanguage::of(
+            $this->languageTags->checkDetection($detection, $languageCode),
+            fn(string $tag): string => ($iso2 = $this->languages->normalizeToIso2($tag)) !== null ? $name($iso2) : $tag,
+            $name,
+        );
+    }
+
+    /**
+     * The subtitle's language and flags as Edit Subtitles reads them: a track's from its video's
+     * MediaInfo, and a file's from its name. A track MediaInfo no longer lists has none.
+     *
+     * @param Context $context
+     * @return array{string, string, bool, bool, bool, bool, string, string} the language code, the language, forced, default, hearing impaired, commentary, the track's title, and the track's key
+     */
+    private function languageOf(NewSubtitleListing $listing, array $context): array
+    {
+        $track = self::trackSource($listing, $context);
+        if ($track !== null) {
+            return [$track->languageCode, $track->language, $track->forced, $track->default, $track->hearingImpaired, $track->commentary, $track->title, $track->key()];
+        }
+        if ($listing->isTrack()) {
+            return ['', '', false, false, false, false, '', ''];
+        }
+        $detail = $context['rows'][$listing->id] ?? ['hash' => '', 'videoId' => null];
+        $video = $detail['videoId'] === null ? null : ($context['videos'][$detail['videoId']] ?? null);
+        $stem = $video === null ? null : pathinfo($video['fileName'], PATHINFO_FILENAME);
+        $tags = $this->names->parse($listing->fileName, $stem);
+
+        return [$tags->languageCode, $tags->language, $tags->forced, $tags->default, $tags->hearingImpaired, $tags->commentary, '', ''];
+    }
+
+    /**
+     * Whether this listing is a track whose own cues are read, as {@see self::readsTrackCues()} says.
+     *
+     * @param Context $context
+     */
+    private function readsCuesOf(NewSubtitleListing $listing, array $context): bool
+    {
+        if (!$listing->isTrack()) {
+            return false;
+        }
+        $detail = $context['rows'][$listing->id] ?? ['hash' => '', 'videoId' => null];
+        $video = $detail['videoId'] === null ? null : ($context['videos'][$detail['videoId']] ?? null);
+        $reading = $context['trackReadings'][$listing->mediaFileId][(int) $listing->trackNumber] ?? ['lengthMs' => null, 'cues' => null];
+
+        return self::readsTrackCues($reading['lengthMs'], $reading['cues'], $video['lengthMs'] ?? null);
+    }
+
+    /**
+     * The track a listing names, as Edit Subtitles reads it from the video's MediaInfo, or null
+     * for a subtitle file or a track MediaInfo no longer lists.
+     *
+     * @param Context $context
+     */
+    private static function trackSource(NewSubtitleListing $listing, array $context): ?SubtitleSource
+    {
+        if (!$listing->isTrack()) {
+            return null;
+        }
+        foreach ($context['tracks'][$listing->mediaFileId] ?? [] as $track) {
+            if ($track->streamOrder === $listing->trackNumber) {
+                return $track;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private function videoExtensions(): array
+    {
+        return array_values(array_map(strtolower(...), $this->extensionGroups->getMergedGroups()['video'] ?? []));
+    }
+}

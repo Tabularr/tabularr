@@ -1,0 +1,1286 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services;
+
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionTypes;
+use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\TitleSearch;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\ImageCache\ArtworkCacheStore;
+use App\ImageCache\CoverImage;
+use App\Library\EpisodeGuard\ShownEpisodeRow;
+use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Models\ArtworkKind;
+use App\Library\TitleNames\TitleNameRepository;
+use App\Library\ValueObjects\ScanGates;
+use App\MediaServer\EpisodeOrders\OrderChange;
+use App\MetadataProvider\Matching\MatchCandidate;
+use App\MetadataProvider\Matching\MatchEvidence;
+use App\MetadataProvider\MetadataProviderArtworkRegistry;
+use App\MetadataProvider\MetadataProviderGoneMatches;
+use App\MetadataProvider\MetadataProviderImageKeys;
+use App\MetadataProvider\MetadataProviderMatchDecisions;
+use App\MetadataProvider\MetadataProviderMatching;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\MetadataProviderMatchKind;
+use App\MetadataProvider\Models\MetadataProviderMatchState;
+use App\MetadataProvider\Models\ProviderRecordFacts;
+use App\MetadataProvider\Repositories\MatchEvidenceRepository;
+use App\MetadataProvider\Repositories\MetadataProviderMatchRepository;
+use App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository;
+use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
+use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
+use App\MetadataProvider\RequiredProviders;
+use App\MetadataProvider\Support\MetadataProviderColumnGroups;
+use App\Web\Presenters\ConfirmedMatchDifferences;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\MovedTitleRow;
+use App\Web\Presenters\ReviewMatchDetails;
+use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Presenters\ReviewMatchRow;
+
+/**
+ * Metadata Matches and the detail panel's Match block: the titles waiting with their candidates,
+ * each provider's match state for one title, and the actions a person takes on them.
+ *
+ * Needs Review and the top bar count ask only about the providers {@see RequiredProviders}
+ * names for a title's kind, so changing that setting changes both at once, and they ask about
+ * none while {@see MetadataProviderMatching} says matching is off. An action records
+ * the decision through {@see MetadataProviderMatchDecisions} and queues a Get Latest from that
+ * provider scoped to the title's folder, so the request never waits on the provider.
+ */
+class ProviderMatchReview
+{
+    public function __construct(
+        private readonly MetadataProviderMatchRepository $matches,
+        private readonly MetadataProviderMatchDecisions $decisions,
+        private readonly MetadataProviderTitleChoiceRepository $choices,
+        private readonly MetadataProviderTitleRepository $rows,
+        private readonly MetadataProviderSourceIdRepository $sourceIds,
+        private readonly MetadataProviderTitlesRegistry $titlesRegistry,
+        private readonly MetadataProviderArtworkRegistry $artworkRegistry,
+        private readonly ProviderAvailability $availability,
+        private readonly ConnectionRepository $connectionRepository,
+        private readonly LibraryScanService $scans,
+        private readonly ArtworkCacheStore $artworkCache,
+        private readonly MatchEvidenceRepository $evidence,
+        private readonly TitleNameRepository $titleNames,
+        private readonly ArtworkProxyUrlBuilder $artworkUrls,
+        private readonly Config $config,
+        private readonly ResultHandler $resultHandler,
+        private readonly MovedTitleReview $moved,
+        private readonly EpisodeOrderReview $orders,
+        private readonly WrongEpisodeReview $wrong,
+        private readonly MetadataProviderMatching $matching,
+        private readonly MetadataProviderGoneMatches $goneMatches,
+        private readonly UntilChangedMemo $kept,
+    ) {}
+
+    /**
+     * One page of a Metadata Matches view, each title with what the files say of it and its
+     * candidates, and the view's total under the query's type and search.
+     *
+     * To Decide lists the titles in review on a provider their kind needs, oldest attempt first.
+     * Not Found lists the titles whose search found nothing on a provider their kind needs. A
+     * Missing view lists every title of the type that no connection of the provider holds a
+     * fetched row for, by title. Hidden lists the titles a person hid that are still missing the
+     * provider, and no other view lists them. Moved Titles lists the pairs of titles a copy then
+     * a delete left, through {@see MovedTitleReview}. Episode Orders lists a group of series
+     * through {@see EpisodeOrderReview}, and the two views of Media Server Episodes the files a
+     * media server shows wrong through {@see WrongEpisodeReview}, split by whether their series
+     * waits under Episode Matching.
+     *
+     * The query's search narrows the rows of the view shown, and its total and pages with them,
+     * while each group's count stays the whole group's. The counts of every view are the Matches
+     * list's, which {@see MatchesOverview} reads.
+     *
+     * A view of Title Matching also counts each kind of the whole view, with no search, for its heading
+     * and its toggle, because the type shown may hold none of the view, as Missing TheTVDB on
+     * series often does while it lists only movies. A view of Media Server Episodes counts the
+     * files of its kinds in `groups`, of the one series it may be narrowed to, and in `whole`
+     * the files of the whole view, which the count beside its name shows as the Matches list does.
+     *
+     * `absent` is the sentence that says which view the address named and why it is not there,
+     * when To Decide is shown in its place, and '' otherwise.
+     *
+     * @return Result<array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, groups: array<string, int>, whole: int, kinds: array<string, int>, series: string, total: int, page: int, pages: int, label: string, episodes: bool, absent: string}>
+     */
+    public function page(ReviewMatchesQuery $query): Result
+    {
+        $services = $this->services();
+        $groups = [];
+        $whole = 0;
+        $split = null;
+        $series = '';
+        if ($query->isOrders()) {
+            $orders = $this->orders->counts();
+            if ($orders->isFailure()) {
+                return $orders;
+            }
+            $groups = $orders->getValue();
+        }
+        if ($query->isWrong()) {
+            $splitRead = $this->orders->wrongViewSeries($query->view === ReviewMatchesQuery::WRONG_WAITING, $query->titleId);
+            if ($splitRead->isFailure()) {
+                return $splitRead;
+            }
+            $split = $splitRead->getValue();
+            $kinds = $this->wrong->counts($query->titleId, null, $split);
+            if ($kinds->isFailure()) {
+                return $kinds;
+            }
+            $groups = $kinds->getValue();
+            $whole = array_sum($groups);
+            if ($query->titleId !== null) {
+                $name = $this->wrong->seriesName($query->titleId);
+                if ($name->isFailure()) {
+                    return $name;
+                }
+                $series = $name->getValue() !== '' ? $name->getValue() : 'A series that is gone';
+                $counted = $this->wholeWrongView($query->view === ReviewMatchesQuery::WRONG_WAITING);
+                if ($counted->isFailure()) {
+                    return $counted;
+                }
+                $whole = $counted->getValue();
+            }
+        }
+        $search = $query->titleSearch();
+        $schemes = $this->ownSchemes($services);
+        if ($query->isHidden()) {
+            $hiddenGroups = $this->hiddenGroups($services, $schemes);
+            if ($hiddenGroups->isFailure()) {
+                return $hiddenGroups;
+            }
+            $groups = $hiddenGroups->getValue();
+            $whole = array_sum($groups);
+        }
+        $found = $this->viewTotal($services, $schemes, $query, $groups, $split, $search);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $total = $found->getValue();
+        $kinds = [];
+        if (!$query->isOrders() && !$query->isWrong() && !$query->isHiddenFiles()) {
+            foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
+                $count = $this->viewTotal($services, $schemes, $query->withType($kind->value), [], null, null);
+                if ($count->isFailure()) {
+                    return $count;
+                }
+                $kinds[$kind->value] = $count->getValue();
+            }
+        }
+        $pages = max(1, (int) ceil($total / $query->pageSize));
+        $page = min($query->page, $pages);
+        $offset = ($page - 1) * $query->pageSize;
+        $model = [
+            'rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'whole' => $whole, 'kinds' => $kinds, 'series' => $series,
+            'total' => $total, 'page' => $page, 'pages' => $pages, 'label' => $this->viewLabel($query), 'episodes' => $this->orders->available(),
+            'absent' => $this->absentView($query->asked),
+        ];
+        if ($query->isOrders() && $query->orderGroup() === EpisodeOrderGroup::Changed) {
+            $changes = $this->orders->changes($query->pageSize, $offset, $search);
+
+            return $changes->isFailure()
+                ? $changes
+                : Result::successWithArray(['changes' => $changes->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($query->isOrders()) {
+            $orders = $this->orders->page($query->orderGroup(), $query->pageSize, $offset, $search);
+
+            return $orders->isFailure()
+                ? $orders
+                : Result::successWithArray(['orders' => $orders->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($query->isHiddenFiles()) {
+            $files = $this->wrong->hiddenPage($query->pageSize, $offset, $search);
+
+            return $files->isFailure()
+                ? $files
+                : Result::successWithArray(['wrong' => $files->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($query->isWrong()) {
+            $wrong = $this->wrong->page($query->wrongKinds($this->wrong->kinds()), $query->pageSize, $offset, $query->titleId, $search, $split);
+
+            return $wrong->isFailure()
+                ? $wrong
+                : Result::successWithArray(['wrong' => $wrong->getValue()] + $model, 'Metadata Matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($query->isMoved()) {
+            $pairs = $this->moved->page($query->movedKinds(), $query->pageSize, $offset, $search);
+            if ($pairs->isFailure()) {
+                return $pairs;
+            }
+
+            return Result::successWithArray(
+                ['pairs' => $pairs->getValue()] + $model,
+                'Metadata Matches read.',
+                LogLevel::Debug,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        $missing = $query->missingProvider();
+        $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
+        $matched = $query->matchedProvider();
+        $matchedIds = $matched === null ? null : ($services[$matched] ?? null);
+        $listed = match (true) {
+            $query->isHidden()     => $this->matches->hiddenPage($services, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
+            $matchedIds !== null && $matched !== null => $this->matches->matchedPage($matched, $matchedIds, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
+            $query->isNotFound()   => $this->matches->notFoundPage($this->notFoundScope($services, $query->kinds()), $query->pageSize, $offset, $search),
+            $connectionIds !== null && $missing !== null => $this->matches->missingPage($missing, $connectionIds, $query->kinds(), $query->pageSize, $offset, $search, $schemes),
+            default                => $this->matches->reviewPage($this->reviewScope($services, $query->kinds()), $query->pageSize, $offset, $search),
+        };
+        if ($listed->isFailure()) {
+            return $listed;
+        }
+        $rows = $this->rowsOf($listed->getValue(), $services, $missing !== null || $query->isHidden() || $query->isNotFound(), $matched !== null);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(
+            ['rows' => $rows->getValue()] + $model,
+            'Metadata Matches read.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many files a view of Media Server Episodes lists for every series, under each kind turned
+     * on: Waiting for Episode Matching when `$waiting`, and Wrong Episodes when not.
+     *
+     * @return Result<int>
+     */
+    private function wholeWrongView(bool $waiting): Result
+    {
+        $split = $this->orders->wrongViewSeries($waiting, null);
+        if ($split->isFailure()) {
+            return $split;
+        }
+        $kinds = $this->wrong->counts(null, null, $split->getValue());
+
+        return $kinds->isFailure() ? $kinds : Result::successWithInt(array_sum($kinds->getValue()), 'Whole view counted.', LogLevel::Debug);
+    }
+
+    /**
+     * The sentence that says which view an address named and why it is not there, while To Decide
+     * is shown in its place: the Missing or the Matched view of a provider is not there while the
+     * provider is turned off, and any other name is a view Metadata Matches does not have. '' for an
+     * address that named no such view.
+     */
+    private function absentView(string $asked): string
+    {
+        if ($asked === '') {
+            return '';
+        }
+        foreach ([ReviewMatchesQuery::MISSING_PREFIX => 'Missing ', ReviewMatchesQuery::MATCHED_PREFIX => 'Matched '] as $prefix => $name) {
+            $type = str_starts_with($asked, $prefix) ? substr($asked, strlen($prefix)) : '';
+            if ($type !== '' && $this->titlesRegistry->forType($type) !== null) {
+                $label = self::label($type);
+
+                return 'The address names the ' . $name . $label . ' view, which is not there while ' . $label . ' is turned off, so To Decide is shown in its place.';
+            }
+        }
+
+        return 'The address names a view that Metadata Matches does not have, so To Decide is shown in its place.';
+    }
+
+    /** The name of the view the query shows, as the Matches list names it. */
+    public function viewLabel(ReviewMatchesQuery $query): string
+    {
+        $missing = $query->missingProvider();
+        $matched = $query->matchedProvider();
+
+        return match (true) {
+            $missing !== null => 'Missing ' . self::label($missing),
+            $matched !== null => 'Matched ' . self::label($matched),
+            $query->isNotFound() => 'Not Found',
+            $query->isMoved() => 'Moved Titles',
+            $query->isHidden() => 'Hidden',
+            $query->isOrders() => $query->orderGroup()->label(),
+            $query->view === ReviewMatchesQuery::WRONG_WAITING => 'Waiting for Episode Matching',
+            $query->isWrong() => 'Wrong Episodes',
+            default => 'To Decide',
+        };
+    }
+
+    /**
+     * The counts of the Title Matching area that the Metadata Matches overview and the Matches list draw, of
+     * the whole library: To Decide, Not Found by provider, each provider's Missing split by
+     * whether the title's kind needs the provider, Moved Titles, Hidden, the movies and series of
+     * the library, those that lack a match their kind needs, and each provider's Matched view.
+     *
+     * Without `$full`, it reads only what can wait, for the top bar: To Decide, Not Found, Moved
+     * Titles, and, while Match Titles by Name is off, each provider's titles of a kind that needs
+     * it, and every other count reads 0. Matched waits for nothing, so it is read only in full.
+     *
+     * The counts take about 300 ms on a large library, and the overview, the Matches list and the
+     * top bar read them on every page of Metadata Matches, so they are kept until a table they read
+     * changes. The settings and the connections they follow are part of the key. Moved Titles is
+     * read from {@see MovedTitleReview::waiting()}, which every worker reads from one stored value.
+     *
+     * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>}>
+     */
+    public function titleFigures(bool $full = true): Result
+    {
+        $services = $this->services();
+        $schemes = $this->ownSchemes($services);
+        $needed = $this->neededKinds($services);
+        $neededNames = array_map(static fn(array $kinds): array => array_map(static fn(MediaKind $kind): string => $kind->value, $kinds), $needed);
+        $key = 'title-figures:' . (Json::encodeValue([$full, $this->matching->isOn(), $services, $schemes, $neededNames]) ?? '');
+        $counted = $this->kept->remember($key, fn(): Result => $this->countTitles($full, $services, $schemes, $needed));
+        if ($counted->isFailure()) {
+            return $counted;
+        }
+
+        return Result::successWithArray(['moved' => $this->moved->waiting()] + $counted->getValue(), 'Titles counted for the overview.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The counts {@see titleFigures()} keeps, with Moved Titles at 0.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @param array<string, string> $schemes
+     * @param array<string, list<MediaKind>> $needed
+     * @return Result<array{toDecide: int, notFound: array<string, int>, moved: int, hidden: int, missing: list<array{service: string, label: string, count: int, needed: int, unneeded: array<string, int>, fetchFailed: int}>, titles: int, lacking: int, matched: list<array{service: string, label: string, count: int}>}>
+     */
+    private function countTitles(bool $full, array $services, array $schemes, array $needed): Result
+    {
+        $all = [MediaKind::Movie, MediaKind::Series];
+        $toDecide = $this->matches->reviewCount($this->reviewScope($services, $all));
+        if ($toDecide->isFailure()) {
+            return $toDecide;
+        }
+        $notFound = $this->matches->missingCounts($this->notFoundScope($services, $all), MetadataProviderMatchRepository::ONLY_NOT_FOUND);
+        if ($notFound->isFailure()) {
+            return $notFound;
+        }
+        $notFoundByLabel = [];
+        foreach ($notFound->getValue() as $service => $count) {
+            $notFoundByLabel[self::label($service)] = $count;
+        }
+        if (!$full) {
+            $missing = [];
+            foreach ($this->matching->isOn() ? [] : $services as $service => $connectionIds) {
+                $count = ($needed[$service] ?? []) === [] ? Result::successWithInt(0) : $this->matches->missingCount($service, $connectionIds, $needed[$service], null, $schemes);
+                if ($count->isFailure()) {
+                    return $count;
+                }
+                $missing[] = ['service' => $service, 'label' => self::label($service), 'count' => $count->getValue(), 'needed' => $count->getValue(), 'unneeded' => [], 'fetchFailed' => 0];
+            }
+
+            return Result::successWithArray(
+                ['toDecide' => $toDecide->getValue(), 'notFound' => $notFoundByLabel, 'moved' => 0, 'hidden' => 0, 'missing' => $missing, 'titles' => 0, 'lacking' => 0, 'matched' => []],
+                'Titles waiting counted.',
+                LogLevel::Debug,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        $fetchFailed = $this->matches->missingCounts(array_map(static fn(array $ids): array => [$ids, $all], $services), MetadataProviderMatchRepository::ONLY_FETCH_FAILED);
+        if ($fetchFailed->isFailure()) {
+            return $fetchFailed;
+        }
+        $missing = [];
+        foreach ($services as $service => $connectionIds) {
+            $byKind = [];
+            foreach ($all as $kind) {
+                $count = $this->matches->missingCount($service, $connectionIds, [$kind], null, $schemes);
+                if ($count->isFailure()) {
+                    return $count;
+                }
+                $byKind[$kind->value] = $count->getValue();
+            }
+            $neededKinds = array_map(static fn(MediaKind $kind): string => $kind->value, $needed[$service] ?? []);
+            $missing[] = [
+                'service'     => $service,
+                'label'       => self::label($service),
+                'count'       => array_sum($byKind),
+                'needed'      => array_sum(array_intersect_key($byKind, array_flip($neededKinds))),
+                'unneeded'    => array_diff_key($byKind, array_flip($neededKinds)),
+                'fetchFailed' => $fetchFailed->getValue()[$service] ?? 0,
+            ];
+        }
+        $matched = [];
+        foreach ($services as $service => $connectionIds) {
+            $count = $this->matches->matchedCount($service, $connectionIds, $all, null, $schemes);
+            if ($count->isFailure()) {
+                return $count;
+            }
+            $matched[] = ['service' => $service, 'label' => self::label($service), 'count' => $count->getValue()];
+        }
+        $hidden = $this->matches->hiddenCount($services, $all, null, $schemes);
+        $titles = $this->matches->titlesCount();
+        $lackingScope = [];
+        foreach ($services as $service => $connectionIds) {
+            $lackingScope[$service] = [$connectionIds, $needed[$service] ?? []];
+        }
+        $lacking = $this->matches->lackingCount($lackingScope, $schemes);
+        if ($hidden->isFailure()) {
+            return $hidden;
+        }
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        if ($lacking->isFailure()) {
+            return $lacking;
+        }
+
+        return Result::successWithArray([
+            'toDecide' => $toDecide->getValue(),
+            'notFound' => $notFoundByLabel,
+            'moved'    => 0,
+            'hidden'   => $hidden->getValue(),
+            'missing'  => $missing,
+            'titles'   => $titles->getValue(),
+            'lacking'  => $lacking->getValue(),
+            'matched'  => $matched,
+        ], 'Titles counted for the overview.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The type each Missing view starts on, keyed by view: the one kind that needs the provider,
+     * or every kind when both do, so Missing TheTVDB starts on series under the default settings,
+     * because a movie does not need TheTVDB.
+     *
+     * @return array<string, string>
+     */
+    public function startTypes(): array
+    {
+        $types = [];
+        foreach ($this->neededKinds($this->services()) as $service => $kinds) {
+            $types[ReviewMatchesQuery::MISSING_PREFIX . $service] = count($kinds) === 1 ? $kinds[0]->value : ReviewMatchesQuery::ALL;
+        }
+
+        return $types;
+    }
+
+    /**
+     * The view of Media Server Episodes that lists the files of one series: Waiting for Episode Matching
+     * while the series waits under Episode Matching, and Wrong Episodes when it does not, or when that
+     * cannot be read. A view narrowed to one series is this view, so the page never lists a
+     * waiting series' files under the name and the count of the other view.
+     */
+    public function wrongViewOf(int $titleId): string
+    {
+        $waiting = $this->orders->waitingSeries()->log($this->resultHandler, __METHOD__);
+
+        return $waiting->isSuccess() && in_array($titleId, $waiting->getValue(), true) ? ReviewMatchesQuery::WRONG_WAITING : ReviewMatchesQuery::WRONG;
+    }
+
+    /**
+     * The group Hidden opens on when the address names none: the hidden titles, unless no title
+     * is hidden and a file is, so a person who hid only files finds them on the first look.
+     */
+    public function hiddenGroup(): string
+    {
+        $services = $this->services();
+        $groups = $this->hiddenGroups($services, $this->ownSchemes($services))->log($this->resultHandler, __METHOD__);
+
+        return $groups->isSuccess() && ($groups->getValue()[ReviewMatchesQuery::HIDDEN_TITLES] ?? 0) === 0 && ($groups->getValue()[ReviewMatchesQuery::HIDDEN_FILES] ?? 0) > 0
+            ? ReviewMatchesQuery::HIDDEN_FILES
+            : ReviewMatchesQuery::HIDDEN_TITLES;
+    }
+
+    /**
+     * How many movies and series and how many files a person hid, of the whole library, which
+     * Hidden's switch counts.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @param array<string, string> $schemes
+     * @return Result<array{titles: int, files: int}>
+     */
+    private function hiddenGroups(array $services, array $schemes): Result
+    {
+        $titles = $this->matches->hiddenCount($services, [MediaKind::Movie, MediaKind::Series], null, $schemes);
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $files = $this->wrong->hiddenCount();
+        if ($files->isFailure()) {
+            return $files;
+        }
+
+        return Result::successWithArray([ReviewMatchesQuery::HIDDEN_TITLES => $titles->getValue(), ReviewMatchesQuery::HIDDEN_FILES => $files->getValue()], 'Hidden counted.', LogLevel::Debug);
+    }
+
+    /** Whether Match Titles by Name is on, which To Decide says when it lists nothing because it is off. */
+    public function matchingIsOn(): bool
+    {
+        return $this->matching->isOn();
+    }
+
+    /**
+     * The provider types a Missing view can name: the usable ones with a title service.
+     *
+     * @return list<string>
+     */
+    public function missingProviders(): array
+    {
+        return array_keys($this->services());
+    }
+
+    /**
+     * Each usable provider's match state for a title, none for a title that is no movie or series.
+     *
+     * @return Result<list<array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}>>
+     */
+    public function states(int $titleId): Result
+    {
+        $sources = $this->sourceIds->sourcesFor([$titleId], []);
+        if ($sources->isFailure()) {
+            return $sources;
+        }
+        $title = $sources->getValue()[$titleId] ?? null;
+        if ($title === null) {
+            return Result::successWithArray([], 'No match block for this title.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $folder = basename(PathNormalizer::normalize($title->titlePath));
+
+        $out = [];
+        foreach ($this->services() as $service => $connectionIds) {
+            $label = self::label($service);
+            $confirmed = $this->choices->confirmedIds($service, [$titleId]);
+            $declined = $this->choices->notOnProvider($service, [$titleId]);
+            $hidden = $this->choices->hiddenIds($service, [$titleId]);
+            if ($confirmed->isFailure()) {
+                return $confirmed;
+            }
+            if ($declined->isFailure()) {
+                return $declined;
+            }
+            if ($hidden->isFailure()) {
+                return $hidden;
+            }
+            $entry = ['service' => $service, 'label' => $label, 'titleKind' => $title->kind->value, 'decided' => false, 'posters' => $this->artworkRegistry->forType($service) !== null, 'candidates' => []];
+            $confirmedId = $confirmed->getValue()[$titleId] ?? null;
+            $declinedFolder = $declined->getValue()[$titleId] ?? null;
+            if ($confirmedId !== null) {
+                $gone = $this->goneMatches->gone($service, [$titleId => ['kind' => $title->kind, 'id' => $confirmedId]]) !== [];
+                $out[] = [
+                    'state'   => $gone ? 'record_gone' : 'matched',
+                    'text'    => 'You confirmed ' . $label . ' ID ' . $confirmedId . '.' . ($gone ? ' ' . MetadataProviderGoneMatches::text($label) : ''),
+                    'decided' => true,
+                ] + $entry;
+                continue;
+            }
+            if ($declinedFolder !== null) {
+                $out[] = ['state' => 'not_on_provider', 'decided' => true, 'text' => $declinedFolder === $folder
+                    ? 'You marked this title as not on ' . $label . '.'
+                    : 'You marked this title as not on ' . $label . ' under another folder name, so the next scan that reads this title searches again.'] + $entry;
+                continue;
+            }
+            $state = $this->automaticState($titleId, $connectionIds, $entry);
+            if ($hidden->getValue() !== [] && $state['state'] !== 'matched') {
+                $state['text'] = $state['state'] === 'review'
+                    ? 'Hidden in Metadata Matches. No candidate was close enough to accept.'
+                    : $state['text'] . ' Hidden in Metadata Matches.';
+            }
+            $out[] = $state;
+        }
+
+        return Result::successWithArray($out, 'Match states read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The other names Tabularr has for a title, which Search Match in the Metadata Matches dialog
+     * offers under its field. A failed read offers none, because the names only help a search.
+     *
+     * @return list<string>
+     */
+    public function otherNames(int $titleId): array
+    {
+        $names = $this->titleNames->otherNamesFor([$titleId])->log($this->resultHandler, __METHOD__);
+
+        return $names->isSuccess() ? array_values($names->getValue()[$titleId] ?? []) : [];
+    }
+
+    /**
+     * Confirms a candidate and queues the title's fetch.
+     *
+     * @return Result<string> The notice the page shows.
+     */
+    public function confirm(int $titleId, string $service, string $providerId): Result
+    {
+        $done = $this->decisions->confirm($titleId, $service, $providerId);
+
+        return $done->isFailure() ? $done : $this->queued($titleId, $service, 'Confirmed. ' . self::label($service) . ' fetches this title in the background.');
+    }
+
+    /**
+     * Where the record of a candidate and what Tabularr knows of the title disagree, which the
+     * row of Metadata Matches lists after the person confirms that candidate. It is read before
+     * the decision, because the decision forgets the candidates a search kept. The candidate a
+     * search kept is compared when its details were read, and any other, such as one Search
+     * Match found, is read again from the provider by its ID, which is one request.
+     *
+     * A record that holds nothing to compare is a no-op, so the caller says nothing, and a failure
+     * is a comparison that could not be made, which carries the provider's reason when the
+     * provider gave no answer.
+     *
+     * @return Result<ConfirmedMatchDifferences>
+     */
+    public function differences(int $titleId, string $service, string $providerId): Result
+    {
+        $connectionIds = $this->services()[$service] ?? null;
+        if ($connectionIds === null) {
+            return Result::invalidArgumentFailure('No usable connection of that provider.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $title = $this->matches->heldTitle($titleId);
+        if ($title->isFailure()) {
+            return $title;
+        }
+        $held = $title->getValue();
+        $kind = MediaKind::tryFrom($held['kind'] ?? '');
+        if ($kind === null) {
+            return Result::invalidArgumentFailure('The title is not a movie or a series.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $kept = $this->matches->candidates($connectionIds[0], [$titleId]);
+        if ($kept->isFailure()) {
+            return $kept;
+        }
+        $candidate = array_find($kept->getValue()[$titleId] ?? [], static fn(MatchCandidate $candidate): bool => $candidate->providerId === trim($providerId) && $candidate->facts?->detailsRead === true);
+        if ($candidate === null) {
+            $read = $this->search($titleId, $service, $providerId);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $candidate = $read->getValue()[0] ?? null;
+        }
+        $details = $this->details($titleId, $service, $kind);
+        if ($details->isFailure()) {
+            return $details;
+        }
+        $names = $this->titleNames->otherNamesFor([$titleId]);
+        if ($names->isFailure()) {
+            return $names;
+        }
+        $rows = $candidate === null ? null : $details->getValue()->differences($candidate, $held['title'] ?? '', $held['year'] ?? null, $names->getValue()[$titleId] ?? []);
+        if ($rows === null) {
+            return Result::noOp('The record of the candidate holds nothing to compare.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithObject(new ConfirmedMatchDifferences($service, self::label($service), $rows), 'Differences read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Marks a title as not on the provider and queues the merge that clears its fields.
+     *
+     * @return Result<string>
+     */
+    public function markNotOnProvider(int $titleId, string $service): Result
+    {
+        $done = $this->decisions->markNotOnProvider($titleId, $service);
+
+        return $done->isFailure() ? $done : $this->queued($titleId, $service, 'Marked as not on ' . self::label($service) . '. It is not searched again until its folder name changes.');
+    }
+
+    /**
+     * Clears a person's decision and queues a match by name.
+     *
+     * @return Result<string>
+     */
+    public function clear(int $titleId, string $service): Result
+    {
+        $done = $this->decisions->clear($titleId, $service);
+
+        return $done->isFailure() ? $done : $this->queued($titleId, $service, 'Cleared. ' . self::label($service) . ' matches this title again in the background.');
+    }
+
+    /**
+     * Hides a title from Metadata Matches for the provider, or shows it again. It queues nothing,
+     * because the title's match does not change.
+     *
+     * @return Result<string>
+     */
+    public function setHidden(int $titleId, string $service, bool $hidden): Result
+    {
+        if (!isset($this->services()[$service])) {
+            return Result::invalidArgumentFailure('No usable connection of that provider.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $done = $this->choices->setHidden($titleId, $service, $hidden);
+        if ($done->isFailure()) {
+            return $done;
+        }
+
+        return Result::successWithString(
+            $hidden
+                ? 'Hidden. It stays under Hidden until you unhide it.'
+                : 'Unhidden. It is listed under To Decide, Not Found, or Missing ' . self::label($service) . ' again.',
+            $hidden ? 'Title hidden from Metadata Matches.' : 'Title unhidden in Metadata Matches.',
+            LogLevel::Info,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Queues the provider's Missing pass over every library, which fetches each title holding an
+     * id with no fetched row and searches by name each title no source names. It reads no disk
+     * and asks no other source, so it is the Missing view's own scan.
+     *
+     * @return Result<string>
+     */
+    public function searchMissing(string $service): Result
+    {
+        if (!isset($this->services()[$service])) {
+            return Result::invalidArgumentFailure('No usable connection of that provider.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+        $launched = $this->scans->launchForLibraries(null, ScanGates::searchMissingMetadataProvider($service), null, 'manual');
+        if ($launched->isFailure()) {
+            return Result::runtimeFailure('The search could not be queued: ' . rtrim(ReaderMessage::of($launched), '.') . '.', LogLevel::Warning)->withCause($launched)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+        $launch = $launched->isSuccess() ? $launched->getValue() : null;
+        $label = self::label($service);
+
+        return Result::successWithString(
+            $launch instanceof ScanLaunch && !$launch->deduplicated
+                ? 'Queued a search for what ' . $label . ' is missing. The counts follow when it ends.'
+                : 'A search for what ' . $label . ' is missing is already queued.',
+            'Search Missing queued.',
+            LogLevel::Info,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The candidates a Search Match finds for a title.
+     *
+     * @return Result<list<MatchCandidate>>
+     */
+    public function search(int $titleId, string $service, string $query): Result
+    {
+        if (!isset($this->services()[$service])) {
+            return Result::invalidArgumentFailure('No usable connection of that provider.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->decisions->search($titleId, $service, $query);
+    }
+
+    /**
+     * A candidate's poster from the provider's image host, cached under its own key so the
+     * provider image expiry deletes it. A provider that answers no image is remembered as a miss.
+     */
+    public function poster(string $service, string $path): ?CoverImage
+    {
+        $key = MetadataProviderImageKeys::CANDIDATE_PREFIX . $service . ':' . $path;
+        $cached = $this->artworkCache->read($key);
+        if ($cached !== null) {
+            return $cached->isMiss() ? null : $cached->image;
+        }
+        $connection = $this->availability->usableConnections($service)[0] ?? null;
+        $artwork = $this->artworkRegistry->forType($service);
+        if ($connection === null || $artwork === null) {
+            return null;
+        }
+        $image = $artwork->fetchTitleArt($connection, $path, ArtworkKind::Poster);
+        if ($image === null) {
+            $this->artworkCache->storeMiss($key);
+
+            return null;
+        }
+        $this->artworkCache->storeImage($key, $image);
+
+        return $image;
+    }
+
+    /** Whether the provider type has an artwork service, so its candidates show posters. */
+    public function hasPosters(string $service): bool
+    {
+        return $this->artworkRegistry->forType($service) !== null;
+    }
+
+    /** The provider's display name, such as TMDB. */
+    public static function label(string $service): string
+    {
+        return ConnectionTypes::find($service)->label ?? $service;
+    }
+
+    /**
+     * How many rows the view shown lists under the query's type, and under its search when one is
+     * given, which is the total and the pager's count.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @param array<string, string> $schemes Each provider type's own id scheme, as {@see self::ownSchemes()} gives it.
+     * @param array<string, int> $groups The groups of Episode Orders, or the kinds of the view of Media Server Episodes.
+     * @return Result<int>
+     */
+    private function viewTotal(array $services, array $schemes, ReviewMatchesQuery $query, array $groups, ?ShownEpisodeSeries $split, ?TitleSearch $search): Result
+    {
+        if ($query->isOrders()) {
+            return $search === null
+                ? Result::successWithInt($groups[$query->group] ?? 0, 'Group counted.', LogLevel::Debug)
+                : $this->orders->searchedCount($query->orderGroup(), $search);
+        }
+        if ($query->isWrong()) {
+            $kinds = $search === null ? Result::successWithArray($groups) : $this->wrong->counts($query->titleId, $search, $split);
+
+            return $kinds->isFailure() ? $kinds : Result::successWithInt(
+                array_sum(array_intersect_key($kinds->getValue(), $query->group === '' ? $groups : [$query->group => 0])),
+                'Wrong files counted.',
+                LogLevel::Debug,
+            );
+        }
+        if ($query->isMoved()) {
+            return Result::successWithInt($this->moved->count($query->movedKinds(), $search), 'Pairs counted.', LogLevel::Debug);
+        }
+        if ($query->isHiddenFiles()) {
+            return $search === null ? Result::successWithInt($groups[ReviewMatchesQuery::HIDDEN_FILES] ?? 0, 'Hidden files counted.', LogLevel::Debug) : $this->wrong->hiddenCount($search);
+        }
+        $missing = $query->missingProvider();
+        $connectionIds = $missing === null ? null : ($services[$missing] ?? null);
+        if ($query->isNotFound()) {
+            $counts = $this->matches->missingCounts($this->notFoundScope($services, $query->kinds()), MetadataProviderMatchRepository::ONLY_NOT_FOUND, $search);
+
+            return $counts->isFailure() ? $counts : Result::successWithInt(array_sum($counts->getValue()), 'Titles not found counted.', LogLevel::Debug);
+        }
+
+        $matched = $query->matchedProvider();
+        $matchedIds = $matched === null ? null : ($services[$matched] ?? null);
+
+        return match (true) {
+            $query->isHidden() => $this->matches->hiddenCount($services, $query->kinds(), $search, $schemes),
+            $matchedIds !== null && $matched !== null => $this->matches->matchedCount($matched, $matchedIds, $query->kinds(), $search, $schemes),
+            $connectionIds !== null && $missing !== null => $this->matches->missingCount($missing, $connectionIds, $query->kinds(), $search, $schemes),
+            default => $this->matches->reviewCount($this->reviewScope($services, $query->kinds()), $search),
+        };
+    }
+
+    /**
+     * The kinds each usable provider type is needed for: those the required provider setting
+     * names, and series for TMDB while Episodes can use it, because Episodes needs each series'
+     * TMDB match whatever the setting says.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @return array<string, list<MediaKind>>
+     */
+    private function neededKinds(array $services): array
+    {
+        $required = RequiredProviders::fromConfig($this->config);
+        $episodes = null;
+        $needed = [];
+        foreach (array_keys($services) as $service) {
+            $scheme = $this->titlesRegistry->forType($service)?->idScheme();
+            $kinds = $scheme === null ? [] : $required->kindsRequiring($scheme);
+            if ($scheme === ExternalIdScheme::Tmdb && !in_array(MediaKind::Series, $kinds, true) && ($episodes ??= $this->orders->available())) {
+                $kinds[] = MediaKind::Series;
+            }
+            $needed[$service] = $kinds;
+        }
+
+        return $needed;
+    }
+
+    /**
+     * The provider types Not Found asks about, each with its connections and the kinds given that
+     * need it, none while Match Titles by Name is off, because no search runs then.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @param list<MediaKind> $kinds
+     * @return array<string, array{0: non-empty-list<int>, 1: list<MediaKind>}>
+     */
+    private function notFoundScope(array $services, array $kinds): array
+    {
+        if (!$this->matching->isOn()) {
+            return [];
+        }
+        $scope = [];
+        foreach ($this->neededKinds($services) as $service => $needed) {
+            $scope[$service] = [$services[$service], array_values(array_filter($needed, static fn(MediaKind $kind): bool => in_array($kind, $kinds, true)))];
+        }
+
+        return $scope;
+    }
+
+    /**
+     * The kinds each usable connection is asked about in To Decide: those its provider is needed
+     * for, within the kinds given.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @param list<MediaKind> $kinds
+     * @return array<int, list<MediaKind>>
+     */
+    private function reviewScope(array $services, array $kinds): array
+    {
+        // While Match Titles by Name is off, no title waits to be confirmed, whatever earlier searches left.
+        if (!$this->matching->isOn()) {
+            return [];
+        }
+        $scope = [];
+        foreach ($this->neededKinds($services) as $service => $needed) {
+            $asked = array_values(array_filter($needed, static fn(MediaKind $kind): bool => in_array($kind, $kinds, true)));
+            foreach ($services[$service] as $connectionId) {
+                $scope[$connectionId] = $asked;
+            }
+        }
+
+        return $scope;
+    }
+
+    /**
+     * The page's rows: each listed title with its candidates, what its files say, its other
+     * names and its poster. A row of a Matched view is `confirmed` when a person confirmed the
+     * match and `matched` when a source or a search did, and it carries the candidates a search
+     * kept for it, so its Confirm still picks another, and what each provider's record says of the
+     * title, which its comparison lays beside what Tabularr knows.
+     *
+     * @param list<array{connectionId: int, mediaTitleId: int, kind: ?MediaKind, title: string, titlePath: string, year: ?int, ids: array<string, string>, attemptState?: ?MetadataProviderMatchState, fetchFailed?: bool, confirmedId?: string, notOnProviderFolder?: ?string}> $listed
+     * A row of Missing Titles on Compare Providers, `$compared`, has the state `none`, because the
+     * title has no match on the provider, no candidates, and the providers' records for its comparison.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @return Result<list<ReviewMatchRow>>
+     */
+    private function rowsOf(array $listed, array $services, bool $missing, bool $matched = false, bool $compared = false): Result
+    {
+        $serviceOf = [];
+        foreach ($services as $service => $connectionIds) {
+            foreach ($connectionIds as $connectionId) {
+                $serviceOf[$connectionId] = $service;
+            }
+        }
+        $states = [];
+        $kinds = [];
+        $inReview = [];
+        foreach ($listed as $index => $row) {
+            $folder = basename(PathNormalizer::normalize($row['titlePath']));
+            $states[$index] = match (true) {
+                $compared => 'none',
+                $matched => ($row['confirmedId'] ?? '') !== '' ? 'confirmed' : 'matched',
+                $missing => self::missingState($row, $folder),
+                default  => 'review',
+            };
+            if ($row['kind'] !== null) {
+                $kinds[$row['mediaTitleId']] = $row['kind'];
+            }
+            if ($states[$index] === 'review' || $matched) {
+                $inReview[$row['connectionId']][] = $row['mediaTitleId'];
+            }
+        }
+        // A confirmed match whose record the provider answered it no longer holds says so.
+        $confirmedByService = [];
+        foreach ($listed as $index => $row) {
+            $service = $serviceOf[$row['connectionId']] ?? null;
+            if (!$matched && $states[$index] === 'confirmed' && $service !== null && $row['kind'] !== null) {
+                $confirmedByService[$service][$row['mediaTitleId']] = ['kind' => $row['kind'], 'id' => $row['confirmedId'] ?? ''];
+            }
+        }
+        foreach ($confirmedByService as $service => $confirmed) {
+            $gone = $this->goneMatches->gone($service, $confirmed);
+            foreach ($listed as $index => $row) {
+                if ($states[$index] === 'confirmed' && ($serviceOf[$row['connectionId']] ?? null) === $service && isset($gone[$row['mediaTitleId']])) {
+                    $states[$index] = 'record_gone';
+                }
+            }
+        }
+        $candidates = [];
+        foreach ($inReview as $connectionId => $titleIds) {
+            $read = $this->matches->candidates($connectionId, $titleIds);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $candidates[$connectionId] = $read->getValue();
+        }
+        $evidence = $kinds === [] ? Result::successWithArray([]) : $this->evidence->evidence($kinds);
+        $names = $kinds === [] ? Result::successWithArray([]) : $this->titleNames->otherNamesFor(array_keys($kinds));
+        if ($evidence->isFailure()) {
+            return $evidence;
+        }
+        if ($names->isFailure()) {
+            return $names;
+        }
+        // A Matched view compares what each provider's record says of the title with what Tabularr knows.
+        $records = ($matched || $compared) && $kinds !== [] ? $this->rows->recordFacts(array_keys($kinds)) : Result::successWithArray([]);
+        if ($records->isFailure()) {
+            return $records;
+        }
+
+        // The comparison's columns: TheTVDB, then TMDB, the order in which the area names them.
+        $compared = array_keys($services);
+        usort($compared, fn(string $a, string $b): int => ($this->titlesRegistry->forType($a)?->idScheme() === ExternalIdScheme::Tvdb ? 0 : 1) <=> ($this->titlesRegistry->forType($b)?->idScheme() === ExternalIdScheme::Tvdb ? 0 : 1));
+        $compared = array_combine($compared, $compared);
+        $idLabels = $this->idLabels();
+        $rows = [];
+        foreach ($listed as $index => $row) {
+            $service = $serviceOf[$row['connectionId']] ?? null;
+            if ($service === null || $row['kind'] === null) {
+                continue;
+            }
+            $titleId = $row['mediaTitleId'];
+            $rows[] = new ReviewMatchRow(
+                titleId: $titleId,
+                service: $service,
+                label: self::label($service),
+                title: $row['title'],
+                folder: basename(PathNormalizer::normalize($row['titlePath'])),
+                kind: $row['kind'],
+                year: $row['year'],
+                poster: $this->artworkUrls->build($titleId, ArtworkKind::Poster->value),
+                evidence: $evidence->getValue()[$titleId] ?? new MatchEvidence(),
+                ids: $row['ids'],
+                otherNames: array_values(array_filter($names->getValue()[$titleId] ?? [], static fn(string $name): bool => $name !== $row['title'])),
+                state: $states[$index],
+                posters: $this->artworkRegistry->forType($service) !== null,
+                candidates: $candidates[$row['connectionId']][$titleId] ?? [],
+                idLabels: $idLabels,
+                idColumn: $this->idColumn($service),
+                titlePath: $row['titlePath'],
+                records: $matched || $compared ? array_map(static fn(string $type): ?ProviderRecordFacts => $records->getValue()[$titleId][$type] ?? null, $compared) : [],
+            );
+        }
+
+        return Result::successWithArray($rows, 'Metadata Matches rows built.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The rows of Title Matching for these titles on one provider, keyed by title, which Missing
+     * Titles on Compare Providers draws as Title Matching draws its titles: the poster, the name,
+     * the folder, what the files say, Search Match, and the comparison of what Tabularr, TheTVDB,
+     * and TMDB each say of the title. A provider that is turned off gives no row.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, ReviewMatchRow>>
+     */
+    public function compareRows(string $service, array $titleIds): Result
+    {
+        $services = $this->services();
+        $connectionId = $services[$service][0] ?? null;
+        if ($connectionId === null || $titleIds === []) {
+            return Result::successWithArray([], 'No title to draw.', LogLevel::Debug);
+        }
+        $titles = $this->matches->titlesOf($titleIds);
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $rows = $this->rowsOf(array_map(static fn(array $title): array => $title + ['connectionId' => $connectionId], $titles->getValue()), $services, false, compared: true);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $byTitle = [];
+        foreach ($rows->getValue() as $row) {
+            $byTitle[$row->titleId] = $row;
+        }
+
+        return Result::successWithArray($byTitle, 'Missing titles drawn.', LogLevel::Debug);
+    }
+
+    /**
+     * The titles among these whose ID on a provider, as a media manager names it, the provider
+     * answered it holds nothing under, which happens when the provider deleted the record or merged
+     * it into another title's record.
+     *
+     * @param array<int, array{kind: MediaKind, id: string}> $named Keyed by title.
+     * @return array<int, true> Keyed by title.
+     */
+    public function goneIds(string $service, array $named): array
+    {
+        return $this->goneMatches->gone($service, $named);
+    }
+
+    /**
+     * The Details of a title on a provider, for the candidates a Search Match on Metadata Matches
+     * finds.
+     *
+     * @return Result<ReviewMatchDetails>
+     */
+    public function details(int $titleId, string $service, MediaKind $kind): Result
+    {
+        $evidence = $this->evidence->evidence([$titleId => $kind]);
+        if ($evidence->isFailure()) {
+            return $evidence;
+        }
+        $ids = $this->matches->heldIds($titleId);
+        if ($ids->isFailure()) {
+            return $ids;
+        }
+
+        return Result::successWithObject(
+            new ReviewMatchDetails($service, self::label($service), $kind, $evidence->getValue()[$titleId] ?? new MatchEvidence(), $ids->getValue(), $this->idLabels(), $this->idColumn($service)),
+            'Metadata Matches details read.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Each provider type's own id scheme, such as `tmdb`, which the Missing and Hidden views read
+     * to list a confirmed match whose record the provider no longer holds. It takes the services
+     * its caller already read, so one reading of the figures or of a page looks each connection
+     * up once.
+     *
+     * @param array<string, non-empty-list<int>> $services
+     * @return array<string, string>
+     */
+    private function ownSchemes(array $services): array
+    {
+        $schemes = [];
+        foreach (array_keys($services) as $service) {
+            $titles = $this->titlesRegistry->forType($service);
+            if ($titles !== null) {
+                $schemes[$service] = $titles->idScheme()->value;
+            }
+        }
+
+        return $schemes;
+    }
+
+    /** The `media_titles` column of a provider's own id, such as `tmdb_id`, or '' for a type with no title service. */
+    private function idColumn(string $service): string
+    {
+        $titles = $this->titlesRegistry->forType($service);
+
+        return $titles === null ? '' : $titles->idScheme()->value . '_id';
+    }
+
+    /**
+     * The name of each metadata provider with a title service, keyed by the id scheme it
+     * stands on, such as `tvdb` => TheTVDB. Movie Matching and Series Matching offer these.
+     *
+     * @return array<string, string>
+     */
+    public function schemeLabels(): array
+    {
+        $out = [];
+        foreach (ConnectionRole::MetadataProvider->types() as $type) {
+            $titles = $this->titlesRegistry->forType($type);
+            if ($titles !== null) {
+                $out[$titles->idScheme()->value] = self::label($type);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The name of the provider whose own id each `media_titles` id column holds, such as
+     * `tvdb_id` => TheTVDB.
+     *
+     * @return array<string, string>
+     */
+    private function idLabels(): array
+    {
+        $out = [];
+        foreach ($this->schemeLabels() as $scheme => $label) {
+            $out[$scheme . '_id'] = $label;
+        }
+
+        return $out;
+    }
+
+    /**
+     * What keeps a title on a Missing view: a person's decision first, then a failed fetch,
+     * then the matcher's last attempt.
+     *
+     * @param array{attemptState?: ?MetadataProviderMatchState, fetchFailed?: bool, confirmedId?: string, notOnProviderFolder?: ?string} $row
+     */
+    private static function missingState(array $row, string $folder): string
+    {
+        return match (true) {
+            ($row['notOnProviderFolder'] ?? null) === $folder => 'not_on_provider',
+            ($row['confirmedId'] ?? '') !== '' => 'confirmed',
+            $row['fetchFailed'] ?? false => 'fetch_failed',
+            ($row['attemptState'] ?? null) === MetadataProviderMatchState::Review => 'review',
+            ($row['attemptState'] ?? null) === MetadataProviderMatchState::NotFound => 'not_found',
+            ($row['attemptState'] ?? null) === MetadataProviderMatchState::Accepted => 'pending',
+            default => 'none',
+        };
+    }
+
+    /**
+     * The state the sync left: a provider row, the matcher's last attempt, or nothing yet.
+     *
+     * @param list<int> $connectionIds
+     * @param array{service: string, label: string, titleKind: string, decided: bool, posters: bool, candidates: list<MatchCandidate>} $entry
+     * @return array{service: string, label: string, titleKind: string, state: string, text: string, decided: bool, posters: bool, candidates: list<MatchCandidate>}
+     */
+    private function automaticState(int $titleId, array $connectionIds, array $entry): array
+    {
+        $label = $entry['label'];
+        foreach ($connectionIds as $connectionId) {
+            $row = $this->rows->rowsFor($connectionId, [$titleId])->log($this->resultHandler, __METHOD__);
+            $held = $row->isSuccess() ? ($row->getValue()[$titleId] ?? null) : null;
+            if ($held !== null && $held->isFetched()) {
+                $method = MetadataProviderColumnGroups::matchMethodLabels()[$held->matchKind->value] ?? '';
+                $score = $held->matchKind === MetadataProviderMatchKind::Search && $held->matchScore !== null
+                    ? sprintf(', scored %d%%', (int) round($held->matchScore * 100))
+                    : '';
+
+                return ['state' => 'matched', 'text' => 'Matched to ' . $label . ' ID ' . $held->providerId . ' by ' . $method . $score . '.'] + $entry;
+            }
+        }
+        foreach ($connectionIds as $connectionId) {
+            $attempt = $this->matches->attemptsFor($connectionId, [$titleId])->log($this->resultHandler, __METHOD__);
+            $last = $attempt->isSuccess() ? ($attempt->getValue()[$titleId] ?? null) : null;
+            if ($last?->state === MetadataProviderMatchState::Review) {
+                $candidates = $this->matches->candidates($connectionId, [$titleId])->log($this->resultHandler, __METHOD__);
+                $entry['candidates'] = $candidates->isSuccess() ? ($candidates->getValue()[$titleId] ?? []) : [];
+
+                return ['state' => 'review', 'text' => 'Waits in Metadata Matches. No candidate was close enough to accept.'] + $entry;
+            }
+            if ($last?->state === MetadataProviderMatchState::NotFound) {
+                return ['state' => 'not_found', 'text' => $label . ' found nothing for the folder name.'] + $entry;
+            }
+        }
+
+        return ['state' => 'none', 'text' => 'Not matched. No source names a ' . $label . ' ID yet, and the search by name waits for the apps that cover this title to answer.'] + $entry;
+    }
+
+    /** @return Result<string> */
+    private function queued(int $titleId, string $service, string $notice): Result
+    {
+        $sources = $this->sourceIds->sourcesFor([$titleId], []);
+        $title = $sources->isSuccess() ? ($sources->getValue()[$titleId] ?? null) : null;
+        $launched = $title === null
+            ? Result::invalidArgumentFailure('The title has no folder.', LogLevel::Notice)
+            : $this->scans->launchForFolders([$title->titlePath], ScanGates::forcePopulateMetadataProvider($service), 'manual');
+        $launched->log($this->resultHandler, __METHOD__);
+
+        return Result::successWithString(
+            $launched->isSuccess() ? $notice : rtrim($notice, '.') . ', but the update could not be queued: ' . rtrim(ReaderMessage::of($launched), '.') . '.',
+            'Match decision recorded.',
+            LogLevel::Info,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The usable metadata provider types with a title service, each with its connections'
+     * database ids, lowest first. The types follow their id schemes' order, TMDB then TheTVDB,
+     * so the Missing views read in that order.
+     *
+     * @return array<string, non-empty-list<int>>
+     */
+    private function services(): array
+    {
+        $out = [];
+        foreach (ConnectionRole::MetadataProvider->types() as $type) {
+            if ($this->titlesRegistry->forType($type) === null) {
+                continue;
+            }
+            $ids = [];
+            foreach ($this->availability->usableConnections($type) as $connection) {
+                $id = $this->connectionRepository->getIdByConfigKey($connection->id)->log($this->resultHandler, __METHOD__);
+                if ($id->isSuccess() && $id->getValue() > 0) {
+                    $ids[] = $id->getValue();
+                }
+            }
+            if ($ids !== []) {
+                sort($ids);
+                $out[$type] = $ids;
+            }
+        }
+        $rank = fn(string $type): int => (int) array_search($this->titlesRegistry->forType($type)?->idScheme(), ExternalIdScheme::cases(), true);
+        uksort($out, static fn(string $a, string $b): int => $rank($a) <=> $rank($b));
+
+        return $out;
+    }
+}

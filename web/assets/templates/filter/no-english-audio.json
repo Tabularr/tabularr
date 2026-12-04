@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "No English Audio",
+  "category": "Audio",
+  "description": "Finds video with audio tracks and no English audio.",
+  "keywords": ["EN", "language", "missing"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "language_normalized",
+        "operator": "neq",
+        "values": [
+          "EN"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,215 @@
+/* The issue region: the findings about one file, or about a whole selection, under its
+   heading.
+
+   Errors sit in a red panel that is always open. One warning shows as its own line in an
+   amber panel. Several fold under one summary line naming the count and the tracks, so a
+   file with many findings costs one line until it is opened. Each finding is a line of the
+   list: the track badges it names, which show the track, its title and message, and quiet
+   actions at the end. Colors come from the warning and danger roles, never a literal. */
+.issue-region {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: var(--space-2) 0;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
+}
+
+.issue-region-panel {
+    --issue-region-bg: var(--warning-bg);
+    --issue-region-edge: var(--warning-border);
+    --issue-region-icon: var(--warning-icon);
+
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-3);
+    align-items: start;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--issue-region-edge);
+    border-radius: var(--radius-md);
+    background: var(--issue-region-bg);
+    color: var(--text);
+    font-size: var(--ctl-help-size);
+    line-height: 1.5;
+}
+
+.issue-region-panel--error {
+    --issue-region-bg: var(--danger-bg);
+    --issue-region-edge: var(--danger-border);
+    --issue-region-icon: var(--danger-icon);
+}
+
+.issue-region-panel > i,
+.issue-region-summary > i {
+    color: var(--issue-region-icon);
+    line-height: inherit;
+}
+
+/* A folded panel puts its summary across the top and the list under it, indented to the
+   summary's text so the lines read as its items. */
+details.issue-region-panel {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.issue-region-summary {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    cursor: pointer;
+    font-weight: 500;
+    list-style: none;
+}
+
+.issue-region-summary::-webkit-details-marker {
+    display: none;
+}
+
+.issue-region-summary::after {
+    content: "Show";
+    margin-left: auto;
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+details[open] > .issue-region-summary::after {
+    content: "Hide";
+}
+
+.issue-region-tracks {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+details.issue-region-panel > .issue-region-list {
+    margin-top: var(--space-2);
+    padding-left: calc(1em + var(--space-3));
+}
+
+.issue-region-list {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.issue-region-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "show text actions" "preview preview preview";
+    column-gap: var(--space-3);
+    align-items: baseline;
+}
+
+.issue-region-show {
+    grid-area: show;
+    display: inline-flex;
+    gap: var(--space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.issue-region-show:hover .badge,
+.issue-region-show:focus-visible .badge {
+    border-color: currentcolor;
+}
+
+.issue-region-text {
+    grid-area: text;
+    min-width: 0;
+}
+
+/* A line without track badges starts its text where the badges would have been. The badges
+   come first in the line, so a line that has them puts the text back in its own area. */
+.issue-region-item > .issue-region-text {
+    grid-column: 1 / 3;
+}
+
+.issue-region-show ~ .issue-region-text {
+    grid-column: text;
+}
+
+.issue-region-title {
+    font-weight: 600;
+}
+
+.issue-region-title::after {
+    content: ". ";
+}
+
+.issue-region-source {
+    display: block;
+    color: var(--text-muted);
+}
+
+.issue-region-actions {
+    grid-area: actions;
+    display: inline-flex;
+    gap: var(--space-1);
+    white-space: nowrap;
+}
+
+/* In a narrow column, such as the preset builder's result, the actions move under the text
+   so the message keeps the width. */
+@container (width < 520px) {
+    .issue-region-item {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas: "show text" ". actions" "preview preview";
+        row-gap: var(--space-1);
+    }
+}
+
+/* The opened preview is a card across the line's full width. The preview inside sets its own
+   height and scrolls its cues. */
+.issue-region-preview {
+    grid-area: preview;
+    margin-top: var(--space-2);
+    overflow: hidden;
+    border: 1px solid var(--issue-region-edge, var(--border));
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.issue-region-preview[hidden] {
+    display: none;
+}
+
+.issue-region-ignored > summary {
+    width: fit-content;
+    padding: var(--space-1) 0;
+    color: var(--text-muted);
+    font-size: var(--ctl-help-size);
+    cursor: pointer;
+}
+
+.issue-region-ignored > .issue-region-list {
+    padding: var(--space-2) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--ctl-help-size);
+}
+
+/* Subtitle content checks: one muted line under the findings, with its action inline. */
+.issue-region-analysis {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    margin: 0 0 var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--ctl-help-size);
+}
+
+.issue-region-analysis > details {
+    flex-basis: 100%;
+}
+
+.issue-region-announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

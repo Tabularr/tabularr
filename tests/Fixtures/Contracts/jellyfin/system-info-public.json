@@ -1,0 +1,30 @@
+{
+    "product": "jellyfin",
+    "case": "system-info-public",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The one route both servers answer identically and without a credential — identity discovery cannot fail on the auth-header divergence JellyfinFamilyAuth papers over.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/System/Info/Public",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:09 GMT"
+        },
+        "body": {
+            "LocalAddress": "[redacted]",
+            "ServerName": "[redacted]",
+            "Version": "12.0.0",
+            "ProductName": "Jellyfin Server",
+            "OperatingSystem": "",
+            "Id": "[redacted]",
+            "StartupWizardCompleted": true
+        }
+    }
+}

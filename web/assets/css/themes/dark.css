@@ -1,0 +1,535 @@
+/*
+ * Dark theme.
+ */
+[data-theme="dark"] {
+    color-scheme: dark;
+    --logo-light-display: none;
+    --logo-dark-display: block;
+    --theme-bg-target: oklch(16.5% 0.007 250);
+    --theme-fg-target: oklch(100.0% 0 none);
+
+    /* The lightness direction of the emphasis and muted shades tokens.css derives. On a
+     * dark background emphasis is lighter, at +1, and muted is darker, at -1. */
+    --emphasis-l-sign: 1;
+    --muted-l-sign: -1;
+
+    --white: oklch(100.0% 0 none);
+    --black: oklch(0.0% 0 none);
+
+    /* The background tiers, darkest first. */
+    --bg-deeper: oklch(14.5% 0.005 250);
+    --bg-main: oklch(16.5% 0.007 250);
+    --bg-surface: oklch(23.0% 0.009 252);
+    --bg-elevated: oklch(27.0% 0.012 252);
+    /* A selected item's wash stays translucent, because a tint over a dark level reads
+       clean, and its text keeps the emphasis ink. */
+    --selected-ground: transparent;
+    --text-selected: var(--text-emphasis);
+    /* The selected wash is half the light theme's strength, because the same 20% over a
+       near-black card reads as a saturated slab, and a list that starts mostly checked
+       becomes a sea of it. The table's opaque states compose the same strengths. */
+    --bg-selected: color-mix(in srgb, var(--accent) 10%, var(--selected-ground-mix));
+    --bg-selected-hover: color-mix(in srgb, var(--accent) 14%, var(--selected-ground-mix));
+    /* A toned badge on a tinted row keeps the card as its ground, where its text reads. */
+    --badge-row-ground: var(--bg-elevated);
+
+    /* Borders. A field's or a button's edge, --ctl-border, stays a step stronger, so a
+       control still reads as one. */
+    --border: oklch(29.5% 0.010 250);
+    --border-muted: oklch(26.0% 0.008 250);
+    --border-hover: oklch(58.0% 0.085 185);
+
+    /* Text */
+    --text-emphasis: oklch(93.0% 0.010 251);
+    /* The logo's ink, the light paper the logo kit draws on a dark ground. */
+    --logo-ink: var(--text-emphasis);
+    --text: oklch(73.0% 0.012 251);
+    /* Muted text fades by the same amount as light.css's, at 3.7 to 1 on a card. */
+    --text-muted: oklch(59.0% 0.008 251);
+    --text-disabled: oklch(42.0% 0.006 251);
+    /* The strongest text, white here and black in the light theme. A style names it as `contrast`
+     * for a number written across a bar's fill and the empty track behind it. */
+    --contrast: var(--white);
+    --shadow-text: oklch(0.0% 0 none / 0.35);
+
+    /* Accent */
+    --accent: oklch(0.7 0.12 185);
+    --accent-content: oklch(12.0% 0 none);
+    --accent-hover: oklch(0.84 0.145 185);
+    /* The highlight and the second accent, as light.css describes them. */
+    --accent-highlight: oklch(0.87 0.155 170);
+    --accent2: oklch(0.84 0.15 84);
+
+    /* The window frame: a dark slate, the Light theme's slate at a dark page's depth. Use it for what
+       looks like part of the window rather than the page, such as the top bar. Its icon and text
+       take the accent on hover. A scrollbar over this page reads from a lighter gray. */
+    --frame: oklch(0.3 0.021 251);
+    --topbar-bg: var(--frame);
+    --topbar-border: var(--frame);
+    --topbar-text: var(--text-emphasis);
+    --topbar-search-text: var(--text-emphasis);
+    --scrollbar-thumb: color-mix(in oklab, var(--text-muted) 50%, transparent);
+    --ctl-secondary-bg: var(--bg-elevated);
+    --ctl-secondary-bg-hover: color-mix(in oklch, var(--text-emphasis) 8%, var(--bg-elevated));
+    --ctl-secondary-text: var(--text-emphasis);
+    --ctl-secondary-border: color-mix(in oklab, var(--text-emphasis) 28%, transparent);
+    --ctl-secondary-border-hover: color-mix(in oklab, var(--text-emphasis) 55%, transparent);
+
+    /* Semantic status */
+    --success: var(--accent);
+    /* The red and the amber sit a step darker than light.css's, at light.css's hover, so a
+       solid fill on a dark surface carries white text without glaring. */
+    --danger: oklch(0.534 0.211 26);
+    --warning: oklch(0.63 0.156 55);
+    --warning-content: var(--white);
+    --running: oklch(63.0% 0.188 260.0);
+    --canceled: oklch(61.0% 0.218 293.0);
+    --info: oklch(70.0% 0.160 254.0);
+    /* The NFO Files icon takes the media table's own color for an .nfo file again, which the
+       light theme deepens. */
+    --file-nfo: oklch(75.28% 0.0723 229.7deg);
+    --changed: oklch(72.0% 0.177 305.5);
+    /* Queued is a waiting state rather than a warning, so it stays neutral rather
+       than sharing --warning's amber with completed-with-errors. */
+    --queued: var(--neutral);
+    --neutral: oklch(55.0% 0.023 264.0);
+    /* Readable tone text. The emphasis step reads on a dark surface, so this theme restores
+       it over light.css's tuned values. The red and the amber fills are dark enough for white
+       text, so their text is a light shade of each at a fixed value. The highlight and the
+       gold are light enough to read as they are, so their text is the fill itself. Their
+       emphasis steps fall outside sRGB, where each monitor draws them differently. The blue's
+       emphasis step does too, so its text is the in-gamut color an sRGB monitor drew for that
+       shade. The task lifecycle tones and the neutral gray take a fixed lightness that reads
+       at 4.5 to 1 on a card, and the gray also on its own wash. */
+    --accent-text: oklch(from var(--accent) calc(l + 0.05) calc(c * 1.05) h);
+    --accent-text-emphasis: oklch(from var(--accent-text) calc(l + 0.08) calc(c * 1.1) h);
+    --accent-highlight-text: var(--accent-highlight);
+    --success-text: oklch(from var(--success) calc(l + 0.05) calc(c * 1.05) h);
+    --info-text: oklch(73.8% 0.142 248.4);
+    --warning-text: oklch(0.78 0.15 62);
+    --danger-text: oklch(0.74 0.15 24);
+    --running-text: oklch(from var(--running) 0.69 0.16 h);
+    --canceled-text: oklch(from var(--canceled) 0.70 0.17 h);
+    --queued-text: oklch(from var(--queued) 0.68 c h);
+    --neutral-text: oklch(from var(--neutral) 0.68 c h);
+    /* The solid gray falls below 3 to 1 on its own wash, so the icon is lighter. */
+    --neutral-icon: oklch(from var(--neutral) 0.60 c h);
+    /* A red or amber icon takes the tone's text, so it matches the words beside it. */
+    --warning-icon: oklch(0.78 0.15 62);
+    --danger-icon: oklch(0.74 0.15 24);
+    /* The gold reads as it is on a dark surface, so its icon is the gold itself rather than
+       light.css's deeper shade. */
+    --accent2-icon: var(--accent2);
+    --accent2-text: var(--accent2);
+    /* The red and amber hovers step darker, as in light.css, so white text never weakens
+       under the pointer. */
+    --warning-hover: oklch(0.58 0.144 55);
+    --danger-hover: oklch(0.484 0.197 26);
+
+    /* Task scope */
+    --task-system: oklch(0.7 0.12 185);
+    --task-user: oklch(55.8% 0.1332 256.1);
+
+    /* Overlays & shadows */
+    /* The header band is a slate of the surface over the artwork, and the accent shows on it
+       twice: as a glow from its top left corner and as a wash along the whole top edge that
+       fades to nothing at 70% of the band's height. The poster covers the corner and hides
+       the glow's strongest part, so the wash carries the teal across the rest of the band. */
+    --header-overlay:
+        radial-gradient(70% 120% at 0% 0%, color-mix(in oklab, var(--accent) 35%, transparent), transparent 70%),
+        linear-gradient(180deg, color-mix(in oklab, var(--accent) 28%, transparent) 0, transparent 70%) top / 100% var(--media-panel-band, 122px) no-repeat,
+        linear-gradient(90deg, color-mix(in oklab, var(--bg-surface) 92%, transparent) 0%, color-mix(in oklab, var(--bg-surface) 80%, transparent) 50%, color-mix(in oklab, var(--bg-surface) 35%, transparent) 100%);
+    --header-text: var(--text-emphasis);
+    /* The header tabs are a darker gray than the light theme's, because the band beside them lays
+       --bg-surface over the artwork at 92%, so over a dark picture it is about 0.21 to 0.22 light
+       and the light theme's 0.21 gray blends into it. The gray is as neutral as --bg-deeper, so
+       the band's blue adds no color under the tabs. */
+    --header-tab-bg: oklch(0.15 0.004 250);
+    --sheet-tab-ground: var(--sheet-veil);
+
+    /* Progress gradients */
+    --gradient-progress-start: oklch(72.0% 0.130 184.0);
+    --gradient-progress-end: oklch(76.0% 0.155 153.5);
+
+    /* Media Table */
+    --table-bg: oklch(21% 0.009 252);
+    --table-bg-selected: color-mix(in srgb, var(--table-bg-mix) 90%, var(--accent) 10%);
+    --table-bg-selected-hover: color-mix(in srgb, var(--table-bg-mix) 86%, var(--accent) 14%);
+    /* A bar behind its number mixes over the row at rest, so its number reads on a selected row too. */
+    --shape-behind-ground: var(--table-bg-mix);
+    --table-text: var(--text-emphasis);
+    --table-folder: oklch(0.8696 0.1403 84.42);
+    /* Folder Row Style. Dim is the dimmest text that reads at 4.5 to 1 on --table-bg, and Shaded
+     * is a band below the row, which neither a hover nor a selection draws. */
+    --table-folder-text-dim: oklch(61.0% 0.010 251);
+    --table-folder-bg-shaded: oklch(18.0% 0.010 252);
+    /* See light.css.  --ctl-border (L=32.5%) is only ~11 points off this row
+     * (L=21%) while the value beside it sits at L=93%, so it vanishes; mixing a
+     * fixed step off the row background lands at L≈43%, between --ctl-border
+     * and --text-muted (L=59%). */
+    --table-divider: color-mix(in oklch, var(--table-text) 30%, var(--table-bg) 70%);
+
+    /* Style decoration palette (hand-tuned per theme for table-row legibility) */
+    --style-red: oklch(0.7 0.18 22.4);
+    --style-orange: oklch(0.79 0.15 57.64);
+    --style-amber: oklch(0.83 0.13 81.88);
+    --style-yellow: oklch(84.0% 0.145 100.0);
+    --style-lime: oklch(0.86 0.11 116.74);
+    --style-green: oklch(0.81 0.13 151.35);
+    --style-teal: oklch(0.75 0.16 185);
+    --style-cyan: oklch(72.0% 0.140 210.0);
+    --style-blue: oklch(0.73 0.12 255.23);
+    --style-indigo: oklch(0.7 0.12 278.37);
+    --style-purple: oklch(0.69 0.15 298);
+    --style-violet: oklch(0.72 0.15 329);
+    --style-pink: oklch(0.73 0.15 349.56);
+    --style-rose: oklch(0.7 0.17 8.87);
+    --style-coral: oklch(0.73 0.15 34.48);
+    --style-slate: oklch(0.76 0.05 259.98);
+    --style-gray: oklch(70.0% 0.010 260.0);
+    --style-brown: oklch(0.73 0.09 66.4);
+    --style-white: oklch(92.0% 0.005 260.0);
+    --style-black: oklch(0.53 0.01 260);
+
+    /* A color as the text of a row is the color itself, which reads on a dark row. */
+    --style-red-text: var(--style-red);
+    --style-orange-text: var(--style-orange);
+    --style-amber-text: var(--style-amber);
+    --style-yellow-text: var(--style-yellow);
+    --style-lime-text: var(--style-lime);
+    --style-green-text: var(--style-green);
+    --style-teal-text: var(--style-teal);
+    --style-cyan-text: var(--style-cyan);
+    --style-blue-text: var(--style-blue);
+    --style-indigo-text: var(--style-indigo);
+    --style-purple-text: var(--style-purple);
+    --style-violet-text: var(--style-violet);
+    --style-pink-text: var(--style-pink);
+    --style-rose-text: var(--style-rose);
+    --style-coral-text: var(--style-coral);
+    --style-slate-text: var(--style-slate);
+    --style-gray-text: var(--style-gray);
+    --style-brown-text: var(--style-brown);
+    --style-white-text: var(--style-white);
+    --style-black-text: var(--style-black);
+
+    /* Every state of a dark row leaves that color readable, so each takes it. */
+    --style-red-text-hover: var(--style-red-text);
+    --style-orange-text-hover: var(--style-orange-text);
+    --style-amber-text-hover: var(--style-amber-text);
+    --style-yellow-text-hover: var(--style-yellow-text);
+    --style-lime-text-hover: var(--style-lime-text);
+    --style-green-text-hover: var(--style-green-text);
+    --style-teal-text-hover: var(--style-teal-text);
+    --style-cyan-text-hover: var(--style-cyan-text);
+    --style-blue-text-hover: var(--style-blue-text);
+    --style-indigo-text-hover: var(--style-indigo-text);
+    --style-purple-text-hover: var(--style-purple-text);
+    --style-violet-text-hover: var(--style-violet-text);
+    --style-pink-text-hover: var(--style-pink-text);
+    --style-rose-text-hover: var(--style-rose-text);
+    --style-coral-text-hover: var(--style-coral-text);
+    --style-slate-text-hover: var(--style-slate-text);
+    --style-gray-text-hover: var(--style-gray-text);
+    --style-brown-text-hover: var(--style-brown-text);
+    --style-white-text-hover: var(--style-white-text);
+    --style-black-text-hover: var(--style-black-text);
+    --style-red-text-selected: var(--style-red-text);
+    --style-orange-text-selected: var(--style-orange-text);
+    --style-amber-text-selected: var(--style-amber-text);
+    --style-yellow-text-selected: var(--style-yellow-text);
+    --style-lime-text-selected: var(--style-lime-text);
+    --style-green-text-selected: var(--style-green-text);
+    --style-teal-text-selected: var(--style-teal-text);
+    --style-cyan-text-selected: var(--style-cyan-text);
+    --style-blue-text-selected: var(--style-blue-text);
+    --style-indigo-text-selected: var(--style-indigo-text);
+    --style-purple-text-selected: var(--style-purple-text);
+    --style-violet-text-selected: var(--style-violet-text);
+    --style-pink-text-selected: var(--style-pink-text);
+    --style-rose-text-selected: var(--style-rose-text);
+    --style-coral-text-selected: var(--style-coral-text);
+    --style-slate-text-selected: var(--style-slate-text);
+    --style-gray-text-selected: var(--style-gray-text);
+    --style-brown-text-selected: var(--style-brown-text);
+    --style-white-text-selected: var(--style-white-text);
+    --style-black-text-selected: var(--style-black-text);
+    --style-red-text-selected-hover: var(--style-red-text);
+    --style-orange-text-selected-hover: var(--style-orange-text);
+    --style-amber-text-selected-hover: var(--style-amber-text);
+    --style-yellow-text-selected-hover: var(--style-yellow-text);
+    --style-lime-text-selected-hover: var(--style-lime-text);
+    --style-green-text-selected-hover: var(--style-green-text);
+    --style-teal-text-selected-hover: var(--style-teal-text);
+    --style-cyan-text-selected-hover: var(--style-cyan-text);
+    --style-blue-text-selected-hover: var(--style-blue-text);
+    --style-indigo-text-selected-hover: var(--style-indigo-text);
+    --style-purple-text-selected-hover: var(--style-purple-text);
+    --style-violet-text-selected-hover: var(--style-violet-text);
+    --style-pink-text-selected-hover: var(--style-pink-text);
+    --style-rose-text-selected-hover: var(--style-rose-text);
+    --style-coral-text-selected-hover: var(--style-coral-text);
+    --style-slate-text-selected-hover: var(--style-slate-text);
+    --style-gray-text-selected-hover: var(--style-gray-text);
+    --style-brown-text-selected-hover: var(--style-brown-text);
+    --style-white-text-selected-hover: var(--style-white-text);
+    --style-black-text-selected-hover: var(--style-black-text);
+
+    /* In a column the preset highlights, whose tint takes some colors below 4.5 to 1. */
+    --style-red-text-highlight: oklch(0.724 0.167 22.4);
+    --style-orange-text-highlight: var(--style-orange-text);
+    --style-amber-text-highlight: var(--style-amber-text);
+    --style-yellow-text-highlight: var(--style-yellow-text);
+    --style-lime-text-highlight: var(--style-lime-text);
+    --style-green-text-highlight: var(--style-green-text);
+    --style-teal-text-highlight: var(--style-teal-text);
+    --style-cyan-text-highlight: var(--style-cyan-text);
+    --style-blue-text-highlight: var(--style-blue-text);
+    --style-indigo-text-highlight: oklch(0.71 0.12 278.37);
+    --style-purple-text-highlight: oklch(0.717 0.15 298);
+    --style-violet-text-highlight: oklch(0.722 0.15 329);
+    --style-pink-text-highlight: var(--style-pink-text);
+    --style-rose-text-highlight: oklch(0.729 0.169 8.87);
+    --style-coral-text-highlight: oklch(0.746 0.15 34.48);
+    --style-slate-text-highlight: var(--style-slate-text);
+    --style-gray-text-highlight: oklch(0.703 0.01 260);
+    --style-brown-text-highlight: var(--style-brown-text);
+    --style-white-text-highlight: var(--style-white-text);
+    --style-black-text-highlight: oklch(0.601 0.01 260);
+
+    /* On a row under the pointer there. */
+    --style-red-text-highlight-hover: oklch(0.758 0.141 22.4);
+    --style-orange-text-highlight-hover: var(--style-orange-text-highlight);
+    --style-amber-text-highlight-hover: var(--style-amber-text-highlight);
+    --style-yellow-text-highlight-hover: var(--style-yellow-text-highlight);
+    --style-lime-text-highlight-hover: var(--style-lime-text-highlight);
+    --style-green-text-highlight-hover: var(--style-green-text-highlight);
+    --style-teal-text-highlight-hover: var(--style-teal-text-highlight);
+    --style-cyan-text-highlight-hover: oklch(0.729 0.123 210);
+    --style-blue-text-highlight-hover: oklch(0.741 0.12 255.23);
+    --style-indigo-text-highlight-hover: oklch(0.747 0.12 278.37);
+    --style-purple-text-highlight-hover: oklch(0.754 0.143 298);
+    --style-violet-text-highlight-hover: oklch(0.76 0.15 329);
+    --style-pink-text-highlight-hover: oklch(0.761 0.15 349.56);
+    --style-rose-text-highlight-hover: oklch(0.782 0.128 8.87);
+    --style-coral-text-highlight-hover: oklch(0.795 0.117 34.48);
+    --style-slate-text-highlight-hover: var(--style-slate-text-highlight);
+    --style-gray-text-highlight-hover: oklch(0.741 0.01 260);
+    --style-brown-text-highlight-hover: oklch(0.746 0.09 66.4);
+    --style-white-text-highlight-hover: var(--style-white-text-highlight);
+    --style-black-text-highlight-hover: oklch(0.635 0.01 260);
+
+    /* On a selected row there. */
+    --style-red-text-highlight-selected: oklch(0.779 0.126 22.4);
+    --style-orange-text-highlight-selected: var(--style-orange-text-highlight-hover);
+    --style-amber-text-highlight-selected: var(--style-amber-text-highlight-hover);
+    --style-yellow-text-highlight-selected: var(--style-yellow-text-highlight-hover);
+    --style-lime-text-highlight-selected: var(--style-lime-text-highlight-hover);
+    --style-green-text-highlight-selected: var(--style-green-text-highlight-hover);
+    --style-teal-text-highlight-selected: var(--style-teal-text-highlight-hover);
+    --style-cyan-text-highlight-selected: oklch(0.752 0.127 210);
+    --style-blue-text-highlight-selected: oklch(0.764 0.12 255.23);
+    --style-indigo-text-highlight-selected: oklch(0.77 0.116 278.37);
+    --style-purple-text-highlight-selected: oklch(0.776 0.129 298);
+    --style-violet-text-highlight-selected: oklch(0.783 0.15 329);
+    --style-pink-text-highlight-selected: oklch(0.784 0.147 349.56);
+    --style-rose-text-highlight-selected: oklch(0.806 0.111 8.87);
+    --style-coral-text-highlight-selected: oklch(0.82 0.1 34.48);
+    --style-slate-text-highlight-selected: oklch(0.77 0.05 259.98);
+    --style-gray-text-highlight-selected: oklch(0.764 0.01 260);
+    --style-brown-text-highlight-selected: oklch(0.769 0.09 66.4);
+    --style-white-text-highlight-selected: var(--style-white-text-highlight-hover);
+    --style-black-text-highlight-selected: oklch(0.656 0.01 260);
+
+    /* On a selected row under the pointer there. */
+    --style-red-text-highlight-selected-hover: oklch(0.807 0.107 22.4);
+    --style-orange-text-highlight-selected-hover: oklch(0.804 0.13 57.64);
+    --style-amber-text-highlight-selected-hover: var(--style-amber-text-highlight-selected);
+    --style-yellow-text-highlight-selected-hover: var(--style-yellow-text-highlight-selected);
+    --style-lime-text-highlight-selected-hover: var(--style-lime-text-highlight-selected);
+    --style-green-text-highlight-selected-hover: var(--style-green-text-highlight-selected);
+    --style-teal-text-highlight-selected-hover: oklch(0.781 0.135 185);
+    --style-cyan-text-highlight-selected-hover: oklch(0.782 0.132 210);
+    --style-blue-text-highlight-selected-hover: oklch(0.794 0.103 255.23);
+    --style-indigo-text-highlight-selected-hover: oklch(0.8 0.099 278.37);
+    --style-purple-text-highlight-selected-hover: oklch(0.826 0.098 298);
+    --style-violet-text-highlight-selected-hover: oklch(0.813 0.15 329);
+    --style-pink-text-highlight-selected-hover: oklch(0.811 0.125 349.56);
+    --style-rose-text-highlight-selected-hover: oklch(0.838 0.09 8.87);
+    --style-coral-text-highlight-selected-hover: oklch(0.856 0.077 34.48);
+    --style-slate-text-highlight-selected-hover: oklch(0.802 0.05 259.98);
+    --style-gray-text-highlight-selected-hover: oklch(0.794 0.01 260);
+    --style-brown-text-highlight-selected-hover: oklch(0.8 0.09 66.4);
+    --style-white-text-highlight-selected-hover: var(--style-white-text-highlight-selected);
+    --style-black-text-highlight-selected-hover: oklch(0.684 0.01 260);
+
+    /* A style's icon on a selected row. Every palette color stands out at 3 to 1 on the dark
+       selected wash, so each is its own shade, and the light theme's deeper shades are undone.
+       The adaptive black stays a black, as its text does, and the danger and neutral tones take
+       their brighter icon colors. */
+    --style-red-icon-selected: var(--style-red);
+    --style-orange-icon-selected: var(--style-orange);
+    --style-amber-icon-selected: var(--style-amber);
+    --style-yellow-icon-selected: var(--style-yellow);
+    --style-lime-icon-selected: var(--style-lime);
+    --style-green-icon-selected: var(--style-green);
+    --style-teal-icon-selected: var(--style-teal);
+    --style-cyan-icon-selected: var(--style-cyan);
+    --style-blue-icon-selected: var(--style-blue);
+    --style-indigo-icon-selected: var(--style-indigo);
+    --style-purple-icon-selected: var(--style-purple);
+    --style-violet-icon-selected: var(--style-violet);
+    --style-pink-icon-selected: var(--style-pink);
+    --style-rose-icon-selected: var(--style-rose);
+    --style-coral-icon-selected: var(--style-coral);
+    --style-slate-icon-selected: var(--style-slate);
+    --style-gray-icon-selected: var(--style-gray);
+    --style-brown-icon-selected: var(--style-brown);
+    --style-white-icon-selected: var(--style-white);
+    --style-black-icon-selected: var(--style-black);
+    --accent-icon-selected: var(--accent-icon);
+    --success-icon-selected: var(--success-icon);
+    --accent2-icon-selected: var(--accent2-icon);
+    --warning-icon-selected: var(--warning-icon);
+    --neutral-icon-selected: var(--neutral-icon);
+    --danger-icon-selected: var(--danger-icon);
+
+    /* The fills of solid style pills, and the text Automatic draws on them. A fill is the color
+       above, but for black, which is lighter on a row than its fill. */
+    --style-red-solid: var(--style-red);
+    --style-orange-solid: var(--style-orange);
+    --style-amber-solid: var(--style-amber);
+    --style-yellow-solid: var(--style-yellow);
+    --style-lime-solid: var(--style-lime);
+    --style-green-solid: var(--style-green);
+    --style-teal-solid: var(--style-teal);
+    --style-cyan-solid: var(--style-cyan);
+    --style-blue-solid: var(--style-blue);
+    --style-indigo-solid: var(--style-indigo);
+    --style-purple-solid: var(--style-purple);
+    --style-violet-solid: var(--style-violet);
+    --style-pink-solid: var(--style-pink);
+    --style-rose-solid: var(--style-rose);
+    --style-coral-solid: var(--style-coral);
+    --style-slate-solid: var(--style-slate);
+    --style-gray-solid: var(--style-gray);
+    --style-brown-solid: var(--style-brown);
+    --style-white-solid: var(--style-white);
+    --style-black-solid: oklch(0.45 0.01 260.01);
+    --style-red-content: var(--black);
+    --style-orange-content: var(--black);
+    --style-amber-content: var(--black);
+    --style-yellow-content: var(--black);
+    --style-lime-content: var(--black);
+    --style-green-content: var(--black);
+    --style-teal-content: var(--black);
+    --style-cyan-content: var(--black);
+    --style-blue-content: var(--black);
+    --style-indigo-content: var(--black);
+    --style-purple-content: var(--black);
+    --style-violet-content: var(--black);
+    --style-pink-content: var(--black);
+    --style-rose-content: var(--black);
+    --style-coral-content: var(--black);
+    --style-slate-content: var(--black);
+    --style-gray-content: var(--black);
+    --style-brown-content: var(--black);
+    --style-white-content: var(--black);
+    --style-black-content: var(--white);
+
+    /* White and black as a text, icon, or border color of a filled pill, where a row's need for
+       contrast does not apply. */
+    --style-white-on-fill: oklch(92.0% 0.005 260.0);
+    --style-black-on-fill: oklch(0.45 0.01 260.01);
+
+    /* The title tag chip. The neutral fill is the chip of the Simple style and of a tag with
+       no color. The Colorful style fills a chip with its color's fill below, or with one
+       derived at this lightness and at most this chroma for a color outside the palette, and
+       draws the icon at the icon lightness. The fills are balanced to one chroma, so no hue
+       reads louder than another. */
+    --title-tag-neutral-fill: color-mix(in oklch, var(--text-emphasis) 10%, var(--bg-elevated));
+    --title-tag-fill-l: 0.34;
+    --title-tag-fill-c: 0.10;
+    --title-tag-icon-l: 0.82;
+    --style-red-fill: oklch(0.340 0.100 22.4);
+    --style-orange-fill: oklch(0.400 0.094 57.64);
+    --style-amber-fill: oklch(0.420 0.085 81.88);
+    --style-yellow-fill: oklch(0.440 0.090 100);
+    --style-lime-fill: oklch(0.340 0.077 116.74);
+    --style-green-fill: oklch(0.345 0.090 151.35);
+    --style-teal-fill: oklch(0.400 0.069 185);
+    --style-cyan-fill: oklch(0.400 0.068 210);
+    --style-blue-fill: oklch(0.340 0.084 255.23);
+    --style-indigo-fill: oklch(0.340 0.084 278.37);
+    --style-purple-fill: oklch(0.340 0.095 298);
+    --style-violet-fill: oklch(0.340 0.095 329);
+    --style-pink-fill: oklch(0.340 0.100 349.56);
+    --style-rose-fill: oklch(0.340 0.100 8.87);
+    --style-coral-fill: oklch(0.340 0.100 34.48);
+    --style-slate-fill: oklch(0.340 0.035 259.98);
+    --style-gray-fill: oklch(0.340 0.007 260);
+    --style-brown-fill: oklch(0.360 0.060 66.4);
+    --style-white-fill: oklch(0.340 0.003 260);
+    --style-black-fill: oklch(0.340 0.007 260.01);
+
+    /* Neutral control (filled, default) */
+    --ctl-bg: var(--bg-elevated);
+    --ctl-text: var(--text-emphasis);
+    --ctl-border: color-mix(in oklch, oklch(32.5% 0.010 250) 95%, var(--theme-fg-target));
+    --ctl-text-hover: var(--text-emphasis);
+    --ctl-border-hover: var(--border-hover);
+
+    /* Primary (filled accent). This theme's teal is too light for white text, so a filled
+       control takes light.css's teal hover at rest and a step darker under the pointer,
+       which match the red and the amber fills. */
+    --ctl-primary-bg: oklch(0.55 0.097 185);
+    --ctl-primary-text: var(--white);
+    --ctl-primary-border: var(--ctl-primary-bg);
+    --ctl-primary-bg-hover: oklch(0.5 0.088 185);
+    --ctl-primary-text-hover: var(--white);
+    --ctl-primary-border-hover: var(--ctl-primary-bg-hover);
+
+    /* Danger, filled, for a destructive primary action such as a confirm dialog's OK
+   button. */
+    --ctl-primary-danger-bg: var(--danger);
+    --ctl-primary-danger-text: var(--danger-content);
+    --ctl-primary-danger-border: var(--danger);
+    --ctl-primary-danger-bg-hover: var(--danger-hover);
+    --ctl-primary-danger-text-hover: var(--danger-content);
+    --ctl-primary-danger-border-hover: var(--danger-hover);
+
+    /* Warning, filled, for a primary action next to a destructive one. */
+    --ctl-primary-warning-bg: oklch(0.575 0.142 55);
+    --ctl-primary-warning-text: var(--warning-content);
+    --ctl-primary-warning-border: var(--ctl-primary-warning-bg);
+    --ctl-primary-warning-bg-hover: oklch(0.525 0.13 55);
+    --ctl-primary-warning-text-hover: var(--warning-content);
+    --ctl-primary-warning-border-hover: var(--ctl-primary-warning-bg-hover);
+
+    /* Active toggle, filled like the primary control. */
+    --ctl-active-bg: var(--ctl-primary-bg);
+    --ctl-active-text: var(--white);
+    --ctl-active-border: var(--ctl-primary-bg);
+    --ctl-active-bg-hover: var(--ctl-primary-bg-hover);
+    --ctl-active-text-hover: var(--white);
+    --ctl-active-border-hover: var(--ctl-primary-bg-hover);
+
+    /* Ghost / secondary (transparent idle) */
+    --ctl-ghost-bg: transparent;
+    --ctl-ghost-text: var(--text);
+    --ctl-ghost-border: oklch(32.5% 0.010 250);
+    --ctl-ghost-bg-hover: transparent;
+    --ctl-ghost-text-hover: var(--text-emphasis);
+    --ctl-ghost-border-hover: var(--accent);
+
+    /* Danger: an outline at rest and a danger-tinted hover, and never the accent. The solid
+       red is too dark to read as text here, so the label takes the red text. */
+    --ctl-danger-bg: transparent;
+    --ctl-danger-text: var(--danger-text);
+    --ctl-danger-border: oklch(32.5% 0.010 250);
+    --ctl-danger-bg-hover: transparent;
+    --ctl-danger-text-hover: var(--danger-text);
+    --ctl-danger-border-hover: var(--danger);
+
+
+}

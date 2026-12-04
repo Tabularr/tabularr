@@ -1,0 +1,55 @@
+/* The state dot: a small round mark whose color names a state.
+
+   `App\Web\Presenters\StateDot` draws every one, alone or inside a badge through
+   `Badge::html(dot: true)`. The color is the state's and never follows the text beside
+   it. The default is live, a green dot with a soft halo, for something enabled, running
+   or up to date. `--accent` marks news or a change from the saved or default value,
+   `--accent-highlight` a place that holds the reader's own unsaved edits,
+   `--info` a state waiting on a person, `--muted` one that is off, `--warning` one that
+   failed or cannot be reached, and `--data` takes `--state-dot-color`, which a feature sets
+   on an ancestor when the color is data, such as a run's state. Only live has the halo. */
+
+.state-dot {
+    display: inline-block;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 0 2px var(--state-dot-live-ring);
+    vertical-align: middle;
+}
+
+.state-dot[hidden] {
+    display: none;
+}
+
+.state-dot--accent {
+    background: var(--accent);
+    box-shadow: none;
+}
+
+.state-dot--accent-highlight {
+    background: var(--accent-highlight);
+    box-shadow: none;
+}
+
+.state-dot--info {
+    background: var(--info);
+    box-shadow: none;
+}
+
+.state-dot--muted {
+    background: var(--neutral-icon);
+    box-shadow: none;
+}
+
+.state-dot--warning {
+    background: var(--warning-icon);
+    box-shadow: none;
+}
+
+.state-dot--data {
+    background: var(--state-dot-color, var(--neutral-icon));
+    box-shadow: none;
+}

@@ -1,0 +1,331 @@
+---
+covers:
+  - setting:ui.path_display
+  - src/Core/Files/DiskOps.php
+  - task:f728f9a2
+  - src/Core/Utils/PathNormalizer.php
+  - src/Config/LibraryPathSpelling.php
+  - src/Library/Files/MediaFileLifecycleRepository.php
+  - src/Config/Model/PathMapper.php
+  - src/Config/Loading/ConfigNormalizer.php
+  - src/Connections/Registry/ConnectionPathMappingStore.php
+  - src/Config/Model/MountMap.php
+  - src/Config/Model/ClientFilesystem.php
+  - src/Core/Utils/MountMapResolver.php
+  - src/Web/Presenters/PathDisplay.php
+  - src/Web/Api/CallerPathTranslator.php
+  - web/assets/js/app/client-paths.js
+  - src/Library/Libraries/Location
+  - src/Web/Controllers/MediaLocationController.php
+---
+
+# Paths
+
+The database stores every path in one form, forward slashes and the casing the library
+configured, and every comparison, scope, and display starts from that form. Three tables
+translate it: connection path mappings for what a service reports, the client mount map for
+what a person reads or pastes, and a token's own rules for what an API caller sends. Change
+Media Location rewrites the stored form in place when the files are reached by a new path.
+This document is the reference for each.
+
+## The stored form
+
+`PathNormalizer::normalize()` is the one canonical form. It turns backslashes into forward
+slashes, drops a trailing slash, and keeps case. It never trims, because a name may begin or end
+with a space, and a trimmed path names a file that does not exist.
+
+- `MediaFileLifecycleRepository::insertMediaFile()` and `replaceProcessedFile()` are the only
+  statements that put a path into `media_files.file_path`, and both normalize it. A rename
+  inserts a new row, so no statement sets `file_path` on an existing row except the location
+  move below.
+- `PathNormalizer::prefixRange()` builds every under-this-folder query as a half-open range on
+  the `file_path` b-tree. A `LIKE` scope cannot use the index, because the column is `BINARY`,
+  and measured about 23 ms a statement against 0.17 ms for the range on 138k rows.
+- PHP on Windows accepts `/` in every filesystem call, a `//host/share` root included, so the
+  stored form is passed to the filesystem as it is.
+
+Native separators appear only in display, through `PathNormalizer::forDisplay()`. The path's
+own root decides: a drive-rooted or backslash UNC path shows `\`, and every other path is left
+alone, because `\` is a legal character in a POSIX name.
+
+### Casing
+
+`LibraryPathSpelling` decides the casing a scan stores: the configured casing down to the
+library root, and the filesystem's casing below it. A path pasted from Explorer as
+`\\VBOXSVR\Z_DRIVE\...` under a library configured `//Vboxsvr/z_drive/...` is respelled to the
+configured root, so a scoped scan finds the rows already stored rather than inserting every
+file again. A path reached through a link keeps the link's spelling unless a library owns the
+target. `PathNormalizer::resolveReal()` never lets `realpath()` re-case a path, because
+re-casing an install that has rows makes the scan see its whole library as unknown files.
+
+A run that reads the library database names its folders in the stored spelling first, through
+`LibraryPathSpelling::storedFolder()`. Each component below the root takes the entry its parent
+holds under that name, matched in any case on Windows and macOS and in any Unicode form on
+macOS, so a folder typed another way lists the rows a walk of it finds.
+
+### Names that are not UTF-8
+
+A file name on Linux can hold any bytes, and one copied from an old system often holds Latin-1. The
+stored path keeps them, and every task works on those bytes. The rules:
+
+| Where the name goes | What happens |
+|---|---|
+| A JSON column, a file of the app's own, or a message to its own child | `Json::encodeStored()` keeps the bytes, and `json_each()` reads them in SQL. The child that asks a share gets each path in base64 |
+| A page, an API answer, a live update, a notification, a CSV file, a downloaded file's name | Each byte is U+FFFD, through `ViewEscape::escape()`, `Json::encodeDisplayValue()`, or `VisibleText::validUtf8()` |
+| A log line, an Events row, and the support export's logs | Each byte is its escape, such as `\xe9`, so the line still says which file it is |
+| A path a page or the grid sends back | Empty, through `ViewEscape::path()` or `MediaGridRows`, so a request names no other file |
+| A folder in Tree view | Its row ID is the path as a URL encodes it, which `MediaGridRows::listedPath()` reads to list the folder. Nothing else reads it, so a folder action that posts it is refused as outside every library |
+| A Script target's `TABULARR_FILE_PATH` and `TABULARR_TITLE_PATH` | Left out when the envelope's path holds U+FFFD |
+
+A file is selected by its ID, so every task, the rename dialog, Move to Trash, Restore, and Staged
+Files work on such a file. An action on a folder, such as Rename Folder or Scan Folder, names it by
+its path, so the pages offer none for a folder whose path is not UTF-8. Its files can be moved, and
+a URL that encodes the bytes, such as `/media?path=/media/Am%E9lie`, opens it.
+
+Bulk Rename counts such a byte as one character and keeps it, through `InvalidUtf8::hold()`. A name
+submitted as it was shown leaves the file as it is. mediainfo opens no such file, so ffprobe supplies
+its record. A path range uses `PathNormalizer::prefixRange()`, because the byte FF sorts after
+every bound made of UTF-8 text.
+
+### Comparison keys
+
+The stored form compares byte for byte, which is right for a natural key. Questions about the
+same file use a key, and no key is ever stored, because the case-fold is lossy.
+
+Two folders whose names differ only in capital letters are two folders, and every list shows both.
+The folder view's grouping index folds ASCII letters, so `FolderGroupQueryBuilder` counts the exact
+names in each of its groups and reads the folders of a group with more than one.
+
+| Key | Folds case | Use |
+|---|---|---|
+| `normalize()` | Never | Storage and the natural keys |
+| `onDiskKey()` | On a Windows or macOS host | Whether two paths are one file on this machine, as the host usually compares names |
+| `remoteMatchKey()` | Always, after composing to NFC | Matching a path a service reports, where a false match only defers a file |
+| `servicePathKey()` | When the path is a Windows path, after composing to NFC | Comparing paths the way the reporting service's filesystem does |
+
+The fold is `UnicodeLower::lower()`, because NTFS folds accented letters too. It does not always
+keep the length, so prefix arithmetic measures offsets on the unfolded strings. A name that is not
+UTF-8 folds its ASCII letters alone and keeps its other bytes, because `mb_strtolower()` reads each
+of them as `?` and two files would compare as one.
+
+On macOS `onDiskKey()` also composes the path to NFC before the fold. APFS and HFS+ name one
+file by its decomposed and its composed spelling, and Finder writes the decomposed one, so a
+name typed in a form and the same name read from a listing are one file there.
+
+A folder can compare names otherwise than its host: an NFS share, a folder Windows was told to
+compare exactly, a case-sensitive APFS volume. `SameFileOnDisk::isOne()` asks the disk where being
+wrong loses work, which is a launch that joins another and the locks that keep two runs off one file.
+Two paths with one key and two spellings are one file when their device and inode are equal, and two
+when they differ or when only one of them is there. Names spelled the same and names with different
+keys cost no read. A disk that gives no answer, a filesystem that numbers no files, and one that
+numbers them afresh each time leave them one file. `UnreachableRootGuard` asks, so a silent share
+holds nothing up. Every other use of `onDiskKey()` reads two names in such a folder as one.
+
+`remoteMatchKey()` and `servicePathKey()` compose to NFC on every host. A service builds a
+series folder from its title, which is composed, while the disk may hold the folder Finder
+made, decomposed. Sonarr 4.0.20 on macOS 27 reported `Pokémon Concierge` composed for such a
+folder, and the title matched nothing until the keys composed. A title then finds its files
+through `TitleFileSpellings`, which composes as well.
+
+Linux and Windows keep the two forms as two folders. A copy from a Mac in decomposed form can sit
+beside the composed folder Sonarr makes for new episodes, and both match the series under the
+composed keys. `ServarrTitlePath::otherSpellingsOf()` names the service's own spelling when a
+title matches only in another, and a title that stands there keeps the item: the sync leaves the
+other title unmatched, and `ServarrTitleRemovalProcessor` refuses to remove the series from the
+copy.
+
+### Where a link lands
+
+A check that asks where a path leads reads `PathNormalizer::landingPath()`, or
+`UnreachableRootGuard::landingPath()` for a request, and resolves the root it compares against
+the same way. A path whose landing cannot be named fails the check.
+
+| Host | Answer |
+|---|---|
+| Linux and macOS | `realpath()`, through `realpathAnyLength()` |
+| Windows | The final path Windows opens, through `DiskOps::finalPath()` |
+
+On Windows `realpath()` leaves a junction to a volume name, `\\?\Volume{...}\`, and every
+junction on a share as written, so it can name the link instead of its target. `readlink()`
+answers the final path for a path that is not itself a symbolic link, with every link in its
+folders resolved. For a symbolic link it answers only the link's own target, one hop, and a
+target spelled through a volume name comes back raw. `finalPath()` therefore asks again until the
+path names itself, and stops after 63 links. A volume that has no drive letter or folder to name
+it has no final path, so a link to one fails the check.
+
+The final path names a mapped or substituted drive by what lies behind it, such as
+`\\server\share` for a mapped drive. A check that then needs the library's own access finds it
+by the configured spelling of the root that holds the landing.
+
+The checks are the in-place edit check, the library containment of the folder picker and a copy,
+move, import, or upload destination, the desktop opener's file type, NFO links, served files and staged
+outputs, the app file boundary, the hand-filled folders, the trash, the log viewer, and the
+upgrade cleanup. The scan's walk and the stored spelling keep `realpath()`, because they decide
+where a file is indexed and a final path would respell a mapped drive's rows.
+
+## Connection path mappings
+
+A service in a container or on another machine reports paths as it sees them. Each connection
+carries `path_mappings`, a list of `{remote, local}` prefix pairs under its own key in
+config.json, and `PathMapper` applies them.
+
+- The longest remote prefix wins.
+- A remote prefix with a drive letter or a UNC share matches in any case, and any other remote
+  prefix matches byte for byte.
+- One remote prefix may have several local prefixes, for a tree this machine reaches by more
+  than one route. `toLocal()` gives the first, and a question such as whether the app indexed a
+  file uses `toLocalCandidates()` and accepts any of them.
+- With no rules the mapper is the identity.
+- A type with a fixed internet base URL, such as TMDB, reports no paths, so the normalizer
+  keeps no rules for it and its row offers no Path Mappings dialog.
+
+`ConfigNormalizer::normalizePathMappings()` canonicalizes the rules once: trimmed, forward
+slashes, repeated separators collapsed, the trailing one dropped, and a leading `//` kept as a
+UNC root. Duplicates are found after that, case-sensitively, because a remote path is often on
+a Linux machine where two spellings are two folders.
+
+`ConnectionPathMappingStore` reads and writes the rules by the connection's config.json key,
+never by the integer ID of the `connections` mirror, which a rebuild can reassign. Its write
+edits one connection's `path_mappings` inside `ConfigJsonStore::mutate()`, under the lock that
+call holds, so a save from another tab is never reverted. The Path Mappings dialog and its
+Test Mappings report are described in [NETWORK_STORAGE.md](NETWORK_STORAGE.md).
+
+## The client mount map
+
+The client mount map, `path_mappings.client_mounts` in config.json, pairs a root as the
+browsing machine sees it with the server path, such as `Z:` with `/srv/library/media`.
+`ClientFilesystem` states that machine's filesystem, `windows` or `posix`, which decides root
+syntax, case matching, and the separators shown. It is edited in Settings, Media Table, Client
+Path Translation. `MountMap` is the validated value and `MountMapResolver` the service.
+
+| Direction | Method | Use |
+|---|---|---|
+| Client to server | `mapClientToServer()`, and `resolveForMatch()` with normalization | A path a person pastes into a search, a path scan, or a dialog |
+| Server to client | `mapServerToClient()` | A path shown in client form |
+
+`ui.path_display`, labeled Show Paths As, picks Server Paths or Client Paths. `PathDisplay` is
+the one authority for which form a person reads, and a view reaches it through `$showPath`
+from `partials/_path-display.php`. `client-paths.js` mirrors it for the paths the browser builds. The translation
+reaches visible text and tooltips alone. A `data-*` attribute, a form value, an `hx-vals`
+payload, SQL, a sort key, and a filter term all stay in server form, because a translated value
+that reaches a file operation targets the wrong path. A path on the app's own host, such as the
+log folder, is never mount-translated, and a view renders it with `$showHostPath`.
+
+A context menu's Copy submenu puts the server-form path rows among the name rows, with no
+heading. The client-form rows, offered while client mounts are set, follow under a heading that
+`clientPathHeading()` in `client-paths.js` gives: Client, the word Client Path Translation
+uses, and the browser's system from its own platform, as "Client · Windows". A browser the
+platform does not name reads "Client" alone.
+
+`forClientOs()` in `client-paths.js` gives the desktop window a path to open, drag, or copy, and
+applies the mounts. The Linux window skips them, because it runs on the server's machine and
+the mounts describe another computer. [DESKTOP.md](DESKTOP.md) "Open, Open With and reveal"
+covers it.
+
+## API callers
+
+`CallerPathTranslator` converts the paths a token caller sends. The token's own rules run first,
+because the path dialect belongs to the speaker, and the client mount map runs second. Paths in
+an answer go back through both in reverse. A path no rule covers passes through unchanged.
+A notification a webhook target receives carries its paths the same way, through the target's
+own rules in place of a token's, and a Script target reads the server's paths.
+[API.md](API.md) states the contract.
+
+## Change Media Location
+
+`AppFileBoundary::folderRefusal()` refuses a new location over the app's own files, as it does a
+library path, so a move cannot put a library where a file task could change what the app runs.
+
+[Change Media Location](../site/content/manual/system-tasks/change-media-location.md) rewrites every stored path under one prefix to another, for a library
+whose files are reached by a new path, or a database copied to a machine that mounts the same
+tree elsewhere. The rows, their IDs, and the side tables keyed by `media_file_id` stay, so no
+file is hashed, read by mediainfo, or matched again.
+
+It is the one place a stored `file_path` changes without a new row. A rename happened to the
+file and earns a new row and an event. A location change happened to the mount, and every file
+under it is the same file.
+
+### The two entry points
+
+| Entry point | Prefix pair |
+|---|---|
+| The Change Media Location dialog in Settings, Libraries | Suggests the deepest folder all library paths share as the old location, and takes the new one from the user |
+| Saving a changed path in the library path modal | Asks whether the files moved, and if so uses the old and new path |
+
+Both open on the same preview and launch the same system task. The task records the prefix
+pair in its plan, so the Tasks page shows what moved.
+
+### What moves
+
+`MediaLocationMoveRepository` selects rows with `prefixRange()`, so a sibling such as
+`/srv/library/media2` never matches `/srv/library/media`.
+
+| Store | Action |
+|---|---|
+| `media_files.file_path`, `media_titles.title_path`, `plexmatch_files.folder_path`, `media_file_trash_entries.trashed_path`, the `task_trash_copies` paths and library root, `library_paths.path`, `staged_outputs.source_path` | Rewritten |
+| `runtime.mediamanager_artist_folders` and `runtime.cache_mkvmerge_entries` | Rewritten after clearing any row already under the new prefix |
+| Schedules, task presets, UI presets, staged outputs, tag definitions, tag groups, and tag sync filters | Path values inside their JSON rewritten |
+| Library paths, work folders, and the folders in `global_config` | Rewritten in config.json |
+| App settings that name a path, and the targets, options, and plan of queued jobs | Rewritten, because they decide what runs next |
+| `runtime.directory_write_probes` under the old prefix | Deleted, because the new mount answers for itself |
+| Jobs that ran or are running, their file lists, files and logs, events, and `media_file_events` | Left, because they record where something happened |
+
+Connection mappings follow. A mapping whose local side lies under the old prefix takes the new
+prefix, a connection bound to a moved library path with no mapping for the old prefix gains one
+from the old prefix to the new, and a mapping whose two sides end up equal is removed. The
+client mount map follows the same rules on its server side. The preview lists each change as a
+`MediaLocationSettingChange`, and the connections that gain one shared mapping share a row.
+
+### Refusals and hazards
+
+`MediaLocationMover::preview()` reports, and `move()` repeats the checks before it writes. A
+refusal changes nothing.
+
+| Check | Outcome |
+|---|---|
+| The old prefix splits a library path, or covers none | Refused |
+| Live rows already exist under the new prefix | Refused, because one file would have two rows |
+| The new prefix does not open | Refused, with the `PathReachability` diagnosis |
+| Fewer than `SAMPLE_MATCH_PERCENT`, 90 percent, of sampled files exist under the new prefix with their stored size and mtime | Refused, with the misses listed |
+
+The sample is `SAMPLE_PER_PATH` files from each library path up to `SAMPLE_TOTAL`, 400. A
+preview on the request path samples `QUICK_SAMPLE_TOTAL`, 100, to stay inside PHP's time limit,
+and the move still samples the full set. The match is the scan's fast-path test, so a file that
+passes is one the next scan accepts without reading it.
+
+The preview also warns, without refusing, about names that differ only in case within a folder
+when the new filesystem folds case, paths of 260 characters or more and names Windows reserves
+under a Windows prefix, and a drive letter or user-session mount while the app runs as a
+service. Case sensitivity is probed by opening a sampled file under another case, because it
+depends on the mount rather than the operating system.
+
+### One unit
+
+A config.json edited since the last sync is synced before the move, because the recorded signature
+would hide the edit from every later sync. A removal the guard holds refuses the move.
+
+The database rewrite, the config.json write, and the recorded config signature form one unit.
+The transaction stays open while `ConfigJsonStore` writes config.json, and the signature is
+recorded inside it, so the next boot does not read the write as an outside edit. A failed config
+write rolls the transaction back, and a failed commit writes the previous config.json back.
+
+`MediaLocationMoveJournal` covers a process that dies between the two. It holds the config.json
+being replaced under an exclusive lock for the whole move. A record whose lock is free and which
+still holds a document belongs to a move that never finished, and the next config sync settles
+it before it reads config.json, so it never retires the library paths the move covered.
+
+After the commit the move bumps the `VersionedCache` namespaces that hold library paths,
+connections, and write probes, so every worker reads the new paths. A refreshed copy of a database from another machine needs the move run
+again, and the app never detects or repeats it on its own.
+
+## Reasons that hold
+
+- Mappings live beside their connection in config.json. A table keyed by the mirror's ID loses
+  every mapping when the data folder is deleted and config.json kept, and strands the rows of a
+  connection removed from config.json.
+- A settings bundle carries each connection's mappings with it, as it carries the client mount
+  map, because a rule means something only beside its connection.
+- Paths are stored absolute rather than relative to their library root, because a relative form
+  touches every query, index, and range for one rare operation.
+- The location move rewrites rows rather than translating at the filesystem boundary, because
+  that translation would be needed in every filesystem call and every SQL scope.

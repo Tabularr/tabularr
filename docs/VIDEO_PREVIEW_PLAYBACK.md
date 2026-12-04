@@ -1,0 +1,313 @@
+---
+covers:
+  - src/Web/Services/Files/MediaFormatClassifier.php
+  - src/Web/Services/Files/MediaInfoResponsePresenter.php
+  - src/Web/Config/VideoTranscodePrompt.php
+  - src/Web/Controllers/FileStreamController.php
+  - src/Web/Controllers/FileMediaInfoController.php
+  - src/Web/Http/MimeTypes.php
+  - src/Web/Controllers/PlayerPreferencesController.php
+  - src/Streaming/HlsVideoMode.php
+  - src/Streaming/HlsFfmpegCommandBuilder.php
+  - src/Streaming/HlsSessionManager.php
+  - src/Streaming/HlsSessionStopper.php
+  - src/Streaming/HlsSubject.php
+  - src/Web/Services/Files/PlaybackSubjects.php
+  - web/assets/js/app/audio-conversion.js
+  - web/assets/js/app/playback-consent.js
+  - web/assets/js/app/graphics-acceleration.js
+  - web/assets/js/app/player-mount.js
+  - web/assets/js/app/preview-modals.js
+  - setting:ui.player_video_transcode
+  - setting:ui.player_transcode_resolution
+---
+
+# Video preview playback — who decides what the browser can play
+
+The preview modal plays a library file by transcoding it to HLS on demand, through
+`/ui/files/{id}/hls/{audioTrack}/…`, which `App\Web\Controllers\FileStreamController` serves.
+Every one of those addresses starts or restarts ffmpeg, so each carries the page's token as
+`_csrf`, and the playlist is served with it written onto every segment. docs/SECURITY.md
+"CSRF is deny-by-default in the same place" says why.
+This document covers one decision in that path: what happens to the video stream, and why the
+answer cannot come from the server alone.
+
+## The rule
+
+The browser decides whether it can decode the video. The server names the codec precisely
+enough for the question to have an answer.
+
+The decision runs in five steps:
+
+1. `App\Web\Services\Files\MediaFormatClassifier::browserVideoMimeType()` turns the
+   mediainfo video track into an RFC 6381 media type, `video/mp4; codecs="hvc1.2.4.L120.B0"`
+   for 10-bit HEVC. It is the single authority for that mapping. Null means no opinion and
+   the client changes nothing. It is reserved for a format string that cannot be identified
+   at all, such as a raw container codec ID (`V_QUICKTIME`) that leaked through in place of
+   a format name.
+2. It reaches the client as `video_mime` on `/ui/files/{id}/mediainfo`.
+3. `decideVideoPlayback()` in `playback-consent.js` asks
+   `MediaSource.isTypeSupported(video_mime)`.
+4. If the answer is no, the client asks the user before appending anything. The section on
+   consent below covers that question.
+5. Once permitted, the client appends `&vcodec=h264` to every URL that scopes the HLS
+   session, the probe, the playlist, and the stop, plus `&vres=<720p|…>` when the size is
+   capped. The
+   server then re-encodes video with libx264 instead of `-c:v copy`, which `HlsVideoMode`
+   names.
+
+## Why the server cannot answer it itself
+
+The same file plays on one machine and not on the next, with the same browser build. HEVC
+decoding on Windows is a hardware capability: Edge and Chrome play H.265 on a desktop with
+a GPU, and cannot touch it inside a VM with no GPU passthrough. Nothing the server can see
+tells those two apart, not the user agent, not the OS, not the file.
+
+Without the probe, an all-x265 library opened in a VM fails on every single title with:
+
+```
+[preview] shaka init/load failed  {severity: 2, category: 4, code: 4032, data: []}
+```
+
+`4032` is `CONTENT_UNSUPPORTED_BY_BROWSER`: the player discards every variant as
+undecodable before it fetches a frame. The server log reads healthy throughout, because
+ffmpeg starts, segments are written, and `playlist.m3u8` and `seg_00000.ts` are served 200.
+The server had been asked for something that browser could not use.
+
+### Codecs that are named precisely so the answer comes back "no"
+
+MPEG-4 Visual, which DivX and Xvid write, MPEG-1 and MPEG-2 video, and VC-1 are named rather
+than nulled, because no browser decodes them in MSE. A null would read as "assume it plays", the stream would be
+copied through, and the file would die with the same 4032. Named, the probe answers "no"
+and the H.264 re-encode carries it. Being wrong that way costs one encode of a file that
+would have played anyway, and being wrong the other way costs the file.
+
+Order matters in that mapping. `MPEG-4 Visual` is matched before any plainer `MPEG` check,
+and AVC before both, because `MPEG-4 AVC` is H.264, which every browser decodes.
+
+## The container is a separate question
+
+Direct play hands the raw file to the video element through `/ui/files/{id}/serve`, so the
+browser must also open the container. A decodable codec does not settle that. Safari decodes
+the H.264 inside a Matroska file but does not open Matroska. It shows a black frame at 0:00
+that reports itself as playing, with no error for the player to catch.
+
+- `/ui/files/{id}/mediainfo` and the trashed, staged, and trash-copy variants carry
+  `container_mime`, the Content-Type the serve routes answer with. `App\Web\Http\MimeTypes`
+  maps the extension for both, and the trash suffix is dropped first.
+- Every built-in video extension maps to its own video type. `MimeTypesTest` walks the
+  extension groups to hold that, because a browser answers "" for
+  `application/octet-stream`, and an F4V or 3GP file that played directly would then go
+  through HLS.
+- `decideVideoPlayback()` asks `canPlayType(container_mime)` on a video element. An empty
+  answer rules out direct play, and the file plays over HLS, which repackages the same
+  streams into MPEG-TS. Video is still copied, so no encode runs.
+- A null `container_mime` means no opinion, as with `video_mime`. An extension whose type is
+  not a `video/` type, such as one a user added to the video group, carries none.
+- A trashed version, a trash copy, and a staged output decide the same way, because each has
+  HLS routes behind it, as the next section describes.
+
+The cost runs one way. A browser that answers "" for a container it would in fact open plays
+that file through a remux it did not need. Chrome and Edge 157 answer "" for `video/quicktime`
+and still play an H.264 MOV from the serve URL. MP4 is built on the QuickTime format, so for
+QuickTime the client also asks about `video/mp4`, and either answer opens it. Measured with
+H.264 and AAC clips served with the serve routes' types, Safari on macOS and the rest on Windows:
+
+| Browser | Matroska | QuickTime | MP4 | MKV plays | MOV plays |
+|---|---|---|---|---|---|
+| Safari 27.2 | "" | maybe | maybe | Over HLS | Directly |
+| Chrome 157, Edge 157 | maybe | "" | maybe | Directly | Directly, through the MP4 question |
+| Firefox 159 | maybe | maybe | maybe | Directly | Directly |
+
+The less common containers, measured the same way on Windows with Chrome 157, Edge 157, and
+Firefox 160:
+
+| File | Chrome, Edge | Firefox |
+|---|---|---|
+| F4V, H.264 | Directly, as `video/mp4` | Directly, as `video/mp4` |
+| 3GP, H.264 | Directly, as `video/3gpp` | Over HLS, since it answers "" for `video/3gpp` |
+| MPEG-TS and AVI, H.264 | Over HLS | Over HLS |
+| Ogg, Theora | Converted after consent | Converted after consent |
+
+Theora is named `video/ogg; codecs="theora"`, which no browser accepts in MSE, so it takes
+the H.264 encode. Copied into MPEG-TS it played sound under a black frame in Chrome and
+Edge, and stalled at 0:00 in Firefox.
+
+## Consent — the second question, and why it is separate
+
+"This browser cannot decode the file" and "therefore re-encode it" are not the same claim.
+The first is discovered by the client and is not negotiable. The second commits the server
+to a full-rate H.264 encode, running for as long as the file plays, once per viewer, which
+on a NAS is the whole machine.
+
+`ui.player_video_transcode` decides whether the prompt appears. It holds `ask`, the default,
+`always`, or `never`. `App\Web\Config\VideoTranscodePrompt` owns the rule that anything
+unreadable means ask, so a drifted stored value can never authorize an encode. Declining is
+not a dead end, because the modal then offers to convert this once, which changes nothing
+stored.
+
+The prompt also carries the size cap, `ui.player_transcode_resolution`, which holds `source`,
+`1080p`, `720p`, or `480p`. A 4K film re-encoded at source is where a small box loses the race with
+playback outright, and the viewer experiences that as a stall rather than as a resolution.
+Checking "remember" stores both answers, because remembering "always convert" while
+forgetting "at 480p" would start doing the expensive thing that was just declined.
+
+The client sends the preference as `vres=720p`, never a height, and
+`HlsVideoMode::h264For()` maps it on the side that runs the encoder. Two shapes therefore
+reach `HlsSessionManager::parseVideoModeParam()`: the player's `vcodec=h264&vres=720p`, and
+this app's own playlist URIs, which carry the resolved `vcodec=h264_720` and no `vres`. An
+already-sized `vcodec` wins. Without that precedence every segment URI in a downscaled
+playlist would parse back as full-size and resolve into a different session directory than
+the manifest it came from.
+
+## Hardware acceleration — saying when the fix is free
+
+`app/graphics-acceleration.js` asks WebGL what is drawing the page. A named software
+rasterizer, such as SwiftShader, llvmpipe, or "Microsoft Basic Render Driver", means graphics
+acceleration is off, which makes every HEVC file in a library undecodable at once and is
+fixed by a browser checkbox rather than by server CPU. Both the consent prompt and the
+playback note say so when it is found.
+
+The answer is three-valued and callers keep it that way: `true` when a GPU was named,
+`false` when a software renderer was named, and `null` when WebGL will not say what is
+behind it, because the extension is absent, the browser masks it, or no context could be
+had at all. `null` is unknown, not off, and claiming otherwise sends someone to toggle a
+setting that was never the problem.
+
+A refused context is `null` as well. Chrome and Edge with acceleration switched off still
+hand out a context, a SwiftShader one, caught by name, so a refusal never covers the case the
+module exists for. A refusal means WebGL is blocked for privacy, by Tor at its higher
+security levels, Firefox with `webgl.disabled`, or a hardening extension, and video decoding
+is untouched there.
+
+The note claims "no software fallback" for H.265 alone. Browsers ship dav1d and decode AV1
+in software, so an unplayable AV1 file is a browser too old to know the codec and has
+nothing to do with the GPU.
+
+## What the modes cost
+
+| Mode | Video | When |
+|------|-------|------|
+| `HlsVideoMode::Copy`, the default | `-c:v copy` | The browser can decode the source codec. Free. |
+| `HlsVideoMode::H264` | `-c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p` | It cannot. Costs a live encode. |
+| `H264At1080` / `H264At720` / `H264At480` | the same, plus `-vf scale=-2:min(ih\,N)` | The same, with a size cap. |
+
+The cap is `min(ih,N)` rather than a flat height, because a flat `scale=-2:720` would
+upscale a 480p source: more pixels to encode, a softer picture than the file already had,
+and a bigger bill for the machine the cap was chosen to protect. The comma is escaped
+because the filtergraph parser splits on commas before it looks inside a function call.
+
+### The cap composes with the burn-in path
+
+Burning bitmap subtitles in takes the other branch of `HlsFfmpegCommandBuilder::build()`,
+an `-filter_complex` overlay rather than a plain `-vf`.
+
+Both limits apply there and the tighter one wins: the burn-in preview profile's 480, and
+whatever the viewer chose for the conversion. Both exist to spend less, so the smaller is
+the only answer that agrees with both. `effectiveMaxHeight()` owns that rule, and both
+branches format through `scaleFilter()`, so the expression exists once.
+
+The preview profile is a cap as well, so a source shorter than 480 lines is left at its own
+height rather than upscaled into the cheap path.
+
+Inside the filtergraph, the comma before `scale` separates two filters and stays bare. The
+one inside `min()` is an argument and is escaped, or the parser splits the expression in
+half.
+
+`Copy` stays the default and adds nothing to its command line, its session key, or its
+playlist URIs: the `vcodec` parameter is omitted entirely for it, and
+`HlsSessionManager::buildHlsSessionKey()` appends nothing. A re-encoding session gets its
+own directory, whose key ends in `_vh264` or a sized mode such as `_vh264_720`, because the
+two hold different bytes under the same segment names.
+
+Notes on the encode:
+
+- `-pix_fmt yuv420p` is required. This path exists mostly for 10-bit sources, and H.264
+  High 10 is no more decodable than the HEVC it replaces.
+- `-noaccurate_seek` is not applied. It exists because a stream-copied video can only begin
+  at the preceding keyframe, so trimming audio to the exact timestamp drifts the two apart,
+  and a re-encode trims both to the same point. The burn-in-subtitles path is exempt for
+  the same reason.
+- Color is left alone. A 10-bit HDR source flattened to 8-bit SDR looks washed out, and
+  tone mapping costs more than the encode. Tone mapping is a change of its own, not a side
+  effect of making playback work.
+
+## How much a preview may write
+
+ffmpeg outlives the request that started it, and a small file can hold far more video than its
+size says. Each session directory holds its limit in `.hls.limit`, three times the source's size
+and at least 64 GB. `HlsOutputDuty`, in the background runner, measures the running sessions every
+2 seconds. It stops one past its limit, or one on a disk with less than 1 GB free, and logs a
+warning. [SECURITY.md](SECURITY.md#media-files-nobody-vouches-for) lists the other limits.
+
+## When nobody is watching
+
+Closing a player, loading the page again, and leaving the page each send the session's stop,
+which ends ffmpeg at once. A browser that crashes, loses its network, or sleeps sends nothing,
+so the server learns it from silence. Every playlist and segment request touches the session's
+`.hls.alive`, and an open player sends `POST …/hls/{audioTrack}/alive` with the session's query
+every minute, paused or not, which touches it too. `HlsIdleSessionDuty`, in the background
+runner, looks every 30 seconds and ends a session whose marker is more than five minutes old: it
+stops ffmpeg and deletes the whole folder, so a player that wakes from sleep asks for a segment
+and starts a new conversion rather than being told playback was canceled. A session without the
+marker goes by its newest file. A browser that slows a background tab's timers to once a minute
+still keeps its session, because five minutes leaves room for four missed requests. The same
+duty removes the folder a stop emptied, five minutes after its player last asked for it.
+
+## Direct play
+
+A file with at most one audio track and no audio that needs transcoding skips HLS and plays
+the raw file from `/ui/files/{id}/serve`. That shortcut requires the same codec answer,
+because a browser that cannot decode the video cannot decode it from the container either.
+
+An audio file plays its default track from the serve route, with its waveform, when the browser
+decodes it. A file with more than one audio track offers the video player's Audio list, and
+any other track plays converted through `app/audio-conversion` with that track's index, because
+an `<audio>` element plays only a file's first track. A converted player has no file to draw a
+waveform from, so the waveform's box becomes a thin time line that still seeks.
+## Files without a library row
+
+A trash copy and a staged output have no `media_files` row, so they have HLS routes of their
+own under `/ui/trash-copies/{id}/hls/{audioTrack}/…` and
+`/ui/staged/{id}/outputs/{index}/hls/{audioTrack}/…`, with the same probe, playlist, segment,
+and stop addresses as a library file. A trashed version uses its row's own routes, which
+resolve the row to its copy in the trash. `App\Web\Services\Files\PlaybackSubjects` turns each
+kind into an `App\Streaming\HlsSubject`, which carries the file's real path, its length, and the
+key its session folders start with: the row ID for a library file, `tc{id}` for a trash copy,
+and `st{id}o{index}` for a staged output, so two kinds never share a session.
+
+- The preview gives `app/player-mount` the file's route as `fileBase`, so every address the
+  player asks for is built on it, and the same audio track menu, conversion consent, and
+  stop on close work for every kind.
+- A staged output's sessions end when its player closes, when its row is accepted or rejected,
+  because `StagedOutputDecisions` stops them before it launches the install or moves the
+  output, and when the Accept Staged Output run moves it, because `AcceptStagedOutput` stops
+  them first through `HlsSessionStopper::stopSubjects()`. An encode therefore never reads a
+  file that has gone, and no cache outlives the output.
+- A file's length comes from its MediaInfo record, the probe its staged row holds, or, for a
+  trash copy and for a library file with no record, such as a trashed version, from MediaInfo
+  run on the file itself, because a session with no length writes no playlist and its player
+  waits for one that never comes.
+- A session keeps the length it started with in `.duration`, which `HlsSessionManager` writes,
+  so a later request of the same session reads it rather than probing the file again.
+
+## Audio files
+
+No browser decodes DTS, AC-3, or TrueHD, so the audio preview converts such a file to AAC
+through the same HLS routes, as the video player converts such a track. `app/audio-conversion`
+starts the encode through the probe route, then loads the playlist into the audio player's own
+`<audio>` element with shaka, and stops the session when the preview closes or the page goes
+away. A converted file has no waveform, because there is no file for the browser to decode one
+from. A conversion the server refuses puts its sentence above the player.
+
+## If you are debugging this
+
+- Nothing gets converted until someone says yes. A file "not converting" on a machine that
+  needs it is `ui.player_video_transcode` set to `never`, not a broken probe.
+- The player prints a sentence, not a code, in `playbackErrorMessage()` in
+  `player-mount.js`. A bare "Shaka Error NNNN" reaching a user is a bug in that function.
+  It takes a `converted` flag, because a 4032 means different things depending on whether
+  a re-encode was asked for, and the message never claims a conversion that never ran.
+- The chosen mode is in the HLS log at debug level, as `prepareHlsSession() launching ffmpeg … video=h264`.
+- To reproduce a machine without HEVC on a machine that has it, override
+  `MediaSource.isTypeSupported` to return false for `hvc1`/`hev1` before opening the modal.

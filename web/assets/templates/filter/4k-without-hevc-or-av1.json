@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "4K Without HEVC or AV1",
+  "category": "Video",
+  "description": "Finds 4K video encoded in neither HEVC nor AV1, leaving out cover images stored as video tracks.",
+  "keywords": [
+    "UHD",
+    "2160p",
+    "AVC",
+    "H.264",
+    "codec",
+    "re-encode"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "width",
+        "operator": "gte",
+        "values": [
+          "3840"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "video",
+        "field": "format",
+        "operator": "neq",
+        "values": [
+          "HEVC",
+          "AV1",
+          "PNG",
+          "V_MJPEG",
+          "JPEG"
+        ],
+        "track": "same"
+      }
+    ],
+    "additional_files": ""
+  }
+}

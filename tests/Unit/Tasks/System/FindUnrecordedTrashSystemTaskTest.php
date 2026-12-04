@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\UnrecordedTrashFinder;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\System\FindUnrecordedTrashSystemTask;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\TaskKeys;
+
+/** The run lists unless its launch picked Record in Trash or Delete, and says what it did (goal 3). */
+final class FindUnrecordedTrashSystemTaskTest extends TestCase
+{
+    /** @return iterable<string, array{0: array<string, mixed>, 1: list<string>, 2: string}> */
+    public static function choices(): iterable
+    {
+        yield 'no choice lists' => [[], [], '2 files in the trash have no record. The log names each one. A run with Record in Trash lists them in Trash, and one with Delete removes them. /other/.trash did not answer, so it was not looked through.'];
+        yield 'record' => [['found_files' => 'record'], ['record /tv/.trash/a.mkv.trashed', 'record /tv/.trash/b.mkv.trashed'], '2 files in the trash had no record, and 2 are listed in Trash now. 1 of them is the trash copy of a library file, so Restore can put it back. /other/.trash did not answer, so it was not looked through.'];
+        yield 'delete' => [['found_files' => 'delete'], ['delete /tv/.trash/a.mkv.trashed', 'delete /tv/.trash/b.mkv.trashed'], '2 files in the trash had no record, and 2 were deleted. /other/.trash did not answer, so it was not looked through.'];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @param list<string> $expectedCalls
+     */
+    #[DataProvider('choices')]
+    public function testTheRunDoesWhatItsLaunchChose(array $config, array $expectedCalls, string $message): void
+    {
+        $calls = [];
+        $finder = self::createStub(UnrecordedTrashFinder::class);
+        $finder->method('roots')->willReturn(['roots' => ['/tv/.trash'], 'silent' => ['/other/.trash']]);
+        $finder->method('unrecordedUnder')->willReturn(Result::successWithArray(['/tv/.trash/a.mkv.trashed', '/tv/.trash/b.mkv.trashed']));
+        $finder->method('record')->willReturnCallback(static function (string $path) use (&$calls): Result {
+            $calls[] = 'record ' . $path;
+
+            return Result::successWithBool(str_ends_with($path, 'a.mkv.trashed'));
+        });
+        $finder->method('delete')->willReturnCallback(static function (string $path) use (&$calls): Result {
+            $calls[] = 'delete ' . $path;
+
+            return Result::successWithBool(true);
+        });
+        $task = new FindUnrecordedTrashSystemTask($finder, new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
+        $context = new TaskExecutionContext(9, TaskKeys::of(FindUnrecordedTrashSystemTask::class), $config, [], null);
+
+        self::assertTrue($task->validate($context)->isSuccess());
+        $outcome = $task->execute($context, self::createStub(TaskProgressReporter::class))->getValue();
+
+        self::assertSame($expectedCalls, $calls);
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame($message, $outcome->message);
+    }
+
+    public function testAnUnknownChoiceIsRefusedBeforeAnythingIsLookedAt(): void
+    {
+        $task = new FindUnrecordedTrashSystemTask(self::createStub(UnrecordedTrashFinder::class), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
+
+        self::assertTrue($task->validate(new TaskExecutionContext(9, 'ee46c31f', ['found_files' => 'shred'], [], null))->isFailure());
+    }
+}

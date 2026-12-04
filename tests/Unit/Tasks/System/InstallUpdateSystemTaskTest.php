@@ -1,0 +1,672 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Config\AppSettingsRepository;
+use App\Config\Config;
+use App\Core\AppVersion;
+use App\Core\Http\HttpClient;
+use App\Core\Lifecycle\InstallShape;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\RunningTaskInspector;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\System\InstallUpdateSystemTask;
+use App\Tools\Provisioning\HostDistribution;
+use App\Tools\Provisioning\HostPackageManager;
+use App\Updates\UpdateFeed;
+use App\Updates\UpdateFeedVerifier;
+use App\Updates\UpdateInstaller;
+use App\Updates\UpdateManifestParser;
+use App\Updates\UpdateService;
+use App\Updates\UpdateSettings;
+use App\Updates\UpdateSigningKeys;
+use App\Updates\UpdateStateRepository;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Updates\ThrowawaySigningKey;
+
+/**
+ * The task that ends by launching a program which kills the process running it.
+ *
+ * Everything asserted here is about *ordering and refusals*, because that is all this task
+ * really is: the download and the hash live in {@see UpdateInstaller} (and are covered in
+ * `Tests\Unit\Updates\UpdateInstallerTest`), and the feed re-read lives in
+ * {@see UpdateService}. What is left, and what nothing else can check, is whether this task
+ * refuses in the right order and writes its closing state before the machine is taken away
+ * from it.
+ *
+ * The context carries the task's key so the busy-check can exclude
+ * this very job from the running-task census without restating the literal.
+ */
+#[AllowMockObjectsWithoutExpectations]
+final class InstallUpdateSystemTaskTest extends TestCase
+{
+    /** @var MockObject&UpdateInstaller */
+    private UpdateInstaller $installer;
+    /** @var Stub&TaskQueueRepository */
+    private TaskQueueRepository $taskQueue;
+    /** @var Stub&HttpClient */
+    private HttpClient $httpClient;
+    /** @var Stub&Config */
+    private Config $config;
+
+    /**
+ * {@see UpdateService} is REAL here, standing on doubled leaves.
+ *
+ * It is `final`, and un-finalling a class so a test can double it would be paying in
+ * production design for a convenience. {@see UpdateInstaller} already carries one such
+ * exemption and it needed an argument. It is not needed twice: the service's own
+ * collaborators (the socket, config, the settings rows) are all injectable, so the real
+ * `releaseToApply()` runs and the test scripts the *feed* instead of the answer. That is
+ * the better seam anyway. "the feed offers 9.9.9" is a fact about the world, where "the
+ * service returns a NoOp Result" is a fact about an implementation.
+ */
+    private string $feedVersion = '9.9.9-beta';
+    private bool $feedReachable = true;
+    private bool $feedIsSigned = true;
+    private ThrowawaySigningKey $key;
+
+    /** @var Result<null> what the Setup the launch starts answers */
+    private Result $setupOutcome;
+
+    /** The pid the task waited for, null when it waited for none. */
+    private ?int $awaitedPid = null;
+
+    /** The launcher's install-mode variable, restored between tests. */
+    private string|false $originalInstallShape = false;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->originalInstallShape = getenv(InstallShape::ENV);
+        $this->key = new ThrowawaySigningKey();
+        $this->installer = $this->createMock(UpdateInstaller::class);
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->httpClient = self::createStub(HttpClient::class);
+        $this->config = self::createStub(Config::class);
+
+        $this->config->method('fileSettingString')->willReturnCallback(
+            static fn(string $key): string => $key === 'updates.feed_url' ? 'https://example.test/updates.json' : '',
+        );
+        $this->config->method('settingString')->willReturn('');
+
+        $this->httpClient->method('getToStream')->willReturnCallback(
+            /** @return array<string, mixed> */
+            function (string $url, mixed $sink): array {
+                self::assertIsResource($sink);
+                fwrite($sink, $this->feedIsSigned ? ThrowawaySigningKey::feed($this->manifest(), '2026-12-01T10:00:00Z', [$this->key]) : $this->manifest());
+
+                return [
+                    'ok'           => $this->feedReachable,
+                    'status'       => $this->feedReachable ? 200 : 0,
+                    'body'         => '',
+                    'error'        => $this->feedReachable ? null : 'connection refused',
+                    'errno'        => $this->feedReachable ? CURLE_OK : CURLE_COULDNT_CONNECT,
+                    'content_type' => 'application/json',
+                ];
+            },
+        );
+
+        // The common case: Windows, and only this job running.
+        $this->installer->method('isSupportedOnThisPlatform')->willReturn(true);
+        $this->setupOutcome = Result::success('Setup found nothing to refuse.');
+        $this->installer->method('awaitOutcome')->willReturnCallback(function (int $pid): Result {
+            $this->awaitedPid = $pid;
+
+            return $this->setupOutcome;
+        });
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1]);
+    }
+
+    protected function tearDown(): void
+    {
+        if (is_string($this->originalInstallShape)) {
+            putenv(InstallShape::ENV . '=' . $this->originalInstallShape);
+        } else {
+            putenv(InstallShape::ENV);
+        }
+
+        parent::tearDown();
+    }
+
+    // The user-session install, which finishes one step early
+
+    /**
+ * Downloading and verifying, then handing the file over, is a SUCCESS.
+ *
+ * That mode's task runs unelevated so it can see the user's mapped drives, and Windows
+ * refuses to start an elevation-requiring installer from an unelevated process. The last
+ * step is therefore the user's, by design. And a red task would be reporting a failure
+ * that is really a documented property of the install mode, on a machine where the 45 MB
+ * download and the hash check both did exactly what they promised. Same reasoning as the
+ * already-current branch.
+ */
+    public function testAUserSessionInstallStopsAfterVerifyingAndSaysWhere(): void
+    {
+        putenv(InstallShape::ENV . '=desktop');
+        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        $this->installer->method('download')->willReturn(
+            Result::successWithString('C:\\staged\\Tabularr-9.9.9-beta-setup.exe', 'ok'),
+        );
+        $this->installer->expects(self::never())->method('launch');
+
+        $result = $this->runTask();
+
+        self::assertSame(ResultStatus::Success, $result->getStatus(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        // The path is the whole deliverable: it is the only record of where the file went.
+        self::assertStringContainsString(
+            'C:\\staged\\Tabularr-9.9.9-beta-setup.exe',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /**
+ * And the file survives.
+ *
+ * Everywhere else the installer has just been handed to Windows and the staged copy is
+ * disposable; here it IS the thing the user was told to go and run. Pruning it would
+ * delete the deliverable and leave the closing sentence pointing at nothing.
+ */
+    public function testTheHandedOverInstallerIsNotPrunedFromUnderTheUser(): void
+    {
+        putenv(InstallShape::ENV . '=desktop');
+        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->expects(self::never())->method('pruneStaging');
+
+        self::assertFalse($this->runTask()->isFailure());
+    }
+
+    /**
+ * The regression guard: an install advertising no mode still launches.
+ *
+ * Every service install predating the mode choice exports nothing, and treating unknown
+ * as "cannot elevate" would silently end self-updates on all of them.
+ */
+    public function testAnInstallAdvertisingNoModeStillLaunchesTheInstaller(): void
+    {
+        putenv(InstallShape::ENV);
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->expects(self::once())->method('launch')
+            ->willReturn(Result::successWithInt(4242, 'spawned'));
+
+        self::assertFalse($this->runTask()->isFailure());
+    }
+
+    // Refusals
+
+    public function testANonWindowsInstallRefusesBeforeAnythingElse(): void
+    {
+        $installer = $this->createMock(UpdateInstaller::class);
+        $installer->method('isSupportedOnThisPlatform')->willReturn(false);
+        $installer->method('unsupportedPlatformFailure')
+            ->willReturn(Result::invalidArgumentFailure('Windows only.')->withCategory('UpdateInstaller'));
+        $installer->expects(self::never())->method('download');
+        $this->installer = $installer;
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+    }
+
+    /**
+ * Already current is a *success*, not a red task.
+ *
+ * The alternative is a failed job on a machine where nothing is wrong. Which is how a
+ * task list becomes something nobody reads.
+ */
+    public function testAlreadyBeingCurrentIsReportedAsSuccessAndDownloadsNothing(): void
+    {
+        // The feed offers exactly what is already installed.
+        $this->feedVersion = AppVersion::full();
+        $this->installer->expects(self::never())->method('download');
+
+        $result = $this->runTask();
+
+        self::assertFalse($result->isFailure());
+        self::assertInstanceOf(TaskOutcome::class, $result->getValue());
+    }
+
+    /**
+ * The pre-flight this class exists for.
+ *
+ * The task worker is a separate, detached process: setup.exe stops the *service*, which
+ * does not touch a worker still executing from the program files Inno is replacing.
+ * Windows then defers the replacement to a reboot that `/NORESTART` never asks for, and
+ * the install "succeeds" onto a tree that is half old and half new.
+ */
+    public function testItRefusesWhileAnotherTaskIsRunning(): void
+    {
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
+        $this->installer->expects(self::never())->method('download');
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('half-updated', $result->getMessage());
+    }
+
+    /**
+ * The running task is NAMED, not counted.
+ *
+ * "1 task is running" sends the user to the dashboard to find out which one; the label is
+ * what the dashboard would have told them, so it belongs in the refusal.
+ */
+    public function testTheRefusalNamesTheTaskThatIsInTheWay(): void
+    {
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
+
+        $message = $this->runTask()->getMessage();
+
+        $label = (new TaskRegistry())->get(TaskKeys::scan('scan'))?->getLabel() ?? TaskKeys::scan('scan');
+        self::assertStringContainsString($label, $message);
+    }
+
+    /**
+     * An install that hands Setup to its user downloads while another task runs.
+     *
+     * Nothing is replaced until that person runs Setup, so the download cannot leave a
+     * half-updated installation, and a refusal would only send them back to press Download
+     * again later.
+     */
+    public function testAUserSessionInstallDownloadsWhileAnotherTaskIsRunning(): void
+    {
+        putenv(InstallShape::ENV . '=desktop');
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
+        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        $this->installer->expects(self::once())->method('download')
+            ->willReturn(Result::successWithString('C:\\staged\\Tabularr-9.9.9-beta-setup.exe', 'ok'));
+
+        $result = $this->runTask();
+
+        self::assertSame(ResultStatus::Success, $result->getStatus(), $result->getMessage());
+    }
+
+    /**
+     * The handed-over file comes with the task that Setup would end.
+     *
+     * Setup stops every Tabularr process before it installs, the task worker included, so a
+     * person who runs it at once loses the scan that is still running. The closing sentence
+     * names that task and the page that shows when it is done.
+     */
+    public function testTheHandOffNamesTheRunningTaskThatSetupWouldEnd(): void
+    {
+        putenv(InstallShape::ENV . '=desktop');
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1, TaskKeys::scan('scan') => 1]);
+        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+
+        $outcome = $this->runTask()->getValue();
+
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        $label = (new TaskRegistry())->get(TaskKeys::scan('scan'))?->getLabel() ?? TaskKeys::scan('scan');
+        self::assertStringContainsString(
+            $label . ' is still running. Setup stops Tabularr before it installs anything, which ends every running task, '
+            . 'so wait until the Task Dashboard page shows no running task before you run Setup.',
+            $outcome->terminalMessage(),
+        );
+        self::assertStringNotContainsString('half-updated', $outcome->terminalMessage());
+    }
+
+    /** A hand-off with nothing else running says nothing about other tasks. */
+    public function testAQuietHandOffMentionsNoRunningTask(): void
+    {
+        putenv(InstallShape::ENV . '=desktop');
+        $this->installer->method('handOffReason')->willReturn('This installation runs under your Windows account, started by Tabularr Desktop, which is deliberately not elevated');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+
+        $outcome = $this->runTask()->getValue();
+
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        self::assertStringNotContainsString('still running', $outcome->terminalMessage());
+    }
+
+    /** This job is itself a running row; counting it would refuse every update forever. */
+    public function testThisJobDoesNotCountAsOtherWorkInTheWay(): void
+    {
+        $this->runningTasks([TaskKeys::of(InstallUpdateSystemTask::class) => 1]);
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->method('launch')->willReturn(Result::successWithInt(4242, 'spawned'));
+
+        self::assertFalse($this->runTask()->isFailure());
+    }
+
+    /**
+ * A census that could not be taken is not an all-clear.
+ *
+ * Failing closed, because the two outcomes are "try again in a moment" and "a corrupted
+ * installation".
+ */
+    public function testACensusFailureRefusesRatherThanAssumingTheMachineIsIdle(): void
+    {
+        // A fresh double: setUp() already stubbed a successful census on the old one, and
+        // PHPUnit keeps the first matching stub rather than the last.
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->taskQueue->method('summarizeRunningByTaskKey')
+            ->willReturn(Result::databaseFailure('could not read the jobs table')->withCategory('TaskQueueRepository'));
+        $this->installer->expects(self::never())->method('download');
+
+        self::assertTrue($this->runTask()->isFailure());
+    }
+
+    public function testADownloadFailureStopsBeforeAnythingIsLaunched(): void
+    {
+        $this->installer->method('download')->willReturn(
+            Result::unexpectedValueFailure('hash mismatch; NOTHING was run.')->withCategory('UpdateInstaller'),
+        );
+        $this->installer->expects(self::never())->method('launch');
+
+        $result = $this->runTask();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('NOTHING was run', $result->getMessage());
+    }
+
+    // The successful path, and its ordering
+
+    /**
+ * Everything after the spawn is borrowed time.
+ *
+ * The installer is already stopping this service, so the closing state has to be emitted
+ * *before* the housekeeping. An orphaned `running` job row is the failure mode, and it is
+ * one nothing can tidy up later because there is no later. Asserted as an order, not as
+ * "both happened". The bug this guards against passes any test that only checks both.
+ */
+    public function testTheClosingStateIsWrittenBeforeTheHousekeeping(): void
+    {
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->method('launch')->willReturn(Result::successWithInt(4242, 'spawned'));
+
+        /** @var list<string> $order */
+        $order = [];
+
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(
+            static function (string $status, int $percent) use (&$order): void {
+                if ($percent === 100) {
+                    $order[] = 'closing-emit';
+                }
+            },
+        );
+        $this->installer->method('pruneStaging')->willReturnCallback(
+            static function () use (&$order): void {
+                $order[] = 'prune';
+            },
+        );
+
+        $result = $this->task()->execute($this->context(), $reporter);
+
+        self::assertFalse($result->isFailure(), $result->getMessage());
+        self::assertSame(['closing-emit', 'prune'], $order);
+    }
+
+    public function testTheOutcomeTellsTheUserToExpectARestart(): void
+    {
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->method('launch')->willReturn(Result::successWithInt(4242, 'spawned'));
+
+        $result = $this->runTask();
+
+        self::assertSame(ResultStatus::Success, $result->getStatus());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(TaskOutcome::class, $outcome);
+        self::assertStringContainsString('restart', $outcome->terminalMessage());
+    }
+
+    /** Validation returns the installer's platform refusal before reading the feed. */
+    public function testValidationReportsSupportedAndUnsupportedPlatforms(): void
+    {
+        $supported = $this->task()->validate($this->context());
+        $this->installer = $this->createMock(UpdateInstaller::class);
+        $this->installer->method('isSupportedOnThisPlatform')->willReturn(false);
+        $failure = Result::invalidArgumentFailure('Windows only.')->withCategory('UpdateInstaller');
+        $this->installer->method('unsupportedPlatformFailure')->willReturn($failure);
+        $unsupported = $this->task()->validate($this->context());
+        self::assertSame([true, 'Input validated.', 'InstallUpdateSystemTask', false, $failure], [
+            $supported->isSuccess(), $supported->getMessage(), $supported->getCategory(), $unsupported->isSuccess(), $unsupported,
+        ]);
+    }
+
+    /** A failed release lookup reaches the monitor without an installer operation. */
+    public function testFeedFailureIsTheMonitorFailure(): void
+    {
+        $this->feedReachable = false;
+        $events = [];
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+        $message = 'The update feed could not be reached, so the newest release is unknown.';
+        self::assertSame([ResultStatus::Failure, $message, [
+            ['running', 5, 'Re-reading the release feed...', null, 'info'], ['failed', 100, $message, null, 'error'],
+        ]], [$result->getStatus(), $result->getMessage(), $events]);
+    }
+
+    /** A feed nobody signed downloads nothing. */
+    public function testAnUnsignedFeedDownloadsNothing(): void
+    {
+        $this->feedIsSigned = false;
+        $this->installer->expects(self::never())->method('download');
+        $this->installer->expects(self::never())->method('launch');
+        $events = [];
+
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+
+        self::assertSame(
+            [ResultStatus::Failure, 'The update feed is not signed, so nothing it says is used.'],
+            [$result->getStatus(), $result->getMessage()],
+        );
+    }
+
+    /** An unchanged version completes with the release lookup's message. */
+    public function testCurrentVersionCompletesWithTheNoOpMessage(): void
+    {
+        $this->feedVersion = AppVersion::full();
+        $events = [];
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+        $outcome = $result->isSuccess() ? $result->getValue() : null;
+        $message = AppVersion::full() . ' is already the newest release on the ' . AppVersion::channelKey() . ' channel.';
+        self::assertSame([ResultStatus::Success, $message, ['completed', $message, true], [
+            ['running', 5, 'Re-reading the release feed...', null, 'info'], ['running', 100, $message, null, 'info'],
+        ]], [$result->getStatus(), $result->getMessage(), $outcome instanceof TaskOutcome ? [
+            $outcome->terminalStatus(), $outcome->terminalMessage(), $outcome->notable(),
+        ] : null, $events]);
+    }
+
+    /** A refused launch preserves the installer failure and updates the monitor. */
+    public function testLaunchFailureEndsWithFailedProgress(): void
+    {
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:/scratch/setup.exe'));
+        $failure = Result::commandFailure('Installer launch refused.')->withCategory('UpdateInstaller');
+        $this->installer->method('launch')->willReturn($failure);
+        $events = [];
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+        self::assertSame([false, $failure, ['failed', 100, 'Installer launch refused.', null, 'error']], [$result->isSuccess(), $result, array_pop($events)]);
+    }
+
+    /** A Setup that stops itself is the task's failure, with Setup's own reason. */
+    public function testASetupRefusalEndsWithItsReasonAndPrunesNothing(): void
+    {
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('download')->willReturn(Result::successWithString('C:/scratch/setup.exe'));
+        $this->installer->method('launch')->willReturn(Result::successWithInt(4242));
+        $this->installer->expects(self::never())->method('pruneStaging');
+        $this->setupOutcome = Result::commandFailure('Setup did not install the update. The data folder is a link.')->withCategory('UpdateInstaller');
+        $events = [];
+
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+
+        self::assertSame(4242, $this->awaitedPid);
+        self::assertSame($this->setupOutcome, $result);
+        self::assertSame(['failed', 100, 'Setup did not install the update. The data folder is a link.', null, 'error'], array_pop($events));
+    }
+
+    /** Download progress reports whole percentages within the reserved slice of the bar. */
+    public function testDownloadProgressSuppressesRepeatedAndRegressingPercentages(): void
+    {
+        putenv(InstallShape::ENV . '=service');
+        $this->installer->method('download')->willReturnCallback(static function (mixed $release, mixed $artifact, callable $progress): Result {
+            foreach ([[0, 0], [0, 100], [1, 100], [2, 100], [2, 100], [1, 100], [100, 100]] as [$received, $expected]) {
+                $progress($received, $expected);
+            }
+            return Result::successWithString('C:/scratch/setup.exe');
+        });
+        $this->installer->method('launch')->willReturn(Result::successWithInt(4242));
+        $events = [];
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+        $outcome = $result->isSuccess() ? $result->getValue() : null;
+        $summary = 'Installer for 9.9.9-beta launched (was ' . AppVersion::full() . '). Tabularr will restart on the new version; reload the page in a moment.';
+        self::assertSame([ResultStatus::Success, ['completed', $summary, true], [
+            ['running', 5, 'Re-reading the release feed...', null, 'info'],
+            ['running', 10, 'Downloading 9.9.9-beta (45.00 MB)...', null, 'info'],
+            ['running', 10, 'Downloading 9.9.9-beta - 0 B of 100 B.', null, 'debug'],
+            ['running', 11, 'Downloading 9.9.9-beta - 2 B of 100 B.', null, 'debug'],
+            ['running', 94, 'Downloading 9.9.9-beta - 100 B of 100 B.', null, 'debug'],
+            ['running', 95, 'Verified. Starting the installer - Tabularr will restart.', null, 'info'],
+            ['running', 100, $summary, null, 'info'],
+        ]], [$result->getStatus(), $outcome instanceof TaskOutcome ? [
+            $outcome->terminalStatus(), $outcome->terminalMessage(), $outcome->notable(),
+        ] : null, $events]);
+    }
+
+    /** @param list<array{string, int, string, ?string, string}> $events */
+    private function recordingReporter(array &$events): TaskProgressReporter
+    {
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message, ?string $file, string $level) use (&$events): void {
+            $events[] = [$status, $percent, $message, $file, $level];
+        });
+        return $reporter;
+    }
+
+    // Fixtures
+
+    /** @param array<string, int> $counts task id to running workers */
+    private function runningTasks(array $counts): void
+    {
+        $this->taskQueue = self::createStub(TaskQueueRepository::class);
+        $this->taskQueue->method('summarizeRunningByTaskKey')->willReturn(
+            Result::successWithArray($counts, 'running counts'),
+        );
+    }
+
+    /** The document the feed will return this run. */
+    private function manifest(): string
+    {
+        return (string) json_encode([
+            'schema'   => 1,
+            'channels' => [
+                AppVersion::channelKey() => [
+                    'version'   => $this->feedVersion,
+                    'released'  => '2026-09-01',
+                    'notes_url' => 'https://example.test/notes',
+                    'files'     => ['windows' => [
+                        'url'    => 'https://example.test/setup.exe',
+                        'sha256' => str_repeat('ab', 32),
+                        'size'   => 47_185_920,
+                    ]],
+                ],
+            ],
+        ]);
+    }
+
+    public function testExpiredRunRefusesInstallerLaunch(): void
+    {
+        putenv(InstallShape::ENV);
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $deadline = new \App\Tasks\Execution\TaskDeadline($clock);
+        $deadline->beginSystemRun(5);
+        $this->installer->method('download')->willReturnCallback(static function () use ($clock): Result {
+            $clock->advance(6);
+            return Result::successWithString('C:\\staged\\setup.exe', 'ok');
+        });
+        $this->installer->expects(self::never())->method('launch');
+        $percents = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent) use (&$percents): void {
+            $percents[] = $percent;
+        });
+        $result = $this->task($deadline)->execute($this->context(), $reporter);
+        self::assertNotContains(95, $percents, 'a stopped update never announces the installer');
+        self::assertTrue($result->isFailure());
+        self::assertSame('Stopped after 5 seconds, the time limit per run.', $result->getMessage());
+    }
+
+    public function testInstallerLaunchDisarmsTheRunDeadline(): void
+    {
+        putenv(InstallShape::ENV);
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $deadline = new \App\Tasks\Execution\TaskDeadline($clock);
+        $deadline->beginSystemRun(5);
+        $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
+        $this->installer->expects(self::once())->method('launch')->willReturnCallback(static function () use ($clock, $deadline): Result {
+            $clock->advance(10);
+            self::assertNull($deadline->secondsLeft());
+            return Result::successWithInt(4242, 'spawned');
+        });
+        self::assertTrue($this->task($deadline)->execute($this->context(), self::createStub(TaskProgressReporter::class))->isSuccess());
+        self::assertFalse($deadline->runLimitReached());
+    }
+
+    private function task(?\App\Tasks\Execution\TaskDeadline $deadline = null): InstallUpdateSystemTask
+    {
+        $logger = new SpyLogger();
+        $resultHandler = new ResultHandler($logger);
+        $settings = new UpdateSettings($this->config);
+
+        $appSettings = self::createStub(AppSettingsRepository::class);
+        $appSettings->method('upsertRaw')->willReturn(Result::success('stored'));
+        $appSettings->method('compareAndSetString')->willReturn(Result::successWithBool(true));
+        $appSettings->method('getByKey')->willReturn(Result::successWithArray([]));
+
+        $updates = new UpdateService(
+            new UpdateFeed($this->httpClient, new UpdateManifestParser(), new UpdateFeedVerifier(new UpdateSigningKeys([$this->key->public])), new UpdateStateRepository($appSettings, $resultHandler), $settings, $logger, $resultHandler),
+            new UpdateStateRepository($appSettings, $resultHandler),
+            $settings,
+            $this->installer,
+            $logger,
+            $resultHandler,
+            new \App\Notifications\NotificationOutbox(self::createStub(\App\Notifications\NotificationTargetRepository::class)),
+            new HostPackageManager(HostDistribution::Windows, 'Windows'),
+        );
+
+        // The inspector is REAL, standing on the doubled queue. The same choice made for
+        // UpdateService above. Every test here stubs `summarizeRunningByTaskKey`, which is the
+        // seam that matters; doubling the inspector as well would assert this task's reading
+        // of a shape nothing proves the inspector produces.
+        return new InstallUpdateSystemTask(
+            $updates,
+            $this->installer,
+            new ByteFormatter(),
+            $logger,
+            $resultHandler,
+            new RunningTaskInspector($this->taskQueue, new TaskRegistry(), $resultHandler),
+            deadline: $deadline ?? new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        );
+    }
+
+    private function context(): TaskExecutionContext
+    {
+        return new TaskExecutionContext(1, TaskKeys::of(InstallUpdateSystemTask::class), [], [], null);
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    private function runTask(): Result
+    {
+        return $this->task()->execute($this->context(), self::createStub(TaskProgressReporter::class));
+    }
+}

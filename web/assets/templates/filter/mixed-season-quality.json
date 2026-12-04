@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Mixed Season Quality",
+  "category": "Series",
+  "description": "Finds the files of seasons that hold more than one video height between them.",
+  "keywords": ["inconsistent", "episodes", "quality"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_volume",
+        "field": "distinct_resolution_count",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

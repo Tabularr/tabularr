@@ -1,0 +1,6 @@
+# The publisher identity every Windows Setup's signer has to carry, which tools/prepare-release.php
+# reads at the tagged commit. Artifact Signing writes this object identifier into the extended key
+# usage of every certificate it issues for one identity validation, and into no other customer's,
+# so it names the publisher without a name. docs/PACKAGING.md "Signing the Windows programs" says
+# how to read it from a signed Setup and what to do when the identity validation is renewed.
+1.3.6.1.4.1.311.97.358552811.645446515.217934483.386299772

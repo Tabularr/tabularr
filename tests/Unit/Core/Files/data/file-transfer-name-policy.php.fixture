@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\NamePolicyFixture;
+
+use App\Core\Files\FileTransfer;
+
+class UnclassifiedWriter
+{
+    public function __construct(private readonly FileTransfer $transport) {}
+
+    public function write(string $source, string $destination): void
+    {
+        $this->transport->rename($source, $destination);
+    }
+}

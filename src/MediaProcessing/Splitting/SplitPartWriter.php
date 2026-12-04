@@ -1,0 +1,342 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Splitting;
+
+use App\Core\Files\ProducedFile;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Process\UnreadInput;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\TempPathProvider;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
+use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
+
+/**
+ * Gives every part of a split what the file had and FFmpeg's segment muxer does not.
+ *
+ * The muxer writes no chapters, puts an MP4's cover in the first part alone, and turns a Matroska
+ * cover into a video track. It copies the tags mkvmerge measured over the whole file, and FFmpeg
+ * marks the first of several tracks as default where none was. A Matroska cover and the tags and
+ * flags are settled in the command that cuts. Chapters and an MP4's cover need a second copy of
+ * each part.
+ */
+class SplitPartWriter
+{
+    private const array MP4 = ['mp4', 'm4v', 'mov'];
+
+    private const array MATROSKA = ['mkv', 'mk3d'];
+
+    /** The tags mkvmerge writes about a track, with the language suffix older files have. */
+    private const string STATISTIC = '/^((BPS|NUMBER_OF_FRAMES|NUMBER_OF_BYTES|_STATISTICS_[A-Z_]+)(-[a-z]{2,3})?|DURATION-[a-z]{2,3})$/i';
+
+    private const array PICTURE_TYPES = ['mjpeg' => ['image/jpeg', 'jpg'], 'png' => ['image/png', 'png'], 'webp' => ['image/webp', 'webp'], 'gif' => ['image/gif', 'gif'], 'bmp' => ['image/bmp', 'bmp']];
+
+    public function __construct(
+        private readonly FfprobeClient $ffprobe,
+        private readonly CommandRunner $runner,
+        private readonly ToolPathResolver $toolPaths,
+        private readonly TempPathProvider $scratch,
+        private readonly Mp4StreamCopy $streamCopy,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /**
+     * Reads the file, and copies the covers of a Matroska file out of it. {@see discard()} deletes
+     * those.
+     *
+     * @return Result<SplitSource>
+     */
+    public function read(string $path, float $durationSeconds): Result
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $streams = $this->ffprobe->streamData($path, true)->log($this->resultHandler, __METHOD__);
+        if ($streams->isFailure()) {
+            return Result::commandFailure('The tracks could not be read')->withCause($streams);
+        }
+        $chapters = $this->ffprobe->chapters($path)->log($this->resultHandler, __METHOD__);
+        if ($chapters->isFailure()) {
+            return Result::commandFailure('The chapters could not be read')->withCause($chapters);
+        }
+
+        $isMp4 = in_array($extension, self::MP4, true);
+        $covers = [];
+        $statistics = [];
+        $attachments = 0;
+        $disposition = null;
+        foreach ($streams->getValue() as $stream) {
+            $index = Cast::toIntOrNull($stream['index'] ?? null);
+            if ($index === null) {
+                continue;
+            }
+            $flags = self::flags($stream);
+            $tags = is_array($stream['tags'] ?? null) ? $stream['tags'] : [];
+            if (in_array('attached_pic', $flags, true) && ($isMp4 || in_array($extension, self::MATROSKA, true))) {
+                $covers[] = self::cover($index, Cast::toString($stream['codec_name'] ?? ''), $tags, count($covers));
+                continue;
+            }
+            $disposition ??= $flags === [] ? '0' : implode('+', $flags);
+            $attachments += ($stream['codec_type'] ?? null) === 'attachment' ? 1 : 0;
+            $measured = array_values(array_filter(array_map(strval(...), array_keys($tags)), static fn(string $tag): bool => preg_match(self::STATISTIC, $tag) === 1));
+            if ($measured !== []) {
+                $statistics[$index] = $measured;
+            }
+        }
+        if (!$isMp4) {
+            $copied = $this->copyCovers($path, $covers);
+            if ($copied->isFailure()) {
+                return $copied;
+            }
+            $covers = $copied->getValue();
+        }
+
+        return Result::successWithObject(
+            new SplitSource($path, $durationSeconds, $covers, $chapters->getValue(), $statistics, $attachments, $disposition ?? '0', $isMp4),
+            '',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * The command that cuts, with the covers out of its tracks and the flags as they are. Its
+     * output template must be its final argument.
+     *
+     * @return Result<CommandLine>
+     */
+    public function prepareCut(CommandLine $command, SplitSource $source): Result
+    {
+        $extension = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
+        $arguments = [];
+        foreach ($source->covers as $cover) {
+            array_push($arguments, '-map', '-0:' . $cover['index']);
+        }
+        $prepared = $this->streamCopy->prepareSplit(self::beforeOutput($command, $arguments), $source->path, $extension)->log($this->resultHandler, __METHOD__);
+        if ($prepared->isFailure()) {
+            return $prepared;
+        }
+
+        $arguments = ['-disposition:0', $source->disposition];
+        if ($source->statistics !== []) {
+            $streams = $this->ffprobe->streamData($source->path, true)->log($this->resultHandler, __METHOD__);
+            if ($streams->isFailure()) {
+                return Result::commandFailure('The tracks could not be read')->withCause($streams);
+            }
+            foreach (FfmpegStreamMap::outputs($prepared->getValue(), $streams->getValue()) as $output => $index) {
+                foreach ($source->statistics[$index ?? -1] ?? [] as $tag) {
+                    array_push($arguments, '-metadata:s:' . $output, $tag . '=');
+                }
+            }
+        }
+        if (!$source->needsASecondPass()) {
+            $arguments = [...$arguments, ...self::attachArguments($source)];
+        }
+        // FFmpeg's muxer for an `.m4v` name holds no forced flag and no role.
+        if ($extension === 'm4v' && !in_array('-segment_format', $prepared->getValue()->argv(), true)) {
+            array_push($arguments, '-segment_format', 'mp4');
+        }
+
+        return Result::successWithObject(self::beforeOutput($prepared->getValue(), $arguments));
+    }
+
+    /**
+     * Writes a part again with its chapters and its covers.
+     *
+     * @return Result<null>
+     */
+    public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end): Result
+    {
+        $extension = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
+        $list = $this->scratchPath('split-chapters', 'txt');
+        if (@file_put_contents(WindowsLongPath::forPhp($list), self::chapterList($source->chaptersBetween($start, $end))) === false) {
+            return Result::fileSystemFailure('Could not write the chapter list: ' . $list);
+        }
+        try {
+            $takesCovers = $source->isMp4 && $source->covers !== [];
+            $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+                ->with('-y', '-i', $partPath)
+                ->with('-f', 'ffmetadata', '-i', $list)
+                ->withWhen($takesCovers, '-i', $source->path)
+                ->with('-map', '0');
+            foreach ($takesCovers ? $source->covers : [] as $cover) {
+                $command = $command->with('-map', '2:' . $cover['index']);
+            }
+            $command = $command
+                ->with('-map_metadata', '0', '-map_chapters', '1', '-c', 'copy', '-disposition:0', $source->disposition)
+                ->withAll(self::attachArguments($source))
+                ->withWhen($extension === 'm4v', '-f', 'mp4')
+                ->with($outputPath);
+            $prepared = $this->streamCopy->prepare($command, $partPath, $extension)->log($this->resultHandler, __METHOD__);
+            if ($prepared->isFailure()) {
+                return $prepared;
+            }
+            $run = $this->runner->run($prepared->getValue())->log($this->resultHandler, __METHOD__);
+            $run = $run->isFailureOrNoOp() ? $run : UnreadInput::failure($this->runner->output()) ?? $run;
+            if ($run->isFailureOrNoOp()) {
+                return Result::commandFailure('Could not write the chapters and the cover of a part')->withCause($run);
+            }
+            $problem = ProducedFile::problem($outputPath, 'ffmpeg wrote no part: ' . basename($outputPath));
+            if ($problem !== null) {
+                return Result::commandFailure($problem);
+            }
+
+            return Result::success('', LogLevel::Debug);
+        } finally {
+            $this->delete($list);
+        }
+    }
+
+    /** Deletes the cover copies {@see read()} made. */
+    public function discard(SplitSource $source): void
+    {
+        foreach ($source->covers as $cover) {
+            if ($cover['file'] !== null) {
+                $this->delete($cover['file']);
+            }
+        }
+    }
+
+    /**
+     * Each cover with a file that holds its picture.
+     *
+     * @param list<array{index: int, file: ?string, name: string, mime: string, description: string}> $covers
+     * @return Result<list<array{index: int, file: ?string, name: string, mime: string, description: string}>>
+     */
+    private function copyCovers(string $path, array $covers): Result
+    {
+        $files = [];
+        foreach ($covers as $position => $cover) {
+            $covers[$position]['file'] = $files[] = $file = $this->scratchPath('split-cover', self::pictureExtension($cover['name']));
+            $run = $this->runner->run(
+                $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+                    ->with('-y', '-i', $path, '-map', '0:' . $cover['index'], '-c', 'copy', '-frames:v', '1', '-f', 'image2', '-update', '1', $file),
+            )->log($this->resultHandler, __METHOD__);
+            if ($run->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($file))) {
+                foreach ($files as $copied) {
+                    $this->delete($copied);
+                }
+
+                return Result::commandFailure('Could not copy the cover ' . $cover['name'])->withCause($run);
+            }
+        }
+
+        return Result::successWithArray($covers);
+    }
+
+    /**
+     * The options that attach a Matroska file's covers, after the attachments of its first input.
+     *
+     * @return list<string>
+     */
+    private static function attachArguments(SplitSource $source): array
+    {
+        $arguments = [];
+        $attachment = $source->attachments;
+        foreach ($source->covers as $cover) {
+            if ($cover['file'] === null) {
+                continue;
+            }
+            array_push($arguments, '-attach', $cover['file']);
+            foreach (['filename' => $cover['name'], 'mimetype' => $cover['mime'], 'title' => $cover['description']] as $tag => $value) {
+                if ($value !== '') {
+                    array_push($arguments, '-metadata:s:t:' . $attachment, $tag . '=' . $value);
+                }
+            }
+            $attachment++;
+        }
+
+        return $arguments;
+    }
+
+    /**
+     * @param array<array-key, mixed> $tags
+     * @return array{index: int, file: ?string, name: string, mime: string, description: string}
+     */
+    private static function cover(int $index, string $codec, array $tags, int $position): array
+    {
+        [$mime, $extension] = self::PICTURE_TYPES[$codec] ?? ['image/jpeg', 'jpg'];
+        $name = trim(Cast::toString($tags['filename'] ?? ''));
+        $type = trim(Cast::toString($tags['mimetype'] ?? ''));
+
+        return [
+            'index' => $index,
+            'file' => null,
+            'name' => $name !== '' ? $name : 'cover' . ($position === 0 ? '' : (string) ($position + 1)) . '.' . $extension,
+            'mime' => $type !== '' ? $type : $mime,
+            'description' => Cast::toString($tags['title'] ?? ''),
+        ];
+    }
+
+    /** The extension of a picture's name, when it is one, because a name of the file's own can hold any character. */
+    private static function pictureExtension(string $name): string
+    {
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+        return in_array($extension, array_column(self::PICTURE_TYPES, 1), true) ? $extension : 'img';
+    }
+
+    /**
+     * @param array<string, mixed> $stream
+     * @return list<string>
+     */
+    private static function flags(array $stream): array
+    {
+        $flags = [];
+        foreach (is_array($stream['disposition'] ?? null) ? $stream['disposition'] : [] as $flag => $value) {
+            if (Cast::toBool($value)) {
+                $flags[] = (string) $flag;
+            }
+        }
+
+        return $flags;
+    }
+
+    /** @param list<array{start: float, end: float, title: string}> $chapters */
+    private static function chapterList(array $chapters): string
+    {
+        $list = ";FFMETADATA1\n";
+        foreach ($chapters as $chapter) {
+            $list .= sprintf(
+                "[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\n",
+                (int) round($chapter['start'] * 1000),
+                (int) round($chapter['end'] * 1000),
+            );
+            if ($chapter['title'] !== '') {
+                $list .= 'title=' . (string) preg_replace('/[=;#\\\\\n\r]/', '\\\\$0', $chapter['title']) . "\n";
+            }
+        }
+
+        return $list;
+    }
+
+    /** @param list<string> $arguments */
+    private static function beforeOutput(CommandLine $command, array $arguments): CommandLine
+    {
+        $argv = $command->argv();
+
+        return $command->withoutArguments()
+            ->withAll(array_slice($argv, 1, -1))->withAll($arguments)->with($argv[count($argv) - 1]);
+    }
+
+    private function scratchPath(string $name, string $extension): string
+    {
+        return $this->scratch->getProcessTempDir() . '/' . $name . '-' . bin2hex(random_bytes(8)) . '.' . $extension;
+    }
+
+    private function delete(string $path): void
+    {
+        if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
+            $this->logger->warning('Could not remove a temporary file: ' . $path, LogCategory::forClass(self::class));
+        }
+    }
+}

@@ -1,0 +1,168 @@
+/* The Style Builder's own styles. shared-builder.css owns the shell and the rows
+   every builder shares. */
+
+.style-builder-col-headers,
+.style-builder-rows {
+    min-width: min-content;
+}
+
+/* The controls share the first line. A value cell with a hint or more values grows below it. */
+.style-builder-col-headers,
+.style-builder-row {
+    --shared-builder-columns: 84px minmax(130px, 1fr) 80px minmax(130px, var(--builder-operator-width)) minmax(110px, 1fr) 128px 200px 110px 90px;
+}
+
+.style-builder-row {
+    --shared-builder-align: start;
+}
+
+/* Columns with no tracks leave the track's slot to the operator. */
+.style-builder-operator-combobox--wide {
+    grid-column: span 2;
+}
+
+/* A read-only row of the Templates or Merge Presets view. The pane beside the list is narrower
+   than the builder, so the row gives up its buttons and some width to keep its sample in view. */
+.shared-builder-templates-preview-inner .style-builder-col-headers,
+.shared-builder-templates-preview-inner .style-builder-row {
+    --shared-builder-columns: 84px minmax(140px, 0.9fr) var(--builder-track-width) var(--builder-operator-width) minmax(90px, 1fr) 128px 200px 110px;
+}
+
+.shared-builder-templates-preview-inner .style-builder-col-headers > :last-child,
+.shared-builder-templates-preview-inner .style-builder-row .shared-builder-row-actions {
+    display: none;
+}
+
+.style-builder-columns {
+    min-width: 0;
+}
+
+/* Style group: icon trigger + three color triggers */
+.style-builder-deco-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+/* A filled pill's controls draw the white and black the pill does. */
+.style-builder-deco-group.is-filled {
+    --style-white: var(--style-white-on-fill);
+    --style-black: var(--style-black-on-fill);
+}
+
+.style-builder-icon-trigger.is-selected .style-builder-icon-glyph {
+    color: var(--style-deco-icon-color, var(--text-emphasis));
+}
+
+
+.style-builder-pill-swatch {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 1px dashed var(--border-emphasis);
+    border-radius: var(--radius-pill);
+    background-color: var(--style-builder-pill-fill, transparent);
+}
+
+.style-builder-pill-swatch.has-border {
+    border: 2px solid var(--style-builder-pill-border);
+}
+
+.style-builder-pill-targets {
+    margin-bottom: var(--space-3);
+}
+
+.style-builder-fill-shades {
+    margin-bottom: var(--space-4);
+}
+
+.style-builder-pill-targets > .tabs__tab {
+    flex: 1;
+}
+
+/* What the color picker needs from this builder alone.
+   color-picker.css holds the trigger, the popover, the swatch grid and the hex row,
+   because the Title Tag editor drives the same control and the CSS
+   module-ownership fence rejects a second copy of those blocks. Only what belongs
+   to this builder stays here: the "A" the text color trigger shows, and the
+   popover's placement. */
+
+.style-builder-text-icon {
+    font-weight: 700;
+    font-size: var(--text-md);
+    line-height: 1;
+    font-family: var(--font-ui);
+}
+
+.style-builder-display-trigger.is-selected .style-builder-display-glyph {
+    color: var(--accent);
+}
+
+/* Per-row preview cell. Its shapes are short enough for the number beside them, so the sample
+   fits with an icon and a pill too. */
+.style-builder-deco-preview {
+    --style-shape-width: 44px;
+    --style-shape-star-size: 10px;
+
+    min-width: 0;
+    font-size: var(--ctl-font-size-compact);
+    min-height: var(--ctl-height-sm);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* A shape in a pill, with its number and its icon, is wider than the cell at full size. */
+.style-builder-deco-preview--dense {
+    zoom: 0.9;
+}
+
+/* Below the Full tier a row takes two lines: the columns, the track, and the operator, then the
+   value, when it applies, and the style. The sample stands under the row's number. */
+@media (width < 1200px) {
+    .shared-builder-fold .style-builder-col-headers {
+        display: none;
+    }
+
+    .shared-builder-fold .style-builder-row {
+        --shared-builder-columns: 84px minmax(0, 1fr) 118px var(--builder-operator-width) 90px;
+        --shared-builder-label: block;
+        --shared-builder-row-gap: var(--space-1);
+    }
+
+    .shared-builder-fold .style-builder-track-combobox {
+        --shared-builder-label-room: 42px;
+    }
+
+    .shared-builder-fold .style-builder-row > .shared-builder-row-actions {
+        grid-row: 1;
+        grid-column: 5;
+    }
+
+    .shared-builder-fold .style-builder-row > .shared-builder-value-cell {
+        grid-row: 2;
+        grid-column: 2;
+    }
+
+    .shared-builder-fold .style-builder-row > .style-builder-when-cell {
+        grid-column: 3;
+    }
+
+    .shared-builder-fold .style-builder-row > .style-builder-deco-group {
+        grid-column: 4 / -1;
+    }
+
+    .shared-builder-fold .style-builder-row > .style-builder-deco-preview {
+        --style-shape-width: 30px;
+        --style-shape-star-size: 8px;
+
+        grid-row: 2;
+        grid-column: 1;
+    }
+
+    .shared-builder-fold .style-builder-deco-preview--dense {
+        zoom: 0.75;
+    }
+}

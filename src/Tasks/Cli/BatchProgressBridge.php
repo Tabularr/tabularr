@@ -1,0 +1,572 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Cli;
+
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\Events\TaskProgressEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
+use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+
+/**
+ * CLI-path {@see BatchProgressListener}. It mirrors BatchProcessor progress into the `jobs`
+ * table and Mercure, and owns the CLI-only concerns of terminal output capture and SIGINT and
+ * SIGTERM handling.
+ *
+ * BatchProcessor holds this object as an injected {@see BatchProgressListener}, so no
+ * global state leaks across runs. {@see register()} installs the process-level parts that
+ * are CLI-scoped, the output buffer and the signal handlers, and {@see teardown()} removes
+ * them and returns the captured output.
+ */
+final class BatchProgressBridge implements BatchProgressListener
+{
+    /** @var callable|null Stored signal handler for teardown. */
+    private mixed $signalHandler = null;
+
+    /** @var array<string, bool> Seen paths for discovered-files deduplication. */
+    private array $cliDiscoveredSeenPaths = [];
+
+    /** The job this bridge is registered for (set by register()). */
+    private int $taskJobId = 0;
+
+    /** Task name for the current run (set by register()). */
+    private string $taskKey = '';
+
+    /** Primary target path for the current run (set by register()). */
+    private ?string $taskPrimaryPath = null;
+
+    /** Accumulated terminal output. */
+    private string $rawOutput = '';
+
+    /**
+     * The output buffer level this bridge's capture occupies, or null when it has none.
+     *
+     * Teardown ends only that buffer. A bridge whose registration never ran owns no buffer,
+     * and the one on top belongs to its caller.
+     */
+    private ?int $outputCaptureLevel = null;
+
+    /** Whether the output accumulator hit its 2 MB cap. */
+    private bool $rawOutputCapped = false;
+
+    private ?float $lastProgressEmitAt = null;
+
+    /** The file the run is processing, or null before the first one starts. */
+    private ?int $currentMediaFileId = null;
+
+    /** The path {@see onItemStarted()} named with the file in flight. */
+    private string $currentMediaFilePath = '';
+
+    /**
+     * Whether the run has named another file since the file in flight started, so that file has
+     * ended and the next file's own ID is not known yet.
+     */
+    private bool $currentFileEnded = false;
+
+    /** When the current file started, on the monotonic clock. */
+    private float $currentMediaFileSince = 0.0;
+
+    /** The run's tally so far, which the next progress write carries. */
+    private ?TaskRunSummary $resultCounts = null;
+
+    /** The line onFileProgress() last wrote, which onItemStarted() repeats. */
+    private string $lastProgressLine = '';
+
+    /**
+     * The file the run reached last, from a file's start, which the write after the file ends
+     * names, because that write reports the settled count with no path of its own.
+     */
+    private string $itemPath = '';
+
+    /**
+     * How a transfer label reads on the job row. Anything unlisted says "Copying", which
+     * is true of every transfer that gets this far.
+     *
+     * @var array<string, string>
+     */
+    private const array TRANSFER_VERBS = [
+        'trash' => 'Moving to trash',
+        'move-task' => 'Moving',
+        'copy-task' => 'Copying',
+        'import-move' => 'Importing',
+        'import-copy' => 'Importing',
+        'upload' => 'Uploading',
+        'install' => 'Installing',
+        'install-in-place' => 'Installing',
+        'trash-original-subtitle' => 'Moving to trash',
+        'restore' => 'Restoring',
+    ];
+
+    /**
+     * The last percent published per file, so a repeat of the same reading is dropped
+     * rather than published again.
+     *
+     * @var array<string, int>
+     */
+    private array $lastTransferPercent = [];
+
+    /**
+     * The percent onFileProgress() last put on the run bar, so a transfer line can narrate
+     * one file without moving it.
+     */
+    private int $lastJobPercent = 6;
+
+    public function __construct(
+        private readonly MonotonicClock $monotonicClock,
+        private readonly TaskJobLifecycleRepository $taskJobLifecycleRepository,
+        private readonly MercurePublisher          $mercurePublisher,
+        private readonly LoggerInterface           $logger,
+        private readonly ResultHandler             $resultHandler,
+        private readonly DiscoveredFilesRecorder   $discoveredFilesRecorder,
+    ) {}
+
+    // Lifecycle.
+
+    /**
+     * Bind this bridge to a job and install the CLI-only process hooks: the output capture
+     * and the signal handlers.
+     *
+     * @param string[] $targetPaths
+     */
+    public function register(int $taskJobId, string $taskKey, array $targetPaths): void
+    {
+        $this->taskJobId = $taskJobId;
+        $this->taskKey = $taskKey;
+        $this->taskPrimaryPath = !empty($targetPaths) ? (string) $targetPaths[0] : null;
+        $this->cliDiscoveredSeenPaths = [];
+        $this->lastProgressEmitAt = null;
+        $this->currentMediaFileId = null;
+        $this->currentMediaFilePath = '';
+        $this->currentFileEnded = false;
+        $this->lastProgressLine = '';
+        $this->itemPath = '';
+
+        $this->registerOutputCapture();
+        $this->registerSignalHandlers($taskJobId, $taskKey, $targetPaths);
+    }
+
+    /**
+     * Tear down the output capture and signal handlers.
+     *
+     * @return string The captured raw output (after stripping \r lines and collapsing blank lines).
+     */
+    public function teardown(): string
+    {
+        $this->closeOutputCapture();
+
+        $rawOutput = trim($this->rawOutput);
+        $this->rawOutput = '';
+        $this->rawOutputCapped = false;
+
+        if ($this->signalHandler !== null && function_exists('pcntl_signal')) {
+            pcntl_signal(SIGINT, SIG_DFL);
+            pcntl_signal(SIGTERM, SIG_DFL);
+            $this->signalHandler = null;
+        }
+
+        // Strip inline terminal progress lines (\r) and collapse blank lines.
+        if ($rawOutput !== '') {
+            $rawOutput = preg_replace('/\r[^\n]*/u', '', $rawOutput) ?? $rawOutput;
+            $rawOutput = preg_replace('/(\n[ \t]*){3,}/u', "\n\n", $rawOutput) ?? $rawOutput;
+            $rawOutput = trim($rawOutput);
+        }
+
+        $this->cliDiscoveredSeenPaths = [];
+        $this->taskJobId = 0;
+
+        return $rawOutput;
+    }
+
+    // BatchProgressListener.
+
+    public function onFilesDiscovered(array $files, int $total, int $scopeFileCount): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+
+        // Resolve and seed runtime.job_files through the shared recorder. A per-batch
+        // re-announcement is a no-op, because paths are deduped against
+        // $cliDiscoveredSeenPaths.
+        $eligibleFileCount = max($total, count($files));
+        $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
+        $freshCount = $this->discoveredFilesRecorder->record(
+            $this->taskJobId,
+            $files,
+            $this->cliDiscoveredSeenPaths,
+            $scopeFileCount,
+            $eligibleFileCount,
+        );
+        if ($freshCount < 1 && $scopeFileCount < 1) {
+            return;
+        }
+
+        $scopeLabel = CountFormatter::withNoun($scopeFileCount, 'file', 'files');
+        $message = $eligibleFileCount > 0
+            ? sprintf('Found %s; %s eligible for this task.', $scopeLabel, CountFormatter::format($eligibleFileCount))
+            : sprintf('Found %s; none matched this task\'s input rules.', $scopeLabel);
+
+        $event = TaskProgressEvent::make(
+            $this->taskJobId,
+            'running',
+            5,
+            $message,
+            $this->taskPrimaryPath,
+            $this->taskKey,
+            [
+                'trigger_source'      => 'cli',
+                'discovered_delta'    => $freshCount,
+                'discovered_total'    => $eligibleFileCount,
+                'scope_file_count'    => $scopeFileCount,
+                'eligible_file_count' => $eligibleFileCount,
+            ],
+        );
+        $this->mercurePublisher->publishTaskEvent($this->taskJobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    public function onFileProgress(string $filePath, int $current, int $total): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+
+        $normalizedTotal = max(1, $total);
+        $normalizedCurrent = max(0, min($current, $normalizedTotal));
+        $isFinalStep = $normalizedCurrent >= $normalizedTotal;
+        $percent = min(95, max(6, (int) floor(($normalizedCurrent / $normalizedTotal) * 95)));
+        $this->lastJobPercent = $percent;
+        // A new file starts a new transfer story; the previous one's readings are done.
+        $this->lastTransferPercent = [];
+
+        if (trim($filePath) !== '') {
+            $this->itemPath = $filePath;
+            // A line that names another file than the one in flight comes before that file's
+            // own start, so the file in flight has ended and the write carries no file.
+            if ($this->currentMediaFileId !== null && !self::samePath($filePath, $this->currentMediaFilePath)) {
+                $this->currentFileEnded = true;
+            }
+        }
+        $displayPath = $this->itemPath !== '' ? $this->itemPath : ($this->taskPrimaryPath ?? '');
+        $line = 'Processing file ' . $normalizedCurrent . '/' . $normalizedTotal;
+        if ($displayPath !== '') {
+            $line .= ': ' . basename(str_replace('\\', '/', $displayPath));
+        }
+
+        // The line is kept even when the cadence holds its write back, because the next write,
+        // the next file's start or the next step past the interval, carries it.
+        $this->lastProgressLine = $line;
+
+        $now = $this->monotonicClock->now();
+        if (
+            !$isFinalStep
+            && $this->lastProgressEmitAt !== null
+            && ($now - $this->lastProgressEmitAt) < SettingsRegistry::TASK_PROGRESS_EMIT_INTERVAL_SECONDS
+        ) {
+            return;
+        }
+
+        $this->writeProgress($percent, $line, $displayPath !== '' ? $displayPath : $this->taskPrimaryPath, [
+            'current' => $normalizedCurrent,
+            'total'   => $normalizedTotal,
+        ]);
+        $this->lastProgressEmitAt = $now;
+
+        // Browser row mutations are published per batch from the typed mutation facts the
+        // reconciler emits, through App\Tasks\Batch\Progress\TaskRowMutationDispatcher,
+        // rather than by rescanning task_file_history. This bridge only mirrors progress.
+
+        // Flush the ob buffer so terminal output appears live while it is captured.
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+    }
+
+    /** Keeps the tally for the next progress write, which the cadence already spaces. */
+    public function onResultCounts(TaskRunSummary $counts): void
+    {
+        $this->resultCounts = $counts;
+    }
+
+    /**
+     * Records the file in flight and writes it. Inside the progress cadence it writes only for
+     * a run's first file or when the file before it was in flight for at least
+     * {@see SettingsRegistry::TASK_FILE_IN_FLIGHT_MIN_SECONDS}, as
+     * TaskProgressReporter::setCurrentMediaFileId() does. The write carries the line of the
+     * newest file the run reported, even one whose own write the cadence held back.
+     */
+    public function onItemStarted(int $mediaFileId, string $path): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+        if (trim($path) !== '') {
+            $this->itemPath = $path;
+        }
+        if ($mediaFileId < 1) {
+            return;
+        }
+        if ($mediaFileId === $this->currentMediaFileId) {
+            $this->currentFileEnded = false;
+
+            return;
+        }
+
+        $now = $this->monotonicClock->now();
+        $forced = $this->currentMediaFileId === null
+            || ($now - $this->currentMediaFileSince) >= SettingsRegistry::TASK_FILE_IN_FLIGHT_MIN_SECONDS;
+        $this->currentMediaFileId = $mediaFileId;
+        $this->currentMediaFilePath = $path;
+        $this->currentFileEnded = false;
+        $this->currentMediaFileSince = $now;
+        if (
+            !$forced
+            && $this->lastProgressEmitAt !== null
+            && ($now - $this->lastProgressEmitAt) < SettingsRegistry::TASK_PROGRESS_EMIT_INTERVAL_SECONDS
+        ) {
+            return;
+        }
+
+        $line = $this->lastProgressLine !== '' ? $this->lastProgressLine : 'Processing ' . basename(str_replace('\\', '/', $path));
+        $this->writeProgress($this->lastJobPercent, $line, $path, []);
+        $this->lastProgressEmitAt = $now;
+    }
+
+    /**
+     * One progress write to the job row and its Mercure event, carrying the file in flight. A
+     * write after that file ended clears it on the row, as 0, which every reader takes for no
+     * file, and its event names none, so the monitor never marks a file the run has passed.
+     *
+     * @param array<string, mixed> $extra
+     */
+    private function writeProgress(int $percent, string $line, ?string $currentFile, array $extra): void
+    {
+        $inFlight = $this->currentFileEnded ? null : $this->currentMediaFileId;
+        $this->taskJobLifecycleRepository->updateProgress(
+            $this->taskJobId,
+            'running',
+            $percent,
+            $line,
+            currentMediaFileId: $this->currentFileEnded && $this->currentMediaFileId !== null ? 0 : $inFlight,
+            resultCounts: $this->resultCounts,
+        )->log($this->resultHandler, __METHOD__);
+
+        $extra = ['trigger_source' => 'cli'] + $extra;
+        if ($inFlight !== null) {
+            $extra['current_media_file_id'] = $inFlight;
+        }
+        $event = TaskProgressEvent::make(
+            $this->taskJobId,
+            'running',
+            $percent,
+            $line,
+            $currentFile,
+            $this->taskKey,
+            $extra,
+        );
+
+        $this->mercurePublisher->publishTaskEvent($this->taskJobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * One file's copy, narrated on the job row while it happens.
+     *
+     * The transfer percent and the line move while the job's percent does not. This
+     * narrates one file inside a run whose bar is driven by file count, and letting a byte
+     * percentage steer it would send it backwards on every new file. It is coalesced per
+     * file for the same reason the worker listener is: a percentage is a snapshot, and a
+     * reading the next one has already superseded is worth nothing.
+     */
+    public function onFileTransferProgress(string $filePath, int $bytesDone, int $bytesTotal, string $label): void
+    {
+        if ($this->taskJobId < 1 || $bytesTotal < 1) {
+            return;
+        }
+
+        $percent = min(99, max(1, (int) round(($bytesDone / $bytesTotal) * 100)));
+        if (($this->lastTransferPercent[$filePath] ?? -1) === $percent) {
+            return;
+        }
+        $this->lastTransferPercent[$filePath] = $percent;
+
+        $line = sprintf(
+            '%s %s… %d%%',
+            self::TRANSFER_VERBS[$label] ?? 'Copying',
+            basename(str_replace('\\', '/', $filePath)),
+            $percent,
+        );
+
+        $event = TaskProgressEvent::make(
+            $this->taskJobId,
+            'running',
+            $this->lastJobPercent,
+            $line,
+            $filePath,
+            $this->taskKey,
+            [
+                'trigger_source' => 'cli',
+                'transfer_label' => $label,
+                'transfer_bytes' => $bytesDone,
+                'transfer_total' => $bytesTotal,
+            ],
+        );
+
+        $this->mercurePublisher->publishTaskEvent($this->taskJobId, $event)->log($this->resultHandler, __METHOD__);
+    }
+
+    /** An arriving file on the job row, with the job's percent at the run's share of bytes. */
+    public function onBytesReceived(string $filePath, int $fileBytes, int $fileSize, int $runBytes, int $runSize): void
+    {
+        if ($runSize > 0) {
+            $this->lastJobPercent = min(95, max(6, (int) floor(($runBytes / $runSize) * 95)));
+        }
+        $this->onFileTransferProgress($filePath, $fileBytes, max(1, $fileSize), 'upload');
+    }
+
+    public function onFileStatusChanged(string $status, int $mediaFileId, string $lane = 'unchanged', string $reason = ''): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+
+        $this->mercurePublisher->publishFileUpdated($this->taskJobId, $status, $mediaFileId, $lane, $reason)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    public function onFileStatusBatch(string $status, array $mediaFileIds, string $lane = 'unchanged', array $reasons = []): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+
+        $this->mercurePublisher->publishFileStatusBatch($this->taskJobId, $status, $mediaFileIds, $lane, $reasons)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    // Output capture, capped at 2 MB.
+
+    private function registerOutputCapture(): void
+    {
+        $this->rawOutput = '';
+        $this->rawOutputCapped = false;
+
+        $started = ob_start(function (string $chunk, int $phase): string {
+            if (($phase & PHP_OUTPUT_HANDLER_FINAL) !== 0) {
+                $this->outputCaptureLevel = null;
+            }
+            if (!$this->rawOutputCapped) {
+                $this->rawOutput .= $chunk;
+                if (strlen($this->rawOutput) > SettingsRegistry::TASK_CLI_OUTPUT_CAPTURE_MAX_BYTES) {
+                    $this->rawOutput = substr($this->rawOutput, 0, SettingsRegistry::TASK_CLI_OUTPUT_CAPTURE_KEEP_BYTES)
+                        . "\n\n[... output truncated – exceeded the "
+                        . CountFormatter::format(SettingsRegistry::TASK_CLI_OUTPUT_CAPTURE_MAX_BYTES)
+                        . "-byte capture cap ...]\n";
+                    $this->rawOutputCapped = true;
+                }
+            }
+            fwrite(STDOUT, $chunk);
+            return '';
+        }, 0);
+        if ($started) {
+            $this->outputCaptureLevel = ob_get_level();
+        }
+    }
+
+    /**
+     * Closes the capture only when it is the current output buffer.
+     */
+    private function closeOutputCapture(): void
+    {
+        if ($this->outputCaptureLevel !== null && ob_get_level() === $this->outputCaptureLevel) {
+            @ob_end_clean();
+        }
+    }
+
+    // Signal handlers for SIGINT and SIGTERM.
+
+    /** @param string[] $targetPaths */
+    private function registerSignalHandlers(
+        int    $taskJobId,
+        string $taskKey,
+        array  $targetPaths,
+    ): void {
+        if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) {
+            return;
+        }
+
+        pcntl_async_signals(true);
+
+        $taskJobLifecycleRepository = $this->taskJobLifecycleRepository;
+        $mercurePublisher = $this->mercurePublisher;
+        $resultHandler = $this->resultHandler;
+        $logger = $this->logger;
+
+        $this->signalHandler = $handler = function (int $signo) use (
+            $taskJobId,
+            $taskKey,
+            $targetPaths,
+            $taskJobLifecycleRepository,
+            $mercurePublisher,
+            $resultHandler,
+            $logger,
+        ): void {
+            $sigName = $signo === SIGINT ? 'SIGINT (Ctrl+C)' : 'SIGTERM';
+            $logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
+            $logger->debug(sprintf('Stop signal: %s. Task run: %d.', $sigName, $taskJobId), LogChannel::CLI);
+
+            // Flush and discard the output buffer so the ob callback does not fire on a
+            // partially written chunk after the process state is torn down.
+            $this->closeOutputCapture();
+            $this->rawOutput = '';
+            $this->rawOutputCapped = false;
+
+            // Mark the job as canceled in the database, its unreached files first.
+            $taskJobLifecycleRepository->finalizeUnresolvedJobFiles($taskJobId, 'canceled')
+                ->log($resultHandler, __METHOD__);
+            $taskJobLifecycleRepository->markFinished($taskJobId, 'canceled', 'Canceled by user (' . $sigName . ').')
+                ->log($resultHandler, __METHOD__);
+
+            // Publish a Mercure cancellation event so the UI updates immediately. It carries
+            // the percent the run reached, which the row keeps.
+            $taskJobLifecycleRepository->updateProgress($taskJobId, 'canceled', 0, 'CLI task canceled by user.')
+                ->log($resultHandler, __METHOD__);
+            $cancelEvent = TaskProgressEvent::make(
+                $taskJobId,
+                'canceled',
+                $taskJobLifecycleRepository->storedPercent($taskJobId) ?? 0,
+                'CLI task canceled by user.',
+                !empty($targetPaths) ? (string) $targetPaths[0] : null,
+                $taskKey,
+                ['trigger_source' => 'cli'],
+            );
+            $mercurePublisher->publishTaskEvent($taskJobId, $cancelEvent)->log($resultHandler, __METHOD__);
+
+            $logger->info(sprintf('Job #%d was canceled. Exiting.', $taskJobId), LogChannel::CLI);
+
+            exit(130);
+        };
+
+        pcntl_signal(SIGINT, $handler);
+        pcntl_signal(SIGTERM, $handler);
+
+        $this->logger->debug(sprintf(
+            'Signal handlers registered for task job %d (pid=%d).',
+            $taskJobId,
+            function_exists('getmypid') ? (int) getmypid() : 0,
+        ), LogChannel::CLI);
+    }
+
+    /** Whether two paths name one file, whichever way their separators lean. */
+    private static function samePath(string $one, string $other): bool
+    {
+        return str_replace('\\', '/', $one) === str_replace('\\', '/', $other);
+    }
+}

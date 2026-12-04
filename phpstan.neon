@@ -1,0 +1,1549 @@
+includes:
+    #- phpstan-baseline.neon
+
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        # The entry points are analyzed too. A closure in web/index.php that uses a variable
+        # it does not capture reads null, which ends the worker loop on its first request, and
+        # PHPStan reports it as `variable.undefined`.
+        #
+        # The architecture rules throw.outsideBootstrap, api.errorPayloadNotLogged and
+        # catch.swallowedException exempt file-scope code, which is what an entry point is.
+        # See NoBootstrapUsageOutsideEntrypointRule.
+        - web
+        - bin
+        # The website's code, with the site's own entry points and templates.
+        - site/src
+        - site/bin
+        - site/public
+        - site/templates
+        # The preset website's code, its entry points, and its templates.
+        - presets/src
+        - presets/bin
+        - presets/public
+        - presets/templates
+        # The feedback website's code, its entry points, and its templates.
+        - feedback/src
+        - feedback/bin
+        - feedback/public
+        - feedback/templates
+        # The example script task, which ScriptTaskApiOnlyRule holds to the public set.
+        - examples
+    excludePaths:
+        - vendor
+        # RuleTestCase fixture intentionally contains an unhandled Result.
+        - tests/PHPStan/data/*
+        # Script task fixtures that break the file shape on purpose, which the probe reads.
+        - tests/Fixtures/script-tasks/*
+    # The merge gate reads this number and counts a PHPStan run as half as many processes.
+    parallel:
+        maximumNumberOfProcesses: 8
+    # Every PHPStan process runs below normal CPU priority, so an analysis yields to the desktop.
+    bootstrapFiles:
+        - tools/phpstan-bootstrap.php
+    scanFiles:
+        - tools/data-consistency.php
+        # `tests/bootstrap.php` calls lower_cpu_priority() from this file.
+        - tools/cpu-priority.php
+        # `tools/` is not analyzed, but IconCatalogConsistencyTest require_once's this
+        # generator so the gate and the generator share one definition of the output
+        # format. Scanning it makes icons_js_source() a known symbol without subjecting
+        # the script itself to the architecture rules written for application code.
+        - tools/generate-icons-js.php
+        # The user-selectable Font Awesome catalog follows the same generated-file
+        # contract and is byte-compared from IconCatalogConsistencyTest.
+        - tools/generate-font-awesome-solid-catalog.php
+        # Service artwork follows the same PHP-authority/generated-JavaScript contract.
+        - tools/generate-service-icon-catalog-js.php
+        # PrepareReleaseTest loads the release command's classes.
+        - tools/prepare-release-core.php
+        # UploadWebsiteTest and UploadWebsiteRemoteTest load the upload command's classes.
+        - tools/upload-website-core.php
+        # The merge gate's classes, which its tests load through tools/gate/load.php.
+        - tools/gate/support.php
+        - tools/gate/process.php
+        - tools/gate/queue.php
+        - tools/gate/source.php
+        - tools/gate/session.php
+        - tools/gate/runner.php
+        - tools/gate/tools.php
+        - tools/gate/check.php
+        - tools/gate/landing.php
+        # PreviewServerTest loads the preview launcher's path rules directly.
+        - tools/preview-server-core.php
+        # SiteAppNamesTest builds the names file with the exporter's own functions.
+        - tools/export-site-names.php
+        # SiteIconsTest lists the glyphs a page can show with the icon build's own function.
+        - tools/site-icons/glyphs.php
+        - tools/export-task-catalog.php
+        # MediaInfoFieldReferenceTest builds the MediaInfo fields page with the exporter's own functions.
+        - tools/export-mediainfo-field-reference.php
+        # SiteCreditsTest builds the site's credits file with the exporter's own function.
+        - tools/export-site-credits.php
+        # ColumnPresetExportTest checks the presets the column preset exporter's own functions build.
+        - tools/export-column-presets.php
+        # HelpBuildTest builds every help page with the help build's own ports.
+        - tools/build-help-core.php
+        # HelpCoverageTest lists the unclaimed topics with the coverage tool's own functions.
+        - tools/help-coverage.php
+        # And for the mutation tool: MutateResolveTest require_once's this, so the
+        # command-line parsing and the summary reading `tools/mutate.php` actually runs
+        # are the ones under test.
+        - tools/mutate-resolve.php
+        # And for the comment-sweep guard: CommentOnlyDiffTest require_once's this, so the
+        # tokenizing and the tag comparison `tools/comment-only-diff.php` runs are the ones
+        # under test.
+        - tools/comment-diff.php
+        # And for the document-sweep guard: DocProseDiffTest require_once's this, so the
+        # element lists and the comparison `tools/doc-prose-diff.php` runs are the ones
+        # under test.
+        - tools/doc-prose.php
+        # And for the subtitle ad-profile scorer: SubcleanerScoringTest require_once's this,
+        # so the scoring and the attribution `tools/subcleaner-score.php` reports are the
+        # ones under test.
+        - tools/subcleaner-scoring.php
+        # And for the unmanicured-library fixture catalog: UnmanicuredFixtureNamesTest and
+        # UnmanicuredManifestTest require_once this, so the list the lab generator builds its
+        # tree and its manifest from is the list the parser verdicts are pinned against.
+        - tests/Support/Unmanicured/unmanicured-fixtures.php
+        # And for the table load benchmark: TableBenchTest require_once's this, so the cases,
+        # verdicts and comparison `tools/table-bench.php` reports are the ones under test.
+        - tools/table-bench-core.php
+        # And for the task key lock: TaskKeysLockTest require_once's this, so the lock it
+        # checks the registry against is read and written by the code `tools/new-task-key.php` runs.
+        - tools/task-keys-lock.php
+        # And for the release record: ReleasedSchemasTest require_once's this, so the rules it
+        # holds the code to are the ones `tools/released-schemas.php` writes by.
+        - tools/released-schemas-core.php
+        - tools/audit-desktop-crates-core.php
+    treatPhpDocTypesAsCertain: false
+
+services:
+    -
+        class: Tests\PHPStan\Collectors\ClassPropertyMutationCollector
+        tags:
+            - phpstan.collector
+    -
+        class: Tests\PHPStan\Collectors\ConstructorOnlyPropertyCollector
+        tags:
+            - phpstan.collector
+    -
+        class: Tests\PHPStan\Collectors\PropertyMutationCollector
+        tags:
+            - phpstan.collector
+    -
+        class: Tests\PHPStan\Rules\ConstructorOnlyPropertyMustBeReadonlyRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ClassConstantMustDeclareTypeRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\AppPageHrefMustUseAppLinkRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultMustBeHandledRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultMarkHandledOutsideHandlerRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\SqlitePrepareErrorMustBeLoggedRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ErrorPayloadMustBeLoggedRule
+        arguments:
+            allowlistedClasses:
+                - App\Web\Http\ApiResponder
+                - App\Web\WebKernel
+            allowlistedPrefixes:
+                # Test classes that exercise ApiResponder/Response helpers directly
+                - Tests\Unit\Web\Http\
+            entryPointPaths: ['web', 'bin']
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\RefusedInputMustLogAtNoticeRule
+        arguments:
+            namespaces:
+                - App\Web
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ReaderMessageMustBeUsedRule
+        arguments:
+            namespaces:
+                - App\Web
+                - App\Backup
+                - App\Connections\Servarr\Services
+                - App\Library\Restore
+                - App\Library\TitleTags
+                - App\Tasks\Staging
+                - App\Tasks\System
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultNotUnwrappedInBooleanContextRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultNotCheckedAfterAssignRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoEchoForLoggingRule
+        arguments:
+            # Sanctioned output boundaries that legitimately emit bytes directly.
+            # Everything else in App\ must log through the injected Logger.
+            allowlistedClasses:
+                - App\Core\Logging\ConsoleSink               # the sole owner of the stdout console channel
+                - App\Web\Http\Response                      # emits the HTTP response body
+                - App\Web\Http\ToolStream                    # sends a media tool's output to the client
+                - App\Config\Cli\CliArgsParser               # prints usage text pre-boot, before a Logger exists
+                # The standalone CLI subtitle-fixer's console boundary. It emits partial-line ANSI
+                # report output (color escape + padded text + reset, one visual line across several
+                # echoes) that the line-oriented Logger echo channel cannot represent — a genuine
+                # rich-output boundary, not lazy logging. The tool is built from its own empty
+                # container and has no Logger.
+                #
+                # This replaced a whole-namespace exemption in P4B: every other class in
+                # App\MediaProcessing\Subtitles\Fixing and the 16 plugins in FixingPlugins now
+                # builds a string and hands it to this printer's write(). Keep it that way; a new
+                # echo elsewhere in either namespace is meant to fail here.
+                - App\MediaProcessing\Subtitles\Fixing\ConsoleReportPrinter
+            allowlistedNamespacePrefixes:
+                - App\Web\Templating   # server-rendered templating layer
+                - App\Web\Views        # server-rendered view templates
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoThrowOutsideBootstrapRule
+        arguments:
+            allowlistedClasses:
+                - App\Kernel\Bootstrap
+                - App\Config\Config
+                # Boot-time config gate: an unreadable/structurally-invalid config.json is a
+                # fatal bootstrap failure, so it throws (as the Config constructor used to).
+                - App\Config\Loading\DirectoryValidator
+                - App\Web\WebKernel
+                # Creates temp/trash directories on demand; a directory that cannot be
+                # created is a hard failure with no useful Result-carrying caller.
+                - App\Core\Utils\DirectoryMaker
+                # A default-helper call with a key that has no SETTING_DEFAULTS row is a
+                # programmer error (a typo or an undeclared key), not a runtime condition —
+                # SettingReadMustUseRegistryDefaultRule keeps it unreachable in committed
+                # code, so the LogicException tripwire is the correct shape here.
+                - App\Config\SettingsRegistry
+                # The preset website's build stops at the first thing it cannot draw, and only its
+                # command calls it, so there is no Result chain to return a failure to.
+                - PresetSite\Preview\CatalogBuilder
+                # The preset website's one connection says that a statement failed, and the
+                # page that asked answers 503.
+                - PresetSite\Database\Database
+                - PresetSite\Preview\LibrarySeeder
+                - PresetSite\Preview\PreviewAssets
+                - PresetSite\Preview\PreviewFrames
+                - PresetSite\Preview\RuleWords
+                - PresetSite\Preview\StrictLogger
+                # The feedback website's connection says that a statement failed, and the form says
+                # that the message could not be saved.
+                - FeedbackSite\Store\Database
+                # A read before Bootstrap installs the connection types, or a module that
+                # declares a malformed or duplicate type, is a programmer error at boot. An
+                # empty catalog would refuse every connection in config.json as unknown.
+                - App\Connections\Registry\ConnectionTypes
+                # A notification target module that declares a malformed or duplicate kind, or
+                # a sender it does not list, is a programmer error found when the container
+                # builds the catalog.
+                - App\Notifications\NotificationTargetTypes
+                # MediaServerService::from() with a type that is no media server is a
+                # programmer error, as an enum's from() is. A stored type goes through tryFrom().
+                - App\MediaServer\MediaServerService
+                # MetadataSource::from() with a value that is no source is a programmer error,
+                # as an enum's from() is. A stored value goes through tryFrom().
+                - App\Config\Model\MetadataSource
+                # Two connection modules that serve one type through one port is a programmer
+                # error found when the container resolves the port's registry.
+                - App\Kernel\Definitions\ConnectionsDefinitions
+                # Two built-in tasks that declare one key is a programmer error, which
+                # TaskKeysLockTest keeps unreachable. Replacing the first in silence would
+                # point every stored job of that key at the other task.
+                - App\Tasks\Execution\TaskRegistry
+                # The connection classes keep the throwing contract of the SQLite3 extension
+                # they replace: a closed handle throws Error, an unopenable file throws
+                # Exception, and exception mode throws SQLite3Exception.
+                # SqliteConnectionContractTest pins each against the extension.
+                - App\Core\Database\SqliteConnection
+                - App\Core\Database\SqliteConnectionState
+                - App\Core\Database\SqliteResultSet
+                - App\Core\Database\SqliteStatement
+                # MainDatabase asks it inside its constructor, which has no connection to hand
+                # out while a start is stopped, and throws as it does for an unopenable file.
+                - App\Core\Database\MainDatabasePermit
+                # A test double whose whole purpose is to throw: BackgroundRunner wraps each
+                # duty precisely so one that dies cannot take its neighbor down, and the only
+                # way to pin that is a duty that actually throws. The suite has to be able to
+                # call the hazard it fences.
+                - Tests\Unit\Core\Background\FakeDuty
+                # Same arrangement for RequestPacer: it records a request's finish instant
+                # in a `finally` so a request that died still starts the gap behind it, and
+                # the only way to pin that is an operation that actually throws.
+                - Tests\Support\ThrowingOperation
+                # Hands every test its temporary directory, for the same reason as
+                # DirectoryMaker above: a directory that cannot be created is a hard failure
+                # with no useful Result-carrying caller, and the alternative is returning a
+                # path nothing created so the test fails later for an invented reason.
+                - Tests\Support\Temp\TemporaryDirectory
+            entryPointPaths: ['web', 'bin']
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultFailureMustUseSubtypeHelperRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoCatchWithoutResultTranslationRule
+        arguments:
+            entryPointPaths: ['web', 'bin']
+            # The website reports a caught error as a page problem and has no logger. The preset
+            # website answers it as a page or a line of its own log, and the feedback website as a
+            # refusal the form shows or a line a job prints.
+            exemptNamespaces: ['Site', 'PresetSite', 'FeedbackSite']
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoServiceLocatorInjectionRule
+        arguments:
+            containerTypes:
+                - DI\Container
+                - Psr\Container\ContainerInterface
+            allowlistedClasses:
+                - App\Kernel\Bootstrap
+                - App\Tasks\Execution\ContainerTaskInstantiator
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoNewOfInjectableClassRule
+        arguments:
+            namespacePrefix: 'App\'
+            allowlistedCallers:
+                - App\Kernel\Bootstrap
+                - App\Connections\Servarr\Services\ServarrContextProcessor
+                # SchemaMigrator composes its own connection-bound schema-work helpers
+                # (SchemaDdlOperations, CurrentSchema) from its injected MainDatabase, so
+                # they share its exact connection by construction. See
+                # docs/DATABASE.md "Schema and migrations".
+                - App\Core\Database\Migration\SchemaMigrator
+                # Migration steps receive their connection at apply time, outside DI.
+                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, and V277 build their runner and handler for that connection only.
+                - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
+                - App\Core\Database\Migration\Steps\V151RottenTomatoesPercent
+                - App\Core\Database\Migration\Steps\V159ApiTokenScopes
+                - App\Core\Database\Migration\Steps\V161VersionTagPrefix
+                - App\Core\Database\Migration\Steps\V193ParallelTasksAutomatic
+                - App\Core\Database\Migration\Steps\V196MovedTitlePairs
+                - App\Core\Database\Migration\Steps\V200AskConnectionsToRescan
+                - App\Core\Database\Migration\Steps\V207LockedStylePreset
+                - App\Core\Database\Migration\Steps\V238TaskOptionKeys
+                - App\Core\Database\Migration\Steps\V251TabularrDefaultLeavesFileTypeIcons
+                - App\Core\Database\Migration\Steps\V256TabularrDefaultReadableColors
+                - App\Core\Database\Migration\Steps\V260TabularrDefaultStylesProviderFacts
+                - App\Core\Database\Migration\Steps\V263TabularrDefaultReadableMeters
+                - App\Core\Database\Migration\Steps\V265TabularrDefaultLeavesTvdbRatingTmdb
+                - App\Core\Database\Migration\Steps\V275ColumnTemplatesLeaveTitle
+                - App\Core\Database\Migration\Steps\V277TabularrDefaultBarsUnderNumber
+                # Per-domain DI definition providers — composition-root data that
+                # Bootstrap merges. Building products is their job, exactly like the
+                # Bootstrap closures they were split out of. See
+                # docs/CODING_STANDARDS.md "Dependency Injection".
+                - App\Kernel\Definitions\BackupDefinitions
+                - App\Kernel\Definitions\CoreDefinitions
+                - App\Kernel\Definitions\TasksDefinitions
+                - App\Kernel\Definitions\MediaProcessingDefinitions
+                - App\Kernel\Definitions\LibraryDefinitions
+                - App\Kernel\Definitions\MediaServerDefinitions
+                - App\Kernel\Definitions\MediaInfoDefinitions
+                - App\Kernel\Definitions\RealtimeDefinitions
+                - App\Kernel\Definitions\WebDefinitions
+                # The composition root for install-time tooling. bin/install-tool.php runs
+                # before config.json, the database or any container exists (same constraint
+                # bin/provision.php documents), so it cannot resolve ToolInstaller from DI.
+                # Keeping the wiring in one named factory beats a bare `new` in the script,
+                # which is the pattern every later caller would copy.
+                - App\Tools\Provisioning\ToolInstallerFactory
+                # The connection wrapper builds its statement and result wrappers around the
+                # PDO handle and the shared connection state, as the SQLite3 extension does.
+                - App\Core\Database\SqliteConnection
+                - App\Core\Database\SqliteStatement
+                # Named constructors that build the run or snapshot they return around the
+                # connection, path mapper or name index it carries.
+                - App\MediaServer\Sync\MediaServerSyncRun
+                - App\Library\TitleTags\Sync\TagSyncSnapshot
+                # The matcher calibration builds each run's recorded title service and match
+                # lookup around the connection, pass and mode that run carries.
+                - App\MetadataProvider\Calibration\MatcherCalibration
+                # The match step builds each pass's match lookup around the connection, locale
+                # and pass that pass carries.
+                - App\MetadataProvider\MetadataProviderMatchStep
+                # A person's Rematch search builds its lookup around the connection and pass it asks.
+                - App\MetadataProvider\MetadataProviderMatchDecisions
+                # The test-side factory for ToolPathResolver. Building it for real —
+                # over an actual Config reading an actual config.json — is the whole
+                # point of the helper: a mocked Config would answer '' to a misspelled
+                # or unregistered key just as cheerfully as to a correct one.
+                - Tests\Support\ToolPaths
+                # Same shape, same reason: MediaCompletenessInspector is built for
+                # real around a fake CommandExecutor so its READING of ffmpeg's
+                # output stays under test. Mocking the inspector instead would stub
+                # past the only part that can be wrong.
+                - Tests\Support\FileUse\CompletenessInspectors
+                # Same shape once more: StubConnectionRegistry::providers() builds the REAL
+                # ProviderAvailability over a stubbed connection set, because the rule under
+                # test IS that service's — which connections count as usable. A mocked
+                # ProviderAvailability would answer whatever the test told it to and prove
+                # nothing about Connection::isUsable().
+                - Tests\Support\StubConnectionRegistry
+                # The real LongNamePolicy over a Config that answers the long-name settings, so
+                # every installer test fits names through the shortener it ships with.
+                - Tests\Support\Config\FixedLongNameConfig
+                # The real KnownBrowser over a key file and an account of the test's own, because a
+                # cookie it signed is what the tests hand to the guards that read one.
+                - Tests\Support\KnownBrowsers
+                # The real StoppedRunLog over a live folder of the test's own, because what it
+                # keeps is read from the files LiveLogSink writes there, and a mock keeps nothing.
+                - Tests\Support\Tasks\StoppedRunLogs
+                # SubFixerPipelines builds the real SubFixerPipelineFactory, so the subtitle-fixing
+                # suite runs the pipeline it ships with. A mocked factory would hand back a mocked
+                # SrtFile, and the suite would be asserting against its own doubles.
+                - Tests\Support\SubFixerPipelines
+                # The connection probes are built over every module's real port services, so
+                # a probe test reaches each type's own request rather than a double of it.
+                - Tests\Support\Connections\ConnectionPorts
+                # A task test reaches its mocked Servarr processors through the adapter's real
+                # port services and the real routing, so the task asks the same registries it
+                # asks in production.
+                - Tests\Support\MediaManager\MediaManagerPorts
+                # OneRequest builds the real HttpClient in a child process a test starts, because
+                # what it proves is the real client's own refusal under the outbound request
+                # switch the child inherits, which no double of the client would make.
+                - Tests\Support\Http\OneRequest
+                # And once more for the tag push: TitleTagPushDrainer is final, so a test
+                # that only needs one to satisfy a constructor builds a real one over its
+                # own in-memory database. A doubled drainer is not available at all.
+                - Tests\Support\RemoteTagPushFixture
+                # Same reason for the safety policies: TitleTagPolicyService is final, and
+                # a test of an upload or a launch that consults it builds a real one over
+                # its own in-memory database, so the guard's actual query decides.
+                - Tests\Support\TitleTagPolicyFixture
+                # And for the configuration transfer: it is final, and a test of the bundle or
+                # the tag controller builds a real one, so an import writes real groups,
+                # sync settings and skips.
+                - Tests\Support\TitleTagConfigurationTransferFixture
+                # And for the tag sync: its engine, runner and settings service are final, and
+                # a test of the reconcile task or the sync trigger builds real ones, so a run
+                # writes real links, schedule rows and run records.
+                - Tests\Support\TagSyncFixture
+                # And for the app tag edit: the service and the drainer it sends through are
+                # final, so a test of a Save builds real ones over its own in-memory database.
+                - Tests\Support\TitleAppTagEditFixture
+                # And for Edit title: its service is final, so a test of a controller that
+                # calls it builds a real one over its own in-memory database.
+                - Tests\Support\MediaManager\TitleEditDatabase
+                # And for the share mounts a scan reads: ShareMountPoints is built for real over
+                # an in-memory record and absent mount tables, so a scan test reads no share
+                # from the machine that runs it.
+                - Tests\Support\Files\InMemoryMountPointRecord
+                # And for the split's subtitle cutter: a split test builds the real cutter over a
+                # temp folder, so a part's subtitle is cut, written and named as a run does it.
+                - Tests\Support\SplitSubtitleCutters
+                - '*Factory'
+                - '*Test'
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultGetValueRequiresSuccessCheckRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoMercureEnvAccessRule
+        arguments:
+            allowlistedClasses:
+                # MercureSettingsFactory is now the single point that resolves MERCURE_* env vars
+                # (moved out of Config); Config no longer reads them.
+                - App\Realtime\Mercure\MercureSettingsFactory
+                # Subprocess hand-off points: they forward the already-resolved MERCURE_*
+                # env into a detached child process, they do not resolve settings.
+                - App\Tasks\Execution\TaskWorkerLauncher
+                - App\Core\Background\BackgroundLauncher
+                # Spawns bin/migrate.php, which boots the full container and so must
+                # resolve the same hub as its parent. Forwards the already-resolved
+                # values; it never decides what they should be.
+                - App\Core\Database\Migration\MigrationRunnerLauncher
+                # Spawns bin/embedded-text-extract.php, which boots the full container and
+                # publishes on the hub. It forwards the already-resolved values.
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher
+                # Spawns bin/notification-worker.php, which boots the full container. It
+                # forwards the already-resolved values.
+                - App\Notifications\NotificationSenderLauncher
+                # Spawns bin/script-task-probe.php, which boots the full container and
+                # publishes on the hub. It forwards the already-resolved values.
+                - App\Tasks\Scripts\ScriptTaskProbeLauncher
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoServarrEnvAccessRule
+        arguments:
+            # No class may read RADARR_*/SONARR_*/SERVARR_* env vars — connections are
+            # normalized from config.json and read via ConnectionRegistry only.
+            allowlistedClasses: []
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoMercureTopicLiteralRule
+        arguments:
+            allowlistedClasses:
+                - App\Realtime\Mercure\MercureTopics
+                - App\Web\Routing\TaskRoutes
+                # The Dashboard page shares /tasks with the Mercure topic.
+                - App\Web\Config\AppDestination
+                # The public API's /tasks path, which the test names to validate against the spec.
+                - Tests\Unit\Web\Api\V1\TasksControllerTest
+        tags:
+            - phpstan.rules.rule
+    -
+        # No quote-doubling str_replace escapes and no string-returning
+        # build*Condition methods anywhere in App: a value is bound through
+        # SqlFragment and an identifier goes through SqlIdentifier::quote().
+        class: Tests\PHPStan\Rules\MediaQueryMustBindValuesRule
+        arguments:
+            namespacePrefixes:
+                - App\
+            allowlistedClasses:
+                # Both double a single quote to build a PowerShell literal, which is
+                # the same idiom for a different language. Neither goes near SQL.
+                - App\Core\Process\DesktopOpener
+                - App\Core\Process\NonInheritingSpawn
+        tags:
+            - phpstan.rules.rule
+    -
+        # Every hole in a statement's SQL is an identifier, an integer or a fragment.
+        # A value goes in through a placeholder and is bound. A site the rule cannot
+        # read carries `/* sql-identifier: … */` in the statement.
+        class: Tests\PHPStan\Rules\SqlInterpolationMustBeIdentifierOrFragmentRule
+        arguments:
+            excludedNamespacePrefixes:
+                # A versioned migration is authored in the repository, runs once from
+                # SchemaMigrator and is frozen the moment it ships. No request reaches
+                # one, and the hardening plan's own survey draws the line here. The
+                # primitives they call, SchemaDdlOperations and CurrentSchema, are live
+                # code and stay in scope.
+                - App\Core\Database\Migration\Steps\
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoMercureInlinePayloadRule
+        arguments:
+            allowlistedPrefixes:
+                - App\Realtime\Mercure\Events\
+                - App\Realtime\RowMutation\
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\V1ControllerMustUseV1ResponderRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoDirectMercureTransportAccessRule
+        arguments:
+            transportClass: App\Realtime\Mercure\MercureTransport
+            allowlistedClasses:
+                - App\Realtime\Mercure\MercurePublisher
+                - App\Realtime\RowMutation\RowMutationPublisher
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ResultHappyPathBuriedRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\DeepNestingGuardClauseRule
+        arguments:
+            maxNestingDepth: 3
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoRawFetchArrayInRepositoryRule
+        arguments:
+            allowlistedClasses:
+                - App\Core\Database\SqliteStatementRunner
+                # The result set wrapper is the fetchArray() every reader calls through.
+                - App\Core\Database\SqliteResultSet
+                # The plan auditor reads raw EXPLAIN QUERY PLAN rows and cannot route
+                # through the runner — it runs inside a prepare on the same connection
+                # and would re-enter. Diagnostic introspection, not a data read.
+                - App\Core\Database\QueryPlanAuditor
+                # Phase-4 exclusions — documented, deliberate:
+                - App\Core\Database\Migration\SchemaMigrator
+                # SchemaMigrator decomposition (docs/DATABASE.md "Schema and migrations"):
+                # the extracted DDL helper and current-shape builder use the same
+                # PRAGMA introspection loops as the former monolith.
+                - App\Core\Database\Schema\SchemaDdlOperations
+                - App\Core\Database\Schema\CurrentSchema
+                - App\MediaProcessing\Metadata\Cache\MkvMergeMetadataCache
+                - App\Core\Database\RuntimeDatabase
+                - App\Core\Database\Schema\RuntimeDdlOperations
+                # The rename helper of the table family steps reads PRAGMA table_xinfo, the
+                # schema's objects, and the planner's statistics inside the step's transaction.
+                - App\Core\Database\Schema\SchemaRenames
+                # The connection authority reads `PRAGMA database_list` to capture the
+                # ATTACHed schemas a reopen has to put back. Same PRAGMA introspection
+                # loop RuntimeDatabase is listed for, and it sits BELOW the runner: a
+                # runner is built on a connection this class opened.
+                - App\Core\Database\SqliteConnectionFactory
+                - App\Backup\BackupService
+                # Judges a staged backup on its own throwaway handle, listing its tables, before
+                # the backup may become the database. It never touches a managed connection.
+                - App\Backup\BackupStaging
+                # The sanitizer opens its own throwaway handle on the export copy, which is
+                # the point: it never touches a connection the app manages. Its one read
+                # asks sqlite_master whether a table is there, with the name bound.
+                - App\Backup\SupportExport\SupportExportSanitizer
+                # Settles a staged or parked database on its own throwaway handle before it may
+                # become the live one, reading PRAGMA table_info and the attached schemas.
+                - App\Backup\RestoreSettlement
+                # Reads sqlite_sequence, sqlite_master, and PRAGMA table_info of a schema it is
+                # handed, on the staged file, runtime.db, or the migrator's own connection.
+                - App\Core\Database\IdSequenceFloor
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\SettingReadMustUseRegistryDefaultRule
+        arguments:
+            allowlistedClasses:
+                # Deliberate '' timezone sentinel (log timestamps are never silently UTC),
+                # not the registry default 'UTC'. See LogClock::resolveZone().
+                - App\Core\Logging\LogClock
+                # The setting*() wrappers' own delegation to get*Setting($key, registryDefault).
+                - App\Config\Config
+        tags:
+            - phpstan.rules.rule
+    -
+        # Reading a registered key through the WRONG store's API returns the registry
+        # default and silently ignores the real value. That shipped: every server.* key
+        # was read with settingBool()/settingInt() while being config.json-owned, so the
+        # generated Caddyfile's knobs did nothing at all.
+        class: Tests\PHPStan\Rules\SettingReadMustMatchItsStoreRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ConfigWriteMustBumpCacheRule
+        arguments:
+            cacheWriterClasses:
+                - App\Library\Extensions\ExtensionGroupService
+                - App\Library\Libraries\LibraryRepository
+                - App\MediaTable\Presets\StylePresetRepository
+                - App\Config\AppSettingsRepository
+                - App\Config\Writing\ConfigJsonStore
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoInstanceConfigCacheRule
+        arguments:
+            allowlistedClasses:
+                - App\Core\Cache
+                # Pre-existing caches outside this migration's scope:
+                - App\MediaManager\Repositories\MediaManagerSatelliteRepository
+                - App\Web\Repositories\MediaManagerLookupRepository
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\MediaTableStateMustUseRegistryRule
+        arguments:
+            allowlistedClasses:
+                - App\MediaTable\Presets\MediaControlRegistry
+                # The settings schema also declares each persisted browser key and its store.
+                - App\Config\SettingsRegistry
+                - Tests\PHPStan\Rules\MediaTableStateMustUseRegistryRule
+                - Tests\Unit\Web\Controllers\MediaTableControllerTest
+                # Names the media_table.last_ prefix to assert its registered ownership.
+                - Tests\Unit\Config\SettingsKeyOwnershipTest
+                # Pins the keys V160 writes, which stay as written when the registry moves on.
+                - Tests\Unit\Core\Database\Migration\Steps\V160MediaTableSettingsTest
+                # V207 reads a key as it stands at that version, and its test pins it.
+                - App\Core\Database\Migration\Steps\V207LockedStylePreset
+                - Tests\Unit\Core\Database\Migration\Steps\V207LockedStylePresetTest
+                # V252 renames the keys of the Posters view as they stand at that version, and its test pins them.
+                - App\Core\Database\Migration\Steps\V252PostersView
+                - Tests\Unit\Core\Database\Migration\Steps\V252PostersViewTest
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoBootstrapUsageOutsideEntrypointRule
+        arguments:
+            bootstrapClass: App\Kernel\Bootstrap
+            allowlistedClasses:
+                - App\Kernel\Bootstrap
+                - App\Web\WebKernel
+                # Tests that legitimately exercise the composition root itself:
+                # a container smoke test that eagerly resolves every definition,
+                # and the WebKernel test (WebKernel is the allowlisted owner).
+                - Tests\Integration\Kernel\ContainerDefinitionsResolveTest
+                - Tests\Unit\Web\WebKernelTest
+                # The provider parity test reads the definition keys and sources that
+                # Bootstrap itself merges, so it builds the real one.
+                - Tests\Unit\Kernel\DefinitionProvidersTest
+                # The injection fixture boots the real container so its hostile requests
+                # travel the whole path a browser's would. A hand-wired controller would
+                # prove the wiring rather than the query builders under test.
+                - Tests\Integration\Web\Security\SqlInjectionFixtureTest
+                # The API hardening test boots the real container with logging on, because
+                # its claim is that no line the app writes holds the webhook's query token,
+                # and the only way to check that is to read the files it wrote.
+                - Tests\Integration\Web\Api\PublicApiHardeningTest
+                # The merge's order tests boot the real container through this trait, because their
+                # claim is that the merge with every collaborator production wires gives one answer
+                # in any order.
+                - Tests\Support\Library\BootsTheAppOnItsOwnRoot
+                # The v1 credentials test boots the real kernel, because its claim is that a
+                # token starts no session and a browser request passes the session and CSRF gates.
+                - Tests\Integration\Web\Api\V1KernelCredentialsTest
+                # The v1 CORS test boots the real kernel, because its claim is that a preflight is
+                # answered before the session and the sign-in check.
+                - Tests\Integration\Web\Api\V1KernelCorsTest
+                # The settings fixture boots isolated stores and reads the real log files.
+                - Tests\Support\Web\SettingsControllerFixture
+                # A start on a database below the migration floor or from a newer release runs
+                # the real web kernel and its composition root, because its claim is that no line
+                # in the log files the start wrote says a table was read.
+                - Tests\Integration\Web\WebKernelRefusedDatabaseTest
+                # A start on a database SQLite refuses runs the real kernel, because its claim is
+                # that every path answers with the recovery page, opens no database, and comes
+                # back on the next request after a restore.
+                - Tests\Integration\Web\WebKernelUnavailableDatabaseTest
+                # A start with a restore parked for it runs the real composition root, because its
+                # claim is that the swap lands before the startup check opens the database file.
+                - Tests\Integration\Kernel\BootstrapParkedRestoreTest
+                # A start without its database runs the real composition root, because its claim is
+                # that no service of a stopped container creates the file.
+                - Tests\Integration\Kernel\BootstrapMissingDatabaseTest
+                # A start on a config.json it refuses runs the real composition root twice, because
+                # its claim is that the second start refuses for the same reason as the first.
+                - Tests\Integration\Kernel\BootstrapInvalidConfigTest
+                # A start an exception stopped partway runs the real composition root again,
+                # because its claim is that the next start runs in full and meets the same reason.
+                - Tests\Integration\Kernel\BootstrapInterruptedStartTest
+                # The extensibility test builds the container from every source Bootstrap
+                # merges, because its claim is that a new connection type needs no provider edit.
+                - Tests\Integration\Connections\ConnectionTypeExtensibilityTest
+                # The scoped scan test builds the container from every source Bootstrap merges,
+                # with only its HTTP client swapped for the recording stand-ins, because its claim
+                # is that a whole Scan & Update as production wires it sends no request outside
+                # the scanned folder.
+                - Tests\Integration\Library\Scanner\ScopedScanStaysInsideItsPathsTest
+                # The media server artwork extensibility test builds it for the same reason, for
+                # the artwork, cast photo, statistics, search and filter wiring.
+                - Tests\Integration\Connections\MediaServerArtworkExtensibilityTest
+                # A web worker's start runs the real kernel's warm bootstrap, because its claim is
+                # that the start's event reaches runtime.db before any request.
+                - Tests\Integration\Web\WebKernelStartEventTest
+                # The network gate runs the real kernel, because its claim is that a refused
+                # request starts no session and that the gate sits before every public route.
+                - Tests\Integration\Web\KernelNetworkAccessTest
+                - Tests\Integration\Web\KernelPlexProviderTest
+                # The settings search walk renders every settings page through the real kernel,
+                # because its claim is that the search finds what a reader sees on each page.
+                - Tests\Integration\Web\SettingsSearchWalkTest
+                # The host-name check runs the real kernel, because its claim is that a refused
+                # request starts no session and that a signed-in session teaches its name.
+                - Tests\Integration\Web\KernelHostNameTest
+                # The claim gate runs the real kernel, because its claim is that it sits after the
+                # network gate and before every route but the claim page and the probes.
+                - Tests\Integration\Web\KernelClaimTest
+                # A body past the limit runs the real kernel, because its claim is that it is
+                # refused after the network gate and before the session and sign-in.
+                - Tests\Integration\Web\KernelOversizedBodyTest
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\ProcessOutcomeEffectInvariantsRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\FileMutationMustUseInstallerRule
+        arguments:
+            installerClass: App\MediaProcessing\Pipeline\Services\FileInstaller
+            fileUtilsClass: App\Core\Files\FileTransfer
+            bracketEditorClass: App\MediaProcessing\Metadata\VersionTagEditor
+            allowlistedClasses:
+                # The unit test that exercises the low-level install swap in isolation.
+                - Tests\Unit\Core\Files\FileTransferInstallNewVersionTest
+                # The same swap with its output on another disk.
+                - Tests\Unit\Core\Files\FileTransferInstallFromAnotherDiskTest
+                # The swap over an NFO file, which the write switch refuses.
+                - Tests\Unit\Core\Files\FileTransferNfoGateTest
+                # The unit test that exercises the version-tag path computation in isolation.
+                - Tests\Unit\MediaProcessing\Metadata\VersionTagEditorTest
+                # Live preview on Settings → Tasks; it never writes a file.
+                - App\MediaProcessing\Metadata\VersionTagPreview
+        tags:
+            - phpstan.rules.rule
+    -
+        # rename() and copy() both lie across filesystems: PHP performs its own unverified
+        # copy behind rename()'s EXDEV and reports nothing but true/false, so a "rename" of
+        # a 30 GB file can be a 30 GB copy that nothing checked and that leaves a partial
+        # file under a real name when it dies. Media bytes go through FileTransfer.
+        #
+        # ⚠ THE ALLOWLIST DOES NOT MEAN "THIS CALL IS FINE". It means "this is not a media
+        # file". Every entry below writes its own small file where a same-directory rename's
+        # atomicity IS the property wanted; an entry without a reason is a hole, not a
+        # decision. If a new caller needs media bytes moved, it uses the engine.
+        class: Tests\PHPStan\Rules\FileTransferMustBeUsedRule
+        arguments:
+            namespacePrefix: 'App\'
+            allowlistedClasses:
+                # The engine itself — this is where the raw calls belong.
+                - App\Core\Files\FileTransfer
+                # ⚠ Database staging must NOT go near media logic, and specifically must
+                # never become a copy: a copy writes into the inode every open SQLite
+                # connection is still holding, while a rename swaps the directory entry and
+                # leaves that inode intact for them. The class docblock is the long version.
+                - App\Core\Database\SqliteFileSwap
+                - App\Core\Database\DatabaseEpoch
+                - App\Core\Database\Migration\MigrationState
+                # Write-temp-then-rename, for the app's own small documents. The rename is
+                # within one directory by construction, which is what makes the write atomic.
+                - App\Config\Writing\ConfigJsonStore
+                - App\Core\Lifecycle\PowerIntentFile
+                - App\Core\Diagnostics\AppProcessTableCache
+                # A cached catalog icon under the data root, not a media file. Two workers
+                # may fetch the same icon at once, so the entry is written beside itself
+                # and renamed over, or a reader opens half an icon.
+                - App\ImageCache\IconCacheStore
+                # Artwork cache entries stay in one directory and replace complete cache files.
+                - App\ImageCache\ArtworkCacheStore
+                # An embedded text cache manifest under the data root, not a media file. It
+                # is written beside itself and renamed over, so a reader never sees half of one.
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore
+                # Log rotation: the archive sits beside the live file, and the sink has to
+                # keep writing through a rotation it lost the race on.
+                - App\Core\Logging\FileLogSink
+                # The live task log keeps one older file beside the one a viewer follows.
+                - App\Core\Logging\LiveLogSink
+                # Backups and support bundles: archives of the app's own state, into
+                # directories the user chose for exactly that.
+                - App\Backup\BackupService
+                - App\Backup\BackupArchive
+                - App\Backup\BackupStaging
+                - App\Backup\SupportExport\SupportExportService
+                # Library lists: a staging folder renamed into place beside it, in the folder
+                # the user chose for them, which a library may not hold.
+                - App\Backup\LibraryList\LibraryListExporter
+                # Tool provisioning and updates: a downloaded artifact is activated by
+                # renaming a staging directory over the target, which is what makes an
+                # install atomic to a reader.
+                - App\Tools\Provisioning\CurlToolDownloader
+                - App\Tools\Provisioning\ToolInstaller
+                - App\Updates\UpdateInstaller
+        tags:
+            - phpstan.rules.rule
+    -
+        # A file or folder created outside the data root lands at the service umask unless it
+        # goes through FileTransfer, which gives it the permissions its folder implies. On a
+        # package that umask is 0027, so a library file the app made is one the rest of the
+        # library's group cannot change. Use FileTransfer::writeFile() or createDirectory().
+        #
+        # The allowlist means "this caller never creates anything in a library", and each
+        # group below says why. An entry without a reason is a hole.
+        class: Tests\PHPStan\Rules\FileCreationMustUseFileTransferRule
+        arguments:
+            namespacePrefix: 'App\'
+            allowlistedClasses:
+                # The engine, and the mkdir() wrapper only it and TempPathProvider call.
+                - App\Core\Files\FileTransfer
+                - App\Core\Utils\DirectoryMaker
+                # Probes that create one entry and remove it in the same call: the write probe's
+                # test file, provisioning's ownership probe in the database directory, and the
+                # device probe's hard link in `.tmp/`.
+                - App\Core\Files\DirectoryWriteProbe
+                - App\Config\Loading\DatabaseDirectoryPreflight
+                - App\Core\Files\DeviceIdentity
+                # Staging in a library's `.tmp/`, placed by FileTransfer, which settles the
+                # file it renames into place. touch() only stamps the staging file's mtime.
+                - App\Core\Files\UploadStaging
+                - App\Tasks\User\Manage\UploadFiles
+                - App\Tasks\User\Subtitles\ConvertSubtitles
+                - App\Tasks\User\Subtitles\FixSubtitleFiles
+                # A rewrite in place of a subtitle that exists, which keeps its inode, mode
+                # and group, or a scratch track under the temp directory.
+                - App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner
+                - App\MediaProcessing\Subtitles\SubtitleHelper
+                - App\MediaProcessing\Subtitles\SubtitlesWorkflow
+                # touch() on a file that exists, which sets its mtime and creates nothing:
+                # a trashed original, a rejected output kept for inspection, a future date, a
+                # session file that keeps the time of its last request.
+                - App\MediaProcessing\Pipeline\Services\FileInstaller
+                - App\Tasks\User\Audio\FixAudioDelay
+                - App\MediaProcessing\Metadata\Providers\AbstractMetadataProvider
+                - App\Tasks\Housekeeping\SessionFileSweeper
+                # Scratch under the temp directory, `<data root>/temp` or the configured
+                # working directory, which nothing outside the app reads.
+                - App\Tasks\User\Subtitles\EmbedSubtitles
+                - App\MediaProcessing\Subtitles\Embedding\BlankForcedSubtitleInserter
+                - App\MediaProcessing\Splitting\SplitPartWriter
+                - App\Library\Scanner\Parallel\LaneInbox
+                - App\Library\Scanner\Parallel\LaneProgressWriter
+                - App\Library\Scanner\Parallel\LaneSupervisor
+                - App\Library\Scanner\Parallel\ParallelEnrichmentCoordinator
+                - App\Notifications\Script\ScriptProcess
+                # The embedded text cache and the received-subtitle staging under
+                # `<data root>/runtime`. StyledAssCheck's `.styling` finding sits beside a
+                # cached track there.
+                - App\MediaProcessing\Subtitles\Analysis\StyledAssCheck
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionQueue
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractor
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore
+                - App\MediaProcessing\Subtitles\Received\ReceivedSubtitleStaging
+                # HLS segments under the transcode directory, `<data root>/transcode` or the
+                # configured one, which only the player reads.
+                - App\Streaming\HlsProcessSupervisor
+                - App\Streaming\HlsSessionManager
+                - App\Web\Controllers\FileStreamController
+                # The app's own state under the data root: runtime markers, locks, caches,
+                # logs, the config document, the claim code, the network notice, the notice of a
+                # removed claim code, the record of a port change, the earlier hub history note, the
+                # record of the webhooks an app may have saved late, the metadata providers' shared
+                # turns, the addresses of the Plex connections' host names, the names of this computer that
+                # only the resolver gives, and the data root's own folders.
+                - App\Config\Deployment\ClaimCodeFile
+                - App\Config\Deployment\ListenScopeNotice
+                - App\Config\Deployment\PortChangeNotice
+                - App\Config\Deployment\MercureHistoryReset
+                - App\Config\Deployment\RetiredClaimCodeNotice
+                - App\Config\Loading\ConfigDocumentLoader
+                - App\Config\Loading\DirectoryValidator
+                - App\Config\Writing\ConfigJsonStore
+                - App\Core\Background\BackgroundLauncher
+                - App\Core\Database\Migration\MigrationLock
+                - App\Core\Database\Migration\MigrationRunnerLauncher
+                - App\Core\Database\Migration\MigrationRunnerStartClaim
+                - App\Core\Database\Migration\MigrationState
+                - App\Core\Diagnostics\AppProcessTableCache
+                - App\Core\Diagnostics\DirectorySizeReport
+                - App\Core\Diagnostics\WebTierActivityStamp
+                - App\Core\Files\SilentShares
+                - App\Core\Lifecycle\PowerIntentFile
+                - App\Core\Logging\BootError
+                - App\Core\Logging\BootErrorLog
+                - App\Core\Logging\FileLogSink
+                - App\Core\Logging\JobChildLog
+                - App\Core\Logging\LiveLogSink
+                - App\Core\Logging\LogArchive
+                - App\Core\Process\DetachedProcess
+                - App\Core\Process\NonInheritingSpawn
+                - App\Core\Process\ProcessBootLatch
+                - App\Core\Utils\GzipFile
+                - App\ImageCache\ArtworkCacheStore
+                - App\ImageCache\IconCacheStore
+                - App\Library\Libraries\Location\MediaLocationMoveJournal
+                - App\Library\Scanner\ScanWalkRecord
+                - App\MediaServer\Notify\RemovalLedgers
+                - App\MediaServer\NfoReads\NfoReadLedgers
+                - App\MediaTable\OnlinePresets\OnlinePresetListStore
+                - App\MediaTable\OnlinePresets\OnlinePresetTurn
+                - App\MetadataProvider\MetadataProviderRateLimiter
+                - App\MetadataProvider\MetadataProviderRateLimiters
+                - App\Web\PresetBrowser\LibraryDrawTurn
+                - App\MediaServer\Notify\RequestPacer
+                - App\MediaServer\SeriesWriters\SeriesWriters
+                - App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers
+                - App\Notifications\NotificationSenderLauncher
+                - App\Notifications\NotificationSenderLock
+                - App\Tasks\Execution\TaskWorkerLauncher
+                - App\Tasks\Scripts\ScriptTaskProbeLauncher
+                - App\Tasks\Scripts\ScriptTaskProbeRun
+                - App\Tools\Provisioning\CurlToolDownloader
+                - App\Tools\Provisioning\ToolInstaller
+                - App\Updates\UpdateInstaller
+                - App\Web\PlexProvider\PlexProviderActivity
+                - App\Web\PlexProvider\PlexProviderHostAddresses
+                - App\Core\Net\ThisMachineNamesFile
+                - App\Web\PlexProvider\PlexProviderKeyFile
+                - App\Web\Security\DownloadTicket
+                - App\Web\Security\LoopbackRelaySighting
+                - App\Web\Security\PlainHttpVisitorSighting
+                - App\Web\Security\RefusedHostNames
+                - App\Web\Security\RuntimeKeyFile
+                - App\Web\Security\UntrustedProxySighting
+                - App\Web\Services\ChangedFolderScanLock
+                - App\Web\Setup\WebhookPortMoveLock
+                - App\Web\Setup\UnconfirmedWebhookSaves
+                - App\ImageCache\PosterFetchLane
+                - App\Web\Query\PreparedSortFiles
+                - App\Web\Services\CliViewerTurn
+                - App\Web\WebKernel
+                # The databases, in db_dir, which may sit outside the data root. They hold the
+                # credentials, so they keep the umask on purpose, and PrivateDataFile makes the
+                # database files and the backups the app account's alone.
+                - App\Core\Files\PrivateDataFile
+                - App\Core\Database\DatabaseEpoch
+                - App\Core\Database\RuntimeDatabase
+                - App\Core\Database\SqliteFileSwap
+                # Small markers about the databases, in the runtime directory under the data
+                # root, which nothing outside the app reads.
+                - App\Core\Database\DatabaseDamageMarker
+                - App\Core\Database\DatabaseOpenedRecord
+                - App\Core\Database\NewDatabaseConsent
+                - App\Core\Database\DatabaseRecoveryLock
+                - App\Backup\RestoreLock
+                - App\Backup\BackupRunLock
+                - App\Core\Database\LandedRestoreFile
+                - App\Auth\RecoveryAccount
+                - App\Web\Services\DatabaseRecoveryCodes
+                # Backups, support bundles and the restore report, in folders the user chose
+                # for them. They hold the configuration and its keys, so they keep the umask.
+                - App\Backup\BackupService
+                - App\Backup\LandingBackup
+                # The run folders where a backup is made, beside the database in the data root.
+                - App\Backup\BackupWorkingFolder
+                - App\Backup\PendingConfigRestore
+                - App\Backup\RestoreReportService
+                - App\Backup\SupportExport\SupportExportService
+                - App\Backup\SupportExport\SupportLogExportService
+                # Library lists, in the folder the user chose for them, which a library may not
+                # hold. They list titles and paths and carry no key, so they keep the umask too.
+                - App\Backup\LibraryList\LibraryListExporter
+                # A saved watch history, in a folder of the data root no library holds. It says what
+                # people watched, so it is made 0700 with 0600 files rather than by the umask.
+                - App\MediaServer\WatchHistory\WatchHistoryWriter
+                - App\MediaServer\WatchHistory\WatchWriteLog
+                # Export Table View as CSV, in the data root's exports folder, which no library holds and
+                # the browser downloads from, so the file keeps the umask.
+                - App\Tasks\System\ExportAsCsvSystemTask
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\MutatingTaskMustClaimRule
+        arguments:
+            baseProcessorClass: App\Tasks\Batch\Processors\AbstractBatchProcessor
+            taskAttributeClass: App\Tasks\Contracts\Task
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\TaskResultMustCarryReportRule
+        arguments:
+            baseProcessorClass: App\Tasks\Batch\Processors\AbstractBatchProcessor
+            taskNamespacePrefixes:
+                - App\Tasks\User\
+                - App\Tasks\Extraction\
+            resultClass: App\Core\Models\Result
+            outcomeClass: App\Tasks\Batch\Results\ProcessOutcome
+            builderClass: App\Tasks\Batch\Results\ProcessOutcomeBuilder
+            # The checks each task does not pass yet. The rule fails an entry that no longer
+            # applies.
+            allowlist:
+                'App\Tasks\User\Manage\RenameFiles': [passthrough]
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\TaskSkipReasonMustBeDeclaredRule
+        arguments:
+            skipClass: App\Tasks\Batch\Results\TaskSkip
+            attributeClass: App\Tasks\Batch\Results\SkipReason
+            itemResultClass: App\Tasks\Batch\Results\ItemResult
+            outcomeClass: App\Tasks\Batch\Results\ProcessOutcome
+            baseProcessorClass: App\Tasks\Batch\Processors\AbstractBatchProcessor
+            coveredNamespacePrefixes:
+                - App\
+            # The engine words its own reasons as FileReport::REASON_* constants.
+            engineNamespacePrefixes:
+                - App\Tasks\Batch\
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\DateDisplayMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\SinglePathNormalizerRule
+        arguments:
+            allowlistedClasses:
+                # The single canonical path normalizer (see CODING_STANDARDS "Paths").
+                - App\Core\Utils\PathNormalizer
+        tags:
+            - phpstan.rules.rule
+    -
+        # escapeshellarg() DELETES `%`, `!` and `"` on Windows (it replaces each with a
+        # space), so a command built by concatenating it addresses a nonexistent path for
+        # any media file carrying one — silently. Commands are argv lists now; see
+        # App\Core\Process\CommandLine. Everything allowlisted below must build a string
+        # because a real shell is unavoidable there, and each says why in its docblock.
+        class: Tests\PHPStan\Rules\ShellArgumentMustUseCommandLineRule
+        arguments:
+            allowlistedClasses:
+                # POSIX rendering delegates to escapeshellarg(), where it is correct.
+                - App\Core\Process\CommandLine
+                # Supplies the quoted program token for the shell-string builders below.
+                - App\Core\Process\ToolPathResolver
+                # Builds a POSIX `sh -c` / `bash -c` script — a shell by construction.
+                - App\Core\Utils\ProcessUtils
+                # POSIX branch backgrounds through a real shell (`… & echo $!`), which is
+                # the only way to learn the detached child's pid. Windows takes argv.
+                - App\Tasks\Execution\TaskWorkerLauncher
+                - App\Core\Background\BackgroundLauncher
+                - App\Streaming\HlsProcessSupervisor
+            allowlistedPrefixes:
+                # The suite must be able to CALL the hazard: something has to pin that
+                # escapeshellarg() still deletes `%` on Windows, or this whole change is
+                # only asserted against a problem nobody has shown is present. Test code
+                # is not deployed.
+                - Tests        tags:
+            - phpstan.rules.rule
+    -
+        # SqliteStatementRunner's single-row helpers append their own `LIMIT 1`, so a
+        # caller that supplies one produces `... LIMIT 1 LIMIT 1` — a prepare failure on
+        # every call (it shipped in TaskPresetRepository::deletePreset(), a680475).
+        # A LIMIT inside a subquery is legal and common here, so the rule only reports a
+        # LIMIT at parenthesis depth 0.
+        class: Tests\PHPStan\Rules\FetchOneMustNotIncludeLimitRule
+        arguments:
+            runnerClass: App\Core\Database\SqliteStatementRunner
+            # Pass the caller's SQL to fetchOne() unwrapped: a top-level LIMIT breaks.
+            appendingMethods:
+                - fetchOne
+                - fetchScalarInt
+            # Wraps the caller's SQL in a subquery first: a top-level LIMIT is redundant.
+            wrappingMethods:
+                - exists
+        tags:
+            - phpstan.rules.rule
+    -
+        # A fetchAll() over media_files scoped only by a path range, which is how one folder
+        # becomes a third of the library. The folder-growth read took 264 MB and the folder
+        # expansion 402 MB, against a 256 MB web tier. QueryPlanAuditor watches plan shape,
+        # and the folder expansion planned as a MULTI-INDEX OR seek and still returned
+        # a whole music library's rows. Bounds the rule accepts are a top-level LIMIT, an `=`/IN on a
+        # row-identifying column, or a bare-aggregate projection; suppress a verified-safe
+        # read in the SQL itself with `/* bulk-read-allow */` and a comment saying what
+        # bounds it.
+        class: Tests\PHPStan\Rules\BulkReadMustBeBoundedRule
+        arguments:
+            runnerClass: App\Core\Database\SqliteStatementRunner
+            # The helpers that materialize the whole result set. fetchUntil() streams and
+            # is deliberately absent.
+            methods:
+                - fetchAll
+                - fetchColumnList
+        tags:
+            - phpstan.rules.rule
+    -
+        # A URL in this app routinely carries a credential (Servarr `?apikey=`, Plex
+        # `?X-Plex-Token=`, the external API `?token=`), so logging one raw writes a live
+        # key into logs/ — which is the artifact operators paste into bug reports. The
+        # leak shipped in HttpClient::request() and repeated ~50x per page load.
+        # Name-based by necessity: a URL is a string, so the variable name is the only
+        # signal the type system leaves. Redacting a URL with no secret is a no-op, so
+        # a false positive costs nothing to satisfy.
+        class: Tests\PHPStan\Rules\LoggedUrlMustBeRedactedRule
+        arguments:
+            loggerInterfaces:
+                - App\Core\Logging\LoggerInterface
+            resultClasses:
+                - App\Core\Models\Result
+            allowlistedClasses:
+                # The redactor itself, and the URL-building helper it protects.
+                - App\Core\Net\UrlRedactor
+        tags:
+            - phpstan.rules.rule
+    -
+        # The sibling of the URL rule, for the other shape a secret travels in. A
+        # detached child starts with an empty environment, so a launcher forwards its
+        # credentials as a `NAME='value' ` prefix on the command it shells out — and
+        # TaskWorkerLauncher logged that command verbatim, writing the Mercure publisher
+        # JWT key in plaintext into the production app.log/index.log/scheduler.log on
+        # every worker spawn. Same name-based necessity, same no-op-if-clean escape.
+        class: Tests\PHPStan\Rules\LoggedCommandMustBeRedactedRule
+        arguments:
+            loggerInterfaces:
+                - App\Core\Logging\LoggerInterface
+            resultClasses:
+                - App\Core\Models\Result
+            allowlistedClasses:
+                # The redactor itself.
+                - App\Core\Process\CommandRedactor
+        tags:
+            - phpstan.rules.rule
+    -
+        # The column/filter catalogs memoize themselves into a `static …Memo` for the
+        # life of the process, which under worker mode spans thousands of requests. That
+        # is only correct while the catalog is a pure fold over its own constants — the
+        # moment one reads the request or config, the first request through a worker bakes
+        # its answer in for every later one, silently and only under load. So a class that
+        # declares a memo may not touch runtime state at all.
+        class: Tests\PHPStan\Rules\ConstantFoldedCatalogMustStayPureRule
+        arguments:
+            forbiddenFunctions:
+                # The environment, the clock, randomness, and the filesystem: four ways
+                # for two calls in the same process to disagree.
+                - getenv
+                - time
+                - microtime
+                - hrtime
+                - date
+                - rand
+                - mt_rand
+                - random_int
+                - uniqid
+                - file_get_contents
+                - file_exists
+                - filemtime
+                - glob
+                - scandir
+            forbiddenClasses:
+                # Config is injected everywhere else; a static reach for it from inside a
+                # catalog would be exactly the settings-driven label this rule exists for.
+                - App\Config\Config
+        tags:
+            - phpstan.rules.rule
+    -
+        # A parameter named for a credential (password, API key, JWT, bearer token)
+        # that is missing #[\SensitiveParameter] writes the live value into logs/
+        # the moment an exception is traced. Name-based by necessity: a secret is a
+        # string. Booleans named after a secret ($hasApiKey) are flags, not values.
+        # $token that is a lease / path segment / search atom is coincidental.
+        class: Tests\PHPStan\Rules\SensitiveParameterMustBeAttributedRule
+        arguments:
+            allowlistedMethods:
+                # Path-wrapping in the boot banner: $token is a path segment.
+                - App\Core\Diagnostics\StartupBanner::splitPath
+                # Background-runner lease: $token / $instanceToken identify
+                # the lock, they are not credentials. $processToken is a PID used
+                # to isolate temp files across workers.
+                - App\Core\Background\BackgroundRunner::acquireLease
+                - App\Core\Background\BackgroundRunner::loop
+                - App\Core\Background\BackgroundRunner::recycle
+                - App\Core\Process\ProcessLeaseRepository::claim
+                - App\Core\Process\ProcessLeaseRepository::release
+                - App\Core\Process\ProcessLeaseRepository::takeOver
+                - App\Core\Process\ProcessLeaseStatus::__construct
+                - App\Core\Process\RuntimeProcessContext::setProcessToken
+                # Search-query lexer: $token is an `id:123` atom, not a bearer.
+                - App\Web\Query\SearchQueryParser::matchIdOperator
+        tags:
+            - phpstan.rules.rule
+    -
+        class: Tests\PHPStan\Rules\NoBracketPrefixInLogMessageRule
+        tags:
+            - phpstan.rules.rule
+    -
+        # Media identity is durable: the media_titles → media_volumes → media_entries →
+        # media_items chain outlives the files that point at it, which is what makes a
+        # returning file reconnect to the SAME item id (and keep its tags, Servarr links
+        # and probe state). Only the explicit user-confirmed purge may break it. This has
+        # been broken by a cleanup helper before — deleteOrphanedMediaTitlesInScope() ran
+        # the orphan sweep from the per-scan cleanup path, purging identity for every
+        # title whose files merely happened to be absent that run.
+        class: Tests\PHPStan\Rules\IdentityDeleteMustUsePurgerRule
+        arguments:
+            repositoryClass: App\Library\Identity\MediaIdentityPurgeRepository
+            methods:
+                - deleteOrphanedMediaItems
+                - deleteOrphanedMediaEntries
+                - deleteOrphanedMediaVolumes
+                - deleteOrphanedMediaTitles
+            # The second half of the fence. Fencing the method names alone leaves it one
+            # line wide: a `DELETE FROM media_titles` hand-written in some other repository
+            # never touches those methods, and is the likelier shape — whoever writes it is
+            # not thinking about identity at all, they are tidying rows their own feature
+            # created. `media_files` is deliberately NOT here: purging file rows is
+            # ordinary work, and keeping media_item_id on them is the self-healing.
+            identityTables:
+                - media_titles
+                - media_volumes
+                - media_entries
+                - media_entry_items
+                - media_items
+            allowlistedClasses:
+                # The explicit, user-confirmed purge — the one sanctioned caller.
+                - App\Library\Cleanup\LibraryDataPurger
+            allowlistedPrefixes:
+                # The suite has to be able to call the hazard: MediaIdentityRepositoryTest
+                # and MediaFileRepositoryCleanupTest exist precisely to pin that these
+                # deletes are ref-counted and refuse a still-referenced row.
+                - Tests\
+            sqlOwnerClasses:
+                # replaceItemEntryLinks() rewrites an item's media_entry_items rows. The
+                # chain repository still may not call the deleteOrphaned*() methods.
+                - App\Library\Identity\MediaIdentityRepository
+        tags:
+            - phpstan.rules.rule
+    -
+        # `media_files` is the append-only backbone: no row is ever hard deleted and every
+        # rename inserts a NEW row, so a column is paid for on every row of a table that
+        # only grows (~137k live rows and climbing), forever. Owner rule, standing — a new
+        # fact goes in a side table keyed by media_file_id, in media_file_events, or in a
+        # cache. media_files.trashed_path shipped in V40 and was evicted one version later
+        # by V41EvictTrashedPathToSideTable; this reports the ALTER at the line that writes
+        # it rather than as whole-schema drift minutes into an integration suite.
+        class: Tests\PHPStan\Rules\MediaFilesBackboneMustNotGrowRule
+        arguments:
+            table: media_files
+            # addGeneratedColumnIfMissing() is deliberately absent: a generated column is
+            # computed on read and stores nothing per row (which is why the backbone test
+            # exempts `directory` too). So are the drop/rename verbs — neither widens a row.
+            addColumnMethods:
+                - addColumnIfMissing
+            sqlMethods:
+                - exec
+                - query
+                - prepare
+        tags:
+            - phpstan.rules.rule
+    -
+        # A media_files row records one version of a file, so its path, name, size, mtime,
+        # edge hash and creation time are written once. A changed file gets a new row.
+        class: Tests\PHPStan\Rules\MediaFilesVersionColumnsAreWriteOnceRule
+        arguments:
+            table: media_files
+            versionColumns:
+                - file_path
+                - filename
+                - file_extension
+                - file_size
+                - file_mtime
+                - edge_hash
+                - created_at
+            allowlistedClasses:
+                # Restores whitespace an older scan trimmed from stored paths. The path is
+                # respelled, not repointed, as CODING_STANDARDS "Schema changes" lists.
+                - App\Core\Database\Migration\Steps\V123TrimmedPathRepair
+            allowlistedPrefixes:
+                # Fixtures seed rows in every shape a test needs.
+                - Tests\
+            fillableColumns:
+                # A file that could not be read when its row was written has no edge hash, and a
+                # scan fills it. A stored hash is never rewritten.
+                edge_hash:
+                    - App\Library\Files\MediaFileLifecycleRepository
+        tags:
+            - phpstan.rules.rule
+    -
+        # FrankenPHP worker mode: the container is built once per process and then serves
+        # thousands of requests, so anything written onto $this outlives the request that
+        # produced it. The first request through each worker would pin its answer for every
+        # later one — silently, only under load, and differently per worker, so it
+        # reproduces on the production box and nowhere else. Type-driven, so it says
+        # nothing about ordinary constructor injection of collaborators.
+        class: Tests\PHPStan\Rules\NoRequestStateOnLongLivedServiceRule
+        arguments:
+            # Built fresh per request and dead at the end of it: neither the object nor a
+            # value read off it may be written onto a service.
+            perRequestTypes:
+                - App\Web\Http\Request
+            # The opposite case, and the one that would make a naive version of this rule
+            # useless: these two ARE DI singletons, and holding one is mandatory ("Tasks
+            # get RunOptions as $this->runOptions from ProvidesCommonServices; anything
+            # else injects it") — 73 sites in this tree do exactly that, correctly. Only a
+            # value FROZEN out of one is the bug: "read them live at use time, never latch
+            # a value in a constructor" (CODING_STANDARDS, "Task options").
+            perRunSingletonTypes:
+                - App\Config\Cli\RunOptions
+                - App\Tasks\Execution\TaskRunOptions
+            superglobals:
+                - _GET
+                - _POST
+                - _REQUEST
+                - _COOKIE
+                - _SERVER
+                - _FILES
+                - _SESSION
+            allowlistedClasses:
+                # The per-request object itself: populating its own fields from the
+                # request is what it is for.
+                - App\Web\Http\Request
+            allowlistedPrefixes:
+                # A test double or fixture that snapshots $_GET, or the option set an
+                # applier just produced, is not a worker-lifetime service — and a test that
+                # could not hold the thing it asserts about could not assert about it.
+                - Tests\
+        tags:
+            - phpstan.rules.rule
+    -
+        # The function-shaped siblings of NoEchoForLoggingRule. error_log() writes to
+        # whatever the SAPI decided its error log is — not logs/, and deaf to
+        # minimum_log_level, --silent and the per-task log redirect; it is banned outright
+        # (bin/check-port.php says so in prose, and both surviving mentions in src/ and
+        # web/ are records of it being REMOVED). trigger_error()/user_error() hand the
+        # message to whichever error handler happens to be installed. var_dump(),
+        # debug_print_backtrace() and output-mode print_r()/var_export() write straight
+        # into the response body.
+        class: Tests\PHPStan\Rules\NoDiagnosticOutputRule
+        arguments:
+            # Per FUNCTION, not per class: an exemption for the one call a class genuinely
+            # needs must not hand it the rest of the family. Neither entry below has any
+            # business calling error_log() or var_dump(), and neither may.
+            allowlistedClasses:
+                # The documented getValue()-on-a-failure tripwire. Deliberately NOT a log
+                # line: it must fire regardless of threshold, because it marks a contract
+                # violation in the caller. See CODING_STANDARDS "Result Class".
+                App\Core\Models\Result:
+                    - trigger_error
+                # A stream wrapper standing in for the Drive filesystem, whose whole job is
+                # to reproduce the hazard: a read that fails AND raises a PHP warning while
+                # doing it. trigger_error() is the only way to raise E_USER_WARNING, and
+                # without it the production code's warning handling is asserted against a
+                # condition nobody has shown is present. The suite has to be able to call
+                # the hazard — the same reason ShellArgumentMustUseCommandLineRule exempts
+                # test code. Note this is a single named class, not a Tests\ prefix: the
+                # error_log()/var_dump() half of this rule still applies to tests.
+                Tests\Unit\Library\Scanner\UnreadableStreamWrapper:
+                    - trigger_error
+                # The file transfer engine classifies a write failure from what PHP
+                # recorded about it, and the two failures it must NOT retry — no space and
+                # permission denied — are exactly the two a development machine never produces.
+                # The test raises those warnings so error_get_last() carries them, for the
+                # same reason as the stream wrapper above.
+                Tests\Unit\Core\Files\FileTransferTest:
+                    - trigger_error
+                # The same engine names a share that stopped answering from what PHP recorded
+                # about the failed write, such as "Host is down", which a development machine
+                # never produces either.
+                Tests\Unit\Core\Files\FileTransferShareStoppedAnsweringTest:
+                    - trigger_error
+                # A stream wrapper standing in for a full disk. It raises the notice PHP
+                # raises for a failed write, so a test can show that no log writer lets it
+                # reach the error handler while it holds its lock.
+                Tests\Support\Logging\FullDiskStream:
+                    - trigger_error
+        tags:
+            - phpstan.rules.rule
+    -
+        # A name in App\ points at its own layer or a lower one. The layers, the vocabulary
+        # types and the allowed edges are constants on the rule class, and
+        # CODING_STANDARDS.md "Layers" documents them.
+        class: Tests\PHPStan\Rules\LayerDependencyMustPointDownRule
+        tags:
+            - phpstan.rules.rule
+    -
+        # No connection type named in App\ outside its adapter and the migration steps. The
+        # types come from the modules, and the allowlist on the rule class names each file
+        # still doing it, with its row in CONNECTIONS.md "What a new type does not get".
+        class: Tests\PHPStan\Rules\ConnectionTypeMustNotBeSwitchedOnRule
+        tags:
+            - phpstan.rules.rule
+    -
+        # No media kind spelling decides anything in App\ outside MediaKind, the adapters,
+        # the migration steps and the schema. The spellings come from the enum, and no file
+        # is allowlisted. docs/MEDIA_KINDS.md is the contract.
+        class: Tests\PHPStan\Rules\MediaKindMustNotBeSpelledRule
+        tags:
+            - phpstan.rules.rule
+    -
+        # No class of an adapter folder named in App\ outside App\Connections and App\Kernel,
+        # so every caller reaches an adapter through a port. The allowlist on the rule class
+        # names each file still doing it, with its row in CONNECTIONS.md "What a new type does
+        # not get".
+        class: Tests\PHPStan\Rules\ConnectionAdapterMustNotBeNamedRule
+        tags:
+            - phpstan.rules.rule
+    -
+        # putenv() in App\ only where a class owns the process environment. Each entry
+        # publishes a child's identity, consumes a one-shot handover, or sets a boot value.
+        # See CODING_STANDARDS.md "The process environment".
+        class: Tests\PHPStan\Rules\ProcessEnvironmentWriteMustBeOwnedRule
+        arguments:
+            allowlistedClasses:
+                # Publishes the running job's identity for its subprocesses and clears it in
+                # a finally, so the next job on this worker starts clean.
+                - App\Tasks\Execution\TaskWorkerService
+                # Publish the new run's job id for the one-run CLI process that created it.
+                - App\Tasks\Execution\TaskJobLifecycle
+                - App\Tasks\Cli\SystemTaskCliExecutor
+                - App\Tasks\Cli\CliTaskRunner
+                # Consumes the lease token its launcher handed over, so no successor inherits it.
+                - App\Core\Background\BackgroundRunner
+                # Points the database path at a development copy once, at boot.
+                - App\Core\DevDatabaseOverride
+                # propagateToEnvironment() hands the resolved hub settings to a spawned subprocess.
+                - App\Realtime\Mercure\MercureSettings
+        tags:
+            - phpstan.rules.rule
+    -
+        # src/ and bin/ ask App\Core\Platform\HostPlatform which operating system this is,
+        # and never read PHP_OS_FAMILY, PHP_OS or a DIRECTORY_SEPARATOR comparison. The enum
+        # is the one reader. See CODING_STANDARDS.md "The host platform".
+        class: Tests\PHPStan\Rules\HostPlatformMustBeAskedRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        class: Tests\PHPStan\Rules\LogCategoryMustBeDeclaredRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        class: Tests\PHPStan\Rules\WallClockElapsedRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        class: Tests\PHPStan\Rules\JsonEncodeMustUseJsonRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        class: Tests\PHPStan\Rules\JsonDecodeMustUseJsonRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # JSON a request carries in a field or a parameter is decoded only by
+        # App\Core\Http\RequestJson, under the limits of a request body. The collector follows
+        # a value read from a request through variables and calls. See docs/SECURITY.md
+        # "Request bodies".
+        class: Tests\PHPStan\Collectors\RequestInputFlowCollector
+        tags:
+            - phpstan.collector
+    -
+        class: Tests\PHPStan\Rules\RequestInputMustUseRequestJsonRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        class: Tests\PHPStan\Rules\IsWritableMustNotDecideRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # Scan code hands a media server, a media manager, a metadata provider, or the change
+        # feed no plain path, only the scan's ScanFence or the ScanPaths it selected, and only
+        # scan code builds a fence over selected paths. See docs/LIBRARY_SCAN_CONTRACT.md "A scan
+        # over selected paths stays inside them".
+        class: Tests\PHPStan\Rules\ScanWorkStaysInsideItsPathsRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # No task key spelled in src/ or bin/ outside its declaration: #[Task(key:)], a system
+        # TaskDefinition, a media server descriptor's task keys. The migration steps and the
+        # schema are exempt. The keys come from tools/task-keys.json, so no other hex text
+        # matches. See CODING_STANDARDS.md "Task identity".
+        class: Tests\PHPStan\Rules\TaskKeyMustNotBeSpelledRule
+        tags:
+            - phpstan.rules.rule
+
+    -
+        # A file under a listed folder, examples/script-tasks or src/Tasks/User/Find, names only PHP
+        # built-ins, classes marked #[ScriptTaskApi] and classes in its own folder, which is the
+        # contract a script task holds to. See CODING_STANDARDS.md "Script tasks — the public set".
+        class: Tests\PHPStan\Rules\ScriptTaskApiOnlyRule
+        tags:
+            - phpstan.rules.rule

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "TMDB Match Review",
+  "category": "TMDB",
+  "description": "Finds titles whose TMDB match needs a look: the sources disagree on the TMDB ID, or TMDB found the title by a search.",
+  "keywords": ["match", "review", "ID conflict", "search", "metadata provider"],
+  "config": {
+    "rules": [
+      {
+        "source": "themoviedb_title",
+        "field": "id_conflict",
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "connector": "or"
+      },
+      {
+        "source": "themoviedb_title",
+        "field": "match_method",
+        "operator": "eq",
+        "values": [
+          "search"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

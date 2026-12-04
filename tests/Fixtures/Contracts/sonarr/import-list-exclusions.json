@@ -1,0 +1,40 @@
+{
+    "product": "sonarr",
+    "case": "import-list-exclusions",
+    "product_version": "4.0.19.3007",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The exclusion collection a delete-with-exclusion is supposed to create a row in. Route AND entity differ per product — measured 2026-09-01: Sonarr /importlistexclusion {id,title,tvdbId}; Radarr /exclusions (404 on the Sonarr route) {id,movieTitle,movieYear,tmdbId}; Lidarr /importlistexclusion {id,artistName,foreignId}. LidarrAlbumClient::deleteAlbum() reads foreignId here.",
+    "trimmed": {
+        "/": 535
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://sonarr.fixture/api/v3/importlistexclusion",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:40 GMT"
+        },
+        "body": [
+            {
+                "tvdbId": 267582,
+                "title": "Xehwfcy Bgb",
+                "id": 1
+            },
+            {
+                "tvdbId": 85225,
+                "title": "Iaj Tfugj Fbvf",
+                "id": 2
+            },
+            {
+                "tvdbId": 954734,
+                "title": "Fdde Lkzm Trvuntj mbig Auts Stitfd",
+                "id": 3
+            }
+        ]
+    }
+}

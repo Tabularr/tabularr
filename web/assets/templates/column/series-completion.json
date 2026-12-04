@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Series Completion",
+  "category": "Series",
+  "description": "Shows series and season completion, missing episodes, total duration, and total size.",
+  "keywords": ["TV", "episodes", "incomplete"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.kind",
+      "label": "Kind",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.volume_count",
+      "label": "Seasons",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.entry_count",
+      "label": "Episodes defined",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.entry_with_file_count",
+      "label": "Episodes with a file",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.missing_entry_count",
+      "label": "Episodes missing",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.completion_percent",
+      "label": "Title complete",
+      "width": "120px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "volume.number",
+      "label": "Season",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.entry_count",
+      "label": "Season episodes",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.missing_entry_count",
+      "label": "Season missing",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.completion_percent",
+      "label": "Season complete",
+      "width": "130px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.total_duration",
+      "label": "Total duration",
+      "width": "120px",
+      "format": "hms",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_title.total_file_size",
+      "label": "Total size",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
+use App\Tasks\Execution\History\TaskMonitorTab;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Jobs\TaskJob;
+use App\Web\Config\Icon;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\OptionName;
+use App\Web\Presenters\Progress;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The task monitor's progress band: the percent, how many files are done, the run's
+ * status, and a bar segmented in the outcome colors the tabs below it use.
+ *
+ * The modal shell renders it once, and every pull of `/files` sends it again out of band,
+ * so the counts and segments are the server's. Between pulls the Mercure progress event
+ * updates the percent, the status and the log line in place.
+ *
+ * @param int $jobId
+ * @param \App\Tasks\Jobs\TaskJob|array{} $job
+ * @param array{result_profile?: string} $definition
+ * @param array<string, int> $tabCounts Keyed by TaskMonitorTab value.
+ * @param string $startedAtIso Explicit-UTC start instant for the client estimate, or ''.
+ * @param bool $oob Whether this renders as an out-of-band swap.
+ */
+$jobId = Cast::toInt($jobId ?? 0);
+/** @var \App\Tasks\Jobs\TaskJob|array{} $job */
+$_job = $job ?? null;
+$job = $_job instanceof TaskJob ? $_job : null;
+$definition = is_array($definition ?? null) ? $definition : [];
+/** @var array<string, int> $tabCounts */
+$tabCounts = is_array($tabCounts ?? null) ? $tabCounts : [];
+$startedAtIso = Cast::toString($startedAtIso ?? '');
+$oob = (bool) ($oob ?? false);
+
+
+$profile = TaskResultProfile::tryFrom(strtolower(Cast::toString($definition['result_profile'] ?? 'mutation')))
+    ?? TaskResultProfile::Mutation;
+
+$status = $job !== null ? $job->status : 'queued';
+if ($job !== null && $job->cancelRequestedAt !== null && $status === 'running') {
+    $status = 'cancel_requested';
+}
+$isActive = JobLifecycle::isUnfinishedStatus($status);
+
+// The tab counts keep the counters honest while the job's own columns lag a batch behind.
+$tabCount = static fn(TaskMonitorTab ...$tabs): int => array_sum(array_map(
+    static fn(TaskMonitorTab $countTab): int => max(0, $tabCounts[$countTab->value] ?? 0),
+    $tabs,
+));
+
+$total = max($job !== null ? $job->resultTotal : 0, $tabCount(TaskMonitorTab::All));
+$evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged));
+$failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::Failed));
+$skipped = max($job !== null ? $job->resultSkipped : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Blocked));
+$done = min($total, $evaluated + $failed + $skipped);
+$scopeFileCount = $job !== null ? $job->scopeFileCount : 0;
+if ($profile !== TaskResultProfile::System) {
+    $scopeFileCount = max($scopeFileCount, $total);
+}
+
+// The server's percent is authoritative, because recomputing it from the counts makes the
+// bar jump backward when a pull lands between processor updates. Only a completed run is
+// forced to 100.
+$percent = $job !== null ? max(0, min(100, $job->percent)) : 0;
+if ($status === 'completed' || $status === 'completed_with_errors') {
+    $percent = 100;
+}
+
+$etaText = '';
+if ($isActive && $job !== null && $job->startedAt !== null && $job->startedAt !== '' && $percent > 0 && $percent < 100) {
+    $startTs = DbClock::parse($job->startedAt);
+    if ($startTs !== null) {
+        $elapsed = max(1, time() - $startTs);
+        $remaining = (int) round(($elapsed / $percent) * (100 - $percent));
+        $etaText = match (true) {
+            $remaining < 60   => '~' . $remaining . 's left',
+            $remaining < 3600 => '~' . floor($remaining / 60) . 'm left',
+            default           => '~' . floor($remaining / 3600) . 'h left',
+        };
+    }
+}
+
+$logLine = $job !== null ? ($job->latestLogLine ?? '') : '';
+
+// One segment per settled outcome, in the tabs' order and colors, each as a share of the
+// eligible files. The unfilled track is what is still to come.
+$segments = [];
+$denominator = max(1, $total);
+foreach ([TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed] as $segmentTab) {
+    $count = $tabCounts[$segmentTab->value] ?? 0;
+    if ($count > 0) {
+        $segments[] = ['class' => 'tm-outcome--' . $segmentTab->value, 'percent' => round($count / $denominator * 100, 3)];
+    }
+}
+
+$notEligible = max(0, $scopeFileCount - $total);
+$dryRunLabel = match ($status) {
+    'queued' => 'Dry run queued.',
+    'starting' => 'Dry run starting.',
+    'failed' => 'Dry run failed.',
+    'canceled' => 'Dry run canceled.',
+    default => $isActive ? 'Dry run in progress.' : 'Dry run finished.',
+};
+?>
+<div class="tm-progress"
+     id="task-monitor-progress"<?= $oob ? ' hx-swap-oob="true"' : '' ?>
+     data-job-id="<?= $jobId ?>"
+     data-job-status="<?= ViewEscape::escape($status) ?>"
+     data-server-percent="<?= $percent ?>"
+     data-done="<?= $done ?>"
+     data-started-at="<?= ViewEscape::escape($startedAtIso) ?>">
+    <div class="tm-progress-line">
+        <span class="tm-progress-pct" id="task-monitor-progress-pct"><?= $percent ?>%</span>
+        <?php if ($total > 0): ?>
+            <span class="tm-progress-counts">
+                <strong><?= ViewEscape::escape(CountFormatter::format($done)) ?></strong> of <strong><?= ViewEscape::escape(CountFormatter::format($total)) ?></strong> <?= $total === 1 ? 'file' : 'files' ?>
+            </span>
+        <?php endif; ?>
+        <?php if ($notEligible > 0): ?>
+            <span class="tm-progress-scope"><?= ViewEscape::escape(CountFormatter::format($scopeFileCount)) ?> found, <?= ViewEscape::escape(CountFormatter::format($notEligible)) ?> did not match the input rules</span>
+        <?php endif; ?>
+        <span class="tm-progress-state">
+            <span id="task-monitor-progress-eta" class="tm-progress-eta"><?= ViewEscape::escape($etaText) ?></span>
+        </span>
+    </div>
+    <?php $stagedCount = $tabCounts[TaskMonitorTab::Staged->value] ?? 0; ?>
+    <?php if ((bool) ($dryRun ?? $job?->isDryRun() ?? false)): ?>
+        <?= Callout::open(icon: Icon::RunDry, small: true, extra: 'tm-dry-run-notice') ?>
+            <div><strong><?= ViewEscape::escape($dryRunLabel) ?></strong> Files stay unchanged.<?= ViewEscape::escape(!$isActive && $job !== null ? ' ' . CountFormatter::withNoun($job->resultWouldChange, 'file would change.', 'files would change.') : '') ?></div>
+        <?= Callout::close() ?>
+    <?php endif; ?>
+    <?php if ($stagedCount > 0 && in_array($status, ['completed', 'completed_with_errors'], true)): ?>
+        <?= Callout::open(icon: Icon::StatusInfo, small: true, extra: 'tm-staged-complete') ?>
+            <span><?= ViewEscape::escape(CountFormatter::withNoun($stagedCount, 'file is', 'files are')) ?> ready in <?= OptionName::html('Staged Files') ?>.</span>
+        <?= Callout::close() ?>
+    <?php endif; ?>
+    <?= Progress::segments($segments, attributes: [
+        'role' => 'img',
+        'aria-label' => CountFormatter::format($done) . ' of ' . CountFormatter::format($total) . ' files done',
+    ], extra: 'tm-bar') ?>
+    <div class="tm-progress-log-row">
+        <span id="task-monitor-progress-log"
+              class="task-monitor-progress-log"<?= ($isActive && $logLine !== '') ? '' : ' style="display:none"' ?>
+              title="<?= ViewEscape::escape($logLine) ?>">
+            <i class="<?= Icon::BusySpinner->classes() ?> fa-spin task-monitor-progress-log-icon"></i> <?= ViewEscape::escape($logLine) ?>
+        </span>
+    </div>
+</div>

@@ -1,0 +1,106 @@
+/**
+ * Tests for dom-morph.js, the in-place patch the task monitor applies its pulls with.
+ *
+ * Mirrors: web/assets/js/app/dom-morph.js
+ */
+
+import {describe, expect, it} from 'vitest';
+import {morphChildren, morphElement} from 'app/dom-morph';
+
+function fragment(html) {
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    return template.content;
+}
+
+describe('morphChildren()', () => {
+    it('keeps a node the new markup leaves unchanged and patches the one that changed', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<p id="a">one</p><p id="b">two</p>';
+        const a = list.querySelector('#a');
+        const b = list.querySelector('#b');
+        const bText = b.firstChild;
+
+        morphChildren(list, fragment('<p id="a">one</p><p id="b" class="x">three</p>'));
+
+        expect(list.querySelector('#a')).toBe(a);
+        expect(list.querySelector('#b')).toBe(b);
+        expect(b.firstChild).toBe(bText);
+        expect(b.outerHTML).toBe('<p id="b" class="x">three</p>');
+    });
+
+    it('pairs elements by id across a reorder, adds new ones and drops stale ones', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<p id="a">a</p><p id="b">b</p><p id="c">c</p>';
+        const c = list.querySelector('#c');
+        const a = list.querySelector('#a');
+
+        morphChildren(list, fragment('<p id="c">c</p><p id="d">d</p><p id="a">a</p>'));
+
+        expect(list.innerHTML).toBe('<p id="c">c</p><p id="d">d</p><p id="a">a</p>');
+        expect(list.querySelector('#c')).toBe(c);
+        expect(list.querySelector('#a')).toBe(a);
+    });
+
+    it('keeps the open state a reader gave a details element', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<details><summary>More</summary><span>x</span></details>';
+        list.querySelector('details').open = true;
+
+        morphChildren(list, fragment('<details><summary>More</summary><span>y</span></details>'));
+
+        expect(list.querySelector('details').open).toBe(true);
+        expect(list.querySelector('span').textContent).toBe('y');
+    });
+
+    it('keeps the open state a reader gave a menu button, and patches the rest of it', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<button id="pages" aria-haspopup="menu" aria-expanded="false" title="Pages">Pages</button>';
+        const button = list.querySelector('#pages');
+        button.setAttribute('aria-expanded', 'true');
+
+        morphChildren(list, fragment('<button id="pages" aria-haspopup="menu" aria-expanded="false" title="Pages, 12 files">Pages 12</button>'));
+
+        expect(list.querySelector('#pages')).toBe(button);
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(button.getAttribute('title')).toBe('Pages, 12 files');
+        expect(button.textContent).toBe('Pages 12');
+    });
+
+    it('patches aria-expanded on an element that opens no menu, because the server knows that state', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<button id="row" aria-expanded="true">Row</button>';
+
+        morphChildren(list, fragment('<button id="row" aria-expanded="false">Row</button>'));
+
+        expect(list.querySelector('#row').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('leaves the inside of an opaque element to its script until its configuration changes', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<div id="combo" data-combo="{&quot;v&quot;:1}" class="combo-initialized"><span class="built">built</span></div>';
+        const combo = list.querySelector('#combo');
+        const options = {opaque: '[data-combo]'};
+
+        morphChildren(list, fragment('<div id="combo" data-combo="{&quot;v&quot;:1}"></div>'), options);
+        expect(list.querySelector('#combo')).toBe(combo);
+        expect(combo.querySelector('.built')).not.toBeNull();
+
+        morphChildren(list, fragment('<div id="combo" data-combo="{&quot;v&quot;:2}"></div>'), options);
+        expect(list.querySelector('#combo')).not.toBe(combo);
+        expect(list.querySelector('#combo').children).toHaveLength(0);
+    });
+});
+
+describe('morphElement()', () => {
+    it('removes attributes the new markup drops', () => {
+        const element = document.createElement('div');
+        element.setAttribute('hidden', '');
+        element.setAttribute('data-x', '1');
+
+        morphElement(element, fragment('<div data-x="2"></div>').firstElementChild);
+
+        expect(element.hasAttribute('hidden')).toBe(false);
+        expect(element.getAttribute('data-x')).toBe('2');
+    });
+});

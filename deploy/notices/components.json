@@ -1,0 +1,779 @@
+{
+  "title": "Third-party notices for Tabularr",
+  "intro": [
+    "Tabularr is built on the open source projects listed here, and we thank every one of them. This file carries the license and copyright notices their licenses ask a copy to carry. Every Tabularr package holds it: the .deb, the .rpm, the Arch package, the container image, the Windows installer and the Mac app. Settings → About in Tabularr opens it, and lists the main projects with what each one does.",
+    "Tabularr's own license is the GNU Affero General Public License, version 3 or later, in the files LICENSE and NOTICE beside this one.",
+    "Each section says which packages carry what it lists. A license text printed once is not printed again: a later entry with the same text points back to the first. A license whose canonical text is the same for every project is in the appendix at the end, and the entry carries the project's own copyright line."
+  ],
+  "composer_overrides": [
+    {
+      "package": "neitanod/forceutf8",
+      "copyright": ["Copyright (c) 2008 Sebastián Grignoli"],
+      "texts": [{"file": "texts/forceutf8.LICENSE"}],
+      "notes": ["The package ships its license as the header of src/ForceUTF8/Encoding.php, which is printed here."]
+    }
+  ],
+  "sections": [
+    {
+      "title": "Tabularr's front end",
+      "rpm": true,
+      "intro": [
+        "Every package. These files are under web/assets/ and run in the browser that opens Tabularr."
+      ],
+      "components": [
+        {
+          "name": "htmx", "version": "2.0.10",
+          "what": "Swaps parts of a page in place, so Tabularr answers without reloading.",
+          "where": "web/assets/htmx/htmx.min.js",
+          "license": "0BSD", "url": "https://htmx.org",
+          "copyright": ["Copyright Big Sky Software"],
+          "texts": [{"file": "texts/htmx.LICENSE"}]
+        },
+        {
+          "name": "Shaka Player", "version": "5.1.12",
+          "spdx": "Apache-2.0 AND MIT",
+          "what": "Plays video and audio in the browser.",
+          "where": "web/assets/shaka/shaka-player.ui.min.js, web/assets/shaka/controls.min.css",
+          "license": "Apache-2.0, with the third-party licenses its LICENSE file appends", "url": "https://github.com/shaka-project/shaka-player",
+          "copyright": ["Copyright 2016 Google LLC"],
+          "notes": ["Shaka Player 5.1.12 has no NOTICE file. Its LICENSE carries the Apache License 2.0 and then the licenses of the code its build includes, and all of it is printed here."],
+          "texts": [{"file": "texts/shaka.LICENSE"}]
+        },
+        {
+          "name": "Roboto", "version": "3.015",
+          "what": "The face Shaka Player's controls are drawn in.",
+          "where": "web/assets/shaka/roboto-400.ttf",
+          "license": "OFL-1.1", "url": "https://github.com/googlefonts/roboto-classic",
+          "copyright": ["Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)"],
+          "texts": [{"spdx": "OFL-1.1"}]
+        },
+        {
+          "name": "JASSUB", "version": "2.5.38",
+          "what": "Draws ASS and SSA subtitles over the player and in subtitle previews.",
+          "where": "web/assets/js/jassub.js, web/assets/js/jassub-worker-bundle.js, web/assets/js/jassub-worker.js, web/assets/js/jassub-worker-modern.js, web/assets/js/jassub-worker.wasm, web/assets/js/jassub-worker-modern.wasm",
+          "license": "MIT", "url": "https://github.com/ThaUnknown/jassub",
+          "notes": ["The two .wasm files are JASSUB's build of libass, FreeType, Brotli, HarfBuzz, FriBidi, and, in the modern one, mimalloc, the six entries that follow. After them come the three npm packages bundled into the scripts. The npm package states its whole license as LGPL-2.1-or-later AND (FTL OR GPL-2.0-or-later) AND MIT AND MIT-Modern-Variant AND ISC AND NTP AND Zlib AND BSL-1.0. JASSUB's source, and the source of every library it builds, is at its home page."],
+          "texts": [{"file": "texts/jassub.LICENSE"}]
+        },
+        {
+          "name": "libass", "version": "0.17.5",
+          "what": "Lays out and draws the ASS subtitles inside JASSUB.",
+          "where": "inside web/assets/js/jassub-worker*.wasm",
+          "license": "ISC", "url": "https://github.com/libass/libass",
+          "notes": ["The commit JASSUB builds, e84a91fa7f1388638a37cc6860b6404bb60e67cc, is 0.17.5 with JASSUB's own changes after it."],
+          "texts": [{"file": "texts/libass.COPYING"}]
+        },
+        {
+          "name": "FreeType",
+          "what": "Reads the fonts a subtitle names, inside JASSUB.",
+          "where": "inside web/assets/js/jassub-worker*.wasm",
+          "license": "FTL, chosen from FTL OR GPL-2.0-or-later", "url": "https://freetype.org",
+          "copyright": ["Portions of this software are copyright © The FreeType Project (https://freetype.org). All rights reserved."],
+          "texts": [{"file": "texts/freetype.FTL"}]
+        },
+        {
+          "name": "Brotli", "version": "1.2.0",
+          "what": "Reads compressed fonts, inside JASSUB.",
+          "where": "inside web/assets/js/jassub-worker*.wasm",
+          "license": "MIT", "url": "https://github.com/google/brotli",
+          "texts": [{"file": "texts/brotli.LICENSE"}]
+        },
+        {
+          "name": "HarfBuzz",
+          "what": "Shapes subtitle text, inside JASSUB.",
+          "where": "inside web/assets/js/jassub-worker*.wasm",
+          "license": "MIT-Modern-Variant", "url": "https://github.com/harfbuzz/harfbuzz",
+          "texts": [{"file": "texts/harfbuzz.COPYING"}]
+        },
+        {
+          "name": "GNU FriBidi",
+          "what": "Orders right-to-left subtitle text, inside JASSUB.",
+          "where": "inside web/assets/js/jassub-worker*.wasm",
+          "license": "LGPL-2.1-or-later", "url": "https://github.com/fribidi/fribidi",
+          "source": "https://github.com/fribidi/fribidi, at commit 68162babff4f39c4e2dc164a5e825af93bda9983, which JASSUB 2.5.38 builds",
+          "texts": [{"file": "texts/fribidi.COPYING"}]
+        },
+        {
+          "name": "mimalloc",
+          "what": "Gives out the memory of JASSUB's modern build.",
+          "where": "inside web/assets/js/jassub-worker-modern.wasm",
+          "license": "MIT", "url": "https://github.com/microsoft/mimalloc",
+          "texts": [{"file": "texts/mimalloc.LICENSE"}]
+        },
+        {
+          "name": "abslink", "version": "1.3.1",
+          "what": "Carries calls between JASSUB and its worker.",
+          "where": "inside web/assets/js/jassub.js and web/assets/js/jassub-worker-bundle.js",
+          "license": "Apache-2.0", "url": "https://github.com/ThaUnknown/abslink",
+          "copyright": ["Copyright 2019 Google LLC, for the parts that come from Comlink", "Copyright ThaUnknown"],
+          "texts": [{"spdx": "Apache-2.0"}]
+        },
+        {
+          "name": "rvfc-polyfill", "version": "1.0.8",
+          "what": "Tells JASSUB about each video frame in a browser that does not.",
+          "where": "inside web/assets/js/jassub.js",
+          "license": "GPL-3.0-only", "url": "https://github.com/ThaUnknown/rvfc-polyfill",
+          "copyright": ["Copyright (c) ThaUnknown"],
+          "texts": [{"file": "texts/rvfc-polyfill.LICENSE"}]
+        },
+        {
+          "name": "throughput", "version": "1.0.2",
+          "what": "Counts the frames JASSUB draws when it is debugged.",
+          "where": "inside web/assets/js/jassub.js",
+          "license": "MIT", "url": "https://github.com/ThaUnknown/throughput",
+          "copyright": ["Copyright (c) ThaUnknown"],
+          "texts": [{"spdx": "MIT"}]
+        },
+        {
+          "name": "libbitsub", "version": "1.13.3",
+          "what": "Draws PGS and VobSub image subtitles over the player.",
+          "where": "web/assets/js/libbitsub/, web/assets/js/libbitsub.js",
+          "license": "MIT", "url": "https://github.com/altqx/libbitsub",
+          "texts": [{"file": "texts/libbitsub.LICENSE"}]
+        },
+        {
+          "name": "Font Awesome Free", "version": "6.5.1",
+          "spdx": "CC-BY-4.0 AND OFL-1.1 AND MIT",
+          "what": "Draws Tabularr's icons.",
+          "where": "web/assets/fontawesome/",
+          "license": "CC-BY-4.0 for the icons, OFL-1.1 for the fonts, MIT for the code", "url": "https://fontawesome.com",
+          "copyright": ["Copyright 2023 Fonticons, Inc."],
+          "texts": [{"file": "texts/fontawesome.LICENSE"}, {"spdx": "CC-BY-4.0"}, {"spdx": "OFL-1.1"}, {"spdx": "MIT"}]
+        },
+        {
+          "name": "Twemoji", "version": "14.0.3",
+          "what": "Draws the country flags beside track languages.",
+          "where": "web/assets/flags/",
+          "license": "CC-BY-4.0", "url": "https://github.com/twitter/twemoji",
+          "copyright": ["Copyright 2020 Twitter, Inc and other contributors. Graphics licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/"],
+          "texts": [{"file": "texts/twemoji.LICENSE-GRAPHICS"}]
+        },
+        {
+          "name": "IBM Plex Sans and IBM Plex Mono",
+          "what": "Tabularr's typeface.",
+          "where": "web/assets/fonts/ibm-plex/",
+          "license": "OFL-1.1", "url": "https://github.com/IBM/plex",
+          "texts": [{"file": "../../web/assets/fonts/ibm-plex/LICENSE.txt"}]
+        },
+        {
+          "name": "Liberation Sans", "version": "2.1.5",
+          "what": "Draws subtitle previews, and is the face JASSUB falls back to.",
+          "where": "web/assets/fonts/subtitles/LiberationSans-Bold.ttf, web/assets/js/jassub-default.woff2",
+          "license": "OFL-1.1", "url": "https://github.com/liberationfonts/liberation-fonts",
+          "texts": [{"file": "../../web/assets/fonts/subtitles/LICENSE-Liberation.txt"}]
+        },
+        {
+          "name": "Noto Sans", "version": "2.015",
+          "what": "Draws subtitle previews.",
+          "where": "web/assets/fonts/subtitles/NotoSans-Regular.ttf, web/assets/fonts/subtitles/NotoSans-Bold.ttf",
+          "license": "OFL-1.1", "url": "https://github.com/notofonts/notofonts.github.io",
+          "texts": [{"file": "../../web/assets/fonts/subtitles/LICENSE-Noto.txt"}]
+        },
+        {
+          "name": "DejaVu Sans", "version": "2.37",
+          "what": "Draws subtitle previews.",
+          "where": "web/assets/fonts/subtitles/DejaVuSans.ttf",
+          "license": "Bitstream-Vera, with the Arev changes under the same terms and the DejaVu changes in the public domain", "url": "https://github.com/dejavu-fonts/dejavu-fonts",
+          "texts": [{"file": "../../web/assets/fonts/subtitles/LICENSE-DejaVu.txt"}]
+        },
+        {
+          "name": "The TMDB logo",
+          "spdx": "",
+          "what": "Credits TMDB on Settings → Status, as the TMDB API Terms of Use require.",
+          "where": "web/assets/img/tmdb-attribution.svg",
+          "license": "A trademark of TMDB, used under the TMDB API Terms of Use and not under an open source license", "url": "https://www.themoviedb.org/about/logos-attribution",
+          "notes": ["This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."]
+        },
+        {
+          "name": "Service and site logos",
+          "spdx": "",
+          "what": "Name the service a connection, a notification target, a link or a column reaches.",
+          "where": "web/assets/img/logos/",
+          "license": "The trademarks of their owners, shown to name their products and not under an open source license",
+          "notes": [
+            "Each file is the mark a service, a tool or a site uses for itself, set on a square and saved three ways: for a light ground, for a dark ground and in one color. TMDB's terms forbid changing its logo, so tmdb.svg is TMDB's own file, unchanged, on every ground. Tabularr shows a mark only beside that product's name, its data or a link to it: a connection, a notification target, a menu entry, a rating or a site in the media panel. Their use names a product and implies no endorsement of Tabularr.",
+            "Every name and mark below belongs to its owner.",
+            "apprise.svg: Apprise, https://github.com/caronc/apprise",
+            "bazarr.svg: Bazarr, https://www.bazarr.media",
+            "discord.svg: Discord, https://discord.com",
+            "emby.svg: Emby, https://emby.media",
+            "ffmpeg.svg: FFmpeg, https://ffmpeg.org, also shown for FFprobe, which is part of FFmpeg",
+            "fileflows.svg: FileFlows, https://fileflows.com",
+            "imdb.svg: IMDb, https://www.imdb.com",
+            "jellyfin.svg: Jellyfin, https://jellyfin.org",
+            "letterboxd.svg: Letterboxd, https://letterboxd.com",
+            "lidarr.svg: Lidarr, https://lidarr.audio",
+            "mdblist.svg: MDBList, https://mdblist.com",
+            "mediainfo.svg: MediaInfo, https://mediaarea.net/MediaInfo",
+            "metacritic.svg: Metacritic, https://www.metacritic.com",
+            "mkvtoolnix.svg: MKVToolNix, https://mkvtoolnix.download",
+            "musicbrainz.svg: MusicBrainz, https://musicbrainz.org",
+            "ntfy.svg: ntfy, https://ntfy.sh",
+            "plex.svg: Plex, https://www.plex.tv",
+            "radarr.svg: Radarr, https://radarr.video",
+            "rottentomatoes.svg and rottentomatoes-audience.svg: Rotten Tomatoes' critics and audience scores, https://www.rottentomatoes.com",
+            "servarr.svg: Servarr, the family of Sonarr, Radarr and Lidarr, https://wiki.servarr.com",
+            "sonarr.svg: Sonarr, https://sonarr.tv",
+            "tdarr.svg: Tdarr, https://tdarr.io",
+            "tmdb.svg: TMDB, https://www.themoviedb.org, its \"blue square 2\" logo, unchanged, from https://www.themoviedb.org/about/logos-attribution",
+            "trakt.svg: Trakt, https://trakt.tv",
+            "tvdb.svg: TheTVDB, https://thetvdb.com",
+            "tvmaze.svg: TVmaze, https://www.tvmaze.com",
+            "unmanic.svg: Unmanic, https://docs.unmanic.app"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "PHP packages",
+      "rpm": true,
+      "generated": "composer",
+      "intro": [
+        "Every package. These are the PHP libraries composer.lock pins for Tabularr, installed under vendor/ without the development packages."
+      ]
+    },
+    {
+      "title": "Code adapted from other projects",
+      "rpm": true,
+      "intro": [
+        "Every package. Tabularr's PHP code holds a port of each project below, and each file that holds a port names it in its docblock."
+      ],
+      "components": [
+        {
+          "name": "ffmpeg-black-split", "version": "0.7.2",
+          "what": "Split Multi-Episode Files finds the black screens to cut a file at the way this tool does: ffmpeg's blackdetect filter, its output parsed into intervals, and the cut at the middle of the interval nearest each expected break.",
+          "where": "src/MediaProcessing/Splitting/BlackScreenDetector.php, src/Tasks/User/Manage/SplitMultiEpisodeFile.php",
+          "license": "MIT", "url": "https://github.com/slhck/ffmpeg-black-split",
+          "copyright": ["Copyright (c) 2022-2024 Werner Robitza"],
+          "notes": ["The project's README states the copyright as 2022-2024 and its LICENSE.md as 2022-2023. The wider span is given above, and LICENSE.md is printed as published."],
+          "texts": [{"file": "texts/ffmpeg-black-split.LICENSE"}]
+        },
+        {
+          "name": "subcleaner", "version": "master branch",
+          "what": "Clean Subtitle Files began as a port of how this tool finds the ads in a subtitle file: its English regex profile, the points each match scores, and the rules that condemn a cue by its neighbors.",
+          "where": "src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php, src/MediaProcessing/Subtitles/Cleaning/SubtitleAdDetector.php, src/MediaProcessing/Subtitles/Cleaning/SubtitleRegexCleaner.php, src/MediaProcessing/Subtitles/Cleaning/SubtitleCleaner.php",
+          "license": "MIT", "url": "https://github.com/KBlixt/subcleaner",
+          "copyright": ["Copyright (c) KBlixt, the author of subcleaner"],
+          "notes": ["The repository has no license file yet. Its author licensed the code under MIT in a public reply on 2026-11-12, at https://github.com/KBlixt/subcleaner/discussions/73, so the canonical MIT text applies. Once the repository publishes its LICENSE, that file is printed here instead."],
+          "texts": [{"spdx": "MIT"}]
+        }
+      ]
+    },
+    {
+      "title": "Data Tabularr reads",
+      "rpm": true,
+      "intro": [
+        "Every package. The file below sits under src/Web/Security/CommonPasswords/ unchanged, and Tabularr reads it to refuse a new password that is on it."
+      ],
+      "components": [
+        {
+          "name": "Probable-Wordlists, Top304Thousand-probable-v2.txt",
+          "version": "v2, commit 2df55facf06c7742f2038a8f6607ea9071596128",
+          "what": "Settings → Security refuses a new password that is on this list of 303,872 passwords seen in breaches, ranked by how often they appear.",
+          "where": "src/Web/Security/CommonPasswords/Top304Thousand-probable-v2.txt",
+          "license": "CC-BY-SA-4.0",
+          "url": "https://github.com/berzerk0/Probable-Wordlists",
+          "copyright": [
+            "Copyright berzerk0, the author of Probable-Wordlists"
+          ],
+          "notes": [
+            "The file is shipped as published at the commit above, with SHA-256 0c6d3eec0406f02a47f3b32ded1548db9d02440d6243b216bd952724bbec6af7. Tabularr changes nothing in it."
+          ],
+          "texts": [
+            {
+              "file": "texts/probable-wordlists.License.txt"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "FrankenPHP, the runtime",
+      "rpm": true,
+      "intro": [
+        "The .deb, the .rpm, the Arch package and the container image carry a FrankenPHP built from FrankenPHP 1.14.1's source by deploy/linux/build-frankenphp.sh, under runtime/frankenphp/ in the packages and at /usr/local/bin/frankenphp in the image. It is FrankenPHP's own static build with only the PHP extensions Tabularr declares, from the sources deploy/linux/frankenphp-build.json pins, built for x86_64 for the packages and the amd64 image and for aarch64 for the arm64 image. deploy/frankenphp.json pins the SHA-256 of each.",
+        {"when": "macos-upstream", "text": "The Windows installer and the Mac app carry an unmodified FrankenPHP release, under runtime\\frankenphp\\ on Windows and in the Mac app's Resources/server/runtime/. deploy/frankenphp.json pins its version and its SHA-256 for each platform. The Windows installer ships only the extension DLLs deploy/php.windows.ini loads."},
+        {"when": "macos-built", "text": "The Mac app carries a FrankenPHP built from the same sources by deploy/macos/build-frankenphp.sh, with the same PHP extensions, under Tabularr.app's Resources/server/runtime/. The Windows installer carries an unmodified FrankenPHP release, under runtime\\frankenphp\\. deploy/frankenphp.json pins its version and its SHA-256 for each platform. The Windows installer ships only the extension DLLs deploy/php.windows.ini loads."},
+        "Each binary is FrankenPHP, PHP, Caddy and the Go modules of the next section, linked with the C libraries of the sections after it.",
+        {"when": "macos-upstream", "text": "A Tabularr release also publishes the two FrankenPHP files it takes unmodified, the Windows zip and the macOS binary, for people who build its packages. This file is published beside them, and so is a sources archive, frankenphp-1.14.1-windows-mac-sources.tar. It holds the sources of FrankenPHP, of PHP with its libmbfl and libbcmath, and of every library under the GNU GPL or LGPL that either file links. Its SOURCES.json names each one."},
+        {"when": "macos-built", "text": "A Tabularr release also publishes the two runtimes a build needs and cannot make on every system, the Windows zip as FrankenPHP released it and the macOS binary this project built. This file is published beside them. The sources of the Windows zip are in frankenphp-1.14.1-windows-sources.tar: FrankenPHP, PHP with its libmbfl and libbcmath, and every library under the GNU LGPL the zip holds. Every source of the macOS binary, with the recipe it is built from, is in frankenphp-mac-arm64-sources.tar."}
+      ],
+      "components": [
+        {
+          "name": "FrankenPHP", "version": "1.14.1",
+          "what": "Runs Tabularr, serves its pages and keeps its PHP workers warm between requests.",
+          "where": "runtime/frankenphp/",
+          "license": "MIT", "url": "https://frankenphp.dev",
+          "source": "https://github.com/php/frankenphp/releases/tag/v1.14.1",
+          "texts": [{"file": "texts/frankenphp.LICENSE"}]
+        },
+        {
+          "name": "PHP", "version": "8.6.0",
+          "what": "Runs every line of Tabularr's own code, inside FrankenPHP.",
+          "where": "inside the FrankenPHP binary on Linux and macOS, and php8ts.dll beside it on Windows",
+          "license": "BSD-3-Clause, with the bundled libraries under the licenses README.REDIST.BINS lists", "url": "https://www.php.net",
+          "spdx": "Apache-1.0 AND BSD-2-Clause AND BSD-3-Clause AND BSD-3-Clause WITH PCRE2-exception AND BSD-4-Clause-UC AND GD AND ISC AND OLDAP-2.8 AND TCL AND Zlib",
+          "source": "https://www.php.net/distributions/php-8.6.0.tar.xz",
+          "notes": ["The Windows build carries PHP's own license.txt and readme-redist-bins.txt beside php8ts.dll, and README.REDIST.BINS below is the same file from the PHP 8.6.0 source.", "The Linux runtime compiles the parts of README.REDIST.BINS that belong to its extensions: PCRE2, the crypt, rand, scanf, strnatcmp and uuencode code of the standard library, snprintf, strlcat and strlcpy, libgd, the tar and zip code of phar, the ucgendat tables of mbstring, xxHash and libcperciva. libmagic and libbcmath stay out, as fileinfo and bcmath do.", "The email check of the filter extension is based on a regex under this notice: Copyright © Michael Rushton 2009-10, http://squiloople.com/. Feel free to use and redistribute this code. But please keep this copyright notice."],
+          "texts": [{"file": "texts/php.LICENSE"}, {"file": "texts/php.README.REDIST.BINS", "label": "README.REDIST.BINS"}]
+        },
+        {
+          "name": "Boost.Context's fiber switch, inside the Zend Engine", "version": "PHP 8.6.0",
+          "license": "BSL-1.0", "url": "https://github.com/php/php-src/tree/php-8.6.0/Zend/asm",
+          "notes": ["The assembly that switches between PHP fibers, from Boost.Context."],
+          "texts": [{"file": "texts/php-boost-context.NOTICE", "label": "Notice"}, {"spdx": "BSL-1.0"}]
+        },
+        {
+          "name": "David M. Gay's strtod and dtoa, inside the Zend Engine", "version": "PHP 8.6.0",
+          "license": "dtoa", "url": "https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_strtod.c",
+          "notes": ["The conversion between numbers and their text in Zend/zend_strtod.c."],
+          "texts": [{"file": "texts/php-zend_strtod.NOTICE"}]
+        },
+        {
+          "name": "libc++'s sort, inside the Zend Engine", "version": "PHP 8.6.0",
+          "license": "MIT, chosen from the NCSA OR MIT choice libc++ offers", "url": "https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_sort.c",
+          "notes": ["The hybrid insertion sort in Zend/zend_sort.c, derived from LLVM's libc++."],
+          "texts": [{"file": "texts/php-zend_sort.LICENSE"}]
+        },
+        {
+          "name": "xsse, inside the Zend Engine", "version": "PHP 8.6.0",
+          "license": "MIT", "url": "https://github.com/php/php-src/blob/php-8.6.0/Zend/zend_simd.h",
+          "notes": ["The SIMD helpers in Zend/zend_simd.h."],
+          "texts": [{"file": "texts/php-zend_simd.LICENSE"}]
+        },
+        {
+          "name": "IR, the JIT framework inside PHP's OPcache", "version": "PHP 8.6.0",
+          "license": "MIT", "url": "https://github.com/dstogov/ir",
+          "notes": ["OPcache is part of every PHP 8.5 build, with the JIT compiler in ext/opcache/jit/ir. Its Adler-32 checksum is zlib's, under the license printed for zlib."],
+          "texts": [{"file": "texts/php-opcache-ir.LICENSE"}]
+        },
+        {
+          "name": "DynASM, inside PHP's OPcache", "version": "1.5.0",
+          "license": "MIT", "url": "https://luajit.org/dynasm.html",
+          "notes": ["The encoding engine in ext/opcache/jit/ir/dynasm that the JIT compiler emits machine code with."],
+          "texts": [{"file": "texts/php-opcache-dynasm.NOTICE"}]
+        },
+        {
+          "name": "SIMD Base64 code, inside PHP's standard library", "version": "PHP 8.6.0",
+          "license": "BSD-2-Clause", "url": "https://github.com/aklomp/base64",
+          "notes": ["The SSSE3, AVX2, AVX-512 and NEON code of ext/standard/base64.c, from aklomp/base64 and WojciechMula/base64simd."],
+          "texts": [{"file": "texts/php-base64.NOTICE"}]
+        },
+        {
+          "name": "timelib, inside PHP's date extension", "version": "2026.03",
+          "license": "MIT", "url": "https://github.com/derickr/timelib",
+          "texts": [{"file": "texts/php-timelib.LICENSE.rst"}]
+        },
+        {
+          "name": "Keccak Code Package, inside PHP's hash extension", "version": "PHP 8.6.0",
+          "spdx": "CC0-1.0 AND Brian-Gladman-3-Clause",
+          "license": "CC0-1.0, with brg_endian.h under Brian Gladman's license", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/hash/sha3",
+          "notes": ["The SHA-3 code of ext/hash/sha3 is dedicated to the public domain under CC0. Its brg_endian.h, which tells the code the byte order, is Brian Gladman's, whose license asks a binary to carry the notice that follows."],
+          "texts": [{"spdx": "CC0-1.0"}, {"file": "texts/php-brg_endian.NOTICE", "label": "brg_endian.h"}]
+        },
+        {
+          "name": "crypt_blowfish, inside PHP's standard library", "version": "PHP 8.6.0",
+          "license": "LicenseRef-Fedora-Public-Domain, a public domain dedication with a permissive fallback", "url": "https://www.openwall.com/crypt/",
+          "notes": ["The bcrypt behind password_hash(). SPDX has no id for its dedication, so the .rpm names it as Fedora names public-domain code, and this notice is the text that id stands for here.", "The MD5, SHA-256 crypt and SHA-512 crypt code of the standard library, PMurHash in hash, and charclass.h and xpfpa in PHP's core are public domain too and ask for no notice."],
+          "texts": [{"file": "texts/php-crypt_blowfish.NOTICE", "label": "Notice"}]
+        },
+        {
+          "name": "libmbfl, inside PHP's mbstring", "version": "PHP 8.6.0",
+          "spdx": "LGPL-2.1-or-later",
+          "license": "LGPL-2.1, as ext/mbstring/libmbfl/LICENSE states", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/mbstring/libmbfl",
+          "copyright": ["Copyright (c) 1998,1999,2000,2001 HappySize, Inc. All rights reserved."],
+          "notes": ["README.REDIST.BINS above names this file and the five that follow without printing them, so they are printed here."],
+          "texts": [{"spdx": "LGPL-2.1-or-later"}]
+        },
+        {
+          "name": "libbcmath, inside PHP's bcmath", "version": "PHP 8.6.0",
+          "rpm": false,
+          "where": {"macos-upstream": "inside PHP on macOS and Windows. The Linux runtime has no bcmath.", "macos-built": "inside PHP on Windows. The Linux and macOS runtimes have no bcmath."},
+          "license": "LGPL-2.1, as ext/bcmath/libbcmath/LICENSE states", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/bcmath/libbcmath",
+          "copyright": ["Copyright (C) 1991, 1992, 1993, 1994, 1997 Free Software Foundation, Inc.", "Copyright (C) 2000 Philip A. Nelson"],
+          "texts": [{"spdx": "LGPL-2.1-or-later"}]
+        },
+        {
+          "name": "libmagic, inside PHP's fileinfo", "version": "PHP 8.6.0",
+          "rpm": false,
+          "where": {"macos-upstream": "inside PHP on macOS. The Linux runtime and the Windows installer leave fileinfo out.", "macos-built": "inside php_fileinfo.dll of the FrankenPHP release zip for Windows. No package carries it."},
+          "license": "BSD-2-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/fileinfo/libmagic",
+          "texts": [{"file": "texts/php-libmagic.LICENSE"}]
+        },
+        {
+          "name": "avifinfo, inside PHP's standard library", "version": "PHP 8.6.0",
+          "license": "BSD-2-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/standard/libavifinfo",
+          "texts": [{"file": "texts/php-libavifinfo.LICENSE"}]
+        },
+        {
+          "name": "FreeType's outline rasterizer, inside PHP's GD", "version": "PHP 8.6.0",
+          "license": "FTL, the FreeType project license its files name", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/gd/libgd/ftraster",
+          "notes": ["The anti-aliasing rasterizer, its fixed-point math, and its stroker, which libgd 2.4 copies from FreeType 2 to draw paths."],
+          "copyright": ["Portions of this software are copyright © 2000-2020 The FreeType Project (https://freetype.org). All rights reserved.", "Copyright (C) 2000-2020 by David Turner, Robert Wilhelm, and Werner Lemberg."],
+          "texts": [{"file": "texts/freetype.FTL"}]
+        },
+        {
+          "name": "cairo's arc code, inside PHP's GD", "version": "PHP 8.6.0",
+          "license": "MPL-1.1, chosen from LGPL-2.1-only OR MPL-1.1, the choice its notice gives", "url": "https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_path_arc.c",
+          "notes": ["The code that turns an arc into curves, which libgd 2.4 ported from the cairo graphics library. Its source is in PHP's source, which the sources archive of each runtime holds."],
+          "texts": [{"file": "texts/php-gd-path-arc.NOTICE", "label": "Notice"}, {"spdx": "MPL-1.1"}]
+        },
+        {
+          "name": "NeuQuant, inside PHP's GD", "version": "PHP 8.6.0",
+          "license": "LicenseRef-NeuQuant, a permissive grant that asks only that its notice stay intact", "url": "https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_nnquant.c",
+          "notes": ["The neural-net color quantizer libgd uses to reduce a true-color image to a palette."],
+          "texts": [{"file": "texts/php-gd-nnquant.NOTICE", "label": "Notice"}]
+        },
+        {
+          "name": "QOI, inside PHP's GD", "version": "PHP 8.6.0",
+          "license": "MIT", "url": "https://github.com/php/php-src/blob/php-8.6.0/ext/gd/libgd/gd_qoi.h",
+          "notes": ["The encoder and decoder of the Quite OK Image format, which libgd 2.4 carries."],
+          "copyright": ["Copyright (c) 2021, Dominic Szablewski - https://phoboslab.org"],
+          "texts": [{"spdx": "MIT"}]
+        },
+        {
+          "name": "Lexbor, inside PHP's lexbor extension", "version": "PHP 8.6.0",
+          "license": "Apache-2.0", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/lexbor",
+          "copyright": ["Copyright (C) 2018-2025 Alexander Borisov"],
+          "texts": [{"file": "texts/php-lexbor.NOTICE", "label": "NOTICE"}, {"spdx": "Apache-2.0"}]
+        },
+        {
+          "name": "uriparser, inside PHP's uri extension", "version": "PHP 8.6.0",
+          "license": "BSD-3-Clause", "url": "https://github.com/php/php-src/tree/php-8.6.0/ext/uri/uriparser",
+          "texts": [{"file": "texts/php-uriparser.COPYING.BSD-3-Clause"}]
+        },
+        {
+          "name": "Watcher",
+          "what": "Reports file changes to FrankenPHP's worker reload, linked as libwatcher-c.",
+          "where": "inside the FrankenPHP binary on Linux and macOS, and libwatcher-c.dll beside it on Windows",
+          "license": "MIT", "url": "https://github.com/e-dant/watcher",
+          "texts": [{"file": "texts/watcher.LICENSE"}]
+        }
+      ]
+    },
+    {
+      "title": "Go modules inside FrankenPHP",
+      "rpm": true,
+      "generated": "go",
+      "intro": [
+        {"when": "macos-upstream", "text": "The packages that carry FrankenPHP. These are the Go modules the Linux runtime and the FrankenPHP 1.14.1 release binaries for macOS and Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to."},
+        {"when": "macos-built", "text": "The packages that carry FrankenPHP. These are the Go modules the Linux and macOS runtimes and the FrankenPHP 1.14.1 release for Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to."},
+        "Mercure and Vulcain are under the GNU Affero General Public License, version 3, the license of Tabularr itself, whose full text is in LICENSE beside this file."
+      ]
+    },
+    {
+      "title": "C libraries inside the Linux runtime",
+      "rpm": true,
+      "intro": [
+        "The .deb, the .rpm, the Arch package and the container image on both architectures. deploy/linux/build-frankenphp.sh builds the runtime with StaticPHP, as FrankenPHP's releases are built, from FrankenPHP 1.14.1 and PHP 8.6.0 with only the extensions Tabularr declares, and links the libraries below into the one file. The list is the build's own linker command. deploy/linux/frankenphp-build.json pins each library's version, and its source by SHA-256 or commit.",
+        "Each entry prints the library's own license file at that version, which carries its copyright lines, or gives those lines from the library's source above a canonical text in the appendix.",
+        "The libraries under the GNU LGPL are GNU libiconv, which PHP's iconv extension links, and libmbfl, which PHP's mbstring carries. curl is built without international domain names, LDAP, SSH, and Kerberos, so it links no LGPL library. The GNU C++ library is under the GPL with the GCC Runtime Library Exception. Each release publishes frankenphp-linux-x86_64-sources.tar beside the Linux packages and frankenphp-linux-aarch64-sources.tar beside the arm64 image. Each holds every source archive its runtime was built from, the recipe and both build scripts, so you can build the runtime again with a changed library, as docs/PACKAGING.md \"The sources a release publishes\" describes."
+      ],
+      "components": [
+        {"name": "libavif", "version": "1.4.2", "license": "BSD-2-Clause, with the licenses of the code it includes", "url": "https://github.com/AOMediaCodec/libavif", "texts": [{"file": "texts/libavif.LICENSE"}]},
+        {"name": "libaom", "version": "3.15.3", "license": "BSD-2-Clause, with the Alliance for Open Media patent license", "url": "https://aomedia.googlesource.com/aom", "notes": ["static-php-cli builds libaom from its release archive libaom-3.15.3.tar.gz, which the recipe pins by checksum."], "texts": [{"file": "texts/libaom.LICENSE"}, {"file": "texts/libaom.PATENTS", "label": "PATENTS"}]},
+        {"name": "FreeType", "version": "2.15.0", "license": "FTL, chosen from FTL OR GPL-2.0-or-later", "url": "https://freetype.org", "copyright": ["Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved."], "texts": [{"file": "texts/freetype.FTL"}]},
+        {"name": "libjpeg-turbo", "version": "3.2.1", "license": "IJG AND BSD-3-Clause AND Zlib", "url": "https://libjpeg-turbo.org", "copyright": ["This software is based in part on the work of the Independent JPEG Group.", "The IJG code is copyright (C) 1991-2020, Thomas G. Lane, Guido Vollbeding."], "texts": [{"file": "texts/libjpeg-turbo.LICENSE.md"}, {"spdx": "IJG"}]},
+        {"name": "libpng", "version": "1.6.59", "license": "libpng-2.0", "url": "http://www.libpng.org/pub/png/libpng.html", "texts": [{"file": "texts/libpng.LICENSE"}]},
+        {"name": "libwebp and libsharpyuv", "version": "1.6.0", "license": "BSD-3-Clause, with the patent grant of its PATENTS file", "url": "https://chromium.googlesource.com/webm/libwebp", "texts": [{"file": "texts/libwebp.COPYING"}, {"file": "texts/libwebp.PATENTS", "label": "PATENTS"}]},
+        {"name": "libxml2", "version": "2.15.4", "license": "MIT", "url": "https://gitlab.gnome.org/GNOME/libxml2", "texts": [{"file": "texts/libxml2.Copyright"}]},
+        {"name": "SQLite", "version": "3.54.1", "license": "blessing, the public domain dedication", "url": "https://sqlite.org", "texts": [{"spdx": "blessing"}]},
+        {"name": "Zstandard", "version": "1.6.0", "license": "BSD-3-Clause, chosen from BSD-3-Clause OR GPL-2.0-only", "url": "https://github.com/facebook/zstd", "texts": [{"file": "texts/zstd.LICENSE"}]},
+        {"name": "XZ Utils liblzma", "version": "5.8.4", "license": "0BSD", "url": "https://tukaani.org/xz", "copyright": ["Copyright (C) The XZ Utils authors and contributors"], "texts": [{"file": "texts/xz.COPYING"}, {"spdx": "0BSD"}]},
+        {"name": "bzip2", "version": "1.0.8", "license": "bzip2-1.0.6", "url": "https://sourceware.org/bzip2", "texts": [{"file": "texts/bzip2.LICENSE"}]},
+        {"name": "zlib", "version": "1.4", "license": "Zlib", "url": "https://zlib.net", "texts": [{"file": "texts/zlib.LICENSE"}]},
+        {"name": "Brotli", "version": "1.2.1", "license": "MIT", "url": "https://github.com/google/brotli", "texts": [{"file": "texts/brotli.LICENSE"}]},
+        {"name": "ICU", "version": "77.1", "license": "Unicode-3.0, with the licenses of the data and code it includes", "url": "https://icu.unicode.org", "texts": [{"file": "texts/icu.LICENSE"}]},
+        {"name": "curl and libcurl", "version": "8.23.0", "license": "curl", "url": "https://curl.se", "texts": [{"file": "texts/curl.COPYING"}]},
+        {"name": "nghttp2", "version": "1.71.0", "license": "MIT", "url": "https://nghttp2.org", "texts": [{"file": "texts/nghttp2.COPYING"}]},
+        {"name": "nghttp3", "version": "1.19.0", "license": "MIT", "url": "https://github.com/ngtcp2/nghttp3", "texts": [{"file": "texts/nghttp3.COPYING"}]},
+        {"name": "ngtcp2", "version": "1.26.0", "license": "MIT", "url": "https://github.com/ngtcp2/ngtcp2", "texts": [{"file": "texts/ngtcp2.COPYING"}]},
+        {"name": "c-ares", "version": "1.34.9", "license": "MIT", "url": "https://c-ares.org", "texts": [{"file": "texts/c-ares.LICENSE.md"}]},
+        {"name": "OpenSSL", "version": "3.5.10", "license": "Apache-2.0", "url": "https://openssl-library.org", "copyright": ["Copyright (c) 1998-2026 The OpenSSL Project Authors", "Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson"], "texts": [{"spdx": "Apache-2.0"}]},
+        {"name": "libedit", "version": "20260512-3.1", "license": "BSD-3-Clause", "url": "https://thrysoee.dk/editline", "texts": [{"file": "texts/libedit.COPYING"}]},
+        {"name": "ncurses", "version": "6.6", "license": "X11", "url": "https://invisible-island.net/ncurses", "texts": [{"file": "texts/ncurses.COPYING"}]},
+        {"name": "GNU libiconv and libcharset", "version": "1.19.1", "license": "LGPL-2.1-or-later", "url": "https://www.gnu.org/software/libiconv", "source": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.1.tar.gz", "copyright": ["Copyright (C) 1999-2026 Free Software Foundation, Inc."], "texts": [{"spdx": "LGPL-2.1-or-later"}]},
+        {"name": "GNU C++ library (libstdc++) from GCC", "version": "16.2.0", "license": "GPL-3.0-or-later WITH GCC-exception-3.1", "url": "https://gcc.gnu.org/onlinedocs/libstdc++", "where": "inside the runtime, for ICU and the other libraries written in C++, from the builder image's GCC.", "copyright": ["Copyright (C) Free Software Foundation, Inc."], "notes": ["The GCC Runtime Library Exception lets a program compiled with GCC carry these parts under terms of its own choosing. Its text follows, and the GPL it is an exception to is in the appendix."], "texts": [{"file": "spdx/GCC-exception-3.1.txt", "label": "GCC Runtime Library Exception"}, {"spdx": "GPL-3.0-or-later"}]},
+        {"name": "libffi", "version": "3.8.2", "license": "MIT", "url": "https://sourceware.org/libffi", "source": "https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz", "texts": [{"file": "texts/libffi.LICENSE"}]}
+      ]
+    },
+    {
+      "title": "C libraries inside the macOS runtime", "when": "macos-built",
+      "intro": [
+        "The Mac app. deploy/macos/build-frankenphp.sh builds the runtime with StaticPHP from the sources of the Linux one, and links the libraries of the section above without libedit and ncurses. Each has the version, the copyright, and the license printed there.",
+        "GNU libiconv, with its libcharset, and PHP's libmbfl are under the GNU LGPL. A release publishes every source the runtime is built from, the recipe, and the build scripts as frankenphp-mac-arm64-sources.tar beside the Mac app, and deploy/macos/build-frankenphp.sh builds it again with a changed library. No library in it is under the GNU GPL."
+      ]
+    },
+    {
+      "title": "C libraries inside FrankenPHP for macOS", "when": "macos-upstream",
+      "intro": [
+        "The Mac app. FrankenPHP's release binary for macOS is a static build made with StaticPHP 3.0.0-alpha1, and links the libraries below into the one file. The list is the binary's own linker record. Each version is the one the binary reports about itself, or else the newest release of that library on 2026-11-21, the day the pinned binary was built, because StaticPHP downloads the newest release of most libraries at build time. Tabularr ships the binary as FrankenPHP releases it and changes none of them.",
+        "Each entry prints the library's own license file at that version, which carries its copyright lines, or gives those lines from the library's source above a canonical text in the appendix.",
+        "The sources of the libraries under the GNU GPL and LGPL are in frankenphp-1.14.1-windows-mac-sources.tar, which each Tabularr release publishes beside the Mac app. The complete source of every other library is at its home page, at the version given. FrankenPHP's build definition, which names every library and PHP extension, is craft.yml and build-static.sh at https://github.com/php/frankenphp/tree/v1.14.1, built with StaticPHP from https://github.com/crazywhalecc/static-php-cli. The libraries under the GNU GPL and LGPL are JBIG-KIT, GMP, GNU libiconv, GNU gettext's libintl, GNU libidn2, GNU libunistring, QDBM, libheif and libde265."
+      ],
+      "components": [
+        {"name": "ImageMagick", "version": "7.1.2-36", "license": "ImageMagick", "url": "https://imagemagick.org",
+          "notes": ["ImageMagick's license asks that its NOTICE file travel with it, and both follow."],
+          "texts": [{"file": "texts/imagemagick.LICENSE"}, {"file": "texts/imagemagick.NOTICE", "label": "NOTICE"}]},
+        {"name": "libheif", "version": "1.23.7", "license": "LGPL-3.0-or-later", "url": "https://github.com/strukturag/libheif",
+          "copyright": ["Copyright (c) 2017-2020 Struktur AG", "Copyright (c) 2017-2026 Dirk Farin"],
+          "texts": [{"spdx": "LGPL-3.0-or-later"}]},
+        {"name": "libde265", "version": "1.1.3", "license": "LGPL-3.0-or-later", "url": "https://github.com/strukturag/libde265",
+          "copyright": ["Copyright (c) 2013-2014 Struktur AG", "Copyright (c) 2013-2026 Dirk Farin"],
+          "texts": [{"spdx": "LGPL-3.0-or-later"}]},
+        {"name": "libjxl", "version": "main at 12e4bf40, 2026-11-19", "license": "BSD-3-Clause, with the patent grant of its PATENTS file", "url": "https://github.com/libjxl/libjxl",
+          "notes": ["StaticPHP builds libjxl from its main branch rather than a release. The commit given is the newest on main when the build started on 2026-11-21."],
+          "texts": [{"file": "texts/libjxl.LICENSE"}, {"file": "texts/libjxl.PATENTS", "label": "PATENTS"}]},
+        {"name": "Highway", "version": "457c8917, the commit libjxl's main branch pins", "license": "BSD-3-Clause, chosen from Apache-2.0 OR BSD-3-Clause", "url": "https://github.com/google/highway",
+          "texts": [{"file": "texts/highway.LICENSE-BSD3"}]},
+        {"name": "libavif", "version": "1.4.2", "license": "BSD-2-Clause, with the licenses of the code it includes", "url": "https://github.com/AOMediaCodec/libavif",
+          "texts": [{"file": "texts/libavif.LICENSE"}]},
+        {"name": "libaom", "version": "3.15.3", "license": "BSD-2-Clause, with the Alliance for Open Media patent license", "url": "https://aomedia.googlesource.com/aom",
+          "notes": ["StaticPHP builds libaom from its main branch, and the binary reports it as v3.15.3."],
+          "texts": [{"file": "texts/libaom.LICENSE"}, {"file": "texts/libaom.PATENTS", "label": "PATENTS"}]},
+        {"name": "LibTIFF", "version": "4.7.2", "license": "libtiff", "url": "https://libtiff.gitlab.io/libtiff",
+          "texts": [{"file": "texts/libtiff.LICENSE.md"}]},
+        {"name": "LERC", "version": "4.3.0", "license": "Apache-2.0", "url": "https://github.com/Esri/lerc",
+          "texts": [{"spdx": "Apache-2.0"}, {"file": "texts/lerc.NOTICE", "label": "NOTICE"}]},
+        {"name": "JBIG-KIT", "version": "2.1", "license": "GPL-2.0-or-later", "url": "https://www.cl.cam.ac.uk/~mgk25/jbigkit",
+          "source": "https://www.cl.cam.ac.uk/~mgk25/jbigkit/download/jbigkit-2.1.tar.gz",
+          "copyright": ["Copyright 1995-2014 -- Markus Kuhn -- http://www.cl.cam.ac.uk/~mgk25/"],
+          "texts": [{"spdx": "GPL-2.0-or-later"}]},
+        {"name": "Little CMS", "version": "2.20", "license": "MIT", "url": "https://www.littlecms.com",
+          "texts": [{"file": "texts/lcms2.LICENSE"}]},
+        {"name": "FreeType", "version": "2.15.0", "license": "FTL, chosen from FTL OR GPL-2.0-or-later", "url": "https://freetype.org",
+          "copyright": ["Portions of this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved."],
+          "texts": [{"file": "texts/freetype.FTL"}]},
+        {"name": "libjpeg-turbo", "version": "3.2.1", "license": "IJG AND BSD-3-Clause AND Zlib", "url": "https://libjpeg-turbo.org",
+          "copyright": ["This software is based in part on the work of the Independent JPEG Group.", "The IJG code is copyright (C) 1991-2020, Thomas G. Lane, Guido Vollbeding."],
+          "texts": [{"file": "texts/libjpeg-turbo.LICENSE.md"}, {"spdx": "IJG"}]},
+        {"name": "libpng", "version": "1.6.59", "license": "libpng-2.0", "url": "http://www.libpng.org/pub/png/libpng.html",
+          "texts": [{"file": "texts/libpng.LICENSE"}]},
+        {"name": "libwebp and libsharpyuv", "version": "1.6.0", "license": "BSD-3-Clause, with the patent grant of its PATENTS file", "url": "https://chromium.googlesource.com/webm/libwebp",
+          "texts": [{"file": "texts/libwebp.COPYING"}, {"file": "texts/libwebp.PATENTS", "label": "PATENTS"}]},
+        {"name": "libxml2", "version": "2.15.4", "license": "MIT", "url": "https://gitlab.gnome.org/GNOME/libxml2",
+          "texts": [{"file": "texts/libxml2.Copyright"}]},
+        {"name": "libxslt and libexslt", "version": "1.1.45", "license": "X11", "url": "https://gitlab.gnome.org/GNOME/libxslt",
+          "texts": [{"file": "texts/libxslt.Copyright"}]},
+        {"name": "SQLite", "version": "3.45.2", "license": "blessing, the public domain dedication", "url": "https://sqlite.org", "texts": [{"spdx": "blessing"}]},
+        {"name": "libpq, libpgcommon and libpgport from PostgreSQL", "version": "18.7", "license": "PostgreSQL", "url": "https://www.postgresql.org",
+          "texts": [{"file": "texts/postgresql.COPYRIGHT"}]},
+        {"name": "libmemcached-awesome", "version": "1.2.0", "license": "BSD-3-Clause", "url": "https://github.com/awesomized/libmemcached",
+          "texts": [{"file": "texts/libmemcached.LICENSE"}]},
+        {"name": "librabbitmq (rabbitmq-c)", "version": "0.18.1", "license": "MIT", "url": "https://github.com/alanxz/rabbitmq-c",
+          "texts": [{"file": "texts/rabbitmq-c.LICENSE"}]},
+        {"name": "libsodium", "version": "1.0.22", "license": "ISC", "url": "https://libsodium.org",
+          "texts": [{"file": "texts/libsodium.LICENSE"}]},
+        {"name": "Argon2", "version": "861b3bc7, StaticPHP's copy of the reference code", "license": "CC0-1.0 OR Apache-2.0, taken under CC0-1.0", "url": "https://github.com/P-H-C/phc-winner-argon2",
+          "source": "https://github.com/static-php/phc-winner-argon2",
+          "texts": [{"file": "texts/argon2.LICENSE"}]},
+        {"name": "FastLZ", "version": "b1342dab", "license": "MIT", "url": "https://github.com/ariya/FastLZ",
+          "texts": [{"file": "texts/fastlz.LICENSE.MIT"}]},
+        {"name": "Oniguruma", "version": "6.9.10", "license": "BSD-2-Clause", "url": "https://github.com/kkos/oniguruma",
+          "texts": [{"file": "texts/oniguruma.COPYING"}]},
+        {"name": "LZ4", "version": "1.11.1", "license": "BSD-2-Clause", "url": "https://github.com/lz4/lz4",
+          "texts": [{"file": "texts/lz4.LICENSE"}]},
+        {"name": "Zstandard", "version": "1.5.7", "license": "BSD-3-Clause, chosen from BSD-3-Clause OR GPL-2.0-only", "url": "https://github.com/facebook/zstd",
+          "texts": [{"file": "texts/zstd.LICENSE"}]},
+        {"name": "XZ Utils liblzma", "version": "5.8.4", "license": "0BSD", "url": "https://tukaani.org/xz",
+          "copyright": ["Copyright (C) The XZ Utils authors and contributors"],
+          "texts": [{"file": "texts/xz.COPYING"}, {"spdx": "0BSD"}]},
+        {"name": "bzip2", "version": "1.0.8", "license": "bzip2-1.0.6", "url": "https://sourceware.org/bzip2",
+          "texts": [{"file": "texts/bzip2.LICENSE"}]},
+        {"name": "zlib", "version": "1.4", "license": "Zlib", "url": "https://zlib.net",
+          "texts": [{"file": "texts/zlib.LICENSE"}]},
+        {"name": "Brotli", "version": "1.2.1", "license": "MIT", "url": "https://github.com/google/brotli",
+          "texts": [{"file": "texts/brotli.LICENSE"}]},
+        {"name": "ICU", "version": "77.1", "license": "Unicode-3.0, with the licenses of the data and code it includes", "url": "https://icu.unicode.org",
+          "texts": [{"file": "texts/icu.LICENSE"}]},
+        {"name": "LibYAML", "version": "0.2.6", "license": "MIT", "url": "https://github.com/yaml/libyaml",
+          "texts": [{"file": "texts/libyaml.License"}]},
+        {"name": "libzip", "version": "1.12.1", "license": "BSD-3-Clause", "url": "https://libzip.org",
+          "texts": [{"file": "texts/libzip.LICENSE"}]},
+        {"name": "HTML Tidy", "version": "5.8.0", "license": "HTMLTIDY", "url": "https://www.html-tidy.org",
+          "texts": [{"file": "texts/tidy.LICENSE.md"}]},
+        {"name": "curl and libcurl", "version": "8.23.0", "license": "curl", "url": "https://curl.se",
+          "texts": [{"file": "texts/curl.COPYING"}]},
+        {"name": "nghttp2", "version": "1.71.0", "license": "MIT", "url": "https://nghttp2.org",
+          "texts": [{"file": "texts/nghttp2.COPYING"}]},
+        {"name": "nghttp3", "version": "1.19.0", "license": "MIT", "url": "https://github.com/ngtcp2/nghttp3",
+          "texts": [{"file": "texts/nghttp3.COPYING"}]},
+        {"name": "ngtcp2", "version": "1.26.0", "license": "MIT", "url": "https://github.com/ngtcp2/ngtcp2",
+          "texts": [{"file": "texts/ngtcp2.COPYING"}]},
+        {"name": "c-ares", "version": "1.34.9", "license": "MIT", "url": "https://c-ares.org",
+          "texts": [{"file": "texts/c-ares.LICENSE.md"}]},
+        {"name": "libssh2", "version": "1.11.1", "license": "BSD-3-Clause", "url": "https://libssh2.org",
+          "texts": [{"file": "texts/libssh2.COPYING"}]},
+        {"name": "OpenSSL", "version": "4.1.0", "license": "Apache-2.0", "url": "https://openssl-library.org",
+          "copyright": ["Copyright (c) 1998-2026 The OpenSSL Project Authors", "Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson"],
+          "texts": [{"spdx": "Apache-2.0"}]},
+        {"name": "MIT Kerberos (krb5)", "version": "1.22.2", "license": "MIT, with the further notices of its NOTICE file", "url": "https://web.mit.edu/kerberos",
+          "texts": [{"file": "texts/krb5.NOTICE"}]},
+        {"name": "OpenLDAP libldap and liblber", "version": "2.7.2", "license": "OLDAP-2.8", "url": "https://www.openldap.org",
+          "texts": [{"file": "texts/openldap.COPYRIGHT"}, {"file": "texts/openldap.LICENSE", "label": "LICENSE"}]},
+        {"name": "libedit", "version": "20260512-3.1", "license": "BSD-3-Clause", "url": "https://thrysoee.dk/editline",
+          "texts": [{"file": "texts/libedit.COPYING"}]},
+        {"name": "ncurses", "version": "6.6", "license": "X11", "url": "https://invisible-island.net/ncurses",
+          "texts": [{"file": "texts/ncurses.COPYING"}]},
+        {"name": "GNU libidn2", "version": "2.3.8", "license": "LGPL-3.0-or-later OR GPL-2.0-or-later, taken under LGPL-3.0-or-later", "url": "https://gitlab.com/libidn/libidn2",
+          "source": "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz",
+          "copyright": ["Copyright (C) 2011-2025 Simon Josefsson"],
+          "notes": ["The Unicode character data inside libidn2 is under the terms of its COPYING.unicode, which follows."],
+          "texts": [{"spdx": "LGPL-3.0-or-later"}, {"file": "texts/libidn2.COPYING.unicode", "label": "COPYING.unicode"}]},
+        {"name": "GNU libunistring", "version": "1.5", "license": "LGPL-3.0-or-later OR GPL-2.0-or-later, taken under LGPL-3.0-or-later", "url": "https://www.gnu.org/software/libunistring",
+          "source": "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.xz",
+          "copyright": ["Copyright (C) 2001-2002, 2005-2026 Free Software Foundation, Inc."],
+          "texts": [{"spdx": "LGPL-3.0-or-later"}]},
+        {"name": "GNU gettext libintl", "version": "1.0", "license": "LGPL-2.1-or-later", "url": "https://www.gnu.org/software/gettext",
+          "source": "https://ftp.gnu.org/gnu/gettext/gettext-1.0.tar.xz",
+          "copyright": ["Copyright (C) 1995-2026 Free Software Foundation, Inc."],
+          "texts": [{"spdx": "LGPL-2.1-or-later"}]},
+        {"name": "GNU libiconv and libcharset", "version": "1.19.1", "license": "LGPL-2.1-or-later", "url": "https://www.gnu.org/software/libiconv",
+          "source": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.1.tar.gz",
+          "copyright": ["Copyright (C) 1999-2026 Free Software Foundation, Inc."],
+          "texts": [{"spdx": "LGPL-2.1-or-later"}]},
+        {"name": "GNU MP (GMP)", "version": "6.3.0", "license": "LGPL-3.0-or-later OR GPL-2.0-or-later, taken under LGPL-3.0-or-later", "url": "https://gmplib.org",
+          "source": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
+          "copyright": ["Copyright 1991, 1993-1997, 1999-2016, 2020, 2021 Free Software Foundation, Inc."],
+          "texts": [{"spdx": "LGPL-3.0-or-later"}]},
+        {"name": "QDBM", "version": "1.8.77", "license": "LGPL-2.1-or-later", "url": "https://dbmx.net/qdbm",
+          "source": "https://github.com/static-php/qdbm, StaticPHP's copy, at a56775d9",
+          "copyright": ["Copyright (C) 2000-2007 Mikio Hirabayashi"],
+          "texts": [{"spdx": "LGPL-2.1-or-later"}]},
+        {"name": "libxlsxwriter", "version": "1.2.4", "license": "BSD-2-Clause, with the licenses of the code it includes", "url": "https://github.com/jmcnamara/libxlsxwriter",
+          "texts": [{"file": "texts/libxlsxwriter.License.txt"}]},
+        {
+          "name": "PHP extensions from PECL",
+          "license": "PHP-3.01, BSD-3-Clause, BSD-2-Clause or MIT, as each extension's source states",
+          "url": "https://pecl.php.net",
+          "notes": ["amqp, apcu, ast, brotli, deepclone, igbinary, imagick, lz4, memcached, msgpack, parallel, protobuf, redis, ssh2, xlswriter, yaml and zstd, compiled into PHP."],
+          "texts": [{"spdx": "PHP-3.01"}, {"spdx": "BSD-3-Clause"}, {"spdx": "BSD-2-Clause"}, {"spdx": "MIT"}]
+        }
+      ]
+    },
+    {
+      "title": "Windows installer extras",
+      "intro": [
+        "The Windows installer. The FrankenPHP release for Windows is a folder of PHP's own Windows build: php8ts.dll, the DLLs of its extensions and the libraries they link, such as OpenSSL, ICU, libssh2, nghttp2 and Brotli. The installer keeps the extensions deploy/php.windows.ini loads and the libraries they need. PHP's license.txt and readme-redist-bins.txt sit beside them in runtime\\frankenphp\\ and carry those libraries' notices.",
+        {"when": "macos-upstream", "text": "php8ts.dll and the extensions link libraries under the GNU LGPL: GNU libiconv, libheif, which php_gd.dll links, and PHP's own libmbfl and libbcmath. The FrankenPHP release zip, which a Tabularr release publishes for people who build its packages, also holds GLib, Enchant with Hunspell, GNU gettext's libintl, QDBM, and MPIR, which the installer leaves out. Their license texts are in the readme-redist-bins.txt inside that zip, and the sources of them all are in the same release, in frankenphp-1.14.1-windows-mac-sources.tar."},
+        {"when": "macos-built", "text": "php8ts.dll and the extensions link libraries under the GNU LGPL: GNU libiconv, libheif, which php_gd.dll links, and PHP's own libmbfl and libbcmath. The FrankenPHP release zip, which a Tabularr release publishes for people who build its packages, also holds GLib, Enchant with Hunspell, GNU gettext's libintl, QDBM, and MPIR, which the installer leaves out. Their license texts are in the readme-redist-bins.txt inside that zip, and the sources of them all are in the same release, in frankenphp-1.14.1-windows-sources.tar."},
+        "FrankenPHP's release adds pthreadVC3.dll to PHP's files, and the installer adds the files listed after it."
+      ],
+      "components": [
+        {
+          "name": "pthreads4w", "version": "3.0.0",
+          "what": "POSIX threads for frankenphp.exe.",
+          "where": "runtime\\frankenphp\\pthreadVC3.dll",
+          "license": "Apache-2.0", "url": "https://sourceforge.net/projects/pthreads4w/",
+          "texts": [{"spdx": "Apache-2.0"}, {"file": "texts/pthreads4w.NOTICE", "label": "NOTICE"}]
+        },
+        {
+          "name": "SQLite", "version": "3.54.1",
+          "what": "Replaces the SQLite DLL of the PHP build with one built from the amalgamation, which is faster for Tabularr's queries.",
+          "where": "runtime\\frankenphp\\libsqlite3.dll",
+          "license": "blessing, the public domain dedication", "url": "https://sqlite.org",
+          "texts": [{"spdx": "blessing"}]
+        },
+        {
+          "name": "7-Zip Extra 7za.exe", "version": "26.02",
+          "what": "Unpacks the media tools Tabularr downloads.",
+          "where": "runtime\\7zip\\7za.exe, with its License.txt beside it",
+          "license": "LGPL-2.1-or-later, with BSD-3-Clause and BSD-2-Clause parts", "url": "https://www.7-zip.org",
+          "source": "https://www.7-zip.org/download.html",
+          "texts": [{"file": "texts/7zip.License.txt"}]
+        },
+        {
+          "name": "WinSW", "version": "2.12.0",
+          "what": "Runs Tabularr as a Windows service.",
+          "where": "runtime\\winsw\\winsw.exe",
+          "license": "MIT", "url": "https://github.com/winsw/winsw",
+          "texts": [{"file": "texts/winsw.LICENSE"}]
+        },
+        {
+          "name": "Mozilla's root certificates, as curl's cacert.pem", "version": "2026-11-05",
+          "what": "Lets PHP check the certificates of the sites Tabularr reaches.",
+          "where": "runtime\\frankenphp\\cacert.pem",
+          "license": "MPL-2.0", "url": "https://curl.se/docs/caextract.html",
+          "source": "https://hg.mozilla.org/mozilla-central/file/tip/security/nss/lib/ckfw/builtins/certdata.txt",
+          "texts": [{"spdx": "MPL-2.0"}]
+        },
+        {
+          "name": "Microsoft Visual C++ runtime",
+          "what": "Lets FrankenPHP and PHP start on a Windows that has no Visual C++ runtime installed.",
+          "where": "runtime\\frankenphp\\vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll and the other DLLs of the x64 redistributable",
+          "license": "Microsoft's Visual Studio license terms, which allow these files to be redistributed with an application", "url": "https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files"
+        }
+      ]
+    },
+    {
+      "title": "Rust crates in the desktop window",
+      "rpm": true,
+      "generated": "cargo",
+      "intro": [
+        "The Windows installer, the Mac app, the .deb, the .rpm and the Arch package, which carry the optional desktop window built from desktop/. These are the crates its build links, read from Cargo.lock, for every platform it builds on. A crate offered under a choice of licenses is listed under the one this file takes, MIT where offered. A crate whose package carries no license file is listed with its authors and the canonical text from the appendix.",
+        "Tauri is the largest of them: https://tauri.app, MIT or Apache-2.0."
+      ]
+    },
+    {
+      "title": "Media tools in the container image",
+      "intro": [
+        "The container image. It installs FFmpeg, MKVToolNix and MediaInfo from Debian 13 when it is built, so it carries them, at the version Debian has then, with the Debian libraries they link. Each of those packages has its copyright file at /usr/share/doc/<package>/copyright in the image, and the common license texts are in /usr/share/common-licenses. Debian publishes the source of every package it builds at https://sources.debian.org and https://snapshot.debian.org."
+      ],
+      "components": [
+        {
+          "name": "FFmpeg", "version": "the Debian 13 package",
+          "what": "Converts, cuts and remuxes video and audio, and finds the black screens a split cuts at.",
+          "where": "/usr/bin/ffmpeg and /usr/bin/ffprobe, with the libav* libraries",
+          "license": "GPL-2.0-or-later, because Debian builds it with --enable-gpl", "url": "https://ffmpeg.org",
+          "source": "https://sources.debian.org/src/ffmpeg/",
+          "copyright": ["Copyright (c) 2000-2026 the FFmpeg developers"],
+          "texts": [{"spdx": "GPL-2.0-or-later"}]
+        },
+        {
+          "name": "MKVToolNix", "version": "the Debian 13 package",
+          "what": "Edits Matroska tracks, flags and tags in place, and extracts and merges tracks.",
+          "where": "/usr/bin/mkvmerge, /usr/bin/mkvextract and /usr/bin/mkvpropedit",
+          "license": "GPL-2.0-or-later, with libebml and libmatroska under LGPL-2.1", "url": "https://mkvtoolnix.download",
+          "source": "https://sources.debian.org/src/mkvtoolnix/",
+          "copyright": ["Copyright 2003-2025, Moritz Bunkus", "libebml: Copyright 2002-2004, Ingo Ralf Blum, and others", "libmatroska: Copyright 2002-2021, Matroska (non-profit organisation)"],
+          "texts": [{"spdx": "GPL-2.0-or-later"}, {"spdx": "LGPL-2.1-or-later"}]
+        },
+        {
+          "name": "MediaInfo", "version": "the Debian 13 package",
+          "what": "Reads the codec, language and format of every track.",
+          "where": "/usr/bin/mediainfo, with libmediainfo and libzen",
+          "license": "BSD-2-Clause", "url": "https://mediaarea.net/MediaInfo",
+          "source": "https://sources.debian.org/src/mediainfo/",
+          "copyright": ["Copyright 2002-2015, MediaArea.net SARL"],
+          "texts": [{"spdx": "BSD-2-Clause"}]
+        }
+      ]
+    },
+    {
+      "title": "Media tools the other packages install but do not ship",
+      "intro": [
+        "No other package carries these programs. On Windows, Settings → Media Tools downloads each one from its publisher at the version below and installs it unchanged, with the license file its archive holds. On Linux the package manager installs them, with the distribution's copyright files, and on macOS Homebrew does."
+      ],
+      "components": [
+        {
+          "name": "FFmpeg", "version": "9.1, the gyan.dev essentials build on Windows",
+          "what": "Converts, cuts and remuxes video and audio, and finds the black screens a split cuts at.",
+          "license": "GPL-3.0-or-later for the gyan.dev build", "url": "https://ffmpeg.org",
+          "source": "https://github.com/GyanD/codexffmpeg/releases/tag/9.1"
+        },
+        {
+          "name": "MKVToolNix", "version": "104.0 on Windows",
+          "what": "Edits Matroska tracks, flags and tags in place, and extracts and merges tracks.",
+          "license": "GPL-2.0", "url": "https://mkvtoolnix.download",
+          "source": "https://mkvtoolnix.download/source.html"
+        },
+        {
+          "name": "MediaInfo", "version": "26.10 on Windows",
+          "what": "Reads the codec, language and format of every track.",
+          "license": "BSD-2-Clause", "url": "https://mediaarea.net/MediaInfo",
+          "source": "https://mediaarea.net/en/MediaInfo/Download/Source"
+        }
+      ]
+    }
+  ]
+}

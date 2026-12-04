@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\RowCast;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRequest;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Prune History and Logs deletes the timing comparisons New Subtitles made more than 30 days
+ * ago, because every subtitle file Basic Sync rewrites keeps a row under its new key, and keeps
+ * every newer one, which the page would otherwise compare again.
+ */
+final class SubtitleComparisonRepositoryTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+    private const int DAY = 86_400;
+
+    private SqliteConnection $db;
+    private SubtitleComparisonRepository $comparisons;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
+        (new RuntimeSchema())->ensure($this->db);
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $this->comparisons = new SubtitleComparisonRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testComparisonsOlderThanThirtyDaysAreDeletedAndNewerOnesKept(): void
+    {
+        $this->keep('old', self::NOW - 31 * self::DAY);
+        $this->keep('edge', self::NOW - SubtitleComparisonRepository::KEEP_DAYS * self::DAY);
+        $this->keep('new', self::NOW - 2 * self::DAY);
+
+        $deleted = $this->comparisons->prune(self::NOW);
+
+        self::assertTrue($deleted->isSuccess());
+        self::assertSame(1, $deleted->getValue());
+        self::assertSame(['edge', 'new'], $this->keys());
+    }
+
+    public function testNothingOldDeletesNothing(): void
+    {
+        $this->keep('new', self::NOW);
+
+        self::assertSame(0, $this->comparisons->prune(self::NOW)->getValue());
+        self::assertSame(['new'], $this->keys());
+    }
+
+    public function testALostTableIsAFailure(): void
+    {
+        $this->db->exec('DROP TABLE runtime.cache_subtitle_timing_comparisons');
+
+        self::assertTrue($this->comparisons->prune(self::NOW)->isFailure());
+    }
+
+    /**
+     * The comparison stopped calling an offset of more than two minutes sure, so an answer kept
+     * under the rules before that, which may name a wrong speed change, is not read again and
+     * its row is compared anew.
+     */
+    public function testAnAnswerKeptBeforeTheTwoMinuteLimitIsNotReadAgain(): void
+    {
+        $request = new SubtitleComparisonRequest('kept', 7, '1:1', 'en', null);
+        self::assertTrue($this->comparisons->save($request, '2', SubtitleComparison::noReference(self::NOW))->isSuccess());
+
+        $found = $this->comparisons->find([$request], SubtitleComparisonService::RULES_KEY);
+
+        self::assertTrue($found->isSuccess());
+        self::assertSame([], $found->getValue());
+    }
+
+    private function keep(string $key, int $comparedAt): void
+    {
+        self::assertTrue($this->comparisons->save(new SubtitleComparisonRequest($key, 7, '1:1', 'en', null), '1:k', SubtitleComparison::noReference($comparedAt))->isSuccess());
+    }
+
+    /** @return list<string> */
+    private function keys(): array
+    {
+        $keys = [];
+        $rows = $this->db->query('SELECT subtitle_key FROM runtime.cache_subtitle_timing_comparisons ORDER BY subtitle_key');
+        self::assertNotFalse($rows);
+        while ($row = $rows->fetchArray(SQLITE3_ASSOC)) {
+            $keys[] = RowCast::string($row['subtitle_key']);
+        }
+        $rows->finalize();
+
+        return $keys;
+    }
+}

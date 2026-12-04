@@ -1,0 +1,66 @@
+/* The Column Builder's own styles. shared-builder.css owns the shell and the rows
+   every builder shares. */
+
+.column-builder-headers,
+.column-builder-row {
+    --shared-builder-columns: 84px minmax(180px, 1.6fr) minmax(105px, 1fr) minmax(112px, 0.8fr) minmax(125px, 1.2fr) var(--ctl-height-sm) var(--ctl-height-sm) var(--ctl-height-sm) 90px;
+}
+
+.column-builder-column {
+    min-width: 0;
+}
+
+/* A read-only row of the Templates or Merge Presets view has no buttons to press. */
+.shared-builder-templates-preview-inner .column-builder-headers,
+.shared-builder-templates-preview-inner .column-builder-row {
+    --shared-builder-columns: 84px minmax(240px, 1.6fr) minmax(120px, 220px) minmax(100px, 160px) minmax(130px, 1fr) var(--ctl-height-sm) var(--ctl-height-sm) var(--ctl-height-sm);
+}
+
+.shared-builder-templates-preview-inner .column-builder-headers > :last-child,
+.shared-builder-templates-preview-inner .column-builder-row .shared-builder-row-actions {
+    display: none;
+}
+
+.column-builder-mode-label {
+    color: var(--text);
+    font-size: var(--text-label);
+    white-space: nowrap;
+}
+
+.column-builder-mode-label[data-dirty="1"] {
+    color: var(--warning-text);
+    font-weight: 500;
+}
+
+/* Below the sum of its columns' least widths a row takes two lines: its column and its actions,
+   then the rest. It is 92px short of the 960px window the Narrow tier starts at. */
+@container shared-builder-fold (width < 860px) {
+    .column-builder-headers {
+        display: none;
+    }
+
+    .column-builder-row {
+        --shared-builder-columns: 84px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.95fr) repeat(3, var(--ctl-height-sm));
+        --shared-builder-label: block;
+        --shared-builder-row-gap: var(--space-1);
+    }
+
+    .column-builder-row > .column-builder-column {
+        grid-column: 2 / 5;
+    }
+
+    .column-builder-row > .shared-builder-row-actions {
+        grid-row: 1;
+        grid-column: 5 / -1;
+    }
+
+    .column-builder-row > .column-builder-format-combobox {
+        --shared-builder-label-room: 50px;
+
+        grid-column: 2;
+    }
+
+    .column-builder-row > .column-builder-width-combobox {
+        --shared-builder-label-room: 46px;
+    }
+}

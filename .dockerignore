@@ -1,0 +1,103 @@
+# Build context for deploy/docker/Dockerfile.
+#
+# The same allowlist thinking as the .deb's staging step, expressed as an exclude list
+# because that is all Docker offers: everything here is either someone's real data, build
+# output, or an order of magnitude larger than the app itself. Without this the context
+# upload alone is gigabytes and the image bakes in a library.
+
+# The data root: databases, logs and a config.json with credentials. Never in an image.
+data/
+!data/.gitkeep
+
+# Credentials, under the names .gitignore lists.
+config.json
+src/Config/config.json
+**/auth.json
+**/.env
+**/.env.*
+**/provider-keys.json
+**/*.p12
+**/*.pfx
+**/*.p8
+**/*.key
+**/*.pem
+**/secret-*.asc
+**/revocation-*.asc
+
+.git/
+.gitignore
+.claude/
+.idea/
+.vscode/
+**/.DS_Store
+**/Thumbs.db
+**/desktop.ini
+**/*.swp
+**/*~
+**/*.local.md
+composer.phar
+
+# Reinstalled inside the image against the image's own PHP, never copied in: a vendor/
+# resolved on a Windows development machine carries that platform's assumptions.
+vendor/
+node_modules/
+
+# Test/CI output and dev-only trees. docs/ holds the repository's engineering documents.
+docs/
+tests/
+# The project website, which no package ships. The Dockerfile's help stage builds help/ from
+# these parts of it, and none of them reaches the image.
+site/
+!site/src/
+!site/content/
+!site/data/
+!site/public/shots/
+!site/composer.json
+!site/composer.lock
+# The preset website, which no package ships.
+presets/
+# The feedback website, which no package ships.
+feedback/
+# The logo kit, its guide and their generator. No stage reads them, and the PNGs and the PDF
+# only lengthen every context upload.
+brand/
+coverage/
+playwright-report/
+test-results/
+var/
+runtime/
+
+# Build artifacts of the other shapes.
+#
+# They are excluded from the context, not only deleted in the Dockerfile. An image is a stack
+# of layers, so the bytes of `COPY deploy ./deploy` stay in the image after a later
+# `RUN rm -rf ./deploy/...`, which only hides them. A `docker save` archive in an unlisted
+# `deploy/docker/dist/` made that layer 1.32 GB, and
+# `docker history --format "{{.Size}}\t{{.CreatedBy}}"` shows it.
+#
+# A directory that holds build output is listed here when it is created.
+deploy/debian/dist/
+deploy/rpm/dist/
+deploy/arch/dist/
+deploy/docker/dist/
+deploy/macos/dist/
+# The pinned macOS runtime, and the sources archive with its downloads.
+deploy/macos/build-cache/
+deploy/notices/dist/
+# The trimmed runtime, which the amd64 build reads through its own named build context.
+deploy/linux/dist/
+deploy/windows/installer/dist/
+deploy/windows/installer/dist-check/
+deploy/windows/installer/build-cache/
+deploy/windows/sqlite/build-cache/
+deploy/windows/shell/dist/
+deploy/windows/service/
+
+# The rendered Caddyfile. It inlines both Mercure JWT signing keys, and the container renders
+# its own at start. A host's copy would put one install's secrets in the image.
+Caddyfile
+
+*.log
+*.db
+*.db-wal
+*.db-shm

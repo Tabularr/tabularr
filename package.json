@@ -1,0 +1,38 @@
+{
+  "name": "tabularr",
+  "private": true,
+  "description": "Front-end tooling for Tabularr: linting, unit tests and browser tests.",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:css": "node tools/css-token-contract.mjs && node tools/css-module-contract.mjs && node tools/css-class-ownership.mjs && node tools/css-color-roles.mjs && node tools/css-tone-contrast.mjs && stylelint \"web/assets/css/**/*.css\" \"site/public/assets/**/*.css\" \"presets/public/assets/**/*.css\" \"presets/preview/**/*.css\" \"feedback/public/assets/**/*.css\" && node tools/css-style-fingerprint.mjs overflow --quick",
+    "pretest:visual": "node tests/Visual/prepare.mjs",
+    "pretest:visual:update": "node tests/Visual/prepare.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:visual": "php tools/playwright-run.php --config=playwright.config.mjs",
+    "test:visual:update": "php tools/playwright-run.php --config=playwright.config.mjs --update-snapshots",
+    "shots": "php tools/playwright-run.php --config=site/shots/playwright.config.mjs --project=showcase",
+    "shots:gate": "php tools/playwright-run.php --config=site/shots/playwright.config.mjs --project=gate",
+    "postinstall": "npm ci --prefix tools/lint --no-audit --no-fund"
+  },
+  "license": "AGPL-3.0-or-later",
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "10.15.0",
+    "jsdom": "^30.0.1",
+    "postcss": "^8.5.26",
+    "postcss-value-parser": "^4.2.0",
+    "stylelint": "^17.14.1",
+    "stylelint-config-standard": "^40.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}

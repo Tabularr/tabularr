@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Presenters\SiteIdLink;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * One side of the IDs on Other Sites row of a title's Details or comparison: each ID the side
+ * holds, one on each line, with the site's name as a link to the title's page there and the ID as
+ * text a person can copy, or the side's text where it holds no ID. An ID whose site has no page for
+ * it is written without a link.
+ *
+ * @var list<array{label: string, id: string, url: string}> $idLinks The side's IDs, each with its site's name and its page's address.
+ * @var string $idText The side's text, shown when it holds no ID.
+ */
+
+$idLinks = is_array($idLinks ?? null) ? $idLinks : [];
+$idText = (string) ($idText ?? '');
+?>
+<?php if ($idLinks === []): ?><?= ViewEscape::escape($idText) ?><?php else: ?><?php foreach ($idLinks as $idLink): ?><span class="pm-id-line"><?= SiteIdLink::html($idLink['label'], $idLink['id'], $idLink['url']) ?></span><?php endforeach; ?><?php endif; ?>

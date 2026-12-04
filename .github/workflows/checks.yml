@@ -1,0 +1,90 @@
+# What a pull request shows before a person reads it. It decides nothing: a change lands through
+# the maintainer's merge gate, which runs the same tests on Windows.
+#
+# It runs a stranger's code, so it runs on `pull_request`, with a token that reads, no secret, and
+# no checkout that keeps the token. `GithubChecksTest` holds every workflow to that.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sign-off:
+    name: Sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every commit is signed off
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/ci/check-signoff.sh "$BASE" "$HEAD"
+
+  php-tests:
+    name: PHP tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install
+        run: bash .github/ci/run.sh php composer install --no-interaction --no-progress
+      - name: Install the JavaScript that some tests run
+        run: bash .github/ci/run.sh php npm ci
+      - name: PHPUnit
+        run: bash .github/ci/run.sh php vendor/bin/paratest --processes=4 --no-coverage
+
+  php-analysis:
+    name: PHP analysis and style
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install
+        id: install
+        run: bash .github/ci/run.sh php-base composer install --no-interaction --no-progress
+      - name: Code style
+        run: bash .github/ci/run.sh php-base composer cs
+      - name: PHPStan
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/ci/run.sh php-base php vendor/bin/phpstan analyze --memory-limit=2G --no-progress
+
+  javascript:
+    name: JavaScript and CSS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install
+        id: install
+        run: bash .github/ci/run.sh javascript npm ci
+      - name: Install the PHP that some tests run
+        run: bash .github/ci/run.sh javascript composer install --no-interaction --no-progress
+      - name: Vitest
+        run: bash .github/ci/run.sh javascript npm test
+      - name: ESLint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/ci/run.sh javascript npx eslint .
+      - name: Stylelint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bash .github/ci/run.sh javascript npx stylelint "web/assets/css/**/*.css"

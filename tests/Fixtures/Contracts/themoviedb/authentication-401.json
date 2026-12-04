@@ -1,0 +1,28 @@
+{
+    "product": "themoviedb",
+    "case": "authentication-401",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "A key TMDB does not know answers 401 with status code 7, which ends a pass as a refused key.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/authentication?api_key=[redacted]",
+        "query": {
+            "api_key": "00000000000000000000000000000000"
+        }
+    },
+    "response": {
+        "status": 401,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Sat, 14 Nov 2026 03:31:20 GMT"
+        },
+        "body": {
+            "status_code": 7,
+            "status_message": "Invalid API key: You must be granted a valid key.",
+            "success": false
+        }
+    }
+}

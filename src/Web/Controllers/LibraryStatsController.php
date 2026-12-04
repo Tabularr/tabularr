@@ -1,0 +1,393 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Config\AppSettingsRepository;
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Config\Registry\LibraryRegistry;
+use App\Config\Registry\ProviderAvailability;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\FileTypeService;
+use App\Library\Libraries\LibraryRepository;
+use App\Library\Statistics\LibraryStatisticsCalculator;
+use App\Library\Statistics\LibraryStatisticsService;
+use App\Tasks\System\UpdateLibraryStatisticsTaskLauncher;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\LibraryStatsFilterLinks;
+use App\Web\Presenters\MediaInfoBreakdownLabels;
+use App\Web\Services\ArtworkProxyUrlBuilder;
+use App\Web\Services\TitleArtworkUrls;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * The library statistics panel on the Media Table, its breakdown modal, and the
+ * recalculation the Media Table settings page starts.
+ *
+ * The panel reads the cached statistics and never computes them in a request.
+ */
+final class LibraryStatsController
+{
+    public function __construct(
+        private readonly LibraryRepository           $libraryRepository,
+        private readonly LibraryStatisticsService    $libraryStatisticsService,
+        private readonly LibraryStatisticsCalculator $libraryStatisticsCalculator,
+        private readonly ViewRenderer                $viewRenderer,
+        private readonly ResultHandler               $resultHandler,
+        private readonly UpdateLibraryStatisticsTaskLauncher    $updateLibraryStatisticsTaskLauncher,
+        private readonly AppSettingsRepository       $appSettingsRepository,
+        private readonly LoggerInterface             $logger,
+        private readonly LibraryRegistry             $libraryRegistry,
+        private readonly Config                      $config,
+        private readonly ProviderAvailability        $providerAvailability,
+        private readonly ArtworkProxyUrlBuilder      $artworkProxyUrlBuilder,
+        private readonly TitleArtworkUrls            $titleArtworkUrls,
+    ) {}
+
+    /**
+     * HTMX partial: renders the library-stats-panel for the selected library (or "All Libraries").
+     * Called via GET /partials/library-panel?library_id=X  (empty = all libraries).
+     *
+     * Always uses allowStale so the web request never blocks on heavy computation.
+     * When the cache is stale the panel renders a spinner that polls until the
+     * background task finishes and fresh cache is available.
+     */
+    public function libraryPanel(Request $request): Response
+    {
+        // Read library_ids, which is the hidden input's plural name. A single id gives
+        // stats for that library, and several or none give the All Libraries view.
+        $libraryIdsRaw = trim($request->getStringQuery('library_ids', ''));
+        $libraryId = null;
+        if ($libraryIdsRaw !== '' && $libraryIdsRaw !== '__all__' && $libraryIdsRaw !== '__none__') {
+            $ids = array_values(array_filter(
+                array_map(static fn(string $s): int => (int) trim($s), explode(',', $libraryIdsRaw)),
+                static fn(int $id): bool => $id > 0,
+            ));
+            if (count($ids) === 1) {
+                $libraryId = $ids[0];
+            }
+            // With several libraries selected, libraryId stays null and the view is All
+            // Libraries.
+        }
+        $isRefresh = $request->getStringQuery('refresh', '') === '1';
+
+        $ttlResult = $this->appSettingsRepository->getByKey('ui.library_stats_ttl_minutes');
+        $ttlRow = [];
+        if ($ttlResult->isSuccess()) {
+            $ttlRow = $ttlResult->getValue();
+        }
+        $ttlDefault = SettingsRegistry::defaultInt('ui.library_stats_ttl_minutes');
+        $ttlMinutes = is_array($ttlRow) ? max(1, Cast::toInt($ttlRow['value'] ?? $ttlDefault)) : $ttlDefault;
+
+        // When the browser explicitly requests a refresh, launch a background
+        // system task instead of computing inline.  The panel will poll for
+        // fresh cache and render normally once the task completes.
+        //
+        // Every library, not just the one on screen: this is the same spinner and the
+        // same promise as the compute POST below, so it owes the same answer.
+        if ($isRefresh) {
+            $this->updateLibraryStatisticsTaskLauncher->launchIfNotActive(null);
+        }
+
+        $statsResult = $this->libraryStatisticsService->getStats($libraryId, allowStale: true, ttlSeconds: $ttlMinutes * 60)
+            ->log($this->resultHandler, __METHOD__);
+        $stats = [];
+        if ($statsResult->isSuccess()) {
+            $stats = $statsResult->getValue();
+        }
+
+        $isStale = !empty($stats['_is_stale']);
+        unset($stats['_is_stale']);
+
+        // Friendly format labels are applied to the CACHED breakdown on the way out, never
+        // before it is stored: the cache lives for hours, so translating on the way in would
+        // leave the panel showing the old vocabulary until the next recalculation.
+        if (is_array($stats['track_stats'] ?? null)) {
+            $stats['track_stats'] = MediaInfoBreakdownLabels::applyToTrackStats(
+                $stats['track_stats'],
+                $this->config->settingBool('ui.mediainfo_friendly_labels'),
+            );
+        }
+
+        // The cached payload says which images each shelf and backdrop title may have. The
+        // URL is spelled here, because the route belongs to the web tier.
+        foreach (['recently_added_titles', 'backdrop_titles'] as $artworkKey) {
+            if (is_array($stats[$artworkKey] ?? null)) {
+                $stats[$artworkKey] = $this->recentTitleArtwork($stats[$artworkKey]);
+            }
+        }
+
+        // Show in Table filters on the Title Added field from the start of the window the
+        // 30-day count was taken over, so the table lists the titles that count.
+        $recentSince = Cast::toInt($stats['recently_added_since'] ?? 0);
+        $recentHref = $recentSince > 0
+            ? LibraryStatsFilterLinks::href(LibraryStatsFilterLinks::addedRules(false, $recentSince), $libraryId)
+            : '';
+
+        // The selected library's name and media type, and every library's name for the
+        // All Libraries drawer, which lists each one.
+        $libraryName = 'All Libraries';
+        $libraryMediaType = 'unknown';
+        $libraryNames = [];
+        $librariesResult = $this->libraryRepository->listLibraries();
+        if ($librariesResult->isSuccess()) {
+            foreach ($librariesResult->getValue() as $lib) {
+                if (!is_array($lib)) {
+                    continue;
+                }
+                $id = Cast::toInt($lib['id'] ?? 0);
+                $libraryNames[$id] = Cast::toString($lib['name'] ?? 'Library');
+                if ($id === $libraryId) {
+                    $libraryName = $libraryNames[$id];
+                    $libraryMediaType = $this->resolveLibraryMediaType(
+                        Cast::toString($lib['config_key'] ?? ''),
+                    );
+                }
+            }
+        }
+
+        $bgResult = $this->appSettingsRepository->getByKey('ui.show_banner_in_detail');
+        $bgRow = [];
+        if ($bgResult->isSuccess()) {
+            $bgValue = $bgResult->getValue();
+            if ($bgValue !== []) {
+                $bgRow = $bgValue;
+            }
+        }
+        $bannerDefault = SettingsRegistry::defaultFor('ui.show_banner_in_detail');
+        $headerBg = is_array($bgRow) ? trim(Cast::toString($bgRow['value'] ?? $bannerDefault)) : $bannerDefault;
+
+        $html = $this->viewRenderer->render('partials/library-stats-panel.php', [
+            'libraryId'        => $libraryId,
+            'libraryName'      => $libraryName,
+            'stats'            => $stats,
+            'isAllLibraries'   => $libraryId === null,
+            'isStale'          => $isStale,
+            // This says whether a run is happening now rather than whether one is
+            // warranted. The panel draws its spinner from it, so a stale panel that has not
+            // launched says nothing rather than claiming to be working.
+            'statsRunActive'   => $this->updateLibraryStatisticsTaskLauncher->isRunActive(),
+            'headerBackground' => $headerBg,
+            'libraryMediaType' => $libraryMediaType,
+            'recentHref'       => $recentHref,
+            'libraryNames'     => $libraryNames,
+            // The Sources section keeps an aggregate row for a payload with no per-*arr
+            // coverage, and this stops that row naming a provider the install does not have.
+            'enabled_provider_services' => $this->providerAvailability->sourceKeys(),
+        ]);
+
+        return Response::html($html);
+    }
+
+    /**
+     * Adds the artwork proxy URL of each image a shelf or backdrop title may have. An image every
+     * other source lacks comes from the title's metadata providers, and is an empty string when
+     * none holds it either.
+     *
+     * @param array<mixed> $titles
+     * @return list<array<mixed>>
+     */
+    private function recentTitleArtwork(array $titles): array
+    {
+        $withUrls = [];
+        foreach ($titles as $title) {
+            if (!is_array($title)) {
+                continue;
+            }
+            $mediaTitleId = Cast::toInt($title['id'] ?? 0);
+            $missing = [];
+            foreach (['poster', 'banner', 'fanart'] as $type) {
+                $present = ($title['has_' . $type] ?? false) === true;
+                $title[$type] = $present ? $this->artworkProxyUrlBuilder->build($mediaTitleId, $type) : '';
+                if (!$present) {
+                    $missing[] = $type;
+                }
+            }
+            $provided = $missing === [] ? null : $this->titleArtworkUrls->fromProviders($mediaTitleId, $missing);
+            foreach ($missing as $type) {
+                $title[$type] = $provided?->url($type) ?? '';
+            }
+            $withUrls[] = $title;
+        }
+
+        return $withUrls;
+    }
+
+    /**
+     * Returns the one media type shared by a configured library's paths.
+     */
+    private function resolveLibraryMediaType(string $configKey): string
+    {
+        if ($configKey === '') {
+            return MediaKind::UNKNOWN_PATH_TYPE;
+        }
+
+        foreach ($this->libraryRegistry->getLibraries() as $library) {
+            if ($library->id !== $configKey) {
+                continue;
+            }
+
+            $kinds = [];
+            foreach ($library->paths as $path) {
+                $kind = $path->kind();
+                if ($kind !== null) {
+                    $kinds[$kind->value] = $kind;
+                }
+            }
+
+            return count($kinds) === 1 ? reset($kinds)->value : MediaKind::UNKNOWN_PATH_TYPE;
+        }
+
+        return MediaKind::UNKNOWN_PATH_TYPE;
+    }
+
+    /**
+     * POST /partials/library-panel/compute
+     *
+     * Launches an update-library-statistics background task for every library, unless one is
+     * already queued or running. The caller polls GET /partials/library-panel for the fresh
+     * cache afterwards.
+     *
+     * It is unscoped, although the launcher can scope a run and a scan does. The panel says
+     * it is analyzing libraries while this works, and a person reads that as the whole
+     * library set, so a run that refreshed only the library on screen leaves the others
+     * stale behind a spinner claiming otherwise. The launch delay makes that worse than
+     * academic: switching library inside the wait starts the new panel's own minute, so the
+     * figures on screen can be an hour old while the app looks like it just finished
+     * analyzing them.
+     *
+     * The session is closed before the task launch, so other requests from the same browser
+     * session, including the concurrent three-second polling GET and any navigation in a
+     * second tab, are not serialized behind the subprocess spawn, which can block for
+     * several hundred milliseconds while the worker boots.
+     */
+    public function libraryPanelCompute(Request $request): Response
+    {
+        // Release the session lock immediately so the polling GET (every 3 s)
+        // and any other-tab requests can proceed without waiting for the
+        // subprocess launch below.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        // No library is read from the request. See the note above.
+        $this->updateLibraryStatisticsTaskLauncher->launchIfNotActive(null);
+
+        return Response::json(['ok' => true]);
+    }
+
+    /** GET /partials/library-stats/breakdown — live modal data, never cached. */
+    public function libraryStatsBreakdown(Request $request): Response
+    {
+        $dimension = trim($request->getStringQuery('dimension', ''));
+        $dimensionTitle = $this->libraryStatsDimensionTitle($dimension);
+        if ($dimensionTitle === null) {
+            $this->logger->notice('Unknown library stats dimension dimension=' . $dimension, LogCategory::forClass(self::class));
+            return new Response('Unknown library statistics dimension.', 404, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+
+        $libraryId = $request->getIntQueryOrNull('library_id');
+        $scopeName = 'All Libraries';
+        if ($libraryId !== null) {
+            $scopeName = $this->libraryRepository->loadNameMap()[$libraryId] ?? 'Library ' . $libraryId;
+        }
+
+        $breakdown = $this->libraryStatisticsCalculator->computeBreakdown($dimension, $libraryId);
+        $breakdownRows = MediaInfoBreakdownLabels::applyToBreakdownRows(
+            $dimension,
+            $breakdown['rows'],
+            $this->config->settingBool('ui.mediainfo_friendly_labels'),
+        );
+        $html = $this->viewRenderer->render('partials/library-stats-breakdown-modal.php', [
+            'dimensionTitle' => $dimensionTitle,
+            'dimension' => $dimension,
+            // The modal's value links carry the panel's scope, as the tooltip's do,
+            // because the numbers beside them are scoped to it.
+            'libraryId' => $libraryId,
+            'scopeName' => $scopeName,
+            'rows' => $breakdownRows,
+            'uniqueValues' => $breakdown['unique_values'],
+            'baseTotal' => $breakdown['base_total'],
+        ]);
+
+        return Response::html($html);
+    }
+
+    /** Human labels for the only dimensions the live modal accepts. */
+    private function libraryStatsDimensionTitle(string $dimension): ?string
+    {
+        $separator = " \u{00B7} ";
+        $title = match ($dimension) {
+            'title.kinds' => 'Titles' . $separator . 'Media Type',
+            'title.statuses' => 'Titles' . $separator . 'Status',
+            'title.certifications' => 'Titles' . $separator . 'Certification',
+            'title.original_languages' => 'Titles' . $separator . 'Original Language',
+            'title.release_years' => 'Titles' . $separator . 'Release Year',
+            'title.studios' => 'Titles' . $separator . 'Studio / Network',
+            'title.genres' => 'Titles' . $separator . 'Genres',
+            'video.codecs' => 'Video' . $separator . 'Codecs',
+            'video.format_profiles' => 'Video' . $separator . 'Format Profile',
+            'video.format_levels' => 'Video' . $separator . 'Format Level',
+            'video.resolutions' => 'Video' . $separator . 'Resolution',
+            'video.display_aspect_ratios' => 'Video' . $separator . 'Aspect Ratio',
+            'video.frame_rates' => 'Video' . $separator . 'Frame Rate',
+            'video.colour_primaries' => 'Video' . $separator . 'Colour Primaries',
+            'audio.languages' => 'Audio' . $separator . 'Languages',
+            'audio.codecs' => 'Audio' . $separator . 'Codecs',
+            'audio.format_commercials' => 'Audio' . $separator . 'Commercial Name',
+            'audio.channels' => 'Audio' . $separator . 'Channels',
+            'audio.channel_layouts' => 'Audio' . $separator . 'Channel Layout',
+            'audio.bit_rate_modes' => 'Audio' . $separator . 'Bit Rate Mode',
+            'audio.bit_depths' => 'Audio' . $separator . 'Bit Depth',
+            'audio.sampling_rates' => 'Audio' . $separator . 'Sampling Rate',
+            'audio.service_kinds' => 'Audio' . $separator . 'Service Kind',
+            'text.languages' => 'Text' . $separator . 'Languages',
+            'text.codecs' => 'Text' . $separator . 'Codecs',
+            'text.service_kinds' => 'Text' . $separator . 'Service Kind',
+            default => null,
+        };
+        if ($title !== null) {
+            return $title;
+        }
+
+        $prefix = 'files.extensions.';
+        if (!str_starts_with($dimension, $prefix)) {
+            return null;
+        }
+
+        $category = substr($dimension, strlen($prefix));
+        if (!in_array($category, FileTypeService::PANEL_CATEGORIES, true)) {
+            return null;
+        }
+
+        return 'Files' . $separator . ucfirst($category) . ' Extensions';
+    }
+
+    /** Launches a full statistics recalculation from the settings page. */
+    public function libraryStatsRecalculate(Request $request): Response
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        $launched = $this->updateLibraryStatisticsTaskLauncher->launchIfNotActive(null, bypassCooldown: true);
+        $runs = $launched || $this->updateLibraryStatisticsTaskLauncher->isRunActive();
+        $message = match (true) {
+            $launched => 'The recalculation is queued. The statistics refresh when it ends.',
+            $runs => 'A recalculation is already queued or running. The statistics refresh when it ends.',
+            default => 'The recalculation could not be queued. The log has the reason.',
+        };
+
+        return Response::html($this->viewRenderer->render(
+            'partials/settings/media-table/library-stats-recalculate-status.php',
+            ['message' => $message, 'failed' => !$runs],
+        ));
+    }
+}

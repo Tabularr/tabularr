@@ -1,0 +1,748 @@
+/* The settings pieces around the shell (settings-shell.css): the sticky header, the
+   control recipe, the directory field and the helpers, such as the automatic number
+   field, the status lines and the version tag preview. The page grid, the rail, the
+   sections, the rows and the tables are the shell's, and the page canvas is layout.css's
+   `page-canvas`. A class is styled in one of the two files, never both. */
+
+/* The page form generates no box of its own, which changes where the action bar
+   sticks. A `position: sticky` element is pinned within its containing block, and the
+   action bar's containing block was this form. On every page that renders content
+   after the form, such as the Events page with its whole event table or the Logs page
+   with its file inventory and viewer, that form is a few hundred pixels tall. Scroll
+   past it and Save left with it, on a page still scrolling for another two screens.
+
+   `display: contents` hands the bar's containing block to `.settings-page`, which
+   spans everything, and makes the header, the sections column and the rail the page
+   grid's items. The form keeps its id, its fields, its `hx-post` and its submit button.
+
+   `expectStickyActionBar` in tests/Visual/settings-pages.spec.js holds this for every
+   settings page, at 1440px and at 640px. */
+.settings-page > form.js-settings-form {
+    display: contents;
+}
+
+/* The sticky header keeps the title, description and actions reachable. Save's feedback has a
+   line of its own under the buttons, inside the header. */
+.settings-page .settings-action-bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-content-header);
+    display: grid;
+    grid-template:
+        "heading  actions" auto
+        "subtitle subtitle" auto
+        / minmax(min-content, 1fr) auto;
+    grid-column: 1;
+    align-items: center;
+    gap: var(--space-2) var(--space-8);
+    min-height: 100px;
+    width: 100%;
+    padding: var(--space-11) 0 0;
+    margin-bottom: var(--space-2);
+    background: var(--bg-main);
+}
+
+/* The title holds one line, and its column is sized from that line so the actions give up
+   the width instead. Sharing a `1fr` column with nothing to claim on left `Media Table`
+   wrapped, and that page's header 12px taller than every other one. It matches the Task
+   dashboard's <h1>, so that the two page headers read as one family. */
+.settings-page .settings-action-bar-title {
+    grid-area: heading;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--text-emphasis);
+    margin: 0;
+    white-space: nowrap;
+}
+
+/* Each action keeps its intrinsic width, so Reset defaults and Save changes never become
+   two-line stubs. Actions that outgrow the width beside the title wrap onto another line,
+   because a row that cannot wrap overflows leftward across the title. The group sits at the
+   top of the header, level with the title, so the status line growing under it never moves
+   the buttons. */
+.settings-page .settings-action-bar-actions {
+    grid-area: actions;
+    align-self: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-4);
+    min-width: 0;
+    padding-top: var(--space-2);
+}
+
+.settings-action-bar-actions > * {
+    flex: 0 0 auto;
+}
+
+/* Save's feedback takes a line of its own under the buttons, in the header's flow, so it covers
+   neither the description nor the first section. It is as wide as the buttons above it, and
+   neither its message nor the gap before it widens that column: its size containment gives
+   the message no width of its own, and its start margin takes back the gap the row would put
+   after the last button. A message too long for one line wraps, and the header grows by the
+   extra lines. */
+.settings-page .settings-action-bar-actions > .settings-save-status {
+    display: flex;
+    flex: 0 0 100%;
+    justify-content: flex-end;
+    min-width: 0;
+    margin-inline-start: calc(-1 * var(--space-4));
+    contain: inline-size;
+    font-size: var(--text-sm);
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.settings-page .settings-action-bar-actions > .settings-save-status:empty {
+    display: none;
+}
+
+/* A refused save's message, in a row of its own across the header. It takes room in the
+   header's flow, so a reason of a sentence or two covers nothing. settings-form.js adds the
+   row on the first refusal, so a page that saves cleanly keeps its header as it is. */
+.settings-page .settings-action-bar > .settings-save-error {
+    grid-column: 1 / -1;
+    margin-bottom: var(--space-4);
+}
+
+.settings-developer-value {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+/* Export Settings and Import Settings (partials/settings-bundle-modals.php). The JSON boxes and
+   the Load from File row use the `control control--mono` and `.control-file-row` recipes from
+   forms.css, and each part is a `choice-card`. The dialog owns the layout of its fields, the
+   parts grid, the password pair and the left-out panel. */
+
+.bundle-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+}
+
+/* The parts sit two to a row, each card as tall as the tallest in its row. */
+.bundle-group-picker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.bundle-password-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+/* The count of what the loaded file holds for a part, beside the part's name. An empty badge
+   would paint a stub of a pill, so it takes no room until settings-bundle.js fills it. */
+.bundle-group-count:empty {
+    display: none;
+}
+
+/* Left Out of This File: a quiet panel of groups, each a muted heading over a two-column list
+   of items, an icon tile, a name and one line. settings-bundle.js hides a group while the
+   encrypted part named by its `data-carried-by` is checked. */
+.bundle-left-out {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-7);
+    padding: var(--space-6) var(--space-7);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-main);
+}
+
+.bundle-left-out__group[hidden] {
+    display: none;
+}
+
+.bundle-left-out__head {
+    margin: 0 0 var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.bundle-left-out__items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-7);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.bundle-left-out__item {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+}
+
+.bundle-left-out__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.bundle-left-out__name {
+    color: var(--text-emphasis);
+    font-size: var(--text-label);
+    font-weight: 600;
+    line-height: 22px;
+}
+
+.bundle-left-out__detail {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+}
+
+/* The report dialogs, in partials/restore-report-modal.php and
+   import-report-modal.php. Their figures are a small data table with a row label and a
+   right-aligned count, shared by the post-restore and post-import reports, which answer
+   the same question about what landed. A few prose blocks follow it. */
+
+.restore-report-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    color: var(--text);
+    font-size: var(--text-label);
+    /* A database path is long and unbreakable; let it wrap rather than push the modal
+       into a horizontal scroll. */
+    overflow-wrap: anywhere;
+}
+
+/* The two answers to a held removal of libraries, in Restore Complete and on Settings, Status. */
+.held-libraries-answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.report-notes {
+    margin: 0;
+    padding-left: var(--space-6);
+    color: var(--text);
+    font-size: var(--text-label);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    /* A library path from another machine is long and unbreakable; wrapping it is what
+       keeps the import report's "not found here" list out of a horizontal scroll. */
+    overflow-wrap: anywhere;
+}
+
+/* Long enough lists get their own scroll rather than pushing the footer off screen:
+   an import that carried 21 library paths is exactly the case this report exists for. */
+.report-notes--scrollable {
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+/* "Automatic" numeric fields
+   A setting the app can size for this machine, on one line: the mode checkbox, then the
+   number it disables, then the sentence saying what Automatic resolved to and why, under
+   both. The field takes the value column rather than shrink-wrapping to its widest child,
+   so the derivation uses the width the column allows and never sizes the number field. */
+.settings-page .auto-field {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    width: 100%;
+}
+
+.auto-field__mode {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-label);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.settings-page .auto-field__manual {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.settings-page .auto-field__manual > .control-affix {
+    flex: 1 1 auto;
+}
+
+.settings-page .auto-field > .callout {
+    grid-column: 1 / -1;
+}
+
+/* It is disabled rather than hidden. The number stays visible while Automatic is on,
+   so that the control shows what would be edited and the row does not change height
+   when the mode flips. Dimming is the only signal that it is out of play. */
+.auto-field__manual input[type="number"]:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* Path Translation's two dropdowns. `width: 100%` is all this does: it makes the
+   combobox fill the value column rather than shrink-wrapping to its longest option.
+   It also lifted the column's 400px cap to 42rem when the options carried a whole
+   explanation plus a live example path. Those labels are two words each, and the wide
+   cap outlived them, leaving this one section with dropdowns half again as long as
+   every other dropdown on the page. */
+.settings-row-value--path-display {
+    width: 100%;
+}
+
+.settings-row-value--path-display > [data-path-display-explainer] {
+    margin: 0;
+}
+
+/* Path Translation's two dropdowns size like every other settings dropdown, at the
+   shared combobox's own comfortable minimum from combobox.css, growing with the
+   longest option. They were stretched to fill the row, which dates from when the
+   options carried a whole explanation and a live example. Those labels are two words
+   each, and the stretch left this one section with controls half again as long as the
+   dropdowns immediately above it in Application. */
+.path-display-combo {
+    max-width: 100%;
+}
+
+/* Fields in settings rows are the `.control` component from forms.css. A flat 220px
+   floor is a min-content contribution the settings grid track cannot go below, so it
+   forces the row, and the page, open at the narrow tier. Clamping to the available
+   width keeps the comfortable size when there is room and lets the field give way when
+   there is not. */
+.settings-page .settings-row .control {
+    min-width: min(220px, 100%);
+}
+
+/* A path or an identifier, drawn by `control--mono`, fills its column. */
+.settings-page .settings-input-path {
+    width: 100%;
+    min-width: 0;
+}
+
+/* An affixed control, meaning forms.css's `.control-affix` carrying the
+   default-value chip, becomes the flex item the bare input used to be, so the
+   comfortable-width floor above moves out to it. Left on the input, that
+   `min(220px, 100%)` resolves its `100%` against the wrapper, which is itself sized
+   by its content, and collapses to whatever that content was: the two number fields
+   went from 220px to 63px and 95px the moment they were wrapped. Out here the
+   percentage resolves against `.settings-row-value` again. */
+.settings-page .settings-row .control-affix {
+    min-width: min(220px, 100%);
+}
+
+/* A field joined with its buttons gives way inside the join, so the field and its buttons fit
+   the control column rather than the floor above pushing the buttons past it. That holds for
+   a field wrapped in its affix, such as a directory with its Browse button, and for a bare one,
+   such as the Tabularr Metadata Provider's Address with its Show and Copy buttons. */
+.settings-page .settings-row .control-join > :is(.control-affix, .control) {
+    min-width: 0;
+}
+
+/* Directory status (inline validation) */
+.dir-status-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+/* Browser directory picker. The layer is a flush popover, or a modal backdrop below 960px,
+   and app/settings-directory-picker switches it. These rules size the popover form and let
+   the folder list scroll under the dialog header in the modal form. A long folder name
+   ends in an ellipsis, and its row's tooltip holds the whole name. */
+.settings-directory-picker-layer.popover {
+    width: min(360px, calc(100vw - 2 * var(--space-8)));
+}
+
+.settings-directory-picker-host {
+    min-height: 0;
+    overflow: auto;
+}
+
+/* The status slot is a wrapping row, because some verdicts put buttons after the line.
+   The line carries a server-rendered `<code>` path, which has no break opportunities of
+   its own. Without `min-width: 0` the row reports that whole path as its min-content
+   width, the settings grid track refuses to shrink below it, and the page picks up a
+   horizontal scrollbar. This rule and the `code` rule below prevent that together, under
+   invariants 2 and 3 in STYLE_GUIDELINES §12. */
+.dir-status {
+    font-size: var(--text-label);
+    text-align: start;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 5px;
+    min-width: 0;
+}
+
+/* The status line itself is a text block with its icon in a gutter on the left. As a flex
+   row its sentence was one item beside the icon, so a sentence too long for the row
+   wrapped as a whole onto the line below the icon. In a block the text wraps inside its
+   own column, and the icon, one text line tall, sits on the first line. The space after
+   the icon in the markup is collapsed away at the start of the line. */
+.dir-status--ok,
+.dir-status--warn,
+.dir-status--error,
+.dir-status--muted {
+    position: relative;
+    display: block;
+    min-width: 0;
+    padding-left: calc(1.25em + 5px);
+    font-size: var(--text-label);
+    line-height: 1.5;
+}
+
+:is(.dir-status--ok, .dir-status--warn, .dir-status--error, .dir-status--muted) > i:first-child {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1.25em;
+    line-height: inherit;
+    text-align: center;
+}
+
+/* It carries `:not(.dir-status-path)`, because that one opts out of breaking, and it
+   says so here rather than overriding below. `.dir-status--ok code` is a class plus an
+   element, which out-specifies a lone class, so a `white-space: nowrap` on the path
+   alone loses. */
+.dir-status code:not(.dir-status-path),
+.dir-status--ok code:not(.dir-status-path),
+.dir-status--warn code:not(.dir-status-path),
+.dir-status--error code:not(.dir-status-path),
+.dir-status--muted code:not(.dir-status-path) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+/* A line that confirms something, such as one reporting where a tool was found, stays
+   on one line and truncates. Wrapping is right where the path is the point, such as a
+   folder that is not there or a share that cannot be reached, which has to be read to
+   be fixed. It is wrong here, where it turned three of the six External tools rows
+   into two lines and left the column ragged for no information gained. The whole
+   string stays on the line's `title`.
+
+   The line keeps to one line and its overflow ends in an ellipsis, so a long path
+   shortens rather than moving to a second line intact. */
+.dir-status--single-line {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* A path in a status line stays on its line and ellipsizes. */
+.dir-status-path {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* "Found: <path>" / "Directory exists" is the expected answer, not news. It used
+   to render in --green, which made a page of correctly-configured directories
+   read as a wall of alerts. Only a real fault earns a vivid color here: --warn
+   (missing, not on PATH) and --error keep theirs. */
+.dir-status--ok {
+    color: var(--text);
+}
+
+.dir-status--warn {
+    color: var(--warning-text);
+}
+
+.dir-status--warn > i {
+    color: var(--warning-icon);
+}
+
+.dir-status--error {
+    color: var(--danger-text);
+}
+
+.dir-status--error > i {
+    color: var(--danger-icon);
+}
+
+.dir-status--muted {
+    color: var(--neutral-text);
+}
+
+/* The status line of an action row, such as Measure now on Trash, sits under the
+   description of the row whose button it answers, and it takes no room until the button
+   is pressed. */
+.settings-page .settings-row-key > .dir-status:not(:empty) {
+    margin-top: var(--space-4);
+}
+
+.tool-download-link {
+    color: var(--accent-text);
+}
+
+.settings-page .settings-row-value--stack.managed-tool-actions {
+    align-items: flex-end;
+}
+
+.managed-tool-actions > .tool-install-btn {
+    max-width: 100%;
+}
+
+/* The download size and the Project page link, in the description's smaller size and on one
+   baseline, so the link reads as a note beside the size rather than as body text. */
+.managed-tool-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-4);
+    font-size: var(--text-label);
+    line-height: 1.45;
+}
+
+.managed-tools-list > .callout {
+    margin-block: var(--space-6);
+}
+
+/* Show advanced.
+   One switch, in the rail foot or on the Events and Trash pages in the action bar, hides
+   every row flagged `advanced` in SettingsRegistry, so that the default view of a
+   settings page holds only rows that are safe to change.
+
+   The attribute sits on `.settings-page`, the one element covering every section. A
+   section whose every row is advanced carries the marker itself, because hidden rows do
+   not hide their section.
+
+   The hiding is CSS alone, which keeps the payload whole. An advanced row stays in the
+   DOM and in the page form, so a save with the toggle off writes what a save with it
+   on would, and Reset and the dirty tracker keep seeing every field. Removing the rows
+   instead narrows the payload, which is how a stored value is deleted with nothing
+   saying so. */
+.settings-page[data-hide-advanced] [data-advanced] {
+    display: none;
+}
+
+/* Section-level description (below heading, above hr) */
+.settings-section-desc {
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-label);
+    color: var(--text);
+    line-height: 1.45;
+}
+
+/* Settings section tools bar (Add button + status) */
+.settings-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-5) 0 var(--space-7);
+    flex-wrap: wrap;
+}
+
+
+.database-action-status:not(:empty) {
+    margin-bottom: var(--space-6);
+}
+
+/* In a section card the status line sits above the rows of the card, or above the table
+   of a flush one. */
+.settings-page .card > .database-action-status:not(:empty) {
+    margin: var(--space-6) 0;
+}
+
+.settings-page .card--flush > .database-action-status:not(:empty) {
+    margin: var(--space-6) var(--space-9);
+}
+
+/* Field help stacked under a control spans the value column rather than sitting beside the
+   control at its intrinsic width. */
+.settings-row-value--stack > :is(.field-help, .callout) {
+    margin: 0;
+}
+
+.settings-row-value--stack > .field-help {
+    width: 100%;
+}
+
+/* Sonarr token reference expandable */
+
+.settings-token-ref {
+    width: 100%;
+    font-size: var(--text-label);
+    color: var(--text);
+}
+
+.settings-token-ref summary {
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.settings-token-ref-grid {
+    margin-top: var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr));
+    gap: 0.2rem 1.5rem;
+    line-height: 1.8;
+}
+
+/* The one-click suggested value on a settings field */
+
+.settings-suggestion {
+    width: 100%;
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.settings-suggestion-text {
+    flex: 1 1 26rem;
+    margin: 0;
+    font-size: var(--text-label);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+.settings-suggestion-btn {
+    flex: 0 0 auto;
+}
+
+/* Reset-to-defaults pulse animation */
+.settings-save-btn--pulse {
+    animation: settings-save-pulse 0.6s ease-in-out 3;
+}
+
+@keyframes settings-save-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 var(--accent-border);
+    }
+    50% {
+        box-shadow: 0 0 0 6px var(--accent-bg);
+    }
+}
+
+/* Action bar note icon */
+/* Actions on their own line under the control
+   The "Recalculate now" button and its status line belong to the number field
+   above them, and the Sonarr/Radarr layout rows put their source label and Pull
+   button here the same way. The wrapper takes the whole width of the wrapping
+   value row, so it is pushed onto the next line; the button keeps its intrinsic
+   width, and wraps below the label rather than overflowing on a narrow row. */
+.settings-row-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+/* The responsive tiers. See STYLE_GUIDELINES §12. */
+
+@media (width < 960px) {
+    /* The header leads the one column. The subtitle stays: below the boundary the rail
+       is a static strip rather than a sticky column, so nothing here reads the header's
+       height, and the description is worth more than the 40px the header spends on it. */
+    .settings-page .settings-action-bar {
+        order: -2;
+    }
+
+    .settings-page .settings-action-bar-actions {
+        padding-top: 0;
+    }
+}
+
+/* The version-tag samples: the short one under Placement and the full preview in Filename
+   Layouts. Each is a quiet inset well in the code font, a block row's full width because the
+   output is a filename. It is computed output, so it takes no callout tone or icon: a callout
+   is a note or a warning. */
+.version-tag-sample {
+    padding: var(--space-4) var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-deeper);
+}
+
+.version-tag-preview {
+    margin: 0;
+    /* Label column + sample column. The sample track has a zero floor so a filename
+       with no break opportunities cannot push the grid wider than the panel; the
+       labels are short fixed phrases ("Sonarr episode"), so a fixed track keeps every
+       sample starting at the same x. */
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-3) var(--space-6);
+}
+
+.version-tag-preview dt {
+    font-size: var(--text-sm);
+    color: var(--text-muted, inherit);
+}
+
+.version-tag-preview dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.version-tag-preview code {
+    display: block;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-size: var(--text-xs);
+}
+
+/* Below the narrow tier the two tracks stop paying for themselves, because a 10rem
+   label column leaves a sample column narrower than the one this replaced. They stack
+   instead. */
+@media (width < 960px) {
+    .version-tag-preview {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-1) 0;
+    }
+
+    .version-tag-preview dd {
+        margin-bottom: var(--space-3);
+    }
+}
+
+.version-tag-preview-stamp {
+    color: var(--accent-text);
+}
+
+.version-tag-warning:not(:empty),
+.version-tag-push-status:not(:empty) {
+    margin: 0 0 var(--space-4);
+}
+
+/* The status line an action button writes under itself in a stacked value, such as Show Hidden
+   Tips Again's. It lines up with the button's end and takes no room until it holds a sentence. */
+.settings-action-status {
+    align-self: flex-end;
+}
+
+.settings-action-status:empty {
+    display: none;
+}
+
+.filename-layout-pull-status {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.filename-layout-pull-status:empty {
+    display: none;
+}
+
+.js-version-tag-field:is(textarea) {
+    overflow-y: hidden;
+}

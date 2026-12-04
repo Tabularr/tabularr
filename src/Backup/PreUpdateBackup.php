@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Backup;
+
+use App\Core\AppVersion;
+use App\Core\Database\Migration\UpdateBackup;
+use App\Core\Database\SqliteConnection;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+
+/**
+ * Backs up the database before an update's first schema step changes it.
+ *
+ * The copy is made as {@see LandingBackup} makes one, through {@see WaitingCopy}, because the
+ * update runs at a start, where the database is at its older schema and nothing that moves files
+ * may run yet. Its name starts with `pre_update_` and says which version of Tabularr updated the
+ * database from which schema, as in `pre_update_v0.1.0.16300-beta_from_v246_20261128_101500.db.gz`.
+ * It goes straight into the backup folder when that folder is on the disk of the database, and
+ * otherwise once the update finishes. There it counts toward the backups kept like any other backup.
+ */
+final readonly class PreUpdateBackup implements UpdateBackup
+{
+    public function __construct(
+        private WaitingCopy     $copies,
+        private BackupRunLock   $runLock,
+        private LoggerInterface $logger,
+    ) {}
+
+    /** @return Result<string> */
+    public function take(SqliteConnection $db, string $dbPath, int $fromVersion): Result
+    {
+        $this->logger->notice('Backing up the database before the update changes it.', LogCategory::forClass(self::class));
+        // A try that was stopped while it copied left its half copy, which goes before this copy
+        // needs its room.
+        $this->copies->removeStoppedRuns($dbPath, $this->runLock);
+        $stem = 'pre_update_' . AppVersion::display() . '_from_v' . $fromVersion . '_' . gmdate('Ymd_His');
+        $made = $this->runLock->whileRunning(fn(): WaitingCopyOutcome => $this->copies->make($db, $dbPath, $stem, intoTheFolder: true));
+        if ($made->path !== '') {
+            $this->logger->info('Backed up the database before the update to ' . $made->path
+                . (dirname($made->path) === $made->backupFolder ? '.' : '. Tabularr moves it to ' . $made->backupFolder . ' once the update finishes.'), LogCategory::forClass(self::class));
+
+            return Result::successWithString($made->path, 'Backed up the database before the update.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $because = match (true) {
+            $made->refusedBySqlite => 'SQLite refused the copy: ' . rtrim($db->lastErrorMsg(), '.'),
+            $made->damage !== ''   => 'the copy failed its integrity check, so the database may be damaged. SQLite said: '
+                . rtrim(substr($made->damage, (int) strpos($made->damage, ': ') + 2), '.'),
+            default                => $made->notTakenBecause,
+        };
+
+        // The reason alone, because the Updating the Database page shows it under a heading that
+        // already says the backup before the update was not made, and the migrator adds that to its log line.
+        return Result::fileSystemFailure(
+            ucfirst($because) . '. The copy is made in ' . BackupWorkingFolder::besideDatabase($dbPath) . ' before it moves to the backup folder.',
+            LogLevel::Warning,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+}

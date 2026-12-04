@@ -1,0 +1,94 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the standard in
+[docs/VERSIONING.md](docs/VERSIONING.md).
+
+## [Unreleased]
+
+## [0.1.0-beta] - 2026-12-03
+
+The first public release, and a beta. 0.0.1 was everything before GitHub.
+
+### Added
+
+- **UI — The Media Table shows every file of your libraries with the columns you choose.** Flat
+  View lists every file, Folder View and Tree View follow your folders, and Posters View shows a card
+  with its poster for each movie, series, and album. A click on a row opens the detail panel, with the
+  file's tracks and what each connected service says about its title. There are more than 800 columns
+  to choose from, and a click on a column's header sorts the table by it.
+- **UI — Filters find files by anything in them.** A filter tests the file, its audio, video, and
+  subtitle tracks, and what every connected service knows about its title. Save one as a preset, or
+  apply it for the moment.
+- **UI — Styles mark a value with a color, an icon, or a bar.** A lossless track or a missing
+  subtitle stands out as you scroll. A style draws a number as a bar, stars, or a meter, or colors it
+  on a scale of two or three colors.
+- **UI — Presets start from templates and from presets.tabularr.com.** More than 270 templates come
+  with Tabularr for column, filter, style, and track presets. The column, filter, and style builders
+  show them as cards that look like the preset itself, and Online in the same list shows the presets
+  on presets.tabularr.com. Each preset exports to a file that another Tabularr imports.
+- **UI — New Subtitles lists every subtitle that nobody has checked against its video.** A subtitle
+  that a scan finds, or that Bazarr downloads, waits on the New Subtitles page with what asks for a
+  look, such as a subtitle that stops before its video ends or one made for another frame rate. Edit
+  Subtitles plays the video beside the subtitle, compares its timing with another subtitle of the
+  same video, and marks it as checked.
+- **Library — Libraries are scanned, watched, and kept in step with the disk.** A scan finds what
+  changed and fills in everything new. A title, a season, and an episode keep their records when a
+  drive is missing or a folder is renamed, and only a purge you confirm removes them.
+- **Library — Auto Tagging tags your titles by rules.** A rule tags each movie, series, or album
+  whose files match it, and a new title gets its tags when the scan that found it ends. Twelve
+  starter rules, such as 4K, Dual Audio, and No English Subtitles, show the titles they would tag
+  before you turn them on, and a rule can send its tags to Sonarr, Radarr, and Lidarr.
+- **MediaInfo — Every file's tracks are read and kept.** Codecs, languages, flags, channels, and
+  bitrates come from MediaInfo and FFmpeg, and each is a column, a filter, and a task condition. A
+  scan that finds many new files reads them quickly, and Read Detailed MediaInfo reads the rest of
+  their details in the background afterward.
+- **Connections — Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby join their data to your files.**
+  Each connection is optional. The managers rescan what Tabularr moves or renames, and the media
+  servers hear of the files it changed. Bazarr is a connection too, and it says where each of its
+  subtitles came from.
+- **Connections — TMDB and TVDB add what your own services lack.** Episode names, dates, ratings,
+  plots, artwork, and cast, found by the IDs a title already has or by its name. Review Matches
+  holds the titles that a search could not decide, and Metadata Choices sets a title's first source,
+  its language, and its certification country.
+- **Connections — Tabularr tells your media servers what your movies and series are.** Write NFO
+  Files writes the values the Media Table shows into files that Plex, Jellyfin, Emby, and Kodi read,
+  and it leaves a file that someone else wrote alone unless you choose to replace it. For Plex, Set
+  Episode Order changes the episode order of one series or hundreds and puts back the watch history
+  that the change moved, and the Tabularr Metadata Provider, which is experimental and off at first,
+  gives Plex the episode names and summaries it has none of.
+- **Connections — Other apps start a task by calling a trigger.** Sonarr, Radarr, Lidarr, or Bazarr
+  hands over a file and the task runs on it, with the options of a preset.
+- **Processing — Tasks fix, edit, and convert files.** Subtitles are cleaned, synced, converted,
+  embedded, and extracted. Audio and subtitle tracks are reordered, renamed, flagged, and removed.
+  Files are remuxed, renamed, moved, split, joined, and checked for damage. FFmpeg, MediaInfo, and
+  MKVToolNix do the work on the files, and Tabularr browses your libraries without them.
+- **Tasks — A task lists what it would change before it changes anything.** A dry run lists every
+  file and why. A run can hold each new file on the Staged Files page until you accept it. Options
+  save as presets, and a task runs by hand, on a schedule, from a trigger, or from the API.
+- **Tasks — A script task is one PHP file of your own.** It runs like a built-in task. Script tasks
+  are off until someone with access to the server turns them on.
+- **Library — A new install changes no file until you allow it.** Library Access starts at Read
+  Only. A file that a task replaces, or that you delete, goes to the trash, and File History
+  restores an earlier version while its copy is kept.
+- **Settings — A guided setup takes a new install to its first scan.** It covers sign-in, safety,
+  connections, libraries, the features to turn on, and what runs by itself. The search on the
+  settings pages finds every section, setting, and button, also by the words that other apps use.
+- **Security — A new install answers its local network only.** A password, the networks that may
+  connect, and trusted proxies are set on the Security page in Settings, and each program gets an
+  API token with its own scopes.
+- **Backup — Backups, settings files, and watch history.** The database is backed up on a schedule,
+  downloaded from the Backups page in Settings, and restored in place. A settings file moves your
+  setup to another install, with an encrypted part for its secrets. A library list names every title
+  and file, to rebuild from. What people watched on Plex, Jellyfin, and Emby can be saved and put
+  back, and each file is found again by the episode it holds.
+- **API — A public API reads the library and runs tasks.** It is described by OpenAPI and stays a
+  preview until 1.0.
+- **Diagnostics — Notifications, events, and health.** Discord, ntfy, Apprise, a webhook, or a script
+  hears of a failed task, a new title, or a health issue. The Status page in Settings lists what
+  needs your attention, and Tabularr's guides and manual are part of it.
+- **Deploy — Packages for Windows, macOS, Linux, and Docker.** An installer for Windows 10 and 11, a
+  disk image for a Mac with Apple silicon, a `.deb` for Debian and Ubuntu, an `.rpm` for Fedora,
+  Rocky, and openSUSE, a package for Arch Linux, and an image for amd64 and arm64. A desktop window
+  comes with the Windows, macOS, and Linux packages. Each download can be checked against a signed
+  list, and a packaged install checks tabularr.com once a day for a newer release.

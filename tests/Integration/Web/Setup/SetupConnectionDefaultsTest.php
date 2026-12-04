@@ -1,0 +1,386 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Web\Setup;
+
+use App\Config\AppSettingsRepository;
+use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionHttp;
+use App\Connections\Registry\ConnectionMonitoringDuty;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\Detection\ConnectionDetection;
+use App\Connections\Registry\Detection\ConnectionDetectorRegistry;
+use App\Connections\Registry\FolderWatchStatus;
+use App\Connections\Registry\ScanRequests;
+use App\Core\Http\HttpClient;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
+use App\MediaServer\FolderWatchStatusStore;
+use App\Web\Controllers\SetupConnectionsController;
+use App\Web\Controllers\SetupController;
+use App\Web\Http\Request;
+use App\Web\Setup\SetupConnectionDefaults;
+use App\Web\Setup\SetupConnections;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\AssertsResults;
+use Tests\Support\Http\ConnectionHttpFixture as Fixture;
+use Tests\Support\Web\SettingsControllerFixture;
+
+/**
+ * The Connections step's choices for every connection at once, Scan Requests and each
+ * permission, and the Metadata section's Series Matching, Movie Matching, and Read NFO Files.
+ * No request reaches a service: discovery finds nothing and the monitor asks no app.
+ */
+final class SetupConnectionDefaultsTest extends SettingsControllerFixture
+{
+    use AssertsResults;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $http = self::createStub(HttpClient::class);
+        $http->method('getEach')->willReturnCallback(static fn(array $requests): array => array_map(
+            static fn(): array => Fixture::response('', 0, 'Connection refused'),
+            $requests,
+        ));
+        $logger = $this->service(LoggerInterface::class);
+        $this->replace(ConnectionDetection::class, new ConnectionDetection($this->service(ConnectionDetectorRegistry::class), new ConnectionHttp($http, $logger), $logger));
+        $monitor = self::createStub(ConnectionMonitoringDuty::class);
+        $monitor->method('watches')->willReturn(false);
+        $this->replace(ConnectionMonitoringDuty::class, $monitor);
+    }
+
+    public function testConnectionsThatAgreeShowOneValueAndNoDifference(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['scan_requests' => 'app', 'allowed_changes' => ['watch_history']]),
+            self::row('jellyfin', 'jellyfin', ['scan_requests' => 'app', 'allowed_changes' => ['watch_history']]),
+        ]);
+
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+
+        self::assertSame(ScanRequests::App, $rows['scan']['shared'] ?? null);
+        $watch = self::changeRow($rows, ConnectionChange::WatchHistory);
+        self::assertSame([true, ['Plex', 'Jellyfin'], ['Plex', 'Jellyfin']], [$watch['shared'], $watch['connections'], $watch['on']]);
+        $orders = self::changeRow($rows, ConnectionChange::EpisodeOrders);
+        self::assertSame([false, ['Plex'], []], [$orders['shared'], $orders['connections'], $orders['on']], 'Only Plex offers Allow Setting Episode Orders.');
+
+        $html = $this->apps();
+        self::assertStringContainsString('data-save-url="/setup/connections/every-connection"', $html);
+        // The choices hold for every connection, so they follow Add Another Connection at the end
+        // of the apps, rather than sitting between Your Apps and the apps found on this computer.
+        self::assertGreaterThan((int) strpos($html, 'Add Another Connection'), (int) strpos($html, 'Choices for Every Connection'));
+        self::assertStringNotContainsString('Differs by connection', $html);
+        self::assertStringContainsString('Allow Writing Watch History', $html);
+        self::assertMatchesRegularExpression('/name="scan_requests" value="app"[^>]* checked/', $html);
+    }
+
+    public function testConnectionsThatDifferSayWhichHaveItOn(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['allowed_changes' => ['watch_history']]),
+            self::row('jellyfin', 'jellyfin', []),
+            self::row('sonarr', 'sonarr', []),
+        ]);
+
+        $rows = $this->service(SetupConnectionDefaults::class)->rows();
+
+        self::assertNotNull($rows['scan']);
+        self::assertNull($rows['scan']['shared'], 'Plex and Jellyfin start Off, and Sonarr starts on All Changes.');
+        $watch = self::changeRow($rows, ConnectionChange::WatchHistory);
+        self::assertSame([null, ['Plex']], [$watch['shared'], $watch['on']]);
+
+        $html = $this->apps();
+        $text = strip_tags($html);
+        self::assertStringContainsString('Differs by connection. It is on for Plex, and off for Jellyfin.', $text);
+        self::assertStringContainsString('Differs by connection. Plex and Jellyfin have Off, and Sonarr has All Changes.', $text);
+        self::assertDoesNotMatchRegularExpression('/name="scan_requests" value="\w+"[^>]* checked/', $html, 'No choice is checked while the connections differ.');
+        self::assertStringContainsString('name="allow[watch_history]" value=""', $html, 'A switch whose connections differ keeps each as it is until it is touched.');
+    }
+
+    /** @return iterable<string, array{list<string>, string}> */
+    public static function importers(): iterable
+    {
+        yield 'Radarr alone' => [['radarr'], 'such as files that Radarr imports.'];
+        yield 'Sonarr alone' => [['sonarr'], 'such as files that Sonarr imports.'];
+        yield 'Sonarr and Radarr' => [['sonarr', 'radarr'], 'such as files that Sonarr or Radarr imports.'];
+        yield 'two Sonarr connections and Radarr' => [['sonarr', 'sonarr4k', 'radarr'], 'such as files that Sonarr or Radarr imports.'];
+        yield 'a media server alone' => [['plex'], 'such as files that you copy into a library yourself.'];
+    }
+
+    /**
+     * The description of Scan Requests gives as its example of a change a library scan finds an
+     * import by a media manager the person connected, and names no app they did not connect.
+     *
+     * @param list<string> $ids
+     */
+    #[DataProvider('importers')]
+    public function testScanRequestsNamesAnImportByAConnectedApp(array $ids, string $example): void
+    {
+        $this->connect(array_map(static fn(string $id): array => self::row($id, rtrim($id, '4k'), []), $ids));
+
+        $text = (string) preg_replace('/\s+/', ' ', strip_tags($this->apps()));
+
+        self::assertStringContainsString('also covers the changes that a library scan finds, ' . $example, $text);
+        if (!in_array('sonarr', $ids, true)) {
+            self::assertStringNotContainsString('Sonarr imports', $text);
+        }
+    }
+
+    /**
+     * The folder watching warning gives the same example of a change from outside Tabularr as
+     * the description of Scan Requests, so it names only the media managers the person
+     * connected, or a file they copy in themselves when none is connected.
+     *
+     * @param list<string> $ids
+     */
+    #[DataProvider('importers')]
+    public function testTheFolderWatchingWarningNamesTheConnectedImporters(array $ids, string $example): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['scan_requests' => 'app']),
+            ...array_map(static fn(string $id): array => self::row($id, rtrim($id, '4k'), []), array_values(array_diff($ids, ['plex']))),
+        ]);
+        $store = self::createStub(FolderWatchStatusStore::class);
+        $store->method('statuses')->willReturn(['plex' => FolderWatchStatus::No]);
+        $this->replace(FolderWatchStatusStore::class, $store);
+
+        $scan = $this->service(SetupConnectionDefaults::class)->rows()['scan'];
+
+        self::assertNotNull($scan);
+        self::assertStringStartsWith('Files added or moved outside Tabularr, ' . rtrim($example, '.') . ', stay unknown to Plex until its next scan.', $scan['warnings']['app'] ?? '');
+        self::assertMatchesRegularExpression('/data-setup-scan-warnings="[^"]*' . preg_quote(htmlspecialchars('Files added or moved outside Tabularr, ' . rtrim($example, '.') . ', stay unknown to Plex', ENT_QUOTES), '/') . '/', $this->apps(), 'The step shows the warning it computed.');
+        if (!in_array('sonarr', $ids, true)) {
+            self::assertStringNotContainsString('Sonarr', $scan['warnings']['app'] ?? '');
+        }
+    }
+
+    public function testTheSaveSetsEveryConnectionTheSame(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['allowed_changes' => ['watch_history', 'metadata_locks']]),
+            self::row('jellyfin', 'jellyfin', []),
+            self::row('sonarr', 'sonarr', ['scan_requests' => 'off']),
+            self::row('tmdb', 'themoviedb', []),
+        ]);
+
+        [$status, $body] = $this->saveEvery(['scan_requests' => 'app', 'allow' => ['watch_history' => '1', 'metadata_locks' => '0', 'episode_orders' => '']]);
+
+        self::assertSame([200, true], [$status, $this->arrayValue($body)['ok'] ?? null]);
+        $registry = $this->service(ConnectionRegistry::class);
+        foreach (['plex', 'jellyfin', 'sonarr'] as $id) {
+            self::assertSame(ScanRequests::App, $registry->getConnection($id)?->scanRequests, $id);
+        }
+        self::assertSame(['watch_history'], $registry->getConnection('plex')?->toArray()['allowed_changes'] ?? null, 'Allow Locking Metadata is off, and Allow Setting Episode Orders kept as it was.');
+        self::assertSame(['watch_history'], $registry->getConnection('jellyfin')?->toArray()['allowed_changes'] ?? null);
+        self::assertSame('own-key', $registry->getConnection('tmdb')?->apiKey, 'A metadata provider is left as it was.');
+
+        [$status] = $this->saveEvery(['scan_requests' => 'everything']);
+        self::assertSame(400, $status, 'A value off the list is refused.');
+        self::assertSame(ScanRequests::App, $registry->getConnection('plex')?->scanRequests);
+    }
+
+    public function testTheMetadataSectionSavesTheProvidersAndNfoReading(): void
+    {
+        $html = $this->page();
+        self::assertStringContainsString('name="metadata.required_series_providers"', $html);
+        self::assertStringContainsString('name="metadata.required_movie_providers"', $html);
+        self::assertStringContainsString('name="' . SetupConnections::READ_NFO . '"', $html);
+        self::assertStringNotContainsString('Hide NFO', $html);
+
+        [$status] = $this->saveMetadata([
+            'metadata.provider_language'        => 'en-US',
+            'metadata.required_series_providers' => 'both',
+            'metadata.required_movie_providers'  => 'tvdb',
+            SetupConnections::READ_NFO           => '1',
+        ]);
+
+        self::assertSame(200, $status);
+        self::assertSame(['both', 'tvdb', '1'], [
+            $this->stored('metadata.required_series_providers'),
+            $this->stored('metadata.required_movie_providers'),
+            $this->stored(SetupConnections::READ_NFO),
+        ]);
+
+        [$status] = $this->saveMetadata(['metadata.provider_language' => 'en-US', 'metadata.required_series_providers' => 'imdb']);
+        self::assertSame(400, $status, 'A provider off the list is refused.');
+        self::assertSame('both', $this->stored('metadata.required_series_providers'));
+    }
+
+    public function testTheMetadataSectionPostsItsSettingsOnlyWhenChangedAndKeepsTheLanguageItIsNotSent(): void
+    {
+        self::assertMatchesRegularExpression(
+            '/<form[^>]*data-setup-changed-only="metadata.provider_language metadata.required_series_providers metadata.required_movie_providers library.new_paths_read_nfo details_kept\[thetvdb\] details_kept\[themoviedb\]"[^>]*data-save-url="\/setup\/connections\/save"/',
+            $this->page(),
+        );
+        $this->saveMetadata(['metadata.provider_language' => 'de-DE', 'metadata.required_movie_providers' => 'both']);
+        // The next request reads the settings again, as every web request does.
+        $this->changeConfig(static fn(array $document): array => $document);
+
+        [$status] = $this->saveMetadata(['metadata.required_series_providers' => 'both']);
+
+        self::assertSame(200, $status, 'A save that sends no language keeps the stored one rather than refusing.');
+        self::assertSame(['de-DE', 'both', 'both'], [
+            $this->stored('metadata.provider_language'),
+            $this->stored('metadata.required_series_providers'),
+            $this->stored('metadata.required_movie_providers'),
+        ], 'A setting changed in Settings → Metadata since the step opened stays when the step does not send it.');
+    }
+
+    public function testTheSectionPostsOnlyTheChoicesThatChanged(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['scan_requests' => 'app', 'allowed_changes' => ['watch_history']]),
+            self::row('jellyfin', 'jellyfin', ['scan_requests' => 'app', 'allowed_changes' => ['watch_history']]),
+        ]);
+
+        self::assertMatchesRegularExpression(
+            '/<form[^>]*data-setup-every-connection[^>]*data-setup-changed-only|<form[^>]*data-setup-changed-only[^>]*data-setup-every-connection/',
+            $this->apps(),
+            'A shared value the person did not touch is not posted, so an edit made in another tab since the step opened stays.',
+        );
+    }
+
+    public function testAnUntouchedChoiceLeavesEachConnectionAsItWas(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['scan_requests' => 'all', 'allowed_changes' => ['watch_history']]),
+            self::row('jellyfin', 'jellyfin', ['scan_requests' => 'off']),
+        ]);
+
+        [$status] = $this->saveEvery(['allow' => ['metadata_locks' => '1', 'watch_history' => '']]);
+
+        self::assertSame(200, $status);
+        $registry = $this->service(ConnectionRegistry::class);
+        self::assertSame([ScanRequests::All, ScanRequests::Off], [$registry->getConnection('plex')?->scanRequests, $registry->getConnection('jellyfin')?->scanRequests]);
+        self::assertSame(['watch_history', 'metadata_locks'], $registry->getConnection('plex')?->toArray()['allowed_changes'] ?? null);
+        self::assertSame([], $registry->getConnection('jellyfin')?->toArray()['allowed_changes'] ?? null, 'Jellyfin offers no Allow Locking Metadata, and its Allow Writing Watch History was not touched.');
+    }
+
+    public function testAConnectionAddedAfterSetupTakesNothingFromTheSection(): void
+    {
+        $this->connect([self::row('plex', 'plex', [])]);
+        $before = $this->settingsBesidesSync();
+
+        $this->saveEvery(['scan_requests' => 'all', 'allow' => ['watch_history' => '1']]);
+        $this->connect([self::row('plex', 'plex', ['scan_requests' => 'all', 'allowed_changes' => ['watch_history']]), self::row('jellyfin', 'jellyfin', [])]);
+
+        self::assertSame($before, $this->settingsBesidesSync(), 'The section stores no default for later connections.');
+        $jellyfin = $this->service(ConnectionRegistry::class)->getConnection('jellyfin');
+        self::assertSame([ScanRequests::Off, []], [$jellyfin?->scanRequests, $jellyfin?->toArray()['allowed_changes'] ?? null]);
+    }
+
+    public function testTheScanChoiceWarnsWhenAServerWouldMissChanges(): void
+    {
+        $this->connect([
+            self::row('plex', 'plex', ['scan_requests' => 'app']),
+            self::row('jellyfin', 'jellyfin', ['scan_requests' => 'app']),
+            self::row('sonarr', 'sonarr', ['scan_requests' => 'app']),
+        ]);
+        $store = self::createStub(FolderWatchStatusStore::class);
+        $store->method('statuses')->willReturn(['plex' => FolderWatchStatus::No, 'jellyfin' => FolderWatchStatus::Yes]);
+        $this->replace(FolderWatchStatusStore::class, $store);
+
+        $scan = $this->service(SetupConnectionDefaults::class)->rows()['scan'];
+
+        self::assertNotNull($scan);
+        self::assertSame([
+            'off' => FolderWatchStatus::No->namedWarning(ScanRequests::Off, 'Plex', 'such as files that Sonarr imports'),
+            'app' => FolderWatchStatus::No->namedWarning(ScanRequests::App, 'Plex', 'such as files that Sonarr imports'),
+        ], $scan['warnings'], 'Jellyfin watches its folders and Sonarr is no media server, so only Plex is named, and All Changes misses nothing.');
+        self::assertStringStartsWith('Files added or moved outside Tabularr, such as files that Sonarr imports, stay unknown to Plex until its next scan. Plex does not watch', $scan['warnings']['app']);
+
+        $html = $this->apps();
+        self::assertStringContainsString('data-setup-scan-warnings="', $html);
+        self::assertMatchesRegularExpression('/<p[^>]*data-setup-scan-warning[^>]*>Files added or moved outside Tabularr, such as files that Sonarr imports, stay unknown to Plex/', $html, 'The warning of the checked choice shows when the page opens.');
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    private static function row(string $id, string $type, array $extra): array
+    {
+        return [
+            'id' => $id, 'name' => match ($type) {
+                'themoviedb' => 'TMDB',
+                default => ucfirst($type),
+            }, 'type' => $type, 'enabled' => true, 'address' => $type === 'themoviedb' ? '' : '10.0.0.9',
+            'port' => 1000 + strlen($id), 'ssl' => false, 'base_url' => '', 'api_key' => 'own-key',
+        ] + $extra;
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    private function connect(array $rows): void
+    {
+        $this->changeConfig(static function (array $document) use ($rows): array {
+            $document['connections'] = $rows;
+
+            return $document;
+        });
+    }
+
+    /**
+     * @param array<string, mixed> $rows
+     * @return array<string, mixed>
+     */
+    private static function changeRow(array $rows, ConnectionChange $change): array
+    {
+        foreach (Cast::toList($rows['changes'] ?? []) as $row) {
+            if (is_array($row) && ($row['change'] ?? null) === $change) {
+                return Cast::toStringKeyedArray($row);
+            }
+        }
+        self::fail('No row for ' . $change->value);
+    }
+
+    private function apps(): string
+    {
+        $this->service(SetupConnectionsController::class)->discover($this->post('/setup/connections/discover'));
+
+        return $this->realRenderer->render('partials/setup/connections-apps.php', Cast::toStringKeyedArray($this->rendered['partials/setup/connections-apps.php']));
+    }
+
+    private function page(): string
+    {
+        $response = $this->service(SetupController::class)->show(new Request('GET', '/setup/connections', ['run' => 'first'], [], [], ['step' => 'connections']));
+        self::assertSame(200, $response->getStatusCode());
+
+        return $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array{int, mixed}
+     */
+    private function saveEvery(array $body): array
+    {
+        return $this->jsonResponse($this->service(SetupConnectionsController::class)->saveEveryConnection($this->post('/setup/connections/every-connection', $body)));
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array{int, mixed}
+     */
+    private function saveMetadata(array $body): array
+    {
+        return $this->jsonResponse($this->service(SetupConnectionsController::class)->save($this->post('/setup/connections/save', $body)));
+    }
+
+    /** @return array<string, mixed> every stored setting but the bookkeeping of the config.json sync, which each save moves */
+    private function settingsBesidesSync(): array
+    {
+        $all = Cast::toStringKeyedArray($this->service(AppSettingsRepository::class)->getAll()->getValue());
+
+        return array_filter($all, static fn(string $key): bool => !str_starts_with($key, 'config_sync.'), ARRAY_FILTER_USE_KEY);
+    }
+
+    private function stored(string $key): string
+    {
+        $stored = $this->service(AppSettingsRepository::class)->getByKey($key);
+        self::assertTrue($stored->isSuccess());
+
+        return Cast::toString($stored->getValue()['value'] ?? '');
+    }
+}

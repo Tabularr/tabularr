@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "SD Video",
+  "category": "Video",
+  "description": "Finds files whose first video track is below 720p.",
+  "keywords": [
+    "standard definition",
+    "480p",
+    "576p"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "video",
+        "field": "resolution",
+        "operator": "neq",
+        "values": [
+          "720p",
+          "900p",
+          "1080p",
+          "1440p",
+          "4K",
+          "5K",
+          "8K"
+        ],
+        "track": 1
+      }
+    ],
+    "additional_files": ""
+  }
+}

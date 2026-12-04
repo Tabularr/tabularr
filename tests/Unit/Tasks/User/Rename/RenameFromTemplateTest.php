@@ -1,0 +1,642 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\Library\Rename\RenameRuleEngine;
+use App\Library\Rename\TemplateContext;
+use App\Library\Rename\TemplateContextSource;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaTable\Presets\UiPreset;
+use App\MediaTable\Presets\UiPresetRepository;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Rename\RenameFromTemplate;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\FileRowLookup;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Rename From Template drives RenameFiles in template mode. These pin the launch options,
+ * skip reasons, collision accounting and the live rename outcome.
+ */
+final class RenameFromTemplateTest extends TestCase
+{
+    use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+
+    use CreatesTemporaryDirectories;
+    /** @var list<list<string>|null> the fields each load of the run's contexts asked for */
+    private array $askedFields = [];
+
+    private string $tmp = '';
+
+    protected function setUp(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('renamefromtemplate');
+    }
+
+    public function testNeitherOptionFailsPrepareDiscovery(): void
+    {
+        $result = $this->task(['preset_id' => '', 'template' => ''])->prepareDiscovery();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('required', $result->getMessage());
+    }
+
+    public function testBothOptionsFailPrepareDiscovery(): void
+    {
+        $result = $this->task([
+            'preset_id' => '3',
+            'template'  => '{Series Title}',
+        ])->prepareDiscovery();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('cannot be set together', $result->getMessage());
+    }
+
+    public function testACurrentNamePresetIsRejected(): void
+    {
+        $preset = $this->preset(3, 'current_name', '{Series Title}');
+        $result = $this->task(['preset_id' => '3'], preset: $preset)->prepareDiscovery();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Rules preset', $result->getMessage());
+    }
+
+    public function testAnUnknownPresetIsRejected(): void
+    {
+        $repo = self::createStub(UiPresetRepository::class);
+        $repo->method('getRenamePresetById')->willReturn(
+            Result::invalidArgumentFailure('Unknown rename preset.'),
+        );
+        $result = $this->task(['preset_id' => '9'], presets: $repo)->prepareDiscovery();
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Unknown rename preset', $result->getMessage());
+    }
+
+    public function testASeriesFileMissingSeasonIsSkipped(): void
+    {
+        $src = $this->makeFile('missing.mkv');
+        $item = $this->taskRunFile($src, 11);
+        $task = $this->prepared(
+            ['template' => '{Series Title} - S{season:00}E{episode:00}'],
+            [11 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)],
+            [$item],
+        );
+
+        $result = $task->processItem($item);
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertStringContainsString('Season is missing', $result->getMessage());
+    }
+
+    /** The task's Long Name Handling option reaches the RenameFiles run it drives. */
+    public function testTheLongNamesOptionDecidesALongTemplateName(): void
+    {
+        $title = 'Show ' . trim(str_repeat('Long Title ', 24));
+        $context = [13 => TemplateContext::fromArray(['seriestitle' => $title], MediaKind::Series)];
+        $src = $this->makeFile('old.mkv');
+        $item = $this->taskRunFile($src, 13);
+
+        $refused = $this->prepared(['template' => '{Series Title}', 'long_names' => 'refuse'], $context, [$item])->processItem($item)->getValue();
+        $shortened = $this->prepared(['template' => '{Series Title}', 'long_names' => 'fit_file_names'], $context, [$item])->processItem($item)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $refused);
+        self::assertSame('The new name is too long', $refused->report?->summary);
+        self::assertInstanceOf(ProcessOutcome::class, $shortened);
+        self::assertTrue($shortened->changed);
+        self::assertStringEndsWith('....mkv', $shortened->outputs[0]->path);
+        self::assertFileExists($shortened->outputs[0]->path);
+    }
+
+    public function testACollisionSkipsThatFile(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        file_put_contents($this->tmp . DIRECTORY_SEPARATOR . 'Show.mkv', 'taken');
+        $item = $this->taskRunFile($src, 12);
+        $task = $this->prepared(
+            ['template' => '{Series Title}'],
+            [12 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)],
+            [$item],
+        );
+
+        $result = $task->processItem($item);
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertSame('taken', file_get_contents($this->tmp . DIRECTORY_SEPARATOR . 'Show.mkv'));
+    }
+
+    public function testAReadyFileIsRenamedAndNeedsUpdate(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $item = $this->taskRunFile($src, 13);
+        $task = $this->prepared(
+            ['template' => '{Series Title} - S{season:00}E{episode:00}'],
+            [13 => TemplateContext::fromArray([
+                'seriestitle' => 'Show',
+                'season'      => 1,
+                'episode'     => 2,
+            ], MediaKind::Series)],
+            [$item],
+        );
+
+        $result = $task->processItem($item);
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate);
+        self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
+        self::assertFileDoesNotExist($src);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E02.mkv');
+        self::assertSame('Renamed from a template', $outcome->report?->summary);
+        self::assertSame('Template', $outcome->report->details[0]->label);
+        self::assertSame('{Series Title} - S{season:00}E{episode:00}', $outcome->report->details[0]->items[0]['text']);
+    }
+
+    /** A run reads only the library fields its template names, because reading all of them takes seconds. */
+    public function testARunReadsOnlyTheFieldsItsTemplateNames(): void
+    {
+        $item = $this->taskRunFile($this->makeFile('old.mkv'), 13);
+        $task = $this->prepared(
+            ['template' => '{Series Title} {themoviedb_title.title} - S{season:00}E{episode:00}'],
+            [13 => TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => 2], MediaKind::Series)],
+            [$item],
+        );
+
+        self::assertTrue($task->processItem($item)->isSuccess());
+        self::assertSame([['themoviedb_title.title']], $this->askedFields);
+    }
+
+    public function testAVideosSubtitlesTakeItsNewName(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->makeFile('old.en.srt');
+        $this->makeFile('old.en.forced.ass');
+        $item = $this->taskRunFile($src, 13);
+        $task = $this->prepared(
+            ['template' => '{Series Title} - S{season:00}E{episode:00}'],
+            [13 => TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => 2], MediaKind::Series)],
+            [$item],
+        );
+
+        self::assertTrue($task->processItem($item)->isSuccess());
+
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E02.mkv');
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E02.en.srt');
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E02.en.forced.ass');
+        self::assertFileDoesNotExist($this->tmp . DIRECTORY_SEPARATOR . 'old.en.srt');
+    }
+
+    public function testAFileWithNoMediaKindSkipsATemplateNamingItsMissingNumbers(): void
+    {
+        $src = $this->makeFile('Bluey.S01E09.mkv');
+        $item = $this->taskRunFile($src, 13);
+        $task = $this->prepared(
+            ['template' => '{Series Title} - S{season:00}E{episode:00}'],
+            [13 => TemplateContext::fromArray(['seriestitle' => 'Bluey'], null)],
+            [$item],
+        );
+
+        $outcome = $task->processItem($item)->getValue();
+
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Season is missing', $outcome->report?->summary);
+        self::assertFileExists($src);
+    }
+
+    public function testAFileWithNoLibraryRecordSaysSo(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $item = new TaskRunFile($src);
+        $task = $this->prepared(['template' => '{Series Title}'], [], [$item]);
+
+        $result = $task->processItem($item);
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The file is not in the library', $outcome->report?->summary);
+        self::assertFileExists($src);
+    }
+
+    public function testAPresetSuppliesTheTemplateString(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $item = $this->taskRunFile($src, 14);
+        $preset = $this->preset(8, 'template', '{Series Title}');
+        $task = $this->prepared(
+            ['preset_id' => '8'],
+            [14 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)],
+            [$item],
+            $preset,
+        );
+
+        $result = $task->processItem($item);
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Show.mkv');
+        // The report names the preset, with its template on hover.
+        self::assertSame('Template preset', $outcome->report?->details[0]->label);
+        self::assertSame([['text' => 'Fixture', 'title' => '{Series Title}']], $outcome->report->details[0]->items);
+    }
+
+    public function testACollisionDoesNotBlockASiblingFile(): void
+    {
+        $blocked = $this->makeFile('blocked.mkv');
+        $ready = $this->makeFile('ready.mkv');
+        file_put_contents($this->tmp . DIRECTORY_SEPARATOR . 'Taken.mkv', 'other');
+        $blockedItem = $this->taskRunFile($blocked, 21);
+        $readyItem = $this->taskRunFile($ready, 22);
+        $task = $this->prepared(
+            ['template' => '{Series Title}'],
+            [
+                21 => TemplateContext::fromArray(['seriestitle' => 'Taken'], MediaKind::Series),
+                22 => TemplateContext::fromArray(['seriestitle' => 'KeepGoing'], MediaKind::Series),
+            ],
+            [$blockedItem, $readyItem],
+        );
+
+        $blockedOutcome = $task->processItem($blockedItem)->getValue();
+        $readyOutcome = $task->processItem($readyItem)->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $blockedOutcome);
+        self::assertInstanceOf(ProcessOutcome::class, $readyOutcome);
+        self::assertTrue($blockedOutcome->isSkipped());
+        self::assertTrue($readyOutcome->changed);
+        self::assertFileExists($blocked);
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'KeepGoing.mkv');
+    }
+
+    /**
+     * A template that moves names along, such as episode 1 to 2, 2 to 3, and 3 to 4, renames
+     * every file, because the run takes each file after the one that holds its new name. The
+     * engine gives each file a batch of its own, as it does here.
+     */
+    public function testATemplateThatMovesNamesAlongRenamesEveryFile(): void
+    {
+        $paths = [];
+        $contexts = [];
+        foreach ([1, 2, 3] as $number) {
+            $paths[$number] = $this->tmp . '/Show - E0' . $number . '.mkv';
+            file_put_contents($paths[$number], 'episode ' . $number);
+            $contexts[$number] = TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => $number + 1], MediaKind::Series);
+        }
+        $task = $this->task(['template' => '{Series Title} - E{episode:00}'], $contexts, ids: array_flip($paths));
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+
+        $order = $task->orderFoundFiles(array_values($paths));
+
+        self::assertSame([$paths[3], $paths[2], $paths[1]], $order);
+        foreach ($order as $path) {
+            $item = $this->taskRunFile($path, (int) array_search($path, $paths, true));
+            $task->beforeBatch(new BatchContext([$item]));
+            $outcome = $task->processItem($item)->getValue();
+            self::assertInstanceOf(ProcessOutcome::class, $outcome);
+            self::assertTrue($outcome->changed, basename($path) . ': ' . $outcome->report?->summary);
+        }
+        self::assertFileDoesNotExist($paths[1]);
+        foreach ([2, 3, 4] as $number) {
+            self::assertSame('episode ' . ($number - 1), file_get_contents($this->tmp . '/Show - E0' . $number . '.mkv'));
+        }
+    }
+
+    /**
+     * The files keep the order they were found in when the database does not answer about one of
+     * them, because an order planned without that file could give a file's new name before the
+     * file that holds it has moved.
+     */
+    public function testAFileTheDatabaseDoesNotAnswerAboutLeavesTheFoundOrder(): void
+    {
+        $paths = [];
+        $contexts = [];
+        foreach ([1, 2, 3] as $number) {
+            $paths[$number] = $this->tmp . '/Show - E0' . $number . '.mkv';
+            file_put_contents($paths[$number], 'episode ' . $number);
+            $contexts[$number] = TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => $number + 1], MediaKind::Series);
+        }
+        $ids = array_flip($paths);
+        $ids[$paths[2]] = -1;
+        $task = $this->task(['template' => '{Series Title} - E{episode:00}'], $contexts, ids: $ids);
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+
+        self::assertSame(array_values($paths), $task->orderFoundFiles(array_values($paths)));
+    }
+
+    /** Files that trade names in a circle are each skipped with the reason, and keep what they hold. */
+    public function testFilesThatTradeNamesInACircleAreSkippedWithTheReason(): void
+    {
+        $paths = [1 => $this->tmp . '/Show - E01.mkv', 2 => $this->tmp . '/Show - E02.mkv'];
+        file_put_contents($paths[1], 'one');
+        file_put_contents($paths[2], 'two');
+        $contexts = [
+            1 => TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => 2], MediaKind::Series),
+            2 => TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => 1], MediaKind::Series),
+        ];
+        $task = $this->task(['template' => '{Series Title} - E{episode:00}'], $contexts, ids: array_flip($paths));
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+
+        foreach ($task->orderFoundFiles(array_values($paths)) as $path) {
+            $item = $this->taskRunFile($path, (int) array_search($path, $paths, true));
+            $task->beforeBatch(new BatchContext([$item]));
+            $outcome = $task->processItem($item)->getValue();
+            self::assertInstanceOf(ProcessOutcome::class, $outcome);
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame('The file trades names in a circle with other files of this run', $outcome->report?->summary);
+        }
+        self::assertSame(['one', 'two'], [file_get_contents($paths[1]), file_get_contents($paths[2])]);
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param array<int, TemplateContext> $contexts
+     * @param list<TaskRunFile> $items
+     */
+    private function prepared(
+        array $options,
+        array $contexts,
+        array $items,
+        ?UiPreset $preset = null,
+    ): RenameFromTemplate {
+        $task = $this->task($options, $contexts, $preset);
+        $prepared = $task->prepareDiscovery();
+        self::assertTrue($prepared->isSuccess(), $prepared->getMessage());
+        $task->beforeBatch(new BatchContext($items));
+
+        return $task;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @param array<int, TemplateContext> $contexts
+     * @param array<string, int> $ids The library id of each path.
+     */
+    private function task(
+        array $options,
+        array $contexts = [],
+        ?UiPreset $preset = null,
+        ?UiPresetRepository $presets = null,
+        bool $dryRun = false,
+        bool $refuseRename = false,
+        array $ids = [],
+    ): RenameFromTemplate {
+        $config = self::createStub(Config::class);
+        $runOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $runOptions->method('isDryRun')->willReturn($dryRun);
+
+        $taskOptions = new TaskRunOptions();
+        $taskOptions->initialize($options);
+
+        $loader = new class ($contexts, function (?array $fieldKeys): void {
+            $this->askedFields[] = $fieldKeys;
+        }) implements TemplateContextSource {
+            /**
+             * @param array<int, TemplateContext> $contexts
+             * @param \Closure(list<string>|null): void $asked
+             */
+            public function __construct(private array $contexts, private \Closure $asked) {}
+
+            public function load(array $mediaFileIds, ?array $fieldKeys = null): Result
+            {
+                ($this->asked)($fieldKeys);
+
+                return Result::successWithArray($this->contexts, 'ok');
+            }
+        };
+
+        $registry = new TaskPlanRegistry();
+        $renameFiles = new RenameFiles(
+            $config,
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            $registry,
+            self::createStub(LibraryChangeBroadcaster::class),
+            $this->temporaryTransfer($refuseRename ? FileTransferFactory::readOnlyUnder($this->tmp) : FileTransferFactory::sameDevice()),
+            $loader,
+            new \App\Library\Rename\SubtitleRenamePolicy(new \App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser(new \App\Core\Utils\LanguageUtils()), new RenameRuleEngine()),
+            new \App\Library\Rename\RenameEditEngine(new \App\Library\Rename\SubtitleRenamePolicy(new \App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser(new \App\Core\Utils\LanguageUtils()), new RenameRuleEngine()), new RenameRuleEngine()),
+            FileTransferFactory::sidecarFiles(),
+            FileTransferFactory::renamedNameFitter(),
+            $taskOptions,
+            self::createStub(\App\Tasks\User\Rename\EpisodeRenameRunFactory::class),
+            self::createStub(\App\Library\Paths\TitlePathResolver::class),
+            new \App\Tasks\User\Manage\FollowingSidecars(FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler(FileTransferFactory::silentLogger()), \Tests\Support\Config\FixedLongNameConfig::policy()),
+        );
+
+        if ($presets === null) {
+            $presets = self::createStub(UiPresetRepository::class);
+            if ($preset !== null) {
+                $presets->method('getRenamePresetById')->willReturn(
+                    Result::successWithObject($preset, 'ok'),
+                );
+            }
+        }
+
+        return new RenameFromTemplate(
+            $config,
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            $taskOptions,
+            $presets,
+            $registry,
+            $renameFiles,
+            $this->files($ids),
+        );
+    }
+
+    /** @param array<string, int> $ids The library id of each path. */
+    private function files(array $ids): MediaFileRepository
+    {
+        $files = self::createStub(MediaFileRepository::class);
+        // An id of -1 is a path the database does not answer about.
+        $files->method('findLiveFileByPath')->willReturnCallback(
+            static fn(string $path): mixed => ($ids[$path] ?? 0) === -1 ? FileRowLookup::failed() : FileRowLookup::found(isset($ids[$path]) ? ['media_file_id' => $ids[$path]] : null),
+        );
+
+        return $files;
+    }
+
+
+    /** @return iterable<string, array{string, string}> */
+    public static function reportPaths(): iterable
+    {
+        yield 'same name' => ['same', 'Already named Show.mkv'];
+        yield 'renamed' => ['changed', 'Renamed from a template'];
+        yield 'dry' => ['dry', 'Would rename from a template'];
+        yield 'collision' => ['collision', 'A file with that name already exists'];
+        yield 'season missing' => ['season', 'Season is missing'];
+        yield 'record missing' => ['record', 'No library record for this file'];
+        yield 'rename refused' => ['failed', 'Could not rename the file'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('reportPaths')]
+    public function testEachResultCarriesItsReport(string $path, string $summary): void
+    {
+        $source = $this->makeFile($path === 'same' ? 'Show.mkv' : 'old.mkv');
+        $item = $this->taskRunFile($source, 1);
+        if ($path === 'collision') {
+            $this->makeFile('Show.mkv');
+        }
+        $template = $path === 'season' ? '{Series Title} - S{season:00}' : '{Series Title}';
+        $task = $this->task(['template' => $template], $path === 'record' ? [] : [1 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], dryRun: $path === 'dry', refuseRename: $path === 'failed');
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $task->beforeBatch(new BatchContext([$item]));
+        $result = $task->processItem($item);
+        if ($path === 'failed') {
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame($summary, $report->summary);
+            self::assertStringNotContainsString($this->tmp, $report->summary);
+            self::assertStringContainsString(str_replace('\\', '/', $this->tmp), str_replace('\\', '/', $report->details[0]->text));
+            return;
+        }
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        $skip = in_array($path, ['collision', 'season', 'record'], true);
+        self::assertSame(!$skip, $outcome->isEvaluated());
+        self::assertSame($skip, $outcome->isSkipped());
+        self::assertSame([$path === 'changed', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);
+        self::assertNotNull($outcome->report);
+        if ($path === 'season') {
+            self::assertStringStartsWith('Season is missing', $outcome->report->summary);
+        } else {
+            self::assertSame($summary, $outcome->report->summary);
+        }
+        $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
+        self::assertSame(match ($path) {
+            'changed' => ['Template'], 'dry' => ['Template', 'New name'], default => [],
+        }, array_column($tags, 'label'));
+        foreach ($tags as $tag) {
+            self::assertSame($tag->label === 'Template' ? \App\Tasks\Batch\Results\FileReportTagTone::Fact : \App\Tasks\Batch\Results\FileReportTagTone::Changed, $tag->tone);
+        }
+    }
+
+    private function preset(int $id, string $mode, string $template): UiPreset
+    {
+        return new UiPreset(
+            $id,
+            'rename',
+            'Fixture',
+            true,
+            false,
+            [
+                'version'  => 1,
+                'mode'     => $mode,
+                'template' => $template,
+                'rules'    => [],
+            ],
+            '2026-01-01 00:00:00',
+            '2026-01-01 00:00:00',
+        );
+    }
+
+    private function taskRunFile(string $path, int $mediaFileId): TaskRunFile
+    {
+        $item = new TaskRunFile($path);
+        $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => $mediaFileId]);
+
+        return $item;
+    }
+
+    private function makeFile(string $name): string
+    {
+        $path = $this->tmp . DIRECTORY_SEPARATOR . $name;
+        file_put_contents($path, 'content');
+
+        return $path;
+    }
+
+    public function testAnEmptyBatchClearsThePreviousTemplatePlan(): void
+    {
+        $source = $this->makeFile('original.mkv');
+        $file = $this->taskRunFile($source, 77);
+        $task = $this->prepared(['template' => '{Series Title}'], [77 => TemplateContext::fromArray(['seriestitle' => 'Renamed'], MediaKind::Series)], [$file]);
+        $task->beforeBatch(new BatchContext([]));
+        $result = $task->processItem($file);
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([true, false, false], [$outcome->isSkipped(), $outcome->changed, $outcome->wouldChange]);
+        self::assertSame('content', file_get_contents($source));
+    }
+
+    public function testPresetRulesApplyToTheRenderedTemplateName(): void
+    {
+        $preset = $this->preset(3, 'template', '{Series Title}');
+        $config = $preset->config;
+        $config['rules'] = ['prefix' => 'Prefix-'];
+        $preset = new UiPreset(3, 'rename', 'Fixture', true, false, $config, '2026-01-01', '2026-01-01');
+        $source = $this->makeFile('original.mkv');
+        $file = $this->taskRunFile($source, 77);
+        $task = $this->prepared(['preset_id' => 3], [77 => TemplateContext::fromArray(['seriestitle' => 'Renamed'], MediaKind::Series)], [$file], $preset);
+        $result = $task->processItem($file);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($this->tmp . '/Prefix-Renamed.mkv');
+        self::assertFileDoesNotExist($source);
+    }
+
+    public function testTemplatePresetBuildsNoDirectEdits(): void
+    {
+        $preset = $this->preset(3, 'template', '{Series Title}');
+        $config = $preset->config;
+        $config['edits'] = [
+            'items'             => [
+                ['anchor' => 'start', 'offset' => 0, 'remove' => 4, 'insert' => ''],
+                ['anchor' => 'end', 'offset' => 0, 'remove' => 0, 'insert' => ' v2'],
+            ],
+            'include_extension' => false,
+        ];
+        $preset = new UiPreset(3, 'rename', 'Fixture', true, false, $config, '2026-01-01', '2026-01-01');
+        $source = $this->makeFile('original.mkv');
+        $file = $this->taskRunFile($source, 77);
+        $task = $this->prepared(['preset_id' => 3], [77 => TemplateContext::fromArray(['seriestitle' => 'The Show'], MediaKind::Series)], [$file], $preset);
+        $result = $task->processItem($file);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($this->tmp . '/The Show.mkv');
+        self::assertFileDoesNotExist($source);
+    }
+
+    /**
+     * A template names the MediaInfo fields its tokens render from, so a rename by an audio
+     * codec token can wait for a file's Detailed MediaInfo and a rename by the title never does.
+     */
+    public function testTheTemplatesTokensAreTheDetailedMediaInfoItNeeds(): void
+    {
+        $codec = $this->task(['template' => '{Series Title} - {MediaInfo AudioCodec}']);
+        self::assertTrue($codec->prepareDiscovery()->isSuccess());
+        $need = $codec->detailedMediaInfoNeed(new TaskRunFile($this->tmp . '/a.mkv'));
+        self::assertSame([\App\MediaInfo\DetailedMediaInfoField::AudioFormat], $need->fields);
+        self::assertTrue($need->firstTracksOnly, 'A naming token reads the first audio track.');
+
+        $title = $this->task(['template' => '{Series Title} - E{episode:00}']);
+        self::assertTrue($title->prepareDiscovery()->isSuccess());
+        self::assertTrue($title->detailedMediaInfoNeed(new TaskRunFile($this->tmp . '/a.mkv'))->isEmpty());
+    }
+
+}

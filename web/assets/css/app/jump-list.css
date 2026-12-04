@@ -1,0 +1,179 @@
+/* Shared jump-list headers, path rows and favorite editors. */
+.jump-list-notice {
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.jump-list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--space-4) var(--space-6) var(--space-3);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.jump-list-header i {
+    margin-right: 5px;
+}
+
+.jump-list-header-actions {
+    display: flex;
+    gap: var(--space-3);
+}
+
+.jump-list-header-btn {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    cursor: pointer;
+    font-size: var(--text-label);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-lg);
+    transition: color 0.12s;
+}
+
+.jump-list-header-btn:hover {
+    color: var(--accent-text);
+}
+
+.jump-list-body {
+    min-height: 0;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.jump-list-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6) var(--space-2);
+    color: var(--text-muted);
+    background: var(--bg-surface);
+    cursor: default;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+
+.jump-list-group i {
+    width: 16px;
+    text-align: center;
+    font-size: var(--text-label);
+    flex-shrink: 0;
+}
+
+.jump-list-row--grouped .jump-list-link {
+    margin-left: calc(var(--space-12) - var(--space-6));
+}
+
+.jump-list-icon {
+    width: 16px;
+    text-align: center;
+    color: var(--text);
+    flex-shrink: 0;
+    font-size: var(--text-label);
+}
+
+.jump-list-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jump-list-label {
+    padding-right: var(--space-6);
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jump-list-actions {
+    display: flex;
+    gap: var(--space-2);
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity 0.12s;
+}
+
+.jump-list-row:hover .jump-list-actions,
+.jump-list-row:focus-within .jump-list-actions,
+.jump-list-actions--shown {
+    opacity: 1;
+}
+
+.jump-list-form {
+    padding: var(--space-5) var(--space-6);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.jump-list-form-row {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.jump-list-form-label {
+    font-size: var(--text-caption);
+    color: var(--text);
+    width: 36px;
+    flex-shrink: 0;
+}
+
+.jump-list-form-row.jump-list-form-row--picker {
+    align-items: flex-start;
+}
+
+.jump-list-form-row.jump-list-form-row--picker .jump-list-form-label {
+    padding-top: calc((var(--ctl-height-sm) - 1em) / 2);
+}
+
+.jump-list-icon-picker {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-top: var(--space-1);
+}
+
+.jump-list-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
+.jump-list-path {
+    font-size: var(--text-label);
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jump-list-sub {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.jump-list-form .control {
+    flex: 1;
+    min-width: 0;
+}

@@ -1,0 +1,589 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Core\Files;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Files\DirectoryWriteAccess;
+use App\Core\Files\HeldOutputTemps;
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\TempFileRegistry;
+use App\Core\Files\TempPlacement;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FakeTempFileRegistry;
+use Tests\Support\Files\FixedDirectoryWriteAccess;
+use Tests\Support\Files\FixedHeldOutputTemps;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Temp\ReachesLongSharePaths;
+
+/**
+ * Where a processor's output goes, and what it is called when it gets there.
+ *
+ * The two halves that matter are the placement. The default is beside the source,
+ * which is what makes the install a rename on every install rather than on the lucky ones
+ *. And the name, whose real extension has to stay last because several ffmpeg
+ * commands carry no `-f` and read the muxer off the filename.
+ */
+final class OutputTempPathProviderTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+    use ReachesLongSharePaths;
+
+    private string $root;
+    private string $source;
+
+    protected function setUp(): void
+    {
+        $this->root = $this->createTemporaryDirectory('outtemp') . '/outtemp';
+        mkdir($this->root . '/Movies/Movie (2020)', 0777, true);
+        $this->source = $this->root . '/Movies/Movie (2020)/Movie.2020.mkv';
+        file_put_contents($this->source, str_repeat('x', 1024));
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ((array) glob($this->root . '/Movies/Movie (2020)/.tmp/*') as $file) {
+            @unlink((string) $file);
+        }
+        @rmdir($this->root . '/Movies/Movie (2020)/.tmp');
+        @rmdir($this->root . '/Movies/Movie (2020)');
+        @rmdir($this->root . '/Movies');
+        @rmdir($this->root . '/custom');
+    }
+
+    //  Placement
+
+    public function testAdditionalOutputStagesBesideDestinationEvenWithCustomReplacementPlacement(): void
+    {
+        $folder = $this->root . '/destination';
+        mkdir($folder);
+        $result = $this->provider(TempPlacement::Custom, '')->forDestination($folder . '/Movie.en.mka', $this->source);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(TempDirectoryNames::outputTempDirectoryFor($folder), dirname($result->getValue()));
+        self::assertSame('mka', pathinfo($result->getValue(), PATHINFO_EXTENSION));
+        $lowSpace = $this->provider(freeSpace: 1024)->forDestination($folder . '/Movie.en.mka', $this->source);
+        self::assertTrue($lowSpace->isFailure());
+    }
+
+    public function testTheDefaultPlacementIsAHiddenDirectoryBesideTheSource(): void
+    {
+        $result = $this->provider()->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $path = $result->getValue();
+        self::assertSame(
+            TempDirectoryNames::outputTempDirectoryFor(dirname($this->source)),
+            dirname($path),
+            'the output must be on the source\'s own filesystem, which is what makes the install a rename',
+        );
+        self::assertDirectoryExists(dirname($path));
+    }
+
+    public function testACustomPlacementUsesTheConfiguredDirectory(): void
+    {
+        $custom = $this->root . '/custom';
+        mkdir($custom, 0777, true);
+
+        $result = $this->provider(TempPlacement::Custom, $custom)->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame($custom . DIRECTORY_SEPARATOR . '.tmp', dirname($result->getValue()), 'The folder can hold other files, so the app keeps to a folder of its own in it.');
+    }
+
+    /**
+     *  Refused, not quietly fallen back to `<data root>/temp`.
+     *
+     * That default is the thing this setting exists to get away from. It is on a different
+     * filesystem from the media by construction on the .deb, in Docker and under the Windows
+     * service. So reinstating it for a half-configured install would put exactly the person
+     * who went looking for this setting back on the slow path while telling them nothing.
+     */
+    public function testCustomPlacementWithNoDirectoryIsRefusedAndNamesBothSettings(): void
+    {
+        $result = $this->provider(TempPlacement::Custom, '')->forSource($this->source);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Working File Location', $result->getMessage());
+        self::assertStringContainsString('Temp Directory', $result->getMessage());
+    }
+
+    /**
+     * A configured working directory the boot probe could not write is refused when the path
+     * is handed out, which is before the encoding rather than an hour into it.
+     *
+     * It names the directory, the operating system's reason and the setting, because
+     * "could not create the output" names none of the three and is what the write would say
+     * on its own.
+     */
+    public function testACustomDirectoryTheProbeRefusedIsRefusedWithItsReason(): void
+    {
+        $custom = $this->createTemporaryDirectory('custom-temp');
+
+        $result = $this->provider(
+            TempPlacement::Custom,
+            $custom,
+            directoryWriteAccess: FixedDirectoryWriteAccess::refusing([$custom => 'Permission denied']),
+        )->forSource($this->source);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString($custom, $result->getMessage());
+        self::assertStringContainsString('Permission denied', $result->getMessage());
+        self::assertStringContainsString(SettingsPath::Tasks->value, $result->getMessage());
+    }
+
+    /**
+     * The default placement is not asked about, because it writes into a `.tmp/` beside the
+     * source, which is the user's own media folder rather than a directory the app owns and
+     * nothing probes.
+     */
+    public function testTheBesidePlacementIsNotRefusedByADirectoryProbe(): void
+    {
+        $result = $this->provider(
+            TempPlacement::Beside,
+            directoryWriteAccess: FixedDirectoryWriteAccess::refusing([dirname($this->source) => 'Permission denied']),
+        )->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /** An unreadable setting value is the safe placement, not a task that refuses to run. */
+    public function testAnUnrecognizedPlacementValueFallsBackToBeside(): void
+    {
+        self::assertSame(TempPlacement::Beside, $this->provider(null, '', 'sideways')->placement());
+    }
+
+    //  The name
+
+    public function testTheNameIsTheStemAnEightHexSuffixAndTheRealExtensionLast(): void
+    {
+        $result = $this->provider()->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertMatchesRegularExpression(
+            '/^Movie\.2020\.[0-9a-f]{8}\.mkv$/',
+            basename($result->getValue()),
+        );
+    }
+
+    /**
+     *  The extension is load-bearing. `FfmpegProcessor::applyTrackEdits()` and the
+     * container-preserving remux pass no `-f`, so ffmpeg picks the muxer from the output
+     * filename, which is why the old `_tmp` suffix had to go rather than merely being
+     * tidied away.
+     */
+    /** A 254-character episode name made a 263-character remux output that mkvmerge could not create. */
+    public function testASourceNameNearTheLimitGivesANameThatFits(): void
+    {
+        $source = $this->root . '/Movies/Movie (2020)/' . str_repeat('n', 250) . '.mkv';
+        file_put_contents($source, 'x');
+
+        $name = basename((string) $this->provider()->forSource($source)->getValue());
+        @unlink($source);
+
+        self::assertLessThanOrEqual(255, strlen($name));
+        self::assertMatchesRegularExpression('/^n+~[0-9a-f]{8}\.[0-9a-f]{8}\.mkv$/', $name);
+    }
+
+    public function testAForcedContainerReplacesTheExtensionAndStaysLast(): void
+    {
+        $result = $this->provider()->forSource($this->source, 'mp4');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertMatchesRegularExpression('/^Movie\.2020\.[0-9a-f]{8}\.mp4$/', basename($result->getValue()));
+    }
+
+    public function testTwoRequestsForOneSourceNeverCollide(): void
+    {
+        $provider = $this->provider();
+
+        $first = $provider->forSource($this->source);
+        $second = $provider->forSource($this->source);
+
+        self::assertTrue($first->isSuccess());
+        self::assertTrue($second->isSuccess());
+        self::assertNotSame($first->getValue(), $second->getValue());
+    }
+
+    //  The free-space pre-check
+
+    /**
+     *  The point is WHEN this fails. A Docker install whose `/data` volume is smaller
+     * than one remux output used to fail after the whole encode; checked when the path is
+     * handed out, it fails in a second and says what it needed.
+     */
+    public function testNotEnoughRoomIsRefusedBeforeAnythingIsWritten(): void
+    {
+        $provider = $this->provider(freeSpace: 1.0);
+
+        $result = $provider->forSource($this->source);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Not enough free space', $result->getMessage());
+        self::assertStringContainsString('1024 bytes', $result->getMessage());
+        self::assertStringContainsString((string) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES, $result->getMessage());
+    }
+
+    /** One output of several files needs room for them together, beside the first of them. */
+    public function testAnOutputOfSeveralFilesNeedsRoomForAllOfThem(): void
+    {
+        $second = dirname($this->source) . '/Movie.2020.cd2.mkv';
+        file_put_contents($second, str_repeat('x', 4096));
+        $margin = (float) SettingsRegistry::TEMP_FREE_SPACE_MARGIN_BYTES;
+
+        $refused = $this->provider(freeSpace: $margin + 1024 + 4095)->forSources([$this->source, $second], 'mkv');
+        $issued = $this->provider(freeSpace: $margin + 1024 + 4096)->forSources([$this->source, $second], 'mkv');
+        unlink($second);
+
+        self::assertTrue($refused->isFailure());
+        self::assertStringContainsString('the source is 5120 bytes', $refused->getMessage());
+        self::assertTrue($issued->isSuccess(), $issued->getMessage());
+        self::assertStringStartsWith('Movie.2020.', basename($issued->getValue()));
+    }
+
+    /**
+     * A Temp Directory on another disk with room is not enough, because the output is copied
+     * beside the original before the swap, while the original still holds its own room.
+     */
+    public function testACustomDirectoryAlsoNeedsRoomBesideTheOriginal(): void
+    {
+        $custom = $this->root . '/custom';
+        mkdir($custom, 0777, true);
+        $library = dirname($this->source);
+        $provider = $this->provider(TempPlacement::Custom, $custom, freeSpaceBy: static fn(string $directory): float => str_contains(str_replace('\\', '/', $directory), '/custom') ? 1.0e12 : 1.0);
+
+        $result = $provider->forSource($this->source);
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Not enough free space in ' . $library, $result->getMessage());
+    }
+
+    /** A share that will not answer the question has not said no. */
+    public function testAFilesystemThatCannotReportFreeSpaceIsNotTreatedAsFull(): void
+    {
+        $result = $this->provider(freeSpace: false)->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    //  The ledger
+
+    public function testTheIssuedPathIsRecordedAgainstItsSource(): void
+    {
+        $registry = $this->createMock(TempFileRegistry::class);
+        $registry->expects(self::once())
+            ->method('remember')
+            ->with(self::anything(), $this->source)
+            ->willReturn(Result::success());
+        $registry->method('issuedFor')->willReturn(Result::successWithArray([]));
+
+        $result = $this->provider(registry: $registry)->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /**
+     * A bookkeeping row that will not save is not a reason to refuse to process a file:
+     * the scan's own backstop sweeps what this would have recorded.
+     */
+    public function testALedgerThatCannotWriteDoesNotStopTheTask(): void
+    {
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('remember')->willReturn(Result::databaseFailure('runtime.db is read-only'));
+        $registry->method('issuedFor')->willReturn(Result::successWithArray([]));
+
+        $result = $this->provider(registry: $registry)->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    //  An earlier run's unfinished output
+
+    /**
+     * A run that a stop cut off leaves its partial output in `.tmp/`, and the next run on the
+     * same file removes it before issuing its own path. The process that wrote it is
+     * gone, so the file is nobody's work.
+     */
+    public function testTheNextRunRemovesTheOutputADeadRunLeft(): void
+    {
+        $left = $this->leftOutput('Movie.2020.0badc0de.mkv');
+        $registry = $this->registryHolding([$left => self::DEAD_PID]);
+
+        $result = $this->provider(registry: $registry)->forSource($this->source);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileDoesNotExist($left);
+        self::assertSame([$left], $registry->forgotten);
+        self::assertSame(dirname($left), dirname($result->getValue()), 'The new output still has its folder.');
+    }
+
+    /**
+     * The source that a finished move set aside is recorded for its copy, which is the library
+     * file a later task works on. It is a whole file of a person's and no output, so it stays.
+     */
+    public function testTheSourceAMoveSetAsideIsNeverRemovedAsAnOutput(): void
+    {
+        $aside = dirname($this->source) . '/Elsewhere.mkv.0badc0de.move-finishing';
+        file_put_contents($aside, 'a whole file');
+        $registry = $this->registryHolding([$aside => self::DEAD_PID]);
+
+        self::assertTrue($this->provider(registry: $registry)->forSource($this->source)->isSuccess());
+
+        self::assertSame('a whole file', file_get_contents($aside));
+        self::assertSame([], $registry->forgotten);
+    }
+
+    /** A file whose process is alive is that process's work, so it stays. */
+    public function testAnOutputWhoseRunIsAliveStays(): void
+    {
+        $left = $this->leftOutput('Movie.2020.1ive0000.mkv');
+        $registry = $this->registryHolding([$left => (int) getmypid()]);
+
+        self::assertTrue($this->provider(registry: $registry)->forSource($this->source)->isSuccess());
+
+        self::assertFileExists($left);
+        self::assertSame([], $registry->forgotten);
+    }
+
+    /** A staged output waits for the user, and a held list that cannot be read removes nothing. */
+    public function testAHeldOutputAndAnUnreadableHeldListRemoveNothing(): void
+    {
+        $left = $this->leftOutput('Movie.2020.5ta9ed00.mkv');
+
+        $held = $this->provider(registry: $this->registryHolding([$left => self::DEAD_PID]), heldOutputTemps: new FixedHeldOutputTemps([$left]))
+            ->forSource($this->source);
+        self::assertTrue($held->isSuccess(), $held->getMessage());
+        self::assertFileExists($left);
+
+        $unread = $this->provider(registry: $this->registryHolding([$left => self::DEAD_PID]), heldOutputTemps: new FixedHeldOutputTemps([], unreadable: true))
+            ->forSource($this->source);
+        self::assertTrue($unread->isSuccess(), $unread->getMessage());
+        self::assertFileExists($left);
+    }
+
+    //  Releasing a path takes the directory with it
+
+    /**
+     *  Found on a CIFS share on 2026-09-05. The install
+     * itself was perfect. Both hops renamed, 16 ms between them, on a CIFS share. And the
+     * folder still held an empty `.tmp/` afterwards. Nothing removed it:
+     * `FileTransfer::pruneStagingDirectory()` runs only on the stream-copy path and prunes
+     * the DESTINATION's staging directory, while a `beside` install renames out of the
+     * SOURCE folder's `.tmp/`, which this class created and FileTransfer never sees.
+     */
+    public function testReleasingTheLastPathRemovesTheStagingDirectory(): void
+    {
+        $provider = $this->provider();
+        $path = $provider->forSource($this->source)->getValue();
+        self::assertIsString($path);
+
+        $directory = dirname($path);
+        self::assertDirectoryExists($directory, 'forSource() should have created .tmp/.');
+
+        $provider->release($path);
+
+        self::assertDirectoryDoesNotExist(
+            $directory,
+            'The empty .tmp/ directory outlived the file it was made for.',
+        );
+    }
+
+    /**
+     * A second job staging into the same folder still has its file in there.
+     *
+     * The loser of that race simply does not remove the directory. `@rmdir` on a
+     * non-empty one fails, and is meant to.
+     */
+    public function testReleasingOnePathLeavesADirectoryAnotherFileIsStillIn(): void
+    {
+        $provider = $this->provider();
+        $mine = $provider->forSource($this->source)->getValue();
+        $theirs = $provider->forSource($this->source)->getValue();
+        self::assertIsString($mine);
+        self::assertIsString($theirs);
+        file_put_contents($theirs, 'a second job is mid-write');
+
+        $provider->release($mine);
+
+        self::assertDirectoryExists(
+            dirname($mine),
+            'A .tmp/ still holding another job\'s output was removed.',
+        );
+
+        @unlink($theirs);
+    }
+
+    /**
+     * A `custom` placement's `temp_dir` is the USER's directory, not a `.tmp/` this class
+     * made, and releasing a path inside it must never remove it.
+     */
+    public function testReleasingNeverRemovesACustomTempDirectory(): void
+    {
+        $custom = $this->root . '/custom';
+        mkdir($custom, 0777, true);
+
+        $provider = $this->provider(TempPlacement::Custom, $custom);
+        $path = $provider->forSource($this->source)->getValue();
+        self::assertIsString($path);
+        self::assertSame($custom . DIRECTORY_SEPARATOR . '.tmp', dirname($path));
+
+        $provider->release($path);
+
+        self::assertDirectoryExists(
+            $custom,
+            'release() deleted the temp directory the user configured.',
+        );
+    }
+
+    //  A share path past MAX_PATH
+
+    /** The size check reads a long share source, so a full disk is refused there as well. */
+    #[Group('long-share-path')]
+    public function testALongSharePathIsMeasuredForItsRoom(): void
+    {
+        $source = $this->longShareSource();
+
+        $result = $this->provider(freeSpace: 1.0)->forSource($source);
+
+        self::assertTrue($result->isFailure(), 'An unread source size skips the check and answers success.');
+        self::assertStringContainsString('1024 bytes', $result->getMessage());
+    }
+
+    #[Group('long-share-path')]
+    public function testReleasingALongSharePathRemovesItsStagingDirectory(): void
+    {
+        $source = $this->longShareSource();
+        $provider = $this->provider();
+        $path = $provider->forSource($source)->getValue();
+        self::assertIsString($path);
+        self::assertStringStartsWith(dirname($source) . '/.tmp/', str_replace('\\', '/', $path), 'The path keeps the stored spelling.');
+
+        $provider->release($path);
+
+        self::assertDirectoryDoesNotExist(
+            $this->root . '/' . self::longFolderName('a') . '/' . self::longFolderName('b') . '/.tmp',
+            'The empty .tmp/ beside a long share path outlived its file.',
+        );
+    }
+
+    private function longShareSource(): string
+    {
+        $folder = $this->longShareFolder($this->root, self::longFolderName('a') . '/' . self::longFolderName('b'));
+        file_put_contents($this->root . '/' . self::longFolderName('a') . '/' . self::longFolderName('b') . '/Movie.mkv', str_repeat('x', 1024));
+
+        return $folder . '/Movie.mkv';
+    }
+
+    //  Helpers
+
+    /** A process number no process holds, so the ledger row's owner reads as gone. */
+    private const int DEAD_PID = 2147483000;
+
+    /** A file an earlier run wrote into the source's `.tmp/` and never finished. */
+    private function leftOutput(string $name): string
+    {
+        $directory = TempDirectoryNames::outputTempDirectoryFor(dirname($this->source));
+        if (!is_dir($directory)) {
+            mkdir($directory);
+        }
+        $path = $directory . '/' . $name;
+        file_put_contents($path, 'partial remux');
+
+        return $path;
+    }
+
+    /** @param array<string, int> $issued */
+    private function registryHolding(array $issued): FakeTempFileRegistry
+    {
+        return new FakeTempFileRegistry($issued);
+    }
+
+    private function provider(
+        ?TempPlacement    $placement = null,
+        string            $tempDir = '',
+        ?string           $rawPlacement = null,
+        float|false       $freeSpace = 1.0e12,
+        ?TempFileRegistry $registry = null,
+        ?DirectoryWriteAccess $directoryWriteAccess = null,
+        ?HeldOutputTemps  $heldOutputTemps = null,
+        ?\Closure         $freeSpaceBy = null,
+    ): OutputTempPathProvider {
+        $config = new class (
+            $rawPlacement ?? ($placement ?? TempPlacement::Beside)->value,
+            $tempDir,
+        ) extends Config {
+            /** @noinspection PhpMissingParentConstructorInspection — a real Config loads a real config.json. */
+            public function __construct(
+                private readonly string $placement,
+                private readonly string $tempDir,
+            ) {}
+
+            #[\Override]
+            public function fileSettingString(string $key): string
+            {
+                return match ($key) {
+                    'temp_placement' => $this->placement,
+                    'temp_dir' => $this->tempDir,
+                    default => '',
+                };
+            }
+        };
+
+        if ($registry === null) {
+            $registry = self::createStub(TempFileRegistry::class);
+            $registry->method('remember')->willReturn(Result::success());
+            // `Result` is final, so PHPUnit cannot invent a return value for an
+            // unconfigured method. It throws instead of handing back null, which is what
+            // the release tests below hit before this line existed.
+            $registry->method('forget')->willReturn(Result::success());
+            $registry->method('issuedFor')->willReturn(Result::successWithArray([]));
+        }
+
+        return new class (
+            $config,
+            $registry,
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $directoryWriteAccess ?? FixedDirectoryWriteAccess::allWritable(),
+            $freeSpace,
+            $heldOutputTemps ?? new FixedHeldOutputTemps([]),
+            $freeSpaceBy,
+        ) extends OutputTempPathProvider {
+            public function __construct(
+                Config            $config,
+                TempFileRegistry  $registry,
+                ResultHandler     $resultHandler,
+                LoggerInterface   $logger,
+                DirectoryWriteAccess $directoryWriteAccess,
+                private readonly float|false $freeSpace,
+                HeldOutputTemps   $heldOutputTemps,
+                private readonly ?\Closure $freeSpaceBy,
+            ) {
+                parent::__construct($config, $registry, $resultHandler, $logger, $directoryWriteAccess, \Tests\Support\FileTransferFactory::sameDevice(), $heldOutputTemps);
+            }
+
+            /**
+             * The development host has hundreds of gigabytes free, so the refusal. The whole point
+             * of checking early is unreachable without saying otherwise.
+             */
+            #[\Override]
+            protected function freeSpaceOf(string $directory): float|false
+            {
+                if ($this->freeSpaceBy === null) {
+                    return $this->freeSpace;
+                }
+                $free = ($this->freeSpaceBy)($directory);
+
+                return is_float($free) ? $free : false;
+            }
+        };
+    }
+}

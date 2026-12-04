@@ -1,0 +1,1303 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Genre Mood Dots",
+  "category": "Metadata",
+  "description": "Marks each film and TV genre with a dot in its mood's color: red for tension, amber for action, gold for light, pink for romance, purple for the imagined, and teal for the real world. Drama and formats such as Animation stay plain.",
+  "keywords": [
+    "genres",
+    "mood",
+    "tone",
+    "category",
+    "dot",
+    "documentary",
+    "comedy",
+    "horror"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "gm_t_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_t_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_t_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_t_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_t_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_t_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_mm_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_mm_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_mm_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_mm_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_mm_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_mm_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_plex_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_plex_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_plex_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_plex_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_plex_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_plex_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_jellyfin_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_jellyfin_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_jellyfin_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_jellyfin_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_jellyfin_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_jellyfin_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_emby_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_emby_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_emby_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_emby_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_emby_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_emby_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_thetvdb_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_thetvdb_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_thetvdb_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_thetvdb_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_thetvdb_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_thetvdb_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_themoviedb_tension",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Horror",
+          "Thriller",
+          "Suspense",
+          "Crime",
+          "Mystery",
+          "Film-Noir"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_themoviedb_action",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Action",
+          "Adventure",
+          "Action & Adventure",
+          "Action/Adventure",
+          "War",
+          "War & Politics",
+          "Western",
+          "Martial Arts",
+          "Sport"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_themoviedb_light",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Comedy",
+          "Family",
+          "Children",
+          "Kids",
+          "Musical",
+          "Music"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent2-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_themoviedb_romance",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Romance",
+          "Soap"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-pink",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_themoviedb_imagined",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Science Fiction",
+          "Sci-Fi",
+          "Fantasy",
+          "Sci-Fi & Fantasy"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "gm_themoviedb_real",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "genres"
+          },
+          {
+            "source": "nfo_title",
+            "field": "genres"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Documentary",
+          "Biography",
+          "History",
+          "Reality",
+          "News",
+          "Talk Show",
+          "Talk",
+          "Game Show",
+          "Awards Show",
+          "Food",
+          "Travel",
+          "Home and Garden"
+        ],
+        "decoration": {
+          "icon": "utf:●",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      }
+    ]
+  }
+}

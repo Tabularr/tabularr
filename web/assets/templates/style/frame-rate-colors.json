@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Frame Rate Colors",
+  "category": "Video",
+  "description": "Colors frame rates by broadcast standard: amber for 25 and 50, blue for 29.97 and 59.94, and red for a variable frame rate. 23.976 and 24 stay plain, and the original frame rate a stream records is colored the same way.",
+  "keywords": [
+    "fps",
+    "PAL",
+    "NTSC",
+    "VFR",
+    "film",
+    "broadcast"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "fr_video_frame_rate_pal",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "25",
+          "50"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_video_frame_rate_ntsc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "29.97",
+          "59.94"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_video_frame_rate_original_pal",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate_original"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "25",
+          "50"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_video_frame_rate_original_ntsc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate_original"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "29.97",
+          "59.94"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_general_frame_rate_pal",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "frame_rate"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "25",
+          "50"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_general_frame_rate_ntsc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "frame_rate"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "29.97",
+          "59.94"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_video_frame_rate_mode_vfr",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate_mode"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VFR"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "fr_video_frame_rate_mode_original_vfr",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate_mode_original"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VFR"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      }
+    ]
+  }
+}

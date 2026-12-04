@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Best Audio First",
+  "category": "Audio",
+  "description": "Puts the best audio first and makes it the default. The title's original language comes before English and the rest, then more channels, a better format, and a higher bitrate decide. Commentary and audio description come last.",
+  "keywords": [
+    "quality",
+    "lossless",
+    "surround",
+    "atmos",
+    "truehd",
+    "dts",
+    "flac",
+    "channels",
+    "bitrate",
+    "english"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "original",
+              "en"
+            ]
+          },
+          {
+            "by": "channels",
+            "direction": "descending"
+          },
+          {
+            "by": "format",
+            "values": [
+              "TrueHD",
+              "DTS-HD MA",
+              "FLAC",
+              "PCM",
+              "ALAC",
+              "DTS-HD HRA",
+              "DTS",
+              "E-AC-3",
+              "AC-3",
+              "AAC",
+              "Opus",
+              "Vorbis",
+              "MP3"
+            ]
+          },
+          {
+            "by": "bitrate",
+            "direction": "descending"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    }
+  }
+}

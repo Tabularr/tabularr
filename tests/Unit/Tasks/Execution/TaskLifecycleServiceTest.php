@@ -1,0 +1,816 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution;
+
+use App\Core\Events\EventRepository;
+use App\Core\Events\EventType;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\SessionMembers;
+use App\Core\Utils\ResultHandler;
+use App\Library\Scanner\Parallel\ProviderLaneStateRepository;
+use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
+use App\Tasks\Execution\Support\StoppedRunEvent;
+use App\Tasks\Execution\Support\TaskRunEventRecorder;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskLifecycleService;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\ReviewSource;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Logging\StoppedRunLog;
+use App\Tasks\User\Check\CheckVideoIntegrity;
+use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Convert\ConvertToMp4;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\BuildsStoppedRunLogs;
+use Tests\Support\Tasks\RecordingTaskLogRepository;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Unit tests for the single launch/cancel/retry authority both the web UI and the
+ * external API delegate to. Repos are mocked; the focus is the state transitions the
+ * service drives (requestCancel / forceCancelFinalize / mercure publish) and the Result
+ * subtype each branch returns.
+ *
+ * The "worker still alive" cancel branch is deliberately not exercised: it calls
+ * terminateProcess(), which sends real kill signals to a live PID. Untestable without
+ * risking the test runner. Every branch here keeps workerPid at 0 so no signal is sent.
+ */
+#[AllowMockObjectsWithoutExpectations]
+final class TaskLifecycleServiceTest extends TestCase
+{
+    use BuildsStoppedRunLogs;
+    use CreatesTemporaryDirectories;
+    public function testZeroJobIdIsRejectedAtEveryLifecycleDoor(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::fileNotFoundFailure('Absent.'));
+        $service = $this->service();
+        self::assertTrue($service->retry(0)->isInvalidArgumentFailure());
+        self::assertTrue($service->runForReal(0)->isInvalidArgumentFailure());
+        self::assertTrue($service->cancel(0)->isInvalidArgumentFailure());
+    }
+
+    public function testRetryPreservesTheSavedPlanAndRunForRealOnlyClearsDryRun(): void
+    {
+        $plan = ['entries' => [['path' => '/library/A', 'edit' => 'saved']]];
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(
+            status: 'completed',
+            options: ['dry_run' => true, 'update_version_tag' => false],
+            plan: $plan,
+        )));
+        $launches = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$launches): Result {
+            $launches[] = $input;
+            return Result::successWithArray(['job_id' => 8]);
+        });
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+        self::assertTrue($this->service()->runForReal(7)->isSuccess());
+        $expected = [
+            'preset_ids' => [], 'task_key' => TaskKeys::of(ConvertToMkv::class), 'target_paths' => ['/library/A'], 'run_all' => false, 'scan_gates' => null,
+            'trigger_source' => 'manual', 'origin' => 'manual', 'options' => ['dry_run' => true, 'update_version_tag' => false], 'plan' => $plan,
+        ];
+        self::assertSame($expected + ['retry_of_job_id' => 7], $launches[0]);
+        $expected['options']['dry_run'] = false;
+        self::assertSame($expected + ['real_run_of_job_id' => 7], $launches[1]);
+    }
+
+    /**
+     * A retry of a scan runs the same kind of scan, because its kind is a launch key the
+     * sanitizer never sees, and its options leave it out.
+     */
+    public function testARetryOfAScanRepeatsItsKindAsALaunchKey(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(
+            status: 'failed',
+            options: ['scan_gates' => 'force-populate-mediainfo', 'run_all' => true, 'library_ids' => [2]],
+        )));
+        $launches = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$launches): Result {
+            $launches[] = $input;
+            return Result::successWithArray(['job_id' => 8]);
+        });
+
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+
+        self::assertSame(
+            ['force-populate-mediainfo', true, ['library_ids' => [2]]],
+            [$launches[0]['scan_gates'] ?? null, $launches[0]['run_all'] ?? null, $launches[0]['options'] ?? null],
+        );
+    }
+
+    private TaskHandler&Stub $taskHandler;
+    private TaskJobRepository&Stub $jobRepo;
+    private TaskJobLifecycleRepository&MockObject $lifecycleRepo;
+    private MercurePublisher&MockObject $mercure;
+
+    protected function setUp(): void
+    {
+        $this->taskHandler = self::createStub(TaskHandler::class);
+        $this->jobRepo = self::createStub(TaskJobRepository::class);
+        $this->jobRepo->method('setReviewed')->willReturn(Result::successWithInt(0));
+        $this->lifecycleRepo = $this->createMock(TaskJobLifecycleRepository::class);
+        $this->mercure = $this->createMock(MercurePublisher::class);
+        $this->mercure->method('publishJobQueued')->willReturn(Result::success());
+    }
+
+    private function service(
+        ?TaskFileHistoryRepository $history = null,
+        ?StoppedRunLog $stopped = null,
+        ?TaskRunEventRecorder $runEvents = null,
+        ?EventRepository $events = null,
+        ?ProviderLaneStateRepository $laneStates = null,
+    ): TaskLifecycleService {
+        return new TaskLifecycleService(
+            $this->taskHandler,
+            $this->jobRepo,
+            $this->lifecycleRepo,
+            $this->mercure,
+            self::createStub(ResultHandler::class),
+            self::createStub(LoggerInterface::class),
+            $history ?? self::createStub(TaskFileHistoryRepository::class),
+            new SessionMembers(),
+            new TaskRegistry(),
+            $stopped ?? self::stoppedRunLog(),
+            new StoppedRunEvent(
+                $this->jobRepo,
+                new TaskRegistry(),
+                $runEvents ?? self::createStub(TaskRunEventRecorder::class),
+                $events ?? self::noStoredEvents(),
+                self::createStub(ResultHandler::class),
+            ),
+            $laneStates ?? self::noProviderLaneStates(),
+        );
+    }
+
+    /** An event repository that holds no row for any run. */
+    private static function noStoredEvents(): EventRepository
+    {
+        $events = self::createStub(EventRepository::class);
+        $events->method('hasJobEvent')->willReturn(Result::successWithBool(false));
+
+        return $events;
+    }
+
+    /** Launch preserves the input and the handler result. */
+    public function testLaunchForwardsTheInputAndReturnsTheHandlersResult(): void
+    {
+        $input = ['task_key' => TaskKeys::of(ConvertToMkv::class), 'target_paths' => ['/library/A']];
+        $expected = Result::commandFailure('Launch refused.');
+        $this->taskHandler = $this->createMock(TaskHandler::class);
+        $this->taskHandler->expects(self::once())->method('launch')->with($input)->willReturn($expected);
+
+        self::assertSame($expected, $this->service()->launch($input));
+    }
+
+    /** Delayed launch preserves the input, delay and handler result. */
+    public function testDelayedLaunchPreservesTheDelayAndHandlersResult(): void
+    {
+        $input = ['task_key' => TaskKeys::of(ConvertToMkv::class), 'target_paths' => ['/library/A']];
+        $expected = Result::successWithArray(['job_id' => 42]);
+        $this->taskHandler = $this->createMock(TaskHandler::class);
+        $this->taskHandler->expects(self::once())->method('launchDelayed')->with($input, 37)->willReturn($expected);
+
+        self::assertSame($expected, $this->service()->launchDelayed($input, 37));
+    }
+
+    /**
+ * @param list<string> $targetPaths
+ * @param array<string, mixed> $options
+ * @param array<string, mixed> $plan
+ */
+    private function job(
+        int $id = 7,
+        ?string $taskKey = null,
+        string $status = 'running',
+        int $percent = 0,
+        array $targetPaths = ['/library/A'],
+        string $triggerSource = 'manual',
+        ?string $latestLogLine = null,
+        ?string $errorMessage = null,
+        int $resultTotal = 0,
+        int $resultEvaluated = 0,
+        int $resultFailed = 0,
+        int $resultSkipped = 0,
+        int $resultChanged = 0,
+        array $options = ['update_version_tag' => 0],
+        array $plan = [],
+        ?int $workerPid = 0,
+        ?string $cancelRequestedAt = null,
+        ?string $canceledAt = null,
+        string $queuedAt = 'now',
+        ?string $startedAt = null,
+        ?string $finishedAt = null,
+        string $createdAt = 'now',
+        string $updatedAt = 'now',
+    ): TaskJob {
+        $taskKey ??= TaskKeys::of(ConvertToMkv::class);
+        return new TaskJob(
+            $id,
+            $taskKey,
+            $status,
+            $percent,
+            $targetPaths,
+            $triggerSource,
+            $latestLogLine,
+            $errorMessage,
+            $resultTotal,
+            $resultEvaluated,
+            $resultFailed,
+            $resultSkipped,
+            $resultChanged,
+            $options,
+            $plan,
+            $workerPid,
+            $cancelRequestedAt,
+            $canceledAt,
+            $queuedAt,
+            $startedAt,
+            $finishedAt,
+            $createdAt,
+            $updatedAt,
+        );
+    }
+
+    /** A run with item errors is already terminal when cancellation is requested. */
+    public function testCancelPreservesCompletedWithErrors(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'completed_with_errors'),
+        ));
+        $this->lifecycleRepo->expects(self::never())->method('requestCancel');
+        $this->lifecycleRepo->expects(self::never())->method('forceCancelFinalize');
+        $this->mercure->expects(self::never())->method('publishJobQueued');
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame('completed_with_errors', $result->getValue()['status']);
+        self::assertTrue($result->getValue()['already_terminal']);
+    }
+
+    // retry
+
+    public function testRetryRejectsInvalidJobId(): void
+    {
+        $result = $this->service()->retry(0);
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Invalid task run ID', $result->getMessage());
+    }
+
+    public function testRetryOnMissingJobIsFileNotFound(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::commandFailure('no row'));
+
+        $result = $this->service()->retry(7);
+
+        self::assertTrue($result->isFileNotFoundFailure());
+        self::assertStringContainsString('Task not found: #7', $result->getMessage());
+    }
+
+    /** A retry re-launches the same task/paths/options through TaskHandler. */
+    /** Whoever retries a task reads why it is refused, so the refusal is a notice before it is logged. */
+    public function testARefusedRetryIsANotice(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(taskKey: TaskKeys::of(ConvertToMp4::class), targetPaths: ['/library/X'], options: []),
+        ));
+        $this->taskHandler->method('launch')->willReturn(Result::invalidArgumentFailure('No Radarr is connected.', LogLevel::Warning));
+
+        self::assertSame(LogLevel::Notice, $this->service()->retry(7)->getLogLevel());
+    }
+
+    public function testRetryRelaunchesWithTheJobsTaskPathsAndOptions(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(taskKey: TaskKeys::of(ConvertToMp4::class), targetPaths: ['/library/X'], options: ['update_version_tag' => 0]),
+        ));
+
+        $captured = null;
+        $this->taskHandler->method('launch')->willReturnCallback(function (array $input) use (&$captured): Result {
+            $captured = $input;
+            return Result::successWithArray(['job_id' => 99, 'status' => 'queued']);
+        });
+
+        $result = $this->service()->retry(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertNotNull($captured);
+        self::assertSame(TaskKeys::of(ConvertToMp4::class), $captured['task_key']);
+        self::assertSame(['/library/X'], $captured['target_paths']);
+        self::assertSame(['update_version_tag' => 0], $captured['options']);
+        self::assertSame('manual', $captured['trigger_source']);
+        self::assertSame([], $captured['preset_ids']);
+    }
+
+    /**
+     * A whole-scope run's retry and its real run ask for the whole scope again, as the launch
+     * key the launch writes back onto the job, and the option sanitizer never sees it.
+     */
+    public function testAWholeScopeRunIsRetriedAndRunForRealOverItsWholeScope(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'completed', taskKey: TaskKeys::of(ConvertToMp4::class), targetPaths: [], options: ['dry_run' => true, 'run_all' => true]),
+        ));
+        $launched = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$launched): Result {
+            $launched[] = [$input['target_paths'], $input['run_all'], $input['options']];
+            return Result::successWithArray(['job_id' => 99]);
+        });
+
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+        self::assertTrue($this->service()->runForReal(7)->isSuccess());
+
+        self::assertSame([
+            [[], true, ['dry_run' => true]],
+            [[], true, ['dry_run' => false]],
+        ], $launched);
+    }
+
+    /**
+     * A finder's whole-run retry checks every file again, because a finder writes nothing and
+     * a skipped file would drop out of the new run's findings. Other tasks keep the option.
+     */
+    public function testAFindersWholeRunRetryChecksEveryFileAgain(): void
+    {
+        $this->jobRepo->method('getById')->willReturnCallback(fn(int $id): Result => Result::successWithObject(
+            $this->job(taskKey: $id === 7 ? TaskKeys::of(CheckVideoIntegrity::class) : TaskKeys::of(ConvertToMp4::class), options: ['skip_processed' => true]),
+        ));
+        $launched = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$launched): Result {
+            $launched[] = $input['options'];
+            return Result::successWithArray(['job_id' => 99]);
+        });
+
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+        self::assertTrue($this->service()->retry(8)->isSuccess());
+
+        self::assertSame([['skip_processed' => false], ['skip_processed' => true]], $launched);
+    }
+
+    /** A launched retry reviews the run it retries, with the source `retry`, and says so live. */
+    public function testALaunchedRetryReviewsTheRunItRetries(): void
+    {
+        $this->jobRepo = $this->createMock(TaskJobRepository::class);
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'failed')));
+        $this->jobRepo->expects(self::once())->method('setReviewed')
+            ->with([7], true, ReviewSource::Retry)
+            ->willReturn(Result::successWithInt(1));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 99, 'status' => 'queued']));
+        $this->mercure->expects(self::once())->method('publishJobsMutated')
+            ->with(self::callback(static fn(TaskJobsMutatedEvent $event): bool => $event->toArray()['job_count'] === 1
+                && $event->toArray()['reviewed'] === true))
+            ->willReturn(Result::success());
+        $this->lifecycleRepo->expects(self::never())->method('recordRetryOrigin');
+
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+    }
+
+    /** A run reviewed earlier changes nothing, so nothing is published. */
+    public function testARetryOfAReviewedRunPublishesNothing(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'failed')));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 99]));
+        $this->mercure->expects(self::never())->method('publishJobsMutated');
+
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+    }
+
+    /** A refused launch reviews nothing, because the user still has an unanswered error. */
+    public function testARefusedRetryReviewsNothing(): void
+    {
+        $this->jobRepo = $this->createMock(TaskJobRepository::class);
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'failed')));
+        $this->jobRepo->expects(self::never())->method('setReviewed');
+        $this->taskHandler->method('launch')->willReturn(Result::invalidArgumentFailure('Library access is read only.'));
+
+        self::assertTrue($this->service()->retry(7)->isInvalidArgumentFailure());
+    }
+
+    /** A retry folded into a queued job names its origin on that job. */
+    public function testARetryFoldedIntoAQueuedJobNamesItsOriginThere(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'failed')));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 55, 'deduplicated' => true]));
+        $this->lifecycleRepo->expects(self::once())->method('recordRetryOrigin')->with(55, 7)
+            ->willReturn(Result::successWithInt(1));
+
+        self::assertTrue($this->service()->retry(7)->isSuccess());
+    }
+
+    /** Retrying the failed files carries the origin and reviews the run, as a whole retry does. */
+    public function testRetryingFailedFilesCarriesTheOriginAndReviewsTheRun(): void
+    {
+        $this->jobRepo = $this->createMock(TaskJobRepository::class);
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'completed_with_errors')));
+        $this->jobRepo->expects(self::once())->method('setReviewed')
+            ->with([7], true, ReviewSource::Retry)
+            ->willReturn(Result::successWithInt(1));
+        $this->mercure->method('publishJobsMutated')->willReturn(Result::success());
+        $history = self::createStub(TaskFileHistoryRepository::class);
+        $history->method('getFailedFilePathsForJob')->willReturn(Result::successWithArray(['/library/A/1.mkv']));
+        $captured = [];
+        $this->taskHandler->method('launch')->willReturnCallback(static function (array $input) use (&$captured): Result {
+            $captured = $input;
+            return Result::successWithArray(['job_id' => 99]);
+        });
+
+        $result = $this->service($history)->retryFailedFiles(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(7, $captured['retry_of_job_id'] ?? null);
+    }
+
+    // cancel
+
+    public function testRealRunKeepsScopeOptionsAndPlanAndDisablesDryRun(): void
+    {
+        $job = $this->job(
+            status: 'completed_with_errors',
+            targetPaths: ['/library/Movies'],
+            options: ['dry_run' => true, 'update_version_tag' => 0, 'run_all' => false],
+            plan: ['files' => [101]],
+        );
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($job));
+        $captured = [];
+        $this->taskHandler->method('launch')->willReturnCallback(function (array $input) use (&$captured): Result {
+            $captured = $input;
+            return Result::successWithArray(['job_id' => 99]);
+        });
+
+        $result = $this->service()->runForReal(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame($job->taskKey, $captured['task_key']);
+        self::assertSame($job->targetPaths, $captured['target_paths']);
+        self::assertSame(['dry_run' => false, 'update_version_tag' => 0], $captured['options']);
+        self::assertFalse($captured['run_all']);
+        self::assertSame($job->plan, $captured['plan']);
+    }
+
+    /** A Run for Real folded into a queued job names its dry run there, as a folded retry names its origin. */
+    public function testARealRunFoldedIntoAQueuedJobNamesItsDryRunThere(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => true])));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 55, 'deduplicated' => true]));
+        $this->lifecycleRepo->expects(self::once())->method('recordRealRunOrigin')->with(55, 7)
+            ->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->expects(self::never())->method('recordRetryOrigin');
+
+        self::assertSame(['job_id' => 55, 'deduplicated' => true], $this->service()->runForReal(7)->getValue());
+    }
+
+    /** A Run for Real that queued its own job already names its dry run, so nothing is written after. */
+    public function testARealRunWithItsOwnJobWritesNoLinkAfterTheLaunch(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => true])));
+        $this->taskHandler->method('launch')->willReturn(Result::successWithArray(['job_id' => 99, 'status' => 'queued']));
+        $this->lifecycleRepo->expects(self::never())->method('recordRealRunOrigin');
+
+        self::assertTrue($this->service()->runForReal(7)->isSuccess());
+    }
+
+    public function testRealRunRejectsUnfinishedOrNonDryJobsWithoutLaunching(): void
+    {
+        $this->jobRepo->method('getById')->willReturnOnConsecutiveCalls(
+            Result::successWithObject($this->job(status: 'running', options: ['dry_run' => true])),
+            Result::successWithObject($this->job(status: 'completed', options: ['dry_run' => false])),
+            Result::successWithObject($this->job(status: 'failed', options: ['dry_run' => true])),
+            Result::successWithObject($this->job(status: 'canceled', options: ['dry_run' => true])),
+        );
+        $this->taskHandler->method('launch')->willReturnCallback(static function (): Result {
+            self::fail('An ineligible job must not launch.');
+        });
+
+        for ($i = 0; $i < 4; $i++) {
+            self::assertTrue($this->service()->runForReal(7)->isInvalidArgumentFailure());
+        }
+    }
+
+    public function testRealRunPropagatesLookupFailure(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::databaseFailure('Database unavailable.'));
+
+        self::assertTrue($this->service()->runForReal(7)->isDatabaseFailure());
+        self::assertTrue($this->service()->runForReal(0)->isInvalidArgumentFailure());
+    }
+
+    public function testCancelRejectsInvalidJobId(): void
+    {
+        $result = $this->service()->cancel(0);
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Invalid task run ID', $result->getMessage());
+    }
+
+    public function testCancelOnMissingJobIsFileNotFound(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::commandFailure('no row'));
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isFileNotFoundFailure());
+    }
+
+    /** An already-terminal job is reported as such and never touches the lifecycle repo. */
+    public function testCancelOnTerminalJobIsANoOpSuccess(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'completed')));
+        $this->lifecycleRepo->expects($this->never())->method('requestCancel');
+        $this->lifecycleRepo->expects($this->never())->method('forceCancelFinalize');
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isSuccess());
+        $data = $result->getValue();
+        self::assertTrue($data['already_terminal']);
+        self::assertSame('completed', $data['status']);
+    }
+
+    /** A prior unheeded cancel force-finalizes immediately, without a fresh requestCancel. */
+    public function testCancelWithPriorRequestForceFinalizes(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', cancelRequestedAt: '2026-07-17T00:00:00Z'),
+        ));
+        $this->lifecycleRepo->expects($this->never())->method('requestCancel');
+        $this->lifecycleRepo->expects($this->once())->method('forceCancelFinalize')
+            ->with(7, $this->stringContains('unheeded'))
+            ->willReturn(Result::success());
+        $this->mercure->expects($this->once())->method('publishJobQueued')->with(7, TaskKeys::of(ConvertToMkv::class), 'canceled')
+            ->willReturn(Result::success());
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /** A queued job cannot self-cancel, so it is force-finalized to 'canceled'. */
+    public function testCancelOnQueuedJobForceFinalizesToCanceled(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued')));
+        $this->lifecycleRepo->expects($this->once())->method('requestCancel')->with(7)->willReturn(Result::success());
+        $this->lifecycleRepo->expects($this->once())->method('forceCancelFinalize')
+            ->with(7, $this->stringContains('before execution'))
+            ->willReturn(Result::success());
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /** A 'running' job whose worker is already dead (pid 0) is a ghost. Force-finalized. */
+    public function testCancelOnGhostRunningJobForceFinalizesToCanceled(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', workerPid: 0),
+        ));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->expects($this->once())->method('forceCancelFinalize')
+            ->with(7, $this->stringContains('worker process terminated'))
+            ->willReturn(Result::success());
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /**
+     * A scan whose worker is gone ran no cleanup of its own, so the stop deletes the saved
+     * rounds of every scan whose process is gone, which runtime.db would otherwise keep until
+     * the next scan starts.
+     */
+    public function testStoppingARunWhoseWorkerIsGoneForgetsTheLaneStatesOfEndedScans(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject(
+            $this->job(status: 'running', workerPid: 0),
+        ));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::success());
+        $laneStates = $this->createMock(ProviderLaneStateRepository::class);
+        $laneStates->expects($this->once())->method('forgetRunsOfEndedScans')->with('')->willReturn(Result::successWithInt(2));
+
+        self::assertTrue($this->service(laneStates: $laneStates)->cancel(7)->isSuccess());
+    }
+
+    /** A queued run started no scan, so its cancel reads no lane state. */
+    public function testCancelingAQueuedRunForgetsNoLaneState(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued')));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::success());
+        $laneStates = $this->createMock(ProviderLaneStateRepository::class);
+        $laneStates->expects($this->never())->method('forgetRunsOfEndedScans');
+
+        self::assertTrue($this->service(laneStates: $laneStates)->cancel(7)->isSuccess());
+    }
+
+    /**
+     * Stop ends the worker before it can close the run, so the closing line says how far the
+     * run got, read after the worker is gone, and the live log every process of the run
+     * wrote becomes its saved log.
+     */
+    public function testAStoppedRunSaysHowFarItGotAndKeepsItsLiveLog(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(
+            Result::successWithObject($this->job(status: 'running', percent: 30, workerPid: 0)),
+            Result::successWithObject($this->job(status: 'running', percent: 42, latestLogLine: 'Checked 56,000 of 133,482 files.', workerPid: 0)),
+            Result::successWithObject($this->job(status: 'canceled', percent: 42, workerPid: 0)),
+        );
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->expects($this->once())->method('forceCancelFinalize')
+            ->with(7, 'Canceled (worker process terminated) at 42%. Last progress: Checked 56,000 of 133,482 files.')
+            ->willReturn(Result::successWithInt(1));
+        $directory = $this->createTemporaryDirectory('stopped-run');
+        file_put_contents($directory . '/job-7.log.1', "[INFO] 2026-11-12 05:44:22.100 +00:00: first\n");
+        file_put_contents($directory . '/job-7.log', "[INFO] 2026-11-12 05:44:32.100 +00:00: Checked 56,000 of 133,482 files.\n");
+        file_put_contents($directory . '/job-7.children.log', json_encode([1.0, 'kept in the live log already']) . "\n");
+        $repository = new RecordingTaskLogRepository();
+
+        $result = $this->service(stopped: self::stoppedRunLog($directory, $repository))->cancel(7);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('canceled', $result->getValue()['status']);
+        self::assertSame([[7, "[INFO] 2026-11-12 05:44:22.100 +00:00: first\n[INFO] 2026-11-12 05:44:32.100 +00:00: Checked 56,000 of 133,482 files."]], $repository->appended);
+        self::assertSame([], glob($directory . '/job-7*') ?: [], 'the live log and the file of the children are removed');
+    }
+
+    /**
+     * A stop whose closing write changed no row lost to a sweep that ended the run first, and
+     * that sweep kept the log, so this stop keeps nothing and the log is not saved twice. The
+     * event carries the percent the row holds.
+     */
+    public function testAStopThatLostTheRaceKeepsNoSecondCopy(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'running', percent: 42, workerPid: 0)));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(0));
+        $this->lifecycleRepo->method('storedPercent')->willReturn(42);
+        $published = [];
+        $this->mercure->method('publishJobQueued')->willReturnCallback(function (int $jobId, string $taskKey, string $status, int $percent = 0) use (&$published): Result {
+            $published[] = [$status, $percent];
+            return Result::success();
+        });
+        $directory = $this->createTemporaryDirectory('stopped-run');
+        file_put_contents($directory . '/job-7.log', "[INFO] 2026-11-12 05:44:32.100 +00:00: Checked 56,000 of 133,482 files.\n");
+        $repository = new RecordingTaskLogRepository();
+
+        $result = $this->service(stopped: self::stoppedRunLog($directory, $repository))->cancel(7);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], $repository->appended);
+        self::assertSame([['canceled', 42]], $published);
+    }
+
+    /**
+     * A scan the user started whose worker the stop killed records its cancel row once,
+     * with the sentence the worker writes for a cancel it handles itself.
+     */
+    public function testAStoppedRunWhoseWorkerDiedRecordsItsCancelRow(): void
+    {
+        $scan = TaskKeys::scan('scan');
+        $this->jobRepo->method('getById')->willReturn(
+            Result::successWithObject($this->job(taskKey: $scan, status: 'running', triggerSource: 'scan-all', workerPid: 0)),
+            Result::successWithObject($this->job(taskKey: $scan, status: 'running', triggerSource: 'scan-all', workerPid: 0)),
+            Result::successWithObject($this->job(taskKey: $scan, status: 'canceled', triggerSource: 'scan-all', workerPid: 0)),
+        );
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $events = $this->createMock(EventRepository::class);
+        $events->expects($this->once())->method('hasJobEvent')->with(7, EventType::TaskCanceled)->willReturn(Result::successWithBool(false));
+        $label = (new TaskRegistry())->get($scan)?->getLabel();
+        $runEvents = $this->createMock(TaskRunEventRecorder::class);
+        $runEvents->expects($this->once())->method('finished')
+            ->with(7, 'scan-all', self::anything(), 'canceled', sprintf("Canceled '%s'.", $label), null);
+
+        $result = $this->service(runEvents: $runEvents, events: $events)->cancel(7);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /** A worker that saw the request and ended the run itself stored the row already. */
+    public function testAStoppedRunTheWorkerRecordedGetsNoSecondCancelRow(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(
+            Result::successWithObject($this->job(status: 'running', workerPid: 0)),
+            Result::successWithObject($this->job(status: 'running', workerPid: 0)),
+            Result::successWithObject($this->job(status: 'canceled', workerPid: 0)),
+        );
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::success());
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(0));
+        $events = self::createStub(EventRepository::class);
+        $events->method('hasJobEvent')->willReturn(Result::successWithBool(true));
+        $runEvents = $this->createMock(TaskRunEventRecorder::class);
+        $runEvents->expects($this->never())->method('finished');
+
+        self::assertTrue($this->service(runEvents: $runEvents, events: $events)->cancel(7)->isSuccess());
+    }
+
+    /** A queued run canceled before it started records a cancel row and no start row. */
+    public function testACanceledQueuedRunRecordsACancelRowAndNoStartRow(): void
+    {
+        $scan = TaskKeys::scan('scan');
+        $this->jobRepo->method('getById')->willReturn(
+            Result::successWithObject($this->job(taskKey: $scan, status: 'queued', triggerSource: 'manual')),
+            Result::successWithObject($this->job(taskKey: $scan, status: 'canceled', triggerSource: 'manual')),
+        );
+        // requestCancel() ends a waiting run itself, so the finalize after it changes no row.
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(0));
+        $events = self::createStub(EventRepository::class);
+        $events->method('hasJobEvent')->willReturn(Result::successWithBool(false));
+        $label = (new TaskRegistry())->get($scan)?->getLabel();
+        $runEvents = $this->createMock(TaskRunEventRecorder::class);
+        $runEvents->expects($this->never())->method('started');
+        $runEvents->expects($this->once())->method('finished')
+            ->with(7, 'manual', self::anything(), 'canceled', sprintf("Canceled '%s' before it started.", $label), null);
+
+        $result = $this->service(runEvents: $runEvents, events: $events)->cancel(7);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('canceled', $result->getValue()['status']);
+    }
+
+    /** A queued run a worker started first is that worker's to record, so this cancel records nothing. */
+    public function testAQueuedCancelThatLostTheRaceRecordsNoRow(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(
+            Result::successWithObject($this->job(status: 'queued')),
+            Result::successWithObject($this->job(status: 'canceled', startedAt: '2026-11-17 23:30:05')),
+        );
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::successWithInt(1));
+        $this->lifecycleRepo->method('forceCancelFinalize')->willReturn(Result::successWithInt(1));
+        $runEvents = $this->createMock(TaskRunEventRecorder::class);
+        $runEvents->expects($this->never())->method('finished');
+
+        self::assertTrue($this->service(runEvents: $runEvents)->cancel(7)->isSuccess());
+    }
+
+    /**
+     * A run that ended between the page's read and the stop request leaves its worker alone,
+     * because that worker may already be running the next run in the queue. The worker here
+     * is a process this test starts, so the one process a wrong stop would end is its own.
+     */
+    public function testAStopThatArrivesAfterTheRunEndedSignalsNoWorker(): void
+    {
+        $child = proc_open([PHP_BINARY, '-r', 'sleep(60);'], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+        self::assertIsResource($child);
+        try {
+            $pid = proc_get_status($child)['pid'];
+            $mark = '';
+            for ($attempt = 0; $attempt < 50 && $mark === ''; $attempt++) {
+                usleep(100_000);
+                $mark = \App\Core\Process\ProcessIdentity::of($pid)->startMark;
+            }
+            $running = TaskJob::fromRow([
+                'id' => 7, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running',
+                'worker_pid' => $pid, 'worker_start_mark' => $mark,
+            ])->getValue();
+            self::assertInstanceOf(TaskJob::class, $running);
+            self::assertSame(\App\Core\Process\ProcessPresence::Running, $running->worker()->presenceBySpawning());
+            $this->jobRepo->method('getById')->willReturn(
+                Result::successWithObject($running),
+                Result::successWithObject($this->job(status: 'completed', workerPid: $pid)),
+            );
+            $this->lifecycleRepo->expects($this->once())->method('requestCancel')->willReturn(Result::successWithInt(0));
+            $this->lifecycleRepo->expects($this->never())->method('forceCancelFinalize');
+
+            $result = $this->service()->cancel(7);
+
+            self::assertTrue($result->isSuccess());
+            self::assertTrue($result->getValue()['already_terminal'] ?? false);
+            self::assertSame('completed', $result->getValue()['status']);
+            self::assertTrue(proc_get_status($child)['running']);
+        } finally {
+            proc_terminate($child);
+            array_map(fclose(...), $pipes);
+            proc_close($child);
+        }
+    }
+
+    /** A failing requestCancel is surfaced, not swallowed. */
+    public function testCancelForwardsARequestCancelFailure(): void
+    {
+        $this->jobRepo->method('getById')->willReturn(Result::successWithObject($this->job(status: 'queued')));
+        $this->lifecycleRepo->method('requestCancel')->willReturn(Result::commandFailure('db locked'));
+        $this->lifecycleRepo->expects($this->never())->method('forceCancelFinalize');
+
+        $result = $this->service()->cancel(7);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('db locked', $result->getMessage());
+    }
+}

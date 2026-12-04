@@ -1,0 +1,153 @@
+/* The Upload Files dialog, and the panel that lists the uploads this tab is sending. */
+
+/* The Upload Files dialog. The file input is visually hidden right before its label, a
+   `drop-zone` the reader sees, clicks and drops files on. */
+.upload-picker {
+    display: block;
+    margin: var(--space-3) 0;
+}
+
+.upload-picker-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.upload-picker-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 160px;
+}
+
+.upload-picker-icon {
+    font-size: var(--text-md);
+}
+
+/* The picker stays large enough to accept another drop after files are listed. While files
+   are dragged over the dialog, which drops them here wherever they land, the zone takes
+   `is-drag-over`. */
+.upload-picker.has-files .upload-picker-label {
+    flex-direction: row;
+    min-height: 56px;
+}
+
+.upload-picker.is-disabled .upload-picker-label {
+    color: var(--text-disabled);
+    cursor: not-allowed;
+}
+
+.upload-file-list {
+    max-height: min(50vh, 420px);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.upload-file-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-1) 0;
+    font-size: var(--text-sm);
+}
+
+.upload-file-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.upload-file-size {
+    color: var(--text-muted);
+}
+
+.upload-file-remove {
+    flex-shrink: 0;
+}
+
+/* What happens to a file whose name is already in the folder. */
+.upload-file-note {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+}
+
+.upload-file-note[data-tone="danger"] {
+    color: var(--danger-text);
+}
+
+/* The strongest step, because the base warning is too light to read as text on the light
+   theme. */
+.upload-file-note[data-tone="warning"] {
+    color: var(--warning-text);
+}
+
+.upload-conflict-options {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+/* The uploads this tab is sending. It floats over the page rather than living in a modal,
+   because the reader keeps working while the bytes go. */
+.upload-panel {
+    position: fixed;
+    right: var(--space-5);
+    bottom: var(--space-5);
+    z-index: var(--z-popover);
+    width: min(420px, calc(100vw - 2 * var(--space-5)));
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: 0 8px 24px var(--shadow);
+}
+
+.upload-panel-note {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.upload-panel-row + .upload-panel-row {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-muted);
+}
+
+.upload-panel-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.upload-panel-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-sm);
+}
+
+.upload-panel-bar {
+    margin-top: var(--space-2);
+}
+
+.upload-panel-detail {
+    margin-top: var(--space-1);
+    font-size: var(--text-caption);
+    color: var(--text);
+}
+
+.upload-panel-head .btn[hidden] {
+    display: none;
+}

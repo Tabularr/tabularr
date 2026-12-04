@@ -1,0 +1,240 @@
+/* The status lane of a media file row.
+   The select cell draws one state as a pseudo element, from attributes on the `<tr>`, so an
+   idle row adds no node. A task draws as a filled chip and a fact about the file as a plain
+   glyph. app/row-status writes the lane's hover text to the cell's `data-tooltip`. With row
+   checkboxes off the lane fills the 32 px column, and with them on it sits right of the
+   checkbox. */
+.media-row > td.row-lane::after {
+    position: absolute;
+    top: 50%;
+    right: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: var(--radius-pill);
+    translate: 0 -50%;
+    font-family: "Font Awesome 6 Free", sans-serif;
+    font-size: var(--text-micro);
+    font-weight: 900;
+    line-height: 1;
+}
+
+/* The checkbox is 14 px wide after the cell's 10 px padding, and the lane follows it with the
+   same 10 px between them, which leaves 10 px right of the chip in the 62 px column. */
+:where(#media-table-wrapper):is(:not([data-row-checkboxes="0"]), [data-select-mode="1"]) .media-row > td.row-lane::after {
+    right: auto;
+    left: calc(10px + 14px + var(--space-5));
+}
+
+/* The states, lowest first. Every rule has the same specificity, so the highest state that
+   applies is the one drawn. RowLaneStateTest holds this order to RowLaneState. */
+
+/* lane: stale */
+.media-row[data-stale="1"] > td.row-lane::after {
+    content: "\f017"; /* Icon::LaneStale */
+    background: transparent;
+    color: var(--text-muted);
+}
+
+/* lane: match */
+/* Drawn only while the table shows files around the matches, which the shell's
+   data-additional-files says. In Matching files every row matches and the glyph says nothing.
+   `:where()` keeps this rule at the specificity of the others. */
+:where(.virtual-table-shell[data-additional-files]) .media-row[data-filter-match="1"] > td.row-lane::after {
+    content: "\f0b0"; /* Icon::FilterMatch */
+    background: transparent;
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+}
+
+/* lane: unchanged */
+.media-row:is([data-row-status="unchanged"], [data-row-status="skipped"], [data-row-status="no-op"]) > td.row-lane::after {
+    content: "\f068"; /* fa-minus */
+    background: var(--neutral-bg-emphasis);
+    color: var(--text);
+}
+
+/* lane: updated */
+.media-row:is([data-row-status="completed"], [data-row-status="updated"]) > td.row-lane::after {
+    content: "\f058"; /* Icon::StatusSuccess */
+    background: var(--accent-highlight);
+    color: var(--accent-highlight-content);
+}
+
+/* lane: blocked */
+/* The task could not do its work on the file. A deferred file, which the next run reaches, takes
+   the full warning fill, and this one its tint. */
+.media-row[data-row-status="blocked"] > td.row-lane::after {
+    content: "\e562"; /* Icon::StatusBlocked */
+    background: var(--warning-bg);
+    color: var(--warning-text);
+}
+
+/* lane: deferred */
+.media-row[data-row-status="deferred"] > td.row-lane::after {
+    content: "\f28b"; /* fa-circle-pause */
+    background: var(--warning);
+    color: var(--warning-content);
+}
+
+/* lane: missing */
+.media-row[data-deleted="1"] > td.row-lane::after {
+    content: "\e4ef"; /* Icon::LaneMissing */
+    background: transparent;
+    color: var(--danger-icon);
+}
+
+/* lane: awaiting-scan */
+.media-row[data-placeholder="1"] > td.row-lane::after {
+    content: "\f252"; /* Icon::LaneAwaitingScan */
+    background: transparent;
+    color: var(--text-muted);
+}
+
+/* lane: queued */
+.media-row[data-row-status="queued"] > td.row-lane::after {
+    content: "\f1ce"; /* Icon::LaneQueued */
+    background: var(--queued);
+    color: var(--white);
+}
+
+/* lane: running */
+.media-row[data-row-status="scanning"] > td.row-lane::after {
+    content: "\f021"; /* fa-rotate */
+    background: var(--running);
+    color: var(--white);
+    animation: row-lane-spin 1s linear infinite;
+}
+
+/* lane: failed */
+.media-row[data-row-status="failed"] > td.row-lane::after {
+    content: "\f057"; /* Icon::StatusFailed */
+    background: var(--danger);
+    color: var(--white);
+}
+
+/* The task label grows out of a task chip to the right, over the start of the filename, and
+   collapses again. app/row-status writes the task's name to the cell's `data-lane-label` while
+   the row has a task state, and opens the label with `data-lane-label-open`. It sits behind the
+   chip, which the `::after` paints over it. The cell lets it overflow and stacks above a pinned
+   filename cell while it has a name. */
+.media-row > td.row-lane[data-lane-label] {
+    z-index: 3;
+    overflow: visible;
+}
+
+.media-row > td.row-lane:where([data-lane-label])::before {
+    content: attr(data-lane-label);
+    position: absolute;
+    top: 50%;
+    left: 7px;
+    display: flex;
+    align-items: center;
+    height: 18px;
+    max-width: 0;
+    padding-left: 18px;
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    white-space: nowrap;
+    translate: 0 -50%;
+    font-size: var(--text-micro);
+    letter-spacing: 0.04em;
+    opacity: 0;
+    transition: max-width 0.4s ease, opacity 0.4s ease, padding 0.4s ease;
+}
+
+/* With checkboxes drawn the label starts where the chip does, right of the checkbox. */
+:where(#media-table-wrapper):is(:not([data-row-checkboxes="0"]), [data-select-mode="1"]) .media-row > td.row-lane:where([data-lane-label])::before {
+    left: calc(10px + 14px + var(--space-5));
+}
+
+.media-row > td.row-lane:where([data-lane-label])[data-lane-label-open]::before {
+    max-width: 320px;
+    padding-right: var(--space-4);
+    padding-left: 24px;
+    opacity: 1;
+}
+
+/* The label takes its chip's colors. */
+.media-row[data-row-status="queued"] > td.row-lane:where([data-lane-label])::before {
+    background: var(--queued);
+    color: var(--white);
+}
+
+.media-row[data-row-status="scanning"] > td.row-lane:where([data-lane-label])::before {
+    background: var(--running);
+    color: var(--white);
+}
+
+.media-row:is([data-row-status="completed"], [data-row-status="updated"]) > td.row-lane:where([data-lane-label])::before {
+    background: var(--accent-highlight);
+    color: var(--accent-highlight-content);
+}
+
+/* The unchanged tint is translucent, and the label lies over the filename, so the tint sits on
+   the table's background. */
+.media-row:is([data-row-status="unchanged"], [data-row-status="skipped"], [data-row-status="no-op"]) > td.row-lane:where([data-lane-label])::before {
+    background: linear-gradient(var(--neutral-bg-emphasis), var(--neutral-bg-emphasis)), var(--table-bg);
+    color: var(--text);
+}
+
+.media-row[data-row-status="blocked"] > td.row-lane:where([data-lane-label])::before {
+    background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--table-bg);
+    color: var(--warning-text);
+}
+
+.media-row[data-row-status="deferred"] > td.row-lane:where([data-lane-label])::before {
+    background: var(--warning);
+    color: var(--warning-content);
+}
+
+.media-row[data-row-status="failed"] > td.row-lane:where([data-lane-label])::before {
+    background: var(--danger);
+    color: var(--white);
+}
+
+/* A row shown for context, or one that stopped matching the filter, recedes so the eye lands
+   on the matches. The lane keeps full strength. The cells stay opaque, because a pinned cell
+   is sticky and the columns scrolling under it would show through. */
+.media-row:is([data-filter-match="0"], [data-filter-match="stopped"]) > td.row-lane ~ td {
+    color: var(--text-muted);
+}
+
+.media-row:is([data-filter-match="0"], [data-filter-match="stopped"]) > td.row-lane ~ td :where(i, img, svg, .badge) {
+    opacity: 0.55;
+}
+
+@keyframes row-lane-spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Brief flash highlight when a file.updated event triggers a row refresh. */
+.media-table tr.row-just-updated {
+    animation: row-just-updated-flash 1.5s ease-out 1;
+}
+
+@keyframes row-just-updated-flash {
+    0% {
+        background-color: var(--accent);
+    }
+    100% {
+        background-color: var(--table-bg);
+    }
+}
+
+/* Placeholder rows (from tentative scandir() before scan results arrive). */
+.media-table tr.row-placeholder td {
+    color: var(--text);
+    font-style: italic;
+}
+
+.media-table tr.row-placeholder .filename-cell-text {
+    opacity: 0.75;
+}

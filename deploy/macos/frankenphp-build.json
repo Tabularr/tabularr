@@ -1,0 +1,110 @@
+{
+    "base": "deploy/linux/frankenphp-build.json",
+    "minimum_macos": "15.0",
+    "libraries": ["brotli", "bzip2", "freetype", "libavif", "libcares", "libjpeg", "libwebp", "libxml2", "nghttp2", "nghttp3", "ngtcp2", "watcher", "zstd"],
+    "left_out_sources": {
+        "libedit": "Nothing in the Mac runtime uses it, because curl is built without Kerberos on both platforms.",
+        "ncurses": "Only libedit needed it."
+    },
+    "refused_libraries": {
+        "imagemagick": "Brought in JBIG-KIT and libheif through LibTIFF. The app scales images with GD.",
+        "jbig": "GPL, which PHP's license does not go with.",
+        "libtiff": "Only ImageMagick needed it.",
+        "libheif": "LGPL, and only ImageMagick needed it.",
+        "libde265": "LGPL, and only libheif needed it.",
+        "qdbm": "LGPL, and only the dba extension needed it.",
+        "readline": "GPL, and only the readline extension needs it."
+    },
+    "go-xcaddy": {
+        "url": "https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz",
+        "sha256": "91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4",
+        "spc": {
+            "lock_type": "binary",
+            "cache_type": "archive",
+            "filename": "go1.27.4.darwin-arm64.tar.gz",
+            "extract": "{pkg_root_path}/go-xcaddy",
+            "hash": "b5d6114ab9771665c3c7b5ebf9a3a6634f670416",
+            "time": 0,
+            "version": "go1.27.4",
+            "config": {
+                "url": "https://go.dev/dl/go1.27.4.darwin-arm64.tar.gz",
+                "version": "go1.27.4"
+            },
+            "downloader": null,
+            "platform": "macos-aarch64"
+        }
+    },
+    "archives": {
+        "libaom.a": "libaom",
+        "libavif.a": "libavif",
+        "libbrotli.a": "brotli",
+        "libbrotlicommon.a": "brotli",
+        "libbrotlidec.a": "brotli",
+        "libbrotlienc.a": "brotli",
+        "libbz2.a": "bzip2",
+        "libcares.a": "libcares",
+        "libcharset.a": "libiconv",
+        "libcrypto.a": "openssl",
+        "libcurl.a": "curl",
+        "libffi.a": "libffi",
+        "libfreetype.a": "freetype",
+        "libiconv.a": "libiconv",
+        "libicudata.a": "icu",
+        "libicui18n.a": "icu",
+        "libicuio.a": "icu",
+        "libicutest.a": "icu",
+        "libicutu.a": "icu",
+        "libicuuc.a": "icu",
+        "libjpeg.a": "libjpeg",
+        "liblzma.a": "xz",
+        "libnghttp2.a": "nghttp2",
+        "libnghttp3.a": "nghttp3",
+        "libngtcp2.a": "ngtcp2",
+        "libngtcp2_crypto_ossl.a": "ngtcp2",
+        "libphp.a": "php-src",
+        "libpng.a": "libpng",
+        "libpng16.a": "libpng",
+        "libsharpyuv.a": "libwebp",
+        "libsqlite3.a": "sqlite",
+        "libssl.a": "openssl",
+        "libturbojpeg.a": "libjpeg",
+        "libwatcher-c.a": "watcher",
+        "libwebp.a": "libwebp",
+        "libwebpdecoder.a": "libwebp",
+        "libwebpdemux.a": "libwebp",
+        "libwebpmux.a": "libwebp",
+        "libxml2.a": "libxml2",
+        "libz.a": "zlib",
+        "libzstd.a": "zstd"
+    },
+    "dylibs": [
+        "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+        "/System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices",
+        "/System/Library/Frameworks/Security.framework/Versions/A/Security",
+        "/System/Library/Frameworks/SystemConfiguration.framework/Versions/A/SystemConfiguration",
+        "/usr/lib/libSystem.B.dylib",
+        "/usr/lib/libc++.1.dylib",
+        "/usr/lib/libresolv.9.dylib",
+        "/usr/lib/libutil.dylib"
+    ],
+    "weak_imports": ["__availability_version_check", "_dispatch_once_f", "_pipe2", "_voucher_mach_msg_set"],
+    "refused_symbols": {
+        "_MagickCoreGenesis": "ImageMagick",
+        "___gmpz_init": "GNU MP (LGPL or GPL)",
+        "_de265_new_decoder": "libde265 (LGPL)",
+        "_dpopen": "QDBM (LGPL)",
+        "_gdbm_open": "GDBM (GPL)",
+        "_heif_context_alloc": "libheif (LGPL)",
+        "_idn2_lookup_u8": "GNU libidn2 (LGPL or GPL)",
+        "_jbg_dec_init": "JBIG-KIT (GPL)",
+        "_jbg_enc_init": "JBIG-KIT (GPL)",
+        "_libintl_gettext": "GNU gettext libintl (LGPL)",
+        "_lzo1x_1_compress": "LZO (GPL)",
+        "_rl_gnu_readline_p": "GNU readline (GPL)",
+        "_x264_encoder_open": "x264 (GPL)",
+        "_x265_encoder_open": "x265 (GPL)"
+    },
+    "module_entries": {
+        "zlib": "_php_zlib_module_entry"
+    }
+}

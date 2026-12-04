@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
+use App\Core\Utils\ListWords;
+use App\MediaServer\EpisodeOrders\PlannedEpisode;
+use App\Web\Config\Icon;
+use App\Web\Controllers\SetEpisodeOrderController;
+use App\Web\Help\HelpSubject;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * One series of the Set Episode Order in Plex dialog: its order, the orders Plex offers, and each episode
+ * before and after. Choosing an order draws it again.
+ *
+ * @var OrderPreview $preview
+ * @var string $mode One of the controller's dialogs.
+ * @var string $connection
+ * @var bool $allowed Whether the connection lets the app set orders.
+ * @var DateFormatter|null $dateFormatter
+ * @var int $now
+ */
+$dateFormatter = $dateFormatter ?? null;
+$now = $now ?? time();
+$optionName = static fn(string $text): string => '<span class="option-name">' . ViewEscape::escape($text) . '</span>';
+$show = $preview->shows[0] ?? null;
+$plan = $preview->plan;
+$shown = $plan !== null && !$plan->isSame() && $mode === SetEpisodeOrderController::SET;
+$query = http_build_query(['connection' => $connection, 'wish' => $preview->wish()], '', '&', PHP_QUERY_RFC3986);
+?>
+<div class="so-stack" data-set-order-read data-set-order-order="<?= ViewEscape::escape($preview->wish()) ?>"<?= $preview->preservesWatchHistory() ? ' data-set-order-preserve' : '' ?><?= $preview->canBeSet() ? '' : ' data-set-order-blocked' ?><?= $preview->kept ? ' data-set-order-kept' : '' ?>>
+    <?php if ($preview->readAt !== null): ?>
+        <div class="so-read-line">
+            <?php $compact = false; require __DIR__ . '/read.php'; ?>
+            <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
+                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" title="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($preview->problem !== ''): ?>
+        <?= Callout::html(ViewEscape::escape($preview->problem), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+    <?php endif; ?>
+    <?php if ($show !== null && count($preview->shows) > 1): ?>
+        <?= Callout::open(CalloutTone::Warning, small: true) ?>
+            <span>Plex keeps one order for a series on the whole server, so it changes in <?= count($preview->shows) === 2 ? 'both' : 'all' ?> of its libraries, <span class="option-name"><?= ViewEscape::escape(ListWords::joined($preview->libraries())) ?></span>. They share watch marks, and the marks in one move until Plex has refreshed the series there. Tabularr asks Plex for that refresh. <?= LearnMore::html(HelpSubject::EpisodeOrderTwoLibraries->topic(), $helpTopics ?? null, count($preview->shows) === 2 ? 'What does a series in two libraries mean?' : 'What does a series in several libraries mean?') ?></span>
+        <?= Callout::close() ?>
+    <?php endif; ?>
+    <?php if ($show !== null && $preview->groupsMissing && $mode === SetEpisodeOrderController::SET): ?>
+        <div data-set-order-refresh>
+            <?= Callout::open(CalloutTone::Info, small: true) ?>
+                <div class="callout-body">Plex lists no TMDB order for this series but The Movie Database's own. It adds the others when it refreshes a series<?php if ($show->refreshedAt !== null && $dateFormatter !== null): ?>, and it last refreshed this one on <?= ViewEscape::escape($dateFormatter->absolute($show->refreshedAt)) ?><?php endif; ?>.</div>
+                <?php if ($allowed): ?>
+                    <button type="button" class="btn btn--sm" hx-post="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order/refresh" hx-vals="<?= ViewEscape::jsonAttribute(['connection' => $connection]) ?>" hx-target="closest [data-set-order-refresh]" hx-swap="innerHTML"><?= Icon::Rescan->html() ?> Refresh in Plex</button>
+                <?php endif; ?>
+            <?= Callout::close() ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($preview->best !== '' && $mode === SetEpisodeOrderController::SET): ?>
+        <?= Callout::html($optionName($preview->best) . ' has every file at its own number, but Plex does not offer it, so it cannot be set. ' . $optionName('Use') . ' in the Episode Matching area of Metadata Matches still has Tabularr follow it. ' . LearnMore::html(HelpSubject::EpisodeOrderNotOffered->topic(), $helpTopics ?? null, 'Why does Plex not offer this order?'), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+    <?php endif; ?>
+    <?php if ($show !== null): ?>
+        <dl class="so-facts">
+            <div><dt>Order Now</dt><dd><?= ViewEscape::escape($show->orderText($show->orderId)) ?></dd></div>
+            <div class="so-facts__new"><dt><?= $mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order' ?></dt><dd>
+                <?php if ($mode === SetEpisodeOrderController::SET): ?>
+                    <select class="control so-new" aria-label="New Order" data-action-change="set-episode-order.series-wish">
+                        <?php if ($preview->orderId === null): ?><option value="" selected>Choose…</option><?php endif; ?>
+                        <?php foreach ($preview->choices() as $choice): ?>
+                            <option value="<?= ViewEscape::escape($choice['value']) ?>"<?= $choice['selected'] ? ' selected' : '' ?>><?= ViewEscape::escape($choice['label']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                <?php else: ?>
+                    <?= ViewEscape::escape($preview->orderId === null ? '' : $show->orderText($preview->orderId)) ?>
+                <?php endif; ?>
+            </dd></div>
+            <div><dt>In Plex</dt><dd><?= ViewEscape::escape(CountFormatter::withNoun(count($preview->shows), 'library', 'libraries') . ', ' . implode(', ', $preview->libraries())) ?></dd></div>
+            <div><dt>Episodes</dt><dd><?= ViewEscape::escape(CountFormatter::format($show->episodes)) ?></dd></div>
+        </dl>
+    <?php endif; ?>
+    <?php if ($plan !== null): ?>
+        <div class="so-sum">
+            <?php foreach ([...$preview->badges(), ...$preview->markBadges()] as $badge): ?><?= Badge::html($badge['text'], $badge['tone'], small: true) ?> <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($shown && $plan !== null): ?>
+        <?php
+        $all = $plan->all();
+        $filters = [
+            ['', 'All', count($all)],
+            ['change', 'Changes', count(array_filter($all, static fn(PlannedEpisode $episode): bool => $episode->changes()))],
+            ['wrong', 'Not Right', $plan->notRight()],
+            ['mix', 'Watch History Mixes', count(array_filter($all, static fn(PlannedEpisode $episode): bool => $preview->markNote($episode) !== ''))],
+        ];
+        ?>
+        <div class="list-toolbar">
+            <div class="segmented-control segmented-control--sm so-filter" role="group" aria-label="Episodes">
+                <?php foreach ($filters as [$value, $label, $count]): ?>
+                    <button type="button" class="segmented-control__item" aria-pressed="<?= $value === '' ? 'true' : 'false' ?>" data-action="set-episode-order.episodes" data-set-order-filter="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?> <span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
+                <?php endforeach; ?>
+            </div>
+            <div class="list-toolbar__end"><a class="btn btn--sm" href="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order.csv?<?= ViewEscape::escape($query) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a></div>
+        </div>
+        <?php require __DIR__ . '/episodes.php'; ?>
+    <?php endif; ?>
+</div>

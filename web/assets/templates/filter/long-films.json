@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Long Films",
+  "category": "Movies",
+  "description": "Finds movies longer than three hours.",
+  "keywords": ["runtime", "duration", "length"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "duration",
+        "operator": "gt",
+        "values": [
+          "3h"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

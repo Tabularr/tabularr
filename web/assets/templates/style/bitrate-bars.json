@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Bitrate Bars",
+  "category": "Files",
+  "description": "Draws a thin bar under every overall bitrate, full at 20 Mbps for a movie, 10 Mbps for an episode, and 1 Mbps for a track.",
+  "keywords": [
+    "Mbps",
+    "bandwidth",
+    "quality",
+    "chart"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "bb_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "20Mbps",
+            "color": "style-blue"
+          }
+        }
+      },
+      {
+        "id": "bb_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "10Mbps",
+            "color": "style-blue"
+          }
+        }
+      },
+      {
+        "id": "bb_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "under",
+            "number": true,
+            "from": "0",
+            "to": "1Mbps",
+            "color": "style-blue"
+          }
+        }
+      }
+    ]
+  }
+}

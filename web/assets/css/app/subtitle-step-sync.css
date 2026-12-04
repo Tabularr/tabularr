@@ -1,0 +1,99 @@
+/* Edit Subtitles, step 2's Basic Sync panel: the offset and speed, and the cue list with each
+   cue's time before and after. The file bar is subtitle-step.css's, and the video's size and
+   place are subtitle-step-layout.css's. */
+
+.sm-sync-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.sm-sync-setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-xs);
+}
+
+/* The offset's field, its unit, and the two buttons that nudge it stay together, so a narrow
+   panel moves them under the label as one rather than leaving "ms" and a button behind. */
+.sm-sync-offset {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.sm-sync-label {
+    min-width: 136px;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.sm-sync-number {
+    width: 110px;
+}
+
+.sm-sync-speed {
+    min-width: 160px;
+}
+
+.sm-sync-factor {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text-muted);
+}
+
+.sm-sync-factor[hidden] {
+    display: none;
+}
+
+.sm-sync-readout {
+    margin-left: var(--space-3);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.sm-sync-readout.is-invalid {
+    color: var(--warning-text);
+}
+
+/* The columns are #, Start, End, New Start, New End and Text. A row plays the video from its
+   new start, and a removed row keeps its place, struck through. */
+.sm-sync-row {
+    cursor: pointer;
+}
+
+.sm-sync-was {
+    color: var(--text-muted);
+}
+
+.sm-sync-new {
+    color: var(--accent-text);
+}
+
+.sm-sync-row.is-removed .sm-sync-new {
+    color: var(--danger-text);
+}
+
+.sm-sync-row.is-removed .sm-sync-text {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.sm-sync-line {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.sm-sync-text.is-italic {
+    font-style: italic;
+}
+
+.sm-sync-text:is(.is-sound, .is-lyrics) {
+    font-style: italic;
+    color: var(--text-muted);
+}

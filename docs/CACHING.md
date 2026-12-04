@@ -1,0 +1,267 @@
+---
+covers:
+  - src/Core/Cache
+  - src/Core/Database/Schema/CacheSchema.php
+  - src/Library/Libraries/FolderGroupCountCacheRepository.php
+  - src/Library/Statistics/LibraryStatisticsCache.php
+  - src/ImageCache/ArtworkCacheStore.php
+  - src/ImageCache/ImageValidator.php
+  - src/ImageCache/OversizedPoster.php
+  - src/ImageCache/ArtworkAsk.php
+  - src/Library/Artwork/RefreshedTitlePictures.php
+  - src/Library/Artwork/CachedTitleArtwork.php
+---
+
+# Caching
+
+A cache in this app is one of five kinds, and each has one owner. Pick the kind by what the
+data is and how it goes stale, never by convenience.
+
+| Kind | Owner | Lives | Goes stale by |
+|---|---|---|---|
+| Configuration read on every request | `App\Core\Cache\VersionedCache` | Each process's memory | A version bump from the writer, or a TTL |
+| A response fetched while walking a library | `App\Core\Cache\LruMemoryCache` | One object's memory | Eviction by size |
+| A count a page repeats | `FolderGroupCountCacheRepository` | `cache_folder_counts` in the main database | A generation stamp the schema's triggers advance |
+| The library's file count and size | `App\Library\Statistics\LibraryTotalsCache` | `cache_library_totals` in the main database | The same stamp, summed over every library |
+| The group of each series in Metadata Matches' Episode Matching area | `App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore` | `cache_episode_order_groups` in the main database | Triggers that mark a series as owed, which the background runner groups again |
+| A picture a source gave | `ArtworkCacheStore` | Files in `cache/artwork` under the data root | A question to its source, its origin, or a limit on size |
+| A computation a task warms | A dedicated `*Cache` class such as `LibraryStatisticsCache` | `runtime.db` | Rules in that class, with the TTL passed per call |
+
+CODING_STANDARDS "Caching & cross-worker invalidation" holds the rules a change must
+follow. This document says how the pieces work.
+
+## Why worker mode needs this
+
+Production runs FrankenPHP in worker mode. Each worker is a long-lived PHP thread with its
+own container, and the container's services live as long as the worker. A value one worker
+caches in a property is invisible to its siblings, and a write in one worker leaves the
+others serving the old value until they restart. The CLI processes, the background runner,
+and the task workers are separate processes with the same problem.
+
+## `VersionedCache`
+
+`VersionedCache` keeps two things in memory: the cached entries, keyed by namespace and key,
+and a memo of each namespace's version. The versions live in the `cache_versions` table, one
+row per namespace, so every process sees the same numbers.
+
+- `get($namespace, $key, $loader)` serves the entry when its stored version equals the
+  namespace's current version and it has not aged out. Otherwise it runs the loader and
+  stores the result.
+- `bump($namespace)` increments the namespace's row, updates this process's memo, and drops
+  this process's entries in the namespace, so the writer reads fresh data in the same
+  request. A bump returns a `Result`. A failed bump is logged and never fails the write it
+  follows.
+- `beginRequest()` clears the version memo, so the next `get()` reads the versions once. The
+  web kernel calls it at the start of every request. Every long-running loop calls it once
+  per iteration: the background runner per tick, the task worker per job, the MediaInfo
+  worker, the scan CLI runner, and each enrichment lane.
+
+`CacheVersionRepository` bumps with one statement,
+`INSERT … ON CONFLICT DO UPDATE SET version = version + 1 … RETURNING version`, run through
+`SqliteStatementRunner::executeReturning()`. Two processes bumping at once each get their own
+new number, because SQLite serializes the writes.
+
+A namespace is a constant in `CacheNamespace`, and each one invalidates alone, so a settings
+save does not drop the library path cache. The payloads stay in memory and are never written
+to the database. Loaders return typed objects, a memory hit is faster than any read, and a
+reload happens once per worker per bump.
+
+### Version counters cannot see a restore
+
+A restore swaps the whole database file. The restored file carries its own `cache_versions`
+rows, which can sit at the numbers a worker's entries were stored under, and a stale entry
+would then compare equal and be served as fresh. `beginRequest()` therefore also reads the
+`DatabaseEpoch` token and drops every entry when it changed. The epoch read is one small
+file that the operating system has cached.
+[DATABASE_RESTORE.md](DATABASE_RESTORE.md#a-version-counter-cannot-express-different-file)
+covers the restore side.
+
+### A bump is a write on the shared database
+
+A bump is an upsert on the main database, so it costs a write and the writer lock. A bump
+per scanned file contends with the scan for that lock, which is why a bump happens at a
+coarse boundary, such as a settings save or a finished whole-library scan that changed
+something, which `ScanStats::changedAnything()` answers. A namespace that
+changes a little all the time carries a TTL instead, declared by
+`CacheNamespace::ttlSeconds()`. `FIELD_POPULATION` and `APP_FOLDER_PLACES` have one. A caller caching a
+`Result` under a TTL passes `$shouldStore`, so a transient failure is not pinned for the
+whole window.
+
+A namespace whose inputs are all cheap to read needs no bump. `WRITE_BOUNDARY` keys each entry
+by `AppFileBoundary::writeBoundaryKey()`, which names the data root, the program folder, what
+each resolves to, the temp folder, and `tools.trusted_folders`. A change to any of them reads a
+new entry, so nothing older is ever served.
+
+## `LruMemoryCache`
+
+A client walking a library asks for one record per series, movie, or album. An unbounded
+array keyed by what it walks becomes a copy of the remote API held until the process dies.
+`LruMemoryCache` holds a fixed number of entries. Its PHP array's insertion order is the
+recency order, so a read re-appends its key and eviction takes `array_key_first()` in
+constant time.
+
+Size it to how many distinct keys are in flight at once, declared in `SettingsRegistry`,
+and not to the size of the walk. A walk that visits each key once hits every time with a
+capacity of one. `null` cannot be stored, because a miss returns `null`.
+
+## Cache tables
+
+`App\Core\Database\Schema\CacheSchema` owns the DDL of the three cache tables in the main
+database, `cache_versions`, `cache_folder_counts`, and `cache_library_totals`. It creates them
+with `CREATE TABLE IF NOT EXISTS` on every boot, with no `SCHEMA_VERSION` bump, because a
+cache table has no data to migrate. All three are safe to empty at any time.
+
+They stay in the main database, beside the data they describe.
+
+- A `cache_versions` row that reset while a worker held an entry could reuse a version
+  number, and the stale entry would then be served.
+- A `cache_folder_counts` row is stamped with the library's file generation. A backup or a
+  restore carries counts and stamps that match.
+
+`FolderGroupCountCacheRepository` stores the media table's totals for states whose filter
+reads only files, paths, libraries, and the identity chain. Each row carries the stamp read
+before the count ran.
+
+A filtered total is kept by each worker's `TransientCountMemo` while the change counts of
+`app_table_changes` that cover what it read stay where they were. Such a count holds for every
+worker, so the memo also stores it in `cache_folder_counts`, under a stamp that is a hash of
+those counts, and another worker finds it there under the counts it reads now. The browser asks
+for a view's next block of rows beside its folder values, so the next block often reaches the
+other worker, which no longer counts the view again. A count that reads something no change
+count covers stays in the one worker's memo. A filter on a time from now, such as 90 minutes ago
+or today, names a different time each second, so the memo and the stored row key its count by
+`MediaQueryState::keptKey()`, which adds the times its rules name now, and the count is read again
+once that time has moved. `cache_folder_counts` keeps its newest 5,000 rows,
+`SettingsRegistry::CACHED_COUNT_ROWS`, and each store removes the older ones, so a table that took
+one row for every search and filter stays at about a megabyte. The schema's triggers advance a library's generation in the same
+transaction as any change that could alter which files a count includes, so a row whose
+stamp no longer matches is ignored and overwritten. A writer makes no invalidation call,
+and a write from outside the app cannot leave a stale count.
+
+`LibraryTotalsCache` keeps one row, the file count, the total size, and the titles of each kind
+that `GET /api/v1/system/summary` answers. Its stamp is the sum of every library's file
+generation plus the highest `media_files` ID ever issued. A `media_files` row is never
+updated in place for a new size, since a changed file is a new row, so an added, changed, or
+removed file moves the stamp. A title outlives its files until a purge, so a read also
+compares the stored title count with a live `COUNT(*)` of `media_titles`. A live count over
+138,000 files takes about 30 ms, and the stamp, the title count, and the stored row together
+about 0.03 ms.
+
+`cache_episode_order_groups` is the one cache table a schema step creates, because its triggers
+and its first fill belong to a migration, and it is not safe to empty, because an empty table
+counts no series under Episode Matching until a schema step marks every series as owed again. Its
+triggers mark a series in the same transaction as any write that can move it to another group,
+and the background runner stores the owed series again, as
+[METADATA_PROVIDERS.md "Stored groups"](METADATA_PROVIDERS.md#stored-groups) says.
+
+## Materialized results
+
+A result a system task computes in a subprocess, which has to survive restarts and be shared
+across processes, is not a `VersionedCache` entry. `LibraryStatisticsCache` owns the
+per-library statistics in `runtime.cache_library_statistics`: how they are read, written,
+invalidated, and judged stale. Its TTL arrives as an argument on each call, because a TTL held
+on a long-lived object would let one request decide for every later one.
+
+## The artwork cache
+
+`ArtworkCacheStore` keeps each poster, backdrop, banner, still, and photo a source gave as one file,
+and remembers for six hours that no source has one. `CachedTitleArtwork` is the read every page and
+message goes through.
+
+A file's first line holds its content type, its origin, and its validator. Its modification time is
+when its source last gave or confirmed it, and its access time is when it was last looked at, which a
+read records once a day.
+
+| Image | Served | Then | Deleted |
+|---|---|---|---|
+| A metadata provider's | 179 days | It is fetched again | After 179 days, and with its connection |
+| Any other | 7 days | It is served on, and its source is asked whether it changed | 180 days after its source last answered for it |
+
+A provider's image is never asked about, because its path never changes its picture. The limit is a
+browser's day short of the 180 days METADATA_PROVIDERS.md "How long provider data is kept" allows.
+
+**What says a picture changed.** The origin is what a title's image would come from now: its sources
+in order, each with its connection and remote ID, and the date Plex and Emby give for their last
+change of the item, as of the last sync. An image of another origin is asked about at the next look,
+so a new match, another source order, and a poster changed in Plex show without waiting. A provider's origin is
+its path. A season's poster and an episode's still have their title's origin, or their provider path's.
+A miss records its origin too, so a title matched to another item is asked at once. The question itself is each source's own, as measured on 2026-11-25:
+
+| Source | What it says about a picture | What the app sends |
+|---|---|---|
+| Sonarr, Radarr, Lidarr | `Last-Modified`, the file's date. The item's address also carries `lastWrite` or `h` | `If-Modified-Since`, answered with 304 |
+| Jellyfin 12 | `Last-Modified`. The item's `ImageTags` also change | `If-Modified-Since`, answered with 304 |
+| Emby | `ETag`, the image's tag | `If-None-Match`, answered with 304 |
+| Plex 1.43 | Neither. The item's `thumb` path carries a version | A read of the item's metadata, whose path is compared |
+| TMDB, TheTVDB | The path | Nothing |
+
+Plex's photo transcoder goes on serving the old picture for a path without its version, so every
+resized picture is asked for by the versioned path.
+
+**Nobody waits for the answer.** A page has the held image at once. The question is put once the page
+has it, through `Response::afterSend()`, and the next look shows what it brought. It takes
+`PosterFetchLane`, so one worker at most is asking, and a question that finds the lane taken is left
+for the next look. A picture the cache does not hold yet, for a card, the detail panel, or a cast
+photo, waits for the same lane, and a request that finds it taken is answered 503. The cards ask again through `PosterQueue`, and
+every other picture through `app/picture-retry`, which hides it until a try loads, so its frame never shows the
+browser's broken picture icon. A chat message takes the held image and asks nothing. An image of another item,
+which a new match makes, is the one exception. It may be another work's, so its source is waited for,
+and it is not served when the source does not answer.
+
+A Get Latest run over particular folders marks their titles with a `.due` file each. The images and
+misses of a marked title are asked about at their next look, whatever their age. `RefreshedTitlePictures`
+marks at most 2,000 titles a run, and a run over a library marks none.
+
+A browser keeps an image for a day only under an address with a version, which the Posters view's
+cards have. Any other address is asked for at every look and answered 304 while the browser's copy is
+the picture. A card's version is the image's date, or `n` and the date of a recorded miss, both of the
+title's origin now. A title to be asked about has an address with no version, and a 404 for such an
+address of a card is kept by no browser. A card's poster of another item has none either, and waits for
+its source.
+
+A 404 whose address names the miss is kept by a browser for the six hours the server remembers the
+miss, because that address changes when the miss ends. A 404 for any other address without a
+version, as a detail panel's backdrop, a file's cover, or a cast photo, is kept for
+`SettingsRegistry::MEDIA_ARTWORK_MISS_BROWSER_SECONDS`, one minute. Get Latest clears the server's
+record of a miss and cannot clear a browser's, so a longer time hid artwork that had just arrived.
+
+An image whose source did not answer is served for another hour before it is asked about again. One
+whose source says it is gone goes.
+
+**Untrusted answers.** One answer of a media manager or a media server for a picture brings at most
+`MEDIA_ARTWORK_FETCH_MAX_BYTES`, 32 MiB, and Plex's description of an item 1 MiB, past which it is
+abandoned. A cover's ID is a number and its file one name, so a request stays in its MediaCover folder.
+
+**Sizes.** A source with sizes is asked for a poster 500 px wide and a backdrop 1,280 px wide. An
+export asks for the whole image. `OversizedPoster` writes a poster wider than 500 px again at 500 px,
+where GD is there and the result is smaller. TheTVDB serves one size, 680 by 1,000, and Lidarr often
+only the whole cover. It takes about 15 ms, and 60 of TheTVDB's went from 239 KB to 75 KB on average. A picture is decoded
+only where the process has the memory for it, 5 bytes a pixel for a JPEG and 12 for any other format,
+because a PNG of 100 KB can hold 25 million pixels. One that does not fit is kept as it came.
+
+**The limit.** Past `MEDIA_ARTWORK_CACHE_MAX_BYTES`, 2 GiB, the images looked at longest ago go, down
+to nine tenths of it. It holds about 27,000 posters of 78 KB. One write in 200 checks, and so does File
+Cleanup every day. It has no setting, because a dropped image only costs one more request when a page
+shows it. Two trims can run at once, such as the sweep beside a write's, and list the same images.
+Each counts an image the other deleted as gone, so together they stop where one trim alone does.
+
+**A full disk.** The cache leaves 5 GiB free on its disk, or a tenth of one under 50 GB. Past that it
+stores nothing that would make it larger, and an image it cannot replace goes.
+
+**A clock that jumps.** A file dated more than five minutes in the future counts as past every
+lifetime, so it is neither served nor kept, and a Get Latest mark from the future is made again now.
+The temporary file of a write a kill interrupted is deleted by the sweep after an hour.
+
+## Invariants
+
+| Invariant | Failure it prevents |
+|---|---|
+| Every request and every loop iteration calls `beginRequest()` | A worker serves a value another worker changed, until it restarts. |
+| A writer bumps its namespace after every successful write | Every other worker keeps the old value. |
+| No bump per row | A scan fights its own cache for the writer lock. |
+| A per-item cache on a walk is an `LruMemoryCache` | A full refresh holds the remote catalog in memory and reaches the worker's memory limit. |
+| Payloads are never persisted | A serialization layer per namespace for no measurable gain. |
+
+`ConfigWriteMustBumpCacheRule` fails a writer class that writes without a bump, and
+`NoInstanceConfigCacheRule` refuses a `$cached*` or `$*Cache` property on a service or a
+repository.

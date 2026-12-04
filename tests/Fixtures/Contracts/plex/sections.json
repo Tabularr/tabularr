@@ -1,0 +1,110 @@
+{
+    "product": "plex",
+    "case": "sections",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Library sections. Directory[].Location[] is a list of OBJECTS with a `path` — unlike Jellyfin, whose Locations are bare strings.",
+    "trimmed": {
+        "/MediaContainer/Directory": 18
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/sections",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:04 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 18,
+                "allowSync": false,
+                "title1": "Lgrr Tqgdvok",
+                "Directory": [
+                    {
+                        "allowSync": true,
+                        "filters": true,
+                        "refreshing": false,
+                        "key": "11",
+                        "type": "movie",
+                        "title": "Tybxc Ckntro",
+                        "agent": "tv.plex.agents.movie",
+                        "scanner": "Plex Movie",
+                        "language": "en-US",
+                        "metadataAgentProviderGroupId": 1,
+                        "uuid": "a3d8a69e-c6f3-bdf3-6346-5c2a9c45295a",
+                        "updatedAt": 1788135658,
+                        "createdAt": 1554312775,
+                        "scannedAt": 1786046269,
+                        "content": true,
+                        "directory": true,
+                        "contentChangedAt": 1099635591328,
+                        "hidden": 0,
+                        "Location": [
+                            {
+                                "id": 14,
+                                "path": "/fixtures/media/Videos/Rtyuq"
+                            }
+                        ]
+                    },
+                    {
+                        "allowSync": true,
+                        "filters": true,
+                        "refreshing": false,
+                        "key": "24",
+                        "type": "movie",
+                        "title": "Kzkhgog Butkks",
+                        "agent": "tv.plex.agents.movie",
+                        "scanner": "Plex Movie",
+                        "language": "en-US",
+                        "metadataAgentProviderGroupId": 1,
+                        "uuid": "7cf3b1b6-ca93-a68f-e501-9ed2122fdbeb",
+                        "updatedAt": 1787980417,
+                        "createdAt": 1644896147,
+                        "scannedAt": 1786046286,
+                        "content": true,
+                        "directory": true,
+                        "contentChangedAt": 1099635388523,
+                        "hidden": 0,
+                        "Location": [
+                            {
+                                "id": 30,
+                                "path": "/fixtures/media/Videos/Chinese"
+                            }
+                        ]
+                    },
+                    {
+                        "allowSync": true,
+                        "filters": true,
+                        "refreshing": false,
+                        "key": "10",
+                        "type": "movie",
+                        "title": "Xfdrxeokaka Vdjyzh",
+                        "agent": "tv.plex.agents.movie",
+                        "scanner": "Plex Movie",
+                        "language": "en-US",
+                        "metadataAgentProviderGroupId": 1,
+                        "uuid": "738dc59e-af86-306f-0025-e217f25d41a6",
+                        "updatedAt": 1788367298,
+                        "createdAt": 1554312419,
+                        "scannedAt": 1786046324,
+                        "content": true,
+                        "directory": true,
+                        "contentChangedAt": 1099635841890,
+                        "hidden": 0,
+                        "Location": [
+                            {
+                                "id": 13,
+                                "path": "/fixtures/media/Videos/Lxypavuvier"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

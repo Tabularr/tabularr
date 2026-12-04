@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Release Year Scale",
+  "category": "Metadata",
+  "description": "Colors release years on a scale from slate at 1970 to teal at 2030.",
+  "keywords": [
+    "decade",
+    "age",
+    "old",
+    "new",
+    "gradient"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "rys",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "release_year"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "year"
+          },
+          {
+            "source": "plex_title",
+            "field": "year"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "year"
+          },
+          {
+            "source": "emby_title",
+            "field": "year"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "year"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "year"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "value",
+            "from": "1970",
+            "to": "2030",
+            "scale": [
+              "style-slate",
+              "style-teal"
+            ],
+            "on": "text"
+          }
+        }
+      }
+    ]
+  }
+}

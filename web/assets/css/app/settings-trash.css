@@ -1,0 +1,95 @@
+/* The Trash settings page: what the shell's table does not draw for the ledger, which is
+   the filename over its folder, the dimmed row whose copy is gone, and the status under the
+   date that says where such a copy went. */
+
+/* The file cell shows the rooted folder in reading order. */
+.trash-file-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.trash-file-dir {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    direction: ltr;
+    text-align: left;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.trash-ledger-scroll [data-trash-column][hidden] {
+    display: none;
+}
+
+.trash-column-controls {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* The file column takes 60% of the table, the share of a path, because a file is told apart by its
+   folder and its name, and its floor is well under what it gets in the narrowest window that keeps
+   columns. */
+.settings-page .data-table .trash-file {
+    --data-table-fill-share: 60%;
+    min-width: 200px;
+}
+
+/* A row whose bytes are gone still answers where the file went, so it is dimmed rather
+   than hidden and is never removed from the list. */
+.trash-row--gone > td {
+    color: var(--text-muted);
+}
+
+.trash-row--gone .trash-file-name {
+    color: var(--text);
+}
+
+/* What Empty Trash would delete sits beside it. */
+.trash-empty-total {
+    align-self: center;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.trash-state {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.trash-state-detail {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+/* The status wraps at about a date's width, so it takes no room from the filename. */
+.trash-status {
+    display: block;
+    max-width: 150px;
+    white-space: normal;
+}
+
+@container data-table-stack (width < 720px) {
+    .trash-status {
+        max-width: none;
+    }
+}
+
+.trash-removal {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    vertical-align: middle;
+}
+
+.trash-status > .help-icon {
+    margin-left: var(--space-1);
+}

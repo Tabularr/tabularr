@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Mixed Season Audio",
+  "category": "Series",
+  "description": "Finds the files of seasons that hold more than one audio language between them.",
+  "keywords": [
+    "inconsistent",
+    "episodes",
+    "multilingual"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "calc_volume",
+        "field": "distinct_audio_language_count",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

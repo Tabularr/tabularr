@@ -1,0 +1,62 @@
+/* The bulk-action bar a selection raises. It floats above the bottom of the viewport while
+   the list above it scrolls, and rests under the list at its end. The Staged files page and
+   the Task dashboard share it.
+
+   The sheet loads after toast.css, because a bar that hosts a toast strip is given
+   `.toast-host`, whose `position: relative` would unpin it.
+
+   A bar too narrow for its buttons wraps them onto a second line, flush right under the
+   first line's buttons. */
+.bulk-bar {
+    position: sticky;
+    bottom: var(--space-8);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-4) var(--space-7);
+    padding: var(--space-5) var(--space-8);
+    border-radius: var(--radius-xl);
+    background: var(--text-emphasis);
+    color: var(--bg-elevated);
+    box-shadow: 0 10px 30px var(--shadow);
+    font-size: var(--text-sm);
+}
+
+.bulk-bar[hidden] {
+    display: none;
+}
+
+/* A bar inside a dialog, which Narrow leaves one line for. */
+@media (width < 960px) {
+    .bulk-bar--compact-narrow {
+        gap: var(--space-4);
+        padding: var(--space-3) var(--space-6);
+    }
+}
+
+/* A figure beside the count, such as the selection's size change. */
+.bulk-bar-note {
+    color: var(--bulk-bar-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.bulk-bar-spacer {
+    flex: 1;
+}
+
+.bulk-bar .btn:not(.btn--primary) {
+    border-color: var(--bulk-bar-border);
+    background: transparent;
+    color: var(--bg-elevated);
+}
+
+.bulk-bar .btn.bulk-bar-danger {
+    border-color: var(--bulk-bar-danger-border);
+    color: var(--bulk-bar-danger-text);
+}
+
+.bulk-bar .btn.bulk-bar-warning {
+    border-color: var(--bulk-bar-warning-border);
+    color: var(--bulk-bar-warning-text);
+}

@@ -1,0 +1,980 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\Notify;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Model\PathMapper;
+use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Connections\Registry\ConnectionRole;
+use App\Connections\Registry\ConnectionTypeCatalog;
+use App\Connections\Registry\ConnectionTypes;
+use App\Connections\Registry\ScanRequests;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\FileTypeService;
+use App\MediaServer\Repositories\MediaServerItemCopyRepository;
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use Throwable;
+use UnexpectedValueException;
+
+/**
+ * Best-effort, path-scoped notification of file changes to every media server.
+ *
+ * Library-path connection assignments are the targeting authority. Every outbound
+ * path is translated through that connection's PathMapper, coalesced per directory,
+ * and filtered by the connection's Scan Requests choice. Explicit rescan requests bypass that choice.
+ *
+ * The {@see MediaServerNotifyClient} of the connection's type builds the requests. They
+ * leave through {@see RequestPacer}, which holds a minimum gap between consecutive requests
+ * to one server, keyed on the server as {@see ServerKeys} names it and enforced across every
+ * task worker on the machine, so a large batch cannot flood a media server. Only the requests are paced, and a read the
+ * client makes to build them is not.
+ *
+ * A run's deletions can owe a server one request after the last of them, such as a scan of a
+ * whole library. {@see beginRun()} and {@see endRun()} bound what is held, and without an open
+ * run nothing is held. A {@see RemovalLedger} keeps it past the end of the process, and
+ * {@see requestsOwedBy()} makes the requests of a run that was stopped.
+ *
+ * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
+ * @phpstan-type MediaServerEvent = array{sourcePath: string, directory: string, type: MediaServerUpdateType, arrived?: bool, gone?: bool, left?: array{from: string, to: list<string>}, removed?: array<string, list<string>|null>, sidecarOnly?: bool}
+ * @phpstan-type ScanLedgerBatch = array{connection: Connection, events: list<MediaServerEvent>, media: array<string, true>, sidecar: array<string, true>, unread: array<string, true>}
+ */
+class MediaServerNotifier
+{
+    private bool $runIsOpen = false;
+
+    /** @var array<string, array<string, OwedRequest>> By server, then the client's key. */
+    private array $owedAtRunEnd = [];
+
+    /** What outlives this process, from the first file the run removes. */
+    private ?RemovalLedger $ledger = null;
+
+    private bool $ledgerRefused = false;
+
+    /** @var array<string, bool> By folder, whether a removal there is written down. */
+    private array $ledgered = [];
+
+    /**
+     * The folders this run removed, by the folder of each copy that stayed. A server lists the
+     * removed files until it has scanned, so they count as copies when that folder goes too.
+     *
+     * @var array<string, array<string, true>>
+     */
+    private array $removedBeside = [];
+
+    /** @var array<string, list<string>> The files this run removed, by the folder they were in. */
+    private array $removedFromFolder = [];
+
+    /** The path the first owed request is about, as the progress of the run's end names it. */
+    private ?string $owedPath = null;
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly RunOptions $runOptions,
+        private readonly LibraryRegistry $libraryRegistry,
+        private readonly ConnectionRegistry $connectionRegistry,
+        private readonly MediaServerNotifyClients $notifyClients,
+        private readonly RequestPacer $requestPacer,
+        private readonly MediaServerItemCopyRepository $itemCopies,
+        private readonly RemovalLedgers $ledgers,
+        private readonly LoggerInterface $logger,
+        private readonly ResultHandler $resultHandler,
+        private readonly ServerKeyReader $serverKeys,
+    ) {}
+
+    /** Starts holding what the run's changes owe at its end, and forgets what an earlier run left. */
+    public function beginRun(): void
+    {
+        $this->forgetRun();
+        $this->runIsOpen = true;
+    }
+
+    /** The path of a change that {@see endRun()} has a request for, or null when it has none. */
+    public function pathOwedAtRunEnd(): ?string
+    {
+        return $this->owedPath ?? $this->ledger?->contents()->untold[0] ?? null;
+    }
+
+    /**
+     * Writes down a file the run is about to remove, where a server is asked differently beside a
+     * copy, so a run that is stopped before {@see afterDelete()} still has the file told.
+     */
+    public function removingFile(string $path): void
+    {
+        $file = PathNormalizer::normalize($path);
+        if (!$this->runIsOpen || $file === '' || $this->runOptions->isDryRun()
+            || !($this->ledgered[dirname($file)] ??= $this->asksAboutCopies(dirname($file)))) {
+            return;
+        }
+        if ($this->ledger === null && !$this->ledgerRefused) {
+            $this->ledger = $this->ledgers->start();
+            $this->ledgerRefused = $this->ledger === null;
+        }
+        $this->ledger?->removed($file);
+    }
+
+    /** A file the run was to remove is at its place, because it came back or never went. */
+    public function filePutBack(string $path): void
+    {
+        $this->ledger?->putBack(PathNormalizer::normalize($path));
+    }
+
+    private function forgetRun(): void
+    {
+        $this->runIsOpen = false;
+        $this->owedAtRunEnd = [];
+        $this->owedPath = null;
+        $this->removedBeside = [];
+        $this->removedFromFolder = [];
+        $this->ledger?->release();
+        $this->ledger = null;
+        $this->ledgerRefused = false;
+        $this->ledgered = [];
+    }
+
+    /**
+     * Sends each owed request once. A run that failed before its {@see afterDelete()} owes the
+     * requests for what it removed until then too.
+     */
+    public function endRun(): void
+    {
+        $contents = $this->ledger?->contents();
+        $owed = $contents === null || $contents->untold === [] ? [] : $this->requestsForUntold($contents, false, $this->serverKeys->current());
+        foreach ($this->owedAtRunEnd as $requests) {
+            foreach ($requests as $request) {
+                $owed[RemovalLedgerContents::requestKey($request->connectionId, $request->key)] = $request;
+            }
+        }
+        $owed = self::oncePerServer($owed);
+        $ledger = $this->ledger;
+        $this->ledger = null;
+        $this->forgetRun();
+        $gapMs = $owed === [] ? 0 : $this->config->settingInt('library.media_server_notify_gap_ms');
+        foreach ($owed as $request) {
+            try {
+                $this->requestPacer->pace($request->server, $gapMs, static function () use ($ledger, $request): void {
+                    ($request->send)();
+                    $ledger?->sent($request->connectionId, $request->key);
+                });
+            } catch (Throwable $e) {
+                $name = $this->connectionRegistry->getConnection($request->connectionId)->name ?? $request->connectionId;
+                $this->logger->error('Notification failed for ' . $name . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+            }
+        }
+        $ledger?->finish();
+    }
+
+    /**
+     * What a run that was stopped still owes, from the ledger it left. It goes to the servers that
+     * are asked differently beside a copy, and no library folder is read, so a folder whose files
+     * went counts as gone.
+     */
+    public function requestsOwedBy(RemovalLedgerContents $contents): OwedRequests
+    {
+        $keys = $this->serverKeys->current();
+        $owed = $this->requestsForUntold($contents, true, $keys, $isComplete);
+        foreach ($contents->held as $held) {
+            foreach ($this->connectionRegistry->getConnections() as $connection) {
+                if ($connection->id !== $held['connectionId'] || !$connection->isUsable() || !$connection->scanRequests->includesAppChanges()) {
+                    continue;
+                }
+                $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
+                $client = $this->notifyClients->forType($connection->type);
+                $send = $client?->atRunEnd($connection, $baseUrl, $held['key']);
+                if ($client !== null && $send !== null) {
+                    $isComplete = $isComplete && $client->requests($connection, $baseUrl, [])->serverAnswered;
+                    $owed[RemovalLedgerContents::requestKey($connection->id, $held['key'])] = new OwedRequest($keys->of($connection, $baseUrl), $connection->id, $held['key'], $send);
+                }
+            }
+        }
+
+        return new OwedRequests(self::oncePerServer($owed), $isComplete);
+    }
+
+    /**
+     * Two connections to one server ask it once for one thing.
+     *
+     * @param array<array-key, OwedRequest> $owed
+     * @return list<OwedRequest>
+     */
+    private static function oncePerServer(array $owed): array
+    {
+        $once = [];
+        foreach ($owed as $request) {
+            $once[$request->server . "\0" . $request->key] ??= $request;
+        }
+
+        return array_values($once);
+    }
+
+    /**
+     * The requests for the files no server was asked about, without those that left already.
+     *
+     * @param bool $takeAsGone Counts every folder whose files went as gone, without looking.
+     * @param bool|null $isComplete Whether every server answered what its requests are made from.
+     * @param-out bool $isComplete
+     * @return array<string, OwedRequest> by {@see RemovalLedgerContents::requestKey()}
+     */
+    private function requestsForUntold(RemovalLedgerContents $contents, bool $takeAsGone, ServerKeys $keys, ?bool &$isComplete = null): array
+    {
+        $isComplete = true;
+        $events = [];
+        foreach ($contents->untold as $file) {
+            $folder = dirname($file);
+            $events[$folder] = ['sourcePath' => $folder, 'directory' => $folder, 'type' => MediaServerUpdateType::Deleted];
+        }
+        $files = $contents->untold;
+        if ($takeAsGone) {
+            foreach ($contents->told as $file) {
+                if (isset($events[dirname($file)])) {
+                    $files[] = $file;
+                }
+            }
+        }
+        $owed = [];
+        foreach ($this->batches($this->withRemovedFolders(array_values($events), $files, $takeAsGone), false, false, null, $keys) as $batch) {
+            $client = $this->notifyClients->forType($batch['connection']->type);
+            if ($client === null || !$client->asksDifferentlyBesideACopy()) {
+                continue;
+            }
+            $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($batch['connection']);
+            try {
+                $built = $client->requests($batch['connection'], $baseUrl, $batch['updates']);
+            } catch (Throwable $e) {
+                $this->logger->error('Notification failed for ' . $batch['connection']->name . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                continue;
+            }
+            $isComplete = $isComplete && $built->serverAnswered;
+            foreach ($built->now + $built->atRunEnd as $key => $send) {
+                $requestKey = RemovalLedgerContents::requestKey($batch['connection']->id, (string) $key);
+                if (!isset($contents->sent[$requestKey])) {
+                    $owed[$requestKey] = new OwedRequest($keys->of($batch['connection'], $baseUrl), $batch['connection']->id, (string) $key, $send);
+                }
+            }
+        }
+
+        return $owed;
+    }
+
+    /**
+     * Each change is told twice, as the folder its files left and the folder they went to. A
+     * changed folder is marked as arrived, because a server may need to read more of it.
+     *
+     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     */
+    public function afterMoveOrRename(array $pathChanges, bool $notify): void
+    {
+        if (!$notify) {
+            return;
+        }
+
+        $events = [];
+        foreach ($pathChanges as $change) {
+            $oldPath = PathNormalizer::normalize($change['oldPath']);
+            $newPath = PathNormalizer::normalize($change['newPath']);
+            $isFolder = $change['kind'] === 'folder';
+            $newDirectory = $isFolder ? $newPath : dirname($newPath);
+            $events[] = [
+                'sourcePath' => $oldPath,
+                'directory' => dirname($oldPath),
+                'type' => MediaServerUpdateType::Deleted,
+                'left' => ['from' => $isFolder ? $oldPath : dirname($oldPath), 'to' => [$newDirectory]],
+            ];
+            $events[] = [
+                'sourcePath' => $newPath,
+                'directory' => $newDirectory,
+                'type' => MediaServerUpdateType::Created,
+                'arrived' => $isFolder,
+            ];
+        }
+
+        $this->dispatch($events);
+    }
+
+    /**
+     * Each title whose files took other episode numbers is told once, as a folder the server reads
+     * anew, because a scan alone can keep what it knew of a number for the file that has it now.
+     *
+     * @param list<string> $titlePaths
+     */
+    public function afterRenumber(array $titlePaths): void
+    {
+        $this->dispatch(array_map(static fn(string $path): array => [
+            'sourcePath' => PathNormalizer::normalize($path),
+            'directory' => PathNormalizer::normalize($path),
+            'type' => MediaServerUpdateType::Modified,
+            'arrived' => true,
+        ], $titlePaths));
+    }
+
+    /** Whether any media server takes this app's changes to the path. */
+    public function takesAppChanges(string $path): bool
+    {
+        return $this->connectionsForPath(PathNormalizer::normalize($path), false, false) !== [];
+    }
+
+    /** @param list<string> $destinationPaths */
+    public function afterCopy(array $destinationPaths): void
+    {
+        $this->dispatch($this->eventsForPaths($destinationPaths, MediaServerUpdateType::Created));
+    }
+
+    /** @param list<string> $paths */
+    public function afterInPlaceChange(array $paths): void
+    {
+        $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified));
+    }
+
+    /**
+     * Asks every media server that covers the paths to rescan them, whatever the
+     * connection's file change switch says, because a person asked for this rescan. A server
+     * whose libraries hold none of the paths is not asked and not named.
+     *
+     * @param list<string> $paths
+     * @return list<string> The names of the connections asked.
+     */
+    public function rescanOnRequest(array $paths): array
+    {
+        return $this->dispatch($this->eventsForPaths($paths, MediaServerUpdateType::Modified), true);
+    }
+
+    /**
+     * Asks one connection to scan title folders again, for a follow-up read that found the
+     * server holding the title and none of its changed files. The connection's Scan Requests
+     * choice applies as it does to the app's own changes, so Off sends nothing. A folder that
+     * has gone since is left to the scan that finds where its files went.
+     *
+     * @param list<string> $titlePaths
+     * @param bool $renumbered Whether files there took other episode numbers, so the server reads each title anew.
+     * @return list<string> The titles asked about.
+     */
+    public function rescanTitlesFor(string $connectionId, array $titlePaths, bool $renumbered = false): array
+    {
+        $events = [];
+        $asked = [];
+        foreach ($titlePaths as $path) {
+            $directory = PathNormalizer::normalize($path);
+            if ($directory !== '' && !$this->isGone($directory)) {
+                $events[] = ['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified, 'arrived' => $renumbered];
+                $asked[] = $path;
+            }
+        }
+
+        return $this->dispatch($events, onlyConnectionId: $connectionId) === [] ? [] : $asked;
+    }
+
+    /**
+     * @param list<string> $paths Paths are the original media directories/title folders.
+     * @param list<string> $removedFiles The files that went, at the paths they had.
+     */
+    public function afterDelete(array $paths, array $removedFiles): void
+    {
+        $events = [];
+        foreach ($paths as $path) {
+            $normalized = PathNormalizer::normalize($path);
+            if ($normalized === '') {
+                continue;
+            }
+            $events[] = [
+                'sourcePath' => $normalized,
+                'directory' => $normalized,
+                'type' => MediaServerUpdateType::Deleted,
+            ];
+        }
+        $this->dispatch($this->withRemovedFolders($events, $removedFiles));
+        $this->ledger?->told(array_values(array_filter(array_map(PathNormalizer::normalize(...), $removedFiles))));
+    }
+
+    /**
+     * Names on each event the folders below its directory that go with their files, and the
+     * folders that still hold a copy of one of those files. A folder that stays is not named.
+     *
+     * @param list<MediaServerEvent> $events
+     * @param list<string> $removedFiles
+     * @param bool $takeAsGone Counts every folder whose files went as gone, without looking.
+     * @return list<MediaServerEvent>
+     */
+    private function withRemovedFolders(array $events, array $removedFiles, bool $takeAsGone = false): array
+    {
+        $files = [];
+        $byFolder = [];
+        foreach (array_map(PathNormalizer::normalize(...), $removedFiles) as $file) {
+            if ($file !== '') {
+                $byFolder[dirname($file)][] = $file;
+            }
+        }
+        foreach ($byFolder as $folder => $names) {
+            $folder = (string) $folder;
+            if ($this->runIsOpen) {
+                // A later batch can be the one whose files leave the folder empty.
+                $names = $this->removedFromFolder[$folder] = [...$this->removedFromFolder[$folder] ?? [], ...$names];
+            }
+            if (($takeAsGone || $this->goesWithItsFiles($folder)) && $this->asksAboutCopies($folder)) {
+                $files[$folder] = $names;
+            }
+        }
+        if ($events === [] || $files === [] || $this->runOptions->isDryRun()) {
+            return $events;
+        }
+
+        $found = $this->itemCopies->copiesOf(array_merge(...array_values($files)))->log($this->resultHandler, __METHOD__);
+        foreach ($files as $folder => $names) {
+            $folder = (string) $folder;
+            $copies = $this->removedBeside[$folder] ?? [];
+            foreach ($found->isSuccess() ? array_intersect_key($found->getValue(), array_flip($names)) : [] as $others) {
+                foreach ($others as $other) {
+                    $copies[dirname($other)] = true;
+                }
+            }
+            if ($copies === [] && $found->isSuccess()) {
+                continue;
+            }
+            $folders = array_map(strval(...), array_keys($copies));
+            foreach ($folders as $other) {
+                $this->removedBeside[$other][$folder] = true;
+            }
+            foreach ($events as $i => $event) {
+                if (PathNormalizer::isAncestorOrEqualOnDisk($event['directory'], $folder)) {
+                    $events[$i]['removed'][$folder] = $found->isSuccess() ? $folders : null;
+                }
+            }
+        }
+
+        return $events;
+    }
+
+    /** Whether a server that takes the app's changes to the folder asks another way beside a copy. */
+    private function asksAboutCopies(string $folder): bool
+    {
+        return array_any(
+            $this->connectionsForPath($folder, false, false),
+            fn(Connection $connection): bool => $this->notifyClients->forType($connection->type)?->asksDifferentlyBesideACopy() ?? false,
+        );
+    }
+
+    /**
+     * Whether the folder is gone, or holds no file where a media manager is asked to rescan it. A
+     * media manager can be set to delete such a folder, and it is asked before the media server.
+     */
+    private function goesWithItsFiles(string $folder): bool
+    {
+        $path = WindowsLongPath::forPhp($folder);
+        clearstatcache(true, $path);
+        if (!file_exists($path)) {
+            return true;
+        }
+        $manager = $this->libraryRegistry->resolveConnectionForPath($folder);
+        if ($manager === null || !$manager->scanRequests->includesAppChanges()) {
+            return false;
+        }
+        try {
+            $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS));
+            foreach ($entries as $entry) {
+                return false;
+            }
+        } catch (UnexpectedValueException $e) {
+            // The media manager can be deleting it now.
+            $this->logger->verbose('Taken as gone, because it cannot be read: ' . $folder . '. ' . $e->getMessage(), LogCategory::forClass(self::class));
+        }
+
+        return true;
+    }
+
+    /**
+     * Notifies All Changes connections from the scan's changed-title ledger, behind a storm cap
+     * that each server counts over the folders of every connection to it. A server whose folders
+     * with changed media pass the cap is sent nothing. The folders with only changed sidecars
+     * have a cap of their own, and past it they are left out while the rest is sent. A watch
+     * scan reuses the watch pipeline's debounce.
+     *
+     * @param list<string> $changedTitlePaths
+     * @param array<string, list<string>> $moveDestinations Title folders files left => the title folders they went to.
+     * @param list<string> $sidecarOnlyTitlePaths The changed titles and the folders files left whose every changed or departed file is an NFO file, other text, or an image.
+     */
+    public function afterScanLedger(array $changedTitlePaths, string $triggerSource, array $moveDestinations = [], array $sidecarOnlyTitlePaths = []): void
+    {
+        if ($this->runOptions->isDryRun()) {
+            return;
+        }
+
+        // The ledger may spell one folder two ways, and the folder is sidecar only when every
+        // spelling is, so a new episode under one spelling is never capped as an NFO file. A
+        // folder files left counts the same way, by the files that left it.
+        $sidecarSpellings = array_fill_keys($sidecarOnlyTitlePaths, true);
+        $sidecarOnly = [];
+        $withMedia = [];
+        $created = [];
+        foreach ($changedTitlePaths as $path) {
+            $directory = PathNormalizer::normalize($path);
+            if ($directory !== '') {
+                $key = PathNormalizer::onDiskKey($directory);
+                if (isset($sidecarSpellings[$path])) {
+                    $sidecarOnly[$key] = true;
+                } else {
+                    $withMedia[$key] = true;
+                }
+                $created[$key] = [
+                    'sourcePath' => $directory,
+                    'directory' => $directory,
+                    'type' => MediaServerUpdateType::Created,
+                    'gone' => $this->isGone($directory),
+                ];
+            }
+        }
+        $deleted = [];
+        foreach ($moveDestinations as $source => $destinations) {
+            $directory = PathNormalizer::normalize((string) $source);
+            if ($directory !== '') {
+                $key = PathNormalizer::onDiskKey($directory);
+                if (isset($sidecarSpellings[(string) $source])) {
+                    $sidecarOnly[$key] = true;
+                } else {
+                    $withMedia[$key] = true;
+                }
+                $deleted[$key] = [
+                    'sourcePath' => $directory,
+                    'directory' => $directory,
+                    'type' => MediaServerUpdateType::Deleted,
+                    'left' => ['from' => $directory, 'to' => [...$deleted[$key]['left']['to'] ?? [], ...array_map(PathNormalizer::normalize(...), $destinations)]],
+                ];
+            }
+        }
+        $events = [...array_values($created), ...array_values($deleted)];
+        $sidecarOnly = array_diff_key($sidecarOnly, $withMedia);
+
+        $keys = $this->serverKeys->current();
+        /** @var array<string, array<string, ScanLedgerBatch>> $byServer by server, then connection */
+        $byServer = [];
+        foreach ($events as $event) {
+            $key = PathNormalizer::onDiskKey($event['directory']);
+            $isSidecarOnly = isset($sidecarOnly[$key]);
+            foreach ($this->connectionsForPath($event['sourcePath'], false, true) as $connection) {
+                $server = $keys->of($connection, $this->connectionRegistry->buildConnectionBaseUrl($connection));
+                // Written in place, because a copy of the batch copies its lists at every event.
+                $byServer[$server][$connection->id] ??= ['connection' => $connection, 'events' => [], 'media' => [], 'sidecar' => [], 'unread' => []];
+                if ($isSidecarOnly && !self::scanReadsSidecars($connection->type)) {
+                    $byServer[$server][$connection->id]['unread'][$key] = true;
+                } else {
+                    $byServer[$server][$connection->id]['events'][] = $event + ['sidecarOnly' => $isSidecarOnly];
+                    $byServer[$server][$connection->id][$isSidecarOnly ? 'sidecar' : 'media'][$key] = true;
+                }
+            }
+        }
+
+        foreach ($byServer as $batches) {
+            foreach ($this->withinScanCap($batches) as $connectionId => $sent) {
+                $this->dispatch($sent, fromScan: true, onlyConnectionId: (string) $connectionId, keys: $keys);
+            }
+        }
+    }
+
+    /**
+     * Whether a scan of the type's server reads a folder whose only changed files are NFO files,
+     * other text, or images. Plex reads them only when it refreshes an item's metadata.
+     */
+    private static function scanReadsSidecars(string $type): bool
+    {
+        $categories = ConnectionTypes::find($type)?->changedFileCategories;
+
+        return $categories === null || array_intersect($categories, [FileTypeService::CATEGORY_TEXT, FileTypeService::CATEGORY_IMAGE]) !== [];
+    }
+
+    /**
+     * The events each connection of one server is sent from a scan's ledger. The cap counts the
+     * folders of every connection to the server, because the server takes the requests of all
+     * of them. Past it, the folders with changed media send nothing, and the folders with only
+     * changed sidecars are left out.
+     *
+     * @param array<string, ScanLedgerBatch> $batches by connection
+     * @return array<string, list<MediaServerEvent>> by connection
+     */
+    private function withinScanCap(array $batches): array
+    {
+        $cap = SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP;
+        $media = [];
+        $sidecar = [];
+        $names = [];
+        foreach ($batches as $batch) {
+            $media += $batch['media'];
+            $sidecar += $batch['sidecar'];
+            $names[] = ConnectionTypeCatalog::displayName($batch['connection']->name, $batch['connection']->type);
+        }
+        $subject = ListWords::joined($names) . (count($names) === 1 ? ' was' : ' were');
+        $where = count($names) === 1 ? ' of its folders' : ' folders of the server they share';
+        $mediaCount = count($media);
+        $sidecarCount = count(array_diff_key($sidecar, $media));
+        if ($mediaCount > $cap) {
+            $this->logger->info(sprintf(
+                '%s not asked to scan, because the scan changed media files in %s%s and the notify cap is %d. Bulk discovery is left to its own scanner.',
+                $subject,
+                CountFormatter::format($mediaCount),
+                $where,
+                $cap,
+            ), LogCategory::forClass(self::class));
+
+            return [];
+        }
+        $keepsSidecars = $sidecarCount <= $cap;
+        if (!$keepsSidecars && $mediaCount === 0) {
+            $this->logger->info(sprintf(
+                '%s not asked to scan, because the scan changed only NFO files or images in %s%s and the notify cap for those is %d. They are left to its own scanner.',
+                $subject,
+                CountFormatter::format($sidecarCount),
+                $where,
+                $cap,
+            ), LogCategory::forClass(self::class));
+        } elseif (!$keepsSidecars) {
+            // A connection whose own folders are all NFO-only is sent nothing, so it is not named as asked.
+            $asked = [];
+            $notAsked = [];
+            foreach ($batches as $batch) {
+                $name = ConnectionTypeCatalog::displayName($batch['connection']->name, $batch['connection']->type);
+                if ($batch['media'] !== []) {
+                    $asked[] = $name;
+                } elseif ($batch['sidecar'] !== []) {
+                    $notAsked[] = $name;
+                }
+            }
+            $this->logger->verbose(sprintf(
+                '%s asked about the %s and not the %s with only changed NFO files or images, because those pass the notify cap of %d.',
+                ListWords::joined($asked) . (count($asked) === 1 ? ' was' : ' were'),
+                CountFormatter::withNoun($mediaCount, 'folder with changed media files', 'folders with changed media files'),
+                CountFormatter::format($sidecarCount),
+                $cap,
+            ), LogCategory::forClass(self::class));
+            if ($notAsked !== []) {
+                $this->logger->info(sprintf(
+                    '%s not asked to scan, because the scan changed only NFO files or images in %s folders, and the server %s with %s has %s such folders, which is over the notify cap for those of %d. They are left to its own scanner.',
+                    ListWords::joined($notAsked) . (count($notAsked) === 1 ? ' was' : ' were'),
+                    count($notAsked) === 1 ? 'its' : 'their',
+                    count($notAsked) === 1 ? 'it shares' : 'they share',
+                    ListWords::joined($asked),
+                    CountFormatter::format($sidecarCount),
+                    $cap,
+                ), LogCategory::forClass(self::class));
+            }
+        }
+
+        $sent = [];
+        foreach ($batches as $connectionId => $batch) {
+            $events = $keepsSidecars
+                ? $batch['events']
+                : array_values(array_filter($batch['events'], static fn(array $event): bool => !($event['sidecarOnly'] ?? false)));
+            $this->logUnreadSidecars($batch, $events !== []);
+            if ($events !== []) {
+                $sent[$connectionId] = $events;
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Says which folders a connection was not asked about because its server's scan does not
+     * read their changed files, at Info when that leaves it asked nothing.
+     *
+     * @param ScanLedgerBatch $batch
+     */
+    private function logUnreadSidecars(array $batch, bool $isAsked): void
+    {
+        $unread = count(array_diff_key($batch['unread'], $batch['media']));
+        if ($unread === 0) {
+            return;
+        }
+        $connection = $batch['connection'];
+        $name = ConnectionTypeCatalog::displayName($connection->name, $connection->type);
+        $label = ConnectionTypeCatalog::label($connection->type);
+        if (!$isAsked) {
+            $this->logger->info(sprintf(
+                '%s was not asked to scan, because the scan changed only NFO files or images in %s of its folders, which a %s scan does not read.',
+                $name,
+                CountFormatter::format($unread),
+                $label,
+            ), LogCategory::forClass(self::class));
+
+            return;
+        }
+        $this->logger->verbose(sprintf(
+            '%s was asked about the %s and not the %s with only changed NFO files or images, which a %s scan does not read.',
+            $name,
+            CountFormatter::withNoun(count($batch['media']), 'folder with changed media files', 'folders with changed media files'),
+            CountFormatter::format($unread),
+            $label,
+        ), LogCategory::forClass(self::class));
+    }
+
+    /**
+     * A changed path that is gone is marked so, because its parent is the folder above a title.
+     * A scan of that folder reads a title moved out of it before the one that holds it now.
+     *
+     * @param list<string> $paths
+     * @return list<MediaServerEvent>
+     */
+    private function eventsForPaths(array $paths, MediaServerUpdateType $type): array
+    {
+        $events = [];
+        foreach ($paths as $path) {
+            $normalized = PathNormalizer::normalize($path);
+            if ($normalized === '') {
+                continue;
+            }
+            $directory = is_dir($normalized) ? $normalized : dirname($normalized);
+            $events[] = ['sourcePath' => $normalized, 'directory' => $directory, 'type' => $type, 'gone' => $this->isGone($normalized)];
+        }
+
+        return $events;
+    }
+
+    /** Whether nothing is at the path while the library folder it is in answers. */
+    private function isGone(string $path): bool
+    {
+        if (file_exists(WindowsLongPath::forPhp($path))) {
+            return false;
+        }
+        $libraryPath = $this->libraryRegistry->findLibraryPathForPath($path);
+
+        return $libraryPath !== null && is_dir(WindowsLongPath::forPhp($libraryPath->path));
+    }
+
+    /**
+     * @param list<MediaServerEvent> $events
+     * @param bool $onRequest A person asked, so the connection's file change switch is not read.
+     * @param string|null $onlyConnectionId Sends to that connection alone when set.
+     * @param ServerKeys|null $keys The servers the connections reach, read now when not given.
+     * @return list<string> The names of the connections sent to.
+     */
+    private function dispatch(array $events, bool $onRequest = false, bool $fromScan = false, ?string $onlyConnectionId = null, ?ServerKeys $keys = null): array
+    {
+        if ($events === [] || $this->runOptions->isDryRun()) {
+            return [];
+        }
+        $keys ??= $this->serverKeys->current();
+
+        // Read per dispatch rather than latched, so a saved gap reaches the next batch in a
+        // long-lived worker without a restart.
+        $gapMs = $this->config->settingInt('library.media_server_notify_gap_ms');
+
+        $sent = [];
+        foreach ($this->batches($events, $onRequest, $fromScan, $onlyConnectionId, $keys) as $batch) {
+            try {
+                if ($this->sendBatch($batch['connection'], $batch['updates'], $gapMs, $keys)) {
+                    $sent[] = ConnectionTypeCatalog::displayName($batch['connection']->name, $batch['connection']->type);
+                }
+                if ($this->owedAtRunEnd !== []) {
+                    $this->owedPath ??= $events[0]['sourcePath'];
+                }
+            } catch (Throwable $e) {
+                $this->logger->error(
+                    'Notification failed for ' . $batch['connection']->name . ': ' . $e->getMessage(),
+                    LogCategory::forClass(self::class),
+                );
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * The events as each connection's server takes them, one update for each directory.
+     *
+     * @param list<MediaServerEvent> $events
+     * @return array<string, array{connection: Connection, updates: list<MediaServerUpdate>}> by connection
+     */
+    private function batches(array $events, bool $onRequest, bool $fromScan, ?string $onlyConnectionId, ServerKeys $keys): array
+    {
+        /** @var array<string, array{connection: Connection, updates: array<string, MediaServerUpdate>}> $batches */
+        $batches = [];
+        /** @var array<string, array<string, bool>> $gone by connection and update key */
+        $gone = [];
+        /** @var array<string, array<string, array<string, array<string, true>>>> $left by connection, update key, and folder files left, the folders they went to */
+        $left = [];
+        /** @var array<string, array<string, array<string, array<string, true>|null>>> $removed by connection, update key, and folder that goes, the folders of copies that stay, or null when they are not known */
+        $removed = [];
+        foreach ($events as $event) {
+            foreach ($this->connectionsForPath($event['sourcePath'], $onRequest, $fromScan) as $connection) {
+                if ($onlyConnectionId !== null && $connection->id !== $onlyConnectionId) {
+                    continue;
+                }
+                $mapper = new PathMapper($connection->pathMappings);
+                foreach ($mapper->toRemoteCandidates($event['directory']) as $remoteDirectory) {
+                    $key = $event['type']->value . "\0" . PathNormalizer::normalize($remoteDirectory);
+                    $batches[$connection->id]['connection'] = $connection;
+                    $update = $batches[$connection->id]['updates'][$key] ?? ['path' => $remoteDirectory, 'type' => $event['type']];
+                    if ($event['arrived'] ?? false) {
+                        $update['arrived'] = true;
+                    }
+                    $batches[$connection->id]['updates'][$key] = $update;
+                    $gone[$connection->id][$key] = ($event['gone'] ?? false) && ($gone[$connection->id][$key] ?? true);
+                    foreach ($event['removed'] ?? [] as $folder => $copies) {
+                        $names = $copies === null ? null : $this->namesOnServer($copies, $connection, $keys);
+                        foreach ($mapper->toRemoteCandidates((string) $folder) as $from) {
+                            $removed[$connection->id][$key][$from] = $names;
+                        }
+                    }
+                    if (isset($event['left'])) {
+                        $names = $this->namesOnServer($event['left']['to'], $connection, $keys);
+                        foreach ($mapper->toRemoteCandidates($event['left']['from']) as $from) {
+                            $left[$connection->id][$key][$from] = ($left[$connection->id][$key][$from] ?? []) + $names;
+                        }
+                    }
+                }
+            }
+        }
+
+        $built = [];
+        foreach ($batches as $connectionId => $batch) {
+            foreach ($batch['updates'] as $key => $update) {
+                if ($gone[$connectionId][$key]) {
+                    $batch['updates'][$key]['gone'] = true;
+                }
+                foreach ($removed[$connectionId][$key] ?? [] as $from => $copies) {
+                    $batch['updates'][$key]['removed'][] = ['from' => (string) $from, 'copies' => $copies === null ? null : array_map(strval(...), array_keys($copies))];
+                }
+                foreach ($left[$connectionId][$key] ?? [] as $from => $to) {
+                    $batch['updates'][$key]['left'][] = ['from' => (string) $from, 'to' => array_map(strval(...), array_keys($to))];
+                }
+            }
+            $built[$connectionId] = ['connection' => $batch['connection'], 'updates' => array_values($batch['updates'])];
+        }
+
+        return $built;
+    }
+
+    /**
+     * Every name the connection's server may know the folders by. Two connections may hold the
+     * mappings of one server's library folders, so all of that server's mappings are asked.
+     *
+     * @param list<string> $folders
+     * @return array<string, true>
+     */
+    private function namesOnServer(array $folders, Connection $connection, ServerKeys $keys): array
+    {
+        $server = $keys->of($connection, $this->connectionRegistry->buildConnectionBaseUrl($connection));
+        $names = [];
+        foreach ($this->connectionRegistry->getConnections() as $other) {
+            if ($other->type !== $connection->type || $keys->of($other, $this->connectionRegistry->buildConnectionBaseUrl($other)) !== $server) {
+                continue;
+            }
+            $mapper = new PathMapper($other->pathMappings);
+            foreach ($folders as $folder) {
+                $names += array_fill_keys($mapper->toRemoteCandidates($folder), true);
+            }
+        }
+
+        return $names;
+    }
+
+    /** @return list<Connection> */
+    private function connectionsForPath(string $path, bool $onRequest, bool $fromScan): array
+    {
+        $libraryPath = $this->libraryRegistry->findLibraryPathForPath($path);
+        if ($libraryPath === null || $libraryPath->mediaServers === []) {
+            return [];
+        }
+
+        $allowed = $libraryPath->mediaServers;
+        $connections = [];
+        foreach ($this->connectionRegistry->getConnections() as $connection) {
+            if (ConnectionRole::forType($connection->type) !== ConnectionRole::MediaServer
+                || !$connection->isUsable()
+                || (!$onRequest && ($fromScan
+                    ? $connection->scanRequests !== ScanRequests::All
+                    : !$connection->scanRequests->includesAppChanges()))
+                || !in_array($connection->id, $allowed, true)) {
+                continue;
+            }
+            $connections[] = $connection;
+        }
+
+        return $connections;
+    }
+
+    /**
+     * Sends one connection's batch through the client of its type, holding the gap between
+     * every request to the server.
+     *
+     * The line after the batch reports the wait actually spent, which includes the gap left by
+     * another task worker or by this notifier's own previous dispatch. Those are what explain a
+     * task taking longer than its file work, so a line predicting the wait would say nothing.
+     * A batch of one request reports the wait it inherited, and a burst reports how it was
+     * spaced.
+     *
+     * @param list<MediaServerUpdate> $updates
+     * @return bool Whether the server had a library to ask about.
+     */
+    private function sendBatch(Connection $connection, array $updates, int $gapMs, ServerKeys $keys): bool
+    {
+        $client = $this->notifyClients->forType($connection->type);
+        if ($client === null) {
+            $this->logger->warning(
+                'No media server client speaks type "' . $connection->type . '", so ' . $connection->name . ' was not notified.',
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+
+        $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
+        $pacingKey = $keys->of($connection, $baseUrl);
+        $built = $client->requests($connection, $baseUrl, $updates);
+        $requests = $built->now;
+        if ($this->runIsOpen) {
+            foreach ($built->atRunEnd as $key => $request) {
+                if (!isset($this->owedAtRunEnd[$pacingKey][$key])) {
+                    $this->owedAtRunEnd[$pacingKey][$key] = new OwedRequest($pacingKey, $connection->id, (string) $key, $request);
+                    $this->ledger?->held($connection->id, (string) $key);
+                }
+            }
+        } else {
+            $requests = [...$requests, ...$built->atRunEnd];
+        }
+        $asked = $requests !== [] || $built->atRunEnd !== [];
+
+        // Held to the gap even when the batch is one request, because a task that finishes
+        // title groups one by one dispatches repeatedly.
+        $waited = 0;
+        foreach ($requests as $key => $request) {
+            $waited += $this->requestPacer->pace($pacingKey, $gapMs, function () use ($connection, $key, $request): void {
+                $request();
+                if (is_string($key)) {
+                    $this->ledger?->sent($connection->id, $key);
+                }
+            });
+        }
+        if ($waited <= 0) {
+            return $asked;
+        }
+
+        if (count($requests) === 1) {
+            $this->logger->debug(sprintf(
+                'Waited %.1fs before notifying %s, holding the %dms gap.',
+                $waited / 1_000_000,
+                $connection->name,
+                $gapMs,
+            ), LogCategory::forClass(self::class));
+            return true;
+        }
+
+        $this->logger->debug(sprintf(
+            'Spaced %s scan requests to %s by %dms, waiting %.1fs in total.',
+            CountFormatter::format(count($requests)),
+            $connection->name,
+            $gapMs,
+            $waited / 1_000_000,
+        ), LogCategory::forClass(self::class));
+
+        return true;
+    }
+}

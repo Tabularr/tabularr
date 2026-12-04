@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\PHPStan\data\TaskSkip;
+
+use App\Core\Models\Result;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+
+class BadConstructionTask extends AbstractBatchProcessor
+{
+    public const string UNDECLARED = 'No track';
+
+    #[SkipReason(when: 'never')]
+    private const string NO_PERIOD = 'The file holds {count}';
+
+    #[SkipReason(when: 'The file is short.')]
+    private const string LOWERCASE = 'the file is short.';
+
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $text = $taskRunFile->getExtension();
+        $skips = [
+            TaskSkip::of($text),
+            TaskSkip::of(DeclaredElsewhere::REASON),
+            TaskSkip::of(self::UNDECLARED),
+            TaskSkip::of(self::NO_PERIOD, count: 2),
+            TaskSkip::of(self::LOWERCASE),
+            TaskSkip::of(self::NO_PERIOD),
+            TaskSkip::of(self::NO_PERIOD, count: 2, size: '1 GB'),
+        ];
+
+        return ItemResult::unchanged($skips[0]);
+    }
+}

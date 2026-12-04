@@ -1,0 +1,428 @@
+---
+title: Title Tags
+description: A title tag is your own label on a whole title, and it can link to the tags of Sonarr, Radarr, Lidarr, and Plex. Auto Tagging gives tags by rule, on the file name or anything else the Media Table filters on. These are the dialogs that make, link, and sync title tags.
+order: 6
+where:
+  - Settings → Title Tags
+  - Media Table, the media panel
+covers:
+  - page:Settings.Tags
+  - src/Web/Views/pages/settings/tags.php
+  - src/Web/Views/partials/settings/tags
+  - src/Web/Views/partials/tags/title-strip.php
+  - web/assets/js/app/settings-title-tags-tag-menu.js
+  - web/assets/js/app/settings-title-tags-definitions.js
+  - web/assets/js/app/title-tag-editor.js
+  - web/assets/js/app/title-tag-panel.js
+  - src/Web/Controllers/TitleTagController.php
+  - src/Library/TitleTags
+  - src/Web/Views/partials/settings/tags/rule-sends.php
+  - src/Web/Query/MediaTableTitleTagRuleMatcher.php
+help:
+  - page:Settings.Tags
+  - dialog:title-tags#tags-on-one-title
+  - dialog:title-tag-new#tags-on-one-title
+  - dialog:tag-editor#edit-a-tag
+  - dialog:tag-appearance#appearance-of-several-tags
+  - dialog:tag-group#groups
+  - dialog:tag-link#links-to-app-tags
+  - dialog:unlink-tag#links-to-app-tags
+  - dialog:merge-tag#merge-or-delete-a-tag
+  - dialog:delete-tag#merge-or-delete-a-tag
+  - dialog:tag-rule#make-a-rule
+  - dialog:tag-starters#the-auto-tagging-page
+  - dialog:tag-set-import#tag-sets
+  - dialog:tag-set-export#tag-sets
+  - dialog:tag-set-file#tag-sets
+  - dialog:tag-policy#safety-policies
+  - dialog:tag-workspace#workspaces
+  - dialog:tag-export#export-and-import
+  - dialog:tag-import#export-and-import
+  - dialog:tag-sync#sync-settings
+  - dialog:tag-sync-preview#sync-preview
+---
+
+A tag belongs to a whole title, a movie, a series, or an album, and applies to every file of that title. It survives a file being replaced, a rename, and a rescan. {page:Settings.Tags} is where your tags live, and {task:15411cb5} keeps them in step with the connections.
+
+## The Title Tags page
+
+{page:Settings.Tags} opens with a card for each connection that has tags: Sonarr, Radarr, and Lidarr tags, and Plex labels. Its *Off*, *Review*, and *Automatic* switch is the connection's sync mode, the arrows button syncs it now, and the gear opens its [sync settings](#sync-settings).
+
+Below the cards, the left column narrows the list. It holds:
+
+- *All tags*
+- *Local only*, for tags no app has
+- *Archived*
+- one entry for each connection
+- one entry for each group
+
+The list shows each tag with its linked app tags, its group, and how many titles have it. Checking tags enables *Set Group*, *Set Appearance…*, *Archive*, and *Clear* above the list, and a tag's own menu edits, links, merges, or deletes it. You can also drag a tag onto a group in the left column.
+
+In a window narrower than 960 pixels, a button showing the open view replaces the left column and lists every view with its count. Use *Set Group* to move a tag to a group there. Where there is no room for a group's name, its first letters show beside its color, and hovering, focusing, or tapping them shows the name. A tag with five or more links shows three, and clicking the number of the rest opens them.
+
+*Import* and *Export* in the page header move the whole configuration as JSON, described under [Export and import](#export-and-import).
+
+## Tags on one title
+
+*Edit Title Tags* opens from *Edit* > *Title Tags* in the title commands of the [media panel](/manual/media-table/the-detail-panel), and changes the tags of the whole title in any view. The dialog lists the tags set here first, then a section for each connection that has the title, named after that connection.
+
+*Save Tags* writes the changes to those apps in one go, whatever the connection's sync settings say. Until then, a removed tag is shown with a dashed edge, and *Cancel* throws away all the pending changes.
+
+An app can undo a change. Its own auto tagging rules may add a removed tag back or take an added one off, and the dialog then stays open and says what happened. *Open tag settings in Sonarr*, or in Radarr or Lidarr, under the section opens that app's own tag settings, except for Plex, which has none. The dialog never changes an app's rules.
+
+A copy of a series in a second root folder shows the series' tags, but Sonarr only knows one of the two folders. A tag sent from the copy would change the series there, along with every release profile or indexer tied to that tag, so the copy sends no tags. *Save Tags* names the folder Sonarr knows, and a link's change on the copy waits under its section with the same note. Change the tags from the title in that folder. Radarr works the same way.
+
+*New Tag* creates a tag from inside this dialog. It asks for a *Label*, a *Description*, an *Icon*, and an *Appearance*, and shows a *Preview*. *Save Tag* adds it to the title's list.
+
+## Edit a tag
+
+*Edit Tag* opens from a tag's row on {page:Settings.Tags}, and *New Tag* on that page opens the same fields.
+
+| Field | What it decides |
+|---|---|
+| *Name* | The tag's name here. Changing it breaks no link, group, or assignment. |
+| *Description* | A note about the tag. |
+| *Group* | The one group the tag belongs to, or none. |
+| *Media Panel* | Whether the tag shows in the media panel. A hidden tag is still available in filters, rules, and the tag editor. |
+| *Color* | A color that adapts to the theme, white or black in every theme, or a *Custom Color…*. A switch can make it follow the group's. |
+| *Icon* | An icon from the list or *More Icons…*. *No Icon* removes it, and a switch can make it follow the group's. |
+
+*Linked app tags* lists the app tag on each connection this tag is linked to, with how many titles have it and the sync direction. *Link an App Tag* picks a connection and then one of its tags.
+
+A link at the bottom opens the tag's titles in the {page:MediaTable}. *Archive* moves the tag to the *Archived* list, where *Restore* brings it back. An archived tag stays on its titles and keeps syncing.
+
+## Appearance of several tags
+
+*Set Appearance* changes the *Color*, *Icon*, and *Media Panel* choice of the tags checked on {page:Settings.Tags}. Each starts at *Keep Current*, which leaves every tag's own value alone, so *Apply* only changes what you chose.
+
+*Follow Group* uses the group's color or icon, and updates when the group's changes. A tag with no group uses the default.
+
+## Groups
+
+A tag belongs to one group or none, and *Edit Group* sets the group's *Name*, *Color*, and *Icon*.
+
+*New tags join automatically* has the filters that decide which tags join. They are checked once, when a sync creates a tag, so a tag you move out by hand stays out. The first group in order with a matching filter gets the tag, and a group with no filter gets none.
+
+*Delete Group* asks first. It deletes the group and the filters that add new tags to it. The tags stay, without a group, keeping the colors and icons they show.
+
+## Links to app tags
+
+A link connects a tag here to one tag on one connection, and several connections can link to the same tag. *Pull* copies the linked app's tag assignments here. *Both Ways* also adds the tag in the linked app to each of its titles that has it here, whether from you, a rule, or another app. An app tag that doesn't exist yet is created along with the first one.
+
+*Link to a tag here* opens from a row waiting for review under a connection, and links that app tag to a tag you choose. It says so when the app tag is no longer waiting for review.
+
+*Unlink from* a connection removes the link and the assignments it pulled in. The tag here stays, with its other links. The next sync skips that app tag until you restore it from the connection's *Skipped* list.
+
+*Also remove it from the titles in*, with the linked app's name, appears when the link sends tags to the linked app, and it first takes the tag off every title there that is also in your library. The tag itself stays in the linked app.
+
+### A link that stops
+
+A Sonarr, Radarr, or Lidarr link remembers the number and the name the linked app's tag had when you linked it, because those programs know a tag by its number. A link to a tag that the linked app doesn't have yet learns the number when its first title is sent, so a tag here named only with digits, such as 7, is never taken for tag number 7.
+
+When the linked app later shows another name for that number, or no longer has a tag with that number, the link stops sending and pulling. That happens:
+
+- after a rename in Sonarr, Radarr, or Lidarr
+- after one of them is reinstalled or restored at the same address
+- when another Sonarr, Radarr, or Lidarr now answers at that address
+- when a deleted tag's number comes back on a new tag
+
+Tabularr can't tell these apart, so it waits for you rather than tag the wrong titles.
+
+A Sonarr, Radarr, or Lidarr that answers two tag refreshes in a row with no tags at all stops sending to its links the same way, because that is what one set up again from scratch answers. The links stay, and *Edit Tag* says under each link that the linked app has no tags and how many titles wait for the tag to change there. Once Sonarr, Radarr, or Lidarr has its tags again, link another app tag, or unlink it. One empty answer changes nothing here, so a refresh that caught Sonarr, Radarr, or Lidarr half started costs no link and no tag. At the second empty answer in a row, a link that pulls reads the answer, so a title that had the tag only from the linked app loses it here, as it does when the tag is taken off there.
+
+While a link sends tags, *Edit Tag* also counts the titles whose change the linked app has not taken yet and quotes what the last try said, such as an app that did not answer.
+
+A warning mark sits beside the app tag on the tag's row, and {page:Settings.Events} names the connection, the tag's number, and the names, once for each change. *Edit Tag* says the same under the link and offers a way out. When the number belongs to another tag now and the link sends tags, the warning also says how many titles here *Keep New Name* would add to that tag in the linked app.
+
+| Button | What it does |
+|---|---|
+| *Keep New Name* | Keeps the link under the linked app's new name. Use it when you renamed the tag there. It isn't offered when the linked app has no tag with that number. |
+| *Link Another Tag* | Links another app tag in its place. The titles the old link pulled in lose the tag unless the new link pulls them too. |
+
+*Unlink from* still works on a stopped link, and it never offers to remove the tag from the linked app's titles, because that number now belongs to another tag or to none. Renaming the tag here never stops a link, and Plex links follow the label's name. A link that comes in from *Import Configuration* keeps the name the file gives it, so it stops in the same way when the linked app names that number otherwise.
+
+## Merge or delete a tag
+
+*Merge Into…* moves a tag's titles and app links to the tag you choose, and then deletes it. Rules, policies, saved filters, and styles that used it switch to that tag, and each *Both Ways* link then adds its app tag to the titles in its app that have the merged tag. *Merge and Delete* names the tag it removes.
+
+*Delete Tag…* removes the tag from its titles and deletes it. Each of its links is unlinked the same way, so the next sync skips those app tags until you restore them. When a saved filter, style, rule, or policy uses the tag, the question names each one instead, since deleting the tag would change what they do, and offers *Merge Into…* instead of deleting.
+
+## Auto Tagging
+
+An *Auto Tagging* rule gives its tags to every title that matches its conditions. A condition can read anything the *Media Table* [filters](/manual/media-table/filters) on: the file name and path, every track MediaInfo reads, and what Sonarr, Radarr, Lidarr, Plex, Jellyfin, Emby, TVDB, TMDB, and NFO files say about the title.
+
+A rule's tags are [title tags](#tags-on-one-title), so they show in the media panel, filter the table, and style its rows. Checking an app under *Send to Apps* sends them to Sonarr, Radarr, or Lidarr, where a release profile or a download client can use them.
+
+### The Auto Tagging page
+
+*Auto Tagging* opens from the left column of {page:Settings.Tags}. It lists each rule with the tags it *Assigns*, its *Mode*, the titles its last run matched, and its *On* switch. Hovering the title count shows what the last run added and removed. A rule's menu holds *Edit Rule*, *Preview*, *Run Now*, and *Delete Rule*. *Preview* opens the titles the rule would tag inside its row, under its tags.
+
+A rule that has never run says *Not run yet*, with *Run Now* beside it. Hovering *Not run yet* says when it runs: at the next {task:15411cb5} run, or not until you turn it on. *Run Now* on a rule that is off asks first, then turns it on and runs it.
+
+The *On* switch changes only its own row, so nothing else on the page moves. *Enable All* and *Disable All* switch every rule the search shows. *Enable All* asks first, because each rule it turns on tags titles at the next {task:15411cb5} run. The question counts the rules it turns on and how many of them send their tags to Sonarr, Radarr, or Lidarr, across every page of the search. A tag you archived is not counted, because a rule that turns on gives no archived tag. A rule that can't turn on, such as one with a condition that has no value, stays off. The message gives each reason once, names the first three rules it kept off, and counts the rest.
+
+With no rule yet, the page says what a rule does and offers *Starter Rules* and *New Rule*.
+
+*Starter Rules* lists the rules Tabularr ships, such as 4K, Dolby Vision, HDR10+, Remux by File
+Name, Anime by Folder, No English Subtitles, Commentary Track, Low Bitrate 1080p, Dual Audio,
+Atmos, Missing Episodes, and Wrong Plex Match. *Add* saves one with its tag, switched off, and
+shows the titles it would tag under its row. Turn it on to tag them. A tag here with the same
+name is used rather than a new one. The same twelve are the *Starter Rules* [tag set](#tag-sets),
+which adds them all at once with their groups.
+
+*Send Stopped* beside a rule's name means one of its tags reaches an app whose own auto tagging rule adds the same tag, so this rule doesn't send it there. Hovering it names the linked app's rule, as [Sending to Sonarr, Radarr, and Lidarr](#sending-to-sonarr-radarr-and-lidarr) explains.
+
+### Make a rule
+
+*New Rule* and *Edit Rule* open the same dialog. *Start From*, *Name*, and *Enabled* sit at the
+top, and under them the rule reads as one sentence: "Tag a title when *any file* among its
+`@video` files meets the conditions, and *leave the tag on* when it stops." The sentence holds
+three of the rule's choices, the conditions follow it at the dialog's full width, and the tags the
+rule gives and the apps it sends them to share the last band. In a new rule, *Start From* fills the dialog from
+a starter rule, switched off, and shows its preview. A starter's tag that doesn't exist yet
+shows under *Output Tags* as a new tag, and *Save Rule* makes it. A starter's tag that you
+archived shows there as archived, and *Save Rule* brings it back. Nothing is made or brought back
+before the rule saves, so *Cancel*, *Empty Rule*, or a save that is refused or fails leaves your
+tags as they were. *Edit Rule* shows a tag you archived after the rule was saved by its name,
+and says under *Output Tags* that the tag is archived. The rule keeps that tag through every save,
+*Enable All*, and its *On* switch, but gives it to no title and takes it from none while it is
+archived. Restore the tag from the *Archived* list on {page:Settings.Tags}, and the next
+{task:15411cb5} run applies the rule to every title again. Two rules can't share a name.
+
+| Part | What it decides |
+|---|---|
+| *Name* | The rule's name on the page. |
+| *Enabled* | Turns the rule on. When the switch is off, the rule is kept but does not run. |
+| *any file*, *every file*, or *no file* | The sentence's first choice decides whether a title matches from its files: when one of the files the rule looks at meets the conditions, when each of them does, or when none of them does. |
+| The extensions | The field in the sentence holds the files the rule looks at, by their extensions, such as `mkv`, or by an extension group, such as `@video`. Left empty, the rule looks at every file. |
+| The conditions | The same rows as the table's filters, with their column, track, operator, value, and *And/Or*. |
+| *leave the tag on* or *take the tag off again* | The sentence's last choice. With *leave the tag on*, the rule tags matching titles and never removes the tag, and its *Mode* on the *Auto Tagging* page reads *Add only*. With *take the tag off again*, the rule also removes the tag when a title stops matching, and its *Mode* reads *Maintain*. |
+| *Output Tags* | The tags the rule gives. A tag taken off this list comes off the titles the rule gave it to as soon as you save. |
+| *Send to Apps* | One box for each output tag and each Sonarr, Radarr, and Lidarr connection. |
+
+![An Auto Tagging rule that tags 4K titles by file name](shot:auto-tagging "Preview Matches shows the titles a rule would tag before you save it.")
+
+The field takes the same extensions and groups as the extension fields of {page:Settings.Scanning}, and the *Extension Groups* section there lists the groups, such as `@video`, `@audio`, and `@disc`. A file whose extension isn't in the field is no part of the rule. It doesn't match, it doesn't count against *every file*, and it doesn't leave its title undecided when MediaInfo hasn't read it. So a rule on subtitle tracks with `@video` looks only at a title's videos, and the cover image or the subtitle file beside them doesn't change what it decides. A new rule starts with `@video`. A rule you saved before Tabularr had this field opens with it empty and keeps looking at every file. *Save Rule* refuses a word that isn't an extension, such as `*.mkv`, and a group Tabularr doesn't have, and says why.
+
+*Preview Matches*, in the bar under the conditions, lists the titles the rule would tag, and skips any condition you haven't given a value yet. The bar keeps the last count, and once you change the sentence or a condition, it says that the count is from before the change until you press *Preview Matches* again. Nothing in the preview is saved. The line under the count names the files the rule looks at, such as "among the @video files". *Edit as JSON* shows the conditions as text. *Save Rule* saves it. *Save Rule* refuses a condition with no value, and one that compares two fields, which only a filter can do.
+
+A tag you remove from a title by hand stays off, because that title is then excluded from the rule. When you delete a rule, the tags it gave come off their titles. If the rule's tag is sent to Sonarr, Radarr, or Lidarr, the next {task:15411cb5} run takes it off there too, and it does the same for a tag you take off the rule's *Output Tags* and for a title you exclude. A tag that you gave the title yourself, in Tabularr or in Sonarr, Radarr, or Lidarr, stays.
+
+With *no file*, a title waits as undecided while MediaInfo hasn't read one of the files the rule looks at, because that file may be the one that meets the conditions.
+
+### When a rule runs
+
+A title a library scan finds gets its rule tags when that scan ends. The scan runs each rule over the titles it found or changed, and no others, so it costs little. On a large library, three rules over 500 new titles took less than a fifth of a second.
+
+A saved rule, a rule turned on, and a change of its conditions apply to the whole library at the next {task:15411cb5} run, and *Run Now* applies a rule at once. The whole of that library took about a second for each rule.
+
+A tag reaches Sonarr, Radarr, and Lidarr at the next {task:15411cb5} run, which also runs after *Scan & Update* for an app that syncs its tags with Tabularr. A plain library scan sends nothing to an app. A tag is not sent to a series, movie, or artist ID that names another title there now, as it can after the database of Sonarr, Radarr, or Lidarr was restored from a backup. The tag waits, and its line asks you to run {task:df67aee3}, which reads every title there again.
+
+### Sending to Sonarr, Radarr, and Lidarr
+
+*Send to Apps* lists each output tag with each Sonarr, Radarr, and Lidarr connection. A checked box links the tag to that app's tag *Both Ways*, the link the tag editor makes, so nothing has to be linked by hand first. Each line says what the box does:
+
+| The line | What happens |
+|---|---|
+| Sent as the linked app's tag | The tag already goes to the linked app. Clearing the box sets the link to *Pull*, so it stops sending. |
+| Links to the linked app's tag | The linked app has a tag of that name, and checking the box links to it. |
+| Creates the linked app's tag | The linked app has no tag of that name, and the first title sent creates it, in lowercase with dashes, such as `needs-subs`. |
+| Linked to the linked app's tag, which only pulls | Checking the box makes the link send too. |
+
+A rule never sends a tag that one of the linked app's own auto tagging rules adds, whether or not that rule also removes it. The two rules would undo each other's changes on every sync. That box is off and locked, and its line names the linked app's rule. A link that sent the tag before the linked app's rule appeared stops sending this rule's tag, and the page marks the rule *Send Stopped*. A tag you add to a title by hand is still sent.
+
+The check uses the linked app's rules as {task:15411cb5} last read them. When you change or delete the linked app's rule, the next run reads the change, and the send starts again on its own.
+
+### Example rules
+
+Each rule below is an example to copy. Make the tag first, then a rule with the conditions shown.
+
+#### Remux by file name
+
+Tags every movie or series with a file whose name says REMUX. *contains* makes no difference between capitals and small letters.
+
+| Column | Operator | Value |
+|---|---|---|
+| File › *Filename* | *contains* | `remux` |
+
+In the sentence: *any file*, `@video`, and *take the tag off again*, so the tag goes when an upgrade replaces the remux. A disc image is no remux, so the rule leaves out `@disc`.
+
+#### Dolby Vision from the video track
+
+Tags a title with a Dolby Vision video track, read from the file itself. A Dolby Vision file with an HDR10 fallback reads "Dolby Vision / SMPTE ST 2086", which *contains* still finds.
+
+| Column | Operator | Value |
+|---|---|---|
+| Video › *HDR Format* | *contains* | `Dolby Vision` |
+
+In the sentence: *any file* and `@video, @disc`, because a disc image, such as an ISO file, holds the same tracks as a video. The same rule with `SMPTE ST 2094 App 4`, the name MediaInfo gives HDR10+ metadata, finds HDR10+ files, and finds them in a file that holds Dolby Vision too.
+
+#### No English subtitles
+
+Tags a title with a video file or a disc image that has no English subtitle track that is not forced. A forced track doesn't count, because it only covers the lines spoken in another language.
+
+| Column | Track | Operator | Value | And/Or |
+|---|---|---|---|---|
+| General › *Video Count* | *Any* | `≥` | 1 | And |
+| Subtitle › *Language Normalized* | *No Track* | `=` | *English* | And |
+| Subtitle › *Forced* | *No Track* | `≠` | *Yes* | |
+
+In the sentence: *any file* and `@video, @disc`. The two rules on *No Track* look for a file without the track, rather than for a file with another track: a file matches when none of its subtitle tracks is English and not forced. *Language Normalized* reads *English* for every English tag, such as `en`, `eng`, `en-US`, and `en-GB`, where *Language* holds the tag as the file has it, so `en` there misses `en-US`. *Forced* `≠` *Yes* counts a track whose file doesn't say whether it is forced, such as a TV recording's closed captions, as English subtitles. `@video, @disc` keeps a music album out, because it has no video and so needs no subtitles, and it leaves out a subtitle file and a cover image beside a video, which MediaInfo doesn't read. `@disc` takes in a disc image, such as an ISO file, whose subtitle tracks MediaInfo reads as it reads a video's. *Video Count* leaves out a file with a video extension that holds no picture. A video MediaInfo has read and that has no subtitle track has no English subtitles, so it is tagged. A video MediaInfo hasn't read yet leaves its title undecided until it has. A series is tagged when one of its episodes has no English subtitles, so the tag says which series to look at. These are the rules of the No English Subtitles [filter template](../media-table/filters.md), so the tag and the filter find the same titles.
+
+A rule you added from an earlier form of this starter, and never changed, takes these rules and `@video, @disc` when Tabularr updates. The other starters you added and never changed take their extensions the same way, so a copy of a starter about a video's picture, sound, or subtitles that looks at `@video` alone takes `@disc` too. Remux by File Name and Wrong Plex Match keep `@video`, because a disc image is no remux and a media server doesn't match one to an episode. A rule you changed, renamed with other conditions, gave file extensions of your own, or made yourself stays as it is. An earlier form tagged music albums. The updated rule decides that an album doesn't match, so with *Maintain* it takes the tag off the album at the next {task:15411cb5} run, and with *Add only* the tag stays until you remove it on the *Title Tags* page. A copy that takes `@disc` can tag a title whose only video is a disc image at the next run.
+
+#### A wrong Plex episode match
+
+Tags a series where Plex shows a file as another episode than the one its name says.
+
+| Column | Operator | Value |
+|---|---|---|
+| Plex Episode / Track › *Episode Match* | `=` | *Shows Another Episode* |
+
+In the sentence: *any file* and `@video`, because a media server doesn't match a disc image to an episode. *Not Matched* finds the files Plex hasn't matched at all.
+
+#### A season with missing episodes
+
+Tags a series with a season that is missing episodes, counted against the episodes Tabularr knows the season has.
+
+| Column | Operator | Value |
+|---|---|---|
+| Calc: Season / Disc › *Entries Missing* | `>` | `0` |
+
+In the sentence: *any file*, an empty extensions field, because the rule asks about a title's seasons rather than its files, and *take the tag off again*, so the tag goes once the season is complete.
+
+#### A tag that follows a Sonarr tag
+
+Gives a title here a tag whenever Sonarr's title has one of its tags, such as one a Sonarr list or its own auto tagging gave it. Another rule, a filter, or a style can then use the tag here.
+
+| Column | Operator | Value |
+|---|---|---|
+| Media Manager Title › *Tags* | `=` | `anime` |
+
+In the sentence: *any file*. Don't check Sonarr under *Send to Apps* for this rule, because the tag comes from Sonarr. A rule can also read a tag here with Title › *Tags*, so one rule's tag can start another. A rule can't read the tag it gives, and two rules can't each read the other's tag.
+
+### What a rule can't decide
+
+A title whose data isn't enough to decide a rule is left as it is, such as a title with a file MediaInfo hasn't read yet when the rule asks about tracks. A file MediaInfo has read is decided: one with no subtitle track has none, so a rule that asks for no English subtitles matches it. A file outside the rule's extensions never leaves a title undecided. A title whose files the rule looks at are all missing from disk, such as while a drive is unplugged, is left as it is too, so a rule never takes its tag off because a file went missing. A rule whose extensions name a group that was deleted leaves every title it doesn't match undecided, and says why, until you change the extensions in its sentence. A rule that a [missing value matches](/manual/media-table/filters#files-with-no-value), such as *Studio* `≠` "Netflix" or *Studio* *is empty* on Plex's titles, does count as decided, and gives its tags to a title Plex doesn't have. Add *is not empty* to the rule to leave such a title alone.
+
+A condition on a service you have no connection to [matches nothing](/manual/media-table/filters#a-service-with-no-connection), so every title the rule doesn't match stays as it is until that service is connected, and a rule on *no file* doesn't tag any title. A condition that [can't be read](/manual/media-table/filters#a-rule-that-cannot-be-read) works the same way.
+
+### A rule that waits
+
+A rule that {task:15411cb5} couldn't read waits with its titles and is named in that run's result. The first run after you fix it covers the titles that waited.
+
+A rule an [import](#export-and-import) adds arrives turned off. Check its conditions here and turn it on.
+
+## Tag sets
+
+A tag set is a bundle of tags and the *Auto Tagging* rules that give them: each tag with its group, color, icon, and whether the *Media Panel* shows it. You can add one that comes with Tabularr, or one from a file, such as a set you copied from [presets.tabularr.com](https://presets.tabularr.com), and share your own the same way.
+
+<!-- fold What can a set never carry? -->
+A set holds no connection, no link to a Sonarr, Radarr, Lidarr, or Plex tag, no send, no safety policy, and nothing that names one of your libraries or folders. Tabularr refuses a set that holds any of these, and says which part, before it shows you anything of it. A rule that matches a part of a folder's name, such as *anime*, is fine.
+<!-- /fold -->
+
+*Tag Sets* opens from the left column of {page:Settings.Tags}, under *Auto Tagging*. It is the same browser as *Templates* in a [preset builder](/manual/media-table/columns#browse-presets). *Included* holds the sets that come with Tabularr, such as *Starter Rules*, and *Online* the sets people shared on [presets.tabularr.com](/manual/media-table/columns#presets-from-the-website), with their stars. Each card shows a set's tags as chips and how many rules it brings. Search, sort, narrow by category, or switch between *Expanded*, *Compact*, and *List*.
+
+Open a set to see all of it. *Tags* lists each tag with its group and the rules that give it. *Preview* counts, as soon as you open it, how many of your titles each rule would tag if it were on. The count runs on the server Tabularr runs on and sends nothing anywhere. *JSON* is the set as a file.
+
+*Import…* opens the review. Its top counts the new tags, the new groups, the rules, which each arrive turned off, and the names you have already. Below them it lists each tag as *Tags* does, with *New* beside a group the set brings, and a line at the end says where the set comes from. Nothing is saved until you choose *Add Tag Set*.
+
+1. A tag name you already have comes first. Choose *Use Yours* to give the set's rules your tag, which keeps its own color, icon, and group. Choose *Rename* to add the set's tag under another name, which the review fills in.
+2. A group of the same name as one of yours is used rather than a second one.
+3. Every rule arrives turned off. A rule whose name you already use gets a number, and its row says the name it is saved under.
+
+*Add Tag Set* adds them and opens [Auto Tagging](#the-auto-tagging-page) with each new rule's preview under its row. Nothing is tagged until you turn a rule on, and nothing is sent to Sonarr, Radarr, or Lidarr until you check an app under *Send to Apps* in the rule, or link the tag.
+
+*Import from File…* takes a set you downloaded or copied. Paste it or choose *Load from File…*, then *Review*. A tag set file is at most 2 MB, and a larger one is refused with its size before Tabularr reads it.
+
+*Export Tag Set…* writes a set of your own. Name it, check its rules, and add any other tags it should carry. Each rule brings the tags it gives, and each tag its group. A rule that reads one of your libraries or your tags is left out, and a note above the result says which. *Copy to Clipboard* and *Download File* get the result, and they ask you to pick at least one tag or rule when you press them with nothing picked. On a server with no rule and no tag yet, the dialog says how to make one first.
+
+*Share…* in *Export Tag Set…* takes the set to presets.tabularr.com's form, as [Share a preset](/manual/media-table/columns#share-a-preset) does for a preset:
+
+1. It checks the set.
+2. It asks what the set does, its category, and its license.
+3. It opens the website's form in a new tab.
+
+Nothing leaves until you press *Send* there.
+
+“Send to My Tabularr” on a tag set's page on presets.tabularr.com opens this page with the set's review, the same review as *Import from File…*. While {setting:ui.online_presets} is off, Tabularr first asks whether to ask the website for the set.
+
+## Safety policies
+
+A policy stops tasks from changing the files of titles that have one of its *Protected Tags*. It applies however a task starts: from a page, a schedule, a trigger, a script, the API, the command line, or a retry, and even in a run that was queued before you added the policy.
+
+| *Effect* | What it stops a task from doing |
+|---|---|
+| *Block Move to Trash* | Moving a file to the trash with nothing made from it in its place, as {task:cb0081ea} and {task:b03d51b3} do. A conversion or another task that writes a new version of the file still runs. |
+| *Block All File Mutations* | Changing, renaming, moving, or trashing a file |
+| *Require Dry Run for Mutations* | The same changes, while *Dry Run* is off |
+
+| A run that | What happens |
+|---|---|
+| Names a protected file, or the title's folder or one inside it | Doesn't start, and the message names the policy |
+| Covers more, such as a library or every file | Skips each protected file and goes on with the rest. The result counts them as "protected by" the policy, and each file's line names it. |
+
+A dry run skips the same files the real run would, so only *Require Dry Run for Mutations* lets one go ahead. A file in a protected title's folder is protected even if no scan has read it yet. {task:79c42c09} leaves a folder that contains a protected file where it is.
+
+Every effect also stops a file from being replaced by another one, which happens when:
+
+- an upload would take its name
+- an extracted track or subtitle would take its name
+- a renamed subtitle would take its name
+- exported artwork would take its name
+- a restore or an upgrade would move it to the trash
+
+Adding a file next to it is allowed. A task that changes no file is never refused. With *Enabled* off, the policy is kept but not applied.
+
+## Workspaces
+
+A workspace opens the {page:MediaTable} on one tag's titles, with its own *Columns*, *View*, and *Style Presets*. [Hidden presets](../media-table/columns.md#hide-a-preset) are offered too, at the end and marked *Hidden*, while *All styles* leaves hidden styles out. A tag can have only one, so *Create Workspace* in a tag's menu becomes an edit once it exists. A blank *Name* becomes the tag's name followed by *Workspace*.
+
+## Export and import
+
+*Export Configuration* writes your tags as JSON. *Everything* includes the tags, their groups, rules, policies, app links, sync settings, and skipped app tags. *Only the Tags I Pick* includes each picked tag with its group, its app links, and every rule or policy that assigns or protects it. Which titles have a tag isn't exported. *Copy to Clipboard* and *Download File* get the result.
+
+*Import Configuration* reads that JSON from a file or the text box. The JSON is at most 2 MB, as with every *Load from File…* in Tabularr, and a larger file is refused with its size before Tabularr reads it. New tags are added, and a tag, group, rule, policy, or link that already exists here stays as it is. A rule whose conditions can't be read is left out and named, and so is one that names a library this install doesn't have. A rule the file brings that is an unchanged copy of a starter rule as an earlier Tabularr shipped it arrives as that starter reads now, so a file from before an update doesn't bring back the older rule. A rule the file adds arrives turned off, whatever the file says, because the next {task:15411cb5} would apply it and could send its tags to your apps. The message names each one. Check its conditions under [Auto Tagging](#auto-tagging) and turn it on there, and the next run covers every title. A safety policy arrives on or off as it is in the file, because it protects files. A connection still on its default sync settings takes the file's, and its own schedule arrives turned off, for you to turn on under {page:Settings.SystemSchedules}. An app link goes to the connection with the same name and type, and one with no such connection is left out and named. A Sonarr, Radarr, or Lidarr link keeps the app tag name the file gives it, so when that app names the tag's number otherwise here, the link arrives stopped and waits for *Keep New Name* or *Link Another Tag*, as [A link that stops](#a-link-that-stops) says. {page:Settings.Backups} includes the same data in a settings file.
+
+## Sync settings
+
+Each connection has its own *Sync Settings*, which apply to the app tags that aren't linked yet. A link you already have keeps syncing even on *Off*, and the connection's card says when that sync failed.
+
+| Setting | What it decides |
+|---|---|
+| *Mode* | *Off* makes no new links. *Review* waits for you to accept each new tag. *Automatic* imports each one. |
+| *Direction* | Pull only reads from the linked app. *Both Ways* also adds the tag in the linked app to its titles that have it here, for the links the sync creates from now on. |
+| *Schedule* | By default it runs after a scan that refreshes titles from that app. *Own Schedule* runs at its own interval. |
+| *Tags* | *All*, *All Except*, or *Only Matching*, with the filters that decide which. |
+| *Separators* | Dashes and underscores become spaces in a new tag's name. |
+| *Smart Case* | Familiar spellings such as iPhone and AMZN, with initial capitals for other words. |
+| *Uppercase Abbreviations* | Also writes unknown two- or three-letter words with no vowel in capitals. |
+| *New Tag Color* and *New Tag Icon* | *None*, *Random*, *Follow Group*, or the one you select. |
+| *Media Panel* | Whether new tags are *Shown* or *Hidden*. Existing tags keep their setting. |
+| *Link Same-Named Tags* | A new tag is linked to the tag another connection links to, or used to, under the same name, or else to an unlinked tag here with that name. Names must match exactly, apart from capitals. |
+| *Deleted in*, with the linked app's name | *Archive the Tag*, *Keep the Tag*, or *Delete the Tag*. The link is removed, and titles lose the tag unless you, a rule, or another app also gives it to them. A tag that another link still uses is kept, and *Delete the Tag* archives one that something else still uses. In Sonarr, Radarr, and Lidarr this applies when a tag was deleted and a tag of the same name was made again under a new number. A number that is simply gone stops its link instead, as [A link that stops](#a-link-that-stops) says. |
+
+*Name Preview* shows three of the linked app's tags with the options above applied. These naming options only apply once, when a tag is created, so your later edits stay until you reapply the options.
+
+## Sync preview
+
+*Preview* in *Sync Settings* shows what the unsaved settings would do, without writing anything. It counts:
+
+- the new tags
+- the tags linked by name
+- the skipped tags
+- the assignments the tags would make
+
+Its lists show the tags themselves. *Back* returns to the settings, and nothing changes until you save.
+
+Switching a connection on from *Off* opens this preview first, because the first sync can make the most changes.
+
+## Pitfalls and quirks
+
+A tag waiting for a Plex connection that is paused because it answers as another server, as [Connections](connections.md#a-media-server-that-answers-as-another-server) says, is not sent until you clear or keep that data, and the wait spends none of its tries.
+
+Links added or removed in *Edit Tag* apply at once. *Cancel* closes the dialog but doesn't undo them.
+
+A tag created in Sonarr, Radarr, or Lidarr is lowercase with dashes, such as `keep-forever`, so its name there can be different from its name here.
+
+Plex labels movies and series, but not music albums. Jellyfin and Emby aren't part of tag sync.

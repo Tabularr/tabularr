@@ -1,0 +1,21 @@
+# The C runtime is linked statically, and without it the shipped exe does not start.
+#
+# Rust on MSVC links the C runtime dynamically by default, so TabularrShell.exe imports
+# VCRUNTIME140.dll and MSVCP140.dll. A clean Windows 11 has neither. They arrive with the
+# Visual C++ redistributable, which a development machine has and a user's machine does not.
+#
+# Measured on a fresh Windows 11 Pro virtual machine, the installed shell exited
+# immediately with -1073741515 (0xC0000135, STATUS_DLL_NOT_FOUND) and no window, no message
+# and no event-log entry. App mode was dead on a clean install.
+#
+# The installer does ship those DLLs, beside frankenphp.exe under runtime\frankenphp\, where
+# the shell's loader never looks. That is what makes the failure easy to miss: the files are
+# in the payload, a search for them succeeds, and the exe still cannot load. The C# window
+# this replaced never had the problem, because the .NET Framework is part of Windows.
+#
+# Linking the CRT statically keeps the promise the rest of this deployment makes about the
+# shell: one self-contained executable, no DLLs staged beside it, nothing to install first.
+# Copying four more DLLs into the payload instead adds files that must stay in version step
+# with a toolchain nobody looks at.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

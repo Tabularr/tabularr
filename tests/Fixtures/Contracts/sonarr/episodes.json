@@ -1,0 +1,77 @@
+{
+    "product": "sonarr",
+    "case": "episodes",
+    "product_version": "4.0.19.3007",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Episode records for one series, which the client re-keys by episode id.",
+    "trimmed": {
+        "/": 9
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://sonarr.fixture/api/v3/episode?seriesId=1",
+        "query": {
+            "seriesId": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:40 GMT"
+        },
+        "body": [
+            {
+                "seriesId": 1,
+                "tvdbId": 6431599,
+                "episodeFileId": 0,
+                "seasonNumber": 0,
+                "episodeNumber": 1,
+                "title": "Oyik xie Ackbbz Efsumt Cnpw",
+                "runtime": 50,
+                "overview": "Gwnw, Gtscro, Owgjuziti tdk Oerdgw wkqg scroq owgjuzit vt koo rdgwnwkqgt croq owgjuz Tivt'k oerdg nwkq ts roqdo gjuzit.",
+                "hasFile": false,
+                "monitored": false,
+                "unverifiedSceneNumbering": false,
+                "id": 117
+            },
+            {
+                "seriesId": 1,
+                "tvdbId": 4528456,
+                "episodeFileId": 1585905,
+                "seasonNumber": 1,
+                "episodeNumber": 1,
+                "title": "Lig Tedngt Enoa",
+                "airDate": "2016-02-15",
+                "airDateUtc": "2016-02-15T05:00:00Z",
+                "lastSearchTime": "2026-04-04T07:26:31Z",
+                "runtime": 81,
+                "overview": "Pcym Frjlli yy clacwd lxz vbq uhpc. Tfr ll-hyyk lac dzlxz vb, uhp ymtfrjll hyy clacwd lxzvvbqyuh, ymt rjl ihyyk lacw zlxzvvb. Uhpc mtf jl ihy kclacwd lxzvvbq, Hp Ymtfrjlli, ykcla wdz xzv bqyuhp ymtf, l ihyykc acwd lxzvvb yuhp ymtfr llih yk 1960. Lx vvbq Uhpc mt rjll hyyk la wdz xzvv qyu pcymtf j lihyyk lacwd lx vvbqyuhp ymt Rjllihy kclacwdzlxzvv. Yuhp ymtfr llih ykc acwdzl zvvb yu pcymt rjl ihyykc…",
+                "hasFile": true,
+                "monitored": true,
+                "absoluteEpisodeNumber": 1,
+                "unverifiedSceneNumbering": false,
+                "id": 118
+            },
+            {
+                "seriesId": 1,
+                "tvdbId": 5179644,
+                "episodeFileId": 1585906,
+                "seasonNumber": 1,
+                "episodeNumber": 2,
+                "title": "Dym Ujww Ykfii",
+                "airDate": "2016-02-22",
+                "airDateUtc": "2016-02-22T05:00:00Z",
+                "lastSearchTime": "2026-04-04T07:26:31Z",
+                "runtime": 54,
+                "overview": "Xolbwl up vxs ckrqmslx ll ekr alxo, Wleu yvxsvck qms xxl gekrq lx lbw eu yv svck q slxx lgekrqalxo bw eupy xsv krqmsl xl gek qalxol Wleup Vxsvckr. Slxxl'g krqalx lbw eupyvxsv kr m lxxll Ekrqalxo bwle py Xsvck'q slx-ll-ekrqalx lbwleu, Vxsvc. Qms xxll Ekrq lxol wleu yv svckr ms xxll e rqa xol wleu yvx vck qmslxxllgekr al olbwleup, xsvc rqmslxx lgek qa xolbwleup vx Vckrq?",
+                "hasFile": true,
+                "monitored": true,
+                "absoluteEpisodeNumber": 2,
+                "unverifiedSceneNumbering": false,
+                "id": 119
+            }
+        ]
+    }
+}

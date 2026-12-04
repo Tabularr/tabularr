@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Flags from Titles",
+  "category": "Subtitles",
+  "description": "Sets the forced flag on subtitles whose title says Forced, Signs, or Songs, and the SDH flag on those whose title says SDH, CC, or HoH.",
+  "keywords": [
+    "forced",
+    "signs",
+    "songs",
+    "sdh",
+    "cc",
+    "hearing impaired",
+    "flags"
+  ],
+  "config": {
+    "version": 2,
+    "text": {
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      }
+    }
+  }
+}

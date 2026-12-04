@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Size Deviation",
+  "category": "Series",
+  "description": "Shows how far a file is from the average size of its title or season as a pill, blue when smaller and red when larger.",
+  "keywords": [
+    "average",
+    "outlier",
+    "consistency",
+    "gradient"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "sd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "file_size_deviation_pct"
+          },
+          {
+            "source": "calc_volume",
+            "field": "file_size_deviation_pct"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "value",
+            "from": "-100",
+            "to": "100",
+            "scale": [
+              "style-blue",
+              "style-slate",
+              "style-red"
+            ],
+            "on": "pill"
+          }
+        }
+      }
+    ]
+  }
+}

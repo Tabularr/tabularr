@@ -1,0 +1,106 @@
+---
+title: Move Files
+description: Move Files carries out a move you start with Move to Folder or a drag between folders, and keeps each file's history, artwork, and library record under its new path.
+order: 11
+covers:
+  - task:61183c70
+  - src/Tasks/User/Manage/MoveFiles.php
+  - src/MediaServer/Plexmatch/PlexmatchCarry.php
+  - src/Web/Controllers/PathActionController.php
+help:
+  - task:61183c70
+  - dialog:move-to-folder
+---
+
+## When to use it
+
+You never pick this task yourself. *Move to Folder…* on a file, a folder, or a selection starts it, and so does dragging rows onto a folder in the desktop app. *Move Title* in the media panel's menu starts it for the whole title. This page explains what happens once you choose the destination.
+
+The dialog moves only files that are in the library. A choice of *Files*, *Folders*, or *Titles* that covers none of them is unavailable, with the reason under it, and the dialog opens on the first choice that can run. A selection with no such file says there is nothing to move. When the library database doesn't answer, Tabularr says so and offers nothing to move, rather than taking the folder for an empty one. The dialog opens on at most 10,000 selected files, and a larger selection says so and asks you to select the folders instead, which move whole. *Copy to Folder…* has the same limit.
+
+## What it does
+
+When you move a file in a file manager, the library loses track of it: the scan sees a new file and a missing one, and the history, artwork, and tags stay with the old path until the scan pairs the two up again.
+
+A move made here keeps the file's library record. Its history, its tags, and its place in Sonarr or Radarr follow it to the new path, and a whole folder that moves keeps its title.
+
+## How it works
+
+<!-- task:summary 61183c70 -->
+
+1. The dialog lists the files and the destination, and refuses to start a run in which a file would land on a name already taken.
+2. The run skips a file it can no longer find, a file that is already in the destination folder, and a file whose name the destination already has. Nothing is overwritten. A file whose name the destination has with the same size, date, and bytes is the copy of a move that was stopped before it removed the original, so the run finishes that move. A move to another disk that was stopped during its copy left a partial copy in a hidden `.tmp` folder in the destination, and the run removes that partial copy before it copies the file again.
+3. It shortens a name that is too long for the destination, following {setting:library.long_names}.
+4. It moves the file. On the same disk a move is just a rename and takes a moment. To another disk it copies the file, checks the copy, and then removes the original. A video's subtitles and other sidecars move with it and are named to match.
+5. When the run ends it updates the title folder the library records. If you checked *Ask Connections to Rescan* in the dialog, it also tells Sonarr or Radarr the title's new path and asks your media servers to rescan.
+
+### Undo
+
+A move keeps no copy, so nothing goes to [the trash](/manual/tasks/trash). Move the files back with *Move to Folder…*. Each file's [File History](/manual/tasks/file-history) shows it as *Moved*, with the old path on the version before.
+
+## What it needs
+
+<!-- task:needs 61183c70 -->
+
+It needs write access to the source folder and the destination, and free space on the destination's disk when it is a different disk. The destination can be any folder Tabularr can reach. A destination outside every library takes the files out of the library.
+
+## Options
+
+<!-- task:options 61183c70 -->
+
+The run's choices come from the dialog: the destination, *Skip Files in Use*, and *Ask Connections to Rescan* under it.
+
+## What it skips
+
+<!-- task:skips 61183c70 -->
+
+A skipped file stays where it is, and the run goes on with the rest.
+
+## What overrides it
+
+<!-- task:overrides 61183c70 -->
+
+*Skip Files in Use* starts from {setting:tasks.default_check_file_use}. {setting:library_read_only} refuses a move while the library is read only. *Run Task*'s other options do not apply, because the dialog's list is the whole run.
+
+## Pitfalls and quirks
+
+### A scheduled refresh waits for the move
+
+A run that tells Sonarr or Radarr the new path first waits for any scheduled refresh of theirs to finish before it moves the first file, because the refresh would put the old folder back in the library's records. The run can sit in the queue for that long.
+
+### Sonarr or Radarr does not answer
+
+The files still move, and the run log warns that Sonarr or Radarr did not accept the new folder. Tabularr remembers the folder and sends it the next time Sonarr or Radarr answers, before anything else it sends about the title, or when the next scan reads them. Until then Sonarr or Radarr shows the title at its old folder, but you have nothing to fix by hand.
+
+### A share stops answering during the move
+
+When the server of a share at either end of the move stops answering while a file is copied, the file fails with "The share stopped answering", and the sentence under it names the share and its folder and says that the original is untouched. Each file after it fails with a sentence that says the share does not answer and names it, because the folder on the share does not open either. A move to another disk copies the file first and removes the original only once the copy is complete, so the original stays where it was, whole.
+
+Before the file fails, the run can wait for many minutes, because the computer's own system waits for the share's server to come back before it gives up the bytes that it has not sent yet. On Linux a share that comes back within that wait lets the move finish as if nothing happened. *Cancel Task* in the task monitor ends that wait at once. Once the share answers again, run the same move again: the run removes the partial copy that the stopped copy left on the share, and moves the files that are left.
+
+### A read-only file on Windows is not moved to another drive
+
+On Windows, a file with the read-only attribute cannot be deleted by a program, so a move to another drive or share could copy the file and then not remove the original. The run therefore refuses such a file before it copies anything, and its sentence says that the file has the read-only attribute and how to clear it: open the file's Properties in File Explorer and uncheck "Read-only" on the "General" tab, or run the `attrib -r` command the sentence gives in a Command Prompt. Then run the same move again. A video and its subtitles and other sidecars are refused together when any one of them has the attribute, so the video never arrives in the new folder without its subtitles. A move to another folder on the same drive moves a read-only file as it is.
+
+### Sidecars go with their video
+
+A video's subtitles, images, and other sidecars move with it, as they do when Sonarr and Radarr move files, and are renamed to match when the video's name is shortened. A sidecar you also selected moves only once. One whose name the destination already has stays where it is, and the run log names it. A move that is stopped after the video moved and before its sidecars followed, because Tabularr or the computer stopped, leaves them in the old folder only until the next run of any task that changes files, which moves them beside the video before it starts on its own files, because Tabularr writes them down before the video moves.
+
+While a video moves, no other task can change one of its sidecars. When another task, such as {task:dca621c0}, is already changing a subtitle of the video, the move waits until it is done, up to {setting:tasks.file_lock_timeout_seconds}. The same holds for every file below a folder link the move renames.
+
+### A .plexmatch goes with a whole series
+
+When every episode of a series moves to the same new folder, the `.plexmatch` that [Write .plexmatch Files](/manual/metadata-tasks/write-plexmatch-files) wrote goes along, and arrives in the new folder before the first episode. If it cannot be written there, no file of the series moves. A `.plexmatch` another program wrote stays in the old folder, like every file the library does not track. If the new folder already has one that Tabularr did not write, both `.plexmatch` files stay where they are and the episodes move.
+
+### A run stopped between a video and its subtitles
+
+The task moves the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the video is already in its new folder and the files beside it are still in the old one. Tabularr writes those files down before it moves the video, so the next run of any task that changes files moves each of them beside the video before it starts on its own files. A file whose name another file in the new folder already has stays where it is, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away at that moment, stays where it is until a later run can move it, and the log of the first run that cannot move it names the file and says why. When Tabularr still cannot move it after 30 days, it stops trying, and the log of that run names each file it leaves in the old folder. Tabularr also changes the paths in its library, so the next library scan has nothing to correct.
+
+## Examples
+
+*Move to Folder…* on two episodes, to a season folder that already holds a file of the second one's name. The first episode's subtitle goes with it.
+
+| File | Destination | Result |
+|---|---|---|
+| `/tv/Incoming/Shrinking (2023) - S02E01 - Fight or Flight.mkv` | `/tv/Shows/Shrinking (2023)/Season 02` | Moved, with `Shrinking (2023) - S02E01 - Fight or Flight.en.srt` |
+| `/tv/Incoming/Shrinking (2023) - S02E02 - Psychopath Bitch.mkv` | `/tv/Shows/Shrinking (2023)/Season 02` | Skipped: A file with the same name already exists at the destination |

@@ -1,0 +1,253 @@
+{
+    "product": "themoviedb",
+    "case": "title-series-airing",
+    "product_version": "3",
+    "recorded_at": "2026-11-29T07:40:41+00:00",
+    "why": "A series still airing answers its next episode with its air date, season, and number, and its networks, kind, and production state.",
+    "trimmed": {
+        "/production_companies": 4,
+        "/seasons": 39,
+        "/alternative_titles/results": 7,
+        "/content_ratings/results": 28
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/tv/456?append_to_response=external_ids%2Calternative_titles%2Ccontent_ratings%2Cepisode_groups&language=en-US",
+        "query": {
+            "append_to_response": "external_ids,alternative_titles,content_ratings,episode_groups",
+            "language": "en-US"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sun, 29 Nov 2026 07:40:42 GMT"
+        },
+        "body": {
+            "adult": false,
+            "backdrop_path": "/jIArNHIekrCSVgdMbKPAXpPY03Y.jpg",
+            "created_by": [
+                {
+                    "id": 5741,
+                    "credit_id": "0980ccb70af312faad9cfeb9",
+                    "name": "Matt Groening",
+                    "original_name": "Hnpd Dymtwpdu",
+                    "gender": 2,
+                    "profile_path": "/2HmAw3AN93DGESPi3ibLZgBa8cT.jpg"
+                }
+            ],
+            "episode_run_time": [],
+            "first_air_date": "1989-12-17",
+            "genres": [
+                {
+                    "id": 16,
+                    "name": "Animation"
+                },
+                {
+                    "id": 35,
+                    "name": "Comedy"
+                }
+            ],
+            "homepage": "http://link.fixture/",
+            "id": 456,
+            "in_production": true,
+            "languages": [
+                "en"
+            ],
+            "last_air_date": "2026-11-15",
+            "last_episode_to_air": {
+                "id": 8011197,
+                "name": "Curb Your Expectations",
+                "overview": "Wlvis Nsjpbs'm jhrmsr xfzcshtc qwlv sz sjpbszmcjhr srcxfzc, tc qwlvis nsj bszm jhrmsrc, zcsh ce wlviszns pbs mcjhrms cxfzc ht e wlviszns pbsz. Jhr s cxfzcsh, eqwlvisznsj bszmcjh MS cxfzc htceq l isz sjpbsz cjh msrcxfz sht eqw visz sj bszmc'h msrcxfz?",
+                "vote_average": 6.333,
+                "vote_count": 3,
+                "air_date": "2026-11-22",
+                "episode_number": 8,
+                "episode_type": "standard",
+                "production_code": "37ABF16",
+                "runtime": 21,
+                "season_number": 38,
+                "show_id": 456,
+                "still_path": "/eEYBTo7rEwyE0ZHgUb3wgYA4lx8.jpg"
+            },
+            "name": "The Simpsons",
+            "next_episode_to_air": {
+                "id": 8011199,
+                "name": "Jersey Score",
+                "overview": "Ywne Vomyn Kjfqni yvalec tfg smp Wnenv my f jfqniyy alec tfgwsmp, ne vomynfkjf ni yval cwtfg sm ywn nvo ynfkjfq. Yyvalec Tfgw mp wnenv my fkjf niyy a ecwtfg sm ywne vomynf jfqniy valecwtfgws.",
+                "vote_average": 0,
+                "vote_count": 0,
+                "air_date": "2026-11-29",
+                "episode_number": 9,
+                "episode_type": "standard",
+                "production_code": "37ABF17",
+                "runtime": 21,
+                "season_number": 38,
+                "show_id": 456,
+                "still_path": "/vvGAs3lbZtSoZ8lJSHcDUhuJR3j.jpg"
+            },
+            "networks": [
+                {
+                    "id": 19,
+                    "logo_path": "/1DSpHrWyOORkL9N2QHX7Adt31mQ.png",
+                    "name": "FOX",
+                    "origin_country": "US"
+                }
+            ],
+            "number_of_episodes": 816,
+            "number_of_seasons": 38,
+            "origin_country": [
+                "US"
+            ],
+            "original_language": "en",
+            "original_name": "Ikw Wmocjmjd",
+            "overview": "Eut zk Izzrgwgnili, mke xzjexgf Euthzkbi zrgw, ili hmke xzjexgf eu hzk izzrgw nil lhmkedxz exgfmeuthz bi zrg Gnililh kedxzj; Gfmeu, Zkbiz, Gwgn, Ilhm edx Jexgfm, th kbiz rg g ililhmk dxzj xg meuthzkbi. Rgwgn lil mkedxzjex, meu hzkbiz rgw nili h ked zjexgfm uthz, izzrgwgnil lhmkedxz ex fmeuthzkbiz rg gnili hmke. Zje gfme thz bizz gwgn lilh ked zjexgf eu hzk izzrgwgn lilhmkedx jexg me thzkbizz, wgni…",
+            "popularity": 798.0998,
+            "poster_path": "/tf0CUEynk6GfmrlHIQKQ5mfFP5P.jpg",
+            "production_companies": [
+                {
+                    "id": 18,
+                    "logo_path": "/uqhagSwM7NAkQWVCQhKTyoqF8XH.png",
+                    "name": "Gracie Films",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 1556,
+                    "logo_path": "/31h94rG9hzjprXoYNy3L1ErUya2.png",
+                    "name": "20th Century Fox Television",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 154887,
+                    "logo_path": "/wLFPu95hIMmyLR5hdtvYaMuK0tG.png",
+                    "name": "20th Television Animation",
+                    "origin_country": "US"
+                }
+            ],
+            "production_countries": [
+                {
+                    "iso_3166_1": "US",
+                    "name": "United States"
+                }
+            ],
+            "seasons": [
+                {
+                    "air_date": "1987-04-19",
+                    "episode_count": 82,
+                    "id": 3581,
+                    "name": "Specials",
+                    "overview": "Ffxqiip pasrhjpudsnh gk msr kitsff.",
+                    "poster_path": "/oICoFoPJuEk5VJbEP2HYLEmEQi3.jpg",
+                    "season_number": 0,
+                    "vote_average": 0
+                },
+                {
+                    "air_date": "1989-12-17",
+                    "episode_count": 13,
+                    "id": 3582,
+                    "name": "Season 1",
+                    "overview": "",
+                    "poster_path": "/t544zSFUNyvmyeP4sHotlcEX3zH.jpg",
+                    "season_number": 1,
+                    "vote_average": 7.1
+                },
+                {
+                    "air_date": "1990-10-11",
+                    "episode_count": 22,
+                    "id": 3583,
+                    "name": "Season 2",
+                    "overview": "",
+                    "poster_path": "/bRyDlUQQafSoIT052jpjLBMe8TH.jpg",
+                    "season_number": 2,
+                    "vote_average": 7.5
+                }
+            ],
+            "softcore": false,
+            "spoken_languages": [
+                {
+                    "english_name": "English",
+                    "iso_639_1": "en",
+                    "name": "English"
+                }
+            ],
+            "status": "Returning Series",
+            "tagline": "Jpzh u tjgkzyi se sdanhhh mkue'k pzhj ytj kzyi selsdan.",
+            "type": "Scripted",
+            "vote_average": 8.03,
+            "vote_count": 11203,
+            "external_ids": {
+                "imdb_id": "tt1493310",
+                "freebase_mid": "/m/46i28",
+                "freebase_id": "/en/dht_abnscvan",
+                "tvdb_id": 85352,
+                "tvrage_id": 6190,
+                "wikidata_id": "Q570",
+                "facebook_id": "CicCogetsae",
+                "instagram_id": "dkginkzxubz",
+                "twitter_id": "dkginkzxubz"
+            },
+            "alternative_titles": {
+                "results": [
+                    {
+                        "iso_3166_1": "AL",
+                        "title": "Itfhoduüx",
+                        "type": ""
+                    },
+                    {
+                        "iso_3166_1": "AO",
+                        "title": "Fh Hvwhodb",
+                        "type": ""
+                    },
+                    {
+                        "iso_3166_1": "EG",
+                        "title": "Vz-Ltqcifbio",
+                        "type": ""
+                    }
+                ]
+            },
+            "content_ratings": {
+                "results": [
+                    {
+                        "descriptors": [],
+                        "iso_3166_1": "DE",
+                        "rating": "12"
+                    },
+                    {
+                        "descriptors": [],
+                        "iso_3166_1": "CA",
+                        "rating": "14+"
+                    },
+                    {
+                        "descriptors": [],
+                        "iso_3166_1": "AU",
+                        "rating": "M"
+                    }
+                ]
+            },
+            "episode_groups": {
+                "results": [
+                    {
+                        "description": "Disney+ largely shares the same order as the original release, though it has a few exclusive specials. \"Stark Raving Dad\" from season 3 is not available on the platform.  The Disney+ exclusive episodes \"O C'mon All Ye Faithful,\" \"Extreme Makeover: Homer Edition,\" and \"Simpsley\" are listed as movies in TMDB.",
+                        "episode_count": 802,
+                        "group_count": 38,
+                        "id": "657098ca79a1c300fe780f0a",
+                        "name": "Disney+ Order",
+                        "network": null,
+                        "type": 4
+                    },
+                    {
+                        "description": "Season 35 is missing two episodes due to episodes 21 and 22 being the two-part \"O C'mon All Ye Faithful\" special, which was originally released as a standalone special on Disney+. It is listed as a movie on the database. Season 36 is missing three episodes due to episode 19 being the \"Simpsley\" special, and episodes 20 and 21 being the two-part episode \"Extreme Makeover: Homer Edition\" special, wh…",
+                        "episode_count": 883,
+                        "group_count": 38,
+                        "id": "639bb07d93db920084762b51",
+                        "name": "Production Order",
+                        "network": null,
+                        "type": 6
+                    }
+                ]
+            }
+        }
+    }
+}

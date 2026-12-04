@@ -1,0 +1,40 @@
+{
+    "format": {
+        "format_name": "matroska,webm",
+        "filename": "x.mkv"
+    },
+    "streams": [
+        {
+            "index": "first",
+            "codec_type": "video",
+            "width": "wide",
+            "height": [
+                "1080"
+            ],
+            "r_frame_rate": [
+                "24000",
+                "1001"
+            ],
+            "sample_aspect_ratio": "1:0",
+            "disposition": "not a map",
+            "tags": {
+                "DURATION": [
+                    "00:01:00.000"
+                ]
+            }
+        },
+        {
+            "codec_type": "audio",
+            "duration": "1e300",
+            "sample_rate": "48000",
+            "codec_name": "flac"
+        },
+        {
+            "codec_type": [
+                "video"
+            ]
+        },
+        "a stream that is a string",
+        null
+    ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Clear Video Titles",
+  "category": "Names",
+  "description": "Removes the titles of video tracks, such as a release group or an encoder. Other tracks stay as they are.",
+  "keywords": [
+    "titles",
+    "encoder",
+    "release",
+    "group",
+    "remove"
+  ],
+  "config": {
+    "version": 2,
+    "video": {
+      "names": {
+        "mode": "clear"
+      }
+    }
+  }
+}

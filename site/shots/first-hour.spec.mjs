@@ -1,0 +1,76 @@
+/**
+ * The shots of "Your first hour" and the ones it showed before it followed Setup:
+ * add-path, also in "Add a library", detail-sources and filter-builder on the home page and in the
+ * manual, monitor-dry in "Dry runs", and monitor-convert on the home page. Each shot has one scenario.
+ */
+
+import {dialog, open, openDetail, openMediaTable, presetNamed, settle, shot} from "./shot.mjs";
+
+// The Add Library Path dialog, opened from a library on Settings, Libraries, before a path is
+// typed, in a window tall enough for the whole dialog.
+shot("add-path", {viewport: {width: 1600, height: 1200}}, async (page) => {
+    await open(page, "/settings/libraries");
+    await page.getByRole("button", {name: /^Add Path/}).first().click();
+    await settle(page);
+
+    return dialog(page);
+});
+
+// The media panel's Sources tab for the first episode of Star Trek: The Next Generation, which
+// every connected service knows.
+shot("detail-sources", {}, async (page) => {
+    const panel = await openDetail(page);
+    await panel.locator("#media-detail-tab-sources").click();
+    await settle(page);
+
+    return panel;
+});
+
+// The Filter Preset Builder holding the showcase's filter preset of Japanese first audio and
+// English second.
+shot("filter-builder", {}, async (page) => {
+    await openMediaTable(page);
+    const preset = await presetNamed(page, "filter", "Japanese + English");
+    await page.evaluate((id) => window.mediaUi.openFilterBuilder(String(id)), preset);
+    await settle(page);
+
+    return page.locator("#filter-builder-modal .modal-content");
+});
+
+/**
+ * Opens the task monitor of the newest finished dry run of the task `name` on its Would Change
+ * list, so each line names what the run would change. The run is found through the API with the
+ * browser's session.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {string} name The task's name, such as "Remove Subtitles in Other Languages".
+ */
+async function openDryRun(page, name) {
+    await open(page, "/tasks");
+    const answer = await page.request.get("/api/v1/jobs?status=completed&limit=100");
+    const jobs = (await answer.json()).data ?? [];
+    const job = jobs.find((candidate) => candidate.dryRun && candidate.taskName === name);
+    if (job === undefined) {
+        throw new Error(`The showcase holds no finished dry run of ${name}.`);
+    }
+    await page.evaluate((id) => window.htmx.ajax("GET", "/partials/task-monitor/" + id, {
+        target: "#task-log-modal-anchor",
+        swap: "innerHTML",
+    }), job.id);
+    await settle(page);
+    const monitor = page.locator("#task-log-modal-anchor .modal-content");
+    await monitor.getByRole("tab", {name: /^Would change/i}).click();
+    await settle(page);
+
+    return monitor;
+}
+
+// The dry run of Remove Subtitles in Other Languages that the showcase holds over Batman: The Brave and
+// the Bold, whose lines name the subtitle tracks the run would remove.
+shot("monitor-dry", {}, async (page) => openDryRun(page, "Remove Subtitles in Other Languages"));
+
+// The dry run of Convert Embedded ASS to SRT that the showcase holds over the first six episodes
+// of A Certain Scientific Railgun, with the styled tracks converted too. Each line is what the
+// task answered on the lab's copy of that episode, which read_task_answers.py in the private
+// showcase folder reads.
+shot("monitor-convert", {}, async (page) => openDryRun(page, "Convert Embedded ASS to SRT"));

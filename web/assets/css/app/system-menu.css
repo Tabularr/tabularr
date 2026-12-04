@@ -1,0 +1,166 @@
+/* System menu (topbar, far right)
+   Sign-out plus the power actions, behind one icon. It replaced a full-width
+   "Sign Out" text button, so this is one control fewer in the bar, not one more.
+
+   Its own module rather than a section of layout.css: the component owns a topbar
+   control, a dropdown and a full-screen overlay, and the last of those is not a
+   layout concern at all. Everything here stays inside the .system-menu-* /
+   .power-overlay-* namespaces this module declares in tools/css-module-contract.mjs, and
+   the dropdown's look is the shared `menu`. */
+
+.system-menu {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.system-menu-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Matches the height of its lettered siblings (5px padding + a 1em line box)
+       without borrowing their horizontal padding, which on an icon-only control
+       reads as a misaligned square. */
+    width: 28px;
+    height: var(--topbar-control-height);
+    box-sizing: border-box;
+    background: var(--topbar-bg);
+    border: 1px solid var(--topbar-btn-border);
+    border-radius: var(--radius-lg);
+    font-size: var(--text-label);
+    line-height: 1;
+    color: var(--topbar-text);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.system-menu-toggle:is(:hover, .is-open) {
+    color: var(--topbar-btn-text-hover);
+    background: var(--topbar-btn-bg-hover);
+    border-color: var(--topbar-btn-border-hover);
+}
+
+/* The UA's default focus ring on a bare icon button sits tight against the glyph
+   and disappears into the accent bar; keep a visible one on keyboard focus only. */
+.system-menu-toggle:focus-visible {
+    outline: 2px solid var(--topbar-btn-focus-ring);
+    outline-offset: 2px;
+}
+
+/* The panel and its rows are a `menu`, drawn by menu.css. It hangs off a sticky topbar,
+   so it takes the same height cap as .mem-widget-panel: anything past the fold would
+   scroll away with the bar rather than extend the page. The menu is short enough that it
+   does not happen, and the rule keeps a future item from pushing the last one out of
+   reach. */
+.system-menu-panel {
+    max-height: calc(100vh - var(--topbar-height) - var(--space-6));
+    overscroll-behavior: contain;
+}
+
+.system-menu-header b {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* The sign-out form is a layout no-op. It carries the POST and the CSRF token, and
+   its button is the menu row. */
+.system-menu-form {
+    margin: 0;
+    display: block;
+}
+
+/* Restart / shutdown overlay */
+/* It is raised while the server is going away, so it outranks the confirm dialog
+   that raised it. See --z-power-overlay. */
+.power-overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: var(--backdrop);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    z-index: var(--z-power-overlay);
+}
+
+.power-overlay.is-visible {
+    display: flex;
+}
+
+/* The title bar of a desktop window whose own is under the overlay. See app/system-menu. */
+.power-overlay-bar {
+    position: absolute;
+    inset: 0 0 auto;
+    display: none;
+    justify-content: flex-end;
+    height: var(--topbar-height);
+    padding-right: var(--space-8);
+}
+
+.has-app-title-bar .power-overlay-bar {
+    display: flex;
+}
+
+.power-overlay-box {
+    max-width: 380px;
+    padding: var(--space-8) var(--space-9);
+    text-align: center;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 var(--radius-lg) 32px var(--shadow);
+}
+
+/* The logo mark while the overlay waits, and the settled state's icon in its place. Each sets a
+   display of its own, which outranks the UA's bare `[hidden]`. */
+.power-overlay-mark {
+    margin-inline: auto;
+}
+
+.power-overlay-icon {
+    font-size: var(--text-xl);
+    color: var(--accent-icon);
+}
+
+.power-overlay :is(.power-overlay-mark, .power-overlay-icon)[hidden] {
+    display: none;
+}
+
+/* The two states that are over. Color carries the outcome as well as the glyph does,
+   so whether it finished and whether it worked are answerable from across the room.
+   That matters here, because this overlay is glanced back at rather than watched. */
+.power-overlay-icon.is-done {
+    color: var(--success-icon);
+}
+
+.power-overlay-icon.is-problem {
+    color: var(--warning-icon);
+}
+
+.power-overlay-title {
+    margin: var(--space-6) 0 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.power-overlay-detail {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-label);
+    color: var(--text);
+    white-space: pre-line;
+}
+
+/* Start and Close, which only the desktop window's not-running state carries. */
+.power-overlay-actions {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+}
+
+.power-overlay-actions[hidden] {
+    display: none;
+}

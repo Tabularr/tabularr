@@ -1,0 +1,1 @@
+{"title":"Task Failed: Convert *VTT* Subtitles_v2","body":"'Convert *VTT* Subtitles_v2' failed.\n\nStarted By: Sonarr\nDuration: 2 minutes 4 seconds\nFiles: 1 changed of 2, 1 failed\nTarget: Pioneer One - S01E01 [SRT].mkv and 1 more\nError: The disk holding the library is full.\n\nhttps://media.example.test/tabularr/tasks?job=43880","type":"failure","format":"text"}

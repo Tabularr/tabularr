@@ -1,0 +1,362 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MetadataProvider\EpisodeMap;
+
+use App\Config\AppSettingsRepository;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Library\Merge\MetadataMergeService;
+use App\Library\Merge\MetadataSourcePrecedence;
+use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use Tests\Support\LibraryMutationDatabaseTest;
+
+/**
+ * The episode map against the real schema: what a merge stores, what a second one writes, the
+ * counts on the provider's row, and a person's answer.
+ *
+ * The series has six files in two seasons of three, as its media manager names them. The provider
+ * lists one season of six, with other numbers for the second half.
+ */
+final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
+{
+    private const string NOW = '2026-11-23 12:00:00';
+
+    private const array NAMES = ['', 'The Amber Gate', 'Salt and Copper', 'A Quiet Harbor', 'The Winter Orchard', 'Paper Lanterns', 'Landfall'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TheTVDB', 'thetvdb')");
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([1, 2] as $season) {
+            $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1{$season}, 1, {$season}, '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        foreach (range(1, 6) as $n) {
+            [$season, $number] = $n <= 3 ? [1, $n] : [2, $n - 3];
+            $id = 100 * $season + $number;
+            $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$id}, 1{$season}, 1, {$number}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$id}, {$id}, 1, 1, '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                VALUES ({$id}, {$id}, '/tv/Some Show/S0{$season}E0{$number}.mkv', 'S0{$season}E0{$number}.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+            $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at)
+                VALUES ({$id}, 1, 'sonarr', '" . self::NAMES[$n] . "', '2024-01-0{$n}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
+    public function testAMergeBuildsTheMapAndGivesTheProvidersTextToTheEpisodeItBelongsTo(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+
+        $rows = $this->stored('themoviedb');
+        self::assertSame(['sure', '4', 1], [$rows[201]['state'], $rows[201]['provider_id'], $rows[201]['joined']]);
+        self::assertSame(['Name', 'Date', 'Place'], json_decode(Cast::toString($rows[201]['proofs_json']), true));
+        self::assertSame(1804.0, $this->rows('SELECT duration FROM media_entries WHERE id = 201')[0]['duration'], 'The provider numbers it S01E04.');
+        self::assertSame([3, 3, 0, 0], $this->counts(3));
+        self::assertSame([1 => 'Book 1', 2 => null], $this->volumeNames(), 'Season 2 of the files is not a season of the provider.');
+    }
+
+    public function testASecondMergeWritesNothingAndAChangedNameRebuildsTheTitle(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET updated_at = '2000-01-01 00:00:00'");
+        self::assertSame(0, $this->rebuild());
+
+        $this->exec("UPDATE mediamanager_entries SET title = 'Another Name', release_date = '2025-06-01' WHERE media_entry_id = 203");
+        self::assertGreaterThan(0, $this->rebuild());
+        self::assertSame('none', $this->stored('themoviedb')[203]['state']);
+        self::assertSame('2000-01-01 00:00:00', $this->stored('themoviedb')[101]['updated_at'], 'A match that stays is not written.');
+    }
+
+    public function testAMapAnotherMergeWroteMeanwhileIsComparedAgain(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $repository = new class ($this->main, $this->logger, $this->factory) extends EpisodeMapRepository {
+            public ?\Closure $meanwhile = null;
+
+            public function save(array $writes): Result
+            {
+                $meanwhile = $this->meanwhile;
+                $this->meanwhile = null;
+                $meanwhile?->__invoke();
+
+                return parent::save($writes);
+            }
+        };
+        $this->merge();
+        $this->exec("UPDATE mediamanager_entries SET title = 'Another Name', release_date = '2025-06-01' WHERE media_entry_id = 203");
+        // A merge with older inputs writes the file's old match and a key of its own.
+        $repository->meanwhile = function (): void {
+            $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+            $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review' WHERE media_entry_id = 201");
+        };
+
+        $rebuilt = (new EpisodeMapBuilder($repository))->rebuild([1]);
+
+        self::assertTrue($rebuilt->isSuccess(), $rebuilt->getMessage());
+        self::assertSame(['none', 'sure'], [$this->stored('themoviedb')[203]['state'], $this->stored('themoviedb')[201]['state']]);
+        self::assertNotSame('older', $this->rows('SELECT episode_map_key FROM metadataprovider_titles')[0]['episode_map_key']);
+        self::assertSame(0, $this->rebuild(), 'The key says what the rows hold.');
+    }
+
+    public function testTheSeriesNameOnItsManagerWithANumberIsNoName(): void
+    {
+        $this->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, title, created_at, updated_at) VALUES (1, 1, 'sonarr', 'Lighthouse', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("UPDATE mediamanager_entries SET title = 'Lighthouse 3', release_date = NULL WHERE media_entry_id = 203");
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec("UPDATE metadataprovider_entries SET name = 'Lighthouse 3', air_date = '2031-01-01' WHERE provider_id = '6'");
+
+        $this->rebuild();
+
+        self::assertStringNotContainsString('Name', Cast::toString($this->stored('themoviedb')[203]['proofs_json']));
+    }
+
+    public function testTheCountsFollowAnOrderThatHoldsTheFilesAtTheirNumbers(): void
+    {
+        $this->provider(3, 'themoviedb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->merge();
+
+        self::assertSame([6, 0, 0, 1], $this->counts(3));
+        self::assertSame([1 => 'Book 1', 2 => 'Book 2'], $this->volumeNames());
+    }
+
+    /** A file nothing but its number in another order supports is for a person, under no other count. */
+    public function testAFileToReviewIsCountedApart(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec('DELETE FROM mediamanager_entries WHERE media_entry_id = 202');
+        $this->exec("UPDATE metadataprovider_entries SET air_date = '2030-01-01' WHERE provider_id = '6'");
+        $this->merge();
+
+        $review = $this->rows("SELECT media_entry_id FROM metadataprovider_entry_matches WHERE state = 'review' AND joined = 0");
+        self::assertNotSame([], $review);
+        self::assertSame(count($review), RowCast::int($this->rows('SELECT episodes_to_review FROM metadataprovider_titles')[0]['episodes_to_review']));
+        self::assertSame(6 - count($review), array_sum(array_slice($this->counts(3), 0, 3)));
+        self::assertSame(0, $this->counts(3)[3], 'A file to review does not fit.');
+    }
+
+    /** An update adds the count empty, so the next merge counts a series whose inputs are the same. */
+    public function testASeriesAnUpdateLeftUncountedIsCountedAgain(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL');
+
+        $this->rebuild();
+
+        self::assertSame([['episodes_to_review' => 0]], $this->rows('SELECT episodes_to_review FROM metadataprovider_titles'));
+    }
+
+    public function testAPersonsAnswerSurvivesARebuildAndJoins(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person', provider_id = '6', proofs_json = NULL, joined = 1 WHERE media_entry_id = 201 AND service = 'themoviedb'");
+        $this->exec("UPDATE mediamanager_entries SET title = 'Renamed' WHERE media_entry_id = 101");
+
+        self::assertGreaterThan(0, $this->rebuild());
+
+        $rows = $this->stored('themoviedb');
+        self::assertSame(['person', '6'], [$rows[201]['state'], $rows[201]['provider_id']]);
+        self::assertNotSame('6', $rows[203]['provider_id'], 'Its episode is taken.');
+        $this->merge();
+        self::assertSame(1806.0, $this->rows('SELECT duration FROM media_entries WHERE id = 201')[0]['duration']);
+    }
+
+    public function testEachProviderHasAMapOfItsOwn(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->merge();
+
+        self::assertSame(1, $this->stored('thetvdb')[201]['joined']);
+        self::assertSame([6, 0, 0, 1], $this->counts(4));
+        self::assertSame([3, 3, 0, 0], $this->counts(3));
+    }
+
+    public function testAProviderWhoseEpisodesWentLeavesOnlyThePersonsAnswers(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person' WHERE media_entry_id = 201");
+        $this->exec('DELETE FROM metadataprovider_entries');
+        $this->exec('UPDATE metadataprovider_titles SET episodes_fetched_at = NULL');
+
+        $this->rebuild();
+
+        self::assertSame([201], array_keys($this->stored('themoviedb')));
+    }
+
+    public function testAFileThatHoldsTwoOfTheProvidersEpisodesTakesBothNames(): void
+    {
+        $this->exec("UPDATE mediamanager_entries SET title = 'The Amber Gate / Salt and Copper' WHERE media_entry_id = 101");
+        $this->exec("DELETE FROM mediamanager_entries WHERE media_entry_id = 102");
+        $this->provider(3, 'themoviedb', [[1, 1, 1], [1, 2, 2], [1, 3, 3]]);
+        $this->exec("UPDATE metadataprovider_entries SET air_date = '2024-01-01' WHERE provider_id IN ('1', '2')");
+        $this->merge();
+
+        $row = $this->stored('themoviedb')[101];
+        self::assertSame(['1', '["1","2"]'], [$row['provider_id'], $row['provider_ids_json']]);
+        self::assertSame(3603.0, $this->rows('SELECT duration FROM media_entries WHERE id = 101')[0]['duration'], 'The two lengths together.');
+    }
+
+    public function testAListWrittenAgainCountsTheFilesAgain(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->merge();
+        $this->exec('UPDATE metadataprovider_titles SET episodes_fit = NULL, episode_map_key = NULL');
+        $this->exec('UPDATE metadataprovider_volumes SET joined = 0');
+
+        $this->rebuild();
+
+        self::assertSame([3, 3, 0, 0], $this->counts(3));
+        self::assertSame([['season_number' => 1, 'joined' => 1]], $this->rows('SELECT season_number, joined FROM metadataprovider_volumes'));
+    }
+
+    /** A server's id supports a name that has no date, and an item that matched another work gives none. */
+    public function testAMediaServersEpisodeIdIsAProofInTheProvidersOwnScheme(): void
+    {
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'plex-2', 'Plex', 'plex')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', '70', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tmdb_id, tvdb_id, created_at, updated_at) VALUES (203, 2, 'plex', '7', '80', 6, 999, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec('UPDATE metadataprovider_titles SET tmdb_id = 10');
+        $this->exec("DELETE FROM mediamanager_entries WHERE media_entry_id = 202");
+        $this->exec("UPDATE metadataprovider_entries SET air_date = '2030-01-01' WHERE provider_id = '6'");
+
+        $this->rebuild();
+        self::assertSame(['sure', '6', '["Server ID","Name"]'], array_values(array_intersect_key($this->stored('themoviedb')[203], ['state' => 1, 'provider_id' => 1, 'proofs_json' => 1])));
+
+        $this->exec('UPDATE mediaserver_titles SET matched_another_work = 1');
+        $this->rebuild();
+        self::assertSame(['review', '6', '["Name"]'], array_values(array_intersect_key($this->stored('themoviedb')[203], ['state' => 1, 'provider_id' => 1, 'proofs_json' => 1])));
+    }
+
+    /**
+     * TheTVDB marks a series whose own order it does not trust, as one a streaming service shows in
+     * another order to each viewer, so every match on its aired order is for a person to judge. The
+     * order stays the one the chain resolved, and a match at its own number still gives its text.
+     */
+    public function testARandomizedAiredOrderOnTheTvdbSendsEveryMatchToReview(): void
+    {
+        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1');
+        $this->merge();
+
+        $rows = $this->stored('thetvdb');
+        self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 'review'), array_map(static fn(array $row): mixed => $row['state'], $rows));
+        self::assertSame(array_fill_keys([101, 102, 103, 201, 202, 203], 1), array_map(static fn(array $row): mixed => $row['joined'], $rows), 'A match at its own number still gives its text.');
+        self::assertSame(
+            [['episode_order' => 'aired', 'episodes_to_review' => 6, 'episodes_fit' => 0]],
+            $this->rows('SELECT episode_order, episodes_to_review, episodes_fit FROM metadataprovider_titles'),
+            'The order is not changed because of it.',
+        );
+        self::assertSame(0, $this->rebuild(), 'The key holds the mark, so a second rebuild writes nothing.');
+
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 0');
+        self::assertGreaterThan(0, $this->rebuild(), 'A mark that goes rebuilds the map.');
+        self::assertSame('sure', $this->stored('thetvdb')[201]['state']);
+    }
+
+    /** Only the aired order is the one TheTVDB doubts, so a DVD order or a person's answer of the same series stands. */
+    public function testARandomizedSeriesKeepsItsOtherOrdersAndAPersonsAnswer(): void
+    {
+        $this->provider(4, 'thetvdb', array_map(static fn(int $n): array => [$n <= 3 ? 1 : 2, $n <= 3 ? $n : $n - 3, $n], range(1, 6)));
+        $this->exec("UPDATE metadataprovider_titles SET order_randomized = 1, episode_order = 'dvd', episode_order_request = 'dvd'");
+        $this->merge();
+        self::assertSame('sure', $this->stored('thetvdb')[201]['state'], 'A DVD order is not the one doubted.');
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'aired', episode_order_request = 'aired'");
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'person' WHERE media_entry_id = 201");
+        $this->rebuild();
+
+        self::assertSame(['person', 'review'], [$this->stored('thetvdb')[201]['state'], $this->stored('thetvdb')[202]['state']]);
+    }
+
+    /** @return list<array{0: int, 1: int, 2: int}> */
+    private function oneSeason(): array
+    {
+        return array_map(static fn(int $n): array => [1, $n, $n], range(1, 6));
+    }
+
+    /** @param list<array{0: int, 1: int, 2: int}> $episodes season, number, and the episode it is, 1 to 6 */
+    private function provider(int $connectionId, string $service, array $episodes): void
+    {
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, created_at, updated_at)
+            VALUES (1, {$connectionId}, '{$service}', '10', 'source_id', '" . self::NOW . "', 'aired', 'aired', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        foreach (array_unique(array_column($episodes, 0)) as $season) {
+            $this->exec("INSERT INTO metadataprovider_volumes (media_title_id, connection_id, service, season_number, name, fetched_at, created_at, updated_at)
+                VALUES (1, {$connectionId}, '{$service}', {$season}, 'Book {$season}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        foreach ($episodes as [$season, $number, $n]) {
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, duration, fetched_at, created_at, updated_at)
+                VALUES (1, {$connectionId}, '{$service}', {$season}, {$number}, '{$n}', '" . self::NAMES[$n] . "', '2024-01-0{$n}', " . (1800 + $n) . ", '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
+    private function rebuild(): int
+    {
+        $rebuilt = $this->builder()->rebuild([1]);
+        self::assertTrue($rebuilt->isSuccess(), $rebuilt->getMessage());
+
+        return $rebuilt->getValue();
+    }
+
+    private function builder(): EpisodeMapBuilder
+    {
+        return new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory));
+    }
+
+    private function merge(): void
+    {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturn(Result::successWithArray([]));
+        $handler = new ResultHandler($this->logger);
+        $merged = (new MetadataMergeService(
+            $this->main,
+            $this->factory,
+            new MetadataSourcePrecedence($settings, $handler),
+            $handler,
+            $this->logger,
+            episodeMap: $this->builder(),
+        ))->mergeTitles([1]);
+        self::assertTrue($merged->isSuccess(), $merged->getMessage());
+    }
+
+    /** @return array<int, array<string, mixed>> Keyed by entry id. */
+    private function stored(string $service): array
+    {
+        $stored = [];
+        foreach ($this->rows("SELECT * FROM metadataprovider_entry_matches WHERE service = '{$service}' ORDER BY media_entry_id") as $row) {
+            $stored[RowCast::int($row['media_entry_id'] ?? null)] = $row;
+        }
+
+        return $stored;
+    }
+
+    /** @return array{0: int, 1: int, 2: int, 3: int} at number, at another, without a match, fit */
+    private function counts(int $connectionId): array
+    {
+        $row = $this->rows("SELECT episodes_at_number, episodes_at_another, episodes_without_match, episodes_fit FROM metadataprovider_titles WHERE connection_id = {$connectionId}")[0];
+
+        return [RowCast::int($row['episodes_at_number']), RowCast::int($row['episodes_at_another']), RowCast::int($row['episodes_without_match']), RowCast::int($row['episodes_fit'])];
+    }
+
+    /** @return array<int, string|null> */
+    private function volumeNames(): array
+    {
+        $out = [];
+        foreach ($this->rows('SELECT number, name FROM media_volumes ORDER BY number') as $row) {
+            $out[RowCast::int($row['number'] ?? null)] = RowCast::nullableString($row['name'] ?? null);
+        }
+
+        return $out;
+    }
+}

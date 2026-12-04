@@ -1,0 +1,1048 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Processors;
+
+use App\Config\Config;
+use App\Core\Database\BuiltQuery;
+use App\Core\Exceptions\AbstractException;
+use App\Core\Files\LongNameFailure;
+use App\Core\Files\TransferFailure;
+use App\Core\Files\TransferOptions;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\WindowsLongPath;
+use App\Core\ScriptTaskApi;
+use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
+use App\Library\FileUse\FileUseInspector;
+use App\Library\FileUse\FileUseVerdict;
+use App\Library\TitleTags\TitleTagProtection;
+use App\Library\TitleTags\TitleTagRunEffect;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Processors\ProvidesCommonServices;
+use App\Tasks\Batch\Contracts\ProcessorInterface;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
+use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Progress\NullBatchProgressListener;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ShortenedNameReport;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\Models\TimeLimit;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Results\TaskResultRecorder;
+use Throwable;
+
+#[ScriptTaskApi('The base class every batch task extends, which supplies dry run, claims, and reporting.')]
+abstract class AbstractBatchProcessor implements ProcessorInterface
+{
+    use ProvidesCommonServices;
+
+    protected readonly ResultHandler $resultHandler;
+
+    private ?BatchContext $currentBatch = null;
+    private ?bool $mutatesFilesCache = null;
+    private ?bool $writesFilesCache = null;
+    private ?bool $stagesOutputCache = null;
+    /** @var array<int, array{key: string, label: string, type: string, scope: string}>|null */
+    private ?array $resultColumnsCache = null;
+
+    /**
+     * The current item's live mutation claim, set by {@see claimFileForMutation()} when the
+     * task decides a change will happen and released by the per-item `finally` in
+     * {@see processBatch()}. The id and path pair is captured at acquire time, so release
+     * targets the identity the claim was planted on even when processItem replaced the
+     * file afterwards.
+     */
+    private ?FileMutationClaim $itemClaim = null;
+    private int $itemClaimMediaFileId = 0;
+    private ?string $itemClaimPath = null;
+    /** @var list<string> */
+    private array $itemClaimAlong = [];
+    private ?FileUseVerdict $itemFileUseVerdict = null;
+
+    /** The safety policy the current item's claim found protecting the file, which its skip names. */
+    private ?TitleTagProtection $itemProtection = null;
+
+    /** Whether the current item's claim found the file gone, which its no-op reports. */
+    private bool $itemGoneBeforeChange = false;
+
+    public function __construct(
+        Config          $config,
+        LoggerInterface $logger,
+        ResultHandler   $resultHandler,
+    ) {
+        $this->initCommonServices($config, $logger);
+        $this->resultHandler = $resultHandler;
+    }
+
+    public function getDefaultBatchMode(): string
+    {
+        return BatchMode::SINGLE;
+    }
+
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::FILESYSTEM;
+    }
+
+    public function getSearchQuery(): ?BuiltQuery
+    {
+        return null;
+    }
+
+    /**
+     * Called after run options are on Config and before discovery, whether by FileFilter or
+     * by QUERY. A convert task seeds or trims the video-group include list here so both
+     * discovery modes consume the same list.
+     *
+     * @return Result<null>
+     */
+    public function prepareDiscovery(): Result
+    {
+        return Result::success('prepareDiscovery: nothing to seed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    final public function processBatch(BatchContext $batch): void
+    {
+        $deadline = $batch->getDeadline();
+        $this->currentBatch = $batch;
+
+        $itemCount = count($batch->getTaskRunFiles());
+        $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
+
+        $this->beforeBatch($batch);
+        if (!$batch->shouldContinueBatch()) {
+            $this->logger->debug('processBatch: batch stopped after beforeBatch', LogCategory::forClass(self::class));
+            return;
+        }
+
+        // Per-file mutation claim: only a task that edits or renames the file in place
+        // takes it, so two workers never mutate the same file at once. The claim is an
+        // atomic 'processing' marker in runtime.job_listed_files (see FileMutationClaim and
+        // TaskQueueRepository::tryClaimFileForProcessing).
+        //
+        // It is acquired at mutation time rather than up front. The task calls
+        // {@see claimFileForMutation()} at the point it has decided a change will happen,
+        // right after its dry-run gate and before the first mutating operation. Checking
+        // whether a change is needed never writes a claim, so a run over files that need
+        // no work performs zero claim transactions. The framework releases whatever was
+        // claimed in the per-item `finally` below, so a claim cannot leak past its item.
+        // Dry runs and file-safe tasks never claim.
+        foreach ($batch->getTaskRunFiles() as $taskRunFile) {
+            // Stop is asked between two files, so the file in work is finished and no other is
+            // started. The files left get no outcome here, and the worker records them as not
+            // reached before the run was canceled.
+            if ($deadline?->stopAsked()) {
+                break;
+            }
+            if ($deadline?->runLimitReached()) {
+                $this->skipNotReached($taskRunFile, $batch, $deadline);
+                continue;
+            }
+            // Library access, before eligibility and before the claim. A run that reached
+            // this loop through `bin/run.php --run` or a schedule never met the launch
+            // refusal, and a run whose targets were discovered after launch could not have
+            // been judged there. Nothing is attempted on a refused item: it resolves as a
+            // read-only skip, which the run's closing sentence counts and names.
+            $refusal = $this->readOnlyRefusal($taskRunFile, $batch);
+            if ($refusal !== null) {
+                $this->logger->debug(
+                    'Skipping "' . $taskRunFile->getRealPath() . '": ' . $refusal,
+                    LogCategory::forClass(self::class),
+                );
+                $batch->setOutcome($taskRunFile, ProcessOutcome::skippedReadOnly()->withReport(FileReport::summary($refusal)));
+                continue;
+            }
+
+            if (!$this->shouldProcessItem($taskRunFile, $batch)) {
+                $this->onSkippedItem($taskRunFile, $batch);
+                $batch->setOutcome($taskRunFile, ProcessOutcome::skipped());
+                continue;
+            }
+
+            $batch->getPacing()?->beforeItem($this->runOptions->getDelaySeconds());
+            if ($deadline?->runLimitReached()) {
+                $this->skipNotReached($taskRunFile, $batch, $deadline);
+                continue;
+            }
+
+            // Fresh claim state per item; claimFileForMutation() fills it when the
+            // task decides to mutate, and the finally releases it.
+            $this->itemClaim = null;
+            $this->itemClaimMediaFileId = 0;
+            $this->itemClaimPath = null;
+            $this->itemClaimAlong = [];
+            $this->itemFileUseVerdict = null;
+            $this->itemProtection = null;
+            $this->itemGoneBeforeChange = false;
+
+            // The FileCaptureScope's open, work and close is one try/finally that every
+            // path traverses, the claim-timeout path and the processItem-failure path
+            // included. The scope token is what keeps capture from staying latched open
+            // and misrouting the job footer, keeps buffered claim-timeout lines, and
+            // releases the per-file claim on an early exit.
+            $fileScope = $batch->getTaskLogCapture()?->beginFileScope();
+            // Announce the item being processed so its File(n/m) banner names the right
+            // file.
+            $batch->getPresenter()?->beginItem($taskRunFile);
+            $startedMediaFileId = $taskRunFile->getMediaFileId() ?? 0;
+            if ($startedMediaFileId > 0) {
+                $batch->getProgressListener()->onItemStarted($startedMediaFileId, $taskRunFile->getRealPath());
+            }
+            try {
+                $deadline?->beginFile();
+                $this->beforeItem($taskRunFile, $batch);
+
+                // FileInstaller reads this to hold the output for Staged Files rather than
+                // install it. Set per item, because a worker drains many runs through one
+                // processor instance.
+                $taskRunFile->setHoldsOutput($this->holdsOutput());
+                $taskRunFile->setTransferProgressCallback($this->transferProgressCallback($taskRunFile->getRealPath()));
+
+                $processResult = $this->processItem($taskRunFile);
+                // A file that changed, or would change, logs its report as its one result
+                // line, the text the task monitor shows, and the processor's own success
+                // message drops to verbose.
+                $reportLine = self::reportLine($processResult);
+                if ($reportLine !== null) {
+                    $processResult = $processResult->withLogLevel(LogLevel::Verbose);
+                }
+                $processResult->log($this->resultHandler, __METHOD__);
+                if ($reportLine !== null) {
+                    $this->logger->info($reportLine);
+                }
+
+                // Safety net for the claim-at-mutation-time contract: a mutating task that
+                // reports a durable change without ever having claimed ran its mutation
+                // unserialized. Observable, never fatal. MutatingTaskMustClaimRule is the
+                // build-time fence, and this catches a claim call on the wrong branch.
+                if ($processResult->isSuccess()
+                    && $this->itemClaim === null
+                    && $this->taskMutatesFiles()
+                    && !$this->runOptions->isDryRun()
+                    && $batch->getFileMutationClaim() !== null) {
+                    $value = $processResult->getValue();
+                    if ($value instanceof ProcessOutcome && $value->changed) {
+                        $this->logger->warning(sprintf(
+                            '%s changed "%s" without claimFileForMutation(). The mutation runs unserialized.',
+                            static::class,
+                            $taskRunFile->getRealPath(),
+                        ), LogCategory::forClass(self::class));
+                    }
+                }
+
+                $refusal = $processResult->isFailure() ? self::longNameRefusal($processResult) : null;
+                $toolRefusal = $processResult->isFailure() ? self::toolRefusal($processResult) : null;
+                if ($this->itemProtection !== null && $this->itemClaim === null) {
+                    // The claim refused the change, whatever the task made of that answer.
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::skippedProtected($this->itemProtection->policyName));
+                } elseif ($refusal !== null) {
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(
+                        FileReport::summary(LongNameFailure::SUMMARY)->withDetail(FileReportDetail::text($refusal->getMessage())),
+                    ));
+                } elseif ($toolRefusal !== null) {
+                    // A tool this file needs cannot run, so the file waits for it rather than fails.
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(
+                        FileReport::summary(FileReport::REASON_TOOL_UNAVAILABLE)->withDetail(FileReportDetail::text($toolRefusal->getMessage())),
+                    ));
+                } elseif ($processResult->isFailure()) {
+                    // The failure's message is the reason the monitor shows under the file,
+                    // so a reader does not have to open the per-file log to learn it.
+                    $stopReason = self::timeLimitStopReason($deadline);
+                    $transferFailure = self::transferFailure($processResult);
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(match (true) {
+                        $stopReason !== null      => FileReport::summary($stopReason),
+                        $transferFailure !== null => self::transferFailureReport($transferFailure),
+                        default                   => FileReport::failure($processResult),
+                    }));
+                } else {
+                    if ($processResult->isDryRunNoOp()) {
+                        // A dry run established that a real run would change something.
+                        $batch->setOutcome($taskRunFile, ProcessOutcome::wouldChange());
+                    } elseif ($processResult->isFileInUseNoOp()) {
+                        // Left alone because something else is writing it, so the item is
+                        // deferred rather than evaluated. The generic no-op branch below
+                        // would report that the task looked and found nothing to do, when
+                        // it never got to look and the next run must retry.
+                        // A cause on the no-op itself, such as a hard link the policy skips,
+                        // names the deferral when no file use check made it.
+                        $cause = $processResult->getFailureReason();
+                        $batch->setOutcome(
+                            $taskRunFile,
+                            match (true) {
+                                $this->itemFileUseVerdict !== null => ProcessOutcome::deferredFor($this->itemFileUseVerdict),
+                                $cause instanceof FileUseCause => ProcessOutcome::deferred($cause, reason: $processResult->getMessage())
+                                    ->withReport(FileReport::summary('Deferred: ' . $cause->phrase())),
+                                default => ProcessOutcome::deferred()->withReport(FileReport::summary(FileReport::REASON_IN_USE)),
+                            },
+                        );
+                    } elseif (
+                        // getStatus() rather than isNoOp()/isFailureOrNoOp(): the
+                        // isFailure() guard above narrows past never, so PHPStan deems
+                        // the check impossible.
+                        $processResult->getStatus() === ResultStatus::NoOp && $batch->getOutcome($taskRunFile) === null) {
+                        // Evaluated successfully but nothing to do. A task says why through
+                        // ItemResult::unchanged(), and a bare no-op reports only the claim's
+                        // own reason, because its log message is not text a person reads.
+                        $batch->setOutcome($taskRunFile, $this->itemGoneBeforeChange
+                            ? ProcessOutcome::unchanged(FileReport::summary(FileReport::REASON_GONE_BEFORE_CHANGE))
+                            : ProcessOutcome::evaluated());
+                    } else {
+                        // Forward the processor's ProcessOutcome, or synthesize a
+                        // neutral evaluated outcome from a bare success Result.
+                        $this->storeItemOutcome($taskRunFile, $batch, $processResult);
+                    }
+
+                    $this->afterItemSuccess($taskRunFile, $batch);
+                }
+            } catch (Throwable $e) {
+                $this->logger->warning('Exception processing item: ' . $e->getMessage(), LogCategory::forClass(self::class));
+                $this->handleItemException($e, $taskRunFile, $batch);
+                $stopReason = self::timeLimitStopReason($deadline);
+                if ($stopReason !== null) {
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($stopReason)));
+                }
+            } finally {
+                // A file stopped at a limit is one that failed or threw with the limit passed.
+                // Work that succeeded keeps its outcome, even when its install finished late.
+                $this->afterItem($taskRunFile, $batch);
+                $deadline?->endFile();
+                // close() flushes the per-file capture and detaches the scope in one
+                // idempotent, finally-safe call.
+                $fileLog = $fileScope?->close();
+                if ($fileLog !== null) {
+                    $taskRunFile->setItemDataValue('__file_log', $fileLog);
+                }
+                // Per-file status is emitted by BatchItemProcessor, after the
+                // authoritative outcome is persisted. Nothing is emitted here.
+                // Release against the identity captured at acquire time, because
+                // processItem may have replaced the file since.
+                if ($this->itemClaim !== null) {
+                    $this->itemClaim->release($this->itemClaimMediaFileId, $this->itemClaimPath, $this->itemClaimAlong);
+                    $this->itemClaim = null;
+                    $this->itemClaimMediaFileId = 0;
+                    $this->itemClaimPath = null;
+                    $this->itemClaimAlong = [];
+                }
+            }
+
+            // It runs whatever Remove Temporary Tracks says, because a task also resets the
+            // shared processors here. The helpers that hold extracted tracks read that option.
+            $this->processItemCleanup($taskRunFile);
+        }
+
+        $this->afterBatch($batch);
+        $this->currentBatch = null;
+    }
+
+    /** Resolves a file the run limit left unreached, and records that the limit applied. */
+    private function skipNotReached(TaskRunFile $taskRunFile, BatchContext $batch, TaskDeadline $deadline): void
+    {
+        $deadline->markRunLimitApplied();
+        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_RUN_TIME_LIMIT)));
+    }
+
+    /**
+     * The task-log line for a file that changed or would change and carries a report, or
+     * null for every other result.
+     *
+     * @param Result<mixed> $result
+     */
+    private static function reportLine(Result $result): ?string
+    {
+        if (!$result->isSuccess()) {
+            return null;
+        }
+        $outcome = $result->getValue();
+        if (!$outcome instanceof ProcessOutcome || !($outcome->changed || $outcome->wouldChange) || $outcome->report === null) {
+            return null;
+        }
+        $line = $outcome->report->toLogLine();
+
+        return $line === '' ? null : $line;
+    }
+
+    /** The reason a failed file names when a time limit stopped it, or null when none did. */
+    private static function timeLimitStopReason(?TaskDeadline $deadline): ?string
+    {
+        $limit = $deadline?->reachedLimit();
+        if ($deadline === null || $limit === null) {
+            return null;
+        }
+        if ($limit === TimeLimit::PerRun) {
+            $deadline->markRunLimitApplied();
+        }
+        return $deadline->stopReason($limit);
+    }
+
+    /**
+     * The command in a failure's cause chain that never ran because its tool cannot run, or
+     * null. {@see \App\Core\Process\CommandRunner} gives that failure the tool as its reason.
+     *
+     * @param Result<mixed> $failure
+     * @return Result<mixed>|null
+     */
+    private static function toolRefusal(Result $failure): ?Result
+    {
+        for ($result = $failure; $result !== null; $result = $result->getCause()) {
+            if ($result->getFailureReason() instanceof ExternalTool) {
+                return $result;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The Result in `$failure`'s cause chain that {@see \App\Core\Files\FileTransfer} gave a
+     * {@see TransferFailure} reason, because a share stopped answering or the read-only
+     * attribute refused a move, or null.
+     *
+     * @param Result<mixed> $failure
+     * @return Result<mixed>|null
+     */
+    private static function transferFailure(Result $failure): ?Result
+    {
+        for ($result = $failure; $result !== null; $result = $result->getCause()) {
+            if ($result->getFailureReason() instanceof TransferFailure) {
+                return $result;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The report of a file whose move or copy failed for a {@see TransferFailure} reason. The
+     * failure's first line is the sentences that say what happened and what to do, and its
+     * later lines are the system's own words, which the monitor shows as output.
+     *
+     * @param Result<mixed> $failure
+     */
+    private static function transferFailureReport(Result $failure): FileReport
+    {
+        $reason = $failure->getFailureReason();
+        $summary = $reason instanceof TransferFailure ? $reason->summary() : $failure->getMessage();
+        $lines = preg_split('/\R/u', trim($failure->getMessage()), 2) ?: [''];
+        $report = FileReport::summary($summary)->withDetail(FileReportDetail::text(trim($lines[0])));
+        $technical = trim($lines[1] ?? '');
+
+        return $technical === '' ? $report : $report->withDetail(FileReportDetail::output($technical));
+    }
+
+    /**
+     * The outermost Result in `$failure`'s cause chain that refused a name, or null. A
+     * processor that wraps the refusal still skips the file before any tool runs.
+     *
+     * @param Result<mixed> $failure
+     * @return Result<mixed>|null
+     */
+    private static function longNameRefusal(Result $failure): ?Result
+    {
+        for ($result = $failure; $result !== null; $result = $result->getCause()) {
+            if ($result->getFailureReason() === LongNameFailure::Refused) {
+                return $result;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A skipped item whose reason is its report and reaches the per-file task log. The
+     * level is Info because the task-log capture records Info and above.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    protected function skippedItem(TaskSkip|string $reason, string $category): Result
+    {
+        return ItemResult::skipped($reason)->withCategory($category);
+    }
+
+    /**
+     * Claim the per-file mutation lock for the item the task is about to change.
+     *
+     * The contract: a mutating task calls this at the point it has decided a change will
+     * happen, right after its dry-run gate and before the first mutating operation. Merely
+     * checking whether a change is needed must never claim. The framework releases the
+     * claim in the per-item `finally` once the item is done, so a task never releases
+     * explicitly and a claim cannot leak.
+     *
+     * It is a success no-op on a dry run, a file-safe task, a job-less run, and a repeat call
+     * for the same item. A file a title tag safety policy protects is refused first, with or
+     * without a job, because a policy may have been added since the run started. Evaluation runs
+     * unclaimed, so the file may have been mutated or renamed by another worker between the
+     * decision and the acquire. After acquiring, this re-verifies the file still exists and
+     * returns a no-op Result when it vanished, which the task returns as-is: the item resolves
+     * evaluated and the next run re-evaluates the file's new state. A claim held by a live
+     * worker past the timeout returns a failure Result, which the task also returns as-is,
+     * and the item resolves failed rather than being dropped.
+     *
+     * Usage inside processItem(), immediately before mutating:
+     *
+     *     $claim = $this->claimFileForMutation($taskRunFile);
+     *     if ($claim->isFailureOrNoOp()) {
+     *         return $claim;
+     *     }
+     *
+     * The ProcessOutcome side of the declared union is never populated. It exists so the
+     * non-success passthrough type-checks against processItem()'s declared
+     * Result<ProcessOutcome> without re-wrapping at every call site.
+     *
+     * @param list<string> $alsoChanges Other files the mutation moves with this one, whose use
+     *        or protection holds this item too, as renaming a folder link moves every file below it.
+     *        Each is claimed with the item, so no other run changes it meanwhile, and the run
+     *        lists it while it holds it. See docs/TASK_ENGINE.md "Files that move along".
+     * @return Result<ProcessOutcome|null>
+     */
+    protected function claimFileForMutation(TaskRunFile $taskRunFile, array $alsoChanges = []): Result
+    {
+        if ($this->runOptions->isDryRun() || !$this->taskMutatesFiles()) {
+            return Result::success('Claim not needed (dry run / file-safe task).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($this->itemClaim !== null) {
+            return Result::success('File already claimed for this item.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $protected = $this->refuseProtected([$taskRunFile->getRealPath(), ...$alsoChanges]);
+        if ($protected->isFailureOrNoOp()) {
+            return $protected;
+        }
+
+        // The file as the tool is about to read it, which the install compares before the file
+        // goes to the trash, with a job or without one.
+        $taskRunFile->noteOriginalAsRead();
+
+        // Read the batch context tolerantly: a directly-invoked processItem() has no batch
+        // and therefore nothing to claim against, the same no-op as a job-less run.
+        $claim = $this->currentBatch?->getFileMutationClaim();
+        if ($claim === null) {
+            return Result::success('Claim skipped (no job-bound claim backend).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $mediaFileId = $taskRunFile->getMediaFileId() ?? 0;
+        $path = $taskRunFile->getRealPath();
+        $claimTimeout = $this->config->settingInt('tasks.file_lock_timeout_seconds');
+
+        $claimResult = $claim->acquire($mediaFileId, $path, $claimTimeout, $alsoChanges)
+            ->log($this->resultHandler, __METHOD__);
+        if ($claimResult->isFailure()) {
+            return $claimResult;
+        }
+
+        // Register for the framework's finally-release BEFORE the staleness check,
+        // so even the vanished-file branch releases through the one exit path.
+        $this->itemClaim = $claim;
+        $this->itemClaimMediaFileId = $mediaFileId;
+        $this->itemClaimPath = $path;
+        $this->itemClaimAlong = $alsoChanges;
+
+        // Stale-decision guard: evaluation ran unclaimed, so another worker may
+        // have renamed/replaced the file since the task decided to mutate it. A link whose
+        // target moved earlier in the same run is still there to move. A file whose folder an
+        // earlier item moved is checked where it is now.
+        $currentPath = $this instanceof RelocatesSourcesInterface && $path !== ''
+            ? ($this->relocatedSource($path) ?? $path)
+            : $path;
+        if ($currentPath !== '' && !file_exists(WindowsLongPath::forPhp($currentPath)) && !is_link(WindowsLongPath::forPhp($currentPath))) {
+            $this->itemGoneBeforeChange = true;
+            return Result::noOp(
+                'File changed since evaluation ("' . $path . '"). Mutation is skipped.',
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // Second half of the same staleness question. The batch-admission in-use check ran
+        // before the batch started, so an external writer that arrived since would
+        // otherwise be discovered by overwriting its work. Asked again here, the last
+        // instruction before the file is mutated, the window shrinks from the whole batch
+        // to the next few microseconds. Only an InUse skips; an Unknown proceeds, as at
+        // admission.
+        // Non-nullsafe: the claim lookup above already returned when there was no
+        // batch, so reaching here proves the context exists.
+        // A file an earlier item moved with its folder has moved already, so its use decides
+        // nothing, and deferring it would leave its row at the old path.
+        $inspector = $this->currentBatch->getFileUseInspector();
+        if ($inspector !== null && $currentPath !== '' && $currentPath === $path && $this->runOptions->isCheckFileUse()) {
+            $verdict = self::firstInUse($inspector, $currentPath, $alsoChanges);
+            if ($verdict !== null) {
+                $this->itemFileUseVerdict = $verdict;
+                return Result::fileInUseNoOp(
+                    'Skipping mutation of "' . $path . '": ' . $verdict->describe() . '.',
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return Result::success('File claimed for mutation.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * A no-op naming the policy when one protects any of these files now, and a failure when
+     * the policies cannot be read.
+     *
+     * @param list<string> $paths
+     * @return Result<ProcessOutcome|null>
+     */
+    private function refuseProtected(array $paths): Result
+    {
+        $policies = $this->currentBatch?->getTitleTagPolicies();
+        if ($policies === null) {
+            return Result::success('No safety policies outside a task run.', LogLevel::Debug);
+        }
+        foreach ($paths as $path) {
+            $protection = $policies->protectionOf($path, $this->titleTagRunEffect())->log($this->resultHandler, __METHOD__);
+            if ($protection->isFailure()) {
+                return Result::databaseFailure('Could not read the safety policies')->withCause($protection);
+            }
+            $this->itemProtection = $protection->getValue();
+            if ($this->itemProtection !== null) {
+                return Result::noOp(sprintf('Skipping the change to "%s": the safety policy "%s" protects it.', $path, $this->itemProtection->policyName))
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return Result::success('No safety policy protects the file.', LogLevel::Debug);
+    }
+
+    /**
+     * The outcome of a file whose folder the task would move whole, when a safety policy
+     * protects anything in that folder now, or null. A dry run is judged as one.
+     *
+     * @return Result<ProcessOutcome|null>
+     */
+    protected function folderRefusal(string $folder): Result
+    {
+        $policies = $this->currentBatch?->getTitleTagPolicies();
+        if ($policies === null) {
+            return Result::success('No safety policies outside a task run.', LogLevel::Debug);
+        }
+        $protection = $policies->protectionOfFolder($folder, $this->titleTagRunEffect())->log($this->resultHandler, __METHOD__);
+        if ($protection->isFailure()) {
+            return $protection;
+        }
+        $named = $protection->getValue();
+
+        return $named === null
+            ? Result::success('No safety policy protects the folder.', LogLevel::Debug)
+            : Result::successWithObject(ProcessOutcome::skippedProtected($named->policyName), '', LogLevel::Debug);
+    }
+
+    /** What this run does to the files it is given, as the safety policies judge it. */
+    private function titleTagRunEffect(): TitleTagRunEffect
+    {
+        return new TitleTagRunEffect(
+            changesFiles: $this->taskWritesFiles() && $this->taskMutatesFiles(),
+            removesFiles: $this->taskRemovesFiles(),
+            dryRun      : $this->runOptions->isDryRun(),
+        );
+    }
+
+    /**
+     * The skip to return when a safety policy keeps one of these files from being replaced, or
+     * null. A task that writes over a name another file holds asks it first.
+     *
+     * @param list<string> $paths
+     * @return Result<ProcessOutcome|null>
+     */
+    protected function replacementRefusal(array $paths): Result
+    {
+        $policies = $this->currentBatch?->getTitleTagPolicies();
+        if ($policies === null) {
+            return Result::success('No safety policies outside a task run.', LogLevel::Debug);
+        }
+        foreach ($paths as $path) {
+            $protection = $policies->protectionFromReplacement($path)->log($this->resultHandler, __METHOD__);
+            if ($protection->isFailure()) {
+                return $protection;
+            }
+            $named = $protection->getValue();
+            if ($named !== null) {
+                return Result::successWithObject(ProcessOutcome::skippedProtected($named->policyName), '', LogLevel::Debug);
+            }
+        }
+
+        return Result::success('No safety policy protects a replaced file.', LogLevel::Debug);
+    }
+
+    /**
+     * The first in-use verdict for the file or one it moves with, or null when none is in use.
+     * A verdict for another file names that file, because the deferral is reported on this one.
+     *
+     * @param list<string> $alsoChanges
+     */
+    private static function firstInUse(FileUseInspector $inspector, string $path, array $alsoChanges): ?FileUseVerdict
+    {
+        foreach ([$path, ...$alsoChanges] as $inspected) {
+            $verdict = $inspector->inspect($inspected);
+            if (!$verdict->isInUse()) {
+                continue;
+            }
+            if ($inspected === $path) {
+                return $verdict;
+            }
+
+            return FileUseVerdict::inUse(
+                $verdict->source,
+                '"' . basename($inspected) . '" moves with it: ' . $verdict->reason,
+                $verdict->cause,
+                $verdict->connectionType,
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * The reason this item may not be written, or null when it may be.
+     *
+     * A task that writes none of the user's files is never asked, which is what keeps every
+     * finder, analyzer and report running while access is read only. A dry run is not asked
+     * either: it writes nothing, so reporting what a real run would do is still true and
+     * still useful, and the real run is refused at its own launch. The item's folder is judged
+     * where it lands, so a linked folder into a read-only library is skipped too.
+     *
+     * See docs/LIBRARY_ACCESS.md "The three layers".
+     */
+    private function readOnlyRefusal(TaskRunFile $taskRunFile, BatchContext $batch): ?string
+    {
+        if (!$this->taskWritesFiles() || $this->runOptions->isDryRun()) {
+            return null;
+        }
+
+        $policy = $batch->getWritePolicy();
+        if ($policy === null) {
+            return null;
+        }
+
+        $path = $taskRunFile->getRealPath();
+        if ($path === '') {
+            return null;
+        }
+
+        $verdict = $policy->placementVerdictFor($path);
+
+        return $verdict->isRefused() ? $verdict->message : null;
+    }
+
+    /**
+     * Whether this task writes the user's files, read from its own {@see Task} attribute
+     * and cached. It defaults to true when the attribute is absent, which is the same
+     * fail-closed direction {@see \App\Tasks\Execution\Models\TaskDefinition} takes.
+     */
+    private function taskWritesFiles(): bool
+    {
+        if ($this->writesFilesCache !== null) {
+            return $this->writesFilesCache;
+        }
+
+        $attributes = (new \ReflectionClass(static::class))->getAttributes(Task::class);
+        $instance = $attributes === [] ? null : $attributes[0]->newInstance();
+        $this->writesFilesCache = $instance instanceof Task ? $instance->writesFiles : true;
+
+        return $this->writesFilesCache;
+    }
+
+    /** Whether this task takes its files out of the library, read from its own {@see Task} attribute. */
+    private function taskRemovesFiles(): bool
+    {
+        $attributes = (new \ReflectionClass(static::class))->getAttributes(Task::class);
+        $instance = $attributes === [] ? null : $attributes[0]->newInstance();
+
+        return $instance instanceof Task && $instance->removesFiles;
+    }
+
+    /**
+     * Whether this run holds each verified output for Accept or Reject in Staged Files: a
+     * live run of a task that declares `stagesOutput`, with Auto-accept Output off.
+     */
+    protected function holdsOutput(): bool
+    {
+        return $this->taskStagesOutput() && !$this->runOptions->isAutoAccept() && !$this->runOptions->isDryRun();
+    }
+
+    /**
+     * Whether this task can hold its output in Staged Files, read from its own {@see Task}
+     * attribute and cached. It defaults to false, which installs the output as before.
+     */
+    private function taskStagesOutput(): bool
+    {
+        if ($this->stagesOutputCache !== null) {
+            return $this->stagesOutputCache;
+        }
+
+        $attributes = (new \ReflectionClass(static::class))->getAttributes(Task::class);
+        $instance = $attributes === [] ? null : $attributes[0]->newInstance();
+        $this->stagesOutputCache = $instance instanceof Task && $instance->stagesOutput;
+
+        return $this->stagesOutputCache;
+    }
+
+    /**
+     * Whether this task edits or renames the file in place, read from its own {@see Task}
+     * attribute and cached. A mutating task takes a per-file lock so two never touch the
+     * same file at once, and a file-safe task skips locking. It defaults to true when the
+     * attribute is absent, so the guard fails closed.
+     */
+    private function taskMutatesFiles(): bool
+    {
+        if ($this->mutatesFilesCache !== null) {
+            return $this->mutatesFilesCache;
+        }
+
+        $attributes = (new \ReflectionClass(static::class))->getAttributes(Task::class);
+        $instance = $attributes === [] ? null : $attributes[0]->newInstance();
+        $this->mutatesFilesCache = $instance instanceof Task ? $instance->mutatesFiles : true;
+
+        return $this->mutatesFilesCache;
+    }
+
+    /**
+     * Runs after every file, and the default does nothing. A task overrides it to delete the
+     * file's temporary files and to reset the processors it shares with later tasks.
+     */
+    public function processItemCleanup(TaskRunFile $taskRunFile): void {}
+
+    /** @return Result<ProcessOutcome> */
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        return Result::noOp();
+    }
+
+    /** Returns the current batch's claim backend for additional file mutations. */
+    protected function getFileMutationClaim(): ?FileMutationClaim
+    {
+        return $this->currentBatch?->getFileMutationClaim();
+    }
+
+    /** Returns the current batch's result sink, or null outside a batch or a job-less run. */
+    protected function getResultRecorder(): ?TaskResultRecorder
+    {
+        return $this->currentBatch?->getResultRecorder();
+    }
+
+    protected function getCurrentBatchContext(): BatchContext
+    {
+        if ($this->currentBatch === null) {
+            // @phpstan-ignore-next-line (a developer error, called outside processBatch())
+            throw new \LogicException('Batch context is not available outside processBatch().');
+        }
+
+        return $this->currentBatch;
+    }
+
+    /**
+     * Transfer options that narrate this file's copy on the job row while it happens.
+     *
+     * They exist for the transfers that can take minutes: a move or import across drives, a
+     * trash hop to another disk. A same-drive rename never calls the callback, and neither
+     * does a copy that finishes inside
+     * {@see \App\Config\SettingsRegistry::TRANSFER_PROGRESS_AFTER_SECONDS}. After that the
+     * engine reports at most every
+     * {@see \App\Config\SettingsRegistry::TRANSFER_PROGRESS_MIN_INTERVAL_SECONDS}, so
+     * passing this costs nothing on the fast path and is what shows progress on the slow
+     * one.
+     *
+     * `$preserveMtime` is for a transfer that relocates a file rather than replacing it: a
+     * move, a copy, an import. {@see \App\Library\Scanner\FileChangeClassifier} calls
+     * a file unchanged only when its size and its mtime both still match the row, so a
+     * cross-device move that let the mtime become the current time would re-enrich every
+     * file it moved on the next scan, mediainfo included. It is not for an install: a new
+     * version is a new file, and dating it to the old one would hide the change from the
+     * scanner that has to notice it.
+     */
+    protected function transferOptions(
+        string $label,
+        string $filePath,
+        bool   $preserveMtime = false,
+    ): TransferOptions {
+        $progress = $this->transferProgressCallback($filePath);
+
+        return new TransferOptions(
+            preserveMtime: $preserveMtime,
+            progress: static function (int $bytesDone, int $bytesTotal) use ($progress, $label): void {
+                $progress($label, $bytesDone, $bytesTotal);
+            },
+            label: $label,
+        );
+    }
+
+    /**
+     * Forwards a file's transfer hops to the current batch listener.
+     * @return \Closure(string $label, int $bytesDone, int $bytesTotal): void
+     */
+    private function transferProgressCallback(string $filePath): \Closure
+    {
+        // Not getCurrentBatchContext(), which throws outside processBatch(). processItem()
+        // is a public entry point that a test and the single-item path drive directly, and
+        // a task must not refuse to move a file because nothing is listening to its
+        // progress. No batch means no listener, and so a silent transfer, which is what a
+        // run without live updates asked for.
+        $listener = $this->currentBatch?->getProgressListener() ?? new NullBatchProgressListener();
+
+        return static function (string $label, int $bytesDone, int $bytesTotal) use ($listener, $filePath): void {
+            $listener->onFileTransferProgress($filePath, $bytesDone, $bytesTotal, $label);
+        };
+    }
+
+    protected function beforeBatch(BatchContext $batch): void {}
+
+    protected function afterBatch(BatchContext $batch): void {}
+
+    protected function beforeItem(TaskRunFile $taskRunFile, BatchContext $batch): void {}
+
+    protected function afterItemSuccess(TaskRunFile $taskRunFile, BatchContext $batch): void {}
+
+    protected function afterItem(TaskRunFile $taskRunFile, BatchContext $batch): void {}
+
+    protected function shouldProcessItem(TaskRunFile $taskRunFile, BatchContext $batch): bool
+    {
+        return true;
+    }
+
+    protected function onSkippedItem(TaskRunFile $taskRunFile, BatchContext $batch): void
+    {
+        $batch->setOutcome($taskRunFile, ProcessOutcome::skipped());
+    }
+
+    /**
+     * @throws Throwable
+     */
+    protected function handleItemException(Throwable $e, TaskRunFile $taskRunFile, BatchContext $batch): void
+    {
+        if ($e instanceof AbstractException) {
+            $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($e->getMessage())));
+            return;
+        }
+        // @phpstan-ignore-next-line (re-throw unhandled exception type)
+        throw $e;
+    }
+
+
+    /**
+     * Store a group-level aggregate result for the current job, called from beforeBatch().
+     * Returns the group row id, for linking files to it, or 0 when the run has no result
+     * recorder or the write failed.
+     *
+     * @param array<string, mixed> $values
+     */
+    protected function recordGroupResult(string $groupKey, ?string $label, array $values): int
+    {
+        $recorder = $this->getCurrentBatchContext()->getResultRecorder();
+        if ($recorder === null) {
+            $this->logger->debug('recordGroupResult: no result recorder. Recording is skipped.', LogCategory::forClass(self::class));
+            return 0;
+        }
+
+        // Snapshot the task's declared attribute result columns on first record. It is a
+        // no-op for a task that declares none, such as the generic Find task, which
+        // declares its dynamic columns through recordResultColumns().
+        $recorder->declareColumns($this->taskAttributeResultColumns());
+
+        return $recorder->recordGroup($groupKey, $label, $values);
+    }
+
+    /**
+     * Declare this run's result columns explicitly, for a task whose columns are dynamic
+     * rather than knowable from the static #[Task] attribute. The generic Find task is one:
+     * its columns are the active filter preset's print fields. Write-once per run, and safe
+     * to call repeatedly.
+     *
+     * @param array<int, array{key: string, label: string, type: string, scope: string}> $columns
+     */
+    protected function recordResultColumns(array $columns): void
+    {
+        $recorder = $this->getCurrentBatchContext()->getResultRecorder();
+        $recorder?->declareColumns($columns);
+    }
+
+    /**
+     * Read the task's #[Task] resultColumns attribute, cached. Empty when the task declares
+     * none.
+     *
+     * @return array<int, array{key: string, label: string, type: string, scope: string}>
+     */
+    private function taskAttributeResultColumns(): array
+    {
+        if ($this->resultColumnsCache !== null) {
+            return $this->resultColumnsCache;
+        }
+
+        $attributes = (new \ReflectionClass(static::class))->getAttributes(Task::class);
+        $instance = $attributes === [] ? null : $attributes[0]->newInstance();
+        $this->resultColumnsCache = $instance instanceof Task ? $instance->resultColumns : [];
+
+        return $this->resultColumnsCache;
+    }
+
+    /**
+     * Link a media file to its result group with optional per-file values, called from
+     * processItem() for every item in a flagged group. A no-op when the run has no result
+     * recorder.
+     *
+     * @param array<string, mixed> $fileValues
+     */
+    protected function recordFileResult(TaskRunFile $item, ?int $groupId, array $fileValues = []): void
+    {
+        $recorder = $this->getCurrentBatchContext()->getResultRecorder();
+        if ($recorder === null) {
+            return;
+        }
+
+        $mediaFileId = $item->getMediaFileId();
+        if ($mediaFileId === null || $mediaFileId < 1) {
+            return;
+        }
+
+        // Snapshot the task's declared attribute result columns on first record.
+        $recorder->declareColumns($this->taskAttributeResultColumns());
+
+        $recorder->recordFile($mediaFileId, $groupId, $fileValues);
+    }
+
+    /**
+     * Whether the task's own query selected this run's files, so a per-file check in PHP
+     * repeats the SQL prefilter. A query-mode default counts, and explicit targets do not.
+     */
+    protected function shouldSkipFiltering(): bool
+    {
+        return SearchMode::filesComeFromQuery($this->runOptions, $this);
+    }
+
+    /**
+     * Store the processing outcome on the BatchContext: the ProcessOutcome payload from a
+     * successful Result, or a neutral evaluated outcome when the Result carries none. A
+     * task that changes something must return an explicit `ProcessOutcome::changed()`. An
+     * install that shortened the file's name adds both names to the report.
+     *
+     * @param Result<mixed> $processResult
+     */
+    private function storeItemOutcome(TaskRunFile $taskRunFile, BatchContext $batch, Result $processResult): void
+    {
+        // Do not overwrite an outcome already set by beforeBatch(), which carries a
+        // resolution, an effect or a report beyond the bare evaluated default.
+        $existing = $batch->getOutcome($taskRunFile);
+        if ($existing !== null && (!$existing->isEvaluated() || $existing->hasEffect() || $existing->needsUpdate || $existing->report !== null)) {
+            return;
+        }
+        if ($processResult->isSuccess()) {
+            $value = $processResult->getValue();
+            if ($value instanceof ProcessOutcome) {
+                $batch->setOutcome($taskRunFile, ShortenedNameReport::annotate($value, $taskRunFile->getReplacement()));
+                return;
+            }
+        }
+        $batch->setOutcome($taskRunFile, ProcessOutcome::evaluated());
+    }
+}

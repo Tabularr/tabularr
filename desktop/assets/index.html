@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en" class="has-app-title-bar">
+<head>
+<meta charset="utf-8">
+<title>Tabularr</title>
+<!--
+  The splash, and the only page this shell ships.
+
+  Everything else in the window is the app itself, served by PHP. This page covers the gap
+  between the program opening and the server answering, which on a cold disk is not instant.
+  The supervisor renders php.ini, clears orphaned servers and pre-flights the ports before
+  frankenphp binds anything.
+
+  Its colors are the logo kit's, hard-coded, because it renders before any of the app's
+  stylesheets has been fetched. The ground is the app icon's slate, so the window opens as the
+  icon does, and the mark is the icon's grid drawn in HTML so its cells can move, at the icon's
+  own proportions in the kit's paper, teal and gold. The cells pop in from the top left corner
+  to the bottom right, hold the logo, and fold away the same way. With reduced motion it is the
+  icon at rest.
+
+  The kit's wordmark sits under the grid as the stacked lockup sets it, at a cap height of a
+  tile and a half with a tile of space above it. brand/logo/icons.py copies it here. A normal
+  start says nothing more. The line under the wordmark is for a start with something to say: a
+  shutdown still in progress, a start that is taking long, or why it failed. It keeps its
+  height while empty, so the lockup does not move when a line appears.
+
+  The strip at the top is its title bar, for when the window has no system title bar. It
+  carries `data-window-controls`, so src/title_bar.rs hides the system's, and the class on
+  <html> is the default that the shell's answer corrects.
+
+  Start Server shows while the Server is down and the window can start it, which the shell says
+  with `shell://can-start`: on Linux while polkit can start the service, and on Windows and macOS
+  after a start that failed.
+-->
+<style>
+    html, body {
+        height: 100%;
+        margin: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        background: #39424c;
+        color: #d2d6dc;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        justify-content: safe center;
+        gap: 1.25rem;
+        overflow-y: auto;
+        font: 400 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+        text-align: center;
+        padding: 2rem;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    /* A text longer than the window scrolls. Shrunk to fit, its box would end above its last lines
+       and the button would lie over them. */
+    body > * {
+        flex-shrink: 0;
+    }
+
+    /* The icon's grid on the window's slate, as the icon draws it on its tile: a cell is a
+       quarter of the grid and a gap an eighth. */
+    .mark {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        gap: 12px;
+        width: 96px;
+        height: 96px;
+    }
+
+    .mark span {
+        border-radius: 20%;
+        background: #f2f2f2;
+        animation: mark-wave 2.2s ease infinite both;
+    }
+
+    .mark span:nth-child(n + 4):nth-child(-n + 5) {
+        background: #1c998d;
+    }
+
+    .mark span:nth-child(6) {
+        background: #f8c143;
+    }
+
+    /* Each cell starts a tenth of a second after the one up or left of it. */
+    .mark span:nth-child(2),
+    .mark span:nth-child(4) {
+        animation-delay: 0.1s;
+    }
+
+    .mark span:nth-child(3),
+    .mark span:nth-child(5),
+    .mark span:nth-child(7) {
+        animation-delay: 0.2s;
+    }
+
+    .mark span:nth-child(6),
+    .mark span:nth-child(8) {
+        animation-delay: 0.3s;
+    }
+
+    .mark span:nth-child(9) {
+        animation-delay: 0.4s;
+    }
+
+    @keyframes mark-wave {
+        0% {
+            transform: scale(0.2);
+            opacity: 0;
+        }
+
+        15%,
+        62% {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        78%,
+        100% {
+            transform: scale(0.2);
+            opacity: 0;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mark span {
+            animation: none;
+        }
+    }
+
+    .lockup {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 23.5px;
+    }
+
+    .wordmark {
+        display: block;
+        width: 198px;
+        height: auto;
+    }
+
+    #message {
+        max-width: 46ch;
+        min-height: 1.5em;
+        margin: 0;
+        white-space: pre-line;
+        -webkit-user-select: text;
+        user-select: text;
+    }
+
+    #message.is-failure {
+        max-width: 64ch;
+        color: #f0a0a0;
+        text-align: left;
+    }
+
+    #start {
+        border: 1px solid #1c998d;
+        border-radius: 6px;
+        padding: 0.5rem 1.25rem;
+        background: #1c998d;
+        color: #fff;
+        font: 500 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+        cursor: pointer;
+    }
+
+    #start:hover {
+        background: #22b3a5;
+    }
+
+    #start[hidden] {
+        display: none;
+    }
+
+    .title-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 40px;
+        display: none;
+        justify-content: flex-end;
+    }
+
+    .has-app-title-bar .title-bar {
+        display: flex;
+    }
+
+    .title-bar button {
+        width: 46px;
+        border: 0;
+        padding: 0;
+        background: transparent;
+        color: inherit;
+        font: 400 16px/1 system-ui, "Segoe UI", sans-serif;
+    }
+
+    .title-bar button:hover {
+        background: #48525d;
+    }
+
+    .title-bar button.close:hover {
+        background: #c42b1c;
+        color: #fff;
+    }
+</style>
+</head>
+<body>
+    <div class="title-bar" data-window-controls>
+        <button type="button" data-window-action="minimize" title="Minimize" aria-label="Minimize">&#x2013;</button>
+        <button type="button" data-window-action="maximize" title="Maximize" aria-label="Maximize">&#x25A1;</button>
+        <button type="button" class="close" data-window-action="close" title="Close" aria-label="Close">&#x2715;</button>
+    </div>
+    <div class="lockup">
+        <div class="mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <img class="wordmark" src="tabularr-wordmark.svg" width="198" height="37" alt="Tabularr">
+    </div>
+    <p id="message" role="status"></p>
+    <button type="button" id="start" hidden>Start Server</button>
+
+<script type="module">
+    const message = document.getElementById('message');
+    const start = document.getElementById('start');
+    const listen = window.__TAURI__?.event?.listen;
+    const invoke = window.__TAURI__?.core?.invoke;
+
+    // Only a changed text is written, because the shell tells a failure again and a status region
+    // is read out on every write.
+    const say = (text) => {
+        if (message.textContent !== text) {
+            message.textContent = text;
+        }
+    };
+
+    if (typeof listen === 'function') {
+        listen('shell://starting', (event) => {
+            message.classList.remove('is-failure');
+            say(String(event.payload ?? ''));
+            start.hidden = true;
+        });
+
+        listen('shell://failed', (event) => {
+            message.classList.add('is-failure');
+            say(String(event.payload ?? ''));
+        });
+
+        listen('shell://can-start', (event) => {
+            start.hidden = event.payload !== true || typeof invoke !== 'function';
+        });
+    }
+
+    start.addEventListener('click', () => {
+        start.hidden = true;
+        Promise.resolve(invoke('start_server')).catch((error) => {
+            message.classList.add('is-failure');
+            message.textContent = String(error);
+        });
+    });
+
+    // The strip moves the window and its buttons do what the system's would. The move starts once
+    // the press travels, as in app/desktop-window, so a double click still reaches the page.
+    const current = window.__TAURI__?.window?.getCurrentWindow?.();
+    if (current) {
+        const bar = document.querySelector('.title-bar');
+        let held = null;
+        bar.addEventListener('mousedown', (event) => {
+            if (event.button !== 0 || event.target !== bar) {
+                return;
+            }
+            event.preventDefault();
+            held = event.detail === 2 ? null : {x: event.screenX, y: event.screenY};
+            if (event.detail === 2) {
+                current.toggleMaximize().catch(() => {});
+            }
+        });
+        document.addEventListener('mousemove', (event) => {
+            if (!held || (event.buttons & 1) === 0
+                || Math.abs(event.screenX - held.x) + Math.abs(event.screenY - held.y) < 4) {
+                return;
+            }
+            held = null;
+            current.startDragging().catch(() => {});
+        });
+        document.addEventListener('mouseup', () => {
+            held = null;
+        });
+        for (const button of bar.querySelectorAll('[data-window-action]')) {
+            button.addEventListener('click', () => {
+                const action = button.dataset.windowAction;
+                const call = action === 'minimize' ? current.minimize()
+                    : action === 'maximize' ? current.toggleMaximize()
+                    : current.close();
+                call.catch(() => {});
+            });
+        }
+    }
+</script>
+</body>
+</html>

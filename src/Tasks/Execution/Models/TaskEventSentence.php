@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution\Models;
+
+use App\Core\Utils\CountFormatter;
+
+/**
+ * Builds the concise, action-naming sentence stored for a batch-task outcome.
+ *
+ * The job log keeps the engine's full counter transcript. An event names the task the user
+ * chose, uses its declared result verb, and states only the meaningful outcome.
+ */
+final class TaskEventSentence
+{
+    public static function forSummary(TaskRunSummary $summary, TaskDefinition $definition): string
+    {
+        if ($summary->runTimeLimitReachedSeconds > 0) {
+            return $summary->terminalMessage();
+        }
+
+        if ($summary->closingSentence !== null && trim($summary->closingSentence) !== '') {
+            return trim($summary->closingSentence);
+        }
+
+        $label = $definition->getLabel();
+        $checked = max(0, $summary->evaluated + $summary->failed);
+        if ($summary->failed > 0) {
+            $failure = self::files($summary->failed, 'failed');
+            if ($summary->changed > 0) {
+                return sprintf(
+                    "'%s' finished with %s; %s.",
+                    $label,
+                    $failure,
+                    self::partOfWhole($summary->changed, $checked, $definition->getChangeVerb()),
+                );
+            }
+
+            return sprintf("'%s' finished with %s.", $label, $failure);
+        }
+
+        if ($summary->changed > 0) {
+            return sprintf(
+                "'%s' finished: %s.",
+                $label,
+                self::partOfWhole($summary->changed, $checked, $definition->getChangeVerb()),
+            );
+        }
+
+        if ($summary->wouldChange > 0) {
+            return sprintf(
+                "Dry run of '%s' finished: %s.",
+                $label,
+                self::partOfWhole($summary->wouldChange, $checked, 'would be ' . $definition->getChangeVerb()),
+            );
+        }
+
+        // A finder counts its matches in its own words, as its run summary does.
+        if ($summary->matched > 0) {
+            return sprintf(
+                "'%s' finished: %s %s of %s %s.",
+                $label,
+                CountFormatter::format(min($summary->matched, $checked)),
+                $definition->getChangeVerb(),
+                CountFormatter::format($checked),
+                $definition->getProcessedVerb(),
+            );
+        }
+
+        if ($summary->accomplishedNothingBecauseFilesWereBusy() || $summary->scopeIncomplete) {
+            return sprintf("'%s' finished: %s", $label, lcfirst($summary->terminalMessage()));
+        }
+
+        $outcome = match ($definition->getResultProfile()) {
+            TaskResultProfile::Finder => 'no matches were found',
+            TaskResultProfile::Metadata => 'no changes were needed',
+            default => 'nothing was changed',
+        };
+
+        return sprintf(
+            "'%s' finished: %s checked; %s.",
+            $label,
+            CountFormatter::withNoun($checked, 'file was', 'files were'),
+            $outcome,
+        );
+    }
+
+    private static function partOfWhole(int $part, int $whole, string $verb): string
+    {
+        if ($part >= $whole) {
+            return self::files($whole, $verb);
+        }
+
+        return CountFormatter::format($part) . ' of ' . CountFormatter::format($whole) . ' files ' . $verb;
+    }
+
+    private static function files(int $count, string $verb): string
+    {
+        return CountFormatter::withNoun($count, 'file', 'files') . ' ' . $verb;
+    }
+}

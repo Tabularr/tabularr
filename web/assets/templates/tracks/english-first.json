@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "English First",
+  "category": "Language",
+  "description": "Puts English audio first and makes it the default. Forced subtitles such as Signs come first, then full English subtitles, which become the default, then SDH ones. Commentary and audio description come last.",
+  "keywords": [
+    "english",
+    "audio",
+    "subtitles",
+    "default",
+    "dub"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "en"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    },
+    "text": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "forced",
+            "direction": "first"
+          },
+          {
+            "by": "language",
+            "values": [
+              "en"
+            ]
+          },
+          {
+            "by": "sdh",
+            "direction": "last"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      },
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      }
+    }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Extension Colors",
+  "category": "Files",
+  "description": "Colors each filename extension.",
+  "keywords": [
+    "MKV",
+    "MP4",
+    "format"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ex_mkv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "mkv"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ex_mp4",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "mp4",
+          "m4v"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "ex_avi",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "avi"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "ex_mp3",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "mp3"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-gray"
+        },
+        "when": []
+      },
+      {
+        "id": "ex_flac",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "flac"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ex_srt",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "srt",
+          "ass",
+          "ssa",
+          "vtt"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ex_img",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-pink"
+        },
+        "when": []
+      }
+    ]
+  }
+}

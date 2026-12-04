@@ -1,0 +1,1801 @@
+{
+    "product": "jellyfin",
+    "case": "items-albums-page-1",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "One page of the music walk at the production page size, with the narrower MUSIC_FIELDS set. Sampled wider than the rest because the Fields= omission table is measured on it.",
+    "trimmed": {
+        "/Items": 500,
+        "/Items/0/Artists": 6,
+        "/Items/0/ArtistItems": 6,
+        "/Items/2/Genres": 4,
+        "/Items/2/GenreItems": 4,
+        "/Items/3/Genres": 5,
+        "/Items/3/GenreItems": 5,
+        "/Items/8/Artists": 10,
+        "/Items/8/ArtistItems": 10,
+        "/Items/19/Genres": 4,
+        "/Items/19/GenreItems": 4,
+        "/Items/20/Genres": 4,
+        "/Items/20/GenreItems": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/Items?ParentId=a5c0f776078ebb20c98aae6919b66581&Recursive=true&IncludeItemTypes=MusicAlbum&StartIndex=0&Limit=500&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CDateCreated%2CDateModified%2CSortName%2CProductionYear%2CRemoteTrailers%2CTags%2CTagItems%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount&UserId=00000000000000000000000000000001",
+        "query": {
+            "ParentId": "a5c0f776078ebb20c98aae6919b66581",
+            "Recursive": "true",
+            "IncludeItemTypes": "MusicAlbum",
+            "StartIndex": "0",
+            "Limit": "500",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:14 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "&",
+                    "ServerId": "[redacted]",
+                    "Id": "0769d0280f1284aa2b709a34b4ab861f",
+                    "DateCreated": "2026-08-05T04:26:47.6083542Z",
+                    "SortName": "",
+                    "PremiereDate": "2019-03-15T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Memixjpxj/& (2077)",
+                    "ChannelId": null,
+                    "Genres": [],
+                    "RunTimeTicks": 15310889789,
+                    "ProductionYear": 2019,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "9df5c2cf-62b3-4c28-6f85-eaa81dbab55f",
+                        "MusicBrainzAlbumArtist": "b4e9c56b-05e5-98be-7a0c-bcc6abddf4c9",
+                        "MusicBrainzReleaseGroup": "db3ed5ad-5ebc-bbf1-e4fc-b00e8a99db34"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "OfcivFfzkt-TelktVjsdsrYdwiccpNzgof-db3ed5ad-5ebc-bbf1-e4fc-b00e8a99db34",
+                        "ItemId": "0769d0280f1284aa2b709a34b4ab861f"
+                    },
+                    "RecursiveItemCount": 7,
+                    "ChildCount": 7,
+                    "Tags": [],
+                    "Artists": [
+                        "Okorxdvys & Bdkxj Kkqgsgt",
+                        "Smmeqgcsw & Qcso Zsnqrwboywt"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Okorxdvys & Bdkxj Kkqgsgt",
+                            "Id": "c345ab9e8f910c8722f66a0d5090f977"
+                        },
+                        {
+                            "Name": "Smmeqgcsw & Qcso Zsnqrwboywt",
+                            "Id": "7f8423994f4b90ae85387bddf159e006"
+                        }
+                    ],
+                    "AlbumArtist": "Memixjpxj",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Memixjpxj",
+                            "Id": "a841b397e25b7e6b52f585ffde0d458b"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "7f845d211d5cf0a751085272e0d9e186"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "7f845d211d5cf0a751085272e0d9e186": "exhSUrhMT#BI$U,dX*8f.[JPXvzZwde_uXY,4q]~]3QJa{p1=98T=c"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "&",
+                    "ServerId": "[redacted]",
+                    "Id": "74c07383ffbaae52005a15870883875e",
+                    "DateCreated": "2026-08-05T04:27:29.7513866Z",
+                    "SortName": "",
+                    "PremiereDate": "2022-08-19T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Ptwf Ogruxg/&",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Country"
+                    ],
+                    "RunTimeTicks": 13747983670,
+                    "ProductionYear": 2022,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "fe6bec6d-f7a8-3dae-174d-3e4dc5a69e6b",
+                        "MusicBrainzAlbumArtist": "4b05fc7a-cc1c-e15c-185e-5da060eaeb0d",
+                        "MusicBrainzReleaseGroup": "acdeea8d-d568-eafd-47c2-c7b1b14ce41e"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Fngvfaw",
+                            "Id": "3e622ee68495e2da3d06db1260f45dc8"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "XcyakAdxlg-GpqolPibohpPmqwkfwGbcxc-acdeea8d-d568-eafd-47c2-c7b1b14ce41e",
+                        "ItemId": "74c07383ffbaae52005a15870883875e"
+                    },
+                    "RecursiveItemCount": 6,
+                    "ChildCount": 6,
+                    "Tags": [],
+                    "Artists": [
+                        "Ptwf Ogruxg"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Ptwf Ogruxg",
+                            "Id": "9788e9f7df6af5546e8529f42cc025e4"
+                        }
+                    ],
+                    "AlbumArtist": "Ptwf Ogruxg",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Ptwf Ogruxg",
+                            "Id": "9788e9f7df6af5546e8529f42cc025e4"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "ad76f57e96fb694cc047fca31e5f86f5"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "ad76f57e96fb694cc047fca31e5f86f5": "e%uO{4jx-6l0FuBz,iDAOS|geAf:elwuB9oE?$3TSo]$:*Wc=c}QXF"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "×",
+                    "ServerId": "[redacted]",
+                    "Id": "77c996df4f9db34beadb9e429142ff66",
+                    "DateCreated": "2026-08-05T04:26:42.3300986Z",
+                    "SortName": "",
+                    "PremiereDate": "2014-06-20T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Yb Ijhdbch/y (Imbpup Icebejy) (2014)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Pop",
+                        "Contemporary R&B"
+                    ],
+                    "RunTimeTicks": 41932800000,
+                    "ProductionYear": 2014,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "e25def1e-17d2-7dfe-630f-c2c926a0ec5d",
+                        "MusicBrainzAlbumArtist": "b4fdca4b-37db-aacf-ceaf-bf6fb133b4fd",
+                        "MusicBrainzReleaseGroup": "a9fb9cea-ce2e-eace-19bb-4ddee6bec9d9"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        },
+                        {
+                            "Name": "Wprcmlvtztgh A&B",
+                            "Id": "dc440fe9ff1f9052c4ca3de6d668e010"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "DgujuLpivw-ZwqpnUbjfbuMyecngxQbjdg-a9fb9cea-ce2e-eace-19bb-4ddee6bec9d9",
+                        "ItemId": "77c996df4f9db34beadb9e429142ff66"
+                    },
+                    "RecursiveItemCount": 17,
+                    "ChildCount": 17,
+                    "Tags": [],
+                    "Artists": [
+                        "Yb Ijhdbch"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "AlbumArtist": "Yb Ijhdbch",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "6f50703e925897eab372c0fd418044e9"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "6f50703e925897eab372c0fd418044e9": "ep:R|1aQ$5mWB9}Dytc2EUlk--5Y7ez@UV-1~.tHbg6{prHeQZmMpb"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "&",
+                    "ServerId": "[redacted]",
+                    "Id": "978aaaf9e605309ee893c18fc56849cc",
+                    "DateCreated": "2026-08-05T04:28:06.7782898Z",
+                    "SortName": "",
+                    "PremiereDate": "2024-10-25T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Ienajrvn/& (2097)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "1-4 Wochen",
+                        "Alternative Pop"
+                    ],
+                    "RunTimeTicks": 30928195940,
+                    "ProductionYear": 2024,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "6fdd955a-9b5e-bfff-ab84-a58a91eaeddd",
+                        "MusicBrainzAlbumArtist": "557acbbb-ae20-af5e-b6bf-cb8daaae557c",
+                        "MusicBrainzReleaseGroup": "a0bcfdca-ec65-bc9b-a6bc-7e468a8e40bc"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "3-2 Oczxbt",
+                            "Id": "bdb1ec0b2d82d5332706270c9ff53d00"
+                        },
+                        {
+                            "Name": "Rowfdtfvoex Ksx",
+                            "Id": "77e34bae618de42476dffe8c9810e8df"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "FxqnvCxcua-DbajfTdawxfOpgejzyDmtfx-a0bcfdca-ec65-bc9b-a6bc-7e468a8e40bc",
+                        "ItemId": "978aaaf9e605309ee893c18fc56849cc"
+                    },
+                    "RecursiveItemCount": 14,
+                    "ChildCount": 14,
+                    "Tags": [],
+                    "Artists": [
+                        "Ienajrvn"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Ienajrvn",
+                            "Id": "e9d6adcfe3ce1cf5ebbd9a73df2f7ca2"
+                        }
+                    ],
+                    "AlbumArtist": "Ienajrvn",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Ienajrvn",
+                            "Id": "e9d6adcfe3ce1cf5ebbd9a73df2f7ca2"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "32270e8a42c32265dc1f2f27501b2b39"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "32270e8a42c32265dc1f2f27501b2b39": "e;mG%,[N[Cr}9+Hp1P%N=KMBqIbn~3[gl@ZU*ySSotTA]LFW7D4Pc5"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "-",
+                    "ServerId": "[redacted]",
+                    "Id": "d74f31d2499943a277e89e52057452e4",
+                    "DateCreated": "2026-08-05T04:26:42.3306812Z",
+                    "SortName": "",
+                    "PremiereDate": "2023-05-05T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Yb Ijhdbch/- (Ulldcx) (2023)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Folk Pop",
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 36935836740,
+                    "ProductionYear": 2023,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "fed82b4d-2600-ceb5-8de9-09adfcd2f8d8",
+                        "MusicBrainzAlbumArtist": "b4fdca4b-37db-aacf-ceaf-bf6fb133b4fd",
+                        "MusicBrainzReleaseGroup": "dffecfb6-00d9-fa5f-edca-3ec2cd1b3ffe"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Wqjw Vcu",
+                            "Id": "c31728e9f98daddd809beb7f6cb8cbd9"
+                        },
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "LaljyKbyam-UpyptNiicwgCcwptuwQhnla-dffecfb6-00d9-fa5f-edca-3ec2cd1b3ffe",
+                        "ItemId": "d74f31d2499943a277e89e52057452e4"
+                    },
+                    "RecursiveItemCount": 18,
+                    "ChildCount": 18,
+                    "Tags": [],
+                    "Artists": [
+                        "Yb Ijhdbch"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "AlbumArtist": "Yb Ijhdbch",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "9fafc61223aba2c9e88159e7c2bf3653"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "9fafc61223aba2c9e88159e7c2bf3653": "V?R:H=p7DxyW1xnPJT?uU7?~8_w~GRZ8}t}i0jY$FGd]"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": ".",
+                    "ServerId": "[redacted]",
+                    "Id": "982a69fe0125a2520ce1cf1d040b73b2",
+                    "DateCreated": "2026-08-05T04:27:45.0498818Z",
+                    "SortName": " ",
+                    "PremiereDate": "2025-07-04T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Fhdol/_ (2014)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 23089110210,
+                    "ProductionYear": 2025,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "371cd0b1-0fee-08f3-d9ee-2c2ded0f37d0",
+                        "MusicBrainzAlbumArtist": "afb05124-e1d8-a60b-dca9-51ec97b9afb0",
+                        "MusicBrainzReleaseGroup": "ca0de9de-ebc4-2fd4-88e1-feadf0ebac0d"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "HjzipSrmuj-KkbbkClyezqBjbkbgkTjihj-ca0de9de-ebc4-2fd4-88e1-feadf0ebac0d",
+                        "ItemId": "982a69fe0125a2520ce1cf1d040b73b2"
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Tags": [],
+                    "Artists": [
+                        "Fhdol"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Fhdol",
+                            "Id": "5ed06552525ee13f1cc5fccd16e35337"
+                        }
+                    ],
+                    "AlbumArtist": "Fhdol",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Fhdol",
+                            "Id": "5ed06552525ee13f1cc5fccd16e35337"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "24c177d93b7dc3662c36ca3d65d91eff"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "24c177d93b7dc3662c36ca3d65d91eff": "emcwAy*Zb?]kKWjQ^^}h~7Il8r$4Qf;4?@*Vj24KTN?3bRaj=DyW,i"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "+",
+                    "ServerId": "[redacted]",
+                    "Id": "eae43dbc1210a1e09224987d47dd76a4",
+                    "DateCreated": "2026-08-05T04:26:42.3284427Z",
+                    "SortName": " ",
+                    "PremiereDate": "2011-01-01T00:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Yb Ijhdbch/+ (Llfsby Iaclivu) (2011)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Indie Rock",
+                        "Folk Pop"
+                    ],
+                    "RunTimeTicks": 39490873469,
+                    "ProductionYear": 2011,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "0c6dcf3c-e4f7-d9de-ade4-2d1dfd92046d",
+                        "MusicBrainzAlbumArtist": "b4fdca4b-37db-aacf-ceaf-bf6fb133b4fd",
+                        "MusicBrainzReleaseGroup": "e6dff27e-cdca-393b-4fef-7fbcb89eaaf7"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Epclb Jpvm",
+                            "Id": "041ad98d2abe40630904b1528bebc33a"
+                        },
+                        {
+                            "Name": "Wqjw Vcu",
+                            "Id": "c31728e9f98daddd809beb7f6cb8cbd9"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "IvboqOgoac-YpdqwUrxtsxZraagqcPmziv-e6dff27e-cdca-393b-4fef-7fbcb89eaaf7",
+                        "ItemId": "eae43dbc1210a1e09224987d47dd76a4"
+                    },
+                    "RecursiveItemCount": 16,
+                    "ChildCount": 16,
+                    "Tags": [],
+                    "Artists": [
+                        "Yb Ijhdbch"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "AlbumArtist": "Yb Ijhdbch",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "33262f6ff6ae6a9fc8b4aba485b6f68c"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "33262f6ff6ae6a9fc8b4aba485b6f68c": "eF6j6HcbRaBjtUCGgI_rZ[%to0zo7At[jxMsOIMxE6Og%yiEnlxr$f"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "... yz ohj Yhppqy vi Rjki Rmisu Kcwd Zc Hjtyhppqy Vitrj",
+                    "ServerId": "[redacted]",
+                    "Id": "605ab0f6fbf168ed07c8bb3b850c8044",
+                    "DateCreated": "2026-08-05T04:24:22.1399376Z",
+                    "SortName": "    ee pzuvhx rp rbsr vtvjo ampd ly eevpzuvhx rpdrb",
+                    "PremiereDate": "2004-03-01T08:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Pcmdnbmwtmq Nkxnbczl/_.. xt txt Svvmmj jf Obcm Juxsh Buol Tf Xtqsvvmmj Jfkob (2004)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Funeral Doom Metal"
+                    ],
+                    "RunTimeTicks": 25741322458,
+                    "ProductionYear": 2004,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "d8dcdbda-d1e8-b83d-b0ee-dcebd67978dc",
+                        "MusicBrainzAlbumArtist": "b4adbbda-abfc-6b25-23a0-eeeed3afb4af",
+                        "MusicBrainzReleaseGroup": "deb14d37-b898-61a1-8e68-acc18b23bcb1"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ajmdaeh Lxcr Hgalr",
+                            "Id": "dab73c11940ba0c4073cbadbc194ddee"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "HjhebGygnc-EkozwYqiumlNqppcnjXlchj-deb14d37-b898-61a1-8e68-acc18b23bcb1",
+                        "ItemId": "605ab0f6fbf168ed07c8bb3b850c8044"
+                    },
+                    "RecursiveItemCount": 7,
+                    "ChildCount": 7,
+                    "Tags": [],
+                    "Artists": [
+                        "Pcmdnbmwtmq Nkxnbczl"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Pcmdnbmwtmq Nkxnbczl",
+                            "Id": "4aa2b7c93b20bcb2556f431d81cf12f6"
+                        }
+                    ],
+                    "AlbumArtist": "Pcmdnbmwtmq Nkxnbczl",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Pcmdnbmwtmq Nkxnbczl",
+                            "Id": "4aa2b7c93b20bcb2556f431d81cf12f6"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "51bd1afae5877fc11a6a012a685e44f6"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "51bd1afae5877fc11a6a012a685e44f6": "eq0J12DzpttTo%3lhlK5[b|qREMrWx~j]E.x-75rk9,,;RhUN;5-zU"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "... Dts z E.Q. Fyxcl Ssr'f Qlsk!",
+                    "ServerId": "[redacted]",
+                    "Id": "456733d7b494f8f3e3ecc3ad105a3494",
+                    "DateCreated": "2026-08-05T04:23:04.3389323Z",
+                    "SortName": "    utz p i  yqqkb xqbb bsbx!",
+                    "PremiereDate": "2008-05-20T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Uhkvvvp Sngbqcrujfl/_.. Ooq g H.G. Ttxhs Gwn'p Jlle! (2008)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Hip Hop"
+                    ],
+                    "RunTimeTicks": 35536718358,
+                    "ProductionYear": 2008,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "36a4eccd-a1db-22da-4b51-e78f6dba3604",
+                        "MusicBrainzAlbumArtist": "be5bd40a-b2e7-3fd9-febe-fef82afefef5",
+                        "MusicBrainzReleaseGroup": "5db6c7ed-0bab-2ff3-d6a9-1daa71ca5bda"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Kez Wrm",
+                            "Id": "9bd725454d408359f2eb4ee71fd31123"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "EfjivFtqzi-DbkrcFpekwtSorsthnMneef-23f9q3i7-16r8-5e84-s4r4-132n68992v1t",
+                        "ItemId": "456733d7b494f8f3e3ecc3ad105a3494"
+                    },
+                    "RecursiveItemCount": 18,
+                    "ChildCount": 18,
+                    "Tags": [],
+                    "Artists": [
+                        "Uhkvvvp Sngbqcrujfl",
+                        "Alrhpir Nlrkwitvlch bfrk. Izsidqal"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Uhkvvvp Sngbqcrujfl",
+                            "Id": "3259fdfd8dc42aafeca4624bdf086b61"
+                        },
+                        {
+                            "Name": "Alrhpir Nlrkwitvlch bfrk. Izsidqal",
+                            "Id": "3c3ff338914ff6f9ce766ee0b76b2255"
+                        }
+                    ],
+                    "AlbumArtist": "Uhkvvvp Sngbqcrujfl",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Uhkvvvp Sngbqcrujfl",
+                            "Id": "3259fdfd8dc42aafeca4624bdf086b61"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "0831882c9300e1cbb3c81be271d2198a"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "0831882c9300e1cbb3c81be271d2198a": "VUS}j;,VeA;1cn~J#]C,I]yGw4[|h#[,T+;oRjf,h%y;"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...epi d Jlxpf Logmrkc uu Pxmluo",
+                    "ServerId": "[redacted]",
+                    "Id": "4bf7bab565ea8e94e7f072e250faf9fa",
+                    "DateCreated": "2026-08-05T04:21:20.9707103Z",
+                    "SortName": "   gmx ennip qmntlbv gjghhg",
+                    "PremiereDate": "2020-08-17T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Qwcfs/_..lzl c Iwitw Xrrklcf xz Hnivzk (2020)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Sludge Metal"
+                    ],
+                    "RunTimeTicks": 20590081630,
+                    "ProductionYear": 2020,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "10fdbafe-f9bc-b306-f3ac-aecacdacf0fb",
+                        "MusicBrainzAlbumArtist": "3c5bc05d-e9b9-bdfb-b5ee-1ad0d3353c5b",
+                        "MusicBrainzReleaseGroup": "bf2abcbb-caec-7fce-32a2-b68cf7f1772a"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Rjpvky Khxox",
+                            "Id": "2d9202ea6608a45a4c4fff8c20bdb09e"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "GlvkdHnzjs-KvhpmErcrklWuwajdyFoqgl-bf2abcbb-caec-7fce-32a2-b68cf7f1772a",
+                        "ItemId": "4bf7bab565ea8e94e7f072e250faf9fa"
+                    },
+                    "RecursiveItemCount": 7,
+                    "ChildCount": 7,
+                    "Tags": [],
+                    "Artists": [
+                        "Qwcfs"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Qwcfs",
+                            "Id": "93a0f1386293f0d07421f3ea0ba388b3"
+                        }
+                    ],
+                    "AlbumArtist": "Qwcfs",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Qwcfs",
+                            "Id": "93a0f1386293f0d07421f3ea0ba388b3"
+                        }
+                    ],
+                    "ImageTags": [],
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": [],
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Lnu Ktkzaau vba Jvt",
+                    "ServerId": "[redacted]",
+                    "Id": "73a7612e4043f94ae20c293e3f0ce5ae",
+                    "DateCreated": "2026-08-05T04:24:14.0702519Z",
+                    "SortName": "   sbj jxcclry ijp mxh",
+                    "PremiereDate": "2010-09-22T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Lvurfziju/_..Mtp Vqlfiyj drz Qwz (2010)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Thrash Metal"
+                    ],
+                    "RunTimeTicks": 39278976649,
+                    "ProductionYear": 2010,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "5c52c32b-8e3c-2ffc-fa2d-7fc654ec5a52",
+                        "MusicBrainzAlbumArtist": "64a7b3aa-bcdd-2c5f-dfa2-702d1aaba4ab",
+                        "MusicBrainzReleaseGroup": "d05dfa14-9bdb-ae64-a9eb-9dadc29adefd"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Aqubjh Bhqcu",
+                            "Id": "5629648f64b9886995ac93141011b62e"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "PmvaqSxrhs-GlkavBceqnbSgzzuejGsjpm-d05dfa14-9bdb-ae64-a9eb-9dadc29adefd",
+                        "ItemId": "73a7612e4043f94ae20c293e3f0ce5ae"
+                    },
+                    "RecursiveItemCount": 9,
+                    "ChildCount": 9,
+                    "Tags": [],
+                    "Artists": [
+                        "Lvurfziju"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Lvurfziju",
+                            "Id": "754d6e0bf57915d610501335d8e4223d"
+                        }
+                    ],
+                    "AlbumArtist": "Lvurfziju",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Lvurfziju",
+                            "Id": "754d6e0bf57915d610501335d8e4223d"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "2e6ea8567bc744864459dedc25cfc8f6"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "2e6ea8567bc744864459dedc25cfc8f6": "VmFR[a7Yih%Si.$lJ5d4f8ClXOXYGZ{YZV^jx|J@lE]X"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...osf Tlnjp Yfkvnn",
+                    "ServerId": "[redacted]",
+                    "Id": "7adac4bb56692e946dea15caa648a932",
+                    "DateCreated": "2026-08-05T04:23:56.4630387Z",
+                    "SortName": "   ibt iyjvk hganmr",
+                    "PremiereDate": "1966-01-01T00:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Iidh Tkk Wmtsgp/_..noi Pmfnt Tpvlec (1966)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Blues"
+                    ],
+                    "RunTimeTicks": 24545436719,
+                    "ProductionYear": 1966,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "afc6e68f-a1a4-6da2-f93a-e28217cba1ce",
+                        "MusicBrainzAlbumArtist": "f695c835-fc3d-26d2-adcc-b5b6b20af6f5",
+                        "MusicBrainzReleaseGroup": "d044c7c2-b5ae-ad5e-ba7c-20fffffcda44"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ugzlm",
+                            "Id": "df8727bc10d9300f2539c1ade11bca86"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "QbthmVccvd-XbaieVddsdjUvvmmdgBdbqb-d044c7c2-b5ae-ad5e-ba7c-20fffffcda44",
+                        "ItemId": "7adac4bb56692e946dea15caa648a932"
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Tags": [],
+                    "Artists": [
+                        "Rfoo Vot Sufymp & Yus Uivaichbwf"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Rfoo Vot Sufymp & Yus Uivaichbwf",
+                            "Id": "59d47d6eebcfb0130521c3aefac15052"
+                        }
+                    ],
+                    "AlbumArtist": "Iidh Tkk Wmtsgp",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Iidh Tkk Wmtsgp",
+                            "Id": "81f91a44a816d9fdc93c4a13c3847c6c"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "8ed5754f8150f983dbb4c23ff686af16"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "8ed5754f8150f983dbb4c23ff686af16": "eIBv.JtEVOT?Qw;wtC7_Nf8*bVFRqdE{mgBH1@pF0dRA:Xi:d81;Xy"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Aime Gqu Evtn Umvb",
+                    "ServerId": "[redacted]",
+                    "Id": "4aeee8019469db8ead16c376df3199bf",
+                    "DateCreated": "2026-08-05T04:24:28.8875496Z",
+                    "SortName": "   vpbe odo hnjb uago",
+                    "PremiereDate": "1999-03-08T08:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Zzmnism Yqrcpm/_..Tdms Aqb Qnnt Hsrt (1999)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 27782008150,
+                    "ProductionYear": 1999,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "c4401fd1-b523-decb-bbbb-eb9c902aceee",
+                        "MusicBrainzAlbumArtist": "09da09d3-d2ba-8e28-fda1-7abfbdafad5a",
+                        "MusicBrainzReleaseGroup": "ffbfc16f-2df2-8acd-ec9c-1fcbdbe13f95"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "CfwjnIdwsm-LpymbSmemuaFenrxszXnvcf-ffbfc16f-2df2-8acd-ec9c-1fcbdbe13f95",
+                        "ItemId": "4aeee8019469db8ead16c376df3199bf"
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Tags": [],
+                    "Artists": [
+                        "Zzmnism Yqrcpm",
+                        "Hfnstue Ztzphj yqri zkmh Oeo Ubvhfn"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Zzmnism Yqrcpm",
+                            "Id": "2a4c682af19e3fa7612ff9248ad69aeb"
+                        },
+                        {
+                            "Name": "Hfnstue Ztzphj yqri zkmh Oeo Ubvhfn",
+                            "Id": "14fb8e7f6d53bc8b155bf5cbe6a50687"
+                        }
+                    ],
+                    "AlbumArtist": "Zzmnism Yqrcpm",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Zzmnism Yqrcpm",
+                            "Id": "2a4c682af19e3fa7612ff9248ad69aeb"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "e0a7ffcca5778ca8aeb12b927c52c0f3"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "e0a7ffcca5778ca8aeb12b927c52c0f3": "e?2=qMb-pEl2#Fb-ml25#HCyQh:jSInpg17W#gMoV9w#Vq1a@ixdwR"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Fgs rce Qlsnil Fmmal Ghtjvatbdm",
+                    "ServerId": "[redacted]",
+                    "Id": "d176482a6e465f46167b7f5865669de8",
+                    "DateCreated": "2026-08-05T04:27:05.3289013Z",
+                    "SortName": "   kqy cpbthy mrfwf tuhiyhbnyu",
+                    "PremiereDate": "1980-02-11T08:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Qem Amkmg/_..Sya qdv Exduba Xknrv Naueynwhni (1980)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 20954383680,
+                    "ProductionYear": 1980,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "ebccd72a-d72b-ffe1-bebd-f6faad2eebcc",
+                        "MusicBrainzAlbumArtist": "4d2eab60-51b0-23de-a6a9-b69e0cfa4b2e",
+                        "MusicBrainzReleaseGroup": "ebcf8c4c-b6d7-bdde-e0f3-ff8c9b5cebc1"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Gktq",
+                            "Id": "56fb6975193af0b35d4dc8edf77a419d"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "JdzedYwjnk-LxrlmWoljfbAzickyzSntjd-ebcf8c4c-b6d7-bdde-e0f3-ff8c9b5cebc1",
+                        "ItemId": "d176482a6e465f46167b7f5865669de8"
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Tags": [],
+                    "Artists": [
+                        "Qem Amkmg"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Qem Amkmg",
+                            "Id": "5d43235117000aa7a75896483b009bf1"
+                        }
+                    ],
+                    "AlbumArtist": "Qem Amkmg",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Qem Amkmg",
+                            "Id": "5d43235117000aa7a75896483b009bf1"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "14f0248e8c9a3a0f80885c542b62f584"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "14f0248e8c9a3a0f80885c542b62f584": "ex=36G^NnIPG2?Wh95l+R?=KoVUM%-pY#sdSH{4mG%3L1]4LMsJ.*I"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Mma Skuaonhry",
+                    "ServerId": "[redacted]",
+                    "Id": "134c88e5416d22f1530a9e1fd78ce7be",
+                    "DateCreated": "2026-08-05T04:29:42.107028Z",
+                    "SortName": "   dud isrghnvgq",
+                    "PremiereDate": "1989-01-01T00:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Vftj Cyuldfo/_..Hsn Hiuucbwkt (1989)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Adult Contemporary",
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 35922024510,
+                    "ProductionYear": 1989,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "346b868b-02e2-18d4-da8e-bece2faf3a6b",
+                        "MusicBrainzAlbumArtist": "aedaf9bf-bd4f-03db-efa1-1f8ff62cacd6",
+                        "MusicBrainzReleaseGroup": "8d3ba617-e820-5637-a0d7-a3c07d20cd3f"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Znpoc Ologwccukfon",
+                            "Id": "610314384854ac21c999fbcb878b3d0b"
+                        },
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "FyquxKgdpo-JvmkcUesbtwQfshknyZagfy-8d3ba617-e820-5637-a0d7-a3c07d20cd3f",
+                        "ItemId": "134c88e5416d22f1530a9e1fd78ce7be"
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Tags": [],
+                    "Artists": [
+                        "Vftj Cyuldfo"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Vftj Cyuldfo",
+                            "Id": "f3fde157f24a42277213e5fe83dd2e70"
+                        }
+                    ],
+                    "AlbumArtist": "Vftj Cyuldfo",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Vftj Cyuldfo",
+                            "Id": "f3fde157f24a42277213e5fe83dd2e70"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "4c6fa1305d74dc17907b9ca8f70be040"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "4c6fa1305d74dc17907b9ca8f70be040": "V9f@V@ZjzsSRlWj|LYR]D|_uboS6GDrIxh}E*4@wiT0}"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Mscmlox Fhu Cifolhbm...",
+                    "ServerId": "[redacted]",
+                    "Id": "a26926a7e72552238910745e7e08707a",
+                    "DateCreated": "2026-08-05T04:28:02.9913903Z",
+                    "SortName": "   drylfut hed cosinxys   ",
+                    "PremiereDate": "1997-01-01T00:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Isobasu/_..Lqtwops Whx Npfwjzly... (1997)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 40804319999,
+                    "ProductionYear": 1997,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "bdf20e0c-cae5-cb0c-fcce-b8ae2fe3ddfa",
+                        "MusicBrainzAlbumArtist": "5f0bbb9a-abf6-fcfe-f11d-e3a96c3bd70b",
+                        "MusicBrainzReleaseGroup": "ebe83e70-d1fa-19cb-addf-eab1aefdede8"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Gktq",
+                            "Id": "56fb6975193af0b35d4dc8edf77a419d"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "VxreoLesmm-LagfoOivxnnYhbtduaZlxvx-ebe83e70-d1fa-19cb-addf-eab1aefdede8",
+                        "ItemId": "a26926a7e72552238910745e7e08707a"
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Tags": [],
+                    "Artists": [
+                        "Isobasu"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Isobasu",
+                            "Id": "4cf05800268057469eefe3f19271fc1e"
+                        }
+                    ],
+                    "AlbumArtist": "Isobasu",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Isobasu",
+                            "Id": "4cf05800268057469eefe3f19271fc1e"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "421fb1b192499843c4de0c879be85e06"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "421fb1b192499843c4de0c879be85e06": "eE#~z_eJi2TM-0IC%h,1PKAB1h.i+,2s+^cpiG~$f0Y^p==T}fd|qf"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...F Sdef Gjnkmqc Svv Fo",
+                    "ServerId": "[redacted]",
+                    "Id": "850462ad69cda7a6fe1a70025adf5f3c",
+                    "DateCreated": "2026-08-05T04:28:30.2957197Z",
+                    "SortName": "   f japt cnqpfif hyj rf",
+                    "PremiereDate": "1995-04-01T08:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Xdrsn Pxcq/_..J Ovyk Yniehor Cvl Ij (1995)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Idm"
+                    ],
+                    "RunTimeTicks": 38300473460,
+                    "ProductionYear": 1995,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "bc2b42bb-fce5-aee5-13cf-2a23df2f762f",
+                        "MusicBrainzAlbumArtist": "ae7575cb-8c51-db92-c0fc-9adcc4a48abb",
+                        "MusicBrainzReleaseGroup": "c7abcaea-e22e-79f1-b23b-e1de0cdacd8b"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Nfh",
+                            "Id": "92fa0f58263acd7075f4786d895c7266"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "XxjjmDhczu-JhsusZcmamuOaswroiZwfxx-c7abcaea-e22e-79f1-b23b-e1de0cdacd8b",
+                        "ItemId": "850462ad69cda7a6fe1a70025adf5f3c"
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Tags": [],
+                    "Artists": [
+                        "Xdrsn Pxcq"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Xdrsn Pxcq",
+                            "Id": "a37d6dd1d3595f282fddc417c2e47454"
+                        }
+                    ],
+                    "AlbumArtist": "Xdrsn Pxcq",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Xdrsn Pxcq",
+                            "Id": "a37d6dd1d3595f282fddc417c2e47454"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "16cdccbe197deb958affbc1fda03497a"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "16cdccbe197deb958affbc1fda03497a": "d.dFpLik+El{Iy4s~QyGY,|,VewA.GQwU@G5JgsX^LmO"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Ogle Bsqtgjudl",
+                    "ServerId": "[redacted]",
+                    "Id": "b605a29b5977f191fc66f4abf2323e80",
+                    "DateCreated": "2026-08-05T04:25:39.0740783Z",
+                    "SortName": "   sjca qahxzmelu",
+                    "PremiereDate": "2013-06-03T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Dabwdb mw vru Kmuzv Let/_..Wedr Tabznmgjw (2013)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Alternative Rock"
+                    ],
+                    "RunTimeTicks": 27636244900,
+                    "ProductionYear": 2013,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "39ac65ef-3baa-5f23-cfe2-8bc9bbf3b9ac",
+                        "MusicBrainzAlbumArtist": "5db2c5ae-1cac-b487-1d1c-ab164ee2ddb2",
+                        "MusicBrainzReleaseGroup": "aa4f94ea-609d-e0da-bf54-dbbf58ccaa4b"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Pubuvxkszqz Qgdz",
+                            "Id": "a8038fbcf9ff580639d25eeec084ce05"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "VjbhtKzjzi-CabvfKccktsPucrxxeCckvj-aa4f94ea-609d-e0da-bf54-dbbf58ccaa4b",
+                        "ItemId": "b605a29b5977f191fc66f4abf2323e80"
+                    },
+                    "RecursiveItemCount": 10,
+                    "ChildCount": 10,
+                    "Tags": [],
+                    "Artists": [
+                        "Dabwdb mw vru Kmuzv Let"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Dabwdb mw vru Kmuzv Let",
+                            "Id": "d422a3d7857858c688472a3de8a09c10"
+                        }
+                    ],
+                    "AlbumArtist": "Dabwdb mw vru Kmuzv Let",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Dabwdb mw vru Kmuzv Let",
+                            "Id": "d422a3d7857858c688472a3de8a09c10"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "d47c45f3061a4baa5d0e0013442ef2fe"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "d47c45f3061a4baa5d0e0013442ef2fe": "evZM3bOkb3}Y$JJ-@_Z6_]TXxV{fm$_-b^CpE.7KrutDH-jSVs24xf"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Giiezbm Vnup zjq Val",
+                    "ServerId": "[redacted]",
+                    "Id": "e917db83f4fd88424fe349d40d6c75de",
+                    "DateCreated": "2026-08-05T04:22:57.6395862Z",
+                    "SortName": "   wifwuoz tvib xqf",
+                    "PremiereDate": "2016-01-01T00:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Ieaas/_..Kvcygdz Fbse gcl Rvt (JTutxy) (2016)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Pop Rock",
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 33104979600,
+                    "ProductionYear": 2016,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "bfb55a5f-cace-d32e-bccb-7caabceebfb5",
+                        "MusicBrainzAlbumArtist": "5625cdf6-7cff-298d-da2e-362b76c25e25",
+                        "MusicBrainzReleaseGroup": "fdac1ae4-ace6-fefb-fbde-d6eabb6ff5ac"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Epx Sfzz",
+                            "Id": "d723e58ff3480d61aea57a3da593d260"
+                        },
+                        {
+                            "Name": "Gktq",
+                            "Id": "56fb6975193af0b35d4dc8edf77a419d"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "MjgwtRxnfn-MgzhdVgpoddPqrgeptUkhmj-fdac1ae4-ace6-fefb-fbde-d6eabb6ff5ac",
+                        "ItemId": "e917db83f4fd88424fe349d40d6c75de"
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Tags": [],
+                    "Artists": [
+                        "Ieaas"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Ieaas",
+                            "Id": "68e747c3ab8466a0c6bd41254a8bec63"
+                        }
+                    ],
+                    "AlbumArtist": "Ieaas",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Ieaas",
+                            "Id": "68e747c3ab8466a0c6bd41254a8bec63"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "4146e24fb4c5629c1a3bcc0e5ac74251"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "4146e24fb4c5629c1a3bcc0e5ac74251": "eFG:B;]IdUz6Lv6?#2dY:4yM$KS1J::L7c^,*+7E4RFSaibk%]Y[xl"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...yf Zoqi",
+                    "ServerId": "[redacted]",
+                    "Id": "5f715bb9831a90bea274810f6b19a8f2",
+                    "DateCreated": "2026-08-05T04:28:32.6615505Z",
+                    "SortName": "   ch vxcb",
+                    "PremiereDate": "2004-12-01T08:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/He Wakmmxaw/_..mi Djmw (2004)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Death Metal",
+                        "Doom Metal"
+                    ],
+                    "RunTimeTicks": 33520326508,
+                    "ProductionYear": 2004,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "cee3c81c-fbde-50c2-7788-ad7ea11fceed",
+                        "MusicBrainzAlbumArtist": "a60cdfbf-ea03-bf81-fab7-6ccbb6ada60e",
+                        "MusicBrainzReleaseGroup": "5b82b4a2-cae3-d2fb-cbcc-efd86ca7bb82"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Tsjiy Ptqwi",
+                            "Id": "6d56630d7b00599e206db96585115cee"
+                        },
+                        {
+                            "Name": "Pgek Jmjcr",
+                            "Id": "2de3d64bd6dc1768a3e1c25cdb97e053"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "GohkvDkmog-BgvkzAwaiviThlogtzFyygo-5b82b4a2-cae3-d2fb-cbcc-efd86ca7bb82",
+                        "ItemId": "5f715bb9831a90bea274810f6b19a8f2"
+                    },
+                    "RecursiveItemCount": 8,
+                    "ChildCount": 8,
+                    "Tags": [],
+                    "Artists": [
+                        "He Wakmmxaw"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "He Wakmmxaw",
+                            "Id": "a4aad0a8550345f0cbea4a5f10c4dccb"
+                        }
+                    ],
+                    "AlbumArtist": "He Wakmmxaw",
+                    "AlbumArtists": [
+                        {
+                            "Name": "He Wakmmxaw",
+                            "Id": "a4aad0a8550345f0cbea4a5f10c4dccb"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "f8cd259e56a8f9b123f88ca3e37052ff"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "f8cd259e56a8f9b123f88ca3e37052ff": "eE9Nr+a6Xe$GsI2m7,Ki:}{NVBDo}jRGh^3|=T{ob64#Q.%N8e{rkJ"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Dl Hpitxv, Qalxl jet Foy",
+                    "ServerId": "[redacted]",
+                    "Id": "2d08f39ede2ee2ce4619eca836fdccad",
+                    "DateCreated": "2026-08-05T04:26:08.8852382Z",
+                    "SortName": "   fa wdjuqy mgcpp knz nxl",
+                    "PremiereDate": "2002-10-01T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Ygcaonprh 953/_..Ia Mukgwo, Metox tgt Pqh (Tmsht Iakmu) (2002)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Black Metal",
+                        "Heavy Metal"
+                    ],
+                    "RunTimeTicks": 5728391830,
+                    "ProductionYear": 2002,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "ef81afd0-5fd5-4f9c-d5fe-f35f2e51cfeb",
+                        "MusicBrainzAlbumArtist": "04ad8db2-afd2-e1d3-adce-9df28bd40ead",
+                        "MusicBrainzReleaseGroup": "cba0bacf-c89c-c88d-c2ad-5aebceae6bc0"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Upyij Njcve",
+                            "Id": "01a000e9cbec6660c579f19d73ecfb9b"
+                        },
+                        {
+                            "Name": "Gvnzg Coljb",
+                            "Id": "54e0a20c610716b065e59cc27083dab0"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "YqcylFzzmr-NqdpqTvbnptPuemsiaHeeyq-cba0bacf-c89c-c88d-c2ad-5aebceae6bc0",
+                        "ItemId": "2d08f39ede2ee2ce4619eca836fdccad"
+                    },
+                    "RecursiveItemCount": 3,
+                    "ChildCount": 3,
+                    "Tags": [],
+                    "Artists": [
+                        "Uwoszîwbx 473"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Uwoszîwbx 473",
+                            "Id": "b33e7f3bfdc8c91cbe2259495e1e9e1e"
+                        }
+                    ],
+                    "AlbumArtist": "Uwoszîwbx 473",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Uwoszîwbx 473",
+                            "Id": "b33e7f3bfdc8c91cbe2259495e1e9e1e"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "6346815fb93d2a9628cbd7cd61c77efb"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "6346815fb93d2a9628cbd7cd61c77efb": "Vf=v=L@Lm*o+#iPb07g:3Y%w80XM=X}0BJ3e3*Grbc:x"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Bflc Iqsvnt Zewfou",
+                    "ServerId": "[redacted]",
+                    "Id": "f02adb1687d33486512c8058c7b7d74e",
+                    "DateCreated": "2026-08-05T04:28:23.4542397Z",
+                    "SortName": "   xkow tgwjgk bmmjjx",
+                    "PremiereDate": "2002-09-30T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Rjh Whqjty Fekacb/_..Eqfc Sobxtl Hxylvz (Vukzqrc, Cmqzgtxzqz) (2002)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Rock",
+                        "Rock And Roll"
+                    ],
+                    "RunTimeTicks": 38747167338,
+                    "ProductionYear": 2002,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "23dc9a3a-e7dd-8ac2-e9cf-2bce10d32bfe",
+                        "MusicBrainzAlbumArtist": "b2edadf4-ce1a-5afb-efaa-3ea2dc34b2a7",
+                        "MusicBrainzReleaseGroup": "dce0abc6-55fb-0020-d4f6-d8d7dc1adce0"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Gktq",
+                            "Id": "56fb6975193af0b35d4dc8edf77a419d"
+                        },
+                        {
+                            "Name": "Muyt Gdu Iabl",
+                            "Id": "e8f267a65e946764cba14ea4caabda9c"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "SpxztAsozm-ImansCwpheqLxokcpgRersp-dce0abc6-55fb-0020-d4f6-d8d7dc1adce0",
+                        "ItemId": "f02adb1687d33486512c8058c7b7d74e"
+                    },
+                    "RecursiveItemCount": 14,
+                    "ChildCount": 14,
+                    "Tags": [],
+                    "Artists": [
+                        "Rjh Whqjty Fekacb"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Rjh Whqjty Fekacb",
+                            "Id": "2075cd34f431681a99ce2c61a3e931fc"
+                        }
+                    ],
+                    "AlbumArtist": "Rjh Whqjty Fekacb",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Rjh Whqjty Fekacb",
+                            "Id": "2075cd34f431681a99ce2c61a3e931fc"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "dd593e98f41ba5b99713cf2eb40b29da"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "dd593e98f41ba5b99713cf2eb40b29da": "eoZgqK9#StvAA%8M_[4cR,P3TNTMe{ux4y;OacC_v8X_~C-AivOVZ]"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Rgpf'b ccf Jid Qz Vf",
+                    "ServerId": "[redacted]",
+                    "Id": "00dd783cb26f01974b839adb4904f299",
+                    "DateCreated": "2026-08-05T04:22:24.7711168Z",
+                    "SortName": "   ikqvj wgz xl ba",
+                    "PremiereDate": "1976-06-01T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Jjlvx Mgyerxq/_..Myyy's yfk Zre Vq Jt (1976)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Pop",
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 19328000020,
+                    "ProductionYear": 1976,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "918e4def-9b61-5ca7-ddea-4e21185f918c",
+                        "MusicBrainzAlbumArtist": "a7b6fa05-62ae-cef7-ca3f-d9363a1b0bb6",
+                        "MusicBrainzReleaseGroup": "4bce1718-a57c-83ae-247c-f72ebbd6ebc2"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        },
+                        {
+                            "Name": "Gktq",
+                            "Id": "56fb6975193af0b35d4dc8edf77a419d"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "RfxrwDvybc-HqendHsiitoLsmrjmbWstrf-10dv2066-8679-28i9-5223-m92strf7r0d9",
+                        "ItemId": "00dd783cb26f01974b839adb4904f299"
+                    },
+                    "RecursiveItemCount": 10,
+                    "ChildCount": 10,
+                    "Tags": [],
+                    "Artists": [
+                        "Jjlvx Mgyerxq"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Jjlvx Mgyerxq",
+                            "Id": "152d392385aeb7699f45563b4274039b"
+                        }
+                    ],
+                    "AlbumArtist": "Jjlvx Mgyerxq",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Jjlvx Mgyerxq",
+                            "Id": "152d392385aeb7699f45563b4274039b"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "4901956782186672c050a82e67eab37f"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "4901956782186672c050a82e67eab37f": "Vg7k-m[Ob,mW|%|[zqykqGvLjHz+~%9hvwwzycWuJL72"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...but Sgpm Ftpfnoz",
+                    "ServerId": "[redacted]",
+                    "Id": "a20207c3cb0db88cfccf7236415260ca",
+                    "DateCreated": "2026-08-05T04:27:35.7746446Z",
+                    "SortName": "   bky cbuh etqwknb",
+                    "PremiereDate": "2020-05-15T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Rwpggv/_..lqs Eqij Rnnqdsk (Gaawfxr) (2020)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Electronic"
+                    ],
+                    "RunTimeTicks": 27870302039,
+                    "ProductionYear": 2020,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "fcdd11c9-dbab-6f93-da11-4c7ccbc19cdd",
+                        "MusicBrainzAlbumArtist": "4eabb9cb-64dc-ffbc-ff8e-798a593a4e2f",
+                        "MusicBrainzReleaseGroup": "edfe878c-d1ec-4e3c-e55f-6dd1bbb9c7fe"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Xzpnxojhgv",
+                            "Id": "6ca4fc40460773bb0ac0cd7c74ca4807"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "YigbbGhbls-WmefxDldftmQtgioiiQlgyi-edfe878c-d1ec-4e3c-e55f-6dd1bbb9c7fe",
+                        "ItemId": "a20207c3cb0db88cfccf7236415260ca"
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Tags": [],
+                    "Artists": [
+                        "Rwpggv"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Rwpggv",
+                            "Id": "dc4d717d2bae769c163cfec6df2b9829"
+                        }
+                    ],
+                    "AlbumArtist": "Rwpggv",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Rwpggv",
+                            "Id": "dc4d717d2bae769c163cfec6df2b9829"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "74b5e065cc68875e8fe5684988e90a6c"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "74b5e065cc68875e8fe5684988e90a6c": "eGvV;Fh^a[cVR6#0B[CFTM2|z9tM_YP{*y#XC~J8@|I|SmJjdzCSJ:"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "...Lt Sl Pgnjozbru",
+                    "ServerId": "[redacted]",
+                    "Id": "04bf93d18a651f9df78ddc8a39d06cba",
+                    "DateCreated": "2026-08-05T04:27:20.6631835Z",
+                    "SortName": "   oc vz bdyefpnuf",
+                    "PremiereDate": "2002-01-01T00:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Krlrr Pfvqh/_..Jk Fv Vfxoihmgp (2002)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Soul"
+                    ],
+                    "RunTimeTicks": 25238160000,
+                    "ProductionYear": 2002,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "12c79faf-bdc0-3922-cb6c-2f9310b41ac7",
+                        "MusicBrainzAlbumArtist": "af704a4e-afce-16a0-b9e7-be78faff2f70",
+                        "MusicBrainzReleaseGroup": "eca6d01b-ec66-8a91-b5b2-3d6ebcbaecaa"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Bdhe",
+                            "Id": "68d995f9fe5322012a91052ebc4adbf7"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "QskjbQftkn-EgxfrYxctinXyuawukXwzqs-eca6d01b-ec66-8a91-b5b2-3d6ebcbaecaa",
+                        "ItemId": "04bf93d18a651f9df78ddc8a39d06cba"
+                    },
+                    "RecursiveItemCount": 5,
+                    "ChildCount": 5,
+                    "Tags": [],
+                    "Artists": [
+                        "Krlrr Pfvqh"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Krlrr Pfvqh",
+                            "Id": "3c054c4ebdcb36e03fe41db9b26cc2a8"
+                        }
+                    ],
+                    "AlbumArtist": "Krlrr Pfvqh",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Krlrr Pfvqh",
+                            "Id": "3c054c4ebdcb36e03fe41db9b26cc2a8"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "50fca7574487c6284836fc89274a2b30"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "50fca7574487c6284836fc89274a2b30": "e8n6s@O$DI24kKTLRV-$rL]Ib3@NzQr6%oK1jvQeQB1DCg=EWrqceg"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                }
+            ],
+            "TotalRecordCount": 22848,
+            "StartIndex": 0
+        }
+    }
+}

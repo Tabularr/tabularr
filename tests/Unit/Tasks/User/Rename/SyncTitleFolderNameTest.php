@@ -1,0 +1,538 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Config\Config;
+use App\Connections\Servarr\Models\ServarrLanguageMapper;
+use App\Connections\Servarr\Services\ServarrTitleRecords;
+use App\Connections\Servarr\Updates\ServarrProcessor;
+use App\Core\Files\RemoteRenameWait;
+use App\Core\Logging\ConsoleSink;
+use App\Core\Logging\LogClock;
+use App\Core\Logging\Logger;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogThreshold;
+use App\Core\Logging\TaskLogCapture;
+use App\Core\Models\Result;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaManager\MediaManagerFolderRenamers;
+use App\MediaManager\Models\MediaManagerFolderRename;
+use App\MediaManager\Models\MediaManagerFolderRenameState;
+use App\MediaManager\Models\MediaManagerFolderSuggestion;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\MetadataChangeKind;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Logging\BatchLogPresenter;
+use App\Tasks\User\Rename\RenameReport;
+use App\Tasks\User\Rename\SyncTitleFolderName;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\MediaManager\MediaManagerPorts;
+use Tests\Support\RunOptionsFactory;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TitleTagPolicyFixture;
+
+/**
+ * SyncTitleFolderName does its work in beforeBatch(): it resolves the title path from
+ * the first item and hands the whole batch to ServarrProcessor::renameTitleDirectory().
+ * The transform under test is that dispatch and its guards (empty batch / unresolvable
+ * title path both skip the Servarr call).
+ */
+#[AllowMockObjectsWithoutExpectations]
+final class SyncTitleFolderNameTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    /** @var TitlePathResolver&MockObject */
+    private TitlePathResolver $titlePathResolver;
+
+    /** @var ServarrProcessor&MockObject */
+    private ServarrProcessor $servarrProcessor;
+
+    /** @var RemoteRenameWait&MockObject */
+    private RemoteRenameWait $remoteRenameWait;
+
+    protected function setUp(): void
+    {
+        $this->titlePathResolver = $this->createMock(TitlePathResolver::class);
+        $this->servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $this->remoteRenameWait = $this->createMock(RemoteRenameWait::class);
+    }
+
+    public function testDefaultBatchModeIsTitle(): void
+    {
+        self::assertSame(BatchMode::TITLE, $this->processor()->getDefaultBatchMode());
+    }
+
+    public function testResolvesTitlePathAndDispatchesTheWholeBatchToSyncTitleFolderName(): void
+    {
+        $first = new TaskRunFile('/library/series/Show/Season 01/Show - S01E01.mkv');
+        $second = new TaskRunFile('/library/series/Show/Season 01/Show - S01E02.mkv');
+
+        $this->titlePathResolver->expects($this->once())
+            ->method('getTitlePath')
+            ->with('/library/series/Show/Season 01/Show - S01E01.mkv')
+            ->willReturn('/library/series/Show');
+
+        $this->servarrProcessor->expects($this->once())
+            ->method('renameTitleDirectory')
+            ->with(
+                '/library/series/Show',
+                $this->callback(static fn(array $items): bool => $items === [$first, $second]),
+            )
+            ->willReturn(Result::successWithObject(new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested)));
+
+        $this->processor()->processBatch(new BatchContext([$first, $second]));
+    }
+
+    public function testEmptyBatchNeverTouchesTheResolverOrServarr(): void
+    {
+        $this->titlePathResolver->expects($this->never())->method('getTitlePath');
+        $this->servarrProcessor->expects($this->never())->method('renameTitleDirectory');
+
+        $this->processor()->processBatch(new BatchContext([]));
+    }
+
+    public function testUnresolvableTitlePathSkipsTheRename(): void
+    {
+        $item = new TaskRunFile('/loose/file.mkv');
+
+        $this->titlePathResolver->method('getTitlePath')->willReturn('');
+        $this->servarrProcessor->expects($this->never())->method('renameTitleDirectory');
+
+        $this->processor()->processBatch(new BatchContext([$item]));
+    }
+
+    // The post-rename broadcast
+
+    // The *arr is never asked to rescan here: the rename above was the Servarr
+    // call, so it already knows. Only the media-server half is a decision. A
+    // hard-coded `true` would tell Plex about every folder rename whether or not
+    // anybody had opted in.
+
+    public function testAFinishedRenameTellsMediaServersOfBothFoldersWhenTheRunAsksForIt(): void
+    {
+        $order = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('mediaServerTakesChanges')->with('/media/Series/Show (2020)')->willReturn(true);
+        $broadcaster->expects(self::never())->method('afterInPlaceChange');
+        $broadcaster->expects(self::once())
+            ->method('afterMediaManagerMovedFolder')
+            ->with('/media/Series/Show (2020)', '/media/Series/New Folder')
+            ->willReturnCallback(static function () use (&$order): void {
+                $order[] = 'told';
+            });
+        $this->servarrProcessor->expects(self::once())->method('awaitTitleFolderMove')->with('/media/Series/New Folder', 42)
+            ->willReturnCallback(static function () use (&$order): Result {
+                $order[] = 'finished';
+
+                return Result::success();
+            });
+        $this->remoteRenameWait->expects(self::once())->method('untilSeen')->with('/media/Series/Show (2020)', '/media/Series/New Folder')
+            ->willReturnCallback(static function () use (&$order): bool {
+                $order[] = 'seen';
+
+                return true;
+            });
+
+        $outcome = $this->requestedRename($broadcaster, true);
+
+        self::assertSame(['finished', 'seen', 'told'], $order, 'A server asked before the move ends reads a folder that is going.');
+        self::assertSame([], self::texts($outcome->report));
+    }
+
+    /** A move that failed or is still running leaves the files anywhere, so no server is asked and the file says so. */
+    public function testAnUnfinishedRenameTellsNobodyAndSaysWhy(): void
+    {
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $broadcaster->expects(self::never())->method('afterMediaManagerMovedFolder');
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::commandFailure('Main command 9 (MoveSeries) ended as failed.'));
+
+        $outcome = $this->requestedRename($broadcaster, true);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame('The media servers were not asked to scan the new folder. Main command 9 (MoveSeries) ended as failed.', $outcome->report?->details[0]->text);
+    }
+
+    /** Sonarr and Radarr finish a move they could not make and put the old path back, so the disk decides. */
+    public function testAFinishedMoveThatMovedNothingTellsNobody(): void
+    {
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $broadcaster->expects(self::never())->method('afterMediaManagerMovedFolder');
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $this->remoteRenameWait->method('untilSeen')->willReturn(false);
+
+        $outcome = $this->requestedRename($broadcaster, true);
+
+        self::assertSame('The media servers were not asked to scan the new folder. The media manager finished, and the folder is not at its new path.', $outcome->report?->details[0]->text);
+    }
+
+    /** A wait costs the run time, so it is spent only on a server that takes this app's changes. */
+    public function testARenameNoServerTakesIsNotWaitedFor(): void
+    {
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(false);
+        $broadcaster->expects(self::never())->method('afterMediaManagerMovedFolder');
+        $this->servarrProcessor->expects(self::never())->method('awaitTitleFolderMove');
+
+        self::assertTrue($this->requestedRename($broadcaster, true)->changed);
+    }
+
+    /** Either spelling of a folder answers where letter case does not count, so only the new one is looked for. */
+    public function testARenameOfLetterCaseAloneIsSeenAtItsNewName(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('sync-title-case'));
+        mkdir($root . '/Show (2020)');
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $broadcaster->expects(self::once())->method('afterMediaManagerMovedFolder')->with($root . '/show (2020)', $root . '/Show (2020)');
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $this->remoteRenameWait->expects(self::never())->method('untilSeen');
+
+        $outcome = $this->requestedRename($broadcaster, true, $root . '/show (2020)', $root . '/Show (2020)');
+
+        self::assertSame([], self::texts($outcome->report));
+    }
+
+    private function requestedRename(
+        LibraryChangeBroadcaster $broadcaster,
+        bool $ask,
+        string $titlePath = '/media/Series/Show (2020)',
+        string $newTitlePath = '/media/Series/New Folder',
+    ): \App\Tasks\Batch\Results\ProcessOutcome {
+        $this->titlePathResolver->method('getTitlePath')->willReturn($titlePath);
+        $this->servarrProcessor->method('renameTitleDirectory')->willReturn(Result::successWithObject(
+            new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested, newTitlePath: $newTitlePath, itemId: 42),
+        ));
+        $file = new TaskRunFile($titlePath . '/S01/e01.mkv');
+        $batch = new BatchContext([$file]);
+        $this->processor($broadcaster, $ask)->processBatch($batch);
+        $outcome = $batch->getOutcome($file);
+        self::assertNotNull($outcome);
+
+        return $outcome;
+    }
+
+    /**
+ * The mirror. And the half that protects the user. Without it, a task that had gone
+ * back to passing a literal `true` would still pass.
+ */
+    public function testASuccessfulRenameNotifiesNobodyWhenTheRunDidNotAsk(): void
+    {
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $broadcaster->expects(self::never())->method('afterMediaManagerMovedFolder');
+        $this->servarrProcessor->expects(self::never())->method('awaitTitleFolderMove');
+
+        self::assertTrue($this->requestedRename($broadcaster, false)->changed);
+    }
+
+    /** A rename the *arr refused changed nothing on disk, so there is nothing to announce. */
+    public function testAFailedRenameBroadcastsNothing(): void
+    {
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('afterMediaManagerMovedFolder');
+
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show (2020)');
+        $this->servarrProcessor->method('renameTitleDirectory')->willReturn(Result::commandFailure('request refused /private/Show'));
+
+        $this->processor($broadcaster, true)
+            ->processBatch(new BatchContext([new TaskRunFile('/media/Series/Show (2020)/S01/e01.mkv')]));
+    }
+
+
+    /** @return iterable<string, array{string, string}> */
+    public static function reportPaths(): iterable
+    {
+        yield 'no owner' => ['owner', 'No media manager owns this title'];
+        yield 'outside title' => ['outside', 'The file is not inside a title folder'];
+        yield 'already matches' => ['unchanged', 'The folder already matches Main'];
+        yield 'already requested' => ['already requested', 'Main already uses the suggested title path'];
+        yield 'asked to rename' => ['asked', 'Asked Main to rename the title folder to New Folder'];
+        yield 'dry run' => ['dry', 'Would ask Main to rename the title folder'];
+        yield 'request refused' => ['failed', 'The media manager did not rename the title folder'];
+        yield 'unsupported kind' => ['kind', 'Main does not rename this kind of title'];
+        yield 'a copy of a title held at another folder' => ['copy', 'Main holds this title at another folder'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('reportPaths')]
+    public function testEveryFileOfTheTitleSaysWhatHappened(string $path, string $summary): void
+    {
+        $first = new TaskRunFile('/media/Show/E01.mkv');
+        $second = new TaskRunFile('/media/Show/E02.mkv');
+        $this->titlePathResolver->method('getTitlePath')->willReturn($path === 'outside' ? '' : '/media/Show');
+        $renamed = match ($path) {
+            'failed' => Result::commandFailure('request refused /private/Show'),
+            'copy' => Result::noOp('Sonarr holds series 5 at "/media/Other/Show", which is another folder than "/media/Show".'),
+            default => Result::successWithObject(new MediaManagerFolderRename($path === 'kind' ? null : 'New Folder', match ($path) {
+                'unchanged' => MediaManagerFolderRenameState::AlreadyMatches, 'kind' => MediaManagerFolderRenameState::Unsupported, 'already requested' => MediaManagerFolderRenameState::AlreadyRequested, default => MediaManagerFolderRenameState::Requested,
+            })),
+        };
+        $this->servarrProcessor->expects(in_array($path, ['owner', 'outside'], true) ? self::never() : self::once())
+            ->method('renameTitleDirectory')->willReturn($renamed);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('mediaServerTakesChanges')->willReturn(true);
+        $broadcaster->expects($path === 'asked' ? self::once() : self::never())->method('afterMediaManagerMovedFolder');
+        $this->servarrProcessor->method('awaitTitleFolderMove')->willReturn(Result::success());
+        $this->remoteRenameWait->method('untilSeen')->willReturn(true);
+        $task = $this->processor($broadcaster, true, $path === 'dry', $path === 'owner' ? null : 'sonarr');
+        $batch = new BatchContext([$first, $second]);
+        $task->processBatch($batch);
+        $other = $batch->getOutcome($second);
+        self::assertTrue($other?->isEvaluated());
+        self::assertSame([false, false, 'The title is listed on the row of its first file', []], [$other->changed, $other->wouldChange, $other->report?->summary, $other->metadataChanges], 'the title is asked once, so its other files repeat no request');
+        foreach ([$first] as $file) {
+            $outcome = $batch->getOutcome($file);
+            self::assertNotNull($outcome);
+            self::assertSame(in_array($path, ['asked', 'dry', 'unchanged', 'already requested'], true), $outcome->isEvaluated());
+            self::assertSame($path === 'failed', $outcome->isFailed());
+            self::assertSame(in_array($path, ['owner', 'outside', 'kind', 'copy'], true), $outcome->isSkipped());
+            self::assertSame([$path === 'asked', $path === 'dry', false], [$outcome->changed, $outcome->wouldChange, $outcome->matched]);
+            self::assertSame($summary, $outcome->report?->summary);
+            self::assertSame($path === 'outside' ? '' : 'Show', $outcome->report->subject, 'the row names the title folder, not the first file');
+            self::assertSame(
+                in_array($path, ['asked', 'dry'], true) ? [RenameReport::NEW_NAME => 'New Folder'] : [],
+                self::tags($outcome->report),
+            );
+            if ($path === 'failed') {
+                self::assertSame($summary, \App\Tasks\Batch\Results\FileReport::failure(Result::commandFailure($summary)->withCause($renamed))->summary);
+                self::assertSame("Main\nrequest refused /private/Show", self::texts($outcome->report)[0]);
+                self::assertStringNotContainsString('/private', $summary);
+            }
+            if ($path === 'copy') {
+                self::assertSame('Sonarr holds series 5 at "/media/Other/Show", which is another folder than "/media/Show".', self::texts($outcome->report)[0]);
+            }
+            if ($path === 'asked') {
+                self::assertSame(MetadataChangeKind::MediaManagerTitlePathUpdated, $outcome->metadataChanges[0]->kind);
+                self::assertSame('New Folder', $outcome->metadataChanges[0]->detail);
+            } else {
+                self::assertSame([], $outcome->metadataChanges);
+            }
+        }
+    }
+
+    /**
+     * Romance and Save Your Last Dance for Me as a real Sonarr 5 library held them on
+     * 2026-11-13. Renaming would have named each folder after another show, so every file is
+     * skipped. Romance's folder name is its id's title, so the folder is right and the fix is in
+     * Sonarr. TheTVDB spells the other "Save the Last Dance For Me", so its folder name settles
+     * nothing and the user is asked to check.
+     *
+     * @return iterable<string, array{string, string, string, string, string, string}>
+     */
+    public static function wrongTitlesHeld(): iterable
+    {
+        yield 'Romance, whose folder is right' => [
+            'Romance (2002) {tvdb-475104}', '475104', 'Romance (2002)', '438923', 'The Romance (2021)',
+            'The folder is right and Main holds the wrong series. In Main, remove the series without deleting its files, then add it again by searching tvdb:475104.',
+        ];
+        yield 'Save Your Last Dance for Me, whose name settles nothing' => [
+            'Save Your Last Dance for Me (2004) {tvdb-475105}', '475105', 'Save the Last Dance For Me (2004)', '84821', 'Aim for the Ace! (2004)',
+            'The folder name does not settle which series is right. Check whether it holds Save the Last Dance For Me (2004) or Aim for the Ace! (2004), then correct the series in Main or the ID in the folder name.',
+        ];
+    }
+
+    /**
+     * The media manager moves the whole folder, so a protected file in it that this batch never
+     * held keeps the folder where it is, and so does a policy added since the run started.
+     */
+    public function testAFolderHoldingAProtectedFileIsNeverRenamed(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show (2020)');
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('afterInPlaceChange');
+        $fixture = new TitleTagPolicyFixture();
+        $fixture->protect('/media/Series/Show (2020)/S01/e02.mkv');
+        $file = new TaskRunFile('/media/Series/Show (2020)/S01/e01.mkv');
+        $batch = new BatchContext([$file]);
+        $batch->setTitleTagPolicies($fixture->service);
+
+        $this->processor($broadcaster, true)->processBatch($batch);
+
+        self::assertSame(['Keep it', 'Protected by the safety policy "Keep it"'], [$batch->getOutcome($file)?->protectedBy, $batch->getOutcome($file)?->report?->summary]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('wrongTitlesHeld')]
+    public function testAFolderItsMediaManagerHoldsTheWrongTitleForIsRefused(string $folder, string $folderId, string $idTitle, string $managerId, string $heldTitle, string $fix): void
+    {
+        $suggestion = new MediaManagerFolderSuggestion($folder, null, true, 'tvdb', $managerId, heldTitle: $heldTitle, folderId: $folderId, folderIdTitle: $idTitle);
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/' . $folder);
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')
+            ->willReturn(Result::successWithObject(new MediaManagerFolderRename(null, MediaManagerFolderRenameState::HoldsAnotherTitle, $suggestion)));
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('afterInPlaceChange');
+        $first = new TaskRunFile('/media/Series/' . $folder . '/S01/E01.mkv');
+        $second = new TaskRunFile('/media/Series/' . $folder . '/S01/E02.mkv');
+        $batch = new BatchContext([$first, $second]);
+
+        $this->processor($broadcaster, true)->processBatch($batch);
+
+        $outcome = $batch->getOutcome($first);
+        self::assertTrue($outcome?->isSkipped());
+        self::assertSame('Main holds the wrong title for this folder', $outcome->report?->summary);
+        self::assertSame([
+            sprintf('Main holds %s, tvdb-%s, and the folder names %s, tvdb-%s', $heldTitle, $managerId, $idTitle, $folderId),
+            $fix,
+        ], self::texts($outcome->report));
+        self::assertSame([], $outcome->metadataChanges);
+        self::assertSame('The title is listed on the row of its first file', $batch->getOutcome($second)?->report?->summary);
+    }
+
+    /**
+     * A folder name kept on purpose in Find Renamed Title Folders stays as it is, and the media
+     * manager is not asked, while *Rename Kept Folder Names* is off.
+     */
+    public function testAFolderNameKeptOnPurposeIsNotRenamed(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show');
+        $this->servarrProcessor->expects(self::never())->method('renameTitleDirectory');
+        $file = new TaskRunFile('/media/Series/Show/S01/e01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->processor(keep: 'Show')->processBatch($batch);
+
+        $outcome = $batch->getOutcome($file);
+        self::assertTrue($outcome?->isEvaluated());
+        self::assertFalse($outcome->changed);
+        self::assertSame('The folder name is kept on purpose', $outcome->report?->summary);
+    }
+
+    /** With *Rename Kept Folder Names* on, a kept name is renamed like any other. */
+    public function testRenameKeptFolderNamesRenamesAKeptFolder(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show');
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')
+            ->willReturn(Result::successWithObject(new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested)));
+        $file = new TaskRunFile('/media/Series/Show/S01/e01.mkv');
+        $batch = new BatchContext([$file]);
+
+        $this->processor(keep: 'Show', renameKept: true)->processBatch($batch);
+
+        self::assertTrue($batch->getOutcome($file)?->changed);
+    }
+
+    /** A kept mark for a name the folder no longer has says nothing about the folder's name now. */
+    public function testAKeptNameTheFolderNoLongerHasDoesNotHoldTheFolder(): void
+    {
+        $this->titlePathResolver->method('getTitlePath')->willReturn('/media/Series/Show');
+        $this->servarrProcessor->expects(self::once())->method('renameTitleDirectory')
+            ->willReturn(Result::successWithObject(new MediaManagerFolderRename('New Folder', MediaManagerFolderRenameState::Requested)));
+        $batch = new BatchContext([new TaskRunFile('/media/Series/Show/S01/e01.mkv')]);
+
+        $this->processor(keep: 'Old Show')->processBatch($batch);
+    }
+
+    /** The task's own option fills its Task Options tab, and it starts off, so a kept name stays kept. */
+    public function testTheTaskOffersRenameKeptFolderNamesStartingOff(): void
+    {
+        $definition = (new TaskRegistry())->get(TaskKeys::of(SyncTitleFolderName::class));
+        self::assertNotNull($definition);
+        self::assertSame(['rename_kept'], array_column($definition->getOptionsSchema(), 'key'));
+        self::assertFalse($definition->getDefaultOptions()['rename_kept']);
+    }
+
+    /** @return array<string, string> Each tag detail's label and first item. */
+    private static function tags(FileReport $report): array
+    {
+        $tags = [];
+        foreach ($report->details as $detail) {
+            if ($detail->kind === FileReportDetail::TAGS) {
+                $tags[$detail->label] = $detail->items[0]['text'] ?? '';
+            }
+        }
+
+        return $tags;
+    }
+
+    /** @return list<string> The text details of the report, without its tags. */
+    private static function texts(?FileReport $report): array
+    {
+        $texts = [];
+        foreach ($report->details ?? [] as $detail) {
+            if ($detail->kind !== FileReportDetail::TAGS) {
+                $texts[] = $detail->text;
+            }
+        }
+
+        return $texts;
+    }
+
+    // helpers
+
+    private function processor(
+        ?LibraryChangeBroadcaster $broadcaster = null,
+        bool                      $notifyMediaServers = false,
+        bool $dryRun = false,
+        ?string $type = 'sonarr',
+        ?string $keep = null,
+        bool $renameKept = false,
+    ): SyncTitleFolderName {
+        // A real RunOptions rather than a mock: the task reads the flag through the same
+        // setScriptDefaults() path a live run uses, so an override key this codebase does
+        // not know would fail here instead of being cheerfully answered by a stub.
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn(
+            RunOptionsFactory::with(['ask_connections_to_rescan' => $notifyMediaServers, 'dry_run' => $dryRun]),
+        );
+        $keeps = self::createStub(MediaTitleFolderChoiceRepository::class);
+        $keeps->method('findForTitlePath')->willReturn(Result::successWithNullableObject(
+            $keep === null ? null : new MediaTitleFolderChoice(7, $keep, 'tvdb-1', '2026-11-30 00:00:00'),
+            MediaTitleFolderChoice::class,
+        ));
+        $options = new TaskRunOptions();
+        $options->initialize(['rename_kept' => $renameKept]);
+
+        return new SyncTitleFolderName(
+            $config,
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            $this->titlePathResolver,
+            MediaManagerPorts::router(self::createStub(LoggerInterface::class), $type),
+            new MediaManagerFolderRenamers(MediaManagerPorts::keyed(new ServarrTitleRecords($this->servarrProcessor, new ServarrLanguageMapper(new LanguageUtils())))),
+            $this->presenter(),
+            $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
+            MediaManagerPorts::pathContexts($type),
+            $this->remoteRenameWait,
+            $keeps,
+            $options,
+        );
+    }
+
+    /** A real BatchLogPresenter (it is final): the task only calls setShowItemPath() on it. */
+    private function presenter(): BatchLogPresenter
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getStringSetting')->willReturnArgument(1);
+
+        $logger = new Logger(
+            LogThreshold::Silent,
+            LogThreshold::Silent,
+            new LogClock($config),
+            'test',
+            0,
+            new ConsoleSink(RunOptionsFactory::with(['formatting' => false]), false),
+            [],
+            new TaskLogCapture(),
+        );
+
+        return new BatchLogPresenter($logger, self::createStub(ProcessState::class));
+    }
+}

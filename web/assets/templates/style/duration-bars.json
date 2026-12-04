@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Duration Bars",
+  "category": "Files",
+  "description": "Draws a bar before every duration, full at 3 hours for a movie, 1 hour for an episode, and 10 minutes for a track.",
+  "keywords": [
+    "runtime",
+    "length",
+    "long",
+    "short",
+    "chart"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "db_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "duration"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "beside",
+            "number": true,
+            "from": "0",
+            "to": "3h",
+            "color": "style-purple"
+          }
+        }
+      },
+      {
+        "id": "db_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "duration"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "beside",
+            "number": true,
+            "from": "0",
+            "to": "1h",
+            "color": "style-purple"
+          }
+        }
+      },
+      {
+        "id": "db_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "duration"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "beside",
+            "number": true,
+            "from": "0",
+            "to": "10m",
+            "color": "style-purple"
+          }
+        }
+      }
+    ]
+  }
+}

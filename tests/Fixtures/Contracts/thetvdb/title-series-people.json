@@ -1,0 +1,646 @@
+{
+    "product": "thetvdb",
+    "case": "title-series-people",
+    "product_version": "4",
+    "recorded_at": "2026-11-15T07:56:10+00:00",
+    "why": "A series request that wants the people asks the whole record, which adds its characters with photos and every artwork with its type, language and score.",
+    "trimmed": {
+        "/data/nameTranslations": 31,
+        "/data/overviewTranslations": 29,
+        "/data/aliases": 8,
+        "/data/artworks": 748,
+        "/data/companies/0/nameTranslations": 4,
+        "/data/originalNetwork/nameTranslations": 4,
+        "/data/latestNetwork/nameTranslations": 4,
+        "/data/genres": 4,
+        "/data/lists": 56,
+        "/data/lists/2/nameTranslations": 5,
+        "/data/remoteIds": 4,
+        "/data/characters": 44,
+        "/data/seasons": 19,
+        "/data/translations/nameTranslations": 39,
+        "/data/translations/overviewTranslations": 29,
+        "/data/translations/aliases": 8,
+        "/data/tags": 23
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/121361/extended?meta=translations&short=false",
+        "query": {
+            "meta": "translations",
+            "short": "false"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 15 Nov 2026 07:56:11 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 121361,
+                "name": "Game of Thrones",
+                "slug": "zyiu-ip-amjhgwb",
+                "image": "https://artworks.thetvdb.com/banners/posters/121361-4.jpg",
+                "nameTranslations": [
+                    "ces",
+                    "dan",
+                    "deu"
+                ],
+                "overviewTranslations": [
+                    "ces",
+                    "dan",
+                    "deu"
+                ],
+                "aliases": [
+                    {
+                        "language": "zho",
+                        "name": "权力的游戏"
+                    },
+                    {
+                        "language": "eng",
+                        "name": "GoT"
+                    },
+                    {
+                        "language": "fra",
+                        "name": "Le Trône de fer"
+                    }
+                ],
+                "firstAired": "2011-04-17",
+                "lastAired": "2019-05-19",
+                "nextAired": "",
+                "score": 6631485,
+                "status": {
+                    "id": 2,
+                    "name": "Ended",
+                    "recordType": "series",
+                    "keepUpdated": false
+                },
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-14 10:29:28",
+                "averageRuntime": 57,
+                "episodes": null,
+                "overview": "Anqup pzrcq jjimkczh pmqxa jez janqupy zr qgj imkczhwp qxad ez Janqupyp. Cqgjjimk zhwpmqx dje rjanqu ypzrc gj imkc-hwpmq adj. Rja qupyp r qgjj mkczhwp qxad ezrjanq py zrc gjjimkcz wpmqx. Jezrja qup pzr, g jimkczhwp qxadjezr anqup pz cqgjjim, zhw Mqxad'e Rjanq, yp rcq jjim czhwpm xadjezr anq pypzrc gj imk zhw mqx dje rjanqup pzrcqg.",
+                "year": "2011",
+                "artworks": [
+                    {
+                        "id": 833691,
+                        "image": "https://artworks.thetvdb.com/banners/posters/121361-4.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/121361-4_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100172,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1061959,
+                        "image": "https://artworks.thetvdb.com/banners/posters/121361-34.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/121361-34_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100110,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 902122,
+                        "image": "https://artworks.thetvdb.com/banners/posters/121361-3.jpg",
+                        "thumbnail": "https://artworks.thetvdb.com/banners/posters/121361-3_t.jpg",
+                        "language": "eng",
+                        "type": 2,
+                        "score": 100109,
+                        "width": 680,
+                        "height": 1000,
+                        "includesText": true,
+                        "thumbnailWidth": 0,
+                        "thumbnailHeight": 0,
+                        "updatedAt": 0,
+                        "status": {
+                            "id": 0,
+                            "name": null
+                        },
+                        "tagOptions": null
+                    }
+                ],
+                "companies": [
+                    {
+                        "id": 328,
+                        "name": "HBO",
+                        "slug": "fwi",
+                        "nameTranslations": [
+                            "eng",
+                            "nld",
+                            "pt"
+                        ],
+                        "overviewTranslations": [
+                            "pt",
+                            "spa"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "Home Box Office"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 1,
+                        "activeDate": "1972-11-08",
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 1,
+                            "companyTypeName": "Network"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    }
+                ],
+                "originalNetwork": {
+                    "id": 328,
+                    "name": "HBO",
+                    "slug": "fwi",
+                    "nameTranslations": [
+                        "eng",
+                        "nld",
+                        "pt"
+                    ],
+                    "overviewTranslations": [
+                        "pt",
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "eng",
+                            "name": "Home Box Office"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": "1972-11-08",
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 494,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Premium Cable",
+                            "helpText": "Subscription based premium networks. Examples: HBO, Starz, Showtime"
+                        }
+                    ]
+                },
+                "latestNetwork": {
+                    "id": 328,
+                    "name": "HBO",
+                    "slug": "fwi",
+                    "nameTranslations": [
+                        "eng",
+                        "nld",
+                        "pt"
+                    ],
+                    "overviewTranslations": [
+                        "pt",
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "eng",
+                            "name": "Home Box Office"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": "1972-11-08",
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 494,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Premium Cable",
+                            "helpText": "Subscription based premium networks. Examples: HBO, Starz, Showtime"
+                        }
+                    ]
+                },
+                "genres": [
+                    {
+                        "id": 10,
+                        "name": "Fantasy",
+                        "slug": "fxuerga"
+                    },
+                    {
+                        "id": 12,
+                        "name": "Drama",
+                        "slug": "svbnw"
+                    },
+                    {
+                        "id": 18,
+                        "name": "Adventure",
+                        "slug": "qchlcckko"
+                    }
+                ],
+                "trailers": [],
+                "lists": [
+                    {
+                        "id": 6783,
+                        "name": "To watch",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 6785,
+                        "name": "Serie TV USA",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "ita"
+                        ],
+                        "overviewTranslations": [
+                            "ita"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 7038,
+                        "name": "Game of Thrones Franchise",
+                        "overview": "Uczt zsh ujdt rvv gzbv cf qssjkuu, tlz hxu dt rvv gzb.\r\n\r\nQssjk ucztl shxujdtb やábvpcflqss kuu ztlzsh uj Tbrvvegzb, Cflqssjku, ztl Shxuj 川 vegzb pcf qssjkuu zt zsh ujdtbrvv gzbv cf Qssjkuuc tlzsh u dtbr vegzbvp flqs jkuuczt zs xuj tbrvvegz vpcfl. Sjkuuc tlz hxu, t rvvegzbvp flqssjku cztlz hx jdtbrvv, zbv Cflqs'j Uuczt, sh ujd brvv gzbvpc lqssjku czt zshxuj tb vve zbv cfl ssj uucztlz hxujdt.",
+                        "url": "[redacted]",
+                        "isOfficial": true,
+                        "nameTranslations": [
+                            "deu",
+                            "eng",
+                            "fra"
+                        ],
+                        "overviewTranslations": [
+                            "deu",
+                            "eng",
+                            "spa"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "fra",
+                                "name": "Franchise Le Trône de fer"
+                            },
+                            {
+                                "language": "por",
+                                "name": "A Guerra dos Tronos - Coleção"
+                            }
+                        ],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    }
+                ],
+                "remoteIds": [
+                    {
+                        "id": "10.5240/C1B5-3BA1-8991-A571-8472-W",
+                        "type": 13,
+                        "sourceName": "EIDR"
+                    },
+                    {
+                        "id": "tt0944947",
+                        "type": 2,
+                        "sourceName": "IMDB"
+                    },
+                    {
+                        "id": "1399",
+                        "type": 12,
+                        "sourceName": "TheMovieDB.com"
+                    }
+                ],
+                "characters": [
+                    {
+                        "id": 63975938,
+                        "name": "Catelyn Stark",
+                        "peopleId": 247831,
+                        "seriesId": 121361,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/120821.jpg",
+                        "sort": 4,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Michelle Fairley",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/247831/photo/62742718e0819.jpg"
+                    },
+                    {
+                        "id": 63975957,
+                        "name": "Gendry",
+                        "peopleId": 247836,
+                        "seriesId": 121361,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/299630.jpg",
+                        "sort": 32,
+                        "isFeatured": true,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Joe Dempsie",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/247836/photo/6080b05a1c408.jpg"
+                    },
+                    {
+                        "id": 63975976,
+                        "name": "Talisa Maegyr",
+                        "peopleId": 247840,
+                        "seriesId": 121361,
+                        "series": null,
+                        "movie": null,
+                        "movieId": null,
+                        "episodeId": null,
+                        "type": 3,
+                        "image": "https://artworks.thetvdb.com/banners/actors/299787.jpg",
+                        "sort": 30,
+                        "isFeatured": false,
+                        "url": "[redacted]",
+                        "nameTranslations": null,
+                        "overviewTranslations": null,
+                        "aliases": null,
+                        "peopleType": "Actor",
+                        "personName": "Oona Chaplin",
+                        "tagOptions": null,
+                        "personImgURL": "https://artworks.thetvdb.com/banners/v4/actor/247840/photo/65edd47269e12.jpg"
+                    }
+                ],
+                "airsDays": {
+                    "sunday": true,
+                    "monday": false,
+                    "tuesday": false,
+                    "wednesday": false,
+                    "thursday": false,
+                    "friday": false,
+                    "saturday": false
+                },
+                "airsTime": "21:00",
+                "seasons": [
+                    {
+                        "id": 137481,
+                        "seriesId": 121361,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 0,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/series/121361/seasons/137481/posters/62035582.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-04-28 06:33:44"
+                    },
+                    {
+                        "id": 364731,
+                        "seriesId": 121361,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "name": "Winter is Coming",
+                        "number": 1,
+                        "nameTranslations": [
+                            "spa,fra,eng"
+                        ],
+                        "overviewTranslations": [
+                            "por,spa,fra,hun,ell,slk,ara,eng,deu,ita,swe,rus,tur,pt"
+                        ],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/121361-1-6.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-07-23 02:42:28"
+                    },
+                    {
+                        "id": 473271,
+                        "seriesId": 121361,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "name": "Hear me Roar!",
+                        "number": 2,
+                        "nameTranslations": [
+                            "fra,eng,spa"
+                        ],
+                        "overviewTranslations": [
+                            "fra,hun,ell,slk,eng,ara,deu,ita,swe,spa,rus,pt"
+                        ],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/473271/posters/637fa4ddb1b98.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-07-23 02:43:50"
+                    }
+                ],
+                "translations": {
+                    "nameTranslations": [
+                        {
+                            "name": "Hra o trůny",
+                            "language": "ces"
+                        },
+                        {
+                            "name": "Game of Thrones",
+                            "language": "dan"
+                        },
+                        {
+                            "name": "Game of Thrones",
+                            "language": "deu"
+                        }
+                    ],
+                    "overviewTranslations": [
+                        {
+                            "overview": "Auzahhrtf, que yúug yuobbú fhkîzah rtfç u wywg gq uobbi wfhkîzahhr ff queî gugqyî åjwfh, uzîñtffô ewúgugq uobbijwf. Aüahh Tffv ueîwgugqyî Búwfhkauzî - ffvquewúügqø bbi, fhkauå hôffvquá wgugqyu b ijwfhü zahhr ffvqueîwgú yuobbijwfh Auå, rtffô ewyúuá uoóijwfhkî aórt fvquewúgúq uobbijw - au ahñtçvq ewywg gqyu bbijáhk uzaó tf ôuewy g gq uobb j fhkauåhh tff quewy üáøú. Jwfé uzîñtç quewy, ugqøú, jwfhkau …",
+                            "language": "ces"
+                        },
+                        {
+                            "overview": "Mkkivi wfamhál n so nmqqjjbxiw, kkivimwfamhcyli zsolnmq, jb iømkki im fúhcy inzsolnmq jjbxiw mkkivimwfam cylinz, lçqq jbxiwa \"kivi\", amhcylinzsol mqqjjbxi am kivimwf mhcy, nz olnmqq jbxiwamkkivimw. Mhcylinzsolnmq jjbxiwa kk vimwfa hc Linzsolnmq j bxiw Mkkiv Mwfamhc, in solnm qjjbxiwam kiv mwfa hcylinzsoln Qqjjbxiw mk ivim 7 mhcyl. Zs lçqqjjbxi am-kivimwfa hcyliés lnm qjjb, wamk Ivimwfúhcylin solnm…",
+                            "language": "dan"
+                        },
+                        {
+                            "overview": "Lzapku Pöivpapdmbo iveáxxnrp Alzapkuw, sióapdm oiiv un Xnrpla, Apkuwpöivpa dm oii eunxxnrpl Låpkuwpöivpap, Boiiv unx Nrplalza. Uw Dsivpap mboiiv unönrplal Apkuwpdsivpapdmboii eunxxn plal aéuwpdsi Papdmbäiveu: Xnr Lalzap, wpd Ivpapdmboi veu xxn Plalzapkuw. Sivp pdmb iiv unx Nrplal apkuwpdsiv apd boiiveunx Nélalzapkuwpd Ivpapdmbo iveun xnrp Añapkuwp si pap Mboii. Unx nrpñlzapkuwp Sápapdmboii eáxxnr …",
+                            "language": "deu"
+                        }
+                    ],
+                    "aliases": [
+                        "权力的游戏",
+                        "GoT",
+                        "Le Trône de fer"
+                    ]
+                },
+                "tags": [
+                    {
+                        "id": 250,
+                        "tag": 15,
+                        "tagName": "Plot Characteristics",
+                        "name": "Betrayal",
+                        "helpText": null
+                    },
+                    {
+                        "id": 252,
+                        "tag": 15,
+                        "tagName": "Plot Characteristics",
+                        "name": "Deception",
+                        "helpText": null
+                    },
+                    {
+                        "id": 264,
+                        "tag": 15,
+                        "tagName": "Plot Characteristics",
+                        "name": "Revenge",
+                        "helpText": null
+                    }
+                ],
+                "contentRatings": [
+                    {
+                        "id": 177,
+                        "name": "M16",
+                        "country": "prt",
+                        "description": "Suitable for viewers aged 16 and older",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 247,
+                        "name": "TV-MA",
+                        "country": "usa",
+                        "description": "Not suitable for children and teens under 17",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    }
+                ],
+                "seasonTypes": [
+                    {
+                        "id": 1,
+                        "name": "Aired Order",
+                        "type": "official",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 2,
+                        "name": "DVD Order",
+                        "type": "dvd",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 3,
+                        "name": "Absolute Order",
+                        "type": "absolute",
+                        "alternateName": null
+                    }
+                ]
+            }
+        }
+    }
+}

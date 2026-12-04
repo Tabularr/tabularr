@@ -1,0 +1,337 @@
+{
+    "product": "themoviedb",
+    "case": "title-series-credits",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T05:35:35+00:00",
+    "why": "A series request that asks for credits answers the cast of the latest season in billing order and the crew, each with a profile path.",
+    "trimmed": {
+        "/production_companies": 6,
+        "/seasons": 9,
+        "/alternative_titles/results": 28,
+        "/content_ratings/results": 39,
+        "/credits/cast": 14,
+        "/credits/crew": 35
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/tv/1399?append_to_response=external_ids%2Calternative_titles%2Ccontent_ratings%2Cepisode_groups%2Ccredits&language=en-US",
+        "query": {
+            "append_to_response": "external_ids,alternative_titles,content_ratings,episode_groups,credits",
+            "language": "en-US"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sat, 14 Nov 2026 05:35:32 GMT"
+        },
+        "body": {
+            "adult": false,
+            "backdrop_path": "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+            "created_by": [
+                {
+                    "id": 9813,
+                    "credit_id": "8dfed5f1d6f2c76efbbce02c",
+                    "name": "David Benioff",
+                    "original_name": "Vcbxy Dkduvbv",
+                    "gender": 2,
+                    "profile_path": "/xvNN5huL0X8yJ7h3IZfGG4O2zBD.jpg"
+                },
+                {
+                    "id": 228068,
+                    "credit_id": "baea878bd4ecd83add935e61",
+                    "name": "D. B. Weiss",
+                    "original_name": "O. Q. Pnozu",
+                    "gender": 2,
+                    "profile_path": "/6Wt006TIQoDSSnl0YaKihfn3w7K.jpg"
+                }
+            ],
+            "episode_run_time": [],
+            "first_air_date": "2011-04-17",
+            "genres": [
+                {
+                    "id": 10765,
+                    "name": "Sci-Fi & Fantasy"
+                },
+                {
+                    "id": 18,
+                    "name": "Drama"
+                },
+                {
+                    "id": 10759,
+                    "name": "Action & Adventure"
+                }
+            ],
+            "homepage": "https://link.fixture/ynqs-zq-iotmohb",
+            "id": 1399,
+            "in_production": false,
+            "languages": [
+                "en"
+            ],
+            "last_air_date": "2019-05-19",
+            "last_episode_to_air": {
+                "id": 1551830,
+                "name": "The Iron Throne",
+                "overview": "Er dms ybrxkocan sf dax mpebtyzoere mswybr ko Anks'm Axbmpeb, Zoeredms ybrx ocan sfm axbmpebty.",
+                "vote_average": 4.459,
+                "vote_count": 479,
+                "air_date": "2019-05-19",
+                "episode_number": 6,
+                "episode_type": "finale",
+                "production_code": "806",
+                "runtime": 80,
+                "season_number": 8,
+                "show_id": 1399,
+                "still_path": "/zBi2O5EJfgTS6Ae0HdAYLm9o2nf.jpg"
+            },
+            "name": "Game of Thrones",
+            "next_episode_to_air": null,
+            "networks": [
+                {
+                    "id": 49,
+                    "logo_path": "/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+                    "name": "HBO",
+                    "origin_country": "US"
+                }
+            ],
+            "number_of_episodes": 73,
+            "number_of_seasons": 8,
+            "origin_country": [
+                "US"
+            ],
+            "original_language": "en",
+            "original_name": "Yphx mt Sahjzwx",
+            "overview": "Ibfip mqayk aevqfrvl nsagk xfs yibfipw qa kca vqfrvlln agkm fs Yibfipwm. Ykcaevqf vllnsag mxf iyibfi wmqay ca vqfr-llnsa kmx. Iyi fipwm a kcae qfrvlln agkm fsiyibf pw qay caevqfrv lnsag. Xfsiyi fip mqa, c evqfrvlln agkmxfsi ibfip mq ykcaevq, vll Sagkm'f Iyibf, wm ayk aevq rvllns gkmxfsi ibf pwmqay ca vqf vll sag mxfsiyi fipwmq.",
+            "popularity": 180.2169,
+            "poster_path": "/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
+            "production_companies": [
+                {
+                    "id": 12525,
+                    "logo_path": null,
+                    "name": "Television 360",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 5820,
+                    "logo_path": null,
+                    "name": "Generator Entertainment",
+                    "origin_country": "GB"
+                },
+                {
+                    "id": 12526,
+                    "logo_path": null,
+                    "name": "Bighead Littlehead",
+                    "origin_country": "US"
+                }
+            ],
+            "production_countries": [
+                {
+                    "iso_3166_1": "GB",
+                    "name": "United Kingdom"
+                },
+                {
+                    "iso_3166_1": "US",
+                    "name": "United States of America"
+                }
+            ],
+            "seasons": [
+                {
+                    "air_date": "2010-12-05",
+                    "episode_count": 300,
+                    "id": 3627,
+                    "name": "Specials",
+                    "overview": "",
+                    "poster_path": "/aos6lC1JGYt6ZRL85lgstNsfSeY.jpg",
+                    "season_number": 0,
+                    "vote_average": 0
+                },
+                {
+                    "air_date": "2011-04-17",
+                    "episode_count": 10,
+                    "id": 3624,
+                    "name": "Season 1",
+                    "overview": "Vcxumbj ne fczdpga hm ttm Gdbqj Vcxumbjd er Czdpgabh. Ttm gdb jovcxu bjdnerfczdp ab mctt ugdbqjovc umbjd, rfczdpg bh Cttmugdb' Ovcx Mbjdne fczdp abh cttm gd qjovc umbjd. Rfc dp a hmct mugdb jov xumbjdn rfc dpga h cttmugdb, ovcxum jd erfczd...bhm ttmugd qjo Cxumb Dner czdp abhmcttm gdbq, vc umbjdne fczd gab mcttmugd. Jo Cxumbj Ner, zdp abhmc tmugdbq ov xumbj nerfczd gabhm: tmu Dbqjo cxu bjd Erfczdp…",
+                    "poster_path": "/wgfKiqzuMrFIkU1M68DDDY8kGC1.jpg",
+                    "season_number": 1,
+                    "vote_average": 8.4
+                },
+                {
+                    "air_date": "2012-04-01",
+                    "episode_count": 10,
+                    "id": 3625,
+                    "name": "Season 2",
+                    "overview": "Fzy xtbt csepv ee kqasdg adl kylfzy xt Tecsepva...kqa dg adltky...yix btec epvae gkqasdgr dltky fzyixt tecse vae gkqasdg ad tky fzy-xtbtecse Vaee Kqasdg. Dltk lfzyix btec epvaeegkqas, rad tkylfzy Xtbt Csepva eg qasdgrad tk lfz ixtbt Csepvae, kqasdgrad tk lfz ixtbtecse vaeegk Asdgra ltk lfzyi Tbtecs. Vae gkq Sdgradltk lfzy xt tec Epvaee kq sdgra ltkylfz ix btec epvaee. Qasdgradl, y fzy xtbtec ep ae…",
+                    "poster_path": "/9xfNkPwDOqyeUvfNhs1XlWA0esP.jpg",
+                    "season_number": 2,
+                    "vote_average": 8.3
+                }
+            ],
+            "softcore": false,
+            "spoken_languages": [
+                {
+                    "english_name": "English",
+                    "iso_639_1": "en",
+                    "name": "English"
+                }
+            ],
+            "status": "Ended",
+            "tagline": "Zxcfqn kl ndhmdh.",
+            "type": "Scripted",
+            "vote_average": 8.475,
+            "vote_count": 28174,
+            "external_ids": {
+                "imdb_id": "tt0453084",
+                "freebase_mid": "/m/7708l60",
+                "freebase_id": "/en/pxjj_vh_dalrbja",
+                "tvdb_id": 493770,
+                "tvrage_id": 24493,
+                "wikidata_id": "Q23149",
+                "facebook_id": "FmdkCmPjbvian",
+                "instagram_id": "whzdgmzflzjkv",
+                "twitter_id": "FmdkCmPjbvian"
+            },
+            "alternative_titles": {
+                "results": [
+                    {
+                        "iso_3166_1": "AR",
+                        "title": "Tl Wmhcs uo Eyevnp",
+                        "type": ""
+                    },
+                    {
+                        "iso_3166_1": "BA",
+                        "title": "Ufle kclvewhaajo",
+                        "type": ""
+                    },
+                    {
+                        "iso_3166_1": "BR",
+                        "title": "O Mppuac syu Dfstrs",
+                        "type": ""
+                    }
+                ]
+            },
+            "content_ratings": {
+                "results": [
+                    {
+                        "descriptors": [],
+                        "iso_3166_1": "FR",
+                        "rating": "16"
+                    },
+                    {
+                        "descriptors": [],
+                        "iso_3166_1": "US",
+                        "rating": "TV-MA"
+                    },
+                    {
+                        "descriptors": [],
+                        "iso_3166_1": "CA",
+                        "rating": "18+"
+                    }
+                ]
+            },
+            "episode_groups": {
+                "results": [
+                    {
+                        "description": "",
+                        "episode_count": 102,
+                        "group_count": 9,
+                        "id": "5e9077d2e640d600151f32bd",
+                        "name": "Aired Order",
+                        "network": {
+                            "id": 49,
+                            "logo_path": "/tuomPhY2UtuPTqqFnKMVHvSb724.png",
+                            "name": "HBO",
+                            "origin_country": "US"
+                        },
+                        "type": 1
+                    }
+                ]
+            },
+            "credits": {
+                "cast": [
+                    {
+                        "adult": false,
+                        "gender": 2,
+                        "id": 22970,
+                        "known_for_department": "Acting",
+                        "name": "Peter Dinklage",
+                        "original_name": "Rcicg Dsteirau",
+                        "popularity": 4.2645,
+                        "profile_path": "/9CAd7wr8QZyIN0E7nm8v1B6WkGn.jpg",
+                        "character": "Tyrion 'The Halfman' Lannister",
+                        "credit_id": "5d29a4f007f2e58fd7c81cdc",
+                        "order": 0
+                    },
+                    {
+                        "adult": false,
+                        "gender": 2,
+                        "id": 239019,
+                        "known_for_department": "Acting",
+                        "name": "Kit Harington",
+                        "original_name": "Ylk Roajmpvth",
+                        "popularity": 2.7136,
+                        "profile_path": "/iGXlJbExWwZmo9sUDsYuzf4Sv4y.jpg",
+                        "character": "Jon Snow",
+                        "credit_id": "4343d8af9cc3a23bff5e3de1",
+                        "order": 1
+                    },
+                    {
+                        "adult": false,
+                        "gender": 2,
+                        "id": 12795,
+                        "known_for_department": "Acting",
+                        "name": "Nikolaj Coster-Waldau",
+                        "original_name": "Ikkvtzz Lzgwav-Fxgiqe",
+                        "popularity": 3.4118,
+                        "profile_path": "/rpFOERbHkj7GWxkinUNiQ76sSGk.jpg",
+                        "character": "Sir Jaime 'Kingslayer' Lannister",
+                        "credit_id": "5211d7feabe2c5aaf8f0f70d",
+                        "order": 5
+                    }
+                ],
+                "crew": [
+                    {
+                        "adult": false,
+                        "gender": 1,
+                        "id": 2301155,
+                        "known_for_department": "Writing",
+                        "name": "Gursimran Sandhu",
+                        "original_name": "Yzvjfogbg Wtfmru",
+                        "popularity": 0.2977,
+                        "profile_path": null,
+                        "credit_id": "a0ce3afb4f24ae116ddd2dba",
+                        "department": "Writing",
+                        "job": "Staff Writer"
+                    },
+                    {
+                        "adult": false,
+                        "gender": 2,
+                        "id": 6168014,
+                        "known_for_department": "Writing",
+                        "name": "Ethan J. Antonucci",
+                        "original_name": "Cmrff U. Bdpgkoeox",
+                        "popularity": 0.169,
+                        "profile_path": null,
+                        "credit_id": "cdebfeebb9dadb73f5ccfc5c",
+                        "department": "Writing",
+                        "job": "Staff Writer"
+                    },
+                    {
+                        "adult": false,
+                        "gender": 2,
+                        "id": 986677,
+                        "known_for_department": "Art",
+                        "name": "Steve Summersgill",
+                        "original_name": "Lyzhf Xpsvxudulda",
+                        "popularity": 0.2098,
+                        "profile_path": null,
+                        "credit_id": "d164eccfbda1bb8ac203bb6c",
+                        "department": "Art",
+                        "job": "Concept Artist"
+                    }
+                ]
+            }
+        }
+    }
+}

@@ -1,0 +1,59 @@
+1
+00:00:01,000 --> 00:00:03,000
+- Hi.
+- Hello.
+
+2
+00:00:03,500 --> 00:00:06,500
+- Where have you been all morning?
+- Out.
+
+3
+00:00:07,000 --> 00:00:10,000
+- I have been waiting here since seven o'clock and you never answered your phone once.
+- I lost it.
+
+4
+00:00:10,500 --> 00:00:13,500
+- Did you bring the papers?
+- They are in the car.
+
+5
+00:00:14,000 --> 00:00:17,000
+- You said that yesterday too.
+- I meant it yesterday.
+
+6
+00:00:17,500 --> 00:00:21,000
+- We cannot keep doing this every single week and pretending everything is completely fine.
+- Then stop asking.
+
+7
+00:00:21,500 --> 00:00:24,000
+- Fine.
+- Fine.
+
+8
+00:00:24,500 --> 00:00:28,000
+- Are you coming to the meeting later or should I tell them you are busy again?
+- Tell them I am busy.
+
+9
+00:00:28,500 --> 00:00:31,000
+- That is not an answer.
+- It is the only one I have.
+
+10
+00:00:31,500 --> 00:00:34,500
+- Just talk to me.
+- I am talking to you right now.
+
+11
+00:00:35,000 --> 00:00:38,000
+- No, you are talking around me.
+- Same thing.
+
+12
+00:00:38,500 --> 00:00:42,000
+- It really is not the same thing at all and you know that perfectly well.
+- Goodnight.

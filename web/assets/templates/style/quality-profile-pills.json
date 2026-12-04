@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Quality Profile Pills",
+  "category": "Library",
+  "description": "Shows each media manager quality profile as a pill. A profile with a Sonarr, Radarr, or TRaSH Guides name is purple for 4K, blue for 1080p, teal for 720p, or amber for SD, and any other profile is gray.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "TRaSH",
+    "profile",
+    "badge",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "qp_uhd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "quality_profile"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Ultra-HD",
+          "UHD Bluray + WEB",
+          "Remux + WEB 2160p",
+          "Remux-2160p",
+          "Bluray-2160p",
+          "WEB-2160p"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-purple",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "qp_fhd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "quality_profile"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "HD-1080p",
+          "HD Bluray + WEB",
+          "Remux + WEB 1080p",
+          "Remux-1080p",
+          "Bluray-1080p",
+          "WEB-1080p"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-blue",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "qp_hd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "quality_profile"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "HD-720p",
+          "HD - 720p/1080p",
+          "Bluray-720p",
+          "WEB-720p"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-teal",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "qp_sd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "quality_profile"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "SD"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "qp_other",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "quality_profile"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-gray",
+          "fillSoft": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

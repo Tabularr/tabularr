@@ -1,0 +1,237 @@
+# The install script pacman runs for Tabularr.
+#
+# The pacman counterpart of deploy/debian/postinst, prerm and postrm, and of the scriptlets in
+# deploy/rpm/tabularr.spec. Read postinst before changing this. The configure sequence below
+# is the same one, in the same order, for the same reasons, and the comments here cover only
+# what differs on Arch.
+#
+# pacman calls these functions with versions rather than with dpkg's words or rpm's counts.
+# post_install gets the new version, post_upgrade the new and the old, and the remove pair
+# the old. An upgrade runs only the new package's pre_upgrade and post_upgrade. The old
+# package's remove functions never run during one, so nothing here has to tell an upgrade
+# from an erase.
+
+APP_DIR=/opt/tabularr
+DATA_ROOT=/var/lib/tabularr
+FRANKENPHP="$APP_DIR/runtime/frankenphp/frankenphp"
+# Every php-cli run below reads the php.ini that turns PHP's URL reads off, as the server
+# does under run-app.sh. runuser passes it on to the account's runs.
+export PHPRC="$APP_DIR/deploy/php.posix.ini"
+SUMMARY="$APP_DIR/bin/install-summary.php"
+TOOL_REPORT="$APP_DIR/bin/tool-report.php"
+CADDYFILE="$DATA_ROOT/runtime/Caddyfile"
+CONFIG="$DATA_ROOT/config.json"
+
+log() {
+    echo "[tabularr] $*"
+}
+
+# Runs a command as the service account, with the data root named.
+#
+# Everything under the data root belongs to the account, which can replace any entry there
+# with a symbolic link. A root write, chown or chmod on such a path follows the link to a
+# file anywhere on the host, so root writes nothing below the data root. run-app.sh does the
+# same provisioning and rendering as the account on every start.
+as_account() {
+    runuser -u tabularr -- env TABULARR_DATA_DIR="$DATA_ROOT" TABULARR_CLAIM_CODE="${CLAIM_CODE_SWITCH:-}" "$@"
+}
+
+# The claim code's switch, which is off unless a person turned it on before the first install
+# with the line TABULARR_CLAIM_CODE=1 in /etc/default/tabularr or /etc/sysconfig/tabularr, the
+# files the service reads its environment from. Provisioning mints a code only on a first
+# install, which is this script's, so this reads the same files in the order the service does,
+# where the last line wins. A value given to the install command itself wins over both.
+# App\Config\Deployment\ClaimCodeSwitch reads the value.
+claim_code_switch() {
+    if [ -n "${TABULARR_CLAIM_CODE:-}" ]; then
+        echo "$TABULARR_CLAIM_CODE"
+        return 0
+    fi
+    sed -n 's/^[[:space:]]*TABULARR_CLAIM_CODE=//p' /etc/default/tabularr /etc/sysconfig/tabularr 2>/dev/null |
+        tail -n 1 | tr -d "\"' \t\r"
+}
+CLAIM_CODE_SWITCH="$(claim_code_switch)"
+
+# The account and the data root, then everything the .deb's postinst does before it touches
+# the service.
+#
+# systemd's pacman hooks apply tabularr.sysusers and tabularr.tmpfiles too, but they run at
+# the end of the transaction, after this script. Provisioning runs as the account in the
+# folders tmpfiles creates, so this applies both files itself first. Both tools are
+# idempotent, and the hooks then find nothing left to do.
+#
+# Every step is checked, because the shell runs this without `set -e`, and a step that
+# failed unnoticed would leave a data root the service cannot use.
+tabularr_configure() {
+    if [ ! -x "$FRANKENPHP" ]; then
+        echo "This Tabularr package is incomplete: $FRANKENPHP is missing. Download the package again." >&2
+        return 1
+    fi
+
+    local had_data=""
+    [ ! -d "$DATA_ROOT" ] || had_data=1
+    systemd-sysusers /usr/lib/sysusers.d/tabularr.conf || {
+        echo "Creating the tabularr account failed." >&2
+        return 1
+    }
+    systemd-tmpfiles --create /usr/lib/tmpfiles.d/tabularr.conf || {
+        echo "Creating the data folder $DATA_ROOT failed." >&2
+        return 1
+    }
+    [ -n "$had_data" ] || log "created the data folder $DATA_ROOT"
+
+    if ! "$FRANKENPHP" php-cli "$APP_DIR/bin/clean-retired-task-files.php"; then
+        return 1
+    fi
+    if ! as_account "$FRANKENPHP" php-cli "$APP_DIR/bin/provision.php"; then
+        return 1
+    fi
+    if [ ! -f "$CONFIG" ]; then
+        echo "Tabularr could not create its settings file, $CONFIG." >&2
+        return 1
+    fi
+    as_account chmod 0640 "$CONFIG" || log "could not limit who may read $CONFIG, so its permissions stay as they were"
+
+    if ! as_account "$FRANKENPHP" php-cli "$APP_DIR/bin/render-caddyfile.php" --write || [ ! -f "$CADDYFILE" ]; then
+        echo "Tabularr could not create the web server's settings${FIRST_SETUP:+, so it cannot start}." >&2
+        return 1
+    fi
+}
+
+# The missing media tools, then the summary, with $1 the state of a service that is turned off:
+# `new` on a fresh install, which prints how to start it, and `turned-off` after. A missing tool is
+# a note rather than a failure, because it is a supported configuration, and on Arch it is the
+# normal one after a fresh install, since pacman installs no optional dependency.
+tabularr_report() {
+    if [ -f "$TOOL_REPORT" ]; then
+        "$FRANKENPHP" php-cli "$TOOL_REPORT" || true
+    fi
+    if [ ! -f "$SUMMARY" ]; then
+        return 0
+    fi
+
+    # The startup issue is run-app.sh's, and says when the service waits for a port another
+    # program holds.
+    if [ ! -d /run/systemd/system ]; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --state=no-systemd || true
+    elif systemctl is-active --quiet tabularr.service; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr \
+            --startup-issue=/run/tabularr/startup-issue.txt --wait-seconds=20 || true
+    elif systemctl is-failed --quiet tabularr.service; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=failed || true
+    elif systemctl is-enabled --quiet tabularr.service; then
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr --state=stopped || true
+    else
+        TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$SUMMARY" --service=tabularr "--state=$1" || true
+    fi
+}
+
+# Whether the data folder never got its web server settings, so that an upgrade finishes a first
+# install whose setup failed. FIRST_SETUP says it to the messages. Elsewhere the old server may still
+# run, and it can start again on the settings it has.
+FIRST_SETUP=""
+tabularr_first_setup_is_owed() {
+    [ ! -f "$CADDYFILE" ]
+}
+
+# pacman logs a failed post_install as one error line, exits 0 and keeps the package
+# installed. The failure therefore says how to finish the install once its cause is fixed: a
+# same-version `pacman -U` runs post_upgrade, which runs every step again.
+tabularr_configure_failed() {
+    echo "Tabularr is installed but not set up${FIRST_SETUP:+, and it will not start}." >&2
+    echo "Fix the cause above, then run this step again with:" >&2
+    echo "    sudo pacman -U <the same tabularr package file>" >&2
+}
+
+# The port pre-flight the .deb and the .rpm run before their cold start, as a report only,
+# because nothing starts here. It names the program that holds the port while the person is at
+# the terminal. A service enabled anyway waits until the port is free.
+#
+# The app's own port is the one checked. Caddy's admin endpoint is a socket in the data root's
+# runtime folder, so it holds no port. The check runs as root, because only root can name the
+# process holding a port another account opened. --no-log keeps its report on the console.
+# Its log files would land in logs/, which the account controls like the rest of the data
+# root.
+tabularr_port_check() {
+    TABULARR_DATA_DIR="$DATA_ROOT" "$FRANKENPHP" php-cli "$APP_DIR/bin/check-port.php" \
+        --wait-seconds=0 --no-log || true
+}
+
+# A signed-in desktop reloads its icons, so a new logo shows on its panel and menu now. See
+# deploy/linux/refresh-icons.sh.
+tabularr_refresh_icons() {
+    if [ -x "$APP_DIR/desktop/refresh-icons" ]; then
+        "$APP_DIR/desktop/refresh-icons" || true
+    fi
+}
+
+# A fresh install leaves the service disabled and stopped. An Arch package never enables or
+# starts a service, so the administrator does, with the command the report prints. The .deb and
+# the .rpm start it, which is what their distributions expect.
+post_install() {
+    FIRST_SETUP=1
+    tabularr_configure || {
+        tabularr_configure_failed
+        return 1
+    }
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+    tabularr_refresh_icons
+    tabularr_port_check
+    tabularr_report new
+}
+
+# An upgrade restarts a running service and leaves a stopped one stopped.
+#
+# The restart is not optional the way it is for most Arch packages. The server keeps the old
+# code in memory while every task worker it spawns reads the new files, so a server left
+# running would run two versions of the app side by side. try-restart does nothing to a
+# stopped unit, so the administrator's choice to keep it off is kept.
+post_upgrade() {
+    tabularr_first_setup_is_owed && FIRST_SETUP=1
+    tabularr_configure || {
+        tabularr_configure_failed
+        return 1
+    }
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        if systemctl is-active --quiet tabularr.service; then
+            if [ "$(vercmp "$1" "$2")" -lt 0 ]; then
+                log "this is an older version than the one that was installed. If it cannot read the database, the page says so and changes nothing."
+            fi
+            log "restarting the service"
+            systemctl try-restart tabularr.service || true
+        fi
+    fi
+    tabularr_refresh_icons
+    tabularr_report turned-off
+}
+
+# The service stops before its files go, because removing frankenphp from under a running
+# supervisor leaves systemd restarting a binary that no longer exists. The stop is the
+# graceful path, and TimeoutStopSec in the unit is sized for the drain.
+pre_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl --no-reload disable --now tabularr.service >/dev/null 2>&1 || true
+    fi
+}
+
+# The data root and the account are kept.
+#
+# /var/lib/tabularr holds the library database, and pacman never owned it, so neither
+# `pacman -R` nor `pacman -Rns` removes it. The account stays so the files under the data root
+# keep an owner, and a later reinstall gets the same one.
+post_remove() {
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+    rmdir /opt/tabularr 2>/dev/null || true
+    if [ -d "$DATA_ROOT" ]; then
+        echo "Tabularr was removed. Your library database, settings, and logs are still"
+        echo "in $DATA_ROOT, so a later install picks them up again. Your media"
+        echo "files were not touched."
+        echo "To delete the database, settings, and logs as well, which cannot be undone:"
+        echo "    sudo rm -r $DATA_ROOT"
+    fi
+}

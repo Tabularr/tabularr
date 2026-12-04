@@ -1,0 +1,348 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MetadataProvider\EpisodeOrders;
+
+use App\Config\Model\MediaKind;
+use App\Connections\Registry\Connection;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderAsk;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderLists;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep;
+use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
+use App\MetadataProvider\MetadataProviderEpisodes;
+use App\MetadataProvider\MetadataProviderFailure;
+use App\MetadataProvider\MetadataProviderSyncContext;
+use App\MetadataProvider\MetadataProviderTitles;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\MetadataProviderEpisode;
+use App\MetadataProvider\Models\MetadataProviderEpisodeList;
+use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
+use App\MetadataProvider\Models\MetadataProviderLocale;
+use App\MetadataProvider\Models\MetadataProviderTitle;
+use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
+use Tests\Support\LibraryMutationDatabaseTest;
+
+/**
+ * A series whose files do not fit the Aired order has every order fetched and scored, and one that
+ * fits is never asked about.
+ *
+ * Two files in two seasons of one, where TMDB airs both in one season and a group splits them.
+ */
+final class EpisodeOrderListsTest extends LibraryMutationDatabaseTest
+{
+    private const string NOW = '2026-11-24 12:00:00';
+
+    /** @var list<string> The orders asked for. */
+    private array $asked = [];
+
+    private ?MetadataProviderFailure $failure = null;
+
+    private bool $empty = false;
+
+    private bool $whole = true;
+
+    /** @var list<MetadataProviderEpisodeOrder>|null What the record offers, null for both orders. */
+    private ?array $offered = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach (RuntimeSchema::metadataProviderOwedFetchStatements() as $sql) {
+            $this->exec($sql);
+        }
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (3, 'tmdb-3', 'TMDB', 'themoviedb')");
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([1 => 'The Amber Gate', 2 => 'Salt and Copper'] as $season => $name) {
+            $id = $season * 100 + 1;
+            $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1{$season}, 1, {$season}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$id}, 1{$season}, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$id}, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$id}, {$id}, 1, 1, '" . self::NOW . "')");
+            $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+                VALUES ({$id}, {$id}, '/tv/Some Show/S0{$season}E01.mkv', 'S0{$season}E01.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+            $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES ({$id}, 1, 'sonarr', '{$name}', '2024-0{$season}-01', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, created_at, updated_at)
+            VALUES (1, 3, 'themoviedb', '10', 'source_id', '" . self::NOW . "', 'aired', 'aired', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([[1, '41', 'The Amber Gate', '2024-01-01'], [2, '42', 'Salt and Copper', '2024-02-01']] as [$number, $id, $name, $date]) {
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES (1, 3, 'themoviedb', 1, {$number}, '{$id}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
+    public function testEveryOrderIsFetchedAndScoredAndTheBestComesFirst(): void
+    {
+        $this->rebuild();
+        self::assertSame([['media_title_id' => 1]], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'), 'The map owes the series a fetch.');
+        $this->pass();
+
+        self::assertSame(['aired:', 'alternate:g1'], $this->asked);
+        $orders = $this->stored();
+        self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $orders));
+        self::assertTrue($orders[0]->score?->fits());
+        self::assertSame([1, 1], [$orders[1]->score?->same, $orders[1]->score?->other]);
+        self::assertSame([1 => 1, 2 => 1], $orders[0]->seasons);
+        self::assertFalse($orders[1]->score?->newestFits);
+    }
+
+    public function testASeriesWhoseOrdersWereFetchedIsNotOwedAgainAndAChangedMapScoresThemAgain(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $this->exec('DELETE FROM "runtime"."metadataprovider_owed_fetches"');
+
+        $this->exec("UPDATE mediamanager_entries SET title = 'Another Show Entirely', release_date = '2030-01-01' WHERE media_entry_id = 201");
+        $this->rebuild();
+
+        self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+        self::assertFalse($this->stored()[0]->score?->fits(), 'S02E01 is no episode TMDB lists any more.');
+    }
+
+    public function testASeriesThatFitsIsNotAskedAbout(): void
+    {
+        $this->exec("UPDATE metadataprovider_entries SET season_number = 2, episode_number = 1 WHERE provider_id = '42'");
+        $this->rebuild();
+        $this->pass();
+
+        self::assertSame([], $this->asked);
+        self::assertSame([], $this->rows('SELECT media_title_id FROM "runtime"."metadataprovider_owed_fetches"'));
+    }
+
+    public function testAnOrderTheProviderNoLongerHoldsGoesWithTheRestKept(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $this->failure = MetadataProviderFailure::NotFound;
+        $this->pass();
+
+        self::assertSame(['aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()));
+        self::assertSame([], $this->failed());
+    }
+
+    /** One order's failure keeps the others, and what it answered before. */
+    public function testAnOrderThatFailsKeepsWhatAnsweredAndWaitsLongerEachTime(): void
+    {
+        $this->rebuild();
+        $this->failure = MetadataProviderFailure::BadAnswer;
+        self::assertSame([], $this->pass());
+
+        self::assertSame(['aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()), 'One that never answered is no order to compare.');
+        self::assertNotNull($this->rows('SELECT episode_lists_fetched_at FROM metadataprovider_titles')[0]['episode_lists_fetched_at']);
+        self::assertSame([['alternate:g1', 'No such order.', 1]], $this->failed());
+        self::assertSame(1, $this->waitHours());
+
+        foreach ([2 => 4, 3 => 16] as $failures => $hours) {
+            self::assertSame([], $this->asksAgain(), 'It waits.');
+            $this->waitOver();
+            self::assertSame(['alternate:g1'], $this->asksAgain(), 'Only the order that failed is asked for.');
+            self::assertSame([['alternate:g1', 'No such order.', $failures]], $this->failed());
+            self::assertSame($hours, $this->waitHours());
+        }
+        $this->waitOver();
+        self::assertSame(['alternate:g1'], $this->asksAgain());
+        $this->waitOver();
+        self::assertSame([], $this->asksAgain(), 'Four failures are the limit.');
+
+        $this->asked = [];
+        $this->failure = null;
+        $this->pass(EpisodeOrderAsk::Due);
+        self::assertSame(['aired:'], $this->asked, 'A pass that fetched the series again leaves it too.');
+        $this->asked = [];
+        $this->pass(EpisodeOrderAsk::Every);
+        self::assertSame(['aired:', 'alternate:g1'], $this->asked, 'A person and Scan & Update do not wait.');
+        self::assertSame([], $this->failed());
+        self::assertCount(2, $this->stored());
+    }
+
+    /** A wait farther ahead than any a failure sets was set while the clock ran ahead, and the order is asked for again now. */
+    public function testAWaitFartherAheadThanAnyIsOverAfterTheClockIsSetBack(): void
+    {
+        $this->rebuild();
+        $this->failure = MetadataProviderFailure::BadAnswer;
+        $this->pass();
+        self::assertSame([], $this->asksAgain(), 'It waits.');
+
+        $this->exec("UPDATE metadataprovider_episode_orders SET next_try_at = datetime('now', '+1 year') WHERE failure IS NOT NULL");
+
+        self::assertSame(['alternate:g1'], $this->asksAgain());
+    }
+
+    public function testAFailureAndAnEmptyAnswerKeepTheOrderStoredBefore(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $before = $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'");
+
+        $this->failure = MetadataProviderFailure::BadAnswer;
+        $this->pass();
+        self::assertSame($before, $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'"));
+        self::assertCount(2, $this->stored(), 'It is shown with what it held.');
+
+        $this->failure = null;
+        $this->empty = true;
+        $this->pass(EpisodeOrderAsk::Every);
+        self::assertSame($before, $this->rows("SELECT members_json, at_number, fetched_at FROM metadataprovider_episode_orders WHERE order_id = 'g1'"), 'No episodes are no answer.');
+    }
+
+    public function testAPassThatEndsKeepsWhatAnsweredAndAsksForTheRestLater(): void
+    {
+        $this->rebuild();
+        $this->failure = MetadataProviderFailure::PassEnded;
+        self::assertSame([1], $this->pass());
+
+        self::assertCount(1, $this->stored());
+        self::assertSame([], $this->failed(), 'An order that was not asked for did not fail.');
+        self::assertNull($this->rows('SELECT episode_lists_fetched_at FROM metadataprovider_titles')[0]['episode_lists_fetched_at']);
+
+        $this->failure = null;
+        self::assertSame(['alternate:g1'], $this->asksAgain());
+        self::assertCount(2, $this->stored());
+    }
+
+    /** TMDB's record of a series can come without its list of groups. */
+    public function testARecordThatLeavesItsOrdersOutTakesNoneAway(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $this->offered = [new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired')];
+        $this->whole = false;
+        $this->pass();
+        self::assertCount(2, $this->stored());
+
+        $this->whole = true;
+        $this->pass();
+        self::assertSame(['aired:'], array_map(static fn(StoredEpisodeOrder $order): string => $order->value(), $this->stored()), 'A record that lists them says which went.');
+    }
+
+    /**
+     * What a pass over a series whose stored answer is current asks for.
+     *
+     * @return list<string>
+     */
+    private function asksAgain(): array
+    {
+        $this->asked = [];
+        $due = $this->orders()->due([1], 3);
+        self::assertTrue($due->isSuccess(), $due->getMessage());
+        self::assertSame($due->getValue() !== [] && $this->rows('SELECT 1 FROM metadataprovider_episode_orders WHERE failure IS NOT NULL') !== [] ? [1] : [], $this->orders()->retriesDue(3)->getValue());
+        if ($due->getValue() !== []) {
+            $this->pass(EpisodeOrderAsk::Missing);
+        }
+
+        return $this->asked;
+    }
+
+    private function waitOver(): void
+    {
+        $this->exec("UPDATE metadataprovider_episode_orders SET next_try_at = '2000-01-01 00:00:00' WHERE failure IS NOT NULL");
+    }
+
+    private function waitHours(): int
+    {
+        return RowCast::int($this->rows('SELECT CAST(round((julianday(next_try_at) - julianday(updated_at)) * 24) AS INTEGER) AS hours FROM metadataprovider_episode_orders WHERE failure IS NOT NULL')[0]['hours']);
+    }
+
+    /** @return list<array{0: string, 1: string, 2: int}> */
+    private function failed(): array
+    {
+        $read = $this->orders()->failedOf([1], 'themoviedb');
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+
+        return array_map(static fn(StoredEpisodeOrder $order): array => [$order->value(), $order->failure, $order->failures], $read->getValue());
+    }
+
+    public function testOldOrdersAreDeleted(): void
+    {
+        $this->rebuild();
+        $this->pass();
+        $deleted = $this->orders()->deleteFetchedBefore('2099-01-01 00:00:00');
+
+        self::assertTrue($deleted->isSuccess(), $deleted->getMessage());
+        self::assertSame(2, $deleted->getValue());
+        self::assertSame([], $this->stored());
+    }
+
+    /** @return list<StoredEpisodeOrder> */
+    private function stored(): array
+    {
+        $read = $this->orders()->ordersOf([1], 'themoviedb');
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+
+        return $read->getValue();
+    }
+
+    /** @return list<int> */
+    private function pass(EpisodeOrderAsk $ask = EpisodeOrderAsk::Due): array
+    {
+        $service = self::createStub(MetadataProviderEpisodes::class);
+        $service->method('episodes')->willReturnCallback(function (Connection $connection, array $requests): array {
+            $out = [];
+            foreach ($requests as $request) {
+                self::assertIsArray($request);
+                $order = $request['order'] ?? null;
+                self::assertInstanceOf(MetadataProviderEpisodeOrder::class, $order);
+                $this->asked[] = $order->order->value . ':' . $order->id;
+                $out[] = $order->id !== '' && $this->failure !== null
+                    ? Result::invalidArgumentFailure('No such order.', reason: $this->failure)
+                    : Result::successWithObject(new MetadataProviderEpisodeList($order, [], $order->id !== '' && $this->empty ? [] : [
+                        new MetadataProviderEpisode(1, 1, null, '41', 'The Amber Gate', '2024-01-01', null),
+                        new MetadataProviderEpisode($order->id === '' ? 1 : 2, $order->id === '' ? 2 : 1, null, '42', 'Salt and Copper', '2024-02-01', null),
+                    ]));
+            }
+
+            return $out;
+        });
+        $context = new MetadataProviderSyncContext(new Connection('tmdb-3', 'TMDB', 'themoviedb', true, '', 443, true, '', '', ''), 3, new MetadataProviderLocale('en-US', 'US'), [], self::NOW);
+        $title = new MetadataProviderTitle('10', MediaKind::Series, 'Some Show', 'Some Show', 2024, 'en', episodeOrders: $this->offered ?? [
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Aired, 'Aired'),
+            new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'Seasons', 'g1'),
+        ], seasonNumbers: [1], episodeOrdersWhole: $this->whole);
+
+        return (new EpisodeOrderLists($this->orders(), $this->upkeep(), $this->builder(), $this->titles(), new ResultHandler($this->logger)))->fetchForPass($context, $service, [['titleId' => 1, 'title' => $title]], [1 => $ask]);
+    }
+
+    private function rebuild(): void
+    {
+        $rebuilt = $this->builder()->rebuild([1]);
+        self::assertTrue($rebuilt->isSuccess(), $rebuilt->getMessage());
+    }
+
+    private function builder(): EpisodeMapBuilder
+    {
+        return new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory), $this->upkeep());
+    }
+
+    private function upkeep(): EpisodeOrderUpkeep
+    {
+        return new EpisodeOrderUpkeep(
+            $this->orders(),
+            new EpisodeMapRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory),
+            $this->titles(),
+        );
+    }
+
+    private function orders(): EpisodeOrderRepository
+    {
+        return new EpisodeOrderRepository($this->main, $this->logger, $this->factory);
+    }
+
+    private function titles(): MetadataProviderTitlesRegistry
+    {
+        $titles = self::createStub(MetadataProviderTitles::class);
+        $titles->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+
+        return new MetadataProviderTitlesRegistry(['themoviedb' => $titles]);
+    }
+}

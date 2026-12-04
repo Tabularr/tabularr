@@ -1,0 +1,993 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Certification Colors",
+  "category": "Metadata",
+  "description": "Colors certifications by audience: green for all ages, teal for parental guidance, amber for teens, red for adults, and gray for not rated.",
+  "keywords": [
+    "content rating",
+    "age rating",
+    "MPAA",
+    "TV-MA",
+    "PG-13",
+    "family"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "cert_title_certification_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_title_certification_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_title_certification_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_title_certification_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_title_certification_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_mediamanager_title_certification_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_mediamanager_title_certification_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_mediamanager_title_certification_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_mediamanager_title_certification_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_mediamanager_title_certification_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_plex_title_content_rating_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_plex_title_content_rating_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_plex_title_content_rating_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_plex_title_content_rating_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_plex_title_content_rating_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_jellyfin_title_content_rating_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_jellyfin_title_content_rating_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_jellyfin_title_content_rating_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_jellyfin_title_content_rating_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_jellyfin_title_content_rating_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "jellyfin_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_emby_title_content_rating_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_emby_title_content_rating_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_emby_title_content_rating_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_emby_title_content_rating_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_emby_title_content_rating_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "emby_title",
+            "field": "content_rating"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_thetvdb_title_certification_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_thetvdb_title_certification_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_thetvdb_title_certification_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_thetvdb_title_certification_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_thetvdb_title_certification_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_themoviedb_title_certification_all",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_themoviedb_title_certification_guided",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_themoviedb_title_certification_teen",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PG-13",
+          "PG13",
+          "TV-14",
+          "12",
+          "12+",
+          "12A",
+          "13+",
+          "14",
+          "14+",
+          "15",
+          "M"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_themoviedb_title_certification_adult",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "R",
+          "TV-MA",
+          "NC-17",
+          "16",
+          "16+",
+          "18",
+          "18+",
+          "MA15+",
+          "R18+",
+          "19",
+          "-16",
+          "-18"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "cert_themoviedb_title_certification_unrated",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "certification"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "NR",
+          "Not Rated",
+          "Unrated"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      }
+    ]
+  }
+}

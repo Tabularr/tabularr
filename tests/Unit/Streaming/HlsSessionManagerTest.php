@@ -1,0 +1,532 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Streaming;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\ResultHandler;
+use App\Streaming\FfmpegCapabilities;
+use App\Streaming\HlsFfmpegCommandBuilder;
+use App\Streaming\HlsPlaylistBuilder;
+use App\Streaming\HlsProcessSupervisor;
+use App\Streaming\HlsSegmentLayout;
+use App\Streaming\HlsSessionManager;
+use App\Streaming\HlsSubject;
+use App\Streaming\HlsVideoMode;
+use App\Streaming\MatroskaKeyframeIndex;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Streaming\FakeHlsProcessSupervisor;
+use Tests\Support\Streaming\MatroskaFixture;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolPaths;
+
+/**
+ * Session identity and the query-param parsing that feeds it.
+ *
+ * The playlist text, the ffmpeg command, the detached process and the keyframe
+ * probe each have their own test class.
+ */
+final class HlsSessionManagerTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private HlsSessionManager $manager;
+
+    protected function setUp(): void
+    {
+        // Real collaborators, not mocks. None of the methods left on the
+        // manager calls them, so they are inert here. They are also final,
+        // which PHPUnit cannot mock.
+        $this->manager = new HlsSessionManager(
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            new HlsPlaylistBuilder(),
+            new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
+            new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))),
+            new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+        );
+    }
+
+    public function testPreparationKeepsTheClaimedLockWhileCleaningOldFiles(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_lock');
+        $lockPath = $sessionDir . '/.hls.lock';
+        file_put_contents($lockPath, 'ts:' . time());
+        $inode = fileinode($lockPath);
+        file_put_contents($sessionDir . '/old-segment.ts', 'old');
+        // The fake records the launch instead of starting ffmpeg. A configured path that does
+        // not exist still resolves to the `ffmpeg` on PATH, so the real supervisor would run it.
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $manager = new HlsSessionManager(
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            new HlsPlaylistBuilder(),
+            new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
+            $supervisor,
+            new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+        );
+
+        $manager->prepareHlsSession(
+            HlsSubject::mediaFile(1, $sessionDir . '/source.mkv', static fn(): ?float => null),
+            0,
+            'sid',
+            $sessionDir,
+            $sessionDir . '/playlist.m3u8',
+            $lockPath,
+            null,
+            'full',
+        );
+
+        self::assertFileDoesNotExist($sessionDir . '/old-segment.ts');
+        self::assertFileExists($lockPath);
+        self::assertSame($inode, fileinode($lockPath));
+        self::assertCount(1, $supervisor->commands);
+        self::assertSame(HlsProcessSupervisor::lockText(new ProcessIdentity(42, FakeHlsProcessSupervisor::START_MARK)), file_get_contents($lockPath));
+    }
+
+    // planSegmentLayout() and loadSegmentLayout()
+
+    /** A stream copy cuts at the source's keyframes, which the Matroska index lists. */
+    public function testACopySessionOfAMatroskaFileFollowsItsKeyframes(): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_copy') . '/source.mkv';
+        file_put_contents($source, MatroskaFixture::bytes(withSeekHead: true));
+
+        $layout = $this->manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy);
+
+        self::assertNotNull($layout);
+        self::assertSame([0.0, 6.632, 17.059], $layout->starts);
+    }
+
+    public function testACopySessionWithoutAnIndexKeepsTheGuessedSkeleton(): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_none') . '/source.mp4';
+        file_put_contents($source, 'not matroska');
+
+        self::assertNull($this->manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
+    }
+
+    /**
+     * A SeekHead position within one offset of 2^63 overflowed to a float and threw. It now
+     * fails the index read, which is logged, and the session keeps the guessed skeleton.
+     */
+    public function testAnIndexPositionPastTheEndIsLoggedAndKeepsTheGuessedSkeleton(): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_past_end') . '/source.mkv';
+        file_put_contents($source, MatroskaFixture::bytes(withSeekHead: true, seekPositionBytes: "\x7F\xFF\xFF\xFF\xFF\xFF\xFF\xF0"));
+        $handler = $this->createMock(ResultHandler::class);
+        $handler->expects(self::once())->method('log')->with(self::callback(
+            static fn(Result $result): bool => $result->isParsingFailure() && str_contains($result->getMessage(), 'past the end of the file'),
+        ));
+        $manager = new HlsSessionManager(
+            self::createStub(LoggerInterface::class),
+            $handler,
+            new HlsPlaylistBuilder(),
+            new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
+            new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class))),
+            new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+        );
+
+        self::assertNull($manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
+    }
+
+    /**
+     * ffmpeg writes one segment per real keyframe, so a layout of one segment per frame
+     * numbers segments that never appear. A lab seek on such a file never played again.
+     *
+     * @param list<int> $cueTicks
+     */
+    #[DataProvider('denseCues')]
+    public function testAnIndexOfCuesUnderASecondApartKeepsTheGuessedSkeleton(array $cueTicks): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_dense') . '/source.mkv';
+        file_put_contents($source, MatroskaFixture::bytes(withSeekHead: true, videoCueTicks: $cueTicks));
+
+        self::assertNull($this->manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy));
+    }
+
+    /** @return array<string, array{list<int>}> */
+    public static function denseCues(): array
+    {
+        return [
+            'every frame of the file' => [range(0, 29_970, 33)],
+            'just under a second' => [[0, 999, 1998]],
+            'dense only at the start of a long file' => [[0, 40, 80]],
+            'dense and not from zero' => [[20_000, 20_500, 21_000]],
+        ];
+    }
+
+    /**
+     * @param list<int> $cueTicks
+     * @param list<float> $starts
+     */
+    #[DataProvider('sparseCues')]
+    public function testAnIndexOfCuesASecondOrMoreApartFollowsThem(array $cueTicks, array $starts): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_sparse') . '/source.mkv';
+        file_put_contents($source, MatroskaFixture::bytes(withSeekHead: true, videoCueTicks: $cueTicks));
+
+        self::assertSame($starts, $this->manager->planSegmentLayout($source, 30.0, null, HlsVideoMode::Copy)?->starts);
+    }
+
+    /** @return array<string, array{list<int>, list<float>}> */
+    public static function sparseCues(): array
+    {
+        return [
+            'exactly a second' => [[0, 1000, 2000], [0.0, 1.0, 2.0]],
+            'two close keyframes among far ones' => [[0, 100, 5100], [0.0, 0.1, 5.1]],
+            'a single cue' => [[0], [0.0]],
+        ];
+    }
+
+    /** A re-encode places its own keyframes, so the source's index does not matter. */
+    public function testAReencodingSessionFollowsTheGrid(): void
+    {
+        $source = $this->createTemporaryDirectory('hls_layout_grid') . '/source.mkv';
+        file_put_contents($source, MatroskaFixture::bytes(withSeekHead: true));
+
+        foreach ([[null, HlsVideoMode::H264At720], [2, HlsVideoMode::Copy]] as [$subtitle, $mode]) {
+            $layout = $this->manager->planSegmentLayout($source, 10.0, $subtitle, $mode);
+            self::assertNotNull($layout);
+            self::assertSame([0.0, 4.0, 8.0], $layout->starts);
+        }
+    }
+
+    public function testLoadSegmentLayoutReadsTheSessionsFile(): void
+    {
+        self::assertNull($this->manager->loadSegmentLayout($this->createTemporaryDirectory('hls_layout_absent')));
+
+        $sessionDir = $this->createTemporaryDirectory('hls_layout_load');
+
+        file_put_contents($sessionDir . '/' . HlsSessionManager::LAYOUT_FILE, "30.000000\n0.000000\n6.632000\n");
+        self::assertSame([0.0, 6.632], $this->manager->loadSegmentLayout($sessionDir)?->starts);
+
+        file_put_contents($sessionDir . '/' . HlsSessionManager::LAYOUT_FILE, 'garbage');
+        self::assertNull($this->manager->loadSegmentLayout($sessionDir));
+    }
+
+    // prepareHlsSession() with a layout
+
+    public function testACopySessionServesItsLayoutAndCutsAtEveryKeyframe(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_layout');
+        $source = $this->createTemporaryDirectory('hls_prepare_layout_source') . '/source.mkv';
+        file_put_contents($source, MatroskaFixture::bytes(withSeekHead: true));
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+
+        $written = $this->managerFor($supervisor)->prepareHlsSession(
+            HlsSubject::mediaFile(1, $source, static fn(): float => 30.0),
+            0,
+            'sid',
+            $sessionDir,
+            $sessionDir . '/playlist.m3u8',
+            $sessionDir . '/.hls.lock',
+            null,
+            'full',
+        );
+
+        $layout = HlsSegmentLayout::fromKeyframes([0.0, 6.632, 17.059], 30.0);
+        self::assertNotNull($layout);
+        self::assertTrue($written);
+        self::assertSame((new HlsPlaylistBuilder())->buildLayoutPlaylist($layout, '?sid=sid'), file_get_contents($sessionDir . '/playlist.m3u8'));
+        self::assertSame($layout->serialize(), file_get_contents($sessionDir . '/' . HlsSessionManager::LAYOUT_FILE));
+        self::assertCount(1, $supervisor->commands);
+        $argv = $supervisor->commands[0]->argv();
+        self::assertSame('0.01', $argv[array_search('-hls_time', $argv, true) + 1]);
+    }
+
+    /**
+     * A layout left by an earlier session in the same directory would steer this session's
+     * restarts by keyframes it does not cut at. The cleanup glob skips dot files.
+     */
+    public function testASessionWithoutALayoutRemovesAnEarlierOne(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_stale_layout');
+        $source = $this->createTemporaryDirectory('hls_prepare_stale_layout_source') . '/source.mp4';
+        file_put_contents($source, 'not matroska');
+        file_put_contents($sessionDir . '/' . HlsSessionManager::LAYOUT_FILE, "30.000000\n0.000000\n6.632000\n");
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+
+        $this->managerFor($supervisor)->prepareHlsSession(
+            HlsSubject::mediaFile(1, $source, static fn(): float => 10.0),
+            0,
+            'sid',
+            $sessionDir,
+            $sessionDir . '/playlist.m3u8',
+            $sessionDir . '/.hls.lock',
+            null,
+            'full',
+        );
+
+        self::assertFileDoesNotExist($sessionDir . '/' . HlsSessionManager::LAYOUT_FILE);
+        self::assertSame((new HlsPlaylistBuilder())->buildSkeletonPlaylist(10.0, '?sid=sid'), file_get_contents($sessionDir . '/playlist.m3u8'));
+        $argv = $supervisor->commands[0]->argv();
+        self::assertSame('4', $argv[array_search('-hls_time', $argv, true) + 1]);
+    }
+
+    /**
+     * A session keeps the length it started with, because a trash copy's length comes from
+     * running MediaInfo, which a playlist merge on every segment request would repeat.
+     */
+    public function testASessionKeepsTheLengthItStartedWith(): void
+    {
+        $sessionDir = $this->createTemporaryDirectory('hls_prepare_length');
+        $source = $this->createTemporaryDirectory('hls_prepare_length_source') . '/source.dts';
+        file_put_contents($source, 'not matroska');
+        $supervisor = new FakeHlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $manager = $this->managerFor($supervisor);
+
+        self::assertNull($manager->savedDuration($sessionDir));
+        $manager->prepareHlsSession(
+            HlsSubject::trashCopy(3, $source, static fn(): float => 184.25),
+            0,
+            'sid',
+            $sessionDir,
+            $sessionDir . '/playlist.m3u8',
+            $sessionDir . '/.hls.lock',
+            null,
+            'full',
+        );
+
+        self::assertSame(184.25, $manager->savedDuration($sessionDir));
+    }
+
+    private function managerFor(HlsProcessSupervisor $supervisor): HlsSessionManager
+    {
+        return new HlsSessionManager(
+            self::createStub(LoggerInterface::class),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            new HlsPlaylistBuilder(),
+            new HlsFfmpegCommandBuilder(self::createStub(FfmpegCapabilities::class), ToolPaths::offPath()),
+            $supervisor,
+            new MatroskaKeyframeIndex(self::createStub(LoggerInterface::class)),
+        );
+    }
+
+    // buildHlsSessionKey()
+
+    public function testBuildHlsSessionKeyWithoutSubtitle(): void
+    {
+        $key = $this->manager->buildHlsSessionKey('42', 0, 'abc123', null, 'full');
+
+        self::assertSame('42_0_abc123_snone_bfull', $key);
+    }
+
+    public function testBuildHlsSessionKeyWithSubtitleTrack(): void
+    {
+        $key = $this->manager->buildHlsSessionKey('42', 0, 'abc123', 2, 'preview');
+
+        self::assertSame('42_0_abc123_s2_bpreview', $key);
+    }
+
+    public function testBuildHlsSessionKeySeparatesSessionsThatMustNotShareADirectory(): void
+    {
+        // The key scopes the whole session directory. Two requests differing
+        // only in burn profile produce different segment bytes, so collapsing
+        // them onto one key would serve one session's segments to the other's
+        // playlist.
+        $keys = [
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full'),
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', 2, 'full'),
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', 2, 'preview'),
+            $this->manager->buildHlsSessionKey('42', 1, 'sid', null, 'full'),
+            $this->manager->buildHlsSessionKey('43', 0, 'sid', null, 'full'),
+            $this->manager->buildHlsSessionKey('42', 0, 'other', null, 'full'),
+        ];
+
+        self::assertSame($keys, array_unique($keys));
+    }
+
+    // parseSubtitleTrackParam()
+
+    public function testParseSubtitleTrackParamReturnsIntForNumeric(): void
+    {
+        self::assertSame(3, $this->manager->parseSubtitleTrackParam('3'));
+        self::assertSame(0, $this->manager->parseSubtitleTrackParam('0'));
+        self::assertSame(5, $this->manager->parseSubtitleTrackParam(5));
+    }
+
+    public function testParseSubtitleTrackParamReturnsNullForNonNumeric(): void
+    {
+        self::assertNull($this->manager->parseSubtitleTrackParam('abc'));
+        self::assertNull($this->manager->parseSubtitleTrackParam(''));
+        self::assertNull($this->manager->parseSubtitleTrackParam(null));
+    }
+
+    public function testParseSubtitleTrackParamReturnsNullForNegative(): void
+    {
+        self::assertNull($this->manager->parseSubtitleTrackParam('-1'));
+    }
+
+    // parseSubtitleBurnProfile()
+
+    public function testParseSubtitleBurnProfileReturnsFullByDefault(): void
+    {
+        self::assertSame('full', $this->manager->parseSubtitleBurnProfile(null));
+        self::assertSame('full', $this->manager->parseSubtitleBurnProfile(''));
+        self::assertSame('full', $this->manager->parseSubtitleBurnProfile('unknown'));
+    }
+
+    public function testParseSubtitleBurnProfileReturnsPreview(): void
+    {
+        self::assertSame('preview', $this->manager->parseSubtitleBurnProfile('preview'));
+        self::assertSame('preview', $this->manager->parseSubtitleBurnProfile('PREVIEW'));
+    }
+
+    public function testParseSubtitleBurnProfileOnlyEverYieldsAKnownProfile(): void
+    {
+        // The result lands in a directory key and in a ffmpeg branch, so an
+        // unrecognized value must collapse to 'full' rather than travel.
+        foreach (['nonsense', '../escape', '0', 'FULL', ' preview '] as $raw) {
+            self::assertContains(
+                $this->manager->parseSubtitleBurnProfile($raw),
+                [HlsFfmpegCommandBuilder::BITMAP_BURN_FULL, HlsFfmpegCommandBuilder::BITMAP_BURN_PREVIEW],
+            );
+        }
+    }
+
+    // buildHlsQuerySuffix()
+
+    public function testBuildHlsQuerySuffixWithoutSubtitle(): void
+    {
+        $qs = $this->manager->buildHlsQuerySuffix('sess-id', null, 'full');
+
+        self::assertSame('?sid=sess-id', $qs);
+    }
+
+    public function testBuildHlsQuerySuffixWithSubtitle(): void
+    {
+        $qs = $this->manager->buildHlsQuerySuffix('sess-id', 1, 'full');
+
+        self::assertStringContainsString('sid=sess-id', $qs);
+        self::assertStringContainsString('sub=1', $qs);
+        self::assertStringContainsString('burn=full', $qs);
+    }
+
+    public function testBuildHlsQuerySuffixEncodesValuesIntoTheSegmentUri(): void
+    {
+        // This suffix is appended to every segment URI in the playlist, so an
+        // unencoded value would break the manifest rather than just the link.
+        $qs = $this->manager->buildHlsQuerySuffix('a b&c=d', null, 'full');
+
+        self::assertSame('?sid=a%20b%26c%3Dd', $qs);
+    }
+
+    // HlsVideoMode
+
+    /**
+     * A re-encoding session must not share a directory with a stream-copying one.
+     *
+     * They hold different bytes for the same segment names, so a collision would serve
+     * one browser the other's video. The two browsers disagree about what they can
+     * decode.
+     */
+    public function testAReencodingSessionGetsItsOwnDirectory(): void
+    {
+        self::assertNotSame(
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full', HlsVideoMode::Copy),
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full', HlsVideoMode::H264),
+        );
+    }
+
+    /**
+     * The default Copy key is unchanged, byte for byte.
+     *
+     * An unchanged Copy key means no existing session path, playlist or segment URI
+     * moves because this option exists.
+     */
+    public function testTheCopyModeLeavesTheKeyUnchanged(): void
+    {
+        self::assertSame(
+            '42_0_abc123_snone_bfull',
+            $this->manager->buildHlsSessionKey('42', 0, 'abc123', null, 'full', HlsVideoMode::Copy),
+        );
+        self::assertSame(
+            '42_0_abc123_snone_bfull_vh264',
+            $this->manager->buildHlsSessionKey('42', 0, 'abc123', null, 'full', HlsVideoMode::H264),
+        );
+    }
+
+    /**
+     * Every parameter that scopes the directory has to reach the segment URIs too.
+     *
+     * The playlist is served from one session directory and its segment URIs are what
+     * the player requests next; drop the parameter here and those requests resolve into
+     * a different directory than the manifest came from.
+     */
+    public function testTheSegmentUriCarriesTheVideoModeWhenItIsNotTheDefault(): void
+    {
+        self::assertSame('?sid=sess-id', $this->manager->buildHlsQuerySuffix('sess-id', null, 'full', HlsVideoMode::Copy));
+        self::assertSame('?sid=sess-id&vcodec=h264', $this->manager->buildHlsQuerySuffix('sess-id', null, 'full', HlsVideoMode::H264));
+    }
+
+    /** An unrecognized value must not commit the server to an expensive encode. */
+    public function testOnlyAKnownModeIsAccepted(): void
+    {
+        self::assertSame(HlsVideoMode::H264, $this->manager->parseVideoModeParam('h264'));
+        self::assertSame(HlsVideoMode::H264, $this->manager->parseVideoModeParam(' H264 '));
+        self::assertSame(HlsVideoMode::Copy, $this->manager->parseVideoModeParam('copy'));
+        self::assertSame(HlsVideoMode::Copy, $this->manager->parseVideoModeParam('av1'));
+        self::assertSame(HlsVideoMode::Copy, $this->manager->parseVideoModeParam(''));
+        self::assertSame(HlsVideoMode::Copy, $this->manager->parseVideoModeParam(null));
+    }
+
+    /** The player sends the human preference. The mapping to a mode lives here. */
+    public function testTheResolutionParameterSizesTheReencode(): void
+    {
+        self::assertSame(HlsVideoMode::H264At720, $this->manager->parseVideoModeParam('h264', '720p'));
+        self::assertSame(HlsVideoMode::H264At480, $this->manager->parseVideoModeParam('h264', '480p'));
+        self::assertSame(HlsVideoMode::H264, $this->manager->parseVideoModeParam('h264', 'source'));
+        self::assertSame(HlsVideoMode::H264, $this->manager->parseVideoModeParam('h264', null));
+    }
+
+    /**
+     * A `vcodec` that already names a size wins, and `vres` is ignored.
+     *
+     * The two parameters come from two different senders. The player sends
+     * `vcodec=h264&vres=720p`. This app's own playlists carry the resolved
+     * `vcodec=h264_720` and no `vres` at all, because buildHlsQuerySuffix() writes the
+     * mode as one value. Without this precedence, every segment URI in a downscaled
+     * playlist would parse back as full-size, resolving to a different session
+     * directory than the manifest that generated it. That is a 404 per segment, which
+     * looks like a broken stream and nothing like a resolution setting.
+     */
+    public function testAnAlreadySizedVcodecIgnoresTheResolutionParameter(): void
+    {
+        self::assertSame(HlsVideoMode::H264At480, $this->manager->parseVideoModeParam('h264_480', null));
+        self::assertSame(HlsVideoMode::H264At480, $this->manager->parseVideoModeParam('h264_480', '1080p'));
+        self::assertSame(HlsVideoMode::Copy, $this->manager->parseVideoModeParam('copy', '480p'));
+    }
+
+    /** What the parser emits round-trips through the URI the playlist hands back. */
+    public function testTheSizedModeRoundTripsThroughItsOwnSegmentUri(): void
+    {
+        $mode = $this->manager->parseVideoModeParam('h264', '720p');
+        $suffix = $this->manager->buildHlsQuerySuffix('sess-id', null, 'full', $mode);
+
+        self::assertSame('?sid=sess-id&vcodec=h264_720', $suffix);
+        self::assertSame($mode, $this->manager->parseVideoModeParam('h264_720'));
+    }
+
+    /** Three sizes of the same conversion hold different bytes, so three directories. */
+    public function testEachConvertedSizeGetsItsOwnDirectory(): void
+    {
+        $keys = [
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full', HlsVideoMode::H264),
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full', HlsVideoMode::H264At1080),
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full', HlsVideoMode::H264At720),
+            $this->manager->buildHlsSessionKey('42', 0, 'sid', null, 'full', HlsVideoMode::H264At480),
+        ];
+
+        self::assertSame($keys, array_unique($keys));
+    }
+
+    public function testBurnProfileTrimsWhitespace(): void
+    {
+        self::assertSame('preview', $this->manager->parseSubtitleBurnProfile(" \tPREVIEW\n"));
+    }
+}

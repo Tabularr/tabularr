@@ -1,0 +1,158 @@
+---
+title: Join Video Parts
+description: Join Video Parts joins the parts of one film or episode, such as pt1 and pt2, into one file without encoding anything, with a chapter at the start of each part.
+order: 2
+covers:
+  - task:5819ec84
+  - src/Tasks/User/Manage/JoinVideoParts.php
+  - src/MediaProcessing/Joining
+  - src/Library/Identity/JoinableStackReader.php
+  - src/Library/Scanner/PartStack.php
+  - src/Tasks/Staging/StagedOutputInstaller.php
+help:
+  - task:5819ec84
+---
+
+## When to use it
+
+Use it when a film or an episode is split into two or more files, as old releases that had to fit on a CD often are, and you want one file that plays from start to finish.
+
+## What it does
+
+Files named like `Movie (1999) - pt1.avi` and `Movie (1999) - pt2.avi` are one film in two parts. Plex plays the parts as one film on some devices and not on others, remembers where you stopped only within one part, and cannot make an optimized version of them. Radarr and Sonarr keep one file per film or episode, so they list one part and not the others.
+
+The task joins the parts end to end into one Matroska file, such as `Movie (1999).mkv`. The video, audio, and subtitles inside the parts are copied as they are, so nothing loses quality, and a join takes about as long as copying the files. The parts go to the trash once the joined file is in the library.
+
+## How it works
+
+<!-- task:summary 5819ec84 -->
+
+1. It finds the parts the library scan recognized. Two videos in one folder are parts when their names are the same except for the part number, which follows one of the part names listed under [Part names it reads](#part-names-it-reads), the same rule Plex uses. The folder and the library have to agree on the parts, so a part copied in since the last scan is never left out of a join. A set is left alone when another video could be one more part of it, such as `pt10`, or `pt3` in another container, or when a name such as `pt1 of 3` says there should be another part.
+2. It looks for subtitle files beside the parts. Text subtitles that every part has, such as `Movie (1999) - pt1.en.srt` and `Movie (1999) - pt2.en.srt`, are joined along with the video. The parts are left alone when:
+   - one part has an image subtitle, such as `.sub` and `.idx`
+   - only some parts have a subtitle file
+   - a part has an audio file of its own
+   - a part with a subtitle would start more than ten hours in
+3. It reads each part with mkvmerge and compares its tracks with part 1's: how many there are, their order and type, their codecs, the resolution and display shape, the frame rate, the channels, and the sample rate. Parts whose tracks differ cannot follow each other in one file, so they are left alone, and the reason names the first track that differs.
+4. It works out the joined name, which is part 1's name without the part number, the word before it, and the separator, and checks that the name is free and that the trash can take every part.
+5. From here until the join is done, no other task can change a part or a part's subtitle file. If another task is changing one, the join waits until it is done. It reads the titles, languages, and flags of part 1's tracks with mkvmerge, FFprobe, and, for an MP4, M4V, or MOV file, MediaInfo, because mkvmerge reads few of them from containers other than Matroska. It joins the parts with mkvmerge into the `.tmp` folder beside part 1, sets what it read, and then reads the result back. If the joined file's tracks do not match part 1's, or its length is off from the parts' total by more than a second per part, it is deleted and the file fails. The same happens when the parts could not be read completely, such as from a failing disk.
+6. It writes the chapters. Each part's own chapters are kept and shifted to where that part starts in the joined file. A part with no chapter within a second of its start gets one named "Part 1", "Part 2", and so on.
+7. It writes the joined subtitles, with each later part's times shifted to where that part starts. They are saved as UTF-8, whatever encoding the parts used. When a part is saved in an older code page that neither its words nor a language tag in its name identify, the parts are left as they are.
+8. With *Auto-accept Output* off, this task's default, the joined file waits in [Staged Files](/manual/tasks/staged-files) until you press *Accept*. With *Auto-accept Output* on, it is installed straight away. When a run with *Auto-accept Output* on stops while it puts the joined file in place, the join waits in *Staged Files*, as [A join that stopped partway](#a-join-that-stopped-partway) describes.
+
+The joined file becomes the next version of part 1, so it keeps part 1's place in the library, its tags, and its [File History](/manual/tasks/file-history). Part 1's other files with the same name, such as a poster or an `.nfo`, are renamed to match. Those files of a later part keep their old names, and you can delete them yourself.
+
+mkvmerge can join two parts and still warn that the result may not play well, which happens when they were encoded with different settings. A join it warned about waits in *Staged Files* even with *Auto-accept Output* on, and the row shows the warning. Play it across the point where the parts meet before you accept it.
+
+mkvmerge joins the parts' tracks by position. When an audio or subtitle track has a different language in a later part, such as when the languages are in another order or one part has a language the other lacks, the joined track would switch language partway. Such a join always waits in *Staged Files*, and its row names each track, such as "Audio track 1 is English in part 1 and Japanese in part 2." Reject it, put the parts' tracks in the same order with {task:c89a360c}, and join again. A track whose language is tagged in only one part counts as a different language.
+
+A track mkvmerge cannot read, such as the QuickTime text of a MOV file, is missing from the joined file. Such a join waits in *Staged Files* too, and its row says what is missing, such as "mkvmerge left out 1 subtitle track".
+
+The joined file keeps the tracks' titles, languages, and flags, the file's title, the chapters, and the parts' cover and fonts, as far as their container holds them. [Convert to MKV](/manual/convert-tasks/convert-to-mkv) lists what each container holds. A cover that every part has appears in the joined file once.
+
+Two parts can differ in a track's name or flags and still be joined. The joined file keeps part 1's, and the task monitor lists each difference under "Kept as in part 1".
+
+*Ask Connections to Rescan* starts on for this task, because the file your other apps had listed is gone after a join. Radarr, Sonarr, Plex, Jellyfin, and Emby are told about the joined file when the run ends, or after *Accept*. Turn it off in *Run Task* if you do not want a run to ask.
+
+A dry run reads the parts, makes every check, and reports "Would join 2 parts into Movie (1999).mkv". It joins nothing.
+
+### Part names it reads
+
+Tabularr reads the same six part names that Plex reads, in any mix of capital and small letters:
+
+| Part name | Example |
+|---|---|
+| `pt` | `Movie (1999) - pt1.mkv` |
+| `part` | `Movie (1999) - part1.mkv` |
+| `cd` | `Movie (1999) - cd1.mkv` |
+| `disc` | `Movie (1999) - disc1.mkv` |
+| `disk` | `Movie (1999) - disk1.mkv` |
+| `dvd` | `Movie (1999) - dvd1.mkv` |
+
+- The part number is one digit from 1 to 9, which may have one `0` before it, as in `pt01`, or a letter from `a` to `h`, as in `pta` and `ptb`.
+- Spaces may stand between the part name and the number, as in `part 1`. A dot, a hyphen, or an underscore there means the files are not parts, so `pt.1` and `pt.2` are two versions of one film, which is how Plex shows them too.
+- The part name may stand anywhere in the file's name, and the other parts' names must match the first part's in their capital letters and their extension.
+- A name alone never makes a file a part. A lone `Movie (1999) - pt2.mkv` with no `pt1` beside it is a whole film.
+
+### Undo
+
+Until you accept the join, nothing in the library has changed. The joined file waits in [Staged Files](/manual/tasks/staged-files), and *Reject* moves it to [the trash](/manual/tasks/trash), or deletes it when the library has no trash, and leaves the parts where they are.
+
+After the join, every part and every part's subtitles are in the trash. *Restore* on part 1 in [File History](/manual/tasks/file-history) puts part 1 back under its old name, with its poster and its `.nfo`, and moves the joined file to the trash. Restore each later part and each subtitle the same way, from its own *File History* or from {page:Settings.Trash}, in any order. Restoring part 1's subtitle moves the joined subtitle to the trash.
+
+### A join that stopped partway
+
+With *Auto-accept Output* on, the join records itself in *Staged Files* before it moves anything, and takes the row away once the joined file is in place and every part is in the trash. It works in this order:
+
+1. It puts the joined subtitles and the joined file beside part 1.
+2. It moves the later parts and every part's subtitles to the trash.
+3. It gives part 1's NFO file and its other files the joined name.
+4. It moves part 1 to the trash.
+
+A run that stops in between, because Tabularr was stopped or the computer went off, leaves the row, which says that the run stopped while it put the output in place. *Accept* makes the moves the run had left and records the joined file as part 1's next version, wherever the run stopped. *Reject* puts every part, every part's subtitles, and part 1's other files back where they were, with their old dates, and moves the joined file to the trash, so the folder is as it was before the join. When the run was stopped while it copied a part to a trash on another disk, *Reject* also removes the unfinished copy it left there. While the run that recorded the row is still working, the row is marked *Installing*, and neither *Accept* nor *Reject* touches it.
+
+## What it needs
+
+<!-- task:needs 5819ec84 -->
+
+The trash has to be able to take every part. The folder needs free space for all the parts together, because the joined file is written in full before they leave.
+
+A run on a library or a folder finds its files in the library. A film or an episode in parts is found through part 1, and any other part, even one the run names, is left for part 1's join.
+
+## Options
+
+<!-- task:options 5819ec84 -->
+
+## What it skips
+
+<!-- task:skips 5819ec84 -->
+
+A file with no part number, or one the library does not know as a part, is listed as unchanged, not skipped, because the task read it and found nothing to join. A part mkvmerge cannot read at all fails with mkvmerge's message.
+
+## What overrides it
+
+<!-- task:overrides 5819ec84 -->
+
+*Auto-accept Output* starts off for this task, whatever {setting:tasks.default_auto_accept} says, because the parts leave the library once the joined file is in. *Ask Connections to Rescan* starts on, and *Skip Processed Files* starts off.
+
+Some settings outside the options affect a join too:
+
+- {setting:tools.mkvmerge_path}, {setting:tools.mkvextract_path}, {setting:tools.mkvpropedit_path}, {setting:tools.ffprobe_path}, and {setting:tools.mediainfo_path} name the tools it runs.
+- {setting:trash_dir} names where the parts go.
+- {setting:library.long_names} says what happens to a joined name that is too long.
+- {setting:library_read_only} says whether it may write at all.
+
+## Pitfalls and quirks
+
+- The joined file is always Matroska, so AVI and MP4 parts become one `.mkv`. A device that cannot play Matroska needs it converted afterwards.
+- A run that reads the disk with *Auto-accept Output* on reaches the later parts after part 1 has already joined them. They are listed as joined into the new file, or as not found if the run had not read them yet, and the joined file holds them.
+- Two films whose names differ only by the part number, such as `Kill Part 1.mkv` and `Kill Part 2.mkv` in one folder, are two titles in the library, so they are not joined. Two whole films inside one title's folder would be joined, so look at the joined file before you accept it.
+- `Part 1` and `Part 2` in an episode's title, such as `S01E05 - The Trip Part 1.mkv` and `S01E06 - The Trip Part 2.mkv`, are not parts, because the episode numbers differ too.
+- When the number is stuck to the end of a longer word, such as `Depart1.mkv`, only the number is dropped, and the join is named `Depart.mkv`.
+- If a part changes between the join and *Accept*, the install stops and nothing moves. Reject the joined file and run the task again.
+- A part someone is playing holds up *Accept*. The joined file keeps waiting, and *Retry Deferred* on the run's row of the {page:Tasks}, or *Accept* again, installs it once nobody is playing the part.
+- With the trash on another disk, every later part is copied there before the joined file goes in. If the trash has no room for one, or Tabularr stops during those copies, the install stops, and the parts and the joined file stay where they were.
+- A part that another program still has open after the joined file is in stays in the folder, and the run's report names it under "Not moved to the trash".
+
+## Examples
+
+A film in two AVI parts with subtitles:
+
+| Before | After |
+|---|---|
+| `Film A (1999) - pt1.avi`, 10 seconds | `Film A (1999).mkv`, 18 seconds, with the chapters "Part 1" at 0:00 and "Part 2" at 0:10 |
+| `Film A (1999) - pt2.avi`, 8 seconds | |
+| `Film A (1999) - pt1.en.srt` and `Film A (1999) - pt2.en.srt` | `Film A (1999).en.srt`, where the line at 0:01 of part 2 is at 0:11 |
+| `Film A (1999) - pt1.nfo` | `Film A (1999).nfo` |
+
+The task monitor shows "Joined 2 parts into Film A (1999).mkv", and the *Parts* row names each part with where it starts and how long it runs.
+
+A film in three Matroska parts, where part 1 has the chapters "Opening" and "Middle", part 2 has one chapter three seconds in, and part 3 has none, ends with these chapters:
+
+- "Opening" at 0:00
+- "Middle" at 0:05
+- "Part 2" at 0:10
+- "Late" at 0:13
+- "Part 3" at 0:18
+
+A film whose first part has AAC audio and whose second has AC-3 is left as it is: "Audio track 1 is AAC in part 1 and AC-3 in part 2, so the parts are not joined".

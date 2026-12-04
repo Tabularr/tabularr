@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Connections\Servarr\Clients;
+
+use App\Config\SettingsRegistry;
+use App\Connections\Servarr\Clients\ServarrCustomFormatClient;
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Core\Http\HttpClient;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Http\ConnectionHttpFixture as Fixture;
+use Tests\Support\Json\JsonErrorText;
+
+/**
+ * Pins custom format response shapes and request failures through a fake transport.
+ * @phpstan-import-type HttpResponse from HttpClient
+ */
+final class ServarrCustomFormatClientTest extends TestCase
+{
+    /** @return array<string, array{string, string, mixed}> */
+    public static function shapes(): array
+    {
+        $object = ['id' => 12, 'name' => 'Version', 'specifications' => [['name' => 'Release']]];
+        return [
+            'list' => ['list', json_encode([$object, null, 9, ['name' => 'Other']], JSON_THROW_ON_ERROR), [$object, ['name' => 'Other']]],
+            'empty list' => ['list', '[]', []],
+            'create' => ['create', json_encode($object, JSON_THROW_ON_ERROR), $object],
+            'update' => ['update', json_encode($object, JSON_THROW_ON_ERROR), $object],
+        ];
+    }
+
+    #[DataProvider('shapes')]
+    public function testSuccessfulResponsesPreserveFieldsAndSendTheWholeObject(string $operation, string $body, mixed $expected): void
+    {
+        $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response($body)]);
+        $client = new ServarrCustomFormatClient($fixture->http, $fixture->logger);
+        $context = self::context();
+        $write = ['name' => 'Version', 'includeCustomFormatWhenRenaming' => true, 'specifications' => [['name' => 'Release']]];
+        $result = match ($operation) {
+            'create' => $client->create($context, $write),
+            'update' => $client->update($context, 12, $write),
+            default => $client->list($context),
+        };
+        $url = 'https://fixture.invalid/arr/api/v3/customformat';
+        $request = match ($operation) {
+            'create' => ['post', $url, ['X-Api-Key: ' . Fixture::SECRET], $write, []],
+            'update' => ['put', $url . '/12', ['X-Api-Key: ' . Fixture::SECRET], $write],
+            default => ['get', $url, ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES]],
+        };
+
+        self::assertSame(
+            [[true, null, '', null, 'info', $expected], [$request], []],
+            [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
+        );
+    }
+
+    /** @return iterable<string, array{string, HttpResponse, string, ?string, string, list<string>}> */
+    public static function failures(): iterable
+    {
+        foreach (['list' => 'GET', 'create' => 'POST', 'update' => 'PUT'] as $operation => $method) {
+            $url = 'https://fixture.invalid/arr/api/v3/customformat' . ($operation === 'update' ? '/12' : '');
+            foreach (Fixture::failures() as $name => [$response]) {
+                $subtype = 'command_failure';
+                $category = 'ServarrCustomFormatClient';
+                $logs = [];
+                if ($response['status'] === 404) {
+                    $message = 'Sonarr v4 is required to create custom formats (Fixture).';
+                    $category = null;
+                } elseif (!$response['ok']) {
+                    $message = "$method $url failed: HTTP " . $response['status'] . ' ' . ($response['error'] ?? '');
+                } elseif ($name === 'HTML') {
+                    $message = "$method $url returned invalid JSON.";
+                    $subtype = 'invalid_json_failure';
+                    $logs = [JsonErrorText::of($response['body'])];
+                } else {
+                    $message = "$method $url was not a JSON array or object.";
+                }
+                yield "$operation $name" => [$operation, $response, $subtype, $category, $message, $logs];
+            }
+            foreach (['[]', '{}', '[{"id":12}]', '{"id":12}'] as $body) {
+                if (($operation === 'list') === ($body !== '{"id":12}')) {
+                    continue;
+                }
+                $message = $operation === 'list'
+                    ? 'Custom format list from Fixture was not a JSON array.'
+                    : "$method $url did not return a custom format object.";
+                yield "$operation shape $body" => [$operation, Fixture::response($body), 'command_failure', 'ServarrCustomFormatClient', $message, []];
+            }
+        }
+    }
+
+    /**
+     * @param HttpResponse $response
+     * @param list<string> $logs
+     */
+    #[DataProvider('failures')]
+    public function testFailuresHaveSafeMessagesAndSpecificSubtypes(string $operation, array $response, string $subtype, ?string $category, string $message, array $logs): void
+    {
+        $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
+        $client = new ServarrCustomFormatClient($fixture->http, $fixture->logger);
+        $result = match ($operation) {
+            'create' => $client->create(self::context(), ['name' => 'Version']),
+            'update' => $client->update(self::context(), 12, ['name' => 'Version']),
+            default => $client->list(self::context()),
+        };
+
+        self::assertSame(
+            [[false, $subtype, $message, $category, 'error', null], $logs],
+            [Fixture::result($result), $fixture->diagnostics()],
+        );
+    }
+
+    public function testFailureUrlRedactsEmbeddedCredentials(): void
+    {
+        $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response('', 500)]);
+        $client = new ServarrCustomFormatClient($fixture->http, $fixture->logger);
+        $result = $client->list(self::context('https://user:' . Fixture::SECRET . '@fixture.invalid/arr'));
+
+        self::assertStringNotContainsString(Fixture::SECRET, $result->getMessage());
+    }
+
+    private static function context(string $baseUrl = 'https://fixture.invalid/arr'): ServarrContext
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        if ($meta === null) {
+            self::fail('Unknown fixture type');
+        }
+        return new ServarrContext($meta, '/media', $baseUrl, Fixture::SECRET, connectionName: 'Fixture');
+    }
+}

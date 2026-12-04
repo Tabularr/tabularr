@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Strong IMDb Scores",
+  "category": "Metadata",
+  "description": "Finds titles with an IMDb rating of at least eight.",
+  "keywords": ["highly rated", "scores", "reviews"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "rating_imdb",
+        "operator": "gte",
+        "values": [
+          "8"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

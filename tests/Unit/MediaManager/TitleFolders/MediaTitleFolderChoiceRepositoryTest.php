@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaManager\TitleFolders;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
+use App\MediaManager\TitleFolders\MediaTitleFolderChoiceRepository;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+
+/** A kept folder name is found by its title's folder, replaced by a later mark and removed by Stop Keeping. */
+final class MediaTitleFolderChoiceRepositoryTest extends TestCase
+{
+    use AssertsResults;
+
+    private SqliteConnection $db;
+    private MediaTitleFolderChoiceRepository $repository;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        $this->db->exec('CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title_path TEXT NOT NULL)');
+        $this->db->exec('CREATE TABLE media_items (id INTEGER PRIMARY KEY, media_title_id INTEGER)');
+        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER)');
+        $this->db->exec(CurrentSchema::mediaTitleFolderChoicesDdl());
+        $this->db->exec("INSERT INTO media_titles VALUES (1, '/media/Series/Law Order SVU (1999) {tvdb-75692}'), (2, '/media/Series/Other')");
+        $this->db->exec('INSERT INTO media_items VALUES (10, 1), (20, 2), (30, NULL)');
+        $this->db->exec('INSERT INTO media_files VALUES (100, 10), (101, 10), (200, 20), (300, 30), (400, NULL)');
+        $database = self::createStub(MainDatabase::class);
+        $database->method('getDb')->willReturn($this->db);
+        $this->repository = new MediaTitleFolderChoiceRepository($database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testAMarkIsFoundByItsTitleFolderAndALaterMarkReplacesIt(): void
+    {
+        self::assertSucceeded($this->repository->keep(1, 'Law Order SVU (1999) {tvdb-75692}', 'tvdb-75692', '2026-11-13 10:00:00'));
+        self::assertSucceeded($this->repository->keep(1, 'Law Order SVU (1999) {tvdb-75692}', 'tvdb-75693', '2026-11-13 11:00:00'));
+
+        $keep = self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Law Order SVU (1999) {tvdb-75692}'));
+
+        self::assertEquals(new MediaTitleFolderChoice(1, 'Law Order SVU (1999) {tvdb-75692}', 'tvdb-75693', '2026-11-13 11:00:00'), $keep);
+        self::assertNull(self::assertSucceeded($this->repository->findForTitlePath('/media/Series/Other')));
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_title_folder_choices'));
+    }
+
+    public function testStopKeepingRemovesOnlyThatTitlesMark(): void
+    {
+        self::assertSucceeded($this->repository->keep(1, 'A', 'tvdb-1', '2026-11-13 10:00:00'));
+        self::assertSucceeded($this->repository->keep(2, 'B', 'tvdb-2', '2026-11-13 10:00:00'));
+
+        self::assertSucceeded($this->repository->forget(1));
+
+        self::assertSame(2, $this->db->querySingle('SELECT media_title_id FROM media_title_folder_choices'));
+    }
+
+    public function testEachFileNamesItsTitleAndAFileWithNoneIsLeftOut(): void
+    {
+        self::assertSame([100 => 1, 101 => 1, 200 => 2], self::assertSucceeded($this->repository->titleIdsForFiles([100, 101, 200, 300, 400, 999, 100])));
+        self::assertSame([], self::assertSucceeded($this->repository->titleIdsForFiles([])));
+    }
+}

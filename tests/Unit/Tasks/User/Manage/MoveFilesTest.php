@@ -1,0 +1,1527 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Manage;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Connections\Servarr\Updates\ServarrProcessor;
+use App\Connections\Servarr\Updates\ServarrSyncCoordinator;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\MediaManager\TitleMoveWatch;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\Plexmatch\PlexmatchCarry;
+use App\MediaServer\Plexmatch\PlexmatchFolderMove;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Plans\MovePlan;
+use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\User\Manage\MoveFiles;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\WindowsReadDeny;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+final class MoveFilesTest extends TestCase
+{
+    use \Tests\Support\Logging\AssertsNormalLogs;
+
+    use CreatesTemporaryDirectories;
+    use \Tests\Support\Temp\CreatesDirectoryLinks;
+    use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+    use \Tests\Support\Tasks\ProvidesDeniedMutationClaim;
+
+    private string $tmp;
+    private TaskPlanRegistry $registry;
+
+    protected function setUp(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('movefiles');
+        $this->registry = new TaskPlanRegistry();
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testMovingOutOfALinkedTitleKeepsTheLink(string $kind): void
+    {
+        $target = $this->tmp . '/outside';
+        mkdir($target);
+        file_put_contents($target . '/episode.mkv', 'video');
+        $title = $this->tmp . '/linked';
+        $this->createDirectoryLink($kind, $target, $title);
+        $this->seedFolderRename($title, $this->tmp . '/other/dest', [$title . '/episode.mkv']);
+        $task = $this->task();
+
+        $result = $task->processItem($this->taskRunFile($title . '/episode.mkv'));
+        $task->afterRun();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertNotFalse(readlink($title));
+        self::assertDirectoryExists($target);
+        self::assertSame('video', file_get_contents($this->tmp . '/other/dest/episode.mkv'));
+        self::assertFileDoesNotExist($target . '/episode.mkv');
+    }
+
+    /**
+     * The rename dialog on a linked title renames the link, as Sonarr and Radarr do. The files
+     * and an untracked cover stay in the target, and Servarr hears one title folder change.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testRenamingALinkedTitleRenamesTheLink(string $kind): void
+    {
+        $target = $this->tmp . '/outside/Show';
+        mkdir($target . '/Season 01', 0777, true);
+        file_put_contents($target . '/Season 01/e1.mkv', 'one');
+        file_put_contents($target . '/Season 01/e2.mkv', 'two');
+        file_put_contents($target . '/cover.jpg', 'cover');
+        $title = $this->tmp . '/Show (2020)';
+        $renamed = $this->tmp . '/Show Renamed (2020)';
+        $this->createDirectoryLink($kind, $target, $title);
+        $this->trackDirectoryLink($renamed);
+        $this->seedLinkRename($title, $renamed, ['Season 01/e1.mkv', 'Season 01/e2.mkv'], update: true);
+        $servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $servarrProcessor->expects(self::once())
+            ->method('syncTitleFolderPath')
+            ->with(PathNormalizer::normalize($title), PathNormalizer::normalize($renamed), true)
+            ->willReturn(true);
+        $logger = new SpyLogger();
+        $followedLinks = $this->createMock(\App\Library\Scanner\FollowedLinkRecord::class);
+        $followedLinks->expects(self::once())
+            ->method('renameLink')
+            ->with(PathNormalizer::normalize($title), PathNormalizer::normalize($renamed))
+            ->willReturn(Result::successWithInt(1));
+        $task = $this->task(logger: $logger, servarrProcessor: $servarrProcessor, followedLinkRecord: $followedLinks);
+
+        $first = $task->processItem($this->taskRunFile($title . '/Season 01/e1.mkv'));
+        $relocated = $task->relocatedSource($title . '/Season 01/e2.mkv');
+        $second = $task->processItem($this->taskRunFile($title . '/Season 01/e2.mkv'));
+        $task->afterRun();
+
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertTrue($second->isSuccess(), $second->getMessage());
+        self::assertSame(PathNormalizer::normalize($renamed . '/Season 01/e2.mkv'), $relocated);
+        self::assertNull($task->relocatedSource($this->tmp . '/Real Show/e1.mkv'));
+        self::assertTrue(\App\Core\Files\FilesystemLink::isLink($renamed));
+        self::assertFalse(\App\Core\Files\FilesystemLink::isLink($title));
+        self::assertSame('one', file_get_contents($target . '/Season 01/e1.mkv'));
+        self::assertSame('cover', file_get_contents($target . '/cover.jpg'));
+        self::assertSame('two', file_get_contents($renamed . '/Season 01/e2.mkv'));
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+        self::assertSame(PathNormalizer::normalize($renamed . '/Season 01/e2.mkv'), PathNormalizer::normalize($this->registry->destinationFor($title . '/Season 01/e2.mkv', '')));
+    }
+
+    /**
+     * Renaming a real title folder carries a linked season with it, as a rename of the whole
+     * folder would. The season's files stay in the target, the real file moves, the old folder
+     * is pruned and Servarr hears one title folder change.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testRenamingAFolderMovesALinkBelowItAsALink(string $kind): void
+    {
+        $target = $this->tmp . '/outside/Season 02';
+        mkdir($target, 0777, true);
+        file_put_contents($target . '/e1.mkv', 'one');
+        file_put_contents($target . '/e2.mkv', 'two');
+        $title = $this->tmp . '/Show (2020)';
+        $renamed = $this->tmp . '/Show Renamed (2020)';
+        mkdir($title . '/Season 01', 0777, true);
+        file_put_contents($title . '/Season 01/e1.mkv', 'real');
+        $this->createDirectoryLink($kind, $target, $title . '/Season 02');
+        $this->trackDirectoryLink($renamed . '/Season 02');
+        $this->seedLinkRename($title, $renamed, ['Season 01/e1.mkv', 'Season 02/e1.mkv', 'Season 02/e2.mkv'], update: true);
+        $servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $servarrProcessor->expects(self::once())
+            ->method('syncTitleFolderPath')
+            ->with(PathNormalizer::normalize($title), PathNormalizer::normalize($renamed), true)
+            ->willReturn(true);
+        $followedLinks = $this->createMock(\App\Library\Scanner\FollowedLinkRecord::class);
+        $followedLinks->expects(self::once())
+            ->method('renameLink')
+            ->with(PathNormalizer::normalize($title . '/Season 02'), PathNormalizer::normalize($renamed . '/Season 02'))
+            ->willReturn(Result::successWithInt(1));
+        $logger = new SpyLogger();
+        $task = $this->task(logger: $logger, servarrProcessor: $servarrProcessor, followedLinkRecord: $followedLinks);
+
+        $results = [];
+        foreach (['Season 02/e1.mkv', 'Season 01/e1.mkv', 'Season 02/e2.mkv'] as $relative) {
+            $results[] = $task->processItem($this->taskRunFile($title . '/' . $relative));
+        }
+        $task->afterRun();
+
+        foreach ($results as $result) {
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+        }
+        self::assertTrue(\App\Core\Files\FilesystemLink::isLink($renamed . '/Season 02'));
+        self::assertSame('one', file_get_contents($target . '/e1.mkv'));
+        self::assertSame('two', file_get_contents($renamed . '/Season 02/e2.mkv'));
+        self::assertSame('real', file_get_contents($renamed . '/Season 01/e1.mkv'));
+        self::assertDirectoryDoesNotExist($title);
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+    }
+
+    /**
+     * A link whose relative target names a folder inside the renamed one would reach nothing
+     * from its new place, so its files move one by one and the link stays.
+     */
+    public function testALinkWhoseTargetIsInsideTheRenamedFolderIsNotMoved(): void
+    {
+        $this->requireSymlinks();
+        $title = $this->tmp . '/Show (2020)';
+        $renamed = $this->tmp . '/Show Renamed (2020)';
+        mkdir($title . '/real', 0777, true);
+        file_put_contents($title . '/real/e1.mkv', 'one');
+        self::assertTrue(symlink('real', $title . '/Season 01'));
+        $this->trackDirectoryLink($title . '/Season 01');
+        $this->seedLinkRename($title, $renamed, ['Season 01/e1.mkv']);
+        $task = $this->task();
+
+        $result = $task->processItem($this->taskRunFile($title . '/Season 01/e1.mkv'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue(is_link($title . '/Season 01'));
+        self::assertFalse(is_link($renamed . '/Season 01'));
+        self::assertSame('one', file_get_contents($renamed . '/Season 01/e1.mkv'));
+    }
+
+    /**
+     * Renaming the link moves every file below it, so one in use defers the file that would
+     * rename it and the link stays. A later file defers the same way, so no row is left behind.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testAFileInUseBelowTheLinkDefersTheRename(string $kind): void
+    {
+        $target = $this->tmp . '/outside';
+        mkdir($target);
+        file_put_contents($target . '/e1.mkv', 'one');
+        file_put_contents($target . '/e2.mkv', 'two');
+        $title = $this->tmp . '/Show';
+        $renamed = $this->tmp . '/Renamed';
+        $this->createDirectoryLink($kind, $target, $title);
+        $this->trackDirectoryLink($renamed);
+        $this->seedLinkRename($title, $renamed, ['e1.mkv', 'e2.mkv']);
+        $task = $this->task(checkUse: true);
+        $playing = PathNormalizer::normalize($title . '/e2.mkv');
+        $this->attachUseCheck($task, $this->taskRunFile($title . '/e1.mkv'), static fn(string $path): \App\Library\FileUse\FileUseVerdict => PathNormalizer::normalize($path) === $playing
+            ? \App\Library\FileUse\FileUseVerdict::inUse('Plex', 'Plex is playing it', \App\Library\FileUse\FileUseCause::Playback, 'plex')
+            : \App\Library\FileUse\FileUseVerdict::free('test'));
+
+        $result = $task->processItem($this->taskRunFile($title . '/e1.mkv'));
+
+        self::assertTrue($result->isFileInUseNoOp(), $result->getMessage());
+        self::assertStringContainsString('"e2.mkv" moves with it: Plex is playing it', $result->getMessage());
+        self::assertTrue(\App\Core\Files\FilesystemLink::isLink($title));
+        self::assertFalse(\App\Core\Files\FilesystemLink::isLink($renamed));
+        self::assertNull($task->relocatedSource($title . '/e2.mkv'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testADryRunRenamesNoLink(string $kind): void
+    {
+        $target = $this->tmp . '/outside';
+        mkdir($target);
+        file_put_contents($target . '/e1.mkv', 'one');
+        $title = $this->tmp . '/Show';
+        $this->createDirectoryLink($kind, $target, $title);
+        $this->trackDirectoryLink($this->tmp . '/Renamed');
+        $this->seedLinkRename($title, $this->tmp . '/Renamed', ['e1.mkv']);
+
+        $task = $this->task(dryRun: true);
+        $result = $task->processItem($this->taskRunFile($title . '/e1.mkv'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue(\App\Core\Files\FilesystemLink::isLink($title));
+        self::assertFalse(\App\Core\Files\FilesystemLink::isLink($this->tmp . '/Renamed'));
+        self::assertNull($task->relocatedSource($title . '/e1.mkv'));
+    }
+
+    /** A library root that is a link is moved file by file, so the library keeps its folder. */
+    public function testAConfiguredRootThatIsALinkIsMovedFileByFile(): void
+    {
+        $target = $this->tmp . '/outside';
+        mkdir($target);
+        file_put_contents($target . '/e1.mkv', 'one');
+        $root = $this->tmp . '/Library';
+        $this->createDirectoryLink('symlink', $target, $root);
+        $this->seedLinkRename($root, $this->tmp . '/Renamed', ['e1.mkv']);
+        $library = new \App\Config\Model\Library('tv', 'TV', '', [new \App\Config\Model\LibraryPath($root, 'series', 1, null, false)]);
+
+        $result = $this->task(configuredLibraries: [$library])->processItem($this->taskRunFile($root . '/e1.mkv'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue(\App\Core\Files\FilesystemLink::isLink($root));
+        self::assertDirectoryExists($this->tmp . '/Renamed');
+        self::assertFalse(\App\Core\Files\FilesystemLink::isLink($this->tmp . '/Renamed'));
+        self::assertFileDoesNotExist($target . '/e1.mkv');
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testLeftoverCountBelowALinkEndsAtALoop(string $kind): void
+    {
+        $target = $this->tmp . '/outside';
+        mkdir($target);
+        file_put_contents($target . '/episode.mkv', 'video');
+        file_put_contents($target . '/poster.jpg', 'cover');
+        $this->createDirectoryLink($kind, $target, $target . '/loop');
+        $title = $this->tmp . '/linked';
+        $this->createDirectoryLink($kind, $target, $title);
+        $this->seedFolderRename($title, $this->tmp . '/other/dest', [$title . '/episode.mkv']);
+        $logger = new SpyLogger();
+        $task = $this->task(logger: $logger);
+
+        self::assertTrue($task->processItem($this->taskRunFile($title . '/episode.mkv'))->isSuccess());
+        $task->afterRun();
+
+        self::assertNotFalse(readlink($title));
+        self::assertSame('cover', file_get_contents($target . '/poster.jpg'));
+        self::assertCount(1, $logger->messagesAt(LogLevel::Warning));
+        self::assertStringContainsString('1 untracked', $logger->messagesAt(LogLevel::Warning)[0]);
+    }
+
+    /** The files of another library behind a link are that library's, not leftovers of the move. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('directoryLinkKinds')]
+    public function testLeftoverCountLeavesOutALinkIntoAnotherLibrary(string $kind): void
+    {
+        $target = $this->tmp . '/outside';
+        $other = $this->tmp . '/other-library';
+        mkdir($target);
+        mkdir($other);
+        file_put_contents($target . '/episode.mkv', 'video');
+        file_put_contents($target . '/poster.jpg', 'cover');
+        file_put_contents($other . '/movie.mkv', 'other');
+        $this->createDirectoryLink($kind, $other, $target . '/Other');
+        $title = $this->tmp . '/linked';
+        $this->createDirectoryLink($kind, $target, $title);
+        $this->seedFolderRename($title, $this->tmp . '/other/dest', [$title . '/episode.mkv']);
+        $logger = new SpyLogger();
+        $libraries = [new \App\Config\Model\Library('other', 'Other', '', [
+            new \App\Config\Model\LibraryPath($other, 'movie', 1, null, false),
+        ])];
+        $task = $this->task(logger: $logger, configuredLibraries: $libraries);
+
+        self::assertTrue($task->processItem($this->taskRunFile($title . '/episode.mkv'))->isSuccess());
+        $task->afterRun();
+
+        self::assertCount(1, $logger->messagesAt(LogLevel::Warning));
+        self::assertStringContainsString('1 untracked', $logger->messagesAt(LogLevel::Warning)[0]);
+        self::assertSame('other', file_get_contents($other . '/movie.mkv'));
+    }
+
+    public function testMovesFileAndDeclaresMoveOutput(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        $this->seed($destDir, $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->changed); // Move declares an OutputFile to changed
+        self::assertFalse($outcome->needsUpdate);
+        self::assertCount(1, $outcome->outputs);
+        self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
+
+        self::assertFileDoesNotExist($src);
+        self::assertFileExists($destDir . '/a.mkv');
+    }
+
+    public function testSkipsWhenNoPlanEntry(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        // registry left empty
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+    }
+
+    public function testSkipsWhenDestinationAlreadyExists(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        file_put_contents($destDir . '/a.mkv', 'existing');
+        $this->seed($destDir, $src);
+
+        $logger = new SpyLogger();
+        $result = $this->task(logger: $logger)->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        $this->assertNormalLog($logger, 'The destination already contains this file name, so the file is skipped.');
+        self::assertContains('Destination: ' . $destDir . '/a.mkv', $logger->messagesAt(LogLevel::Debug));
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src); // not moved
+        self::assertSame('existing', file_get_contents($destDir . '/a.mkv'));
+    }
+
+    /** A run that ended after its copy took the name and before the source went is finished by the next run, not skipped. */
+    public function testAMoveThatStoppedAfterItsCopyIsFinished(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        touch($src, 1_700_000_000);
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        copy($src, $destDir . '/a.mkv');
+        touch($destDir . '/a.mkv', 1_700_000_000);
+        $this->seed($destDir, $src);
+
+        // A move leaves its copy and its source only between two disks.
+        $result = $this->task(transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([[$destDir . '/a.mkv', OutputKind::Move]], array_map(static fn(OutputFile $o): array => [$o->path, $o->kind], $outcome->outputs));
+        self::assertFileDoesNotExist($src);
+        self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
+    }
+
+    /**
+     * A run that ended between the rename aside of the source and its delete left the whole source
+     * under a finishing name beside its copy. The next run gives it its name back and finishes the
+     * move, so one file is left.
+     */
+    public function testAMoveThatStoppedBeforeItRemovedTheSetAsideSourceIsFinished(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        touch($src, 1_700_000_000);
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        copy($src, $destDir . '/a.mkv');
+        touch($destDir . '/a.mkv', 1_700_000_000);
+        rename($src, $src . '.1a2b3c4d.move-finishing');
+        $this->seed($destDir, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame([[$destDir . '/a.mkv', OutputKind::Move]], array_map(static fn(OutputFile $o): array => [$o->path, $o->kind], $outcome->outputs));
+        self::assertSame([], array_values(array_diff((array) scandir($this->tmp . '/src'), ['.', '..'])));
+        self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
+    }
+
+    /** A set-aside source whose copy is gone takes its name back, and the move starts again from it. */
+    public function testASetAsideSourceWithoutItsCopyIsMovedFromTheStart(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        rename($src, $src . '.1a2b3c4d.move-finishing');
+        $this->seed($destDir, $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], array_values(array_diff((array) scandir($this->tmp . '/src'), ['.', '..'])));
+        self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
+    }
+
+    /**
+     * The run drops a planned file that is not at its path before any file is worked on, so the
+     * names are put back when the plan is known, before the run looks for its files.
+     */
+    public function testThePlansSetAsideSourcesTakeTheirNamesBackBeforeTheRunLooksForItsFiles(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        rename($src, $src . '.1a2b3c4d.move-finishing');
+        $this->seed($destDir, $src);
+        $plan = $this->registry->getPlan();
+        self::assertInstanceOf(MovePlan::class, $plan);
+
+        $this->task(dryRun: true, transfer: FileTransferFactory::crossDevice())->restorePlannedSources($plan);
+        self::assertFileDoesNotExist($src);
+
+        $this->task(transfer: FileTransferFactory::crossDevice())->restorePlannedSources($plan);
+        self::assertSame(['a.mkv'], array_values(array_diff((array) scandir($this->tmp . '/src'), ['.', '..'])));
+    }
+
+    /** A dry run changes no name, so the set-aside source stays as it is. */
+    public function testADryRunLeavesASetAsideSourceUnderItsName(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        rename($src, $src . '.1a2b3c4d.move-finishing');
+        $this->seed($destDir, $src);
+
+        $dryRun = $this->task(dryRun: true, transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+
+        self::assertFalse($dryRun->isFailure(), $dryRun->getMessage());
+        self::assertSame(['a.mkv.1a2b3c4d.move-finishing'], array_values(array_diff((array) scandir($this->tmp . '/src'), ['.', '..'])));
+    }
+
+    /**
+     * On one disk a move is a rename and leaves no copy, so the same bytes at the destination are a
+     * taken name. They can be the file itself under another spelling of its folder, and finishing
+     * that as a stopped move would delete it.
+     */
+    public function testTheSameBytesAtTheDestinationOnOneDiskAreATakenName(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        touch($src, 1_700_000_000);
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        copy($src, $destDir . '/a.mkv');
+        touch($destDir . '/a.mkv', 1_700_000_000);
+        $this->seed($destDir, $src);
+
+        self::assertTrue($this->runTask($src)->isSkipped());
+        self::assertFileExists($src);
+        self::assertFileExists($destDir . '/a.mkv');
+    }
+
+    /** A file of the same size and time but other bytes is somebody else's, so the source stays. */
+    public function testADestinationWithOtherBytesOfTheSameSizeAndTimeIsSkipped(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        touch($src, 1_700_000_000);
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        file_put_contents($destDir . '/a.mkv', 'CONTENT');
+        touch($destDir . '/a.mkv', 1_700_000_000);
+        $this->seed($destDir, $src);
+
+        self::assertTrue($this->runTask($src)->isSkipped());
+        self::assertFileExists($src);
+        self::assertSame('CONTENT', file_get_contents($destDir . '/a.mkv'));
+    }
+
+    public function testFolderExpandedMovePreservesSubpathAndPrunesSource(): void
+    {
+        // Source: <tmp>/show/season 1/ep.mkv to dest preserves the subtree.
+        $src = $this->makeFile('show/season 1/ep.mkv');
+        $newPath = $this->tmp . '/dest' . '/show'
+            . '/season 1' . '/ep.mkv';
+        $sourceFolder = $this->tmp . '/show';
+
+        $planResult = MovePlan::fromArray([
+            'version'         => 1,
+            'destination_dir' => $this->tmp . '/dest',
+            'entries'         => [['media_file_id' => 1, 'path' => $src, 'new_path' => $newPath]],
+            'prune_roots'     => [$sourceFolder],
+        ]);
+        self::assertTrue($planResult->isSuccess());
+        $plan = $planResult->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$src => $plan->entries()[0]]);
+
+        $task = $this->task();
+        $outcome = $task->processItem($this->taskRunFile($src));
+        self::assertTrue($outcome->isSuccess());
+
+        self::assertFileExists($newPath); // moved, subtree preserved
+        self::assertFileDoesNotExist($src);
+
+        $task->afterRun();
+        self::assertDirectoryDoesNotExist($sourceFolder);
+    }
+
+    /**
+     * A folder rename moves a tracked link as a link, after its target or before it, so it
+     * keeps pointing at the same file and the old folder is pruned.
+     */
+    public function testAFolderRenameMovesATrackedLinkWithTheFileItPointsTo(): void
+    {
+        $this->requireSymlinks();
+        $target = $this->makeFile('Show/Season 01/E01.mkv');
+        $link = $this->tmp . '/Show/Season 01/E16.mkv';
+        symlink('E01.mkv', $link);
+        $old = $this->tmp . '/Show/Season 01';
+        $new = $this->tmp . '/Show/Season 1';
+        $task = $this->task();
+        $this->seedFolderRename($old, $new, [$target, $link]);
+
+        // The target moves first, so the link dangles when its own turn comes.
+        self::assertTrue($task->processItem($this->taskRunFile($target))->isSuccess());
+        $moved = $task->processItem($this->taskRunFile($link));
+        $task->afterRun();
+
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        $outcome = $moved->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
+        self::assertSame('Moved the link to Show/Season 1', $outcome->report?->summary);
+        self::assertSame(\App\Tasks\Batch\Results\FileReportTagTone::Changed, $outcome->report->details[0]->tone);
+        self::assertTrue(is_link($new . '/E16.mkv'));
+        self::assertSame('E01.mkv', readlink($new . '/E16.mkv'));
+        self::assertSame('content', file_get_contents($new . '/E16.mkv'));
+        self::assertDirectoryDoesNotExist($old);
+    }
+
+    /** A link that names the renamed folder by an absolute path would point at nothing, so it stays and says why. */
+    public function testALinkThatWouldPointAtNothingStaysAndSaysWhy(): void
+    {
+        $this->requireSymlinks();
+        $target = $this->makeFile('Show/Season 01/E01.mkv');
+        $link = $this->tmp . '/Show/Season 01/E16.mkv';
+        symlink($target, $link);
+        $this->seedFolderRename($this->tmp . '/Show/Season 01', $this->tmp . '/Show/Season 1', [$target, $link]);
+
+        $result = $this->task()->processItem($this->taskRunFile($link));
+
+        self::assertTrue($result->isFileSystemFailure());
+        self::assertStringContainsString('so it stays where it is', $result->getMessage());
+        self::assertTrue(is_link($link));
+    }
+
+    /** A move that fails takes away the folders it made for the file, so a refused move leaves nothing behind. */
+    public function testAFailedMoveRemovesTheFoldersItMadeForTheFile(): void
+    {
+        $source = $this->makeFile('source/a.mkv');
+        mkdir($this->tmp . '/lib/dest', 0777, true);
+        $destination = $this->tmp . '/lib/dest/Show/Season 01';
+        $this->seed($destination, $source);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDevice(true))->processItem($this->taskRunFile($source));
+
+        self::assertTrue($result->isFailure());
+        self::assertFileExists($source);
+        self::assertDirectoryDoesNotExist($this->tmp . '/lib/dest/Show');
+        self::assertDirectoryExists($this->tmp . '/lib/dest', 'a folder that was there before stays');
+    }
+
+    /** Every planned result names the file's destination or its refusal. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('reportCases')]
+    public function testEachResultCarriesItsReport(string $case): void
+    {
+        $source = $this->makeFile('source/a.mkv');
+        $destination = $this->tmp . '/lib/dest';
+        mkdir($destination, 0777, true);
+        if ($case === 'outside') {
+            $destination = $this->tmp . '/outside';
+            mkdir($destination);
+        }
+        if ($case === 'same') {
+            $destination = dirname($source);
+        }
+        if ($case === 'folder failure') {
+            rmdir($destination);
+            file_put_contents($destination, 'blocker');
+            $destination .= '/nested';
+        }
+        if ($case !== 'unplanned') {
+            $this->seed($destination, $source);
+        }
+        if ($case === 'missing') {
+            unlink($source);
+        }
+        if ($case === 'occupied') {
+            file_put_contents($destination . '/a.mkv', 'occupant');
+        }
+        $transfer = match ($case) {
+            'folder failure' => FileTransferFactory::readOnlyUnder($destination),
+            'transfer failure' => FileTransferFactory::crossDevice(true),
+            default => FileTransferFactory::sameDevice(),
+        };
+        $task = $this->task(dryRun: $case === 'dry', transfer: $transfer);
+        $result = $task->processItem($this->taskRunFile($source));
+        if (in_array($case, ['folder failure', 'transfer failure'], true)) {
+            self::assertTrue($result->isFailure());
+            $report = \App\Tasks\Batch\Results\FileReport::failure($result);
+            self::assertSame($case === 'folder failure' ? 'Could not create the destination folder' : 'Could not move the file', $report->summary);
+            self::assertStringNotContainsString($source, $report->summary);
+            self::assertFileExists($source);
+            return;
+        }
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        $skip = in_array($case, ['unplanned', 'missing', 'same', 'occupied'], true);
+        self::assertSame($skip ? \App\Tasks\Batch\Results\ItemResolution::Skipped : \App\Tasks\Batch\Results\ItemResolution::Evaluated, $outcome->resolution);
+        self::assertSame(!$skip && $case !== 'dry', $outcome->changed);
+        self::assertSame($case === 'dry', $outcome->wouldChange);
+        self::assertFalse($outcome->matched);
+        $summary = match ($case) {
+            'unplanned' => 'No plan entry for this file',
+            'missing' => 'Source file is missing on disk',
+            'same' => 'File is already in the destination directory',
+            'occupied' => 'A file with the same name already exists at the destination',
+            'dry' => 'Would move to lib/dest',
+            'outside' => 'Moved to outside',
+            default => 'Moved to lib/dest',
+        };
+        self::assertSame($summary, $outcome->report?->summary);
+        if (!$skip) {
+            self::assertSame('Destination', $outcome->report->details[0]->label);
+            self::assertSame(\App\Tasks\Batch\Results\FileReportTagTone::Changed, $outcome->report->details[0]->tone);
+            self::assertSame([['text' => 'a.mkv', 'title' => $destination . '/a.mkv']], $outcome->report->details[0]->items);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function reportCases(): iterable
+    {
+        foreach (['changed', 'outside', 'dry', 'unplanned', 'missing', 'same', 'occupied', 'folder failure', 'transfer failure'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    public function testADeepDestinationFitsTheFileNameAndKeepsEveryFolder(): void
+    {
+        $source = $this->makeFile('src/' . str_repeat('Title', 24) . '.mkv');
+        $folder = $this->tmp . '/deep/' . str_repeat('folder', 6);
+        $this->seed($folder, $source);
+        $policy = \Tests\Support\Config\FixedLongNameConfig::policy('fit_windows_paths', strlen($folder) + 65);
+        $notified = [];
+        $broadcaster = self::createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(
+            static function (array $changes, bool $ask, array $paths) use (&$notified): void {
+                $notified = ['changes' => $changes, 'paths' => $paths];
+            },
+        );
+        $task = $this->task(policy: $policy, broadcaster: $broadcaster);
+        $result = $task->processItem($this->taskRunFile($source));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertTrue($outcome->changed);
+        $actual = $outcome->outputs[0]->path;
+        self::assertSame($folder, dirname($actual));
+        self::assertNotSame(basename($source), basename($actual));
+        self::assertFileExists($actual);
+        self::assertFileDoesNotExist($source);
+        self::assertLessThanOrEqual(strlen($folder) + 65, strlen($actual) + 10);
+        self::assertNotNull($outcome->report);
+        self::assertStringContainsString(basename($source), $outcome->report->toLogLine());
+        self::assertStringContainsString(basename($actual), $outcome->report->toLogLine());
+        self::assertSame($actual, $this->registry->destinationFor($source, 'unfitted'));
+        $task->afterRun();
+        self::assertSame(['changes' => [['kind' => 'file', 'oldPath' => PathNormalizer::normalize($source), 'newPath' => $actual]], 'paths' => [$actual]], $notified);
+    }
+
+    /** @param list<string> $paths */
+    private function seedFolderRename(string $old, string $new, array $paths): void
+    {
+        $entries = [];
+        foreach ($paths as $i => $path) {
+            $entries[] = ['media_file_id' => $i + 1, 'path' => $path, 'new_path' => $new . '/' . basename($path)];
+        }
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => dirname($old), 'entries' => $entries, 'prune_roots' => [$old]])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, array_combine($paths, $plan->entries()));
+    }
+
+    /**
+     * Plans the rename dialog's folder rename of `$old` to `$new`, each file keeping its place.
+     *
+     * @param list<string> $relativePaths
+     */
+    private function seedLinkRename(string $old, string $new, array $relativePaths, bool $update = false): void
+    {
+        $entries = [];
+        $paths = [];
+        foreach ($relativePaths as $i => $relative) {
+            $paths[] = $old . '/' . $relative;
+            $entries[] = ['media_file_id' => $i + 1, 'path' => $old . '/' . $relative, 'new_path' => $new . '/' . $relative];
+        }
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => dirname($old), 'ask_connections_to_rescan' => $update, 'entries' => $entries, 'prune_roots' => [$old]])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, array_combine($paths, $plan->entries()));
+    }
+
+    private function requireSymlinks(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Creating a symbolic link needs a privilege the Windows development host does not hold.');
+        }
+    }
+
+    public function testCompletedFolderMoveUpdatesServarrAsOneTitlePathChange(): void
+    {
+        $first = $this->makeFile('show/Season 01/ep1.mkv');
+        $second = $this->makeFile('show/Season 01/ep2.mkv');
+        $sourceFolder = $this->tmp . '/show';
+        $destinationParent = $this->tmp . '/moved';
+        $destinationFolder = $destinationParent . '/show';
+        $firstDestination = $destinationFolder . '/Season 01' . '/ep1.mkv';
+        $secondDestination = $destinationFolder . '/Season 01' . '/ep2.mkv';
+
+        $planResult = MovePlan::fromArray([
+            'version'              => 1,
+            'destination_dir'      => $destinationParent,
+            'ask_connections_to_rescan' => true,
+            'entries'              => [
+                ['media_file_id' => 1, 'path' => $first, 'new_path' => $firstDestination],
+                ['media_file_id' => 2, 'path' => $second, 'new_path' => $secondDestination],
+            ],
+            'prune_roots'     => [$sourceFolder],
+        ]);
+        self::assertTrue($planResult->isSuccess());
+        $plan = $planResult->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [
+            $first  => $plan->entries()[0],
+            $second => $plan->entries()[1],
+        ]);
+
+        $servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $servarrProcessor->expects(self::once())
+            ->method('syncTitleFolderPath')
+            ->with(PathNormalizer::normalize($sourceFolder), PathNormalizer::normalize($destinationFolder), true)
+            ->willReturn(true);
+        $servarrProcessor->expects(self::never())->method('rescan');
+
+        $task = $this->task(servarrProcessor: $servarrProcessor);
+        self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
+        self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
+
+        $task->afterRun();
+    }
+
+    public function testThePlexmatchOfAWholeSeriesIsInItsNewFolderBeforeTheFirstVideoAndGoneBeforePlexIsTold(): void
+    {
+        $first = $this->makeFile('show/Season 01/ep1.mkv');
+        $second = $this->makeFile('show/Season 01/ep2.mkv');
+        $old = PathNormalizer::normalize($this->tmp . '/show');
+        $new = PathNormalizer::normalize($this->tmp . '/moved/show');
+        file_put_contents($old . '/.plexmatch', 'lines');
+        $this->seedLinkRename($this->tmp . '/show', $this->tmp . '/moved/show', ['Season 01/ep1.mkv', 'Season 01/ep2.mkv'], update: true);
+        $order = [];
+        $move = new PlexmatchFolderMove($old, $new, false);
+        $carry = $this->createMock(PlexmatchCarry::class);
+        $carry->expects(self::once())->method('plan')->willReturnCallback(static function (array $moves, array $links) use (&$order, $move, $old): array {
+            $order[] = [count($moves), $links];
+
+            return [$old => $move];
+        });
+        $carry->expects(self::once())->method('begin')->with($move)->willReturnCallback(static function () use (&$order, $new): Result {
+            $order[] = ['begin', is_file($new . '/Season 01/ep1.mkv')];
+
+            return Result::successWithArray([$new]);
+        });
+        $carry->expects(self::once())->method('finish')->willReturnCallback(static function (PlexmatchFolderMove $of, array $moved, array $made) use (&$order, $new): void {
+            $order[] = ['finish', count($moved), $made, is_file($new . '/Season 01/ep2.mkv'), is_dir($of->from)];
+            unlink($of->from . '/.plexmatch');
+        });
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function () use (&$order, $old): void {
+            $order[] = ['told', is_dir($old)];
+        });
+        $task = $this->task(broadcaster: $broadcaster, carry: $carry);
+
+        self::assertTrue($task->processItem($this->taskRunFile($this->tmp . '/show/Season 01/ep1.mkv'))->isSuccess());
+        self::assertTrue($task->processItem($this->taskRunFile($this->tmp . '/show/Season 01/ep2.mkv'))->isSuccess());
+        $task->afterRun();
+
+        self::assertSame([[2, []], ['begin', false], ['finish', 2, [$new], true, true], ['told', false]], $order);
+    }
+
+    public function testAVideoStaysWhereThePlexmatchCouldNotBePutInTheNewFolder(): void
+    {
+        $file = $this->makeFile('show/ep1.mkv');
+        $this->seedLinkRename($this->tmp . '/show', $this->tmp . '/moved/show', ['ep1.mkv']);
+        $old = PathNormalizer::normalize($this->tmp . '/show');
+        $carry = self::createStub(PlexmatchCarry::class);
+        $carry->method('plan')->willReturn([$old => new PlexmatchFolderMove($old, $old . ' 2', false)]);
+        $carry->method('begin')->willReturn(Result::fileSystemFailure('read only'));
+
+        $result = $this->task(carry: $carry)->processItem($this->taskRunFile($this->tmp . '/show/ep1.mkv'));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(['The .plexmatch of the series could not be put in its new folder', 'read only'], [$result->getMessage(), $result->getCause()?->getMessage()]);
+        self::assertFileExists($file);
+    }
+
+    public function testUntrackedLeftoverKeepsSourceFolder(): void
+    {
+        // The tracked media file is in the plan; a cover.jpg (untracked) is not.
+        $src = $this->makeFile('show/ep.mkv');
+        $this->makeFile('show/cover.jpg'); // untracked leftover
+        $newPath = $this->tmp . '/dest' . '/show' . '/ep.mkv';
+        $sourceFolder = $this->tmp . '/show';
+
+        $planResult = MovePlan::fromArray([
+            'version'         => 1,
+            'destination_dir' => $this->tmp . '/dest',
+            'entries'         => [['media_file_id' => 1, 'path' => $src, 'new_path' => $newPath]],
+            'prune_roots'     => [$sourceFolder],
+        ]);
+        self::assertTrue($planResult->isSuccess());
+        $plan = $planResult->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$src => $plan->entries()[0]]);
+
+        $task = $this->task();
+        self::assertTrue($task->processItem($this->taskRunFile($src))->isSuccess());
+        $task->afterRun();
+
+        // The tracked file moved; the untracked cover and its source folder remain.
+        self::assertFileExists($newPath);
+        self::assertDirectoryExists($sourceFolder);
+        self::assertFileExists($sourceFolder . '/cover.jpg');
+    }
+
+    /** The leftover warning comes once, after the run, and counts only files the plan does not move. */
+    public function testLeftoverWarningComesOnceAndCountsOnlyUntrackedFiles(): void
+    {
+        $first = $this->makeFile('show/ep1.mkv');
+        $second = $this->makeFile('show/ep2.mkv');
+        $this->makeFile('show/cover.jpg');
+        $sourceFolder = $this->tmp . '/show';
+        $dest = $this->tmp . '/dest' . '/show' . DIRECTORY_SEPARATOR;
+
+        $plan = MovePlan::fromArray([
+            'version'         => 1,
+            'destination_dir' => $this->tmp . '/dest',
+            'entries'         => [
+                ['media_file_id' => 1, 'path' => $first, 'new_path' => $dest . 'ep1.mkv'],
+                ['media_file_id' => 2, 'path' => $second, 'new_path' => $dest . 'ep2.mkv'],
+            ],
+            'prune_roots'     => [$sourceFolder],
+        ])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$first => $plan->entries()[0], $second => $plan->entries()[1]]);
+
+        $logger = new SpyLogger();
+        $task = $this->task(logger: $logger);
+        self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
+        self::assertSame(0, count($logger->messagesAt(LogLevel::Warning)), 'no warning while tracked files are still to move');
+        self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
+        $task->afterRun();
+
+        self::assertSame([
+            'Source folder not fully cleared: ' . $sourceFolder . ' still holds 1 untracked file(s) '
+            . '(covers/.nfo/samples are not part of a tracked-file move). Move or remove them manually.',
+        ], $logger->messagesAt(LogLevel::Warning));
+    }
+
+    public function testDryRunDoesNotMove(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        $this->seed($destDir, $src);
+
+        $result = $this->task(true)->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess());
+        self::assertTrue($result->getValue()->wouldChange);
+        self::assertSame('Would move to dest', $result->getValue()->report?->summary);
+        self::assertSame('content', file_get_contents($src));
+        self::assertDirectoryDoesNotExist($destDir);
+    }
+
+    /** A cross-device move preserves bytes and modification time before removing the source. */
+    public function testCrossDeviceMovePreservesTheFile(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        touch($src, 1700000000);
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+        $result = $this->task(transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+        clearstatcache();
+
+        self::assertSame([true, false, 'content', 1700000000], [
+            $result->isSuccess(), file_exists($src), file_get_contents($dest . '/a.mkv'), filemtime($dest . '/a.mkv'),
+        ]);
+    }
+
+    /** A failed transfer preserves the source and publishes no destination. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('refusedTransfers')]
+    public function testRefusedMovePreservesTheSource(string $mode): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+        mkdir($dest);
+        $this->seed($dest, $src);
+        $transfer = $mode === 'read-only' ? FileTransferFactory::readOnlyUnder($dest) : FileTransferFactory::crossDevice(true);
+        $result = $this->task(transfer: $transfer)->processItem($this->taskRunFile($src));
+
+        self::assertSame([true, 'content', false], [$result->isFileSystemFailure(), file_get_contents($src), file_exists($dest . '/a.mkv')]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function refusedTransfers(): array
+    {
+        return ['destination refuses writes' => ['read-only'], 'cross-device stream fails' => ['stream']];
+    }
+
+    /** A claim held by another run preserves the source and leaves the destination absent. */
+    public function testAnotherRunsClaimStopsTheMove(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $dest = $this->tmp . '/dest';
+        mkdir($dest);
+        $this->seed($dest, $src);
+        $task = $this->task();
+        $file = $this->taskRunFile($src);
+        $this->denyMutation($task, $file);
+        $result = $task->processItem($file);
+
+        self::assertSame([true, 'content', false], [$result->isRuntimeFailure(), file_get_contents($src), file_exists($dest . '/a.mkv')]);
+    }
+
+    public function testAVideosSidecarsMoveWithIt(): void
+    {
+        $src = $this->makeFile('src/Movie (2020).mkv');
+        $this->makeFile('src/Movie (2020).en.srt');
+        $this->makeFile('src/Movie (2020)-poster.jpg');
+        $this->makeFile('src/Movie (2020) 2.mkv');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertFileExists($dest . '/Movie (2020).en.srt');
+        self::assertFileExists($dest . '/Movie (2020)-poster.jpg');
+        self::assertFileDoesNotExist($this->tmp . '/src/Movie (2020).en.srt');
+        self::assertFileExists($this->tmp . '/src/Movie (2020) 2.mkv');
+        self::assertSame([OutputKind::Move, OutputKind::MoveAuxiliary, OutputKind::MoveAuxiliary], array_column($outcome->outputs, 'kind'));
+        self::assertSame(PathNormalizer::normalize($this->tmp . '/src/Movie (2020).en.srt'), PathNormalizer::normalize((string) $outcome->outputs[2]->fromPath));
+    }
+
+    /** The claim holds every sidecar the move takes, so no other run changes one while it moves, and lets them all go after. */
+    public function testTheClaimHoldsEverySidecarTheMoveTakes(): void
+    {
+        $src = $this->makeFile('src/Movie (2020).mkv');
+        $this->makeFile('src/Movie (2020).en.srt');
+        $this->makeFile('src/Movie (2020)-poster.jpg');
+        $this->makeFile('src/Movie (2020) 2.mkv');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+        $claimed = [];
+        $released = [];
+        $queue = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along = []) use (&$claimed): Result {
+            $claimed = $along;
+
+            return Result::successWithBool(true);
+        });
+        $queue->method('releaseFileClaim')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along = []) use (&$released): Result {
+            $released = $along;
+
+            return Result::successWithInt(1);
+        });
+        $task = $this->task();
+        $file = $this->taskRunFile($src);
+        $batch = new \App\Tasks\Batch\Models\BatchContext([$file]);
+        $batch->setFileMutationClaim(new \App\Tasks\Batch\Locking\FileMutationClaim(
+            $queue,
+            FileTransferFactory::silentLogger(),
+            84,
+            new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        ));
+        $task->processBatch($batch);
+
+        $sidecars = [PathNormalizer::normalize($this->tmp . '/src/Movie (2020)-poster.jpg'), PathNormalizer::normalize($this->tmp . '/src/Movie (2020).en.srt')];
+        $normalized = array_map(static fn(mixed $path): string => PathNormalizer::normalize(is_string($path) ? $path : ''), $claimed);
+        sort($normalized);
+        self::assertSame($sidecars, $normalized);
+        self::assertSame($claimed, $released);
+        self::assertFileExists($dest . '/Movie (2020).en.srt');
+    }
+
+    public function testASidecarThePlanMovesItselfIsMovedOnce(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $srt = $this->makeFile('src/a.en.srt');
+        $dest = $this->tmp . '/dest';
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $dest, 'entries' => [['media_file_id' => 1, 'path' => $src], ['media_file_id' => 2, 'path' => $srt]]])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$src => $plan->entries()[0], $srt => $plan->entries()[1]]);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame([OutputKind::Move], array_column($outcome->outputs, 'kind'));
+        self::assertFileExists($srt);
+    }
+
+    public function testAPlanCanLeaveTheSidecars(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $srt = $this->makeFile('src/a.en.srt');
+        $dest = $this->tmp . '/dest';
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $dest, 'take_sidecars' => false, 'entries' => [['media_file_id' => 1, 'path' => $src]]])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$src => $plan->entries()[0]]);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame([OutputKind::Move], array_column($outcome->outputs, 'kind'));
+        self::assertFileExists($srt);
+    }
+
+    public function testASidecarWhoseNameIsTakenStays(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $srt = $this->makeFile('src/a.en.srt');
+        $this->makeFile('dest/a.en.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame([OutputKind::Move], array_column($outcome->outputs, 'kind'));
+        self::assertFileExists($srt);
+    }
+
+    /**
+     * A read-only subtitle beside a writable video keeps the video where it is on a move to
+     * another drive on Windows, because Windows does not delete the subtitle after its copy, and
+     * the video would arrive without it. Nothing of the group is copied, and the failure is the
+     * subtitle's sentence.
+     */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    public function testAReadOnlySidecarKeepsItsVideoWhereItIsOnAMoveToAnotherDrive(): void
+    {
+        $src = $this->makeFile('src/Movie (2020).mkv');
+        $srt = $this->makeFile('src/Movie (2020).en.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+        chmod($srt, 0444);
+        $chunks = 0;
+        $transfer = FileTransferFactory::crossDeviceWritingWith(static function ($handle, string $chunk) use (&$chunks): int|false {
+            $chunks++;
+
+            return fwrite($handle, $chunk);
+        });
+
+        try {
+            $result = $this->task(transfer: $transfer)->processItem($this->taskRunFile($src));
+        } finally {
+            chmod($srt, 0666);
+        }
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString(PathNormalizer::normalize($srt) . ' has the read-only attribute', $this->causeChain($result));
+        self::assertSame(0, $chunks, 'no byte of the group was copied');
+        self::assertSame(['content', 'content'], [file_get_contents($src), file_get_contents($srt)]);
+        self::assertDirectoryDoesNotExist($dest);
+    }
+
+    /**
+     * A plan that names the video and its read-only subtitle both refuses each of them, in
+     * either order, so neither moves without the other.
+     */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    public function testAReadOnlySidecarThePlanNamesKeepsItsVideoToo(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $srt = $this->makeFile('src/a.en.srt');
+        $other = $this->makeFile('src/b.mkv');
+        $dest = $this->tmp . '/dest';
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $dest, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src], ['media_file_id' => 2, 'path' => $srt], ['media_file_id' => 3, 'path' => $other],
+        ]])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$src => $plan->entries()[0], $srt => $plan->entries()[1], $other => $plan->entries()[2]]);
+        chmod($srt, 0444);
+        $task = $this->task(transfer: FileTransferFactory::crossDevice());
+
+        try {
+            $video = $task->processItem($this->taskRunFile($src));
+            $subtitle = $task->processItem($this->taskRunFile($srt));
+            $unrelated = $task->processItem($this->taskRunFile($other));
+        } finally {
+            chmod($srt, 0666);
+        }
+
+        self::assertSame([true, true, true], [$video->isFailure(), $subtitle->isFailure(), $unrelated->isSuccess()]);
+        self::assertStringContainsString($srt . ' has the read-only attribute', $this->causeChain($video));
+        self::assertSame([true, true, false, true], [is_file($src), is_file($srt), is_file($other), is_file($dest . '/b.mkv')]);
+    }
+
+    /** On one drive a move is a rename, which Windows allows for a read-only file, so the group moves. */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    public function testAReadOnlySidecarMovesWithItsVideoOnTheSameDrive(): void
+    {
+        $src = $this->makeFile('src/Movie (2020).mkv');
+        $srt = $this->makeFile('src/Movie (2020).en.srt');
+        $dest = $this->tmp . '/dest';
+        $this->seed($dest, $src);
+        chmod($srt, 0444);
+
+        try {
+            $outcome = $this->runTask($src);
+        } finally {
+            foreach ([$srt, $dest . '/Movie (2020).en.srt'] as $path) {
+                if (is_file($path)) {
+                    chmod($path, 0666);
+                }
+            }
+        }
+
+        self::assertSame([OutputKind::Move, OutputKind::MoveAuxiliary], array_column($outcome->outputs, 'kind'));
+        self::assertFileExists($dest . '/Movie (2020).en.srt');
+    }
+
+    /**
+     * Every message along a result's causes, so a test finds the sentence a person reads.
+     *
+     * @param Result<mixed> $result
+     */
+    private function causeChain(Result $result): string
+    {
+        $messages = [];
+        for ($at = $result; $at !== null; $at = $at->getCause()) {
+            $messages[] = $at->getMessage();
+        }
+
+        return implode("\n", $messages);
+    }
+
+    // helpers
+
+    private function runTask(string $src): ProcessOutcome
+    {
+        $result = $this->task()->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        return $outcome;
+    }
+
+    private function seed(string $destDir, string $srcPath): void
+    {
+        $planResult = MovePlan::fromArray([
+            'version'         => 1,
+            'destination_dir' => $destDir,
+            'entries'         => [['media_file_id' => 1, 'path' => $srcPath]],
+        ]);
+        self::assertTrue($planResult->isSuccess());
+        $plan = $planResult->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, [$srcPath => $plan->entries()[0]]);
+    }
+
+
+    /** Completion announces only finished moves, with each file destination intact. */
+    public function testCompletionReportsMultipleFilesAndRejectsUnfinishedEntries(): void
+    {
+        $first = $this->makeFile('src/a.mkv');
+        $second = $this->makeFile('src/b.mkv');
+        $pending = $this->makeFile('src/pending.mkv');
+        $missing = $this->tmp . '/src' . '/missing.mkv';
+        $dest = $this->tmp . '/dest';
+        $result = MovePlan::fromArray([
+            'version' => 1, 'destination_dir' => $dest,
+            'ask_connections_to_rescan' => true,
+            'entries' => array_map(static fn(string $path): array => ['media_file_id' => 1, 'path' => $path], [$pending, $missing, $first, $second]),
+        ]);
+        self::assertTrue($result->isSuccess());
+        $plan = $result->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $entries = [];
+        foreach ($plan->entries() as $entry) {
+            $entries[$entry->path] = $entry;
+        }
+        $this->registry->initialize($plan, $entries);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
+            ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($first), 'newPath' => PathNormalizer::normalize($dest . '/a.mkv')],
+            ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($second), 'newPath' => PathNormalizer::normalize($dest . '/b.mkv')],
+        ], true, [PathNormalizer::normalize($dest . '/a.mkv'), PathNormalizer::normalize($dest . '/b.mkv')]);
+        $task = $this->task(broadcaster: $broadcaster);
+        self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
+        self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
+
+        $task->afterRun();
+    }
+
+    /**
+     * The wait for a refresh pass happens once per plan, before the first batch moves a byte,
+     * and what it saw reaches the Servarr sync after the run.
+     */
+    public function testTheTitleFolderWaitRunsOnceBeforeTheMovesAndReachesTheSync(): void
+    {
+        $first = $this->makeFile('show/Season 01/ep1.mkv');
+        $second = $this->makeFile('show/Season 01/ep2.mkv');
+        $sourceFolder = $this->tmp . '/show';
+        $destination = $this->tmp . '/moved/show/Season 01';
+        $result = MovePlan::fromArray([
+            'version' => 1, 'destination_dir' => $this->tmp . '/moved', 'ask_connections_to_rescan' => true,
+            'entries' => [
+                ['media_file_id' => 1, 'path' => $first, 'new_path' => $destination . '/ep1.mkv'],
+                ['media_file_id' => 2, 'path' => $second, 'new_path' => $destination . '/ep2.mkv'],
+            ],
+            'prune_roots' => [$sourceFolder],
+        ]);
+        self::assertTrue($result->isSuccess());
+        $plan = $result->getValue();
+        $this->registry->initialize($plan, [$first => $plan->entries()[0], $second => $plan->entries()[1]]);
+        $watch = new TitleMoveWatch([3 => 55]);
+        $order = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('beforeTitleFolderMove')->willReturnCallback(
+            static function (array $titlePaths, bool $update) use ($sourceFolder, $first, $watch, &$order): TitleMoveWatch {
+                self::assertSame([$sourceFolder], $titlePaths);
+                self::assertTrue($update);
+                self::assertFileExists($first, 'The wait comes before any file moves.');
+                $order[] = 'wait';
+                return $watch;
+            },
+        );
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')
+            ->with(self::anything(), true, self::anything(), $watch)
+            ->willReturnCallback(static function () use (&$order): void {
+                $order[] = 'sync';
+            });
+        $task = $this->task(broadcaster: $broadcaster);
+        $beforeBatch = new \ReflectionMethod($task, 'beforeBatch');
+
+        foreach ([$first, $second] as $path) {
+            $beforeBatch->invoke($task, self::createStub(\App\Tasks\Batch\Models\BatchContext::class));
+            self::assertTrue($task->processItem($this->taskRunFile($path))->isSuccess());
+        }
+        $task->afterRun();
+
+        self::assertSame(['wait', 'sync'], $order);
+    }
+
+    /** A dry run waits for nothing, because it moves nothing. */
+    public function testADryRunWaitsForNoRefreshPass(): void
+    {
+        $src = $this->makeFile('show/ep.mkv');
+        $this->seed($this->tmp . '/dest', $src);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('beforeTitleFolderMove');
+        $task = $this->task(dryRun: true, broadcaster: $broadcaster);
+
+        (new \ReflectionMethod($task, 'beforeBatch'))->invoke($task, self::createStub(\App\Tasks\Batch\Models\BatchContext::class));
+    }
+
+    /** A dry run preserves empty source folders and sends no completion notification. */
+    public function testDryRunDoesNotPruneOrAnnounceExistingDestinations(): void
+    {
+        $root = $this->tmp . '/src';
+        mkdir($root);
+        $src = $root . '/a.mkv';
+        $dest = $this->makeFile('dest/a.mkv');
+        $result = MovePlan::fromArray([
+            'version' => 1, 'destination_dir' => dirname($dest),
+            'entries' => [['media_file_id' => 1, 'path' => $src]], 'prune_roots' => [$root],
+        ]);
+        self::assertTrue($result->isSuccess());
+        $this->registry->initialize($result->getValue(), []);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('afterMoveOrRename');
+        $task = $this->task(dryRun: true, broadcaster: $broadcaster);
+
+        (new \ReflectionMethod($task, 'afterBatch'))->invoke($task, self::createStub(\App\Tasks\Batch\Models\BatchContext::class));
+        $task->afterRun();
+
+        self::assertDirectoryExists($root);
+        self::assertSame('content', file_get_contents($dest));
+    }
+
+    /** A blocked parent produces a filesystem failure while the source remains. */
+    public function testMoveReportsABlockedDestinationDirectory(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $blocker = $this->makeFile('dest/blocker');
+        $this->seed($blocker . '/nested', $src);
+
+        $result = $this->task()->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFileSystemFailure());
+        self::assertSame('content', file_get_contents($src));
+        self::assertSame('content', file_get_contents($blocker));
+    }
+
+
+    /** Folder notifications cover complete subtrees while unrelated moves keep file-level notifications. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('independentMovePositions')]
+    public function testFolderNotificationDoesNotHideLaterIndependentMoves(bool $independentFirst): void
+    {
+        $first = $this->makeFile('show/a.mkv');
+        $second = $this->makeFile('show/b.mkv');
+        $loose = $this->makeFile('loose.mkv');
+        $newRoot = $this->tmp . '/dest' . '/show';
+        $looseDest = $this->tmp . '/dest' . '/loose.mkv';
+        $root = dirname($first);
+        $rawEntries = [
+            ['media_file_id' => 1, 'path' => $first, 'new_path' => $newRoot . '/a.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_path' => $newRoot . '/b.mkv'],
+        ];
+        $independent = ['media_file_id' => 3, 'path' => $loose, 'new_path' => $looseDest];
+        if ($independentFirst) {
+            array_unshift($rawEntries, $independent);
+        } else {
+            $rawEntries[] = $independent;
+        }
+        $result = MovePlan::fromArray([
+            'version' => 1, 'destination_dir' => dirname($newRoot),
+            'prune_roots' => [$this->tmp . '/unrelated', $root],
+            'entries' => $rawEntries,
+        ]);
+        self::assertTrue($result->isSuccess());
+        $plan = $result->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $entries = [];
+        foreach ($plan->entries() as $entry) {
+            $entries[$entry->path] = $entry;
+        }
+        $this->registry->initialize($plan, $entries);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
+            ['kind' => 'folder', 'oldPath' => PathNormalizer::normalize($root), 'newPath' => PathNormalizer::normalize($newRoot)],
+            ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($loose), 'newPath' => PathNormalizer::normalize($looseDest)],
+        ], false);
+        $task = $this->task(broadcaster: $broadcaster);
+        foreach ([$first, $second, $loose] as $path) {
+            self::assertTrue($task->processItem($this->taskRunFile($path))->isSuccess());
+        }
+
+        $task->afterRun();
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function independentMovePositions(): array
+    {
+        return ['before subtree' => [true], 'after subtree' => [false]];
+    }
+
+    /** Inconsistent folder destinations retain file-level completion notifications. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('incompleteFolderShapes')]
+    public function testIncompleteFolderMovesNeverClaimAFolderChange(string $shape): void
+    {
+        $first = $this->makeFile('show/a.mkv');
+        $second = $this->makeFile('show/b.mkv');
+        $root = dirname($first);
+        $firstDest = $this->tmp . '/dest' . '/show' . '/a.mkv';
+        $secondDest = $shape === 'different root'
+            ? $this->tmp . '/other' . '/b.mkv'
+            : $this->tmp . '/dest' . '/show' . '/renamed.mkv';
+        $result = MovePlan::fromArray([
+            'version' => 1, 'destination_dir' => dirname($firstDest), 'prune_roots' => [$root],
+            'entries' => [
+                ['media_file_id' => 1, 'path' => $first, 'new_path' => $firstDest],
+                ['media_file_id' => 2, 'path' => $second, 'new_path' => $secondDest],
+            ],
+        ]);
+        self::assertTrue($result->isSuccess());
+        $plan = $result->getValue();
+        $this->registry->initialize($plan, [$first => $plan->entries()[0], $second => $plan->entries()[1]]);
+        $changes = [['kind' => 'file', 'oldPath' => PathNormalizer::normalize($first), 'newPath' => PathNormalizer::normalize($firstDest)]];
+        if ($shape !== 'pending') {
+            $changes[] = ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($second), 'newPath' => PathNormalizer::normalize($secondDest)];
+        }
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with($changes, false);
+        $task = $this->task(broadcaster: $broadcaster);
+        self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
+        if ($shape !== 'pending') {
+            self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
+        }
+
+        $task->afterRun();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function incompleteFolderShapes(): array
+    {
+        return ['incomplete subtree' => ['pending'], 'different root' => ['different root'], 'renamed child' => ['renamed child']];
+    }
+
+    /**
+     * Attaches a job whose claim is granted and whose use check answers `$verdictFor` per path.
+     *
+     * @param \Closure(string): \App\Library\FileUse\FileUseVerdict $verdictFor
+     */
+    private function attachUseCheck(MoveFiles $task, TaskRunFile $file, \Closure $verdictFor): void
+    {
+        $queue = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturn(Result::successWithBool(true));
+        $queue->method('releaseFileClaim')->willReturn(Result::successWithInt(1));
+        $probe = self::createStub(\App\Library\FileUse\FileUseProbe::class);
+        $probe->method('probe')->willReturnCallback($verdictFor);
+        $batch = new \App\Tasks\Batch\Models\BatchContext([$file]);
+        $batch->setFileMutationClaim(new \App\Tasks\Batch\Locking\FileMutationClaim(
+            $queue,
+            FileTransferFactory::silentLogger(),
+            83,
+            new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        ));
+        $batch->setFileUseInspector(new \App\Library\FileUse\FileUseInspector([$probe]));
+        (new \ReflectionProperty(\App\Tasks\Batch\Processors\AbstractBatchProcessor::class, 'currentBatch'))->setValue($task, $batch);
+    }
+
+    /** @param list<\App\Config\Model\Library> $configuredLibraries */
+    private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null): MoveFiles
+    {
+        if ($followedLinkRecord === null) {
+            $followedLinkRecord = self::createStub(\App\Library\Scanner\FollowedLinkRecord::class);
+            $followedLinkRecord->method('renameLink')->willReturn(Result::successWithInt(0));
+        }
+        $libraryRegistry = self::createStub(\App\Config\Registry\LibraryRegistry::class);
+        $libraryRegistry->method('getLibrariesAndWorkFolders')->willReturn($configuredLibraries);
+        $config = self::createStub(Config::class);
+        $runOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $runOptions->method('isDryRun')->willReturn($dryRun);
+        $runOptions->method('isCheckFileUse')->willReturn($checkUse);
+        $servarrProcessor ??= self::createStub(ServarrProcessor::class);
+
+        $libraries = self::createStub(\App\Library\Libraries\LibraryRepository::class);
+        $libraries->method('listPathStrings')->willReturn(Result::successWithArray([$this->tmp]));
+        $fileTransfer = $this->guardedTransfer($this->tmp, $transfer ?? FileTransferFactory::sameDevice());
+
+        return new MoveFiles(
+            $config,
+            $logger ?? self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            $this->registry,
+            $broadcaster ?? new LibraryChangeBroadcaster(
+                new ServarrSyncCoordinator(
+                    $servarrProcessor,
+                    self::createStub(LoggerInterface::class),
+                    self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class),
+                ),
+                self::createStub(MediaServerNotifier::class),
+                self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
+            ),
+            $fileTransfer,
+            new \App\Library\Access\LibraryPathGuard($libraries, self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class)),
+            namePlanner: new \App\Tasks\Plans\FileOperationNamePlanner($policy ?? \Tests\Support\Config\FixedLongNameConfig::policy(), self::createStub(\App\Core\Utils\ResultHandler::class)),
+            libraryRegistry: $libraryRegistry,
+            followedLinkRecord: $followedLinkRecord,
+            followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
+            plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
+        );
+    }
+
+    private function taskRunFile(string $path): TaskRunFile
+    {
+        return new TaskRunFile($path);
+    }
+
+    private function makeFile(string $relative): string
+    {
+        $path = $this->tmp . '/' . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0777, true);
+        }
+        file_put_contents($path, 'content');
+        return $path;
+    }
+
+    /** A source folder that cannot be listed is left, and the files moved all the same. */
+    public function testASourceFolderThatCannotBeListedIsLeft(): void
+    {
+        $this->makeFile('show/season 1/ep.mkv');
+        $folder = $this->tmp . '/show/season 1';
+        $denial = PHP_OS_FAMILY === 'Windows' ? WindowsReadDeny::deny($folder, 'RD') : null;
+        if ($denial === null) {
+            chmod($folder, 0300);
+        }
+        try {
+            if (@scandir($folder) !== false) {
+                self::markTestSkipped('This account lists a folder it may not list.');
+            }
+            (new \ReflectionMethod(MoveFiles::class, 'pruneEmptyDirs'))->invoke($this->task(), $this->tmp . '/show');
+        } finally {
+            $denial instanceof WindowsReadDeny ? $denial->lift() : chmod($folder, 0777);
+        }
+
+        self::assertFileExists($folder . '/ep.mkv');
+    }
+}

@@ -1,0 +1,50 @@
+/* Option lines: a description that gives each option of a field a bullet, one sentence that
+   opens with the option's name.
+
+   `App\Web\Presenters\OptionLines` is the one markup source. It sits inside a row's
+   description and takes that description's type and color. The list and its lines are spans
+   with list roles, because a description can be a `<p>`, and each line draws a list marker, so
+   its text hangs clear of the bullet at every width. A folded list shows its first lines and a
+   link button that opens the rest, which app/option-lines wires. A plain list of things a
+   description names is drawn the same way, and the sentences after it stand under it. */
+
+.option-lines,
+.option-lines__lead,
+.option-lines__list,
+.option-lines__after {
+    display: block;
+}
+
+.option-lines__after {
+    margin-top: var(--space-2);
+}
+
+.option-lines__lead {
+    margin-bottom: var(--space-2);
+}
+
+.option-lines__list {
+    padding-left: var(--space-8);
+    list-style: disc;
+}
+
+.option-lines__line {
+    display: list-item;
+    text-wrap: pretty;
+}
+
+.option-lines__line::marker {
+    color: var(--text-muted);
+}
+
+.option-lines__line + .option-lines__line {
+    margin-top: var(--space-2);
+}
+
+.option-lines__line[hidden] {
+    display: none;
+}
+
+.option-lines__more {
+    margin-top: var(--space-2);
+}

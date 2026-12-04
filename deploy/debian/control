@@ -1,0 +1,28 @@
+Package: tabularr
+Version: {{VERSION}}
+Architecture: {{ARCH}}
+Maintainer: Christian Malazarte <contact@tabularr.com>
+Section: web
+Priority: optional
+Homepage: https://tabularr.com
+Depends: passwd, ca-certificates, init-system-helpers (>= 1.54){{RUNTIME_DEPENDS}}
+Recommends: ffmpeg, mediainfo, mkvtoolnix, inotify-tools, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, pkexec
+Installed-Size: {{INSTALLED_SIZE}}
+Description: Library manager for movies, series, and music
+ Tabularr indexes your movies, series, and music, reads what is inside
+ each file, adds what Sonarr, Radarr, Lidarr, and Plex know about it, and
+ runs tasks on the files, such as fixing subtitles, editing tracks, and
+ converting.
+ .
+ It runs in the background. Open it from the Tabularr menu entry, or in a
+ web browser at http://localhost:7676. Open it right after the install,
+ because the first person who opens it sets up its sign-in in Setup.
+ .
+ The recommended packages come with it. ffmpeg, mediainfo, and mkvtoolnix
+ do the work on your files, inotify-tools notices a changed file at once,
+ and the WebKitGTK, AppIndicator, and pkexec packages give it a window, a
+ tray icon, and a way to start and stop it from them. Tabularr runs
+ without any of them, and the menu entry then opens your browser.
+ .
+ Your database, settings, and logs are in /var/lib/tabularr. Removing or
+ purging the package keeps that folder.

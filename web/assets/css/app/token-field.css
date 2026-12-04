@@ -1,0 +1,181 @@
+/* Token field: one field whose values are tokens, with a suggestion menu under it.
+   `app/token-field` draws it, and the builders' value cells, the title tag picker, the
+   Tracks Preset Builder's lists and Edit tracks' active presets draw the same tokens. */
+.token-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+    min-height: var(--ctl-height-sm);
+    box-sizing: border-box;
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-1) var(--space-3);
+    background: var(--bg-elevated);
+    cursor: text;
+    position: relative;
+    transition: border-color 0.12s ease;
+}
+
+.token-field:focus-within {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+    outline: none;
+}
+
+.token-field--disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* Stacked: the tokens sit bare, and the text takes a framed line of its own under them. */
+.token-field--stacked {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: default;
+}
+
+.token-field--stacked:focus-within {
+    box-shadow: none;
+}
+
+.token-field--stacked .token-field-text {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    min-height: var(--ctl-height-sm);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-1) var(--space-3);
+    background: var(--bg-elevated);
+}
+
+.token-field--stacked .token-field-token ~ .token-field-text {
+    margin-top: var(--space-2);
+}
+
+.token-field--stacked .token-field-text:focus {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* Token */
+.token-field-token {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border-muted);
+    border-radius: var(--radius-xs);
+    padding: 1px 5px;
+    font-size: var(--text-label);
+    max-width: 300px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.token-field-token.is-dragging {
+    opacity: 0.55;
+}
+
+.token-field-token.is-selected {
+    background-image: linear-gradient(var(--bg-selected), var(--bg-selected));
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: -2px;
+}
+
+.token-field-token.is-selected::selection,
+.token-field-token.is-selected *::selection {
+    background: transparent;
+    color: inherit;
+}
+
+/* A token the user reorders by dragging. The drop lands on the side the accent edge marks. */
+.token-field-token[draggable="true"] {
+    cursor: grab;
+}
+
+.token-field-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: text;
+}
+
+/* The code after a catalog value's name, as `en` after English. */
+.token-field-code {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.token-field-token.is-editing {
+    padding: 0;
+    border-style: solid;
+}
+
+.token-field-edit {
+    min-width: 72px;
+    max-width: 180px;
+    width: auto;
+    flex: 0 1 auto;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text-emphasis);
+    font-size: var(--text-label);
+    padding: 1px var(--space-2);
+    line-height: 1.2;
+    box-shadow: none;
+}
+
+.token-field-remove {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    color: var(--text);
+    line-height: 1;
+    font-size: var(--text-sm);
+    flex-shrink: 0;
+}
+
+.token-field-remove:hover {
+    color: var(--danger-icon);
+}
+
+.token-field-text {
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+    min-width: 12px;
+    flex: 1;
+    padding: 1px var(--space-1);
+}
+
+/* Menu: a `menu menu--sm` pinned under the field. Only the rows scroll, so the checkbox at
+   its foot stays in view. */
+.token-field-menu {
+    max-width: none;
+    overflow: hidden;
+}
+
+.token-field-menu-foot {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+    padding: var(--space-3) var(--space-5) var(--space-1);
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    cursor: pointer;
+}
+
+.token-field-menu-foot[hidden] {
+    display: none;
+}

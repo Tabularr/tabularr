@@ -1,0 +1,89 @@
+/* The language field: a free-text language code, the language's name beside it, and a
+   caret that opens one shared picker listing the languages.
+
+   `app/language-field` draws the name and runs the picker. The box is `.lang-field`, as tall
+   as a small control, holding the `.lang-field-input`, the `.lang-field-name` and the
+   `.lang-field-pick` caret. The wrapper owns the border, so focus and the modified mark stay
+   continuous across the seam. The picker is a `.menu` with `.lang-field-menu`, a filter and
+   a `.lang-field-list` of `.lang-field-opt` buttons, with `.lang-field-sep` before the
+   regional tags. Edit tracks and Edit Subtitles' Label table use it. */
+
+.lang-field {
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    height: var(--ctl-height-sm);
+    overflow: hidden;
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+    background: var(--ctl-bg);
+}
+
+/* The input is sized to its code, and the name fills the rest of the field. The selector
+   outranks `.modal-body input[type="text"]`, which stretches every field in a dialog. */
+.lang-field .lang-field-input.control--fit {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 3ch;
+    max-width: calc(100% - var(--ctl-height-sm));
+}
+
+/* Without `field-sizing`, the width comes from the code's length, which
+   `app/language-field` writes as --lang-field-chars. */
+@supports not (field-sizing: content) {
+    .lang-field .lang-field-input.control--fit {
+        width: calc(var(--lang-field-chars, 4) * 1ch + 2 * var(--ctl-padding-x-compact));
+    }
+}
+
+.lang-field-name {
+    flex: 1 1 auto;
+    align-self: center;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--ctl-font-size-compact);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: text;
+}
+
+/* The caret keeps an inner divider and draws no second outer border. */
+.lang-field-pick {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: var(--ctl-height-sm);
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--ctl-border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--ctl-font-size-compact);
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.lang-field-pick:hover {
+    color: var(--accent-text);
+}
+
+/* A changed language takes the modified mark `.control.is-modified` draws. */
+.lang-field.is-modified {
+    border-color: var(--modified);
+    background: var(--modified-bg);
+}
+
+/* Focus keeps the teal border over the modified one, as it does on any field. */
+.lang-field:focus-within {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}

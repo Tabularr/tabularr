@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\EpisodeOrders;
+
+use App\Config\Model\PathMapper;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\EpisodeGuard\HeldEpisode;
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\MetadataProvider\Models\EpisodeOrder;
+
+/**
+ * Says what a change of a series' order does on its media server, from what the server and its
+ * metadata service answer now. It changes nothing on the server, and keeps the orders the server
+ * offers for the series, so Metadata Matches lists what the dialogs list.
+ */
+final class EpisodeOrderPlanner
+{
+    /** Why Undo leaves a series whose order the app set on another server than the connection reaches now. */
+    public const string ELSEWHERE = 'Tabularr set its order on another Plex server than the one at this address now, by its machine identifier. Undo works once that server answers here again. When it will not come back, Forget Earlier Server in ' . SettingsPath::Connections->value . ' forgets the change.';
+
+    public function __construct(
+        private readonly HeldEpisodeRepository $held,
+        private readonly OrderTargetRepository $targets,
+        private readonly ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * The series in every library of the server, its items in the app's libraries first.
+     *
+     * @return Result<non-empty-list<ServerShow>>
+     */
+    public function shows(OrderServer $server, OrderTarget $target): Result
+    {
+        $read = $server->orders->shows($server->connection, $server->baseUrl, $target->remoteIds);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $shows = $read->getValue();
+        if ($shows === []) {
+            return self::refused('Plex no longer holds this series.');
+        }
+        if (array_any($shows, static fn(ServerShow $show): bool => $show->metadataId() === '')) {
+            return self::refused('Plex matched this series to nothing, so it has no order to set.');
+        }
+        // A list that is not kept only leaves Metadata Matches as it was, so reading goes on.
+        $this->targets->storeOffered($server->connection, $shows)->log($this->resultHandler, __METHOD__);
+        if (count(array_unique(array_map(static fn(ServerShow $show): string => $show->guid, $shows))) > 1) {
+            return self::refused('Plex holds this series as two different shows.');
+        }
+
+        return Result::successWithArray($shows, '', LogLevel::Debug);
+    }
+
+    /**
+     * The order a wish means for a series, '' for the library's. A failure says why it has none.
+     *
+     * @param non-empty-list<ServerShow> $shows
+     * @return Result<string>
+     */
+    public function resolve(OrderTarget $target, array $shows, OrderWish $wish, ?OrderChange $change, bool $elsewhere = false): Result
+    {
+        $show = $shows[0];
+        $orderId = match ($wish->kind) {
+            OrderWishKind::Order   => $wish->orderId,
+            OrderWishKind::Library => '',
+            OrderWishKind::Best    => $this->bestOf($target),
+            OrderWishKind::Pin     => $show->libraryOrderId,
+            OrderWishKind::Undo    => $change->orderBefore ?? '',
+        };
+        $problem = match (true) {
+            $wish->kind === OrderWishKind::Best && $orderId === ''                           => 'No TMDB order is counted for this series yet.',
+            $wish->kind === OrderWishKind::Pin                                               => self::whyNotPinned($shows),
+            $wish->kind === OrderWishKind::Undo && $change === null && $elsewhere            => self::ELSEWHERE,
+            $wish->kind === OrderWishKind::Undo && $change === null                          => 'Tabularr set no order for this series.',
+            $wish->kind === OrderWishKind::Undo && $show->orderId !== $change?->orderAfter   => 'Changed in Plex since.',
+            default                                                                          => '',
+        };
+        if ($problem !== '') {
+            return self::refused($problem);
+        }
+
+        return array_all($shows, static fn(ServerShow $of): bool => $of->offers($orderId))
+            ? Result::successWithString($orderId, '', LogLevel::Debug)
+            : self::refused('Plex does not offer the order.');
+    }
+
+    /**
+     * @param non-empty-list<ServerShow> $shows
+     * @return Result<EpisodeOrderPlan>
+     */
+    public function plan(OrderServer $server, OrderTarget $target, array $shows, string $orderId): Result
+    {
+        $mapper = new PathMapper($server->connection->pathMappings);
+        $lists = [];
+        $planned = [];
+        foreach ($shows as $show) {
+            $effective = $show->effectiveOrderId($orderId);
+            if (!isset($lists[$effective])) {
+                $list = $server->orders->inOrder($server->connection, $server->baseUrl, $show, $effective);
+                if ($list->isFailure()) {
+                    return $list;
+                }
+                $lists[$effective] = self::byNumber($list->getValue());
+            }
+            $episodes = $server->orders->episodes($server->connection, $server->baseUrl, $show);
+            if ($episodes->isFailure()) {
+                return $episodes;
+            }
+            $paths = array_merge(...array_map(static fn(ServerEpisode $episode): array => $episode->paths, $episodes->getValue()));
+            $held = $this->held->atPaths(array_values(array_unique(array_map(static fn(string $path): string => PathNormalizer::normalize($mapper->toLocal($path)), $paths))));
+            if ($held->isFailure()) {
+                return $held;
+            }
+            $planned[$show->remoteId] = self::planned($episodes->getValue(), $lists[$effective], $held->getValue(), $mapper);
+        }
+
+        return Result::successWithObject(new EpisodeOrderPlan($target->titleId, $shows, $orderId, $planned), '', LogLevel::Debug);
+    }
+
+    /** The server's id of the TMDB order that fits a series best, '' where none is counted. */
+    public function bestOf(OrderTarget $target): string
+    {
+        return match ($target->bestOrder) {
+            ''                         => '',
+            EpisodeOrder::Aired->value => 'tmdbAiring',
+            default                    => ServerShow::GROUP_PREFIX . $target->bestOrder,
+        };
+    }
+
+    /** @param non-empty-list<ServerShow> $shows */
+    private static function whyNotPinned(array $shows): string
+    {
+        $tvdb = array_filter($shows, static fn(ServerShow $show): bool => ServerShow::isTvdb($show->libraryOrderId));
+
+        return match (true) {
+            $shows[0]->orderId !== ''     => 'Has its own order.',
+            $tvdb === []                  => 'Follows TMDB today.',
+            count($tvdb) < count($shows)  => 'Its libraries follow different orders.',
+            default                       => '',
+        };
+    }
+
+    /**
+     * @param list<ServerEpisode> $list
+     * @return array<string, ServerEpisode> the first of each number
+     */
+    private static function byNumber(array $list): array
+    {
+        $byNumber = [];
+        foreach ($list as $episode) {
+            $byNumber[$episode->code()] ??= $episode;
+        }
+
+        return $byNumber;
+    }
+
+    /**
+     * @param list<ServerEpisode> $episodes
+     * @param array<string, ServerEpisode> $list by number
+     * @param array<string, list<HeldEpisode>> $held by path
+     * @return list<PlannedEpisode>
+     */
+    private static function planned(array $episodes, array $list, array $held, PathMapper $mapper): array
+    {
+        usort($episodes, static fn(ServerEpisode $a, ServerEpisode $b): int => [$a->season, $a->number, $a->remoteId] <=> [$b->season, $b->number, $b->remoteId]);
+        $then = [];
+        $atPath = [];
+        foreach ($episodes as $episode) {
+            $then[$episode->remoteId] = isset($list[$episode->code()]) ? $list[$episode->code()]->guid : 'local://' . $episode->remoteId;
+            foreach ($episode->paths as $path) {
+                $atPath[PathNormalizer::normalize($mapper->toLocal($path))][] = $episode->remoteId;
+            }
+        }
+        $origins = WatchMarkMoves::origins($episodes, $then);
+
+        return array_map(static function (ServerEpisode $episode) use ($list, $held, $mapper, $atPath, $origins): PlannedEpisode {
+            $holds = null;
+            foreach ($episode->paths as $path) {
+                $path = PathNormalizer::normalize($mapper->toLocal($path));
+                $known = $held[$path] ?? [];
+                $there = $atPath[$path] ?? [];
+                $part = array_search($episode->remoteId, $there, true);
+                $holds ??= $part !== false && count($known) === count($there) ? $known[$part] : null;
+            }
+
+            return new PlannedEpisode($episode, $holds, $list[$episode->code()] ?? null, $origins[$episode->remoteId] ?? [$episode->remoteId]);
+        }, $episodes);
+    }
+
+    /** @return Result<never> */
+    private static function refused(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+    }
+}

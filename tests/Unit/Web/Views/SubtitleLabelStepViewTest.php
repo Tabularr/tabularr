@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use PHPUnit\Framework\TestCase;
+
+final class SubtitleLabelStepViewTest extends TestCase
+{
+    public function testChangedFlagsNameTheirNewAndOldValuesAndTheCaretUsesTheSharedTooltip(): void
+    {
+        $panel = [
+            'controls' => ['role' => 'keep', 'sdh' => 'keep', 'commentary' => 'keep', 'ad' => 'keep', 'original' => 'keep'],
+            'languages' => [],
+            'languageNames' => [],
+            'hasExternal' => false,
+            'applies' => '1 subtitle',
+            'rows' => [[
+                'key' => 'embedded:1:1',
+                'code' => 'S01E01',
+                'external' => false,
+                'number' => '1',
+                'format' => 'ASS',
+                'language' => ['code' => 'en', 'name' => 'English', 'changed' => false],
+                'flags' => [
+                    ['field' => 'forced', 'on' => false, 'changed' => true],
+                    ['field' => 'default', 'on' => true, 'changed' => true],
+                    ['field' => 'sdh', 'on' => false, 'changed' => false],
+                ],
+                'title' => ['value' => '', 'changed' => false],
+                'note' => '',
+                'modified' => true,
+                'taken' => false,
+                'conflict' => '',
+                'selected' => false,
+            ]],
+        ];
+        $cspNonce = null;
+
+        ob_start();
+        include dirname(__DIR__, 4) . '/src/Web/Views/partials/_subtitle-step-name.php';
+        $html = (string) ob_get_clean();
+
+        self::assertStringContainsString('class="track-flag track-flag--forced is-modified" data-tooltip="Forced: off. Was: on"', $html);
+        self::assertStringContainsString('class="track-flag is-on is-modified" data-tooltip="Default: on. Was: off"', $html);
+        self::assertStringContainsString('class="track-flag" data-tooltip="Hearing impaired (SDH)"', $html);
+        self::assertStringContainsString('aria-label="Pick language" data-tooltip="Pick language"', $html);
+        self::assertStringNotContainsString('title="Pick language"', $html);
+    }
+
+    /** A taken name explains each of its three choices on a line of its own. */
+    public function testATakenNameExplainsEachChoiceOnItsOwnLine(): void
+    {
+        $panel = [
+            'controls' => ['role' => 'keep', 'sdh' => 'keep', 'commentary' => 'keep', 'ad' => 'keep', 'original' => 'keep'],
+            'languages' => [],
+            'languageNames' => [],
+            'hasExternal' => true,
+            'applies' => '1 subtitle',
+            'rows' => [[
+                'key' => 'external:1',
+                'code' => 'S01E01',
+                'external' => true,
+                'number' => '',
+                'format' => 'SRT',
+                'language' => ['code' => 'en', 'name' => 'English', 'changed' => false],
+                'flags' => [],
+                'title' => ['value' => '', 'changed' => false],
+                'now' => 'Show - S01E01.srt',
+                'after' => ['prefix' => 'Show - S01E01.', 'changed' => 'en', 'suffix' => '.srt'],
+                'keepBoth' => '.1',
+                'note' => '',
+                'modified' => true,
+                'taken' => true,
+                'conflict' => 'replace',
+                'selected' => false,
+            ]],
+        ];
+        $cspNonce = null;
+
+        ob_start();
+        include dirname(__DIR__, 4) . '/src/Web/Views/partials/_subtitle-step-name.php';
+        $html = (string) ob_get_clean();
+
+        foreach (['Replace' => 'moves the other file to the trash.', 'Keep Both' => 'adds .1 before the language.', 'Skip' => 'leaves this subtitle as it is.'] as $name => $effect) {
+            self::assertStringContainsString(
+                '<span class="option-name">' . $name . '</span> <span class="option-lines__effect">' . $effect . '</span>',
+                $html,
+            );
+        }
+    }
+}

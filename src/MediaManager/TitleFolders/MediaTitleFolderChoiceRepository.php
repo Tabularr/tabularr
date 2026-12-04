@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaManager\TitleFolders;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+
+/**
+ * The `media_title_folder_choices` rows: the title folder names the user keeps on purpose.
+ *
+ * A mark is user data, so only the user's own Keep and Stop Keeping change it, and a confirmed
+ * purge of its title deletes it.
+ */
+class MediaTitleFolderChoiceRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * Marks the title's folder name as kept with the id the media manager holds, replacing an
+     * earlier mark of the title.
+     *
+     * @return Result<int>
+     */
+    public function keep(int $mediaTitleId, string $folderName, string $managerId, string $now): Result
+    {
+        return $this->runner->execute(
+            'INSERT INTO media_title_folder_choices (media_title_id, folder_name, manager_id, kept_at)
+             VALUES (:media_title_id, :folder_name, :manager_id, :now)
+             ON CONFLICT(media_title_id) DO UPDATE SET
+                 folder_name = excluded.folder_name,
+                 manager_id = excluded.manager_id,
+                 kept_at = excluded.kept_at',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':folder_name'    => [$folderName, SQLITE3_TEXT],
+                ':manager_id'     => [$managerId, SQLITE3_TEXT],
+                ':now'            => [$now, SQLITE3_TEXT],
+            ],
+            'keep',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Removes the title's mark, so the report shows its folder for every difference again.
+     *
+     * @return Result<int>
+     */
+    public function forget(int $mediaTitleId): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM media_title_folder_choices WHERE media_title_id = :media_title_id',
+            [':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'forget',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The mark of the title at a folder, or null when its folder name is not kept.
+     *
+     * @return Result<?MediaTitleFolderChoice>
+     */
+    public function findForTitlePath(string $titlePath): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT k.media_title_id, k.folder_name, k.manager_id, k.kept_at
+               FROM media_titles mt
+               JOIN media_title_folder_choices k ON k.media_title_id = mt.id
+              WHERE mt.title_path = :title_path',
+            [':title_path' => [PathNormalizer::normalize($titlePath), SQLITE3_TEXT]],
+            'findForTitlePath',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $found = $row->getValue();
+
+        return Result::successWithNullableObject($found === null ? null : MediaTitleFolderChoice::fromRow($found), MediaTitleFolderChoice::class, 'Read the kept folder name.', LogLevel::Debug);
+    }
+
+    /**
+     * The title each file belongs to, keyed by file id. A file with no title is left out.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<array<int, int>>
+     */
+    public function titleIdsForFiles(array $mediaFileIds): Result
+    {
+        $titles = [];
+        foreach (array_chunk(array_values(array_unique($mediaFileIds)), 500) as $chunk) {
+            $bindings = [];
+            foreach ($chunk as $index => $id) {
+                $bindings[':f' . $index] = [$id, SQLITE3_INTEGER];
+            }
+            /* sql-identifier: a run of named placeholders, one per bound id */
+            $rows = $this->runner->fetchAll(
+                'SELECT mf.id AS media_file_id, mi.media_title_id
+                   FROM media_files mf
+                   JOIN media_items mi ON mi.id = mf.media_item_id
+                  WHERE mf.id IN (' . implode(', ', array_keys($bindings)) . ')
+                    AND mi.media_title_id IS NOT NULL',
+                $bindings,
+                'titleIdsForFiles',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $titles[RowCast::int($row['media_file_id'] ?? null)] = RowCast::int($row['media_title_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($titles, 'Read the titles of the files.', LogLevel::Debug);
+    }
+}

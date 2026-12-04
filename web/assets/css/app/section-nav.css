@@ -1,0 +1,150 @@
+/* The section nav item: one entry in a side list that picks the page, section or group the
+   rest of the view shows.
+
+   The box is `.section-nav-item`, a link, a button or a label for the
+   `.section-nav-item__input` radio right before it. It reads as selected through `is-active`,
+   `aria-current`, `aria-selected="true"` or that radio being checked, and then takes the
+   selected wash with a 3px gold bar on its leading edge. It holds an optional leading
+   `.section-nav-item__icon` and a label, and a long label in `.section-nav-item__label` ends
+   in an ellipsis. `is-drop-target` marks an item a dragged thing would land in. `--sm` is
+   the denser item of a page's table of contents. `.section-nav-sep` is the rule between two
+   groups of items.
+
+   `--strip` draws the list as a row of bordered pills, for a view too narrow for a side
+   list. `--strip-compact` and `--strip-narrow` do the same below the Compact and Narrow
+   breakpoints of STYLE_GUIDELINES section 12, so a list that becomes a strip at one width
+   needs no script. The container lays the strip out. */
+
+.section-nav-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--space-4) var(--space-5);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-sm);
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.section-nav-item[hidden] {
+    display: none;
+}
+
+.section-nav-item--sm {
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--text-label);
+}
+
+.section-nav-item:hover {
+    background: var(--bg-hover);
+    color: var(--text-emphasis);
+    text-decoration: none;
+}
+
+.section-nav-item:focus-visible,
+input:focus-visible + .section-nav-item {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: -2px;
+}
+
+.section-nav-item.is-active,
+.section-nav-item[aria-current]:not([aria-current="false"]),
+.section-nav-item[aria-selected="true"],
+input:checked + .section-nav-item {
+    background: var(--bg-selected);
+    box-shadow: inset 3px 0 0 var(--accent2);
+    color: var(--text-selected);
+}
+
+.section-nav-item__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.section-nav-item.is-drop-target {
+    background: var(--accent-highlight-bg-emphasis);
+    outline: 2px solid var(--accent-highlight);
+    outline-offset: -2px;
+}
+
+.section-nav-item__icon {
+    flex: none;
+    width: 1.25em;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+:is(.section-nav-item.is-active, .section-nav-item[aria-current]:not([aria-current="false"]),
+    .section-nav-item[aria-selected="true"], input:checked + .section-nav-item) .section-nav-item__icon {
+    color: var(--accent-icon);
+}
+
+.section-nav-item__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.section-nav-item--strip {
+    padding: var(--space-2) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--bg-elevated);
+}
+
+.section-nav-item--strip:is(.is-active, [aria-current]:not([aria-current="false"]), [aria-selected="true"], input:checked + *) {
+    border-color: var(--accent-border);
+    background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--bg-elevated);
+    box-shadow: none;
+}
+
+@media (width < 1200px) {
+    .section-nav-item--strip-compact {
+        padding: var(--space-2) var(--space-5);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-pill);
+        background: var(--bg-elevated);
+    }
+
+    .section-nav-item--strip-compact:is(.is-active, [aria-current]:not([aria-current="false"]), [aria-selected="true"], input:checked + *) {
+        border-color: var(--accent-border);
+        background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--bg-elevated);
+        box-shadow: none;
+    }
+}
+
+@media (width < 960px) {
+    .section-nav-item--strip-narrow {
+        padding: var(--space-2) var(--space-5);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-pill);
+        background: var(--bg-elevated);
+    }
+
+    .section-nav-item--strip-narrow:is(.is-active, [aria-current]:not([aria-current="false"]), [aria-selected="true"], input:checked + *) {
+        border-color: var(--accent-border);
+        background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--bg-elevated);
+        box-shadow: none;
+    }
+}
+
+/* The rule between two groups of items, such as Pinned and the categories of Run task. It
+   is inset to the items' text. */
+.section-nav-sep {
+    flex: none;
+    height: 1px;
+    margin: var(--space-4) var(--space-5);
+    background: var(--border);
+}

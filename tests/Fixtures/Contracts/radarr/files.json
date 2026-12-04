@@ -1,0 +1,91 @@
+{
+    "product": "radarr",
+    "case": "files",
+    "product_version": "6.3.0.10514",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "File records for one title. ServarrFilesClient compares every key against ServarrTypeMeta::fileKeys and warns on drift, and this is the payload that check runs on.",
+    "trimmed": {
+        "/0/customFormats": 10
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://radarr.fixture/api/v3/moviefile?movieId=1",
+        "query": {
+            "movieId": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:58 GMT"
+        },
+        "body": [
+            {
+                "movieId": 1,
+                "relativePath": "217 Tghx fq Citqtc (2009) {tmdb-71064} {imdb-tt2673147} [GKt6][Bluray-1080p][DTS 5.1][8bit][x265] -XtG.mkv",
+                "path": "/fixtures/media/Videos/Fwvnxv/855 Mggd jg Sslcrq (2009) {tmdb-71064}/217 Tghx fq Citqtc (2009) {tmdb-71064} {imdb-tt2673147} [GKt6][Bluray-1080p][DTS 5.1][8bit][x265] -XtG.mkv",
+                "size": 3005958906,
+                "dateAdded": "2025-01-12T01:55:07Z",
+                "releaseGroup": "ZiM",
+                "edition": "",
+                "languages": [
+                    {
+                        "id": 1,
+                        "name": "English"
+                    }
+                ],
+                "quality": {
+                    "quality": {
+                        "id": 7,
+                        "name": "Bluray-1080p",
+                        "source": "bluray",
+                        "resolution": 1080,
+                        "modifier": "none"
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "customFormats": [
+                    {
+                        "id": 38,
+                        "name": "5.1 Surround"
+                    },
+                    {
+                        "id": 170,
+                        "name": "CMv1"
+                    },
+                    {
+                        "id": 29,
+                        "name": "DTS"
+                    }
+                ],
+                "customFormatScore": 2035,
+                "indexerFlags": 0,
+                "mediaInfo": {
+                    "audioBitrate": 1536000,
+                    "audioChannels": 5.1,
+                    "audioCodec": "DTS",
+                    "audioLanguages": "eng/eng",
+                    "audioStreamCount": 2,
+                    "videoBitDepth": 8,
+                    "videoBitrate": 2639713,
+                    "videoCodec": "x265",
+                    "videoFps": 23.976,
+                    "videoDynamicRange": "",
+                    "videoDynamicRangeType": "",
+                    "resolution": "1920x800",
+                    "runTime": "1:35:04",
+                    "scanType": "Progressive",
+                    "subtitles": "eng"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 81643
+            }
+        ]
+    }
+}

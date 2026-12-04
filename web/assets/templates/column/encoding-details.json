@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Encoding Details",
+  "category": "Video",
+  "description": "Shows containers, codecs, encoder details, and video encoding settings.",
+  "keywords": ["compression", "x264", "x265"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.format",
+      "label": "Container",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.encoded_application_name",
+      "label": "Muxer",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.format",
+      "shows_for": "video",
+      "label": "Codec",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.format_profile",
+      "shows_for": "video",
+      "label": "Profile",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.bit_depth",
+      "shows_for": "video",
+      "label": "Bit depth",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.encoded_library_name",
+      "shows_for": "video",
+      "label": "Encoder",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.encoded_library_version",
+      "shows_for": "video",
+      "label": "Encoder version",
+      "width": "180px",
+      "format": "mid_md",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.encoded_library_settings",
+      "shows_for": "video",
+      "label": "Encoder settings",
+      "width": "240px",
+      "format": "mid_md",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.encoded_date",
+      "shows_for": "video",
+      "label": "Video encoded",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.encoded_date",
+      "label": "File encoded",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.is_streamable",
+      "label": "Streamable",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.frame_rate_mode",
+      "shows_for": "video",
+      "label": "Frame mode",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.scan_type",
+      "shows_for": "video",
+      "label": "Scan",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

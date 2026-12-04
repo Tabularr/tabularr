@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Several Item Files",
+  "category": "Files",
+  "description": "Finds files that share their movie, episode, or track with another file, such as a subtitle beside its video.",
+  "keywords": ["versions", "multiple", "copies"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_file",
+        "field": "item_file_count",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

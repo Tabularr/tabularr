@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Many Audio Tracks",
+  "category": "Audio",
+  "description": "Finds files with more than four audio tracks.",
+  "keywords": [
+    "dubs",
+    "languages",
+    "tracks",
+    "count"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gt",
+        "values": [
+          "4"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

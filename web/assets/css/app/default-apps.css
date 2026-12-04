@@ -1,0 +1,124 @@
+/*
+ * Default Apps and Your Apps on Settings, Desktop, and the rule dialog. Both lists hold two
+ * lines in a row, so a row is as tall as a row on Settings, Connections, and is inset by the
+ * card gutter. A rule takes the drag handle and the number of shared-builder.css, and a choice in
+ * the dialog is a choice card.
+ */
+
+.default-apps-row {
+    display: grid;
+    grid-template-columns: 52px 138px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: var(--list-row-height);
+    box-sizing: border-box;
+    padding: var(--list-row-padding) var(--space-10);
+    border-top: 1px solid var(--border-muted);
+}
+
+.default-apps-row:first-child {
+    border-top: 0;
+}
+
+.default-apps-row:hover {
+    background: var(--bg-hover);
+}
+
+.default-apps-row.is-dragging {
+    opacity: 0.55;
+}
+
+/* The rule that always matches last, apart from the ones the reader orders. */
+.default-apps-row--last {
+    background: var(--bg-surface);
+}
+
+.default-apps-files {
+    display: grid;
+    min-width: 0;
+}
+
+.default-apps-files > strong {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+}
+
+.default-apps-line {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    font-size: var(--text-sm);
+}
+
+.default-apps-nothing {
+    color: var(--text-muted);
+}
+
+/* The rule dialog */
+.default-apps-choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.default-apps-dialog-row[hidden] {
+    display: none;
+}
+
+.default-apps-fixed {
+    min-height: var(--ctl-height);
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: var(--ctl-height);
+}
+
+/* Your Apps: each row is an app's name over its program's path, then two buttons. */
+
+.default-apps-app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-10);
+    min-height: var(--list-row-height);
+    box-sizing: border-box;
+    padding: var(--list-row-padding) var(--space-10);
+    border-top: 1px solid var(--border-muted);
+}
+
+.default-apps-app:first-child {
+    border-top: 0;
+}
+
+.default-apps-app:hover {
+    background: var(--bg-hover);
+}
+
+.default-apps-app-text {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.default-apps-app-text > strong {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+}
+
+.default-apps-app-program {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.default-apps-app-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}

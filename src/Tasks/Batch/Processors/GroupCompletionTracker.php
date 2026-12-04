@@ -1,0 +1,353 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Processors;
+
+use App\Config\Cli\RunOptions;
+use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\User\Rename\MediaManagerRenameLauncher;
+
+/**
+ * Tracks per-group completion for a single batch run and fires the completion callback,
+ * such as a Servarr rescan, the moment every file in a group is done.
+ *
+ * Groups are keyed by type: single, title, season, directory, all, and the database-derived
+ * library group. The title, season, directory and all totals are pre-computed from the file
+ * paths in {@see buildGroupIndex()}. A single group is ephemeral, holds one file and is
+ * created on the fly. A library group cannot be pre-computed, so it accumulates during the
+ * run and is flushed at the end.
+ *
+ * It holds per-run mutable state, so it is created fresh per run through
+ * {@see GroupCompletionTrackerFactory} and never shared across runs.
+ */
+class GroupCompletionTracker
+{
+    /** The single ALL-group always occupies ID 0. */
+    private const int ALL_GROUP_ID = 0;
+
+    // Path-to-synthetic-ID registries built once from the full file list.
+    // Keys are path strings; values are dense integer IDs per group type.
+    /** @var array<string, int> */
+    private array $titlePathToGroupId = [];   // titlePath  => int
+    /** @var array<string, int> */
+    private array $seasonKeyToGroupId = [];   // "titlePath//seasonKey" => int
+    /** @var array<string, int> */
+    private array $directoryPathToGroupId = [];   // dirPath    => int
+
+    // Per-type sequential counters so IDs are dense ints within each type.
+    private int $nextSingleGroupId = 0;
+    private int $nextSeasonGroupId = 0;
+    private int $nextTitleGroupId = 0;
+    private int $nextDirectoryGroupId = 0;
+
+    // Completion accounting indexed as [type][groupId].
+    /** @var array<string, array<int, int>> */
+    private array $groupTotal = [];  // expected file count per group
+    /** @var array<string, array<int, int>> */
+    private array $groupDone = [];  // files finished so far per group
+    /** @var array<string, array<int, bool>> */
+    private array $groupNeedsRescan = [];  // whether any file in the group set needsUpdate
+    /** @var array<string, array<int, mixed>> */
+    private array $groupContext = [];  // arbitrary context for the completion callback
+    /** @var array<int, list<string>> */
+    private array $titleChangedFiles = [];  // title groupId => the changed files, at their paths after the change
+    /** @var array<int, list<string>> */
+    private array $titleReadFiles = [];  // title groupId => the files the media servers read again, outputs included
+
+    // Library groups are DB-derived (libraryId), so totals cannot be pre-computed.
+    // They are accumulated during processing and flushed once at end-of-run.
+    /** @var array<int, bool> */
+    private array $libraryGroupNeedsRescan = [];  // libraryId => bool
+
+    public function __construct(
+        private readonly TitlePathResolver        $titlePathResolver,
+        private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
+        private readonly RunOptions               $runOptions,
+        private readonly MediaManagerRenameLauncher $renameLauncher,
+        private readonly ResultHandler            $resultHandler,
+    ) {}
+
+    /**
+     * Build the path-to-groupId registries and pre-allocate completion counters for every
+     * group type whose totals derive from file paths alone: title, season, directory and
+     * all. Called once after the full file list is known.
+     *
+     * A single group always holds one file, so it is created on the fly inside
+     * stampGroupIds() rather than pre-allocated here.
+     *
+     * A library group requires a database identity hit and cannot be pre-computed. It
+     * accumulates lazily in markGroupFileDone() and is flushed at the end of the run.
+     *
+     * @param string[] $files
+     */
+    public function buildGroupIndex(array $files): void
+    {
+        if ($files === []) {
+            return;
+        }
+
+        // ALL: exactly one group covering every file in this run.
+        $this->groupTotal['all'][self::ALL_GROUP_ID] = count($files);
+        $this->groupDone['all'][self::ALL_GROUP_ID] = 0;
+        $this->groupContext['all'][self::ALL_GROUP_ID] = [];
+
+        foreach ($files as $file) {
+            // --- TITLE ---
+            $titlePath = $this->titlePathResolver->getTitlePath($file);
+            if (!isset($this->titlePathToGroupId[$titlePath])) {
+                $id = $this->nextTitleGroupId++;
+                $this->titlePathToGroupId[$titlePath] = $id;
+                $this->groupTotal['title'][$id] = 0;
+                $this->groupDone['title'][$id] = 0;
+                $this->groupContext['title'][$id] = ['titlePath' => $titlePath];
+            }
+            $this->groupTotal['title'][$this->titlePathToGroupId[$titlePath]]++;
+
+            // --- SEASON ---
+            $season = $this->titlePathResolver->extractSeasonFolder($file);
+            $seasonKey = $titlePath . '//' . ($season ?? '__noseason__');
+            if (!isset($this->seasonKeyToGroupId[$seasonKey])) {
+                $id = $this->nextSeasonGroupId++;
+                $this->seasonKeyToGroupId[$seasonKey] = $id;
+                $this->groupTotal['season'][$id] = 0;
+                $this->groupDone['season'][$id] = 0;
+                $this->groupContext['season'][$id] = ['titlePath' => $titlePath, 'seasonKey' => $season];
+            }
+            $this->groupTotal['season'][$this->seasonKeyToGroupId[$seasonKey]]++;
+
+            // --- DIRECTORY ---
+            $dir = dirname($file);
+            if (!isset($this->directoryPathToGroupId[$dir])) {
+                $id = $this->nextDirectoryGroupId++;
+                $this->directoryPathToGroupId[$dir] = $id;
+                $this->groupTotal['directory'][$id] = 0;
+                $this->groupDone['directory'][$id] = 0;
+                $this->groupContext['directory'][$id] = ['directoryPath' => $dir];
+            }
+            $this->groupTotal['directory'][$this->directoryPathToGroupId[$dir]]++;
+        }
+    }
+
+    /**
+     * Stamp every group id onto a TaskRunFile right after it is created. A single group,
+     * which always holds one file, is created here on the fly.
+     */
+    public function stampGroupIds(TaskRunFile $taskRunFile, string $filePath): void
+    {
+        // Single: unique per file, created on the fly, and complete the moment it is
+        // marked done.
+        $singleId = $this->nextSingleGroupId++;
+        $taskRunFile->setSingleGroupId($singleId);
+        $this->groupTotal['single'][$singleId] = 1;
+        $this->groupDone['single'][$singleId] = 0;
+        $this->groupContext['single'][$singleId] = ['filePath' => $filePath];
+
+        // TITLE
+        $titlePath = $this->titlePathResolver->getTitlePath($filePath);
+        $taskRunFile->setTitleGroupId($this->titlePathToGroupId[$titlePath] ?? null);
+
+        // SEASON
+        $season = $this->titlePathResolver->extractSeasonFolder($filePath);
+        $seasonKey = $titlePath . '//' . ($season ?? '__noseason__');
+        $taskRunFile->setSeasonGroupId($this->seasonKeyToGroupId[$seasonKey] ?? null);
+
+        // DIRECTORY
+        $taskRunFile->setDirectoryGroupId($this->directoryPathToGroupId[dirname($filePath)] ?? null);
+
+        // ALL
+        $taskRunFile->setAllGroupId(self::ALL_GROUP_ID);
+
+        // Library: resolved lazily from database identity, and stamped inside
+        // markGroupFileDone().
+    }
+
+    /**
+     * Mark the item done in each group it belongs to. When a group's done count reaches its
+     * total, onGroupComplete() fires immediately.
+     *
+     * Call it for a skipped or errored item with $needsRescan false, and for a fully
+     * processed item once its final state, needsUpdate included, is established. The caller
+     * supplies the item's final needsUpdate disposition.
+     *
+     * @param list<OutputFile> $outputs
+     */
+    public function markGroupFileDone(TaskRunFile $taskRunFile, bool $needsRescan, array $outputs): void
+    {
+        $titleGroupId = $taskRunFile->getTitleGroupId();
+        if ($needsRescan && $titleGroupId !== null) {
+            // The rename takes the processed file, while the reads take what the task wrote.
+            $this->titleChangedFiles[$titleGroupId][] = $taskRunFile->getEffectivePath();
+            if ($outputs === [] || $taskRunFile->getReplacement() !== null) {
+                $this->titleReadFiles[$titleGroupId][] = $taskRunFile->getEffectivePath();
+            }
+            foreach ($outputs as $output) {
+                $this->titleReadFiles[$titleGroupId][] = $output->path;
+            }
+        }
+        $this->processGroupDone('single', $taskRunFile->getSingleGroupId(), $needsRescan);
+        $this->processGroupDone('title', $taskRunFile->getTitleGroupId(), $needsRescan);
+        $this->processGroupDone('season', $taskRunFile->getSeasonGroupId(), $needsRescan);
+        $this->processGroupDone('directory', $taskRunFile->getDirectoryGroupId(), $needsRescan);
+        $this->processGroupDone('all', $taskRunFile->getAllGroupId(), $needsRescan);
+
+        // Library: database-derived with no pre-computed total, so accumulate and flush at
+        // the end of the run.
+        $libraryId = $taskRunFile->getLibraryId();
+        if ($libraryId !== null && $needsRescan) {
+            $this->libraryGroupNeedsRescan[$libraryId] = true;
+        }
+    }
+
+    /**
+     * Fallback for when an exception prevented TaskRunFile creation. It derives the group ids
+     * from the raw file path so the group totals stay accurate.
+     */
+    public function markGroupFileDoneByPath(string $filePath): void
+    {
+        $titlePath = $this->titlePathResolver->getTitlePath($filePath);
+        $season = $this->titlePathResolver->extractSeasonFolder($filePath);
+
+        $this->processGroupDone(
+            'title',
+            $this->titlePathToGroupId[$titlePath] ?? null,
+            false,
+        );
+        $this->processGroupDone(
+            'season',
+            $this->seasonKeyToGroupId[$titlePath . '//' . ($season ?? '__noseason__')] ?? null,
+            false,
+        );
+        $this->processGroupDone(
+            'directory',
+            $this->directoryPathToGroupId[dirname($filePath)] ?? null,
+            false,
+        );
+        $this->processGroupDone('all', self::ALL_GROUP_ID, false);
+
+        // Single: not pre-allocated, so there is nothing to mark done here.
+        // Library: no TaskRunFile means no database identity, so the library group is
+        // unaffected.
+    }
+
+    /**
+     * Flush library-level group completions at the end of the run. Library totals are
+     * database-derived and cannot be pre-computed, so their completions are batched and
+     * emitted here rather than fired inline.
+     */
+    public function flushLibraryGroupCompletions(): void
+    {
+        foreach ($this->libraryGroupNeedsRescan as $libraryId => $needsRescan) {
+            $this->onLibraryGroupComplete($libraryId, $needsRescan);
+        }
+        $this->libraryGroupNeedsRescan = [];
+    }
+
+    /**
+     * Increment the done counter for one group type and id. It fires onGroupComplete() and
+     * frees the tracking memory when the group is full.
+     */
+    private function processGroupDone(string $type, ?int $groupId, bool $needsRescan): void
+    {
+        if ($groupId === null) {
+            return;
+        }
+
+        if ($needsRescan) {
+            $this->groupNeedsRescan[$type][$groupId] = true;
+        }
+
+        $this->groupDone[$type][$groupId] = ($this->groupDone[$type][$groupId] ?? 0) + 1;
+
+        $total = $this->groupTotal[$type][$groupId] ?? null;
+        if ($total !== null && $this->groupDone[$type][$groupId] >= $total) {
+            $this->onGroupComplete($type, $groupId);
+            // Free per-group memory now that the group is finished.
+            unset(
+                $this->groupTotal[$type][$groupId],
+                $this->groupDone[$type][$groupId],
+                $this->groupNeedsRescan[$type][$groupId],
+                $this->groupContext[$type][$groupId],
+            );
+            if ($type === 'title') {
+                unset($this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId]);
+            }
+        }
+    }
+
+    /**
+     * Called exactly once when every file in a group has been processed. Add callbacks for
+     * further group types here.
+     *
+     * $this->groupNeedsRescan[$type][$groupId] and $this->groupContext[$type][$groupId] are
+     * still set at this point. processGroupDone() unsets them immediately after this
+     * returns.
+     */
+    protected function onGroupComplete(string $type, int $groupId): void
+    {
+        $needsRescan = $this->groupNeedsRescan[$type][$groupId] ?? false;
+        /** @var array<string, mixed> $context */
+        $context = $this->groupContext[$type][$groupId] ?? [];
+
+        if ($type === 'title' && $needsRescan) {
+            /** @var string|null $titlePath */
+            $titlePath = $context['titlePath'] ?? null;
+            if ($titlePath !== null) {
+                // Read from RunOptions rather than TaskRunOptions. Both keys are master
+                // options, and only RunOptions carries the whole precedence chain: the
+                // engine baseline, the `tasks.default_*` settings at tier 2, the task's own
+                // defaults, the preset and the per-run checkbox. TaskRunOptions holds the
+                // merged per-run map alone, so a read there sees a Run Task panel checkbox
+                // but never the setting. A fabricated tier-3 default of `true` for a batch
+                // task that declares neither key is an outbound push to Sonarr and Plex
+                // nobody asked for. See docs/CONNECTIONS.md "Scan requests".
+                //
+                // A title queued for a rename is rescanned by the rename run, which waits for
+                // the rescan, and its media servers are told after the new names exist, so
+                // Plex never scans the old ones.
+                $renameQueued = $this->queueRename($titlePath, $this->titleChangedFiles[$groupId] ?? []);
+                $this->libraryChangeBroadcaster->afterInPlaceChange(
+                    [$titlePath],
+                    $this->runOptions->isAskConnectionsToRescan() && !$renameQueued,
+                    $this->runOptions->isAskConnectionsToRescan() && !$renameQueued,
+                    $this->titleReadFiles[$groupId] ?? [],
+                );
+            }
+        }
+
+        // The season, directory, single and all group types have no callback yet. Extend
+        // here for season-level, directory-level, per-file or end-of-run post-processing.
+    }
+
+    /**
+     * Queues the rename of a changed title when the run asked for it, and says whether it
+     * did. The rename needs the rescan, because Sonarr and Radarr suggest names from it.
+     * See docs/MEDIA_MANAGERS.md "Rescan and rename".
+     *
+     * @param list<string> $changedFiles
+     */
+    private function queueRename(string $titlePath, array $changedFiles): bool
+    {
+        if ($this->runOptions->isDryRun()
+            || !$this->runOptions->isAskConnectionsToRescan()
+            || !$this->runOptions->isRenameInMediaManager()) {
+            return false;
+        }
+
+        return $this->renameLauncher
+            ->launch($titlePath, $changedFiles)
+            ->log($this->resultHandler, __METHOD__)
+            ->isSuccess();
+    }
+
+    /**
+     * Called once per library when the run ends and at least one file in that library was
+     * processed. There is no callback yet; extend this method to add library-level
+     * post-processing.
+     */
+    protected function onLibraryGroupComplete(int $libraryId, bool $needsRescan): void {}
+}

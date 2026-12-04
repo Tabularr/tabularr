@@ -1,0 +1,802 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Files\UnreachableRootGuard;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\VisibleText;
+use App\Library\Files\MediaFileRepository;
+use App\Library\Rename\RenamedNameFitter;
+use App\MediaServer\Notify\AskConnectionsOptionsResolver;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\User\Manage\CopyFiles;
+use App\Tasks\User\Manage\MoveFiles;
+use App\Tasks\User\Manage\RenameFiles;
+use App\Web\Http\JsonResponseHeader;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\ModalArt;
+use App\Web\Repositories\PathNavRepository;
+use App\Web\Security\CsrfService;
+use App\Web\Services\PathActionPlanBuilder;
+use App\Web\Services\SelectionCeiling;
+use App\Web\Services\TitleModalArt;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * The move, copy and rename dialogs, which handle a selection of files, a single folder,
+ * or a mix of both.
+ *
+ * Everything launches as a plan-driven async task, Move Files, Copy Files or
+ * Rename Files, through {@see TaskHandler}, and the reconciler and finalizer keep the
+ * database in step. This controller moves nothing itself. {@see PathActionPlanBuilder}
+ * resolves the selection into plan entries, and this controller hands them over.
+ *
+ * @phpstan-import-type AskAnswer from AskConnectionsOptionsResolver
+ */
+final class PathActionController
+{
+    public function __construct(
+        private readonly MediaFileRepository          $mediaFileRepository,
+        private readonly PathActionPlanBuilder        $planBuilder,
+        private readonly CsrfService                  $csrfService,
+        private readonly ViewRenderer                 $viewRenderer,
+        private readonly LoggerInterface              $logger,
+        private readonly PathNavRepository            $pathNavRepository,
+        private readonly Config                       $config,
+        private readonly AskConnectionsOptionsResolver $askConnectionsOptions,
+        private readonly TaskHandler                  $taskHandler,
+        private readonly ResultHandler                $resultHandler,
+        private readonly TaskRegistry $taskRegistry,
+        private readonly RenamedNameFitter $renamedNameFitter,
+        private readonly FileOperationNamePlanner $namePlanner,
+        private readonly UnreachableRootGuard $rootGuard,
+        private readonly TitleModalArt $titleArt,
+    ) {}
+
+    /**
+     * The most files Move or Copy opens on, which is the most paths a copy, cut, or drag out of
+     * the media table carries, because the dialog lists every file it moves.
+     */
+    private static function selectionCeiling(string $action, string $verb): SelectionCeiling
+    {
+        return new SelectionCeiling($action, SettingsRegistry::SELECTION_PATHS_MAX, 'select their folders, which ' . $verb . ' whole');
+    }
+
+    /** GET /partials/ctx-dialog/move?file_ids[]=N&folder_paths[]=...&prefill_path=...&note_text=... */
+    public function moveDialogPartial(Request $request): Response
+    {
+        $fileIds = Cast::toPositiveIntList((array) $request->getQueryParam('file_ids', []));
+        $folderPaths = $this->extractStringList($request->getQueryParam('folder_paths', []));
+
+        $this->logger->debug(sprintf(
+            'moveDialogPartial: %s file(s), %s folder(s)',
+            CountFormatter::format(count($fileIds)),
+            CountFormatter::format(count($folderPaths)),
+        ), LogCategory::forClass(self::class));
+
+        if ($fileIds === [] && $folderPaths === []) {
+            return Response::html(InlineStatus::error('No files or folders are selected.'));
+        }
+        $tooMany = self::selectionCeiling('Move', 'move')->refusal(count($fileIds));
+        if ($tooMany !== '') {
+            return Response::html(InlineStatus::error($tooMany));
+        }
+
+        $prefillPath = trim($request->getStringQuery('prefill_path'));
+        $noteText = trim($request->getStringQuery('note_text'));
+        $operationMode = $this->planBuilder->normalizeOperationMode($request->getStringQuery('operation_mode'));
+
+        $titleLocked = $request->getBoolQuery('title_locked');
+
+        return $this->renderMoveDialog($fileIds, $folderPaths, $prefillPath, $noteText, '', $titleLocked ? 'titles' : $operationMode, titleLocked: $titleLocked);
+    }
+
+    /** POST /partials/ctx-dialog/move */
+    public function moveDialogPost(Request $request): Response
+    {
+        $fileIds = Cast::toPositiveIntList((array) $request->getBodyParam('file_ids', []));
+        $folderPaths = $this->extractStringList($request->getBodyParam('folder_paths', []));
+        $destinationPath = trim($request->getStringInput('destination_path'));
+        $noteText = trim($request->getStringInput('note_text'));
+        $postedMode = $request->getStringInput('operation_mode');
+        if ($postedMode === '') {
+            $postedMode = $request->getStringInput('move_scope');
+        }
+        $titleLocked = $request->getBoolInput('title_locked', false);
+        $operationMode = $titleLocked ? 'titles' : $this->planBuilder->normalizeOperationMode($postedMode);
+
+        $askConnections = $request->getBoolInput('ask_connections_to_rescan', false);
+        $checkFileUse = $this->postedFileUseChoice($request);
+        $again = fn(string $error, string $mode): Response => $this->renderMoveDialog(
+            $fileIds,
+            $folderPaths,
+            $destinationPath,
+            $noteText,
+            $error,
+            $mode,
+            $askConnections,
+            $checkFileUse,
+            $titleLocked,
+        );
+
+        if ($fileIds === [] && $folderPaths === []) {
+            return $again('No files or folders are selected.', $operationMode);
+        }
+
+        if ($destinationPath === '') {
+            return $again('Destination Path is required.', $operationMode);
+        }
+
+        $resolvedMode = $this->planBuilder->resolveOperationMode($fileIds, $folderPaths, $operationMode);
+        if ($resolvedMode['error'] !== '') {
+            return $again($resolvedMode['error'], $titleLocked ? 'titles' : $resolvedMode['fallbackMode']);
+        }
+        $operationMode = $resolvedMode['mode'];
+        $operationFolders = $resolvedMode['folderPaths'];
+
+        // Before the entries are built: a folder bound for its own subtree produces entries
+        // that pass every collision test there is. See the method.
+        $insideItself = $this->planBuilder->destinationInsideItselfMessage($operationFolders, $destinationPath, $operationMode);
+        if ($insideItself !== '') {
+            return $again($insideItself, $operationMode);
+        }
+
+        $this->logger->debug(sprintf(
+            'moveDialogPost: mode=%s %s file(s), %s folder(s) to destination=%s askConnections=%s',
+            $operationMode,
+            CountFormatter::format(count($fileIds)),
+            CountFormatter::format(count($operationFolders)),
+            $destinationPath,
+            $askConnections ? 'true' : 'false',
+        ), LogCategory::forClass(self::class));
+
+        $built = $this->planBuilder->buildOperationEntries(
+            $fileIds,
+            $operationFolders,
+            $destinationPath,
+            $operationMode,
+        )->log($this->resultHandler, __METHOD__);
+        if ($built->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($built)));
+        }
+        $entries = $built->getValue();
+
+        if ($entries === []) {
+            $this->logger->notice('moveDialogPost: nothing resolved to move.', LogCategory::forClass(self::class));
+            return $again('The library holds no file of this selection.', $operationMode);
+        }
+
+        $collisionMessage = $this->planBuilder->destinationCollisionMessage($entries);
+        if ($collisionMessage !== '') {
+            return $again($collisionMessage, $operationMode);
+        }
+
+        $launch = $this->taskHandler->launch([
+            'task_key'        => $this->taskRegistry->keyFor(MoveFiles::class),
+            'plan'           => [
+                'version'         => 1,
+                'destination_dir' => $destinationPath,
+                'ask_connections_to_rescan' => $askConnections,
+                'entries'         => $entries,
+                'prune_roots'     => $operationFolders,
+            ],
+            ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
+            'trigger_source' => 'manual',
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            return $again(ReaderMessage::of($launch), $operationMode);
+        }
+
+        $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
+
+        $this->logger->info('Queued moving of ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
+
+        // This counts entries rather than the selection, because an id that no longer
+        // resolves is not moving and a folder is one selection but however many files it
+        // expands into. fileIds and folderPaths still carry the selection, because the front
+        // end removes those rows and a row whose record did not resolve should not be on
+        // screen either way.
+        return $this->successResponse('ctx:pathMoved', count($entries), [
+            'fileIds'     => $fileIds,
+            'folderPaths' => $operationFolders,
+            'jobId'       => Cast::toInt(((array) $launch->getValue())['job_id'] ?? 0),
+            'destinationPath' => $destinationPath,
+        ]);
+    }
+
+    /**
+     * POST /partials/ctx-dialog/path-operation/fitted-name
+     *
+     * The destination a move or copy of one file writes, fitted through the
+     * {@see FileOperationNamePlanner} the run uses, so the dialog shows a shortened or refused
+     * name before the run. `source_path` must name a live library file.
+     */
+    public function fittedDestinationName(Request $request): Response
+    {
+        $source = $request->getStringInput('source_path');
+        $destination = trim($request->getStringInput('destination_path'));
+        $live = $source === '' ? null : PathActionPlanBuilder::silentWhenFailed($this->mediaFileRepository->findLiveFileByPath($source))->log($this->resultHandler, __METHOD__);
+        if ($live?->isFailure() === true) {
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($live)], 503);
+        }
+        if ($source === '' || $destination === '' || $live?->getValue() === null) {
+            $this->logger->notice('fittedDestinationName: no live file at ' . $source, LogCategory::forClass(self::class));
+            return Response::json(['ok' => false, 'error' => 'The file could not be found.'], 404);
+        }
+
+        $requested = PathNormalizer::join($destination, basename($source));
+        // The run skips a file already in place, so its name is never fitted.
+        $fitted = PathNormalizer::equalsOnDisk($requested, $source)
+            ? Result::successWithString($requested)
+            : $this->namePlanner->fit($requested, [$requested], $source);
+
+        return Response::json(['ok' => true, 'data' => [
+            'requested' => $requested,
+            'path'      => $fitted->isFailure() ? $requested : $fitted->getValue(),
+            'refusal'   => $fitted->isFailure() ? ReaderMessage::of($fitted) : '',
+        ]]);
+    }
+
+    /** GET /partials/ctx-dialog/copy?file_ids[]=N&folder_paths[]=...&prefill_path=...&note_text=... */
+    public function copyDialogPartial(Request $request): Response
+    {
+        $fileIds = Cast::toPositiveIntList((array) $request->getQueryParam('file_ids', []));
+        $folderPaths = $this->extractStringList($request->getQueryParam('folder_paths', []));
+
+        $this->logger->debug(sprintf(
+            'copyDialogPartial: %s file(s), %s folder(s)',
+            CountFormatter::format(count($fileIds)),
+            CountFormatter::format(count($folderPaths)),
+        ), LogCategory::forClass(self::class));
+
+        if ($fileIds === [] && $folderPaths === []) {
+            return Response::html(InlineStatus::error('No files or folders are selected.'));
+        }
+        $tooMany = self::selectionCeiling('Copy', 'copy')->refusal(count($fileIds));
+        if ($tooMany !== '') {
+            return Response::html(InlineStatus::error($tooMany));
+        }
+
+        $prefillPath = trim($request->getStringQuery('prefill_path'));
+        $noteText = trim($request->getStringQuery('note_text'));
+        $operationMode = $this->planBuilder->normalizeOperationMode($request->getStringQuery('operation_mode'));
+
+        return $this->renderCopyDialog($fileIds, $folderPaths, $prefillPath, $noteText, '', $operationMode);
+    }
+
+    /** POST /partials/ctx-dialog/copy */
+    public function copyDialogPost(Request $request): Response
+    {
+        $fileIds = Cast::toPositiveIntList((array) $request->getBodyParam('file_ids', []));
+        $folderPaths = $this->extractStringList($request->getBodyParam('folder_paths', []));
+        $destinationPath = trim($request->getStringInput('destination_path'));
+        $noteText = trim($request->getStringInput('note_text'));
+        $operationMode = $this->planBuilder->normalizeOperationMode($request->getStringInput('operation_mode'));
+
+        $askConnections = $request->getBoolInput('ask_connections_to_rescan', false);
+        $checkFileUse = $this->postedFileUseChoice($request);
+
+        if ($fileIds === [] && $folderPaths === []) {
+            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, 'No files or folders are selected.', $operationMode, $askConnections, $checkFileUse);
+        }
+
+        if ($destinationPath === '') {
+            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, 'Destination Path is required.', $operationMode, $askConnections, $checkFileUse);
+        }
+
+        $resolvedMode = $this->planBuilder->resolveOperationMode($fileIds, $folderPaths, $operationMode);
+        if ($resolvedMode['error'] !== '') {
+            return $this->renderCopyDialog(
+                $fileIds,
+                $folderPaths,
+                $destinationPath,
+                $noteText,
+                $resolvedMode['error'],
+                $resolvedMode['fallbackMode'],
+                $askConnections,
+                $checkFileUse,
+            );
+        }
+        $operationMode = $resolvedMode['mode'];
+        $operationFolders = $resolvedMode['folderPaths'];
+
+        // The same refusal as the move. A copy into its own subtree does not lose the original,
+        // but it does write a second copy of the folder INSIDE the folder being read.
+        $insideItself = $this->planBuilder->destinationInsideItselfMessage($operationFolders, $destinationPath, $operationMode);
+        if ($insideItself !== '') {
+            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, $insideItself, $operationMode, $askConnections, $checkFileUse);
+        }
+
+        $this->logger->debug(sprintf(
+            'copyDialogPost: mode=%s %s file(s), %s folder(s) to destination=%s askConnections=%s',
+            $operationMode,
+            CountFormatter::format(count($fileIds)),
+            CountFormatter::format(count($operationFolders)),
+            $destinationPath,
+            $askConnections ? 'true' : 'false',
+        ), LogCategory::forClass(self::class));
+
+        $built = $this->planBuilder->buildOperationEntries(
+            $fileIds,
+            $operationFolders,
+            $destinationPath,
+            $operationMode,
+        )->log($this->resultHandler, __METHOD__);
+        if ($built->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($built)));
+        }
+        $entries = $built->getValue();
+
+        if ($entries === []) {
+            $this->logger->notice('copyDialogPost: nothing resolved to copy.', LogCategory::forClass(self::class));
+            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, 'The library holds no file of this selection.', $operationMode, $askConnections, $checkFileUse);
+        }
+
+        $collisionMessage = $this->planBuilder->destinationCollisionMessage($entries);
+        if ($collisionMessage !== '') {
+            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, $collisionMessage, $operationMode, $askConnections, $checkFileUse);
+        }
+
+        $launch = $this->taskHandler->launch([
+            'task_key'        => $this->taskRegistry->keyFor(CopyFiles::class),
+            'plan'           => [
+                'version' => 1,
+                'destination_dir' => $destinationPath,
+                'ask_connections_to_rescan' => $askConnections,
+                'entries' => $entries,
+            ],
+            ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
+            'trigger_source' => 'manual',
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            return $this->renderCopyDialog($fileIds, $folderPaths, $destinationPath, $noteText, ReaderMessage::of($launch), $operationMode, $askConnections, $checkFileUse);
+        }
+
+        $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
+
+        $this->logger->info('Queued copying of ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
+
+        return $this->successResponse('ctx:pathCopied', count($entries), []);
+    }
+
+    /** GET /partials/ctx-dialog/rename?kind=file&file_id=N  or  ?kind=folder&folder_path=... */
+    public function renameDialogPartial(Request $request): Response
+    {
+        $kind = $request->getStringQuery('kind') === 'folder' ? 'folder' : 'file';
+
+        if ($kind === 'folder') {
+            // A path names a folder on disk, which may end in a space, so it is never trimmed.
+            $folderPath = $request->getStringQuery('folder_path');
+            if (PathNormalizer::isBlank($folderPath)) {
+                return Response::html(InlineStatus::error('Invalid folder path.'));
+            }
+            // A rename moves the folder's library files, so a folder with none has nothing to do.
+            $count = $this->planBuilder->liveFileCountUnder([$folderPath])->log($this->resultHandler, __METHOD__);
+            if ($count->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($count)));
+            }
+            if ($count->getValue() === 0) {
+                return Response::html(InlineStatus::error('The library holds no file in this folder, so there is nothing to rename.'));
+            }
+            return $this->renderRenameDialog('folder', 0, $folderPath, basename($folderPath), '');
+        }
+
+        $fileId = $request->getIntQuery('file_id');
+        if ($fileId < 1) {
+            return Response::html(InlineStatus::error('Invalid file ID.'));
+        }
+        $read = PathActionPlanBuilder::silentWhenFailed($this->mediaFileRepository->findFileById($fileId))->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($read)));
+        }
+        $file = $read->getValue();
+        if ($file === null || $file->deletedAt !== null) {
+            return Response::html(InlineStatus::error('File not found.'));
+        }
+        $currentFilename = $file->filename !== '' ? $file->filename : basename($file->filePath);
+
+        return $this->renderRenameDialog('file', $fileId, '', $currentFilename, '');
+    }
+
+    /** POST /partials/ctx-dialog/rename */
+    public function renameDialogPost(Request $request): Response
+    {
+        $kind = $request->getStringInput('kind') === 'folder' ? 'folder' : 'file';
+        $fileId = $request->getIntInput('file_id');
+        $folderPath = $request->getStringInput('folder_path');
+        $newName = trim($request->getStringInput('new_name'));
+        $askConnections = $request->getBoolInput('ask_connections_to_rescan', false);
+        $checkFileUse = $this->postedFileUseChoice($request);
+
+        $this->logger->debug(sprintf('renameDialogPost: kind=%s fileId=%d folderPath=%s newName=%s', $kind, $fileId, $folderPath, $newName), LogCategory::forClass(self::class));
+
+        if ($kind === 'folder') {
+            if (PathNormalizer::isBlank($folderPath)) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'Folder path is required.', $askConnections, $checkFileUse);
+            }
+            $folderExists = $this->rootGuard->directoryExists($folderPath);
+            if ($folderExists === null) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'The drive that holds this folder is not answering.', $askConnections, $checkFileUse);
+            }
+            if (!$folderExists) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'Folder not found.', $askConnections, $checkFileUse);
+            }
+            if ($newName === $this->planBuilder->folderBasename($folderPath)) {
+                return new Response('', 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+            }
+            if (str_contains($newName, '/') || str_contains($newName, '\\') || $newName === '' || $newName === '.' || $newName === '..') {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'New Name must be a bare folder name, with no slashes, and not "." or "..".', $askConnections, $checkFileUse);
+            }
+
+            // A folder rename is a folder move into a same-parent, renamed directory:
+            // expand its files to structure-preserving move entries and prune the old
+            // (now empty) folder afterwards.
+            $newFolderPath = PathNormalizer::join(dirname($folderPath), $newName);
+            $expanded = $this->planBuilder->expandFolderToEntries($folderPath, $newFolderPath)->log($this->resultHandler, __METHOD__);
+            if ($expanded->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($expanded)));
+            }
+            $entries = $expanded->getValue();
+            if ($entries === []) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'The library holds no file in this folder, so there is nothing to rename.', $askConnections, $checkFileUse);
+            }
+            $launch = $this->taskHandler->launch([
+                'task_key'        => $this->taskRegistry->keyFor(MoveFiles::class),
+                'plan'           => [
+                    'version'         => 1,
+                    'destination_dir' => dirname($folderPath),
+                    'ask_connections_to_rescan' => $askConnections,
+                    'entries'         => $entries,
+                    'prune_roots'     => [$folderPath],
+                ],
+                ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
+                'trigger_source' => 'manual',
+            ])->asAnswer()->log($this->resultHandler, __METHOD__);
+            if ($launch->isFailureOrNoOp()) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, ReaderMessage::of($launch), $askConnections, $checkFileUse);
+            }
+        } else {
+            if ($fileId < 1) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'Invalid file ID.', $askConnections, $checkFileUse);
+            }
+            // The empty-path check matches buildPlanEntries(), because a record with no
+            // path is not a usable target. It also keeps renameFailureMessage() honest,
+            // because with it the only invalid-argument failure the launch below returns is
+            // about the name the user typed, which is what that message assumes.
+            $read = PathActionPlanBuilder::silentWhenFailed($this->mediaFileRepository->findFileById($fileId))->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($read)));
+            }
+            $file = $read->getValue();
+            if ($file === null || $file->deletedAt !== null || $file->filePath === '') {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, 'The file is no longer in the library.', $askConnections, $checkFileUse);
+            }
+            $currentFilename = $file->filename !== '' ? $file->filename : basename($file->filePath);
+            // A name that is not UTF-8 reached the field with U+FFFD in it, so that is the name unchanged.
+            if ($newName === $currentFilename || $newName === VisibleText::validUtf8($currentFilename)) {
+                return new Response('', 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+            }
+
+            // The run fits the name under the Long Name Handling setting, so a name it would refuse
+            // is refused here, and the library shows the name it would write.
+            if (!str_contains($newName, '/') && !str_contains($newName, '\\')) {
+                $fitted = $this->renamedNameFitter->fit($file->filePath, dirname($file->filePath) . '/' . $newName, false);
+                if ($fitted->isFailure()) {
+                    return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, ReaderMessage::of($fitted), $askConnections, $checkFileUse);
+                }
+                $writtenName = basename($fitted->getValue());
+            }
+
+            // A file becomes a plan-driven async rename-files task, in explicit mode with
+            // one entry.
+            $launch = $this->taskHandler->launch([
+                'task_key'        => $this->taskRegistry->keyFor(RenameFiles::class),
+                'plan'           => [
+                    'version'        => 1,
+                    'mode'           => 'explicit',
+                    'ask_connections_to_rescan' => $askConnections,
+                    'entries'        => [['media_file_id' => $fileId, 'path' => $file->filePath, 'new_name' => $newName]],
+                ],
+                ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
+                'trigger_source' => 'manual',
+            ])->asAnswer()->log($this->resultHandler, __METHOD__);
+            if ($launch->isFailureOrNoOp()) {
+                return $this->renderRenameDialog($kind, $fileId, $folderPath, $newName, $this->renameFailureMessage($launch), $askConnections, $checkFileUse);
+            }
+        }
+
+        $this->logger->info(sprintf('Queued renaming of the %s to "%s".', $kind, $newName), LogCategory::forClass(self::class));
+
+        return JsonResponseHeader::apply(Response::html(''), [
+            'ctx:pathRenamed' => [
+                'taskKey' => $this->taskRegistry->keyFor($kind === 'folder' ? MoveFiles::class : RenameFiles::class),
+                'jobId' => Cast::toInt(((array) $launch->getValue())['job_id'] ?? 0),
+                'kind'       => $kind,
+                'fileId'     => $kind === 'file' ? $fileId : null,
+                'folderPath' => $kind === 'folder' ? $folderPath : null,
+                'newName'    => $writtenName ?? $newName,
+            ],
+        ], $this->logger, 'HX-Trigger-After-Swap');
+    }
+
+    /**
+     * The dialog's "skip files still being written" checkbox, or null when this
+     * request never carried the field.
+     *
+     * An unchecked checkbox posts nothing, so absence alone cannot mean off. That lets any
+     * caller unaware of the option disable the safety check for its run. The dialog posts
+     * an always-present marker alongside it, and only a request carrying that marker may
+     * answer the question. Everything else returns null and rides the
+     * `tasks.default_check_file_use` setting, which is the safe default.
+     */
+    private function postedFileUseChoice(Request $request): ?bool
+    {
+        if (!$request->getBoolInput('check_file_use_present', false)) {
+            return null;
+        }
+
+        return $request->getBoolInput('check_file_use', false);
+    }
+
+    /**
+     * @param list<int> $fileIds
+     * @param list<string> $folderPaths
+     */
+    private function renderMoveDialog(
+        array $fileIds,
+        array $folderPaths,
+        string $prefillPath,
+        string $noteText,
+        string $errorMessage,
+        string $operationMode,
+        ?bool $askChecked = null,
+        ?bool $fileUseChecked = null,
+        bool $titleLocked = false,
+    ): Response {
+        $described = $this->buildDialogPresentationData($fileIds, $folderPaths, $prefillPath, $operationMode);
+        if ($described->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($described)));
+        }
+        $dialogData = $described->getValue();
+        $modeData = $dialogData['operationModeData'];
+        if ($titleLocked) {
+            // Move Title moves the title or nothing, so a folder no title holds is refused here
+            // rather than moved as a folder.
+            if ($modeData['mode'] !== 'titles' && $errorMessage === '') {
+                $errorMessage = 'Cannot continue: this folder is in no title.';
+            }
+            $modeData = ['mode' => 'titles', 'locked' => true] + $modeData;
+        }
+        $affectedByMode = $dialogData['affectedByMode'];
+        $askConnectionsData = $dialogData['askConnectionsData'];
+        $html = $this->viewRenderer->render('partials/ctx-dialog-path-move.php', [
+            'fileIds'                => $fileIds,
+            'folderPaths'            => $folderPaths,
+            'prefillPath'            => $prefillPath,
+            'noteText'               => $noteText,
+            'errorMessage'           => $errorMessage,
+            'operationModeData'       => $modeData,
+            'csrfToken'              => $this->csrfService->ensureSessionToken(),
+            'affectedByMode'         => $affectedByMode,
+            'askConnectionsData' => $askConnectionsData,
+            'askConnectionsDefaultChecked' => $askConnectionsData['enabled'] && ($askChecked ?? true),
+            'fileUseDefaultChecked'  => $fileUseChecked ?? $this->config->settingBool('tasks.default_check_file_use'),
+            'art' => $this->selectionArt($fileIds, $modeData),
+            'favoritePaths' => array_column($this->pathNavRepository->loadFavorites(), 'path'),
+        ]);
+        return Response::html($html);
+    }
+
+    /**
+     * Everything the move and copy dialogs show about a selection.
+     *
+     * {@see PathActionPlanBuilder::describeSelection()} resolves the selection once, and the two
+     * toggles reuse its resolved entries rather than looking each file up again. A read that
+     * failed is logged here and comes back as the failure the dialog shows in its place.
+     *
+     * @param list<int> $fileIds
+     * @param list<string> $folderPaths
+     * @return Result<array{
+     *     operationModeData: array<string, mixed>,
+     *     affectedByMode: array<string, array{
+     *         affectedFiles: list<array{id: int, filename: string, dir: string}>,
+     *         affectedFolders: list<array{path: string, name: string, fileCount: int, files: list<string>}>
+     *     }>,
+     *     askConnectionsData: AskAnswer
+     * }>
+     */
+    private function buildDialogPresentationData(
+        array $fileIds,
+        array $folderPaths,
+        string $prefillPath,
+        string $operationMode,
+    ): Result {
+        $described = $this->planBuilder->describeSelection($fileIds, $folderPaths, $prefillPath, $operationMode)
+            ->log($this->resultHandler, __METHOD__);
+        if ($described->isFailure()) {
+            return $described;
+        }
+        $selection = $described->getValue();
+
+        return Result::successWithArray([
+            'operationModeData'      => $selection['operationModeData'],
+            'affectedByMode'         => $selection['affectedByMode'],
+            'askConnectionsData'     => $this->resolveAskConnections(
+                $selection['selectedFileEntries'],
+                $selection['folderRoots'],
+            ),
+        ]);
+    }
+
+    /**
+     * @param list<int> $fileIds
+     * @param list<string> $folderPaths
+     */
+    private function renderCopyDialog(
+        array $fileIds,
+        array $folderPaths,
+        string $prefillPath,
+        string $noteText,
+        string $errorMessage,
+        string $operationMode,
+        ?bool $askChecked = null,
+        ?bool $fileUseChecked = null,
+    ): Response {
+        $described = $this->buildDialogPresentationData($fileIds, $folderPaths, $prefillPath, $operationMode);
+        if ($described->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($described)));
+        }
+        $dialogData = $described->getValue();
+        $modeData = $dialogData['operationModeData'];
+        $affectedByMode = $dialogData['affectedByMode'];
+        $askConnectionsData = $dialogData['askConnectionsData'];
+        $html = $this->viewRenderer->render('partials/ctx-dialog-path-copy.php', [
+            'fileIds'                => $fileIds,
+            'folderPaths'            => $folderPaths,
+            'prefillPath'            => $prefillPath,
+            'noteText'               => $noteText,
+            'errorMessage'           => $errorMessage,
+            'operationModeData'       => $modeData,
+            'csrfToken'              => $this->csrfService->ensureSessionToken(),
+            'affectedByMode'         => $affectedByMode,
+            'askConnectionsData' => $askConnectionsData,
+            'askConnectionsDefaultChecked' => $askConnectionsData['enabled'] && ($askChecked ?? true),
+            'fileUseDefaultChecked'  => $fileUseChecked ?? $this->config->settingBool('tasks.default_check_file_use'),
+            'art' => $this->selectionArt($fileIds, $modeData),
+            'favoritePaths' => array_column($this->pathNavRepository->loadFavorites(), 'path'),
+        ]);
+        return Response::html($html);
+    }
+
+    /**
+     * The artwork header of a selection that is one title's own folder, else null. A folder
+     * inside a title is a part of it, so its dialog keeps the plain header.
+     *
+     * @param list<int> $fileIds
+     * @param array<string, mixed> $modeData From {@see PathActionPlanBuilder::describeSelection()}.
+     */
+    private function selectionArt(array $fileIds, array $modeData): ?ModalArt
+    {
+        $titles = Cast::toStringList($modeData['titlePaths'] ?? []);
+
+        return $fileIds === [] && count($titles) === 1 && (bool) ($modeData['movingTitle'] ?? false)
+            ? $this->titleArt->forFolder($titles[0])
+            : null;
+    }
+
+    private function renderRenameDialog(
+        string $kind,
+        int $fileId,
+        string $folderPath,
+        string $currentName,
+        string $errorMessage,
+        ?bool $askChecked = null,
+        ?bool $fileUseChecked = null,
+    ): Response {
+        $paths = $kind === 'folder' ? [$folderPath] : [];
+        $fileIds = $kind === 'file' && $fileId > 0 ? [$fileId] : [];
+        $planned = $this->planBuilder->buildPlanEntries($fileIds)->log($this->resultHandler, __METHOD__);
+        if ($planned->isFailure()) {
+            return Response::html(InlineStatus::error(ReaderMessage::of($planned)));
+        }
+        $askConnectionsData = $this->resolveAskConnections($planned->getValue(), $paths);
+        $html = $this->viewRenderer->render('partials/ctx-dialog-path-rename.php', [
+            'art'                    => $kind === 'folder' ? $this->titleArt->forFolder($folderPath) : null,
+            'kind'                   => $kind,
+            'fileId'                 => $fileId,
+            'folderPath'             => $folderPath,
+            'currentName'            => $currentName,
+            'errorMessage'           => $errorMessage,
+            'csrfToken'              => $this->csrfService->ensureSessionToken(),
+            'askConnectionsData' => $askConnectionsData,
+            'askConnectionsDefaultChecked' => $askConnectionsData['enabled'] && ($askChecked ?? true),
+            'fileUseDefaultChecked'  => $fileUseChecked ?? $this->config->settingBool('tasks.default_check_file_use'),
+        ]);
+        return Response::html($html);
+    }
+
+    /**
+     * The name rule belongs to {@see \App\Tasks\Plans\RenamePlan}, which enforces it for every
+     * launch path; this owns only how its verdict READS.
+     *
+     * Restating the rule here is a second copy that drifts from the plan's. The plan's
+     * messages are written for a log, and a line saying new_name must be a bare filename
+     * with no path separators is accurate and useless in a dialog. Every invalid-argument
+     * failure this launch returns is about the name the user typed, because the id, path
+     * and mode are guarded above, so that case gets a sentence and everything else, a queue
+     * refusal or a runtime failure, is passed through, because this cannot improve on it.
+     *
+     * The folder branch above validates inline instead, and has to, because a folder rename
+     * launches move-files and RenamePlan never sees it.
+     *
+     * @param Result<mixed> $launch
+     */
+    private function renameFailureMessage(Result $launch): string
+    {
+        return $launch->isInvalidArgumentFailure()
+            ? 'New Name must be a bare file name, with no slashes, and not "." or "..".'
+            : ReaderMessage::of($launch);
+    }
+
+    /**
+     * Announce a launched plan to the front-end.
+     *
+     * `succeeded` is the number of plan entries, which are the files that will be acted
+     * on, rather than the size of the selection a folder expands from. Nothing has happened
+     * when this fires, because the task is async and the reconciler owns the outcome, so
+     * the front end words this as work in progress rather than work done.
+     *
+     * There is no `failed` counterpart. Both callers would pass it a hardcoded 0, which
+     * leaves an unreachable branch in the front end formatting a failure count that never
+     * arrives.
+     *
+     * @param array<string, mixed> $extraPayload
+     */
+    private function successResponse(string $eventName, int $entryCount, array $extraPayload): Response
+    {
+        return JsonResponseHeader::apply(Response::html(''), [
+            $eventName => ['succeeded' => $entryCount] + $extraPayload,
+        ], $this->logger, 'HX-Trigger-After-Swap');
+    }
+
+    /**
+     * Resolve the Ask Connections to Rescan box for this selection, by flattening it to one
+     * path list for the resolver every dialog uses.
+     *
+     * @param list<array{media_file_id: int, path: string}> $selectedFileEntries
+     * @param list<string> $folderPaths
+     * @return AskAnswer
+     */
+    private function resolveAskConnections(array $selectedFileEntries, array $folderPaths): array
+    {
+        return $this->askConnectionsOptions->resolve([...$folderPaths, ...array_column($selectedFileEntries, 'path')]);
+    }
+
+    /**
+     * The folder paths a dialog posted, as given, because a folder on disk may end in a space.
+     *
+     * @return list<string>
+     */
+    private function extractStringList(mixed $raw): array
+    {
+        return array_values(array_filter(
+            Cast::toStringList((array) $raw),
+            static fn(string $path): bool => !PathNormalizer::isBlank($path),
+        ));
+    }
+}

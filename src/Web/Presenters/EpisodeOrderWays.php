@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Web\Config\Icon;
+
+/**
+ * The ways out of a series on Metadata Matches' Episode Matching area, in the order to try them: use the
+ * TMDB order that fits and set it in Plex, write .plexmatch files, add an order on TMDB, and
+ * rename the files. Each way's state and reason come from what the row already holds, so drawing
+ * them asks nothing more of the database.
+ */
+final class EpisodeOrderWays
+{
+    /** How many seasons a sentence names one by one before it gives only their count. */
+    private const int NAMED_SEASONS = 4;
+
+    /**
+     * The four ways, or none for a group with nothing to do or a series not counted yet.
+     *
+     * @return list<EpisodeOrderWay>
+     */
+    public static function of(EpisodeOrderReviewRow $row): array
+    {
+        $best = $row->best();
+        if (!$row->group->offersWays() || $best?->score === null || $best->total() === 0) {
+            return [];
+        }
+        $use = self::useOrder($row, $best);
+
+        return [$use, self::plexmatch($row, $best, $use), self::addOrder($row, $best), self::rename($row, $best)];
+    }
+
+    /** Whether the best order holds every file at its own number, now or once the reviews are checked. */
+    public static function fits(EpisodeOrderLine $best): bool
+    {
+        return $best->score !== null && $best->total() > 0 && $best->score->other === 0 && $best->score->missing === 0;
+    }
+
+    private static function useOrder(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): EpisodeOrderWay
+    {
+        $score = $best->score;
+        $total = $best->total();
+        if ($score === null || !self::fits($best)) {
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Use a TMDB order that fits', ['No TMDB order fits this series.', self::closest($row, $best)], EpisodeOrderWayState::Out);
+        }
+        $review = $score->toReview();
+        // Set in Plex is there where a media server offers TMDB's orders for the series, which
+        // the row's server order names.
+        $plex = $row->serverOrder !== '';
+        $sentences = [$best->name() . ' holds ' . ($review === 0 ? self::all($total) : CountFormatter::format($score->fitting()) . ' of the ' . CountFormatter::withNoun($total, 'file', 'files')) . ' at their own numbers.'];
+        if ($review > 0) {
+            $sentences[] = $review === 1 ? 'Check the last file in Compare Episodes.' : 'Check the other ' . CountFormatter::format($review) . ' files in Compare Episodes.';
+        }
+        $use = $best->inUse ? [] : [EpisodeOrderWayAction::UseOrder];
+        if (!$plex) {
+            $sentences[] = 'Use makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
+
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, 'Use ' . $best->name() . ' in Tabularr', $sentences, EpisodeOrderWayState::Best, $use);
+        }
+        $name = 'Use ' . $best->name() . ' in Tabularr and in Plex';
+        if ($best->offered === EpisodeOrderLine::NOT_OFFERED) {
+            $sentences[] = 'Plex does not list this order for the series, so Set in Plex cannot set it.';
+            $sentences[] = $best->inUse
+                ? 'Tabularr numbers TMDB\'s episodes by it already, so your files take their episode names and dates from it.'
+                : 'Use still makes Tabularr number TMDB\'s episodes by it, so your files take their episode names and dates from it.';
+
+            return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Out, $use);
+        }
+        $sentences[] = $best->offered === EpisodeOrderLine::OFFERED_UNKNOWN
+            ? 'Plex lists TMDB\'s orders for a series only after it refreshes the series, so refresh it in Plex and sync to see whether Plex offers this one.'
+            : 'Plex then shows every file as the right episode.';
+
+        return new EpisodeOrderWay(Icon::EpisodeWayUseOrder, $name, $sentences, EpisodeOrderWayState::Best, [...$use, EpisodeOrderWayAction::SetInPlex]);
+    }
+
+    private static function plexmatch(EpisodeOrderReviewRow $row, EpisodeOrderLine $best, EpisodeOrderWay $use): EpisodeOrderWay
+    {
+        $name = 'Write .plexmatch Files';
+        if (!$row->plexShows()) {
+            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, ['Only Plex reads these hints, and no Plex server shows this series.'], EpisodeOrderWayState::Out);
+        }
+        if ($use->state === EpisodeOrderWayState::Best) {
+            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, ['Not needed once Plex uses ' . $best->name() . '.'], EpisodeOrderWayState::Out);
+        }
+        $total = $best->total();
+        $sure = $best->score === null ? 0 : $best->score->fitting() + $best->score->other;
+        if ($sure === 0) {
+            return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, ['Tabularr is not sure of the episode in any file yet, so the hints would hold nothing.', 'Check the files in Compare Episodes first.'], EpisodeOrderWayState::Out);
+        }
+        $sentences = [$sure === $total
+            ? ($total === 1 ? 'Tabularr is sure of the episode in the file.' : 'Tabularr is sure of the episode in each of the ' . CountFormatter::format($total) . ' files.')
+            : 'Tabularr is sure of the episode in ' . CountFormatter::format($sure) . ' of the ' . CountFormatter::format($total) . ' files, and the hints cover only those.'];
+        $sentences[] = 'The hints tell Plex the right episode, whatever order Plex uses.';
+        if (self::fits($best)) {
+            $sentences[] = 'They are the way out while Plex does not offer ' . $best->name() . '.';
+        }
+        $others = array_values(array_unique(array_map(
+            static fn(EpisodeServerShows $server): string => $server->name,
+            array_filter($row->servers, static fn(EpisodeServerShows $server): bool => !$server->readsHints),
+        )));
+        if ($others !== []) {
+            $sentences[] = ListWords::joined($others) . (count($others) === 1 ? ' does' : ' do') . ' not read these hints.';
+        }
+        // The button writes at one click, so the way says where the files are taken out again.
+        $sentences[] = 'The Remove button beside the .plexmatch line on the series\' Order tab takes them out again.';
+
+        return new EpisodeOrderWay(Icon::EpisodeWayPlexmatch, $name, $sentences, EpisodeOrderWayState::Best, [EpisodeOrderWayAction::WritePlexmatch]);
+    }
+
+    private static function addOrder(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): EpisodeOrderWay
+    {
+        $name = 'Add an order on TMDB';
+        if (self::fits($best)) {
+            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, ['Not needed, because a TMDB order fits.'], EpisodeOrderWayState::Out);
+        }
+        $actions = $row->episodeGroupsUrl() === '' ? [] : [EpisodeOrderWayAction::EpisodeGroups];
+        $tvdb = $row->tvdbLine();
+        $next = 'The next scan then offers it here as an order.';
+        if ($tvdb === null) {
+            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, ['Add an episode group on TMDB whose seasons hold your files at their own numbers.', $next], EpisodeOrderWayState::Open, $actions);
+        }
+        $differ = self::differingSeasons($best, $tvdb);
+        if ($differ === []) {
+            $score = $best->score;
+            $sentences = $score !== null && $score->other > 0
+                ? ['Correct the numbers of the ' . CountFormatter::withNoun($score->other, 'episode', 'episodes') . ' on TMDB that Compare Episodes lists.', $best->name() . ' then fits.']
+                : ['Add the episodes that ' . $best->name() . ' does not list on TMDB.', $best->name() . ' then fits.'];
+
+            return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, $sentences, EpisodeOrderWayState::Open, $actions);
+        }
+        $count = count($differ);
+        $sentences = [$best->name() . ' counts ' . match (true) {
+            $count === 1 => 'season ' . $differ[0],
+            $count <= self::NAMED_SEASONS => 'seasons ' . ListWords::joined(array_map(strval(...), $differ)),
+            default => CountFormatter::format($count) . ' seasons',
+        } . ' differently from TVDB.'];
+        $files = array_sum(array_map(static fn(int $season): int => $row->onDisk[$season] ?? 0, $differ));
+        if ($files > 0) {
+            $sentences[] = match ($count) {
+                1 => 'That season holds ',
+                2 => 'Those two seasons hold ',
+                default => 'Those seasons hold ',
+            } . CountFormatter::format($files) . ' of your files.';
+        }
+        $sentences[] = 'Add an episode group on TMDB with the seasons of TVDB.';
+        $sentences[] = $next;
+
+        return new EpisodeOrderWay(Icon::EpisodeWayAddOrder, $name, $sentences, EpisodeOrderWayState::Open, $actions);
+    }
+
+    private static function rename(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): EpisodeOrderWay
+    {
+        $name = 'Rename to Episode Order';
+        if ($row->managedBy !== '') {
+            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [
+                'Not offered, because ' . $row->managedBy . ' manages this series.',
+                $row->managedBy . ' would rename the files back to the numbers of TVDB.',
+            ], EpisodeOrderWayState::Out);
+        }
+        if (self::fits($best)) {
+            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, ['Not needed, because a TMDB order fits.'], EpisodeOrderWayState::Out);
+        }
+        $inUse = array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->inUse && $line->service === $best->service);
+        $offered = 'Offered, because no media manager manages this series, so a rename lasts.';
+        if ($inUse === null) {
+            return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, [$offered, 'Use a TMDB order first, because a rename gives the files the numbers of the order Tabularr uses for the series.'], EpisodeOrderWayState::Open);
+        }
+        $sentences = [$offered];
+        $other = $inUse->score->other ?? 0;
+        $sentences[] = $other > 0
+            ? 'It gives ' . CountFormatter::withNoun($other, 'file', 'files') . ' the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.'
+            : 'It gives the files the numbers of ' . $inUse->name() . ', the order Tabularr uses for this series.';
+        if ($inUse !== $best) {
+            $sentences[] = 'Use ' . $best->name() . ' first to rename to the closest order instead.';
+        }
+        $sentences[] = 'Every media server then shows the files as the right episodes.';
+
+        return new EpisodeOrderWay(Icon::EpisodeWayRename, $name, $sentences, EpisodeOrderWayState::Open, [EpisodeOrderWayAction::Rename]);
+    }
+
+    /** The sentence that says how close the best order comes, when none fits. */
+    private static function closest(EpisodeOrderReviewRow $row, EpisodeOrderLine $best): string
+    {
+        $tvdb = $row->tvdbLine();
+        $other = $best->score->other ?? 0;
+        if ($tvdb !== null && $other > 0 && self::differingSeasons($best, $tvdb) === []) {
+            return $best->name() . ' has the same seasons as TVDB, but numbers ' . CountFormatter::withNoun($other, 'episode', 'episodes') . ' inside them differently, and Compare Episodes lists them.';
+        }
+        $fitting = CountFormatter::format($best->score?->fitting() ?? 0) . ' of the ' . CountFormatter::withNoun($best->total(), 'file', 'files');
+
+        return count($row->tmdbLines()) === 1
+            ? $best->name() . ', the only TMDB order, holds ' . $fitting . ' at their own numbers.'
+            : 'The closest one, ' . $best->name() . ', holds ' . $fitting . ' at their own numbers.';
+    }
+
+    /**
+     * The seasons, specials left out, whose episodes two orders count differently.
+     *
+     * @return list<int>
+     */
+    private static function differingSeasons(EpisodeOrderLine $a, EpisodeOrderLine $b): array
+    {
+        $seasons = array_values(array_unique([...array_keys($a->seasons), ...array_keys($b->seasons)]));
+        sort($seasons);
+
+        return array_values(array_filter($seasons, static fn(int $season): bool => $season >= 1 && ($a->seasons[$season] ?? 0) !== ($b->seasons[$season] ?? 0)));
+    }
+
+    private static function all(int $total): string
+    {
+        return $total === 1 ? 'the file' : 'all ' . CountFormatter::format($total) . ' files';
+    }
+}

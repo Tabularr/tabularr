@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Anime: Japanese & English Only",
+  "category": "Anime",
+  "description": "Keeps Japanese and English audio and subtitles, and tracks with no language, and removes the rest. Japanese audio comes first and becomes the default. Forced subtitles such as Signs come first, then full English subtitles, which become the default. Commentary and audio description come last. A file with none of the two keeps all its tracks of that type.",
+  "keywords": [
+    "japanese",
+    "english",
+    "remove",
+    "dub",
+    "sub",
+    "languages"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "keep": {
+        "mode": "only",
+        "languages": [
+          "ja",
+          "en"
+        ],
+        "if_none_match": "keep_all"
+      },
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "ja",
+              "en"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    },
+    "text": {
+      "keep": {
+        "mode": "only",
+        "languages": [
+          "ja",
+          "en"
+        ],
+        "if_none_match": "keep_all"
+      },
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "forced",
+            "direction": "first"
+          },
+          {
+            "by": "language",
+            "values": [
+              "en",
+              "ja"
+            ]
+          },
+          {
+            "by": "sdh",
+            "direction": "last"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      },
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      }
+    }
+  }
+}

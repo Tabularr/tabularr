@@ -1,0 +1,39 @@
+/* The code token: a name as another app or a pattern writes it, set in the code font in a
+   hairline box so it reads apart from the words around it, such as an app's own name for a
+   tag, a filter's value or an extension group's name in a table.
+
+   `--clip` keeps the token to one line and ends a long name in an ellipsis, for a token in a
+   row that must not wrap. `--wrap` lets a long value break anywhere, for a token in running
+   text, and `__keep` holds a part of it together, such as a command's flag, unless the box around
+   it sets `--code-token-keep` to normal and `--code-token-break` to inline, which also breaks it
+   at each `<wbr>`. A fact about a file, such as its format, is a badge instead. */
+
+.code-token {
+    padding: 1px var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+.code-token--clip {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.code-token--wrap {
+    overflow-wrap: anywhere;
+}
+
+.code-token__keep {
+    overflow-wrap: normal;
+    white-space: var(--code-token-keep, nowrap);
+}
+
+/* A browser breaks at a `<wbr>` inside `nowrap` too, so it leaves the layout. */
+.code-token__keep wbr {
+    display: var(--code-token-break, none);
+}

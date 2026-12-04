@@ -1,0 +1,185 @@
+/*
+ * The Style Builder's per-value icon, pill fill, pill border, and text color.
+ *
+ * A .style-deco span wraps one cell value, or one multi-track token. The rendering
+ * engine sets these properties and attributes:
+ *   --style-deco-icon-color     the icon color, and empty means inherit
+ *   --style-deco-border-color   the border color, and empty means no border
+ *   --style-deco-fill-color     the opaque pill fill, soft or solid, and empty means no fill
+ *   --style-deco-fill-ink       the readable foreground for the fill
+ *   --style-deco-text-color     the text color, and empty means inherit
+ *   data-style-border="true"    turns the pill border on
+ *   data-style-fill="true"      turns the pill fill on
+ *
+ * Hover and selection neutralize decorations on bare values. A filled pill keeps
+ * its colors so its foreground stays readable against its own background.
+ */
+
+/* Per-value wrapper. It sits on the line's baseline, so a styled value's text lines up with
+   the plain values beside it in the same cell. Centering the box on the line would put the
+   text 1.4px low, because `middle` centers a box on the font's x-height rather than on
+   its own text. */
+.style-deco {
+    --style-deco-icon-resolved: var(--style-deco-icon-color, var(--style-deco-fill-ink, var(--text-emphasis)));
+    --style-deco-border-resolved: var(--style-deco-border-color, currentColor);
+    --style-deco-text-resolved: var(--style-deco-text-color, currentColor);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--style-deco-text-resolved);
+    font-weight: 400;
+    vertical-align: baseline;
+    line-height: 1;
+}
+
+/* The text inside a style-deco pill, wrapped so that it can be nudged on its own. A flex
+   box takes its baseline from its first item, which is the icon, unless an item aligns
+   to the baseline itself, so the text does. */
+.style-deco-text {
+    display: inline;
+    align-self: baseline;
+}
+
+/* The icon takes no more height than one line of the text, so a 16px flag stays centered
+   on the text rather than on a box it has made taller. */
+.style-deco > .style-deco-icon-wrap {
+    max-height: 1lh;
+}
+
+/* An icon-only value has no text to give the box its baseline, so a zero-width character
+   gives it one. It cancels the gap it would add after the icon. */
+.style-deco[data-style-icon-only="true"]::after {
+    content: "\200b";
+    align-self: baseline;
+    margin-inline-start: calc(-1 * var(--space-1));
+}
+
+.vc-filename > .style-deco[data-style-icon-only="true"] {
+    justify-self: start;
+}
+
+.vc-filename > .style-deco[data-style-icon-only="true"][data-style-border="true"] {
+    padding: 1px var(--space-1);
+}
+
+.vc-filename > .style-deco[data-style-icon-only="true"][data-style-fill="true"] {
+    padding: 1px var(--space-1);
+}
+
+/* Inside a filename cell the icon lives in the grid's icon column, so .style-deco
+   wraps text alone and flows inline for text-overflow. */
+.filename-cell-text .style-deco {
+    display: inline;
+}
+
+/* SVG icon rendered via CSS mask (not <img>) */
+/* This rule is kept for the shared icon picker, which reads the .style-deco-icon
+   class. .style-deco-icon-mask above is the current one. */
+.style-deco-icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    background-color: var(--style-deco-icon-resolved, var(--text-emphasis));
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+/* Search panel icons are larger than the 14 px preview default. */
+.icon-search-item-icon .style-deco-icon {
+    width: 24px;
+    height: 24px;
+}
+
+/* The icon wrapper scopes the icon color separately from the text color. */
+/* Every icon element (<i>, <img>, plain utf glyph, SVG mask span) lives
+   inside this wrapper so the resolved icon color applies regardless of type. */
+.style-deco-icon-wrap {
+    --style-deco-icon-resolved: var(--style-deco-icon-color, var(--style-deco-fill-ink, var(--text-emphasis)));
+    color: var(--style-deco-icon-resolved);
+    align-items: center;
+    vertical-align: middle;
+    display: inline-flex;
+}
+
+.style-deco-icon-wrap > i {
+    font-size: var(--text-sm);
+    line-height: 1;
+}
+
+.style-deco-icon-wrap .utf-icon {
+    line-height: 1;
+}
+
+.style-deco-icon-wrap .style-deco-icon-mask {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    background-color: var(--style-deco-icon-resolved);
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+/* The filename column draws a decoration's icon in its own icon column, on the row rather than
+   on the pill, so the icon takes the row's text color in place of the fill's. */
+.vc-filename > .style-deco-icon-wrap {
+    --style-deco-icon-resolved: var(--style-deco-icon-color, var(--text-emphasis));
+}
+
+/* Standalone mask (system file icon, no icon-wrap parent). */
+.style-deco-icon-mask {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    background-color: currentcolor;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+/* Pill border */
+.style-deco[data-style-fill="true"] {
+    /* A style that names the adaptive white or black reads the fill here rather than the row. */
+    --style-white: var(--style-white-on-fill);
+    --style-black: var(--style-black-on-fill);
+    --style-deco-text-resolved: var(--style-deco-text-color, var(--style-deco-fill-ink));
+    background-color: var(--style-deco-fill-color);
+    border-radius: var(--radius-pill);
+}
+
+.style-deco[data-style-fill="true"]:not([data-style-border="true"]) {
+    padding: var(--space-1) var(--space-4);
+}
+
+.style-deco[data-style-border="true"] {
+    border: 1px solid var(--style-deco-border-resolved);
+    border-radius: var(--radius-pill);
+    padding: var(--space-1) var(--space-4);
+}
+
+/* With both icon AND border, tighten icon spacing inside the pill */
+.style-deco[data-style-border="true"] .style-deco-icon-wrap {
+    margin-right: var(--space-1);
+}
+
+/* no border deco style */
+.style-deco:not([data-style-border="true"]) .style-deco-icon-wrap {
+    margin-right: var(--space-2);
+}
+
+.style-deco[data-style-icon-only="true"] .style-deco-icon-wrap {
+    margin-right: 0;
+}
+
+/* The dash a style preview shows when the style sets no decoration. */
+.style-deco-empty {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}

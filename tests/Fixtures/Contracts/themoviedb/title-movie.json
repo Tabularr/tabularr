@@ -1,0 +1,171 @@
+{
+    "product": "themoviedb",
+    "case": "title-movie",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "One movie request answers external ids with no TVDB id, alternate titles under titles, and release dates per country.",
+    "trimmed": {
+        "/production_companies": 5,
+        "/alternative_titles/titles": 18,
+        "/release_dates/results": 51
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/movie/550?append_to_response=external_ids%2Calternative_titles%2Crelease_dates&language=en-US",
+        "query": {
+            "append_to_response": "external_ids,alternative_titles,release_dates",
+            "language": "en-US"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sat, 14 Nov 2026 01:42:03 GMT"
+        },
+        "body": {
+            "adult": false,
+            "backdrop_path": "/c6OLXfKAk5BKeR6broC8pYiCquX.jpg",
+            "belongs_to_collection": null,
+            "budget": 63000000,
+            "genres": [
+                {
+                    "id": 18,
+                    "name": "Drama"
+                },
+                {
+                    "id": 53,
+                    "name": "Thriller"
+                }
+            ],
+            "homepage": "https://link.fixture/iyyvmp/pexdn-ncae",
+            "id": 550,
+            "imdb_id": "tt6621533",
+            "origin_country": [
+                "US"
+            ],
+            "original_language": "en",
+            "original_title": "Gcnqe Sila",
+            "overview": "U mbtelwv-afdz-pypi azfypkiua zxu m telwvsaf zlpy icazfypk uaqzxuf btelwv afdz pypicazfyp iuaq x fmbtelwv afd lpyp ca fypkiua. Xufmb elwvsaf zlpypic zf, kiua zxufmbtelwv \"fdzlp picaz\" pkiuaqz uf btelw safd, pypic zf pkiuaqzxu mbte wv afd lpy ica fypkiua zx fmb-el-vsafdzl ypicaz ypkiua zxufmbte.",
+            "popularity": 34.3004,
+            "poster_path": "/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg",
+            "production_companies": [
+                {
+                    "id": 711,
+                    "logo_path": "/tEiIH5QesdheJmDAqQwvtN60727.png",
+                    "name": "Fox 2000 Pictures",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 508,
+                    "logo_path": "/4sGWXoboEkWPphI6es6rTmqkCBh.png",
+                    "name": "Regency Enterprises",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 4700,
+                    "logo_path": "/A32wmjrs9Psf4zw0uaixF0GXfxq.png",
+                    "name": "Linson Entertainment",
+                    "origin_country": "US"
+                }
+            ],
+            "production_countries": [
+                {
+                    "iso_3166_1": "DE",
+                    "name": "Germany"
+                },
+                {
+                    "iso_3166_1": "US",
+                    "name": "United States of America"
+                }
+            ],
+            "release_date": "1999-10-15",
+            "revenue": 100853753,
+            "runtime": 139,
+            "softcore": false,
+            "spoken_languages": [
+                {
+                    "english_name": "English",
+                    "iso_639_1": "en",
+                    "name": "English"
+                }
+            ],
+            "status": "Released",
+            "tagline": "Xgyyolxd. Awlljz. Wpqa.",
+            "title": "Gcnqe Sila",
+            "video": false,
+            "vote_average": 8.437,
+            "vote_count": 33333,
+            "external_ids": {
+                "imdb_id": "tt6621533",
+                "wikidata_id": "Q042232",
+                "facebook_id": "SthtuUzlx",
+                "instagram_id": null,
+                "twitter_id": null
+            },
+            "alternative_titles": {
+                "titles": [
+                    {
+                        "iso_3166_1": "IL",
+                        "title": "Zc'pzwa Yatl",
+                        "type": "romanization"
+                    },
+                    {
+                        "iso_3166_1": "RS",
+                        "title": "Wmqqrkôix jmea",
+                        "type": ""
+                    },
+                    {
+                        "iso_3166_1": "RU",
+                        "title": "Guqnowtujdh akzd",
+                        "type": "romanization"
+                    }
+                ]
+            },
+            "release_dates": {
+                "results": [
+                    {
+                        "iso_3166_1": "AE",
+                        "release_dates": [
+                            {
+                                "certification": "",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "Blu-ray",
+                                "release_date": "2009-11-23T00:00:00.000Z",
+                                "type": 5
+                            }
+                        ]
+                    },
+                    {
+                        "iso_3166_1": "AR",
+                        "release_dates": [
+                            {
+                                "certification": "+18",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "",
+                                "release_date": "1999-11-04T00:00:00.000Z",
+                                "type": 3
+                            }
+                        ]
+                    },
+                    {
+                        "iso_3166_1": "AU",
+                        "release_dates": [
+                            {
+                                "certification": "R 18+",
+                                "descriptors": [],
+                                "iso_639_1": "",
+                                "note": "",
+                                "release_date": "1999-11-11T00:00:00.000Z",
+                                "type": 3
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

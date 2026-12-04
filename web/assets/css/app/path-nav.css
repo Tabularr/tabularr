@@ -1,0 +1,776 @@
+/* The path navigation bar.
+
+   It has three zones, and only the middle one changes size. The left cluster acts on
+   the current path: back, forward, up, refresh and the scan menu. The middle is the
+   scope field, which is fluid: the folder crumbs and their clear button, then the
+   filter chips, then Clear filters. The right cluster jumps elsewhere: recent paths,
+   favorites, tags and task results.
+
+   The two clusters are `flex-shrink: 0` and hold permanent controls alone. Anything
+   conditional belongs in the field, including the global reset, the task-results chip
+   and every filter chip. A conditional control in a cluster slides every button in it
+   sideways the moment the control appears, which made users hunt for the button they
+   were about to click.
+
+   There is one control height throughout, --ctl-height-sm at 28px, the field
+   included. */
+
+.path-nav-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 5px var(--space-5);
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    margin-bottom: var(--space-3);
+    flex-shrink: 0;
+}
+
+/* A work folder view hides the bar, because it navigates library paths only, and the
+   `display: flex` above beats a bare `hidden` attribute. */
+.path-nav-bar[hidden] {
+    display: none;
+}
+
+.path-nav-controls,
+.path-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+}
+
+/* Separates "move through the path" from "re-read the path from disk". */
+.path-nav-divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 var(--space-2);
+    background: var(--border);
+    flex-shrink: 0;
+}
+
+.path-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--ctl-height-sm);
+    height: var(--ctl-height-sm);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    color: var(--text);
+    cursor: pointer;
+    font-size: var(--text-label);
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+    flex-shrink: 0;
+    padding: 0;
+}
+
+.path-nav-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    border-color: var(--border);
+    color: var(--text-emphasis);
+}
+
+.path-nav-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+.path-nav-btn--icon {
+    font-size: var(--text-sm);
+}
+
+/* The tags button while the table is showing one tag and nothing else. A tint, never
+   a label or a count badge. A width that changes as tags come and go shoves the
+   button's three neighbors sideways. */
+.path-nav-btn--is-tag-scoped {
+    color: var(--accent-text);
+}
+
+/* The scope field */
+
+.path-nav-input-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    position: relative;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0 var(--space-2) 0 var(--space-1);
+    /* The field is the point of the bar and the chrome around it is not. Without a
+       floor the fixed clusters kept their full width at a narrow viewport and crushed
+       the field, ellipsizing both the path and the chips down to their 36px
+       minimum. */
+    min-width: 220px;
+    min-height: var(--ctl-height-sm);
+    transition: border-color 0.15s;
+}
+
+.path-nav-input-wrap:focus-within {
+    border-color: var(--accent);
+}
+
+/* It doubles as the edit-path button. In crumb mode the text input is display:none,
+   so this is the only way to reach the field from the keyboard. */
+.path-nav-input-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-label);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.12s, color 0.12s;
+}
+
+.path-nav-input-icon:is(:hover, :focus-visible) {
+    background: var(--bg-hover);
+    color: var(--text-emphasis);
+    outline: none;
+}
+
+.path-nav-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-family: var(--font-mono);
+    padding: var(--space-2) 0;
+    min-width: 0;
+}
+
+.path-nav-input::placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+    font-family: inherit;
+}
+
+/* Breadcrumb chips in path-nav-input-wrap */
+
+/* When crumbs are active, hide the text input */
+.path-nav-input-wrap.is-crumb-mode .path-nav-input {
+    display: none;
+}
+
+/* When edit mode, hide crumbs */
+.path-nav-input-wrap:not(.is-crumb-mode) .path-nav-crumbs {
+    display: none;
+}
+
+.path-nav-input-wrap:not(.is-crumb-mode) .path-nav-input-icon {
+    margin-right: var(--space-2);
+}
+
+.path-nav-crumbs {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+    gap: 0;
+    cursor: text; /* Clicking an empty area enters edit mode. */
+}
+
+/* The path and its clear button are one visual unit, distinct from the filter chips
+   that follow. It is `flex: 0 1 auto` rather than `1 1 auto`. Growing this element to
+   fill the field pushed every filter chip to the far right whenever a path was set
+   and left them at the far left when it was not, so the same chip traveled 775px
+   depending on state. It may shrink, ellipsizing the crumbs, and never grow, so the
+   chips always start from the same origin. */
+.path-nav-path-filter {
+    display: flex;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 36px;
+    max-width: 100%;
+    border-radius: var(--radius-sm);
+    transition: background 0.12s, box-shadow 0.12s;
+}
+
+/* The path's X keeps a permanent slot: it is a single control per path (not one per
+   chip, so it costs no meaningful room) and the slot keeps it from landing on top of
+   the last crumb's subfolder chevron. Only its OPACITY is animated, so it reveals on
+   hover exactly like the chip actions do and never reflows the row. */
+.path-nav-clear-path {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    font-size: var(--text-micro);
+    flex-shrink: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease, color 0.12s;
+}
+
+.path-nav-path-filter:is(:hover, :focus-within) .path-nav-clear-path {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* The shared danger treatment. Hovering any chip's clear button paints its whole
+   group red, so that what the click removes is visible. One rule covers the path
+   group and the filter chips, which disagreed, with only the path lighting up.
+   path-nav.js marks the group `is-clearing` while its clear button is under the pointer
+   or shows keyboard focus. The `:is()` holds whenever the class does, and keeps these
+   rules above the chip's own hover rules. */
+.path-nav-path-filter.is-clearing:is(:hover, :focus-within),
+.path-nav-chip--filter.is-clearing:is(:hover, :focus-within) {
+    /* Re-points the chip's opaque backdrop so the revealed X and its fade stay opaque
+       in the red state too (see --chip-fill on .path-nav-chip--filter). */
+    --chip-fill: var(--path-nav-chip-danger-fill);
+
+    background: var(--danger-bg);
+    box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+
+.path-nav-path-filter.is-clearing:is(:hover, :focus-within) :is(.path-nav-chip-label, .path-nav-chip-sep),
+.path-nav-chip--filter.is-clearing:is(:hover, :focus-within) :is(.path-nav-chip-label, .path-nav-chip-filter-key, .path-nav-chip-filter-val) {
+    background: transparent;
+    color: var(--danger-text);
+}
+
+.path-nav-clear-path:is(:hover, :focus-visible) {
+    color: var(--danger-icon);
+    outline: none;
+}
+
+/* Folder view's folders are in the order of a column. The chip gives its room up before the path
+   does, and the column's name ends in an ellipsis. */
+.path-nav-folder-sort {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 1000 auto;
+    min-width: 96px;
+    max-width: 280px;
+    height: 22px;
+    margin-left: var(--space-2);
+    padding-left: var(--space-3);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
+    background: var(--accent-bg);
+    color: var(--text-emphasis);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.path-nav-folder-sort[hidden] {
+    display: none;
+}
+
+.path-nav-folder-sort__arrow {
+    flex: none;
+    margin-right: var(--space-2);
+    color: var(--accent-icon);
+}
+
+/* The label is one line high, and what comes before the column's name wraps out of it when both
+   do not fit. */
+.path-nav-folder-sort__label {
+    display: flex;
+    flex-flow: row-reverse wrap;
+    justify-content: flex-end;
+    column-gap: 0.3em;
+    min-width: 0;
+    height: 1.4em;
+    overflow: hidden;
+    line-height: 1.4;
+}
+
+.path-nav-folder-sort__column {
+    order: -1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.path-nav-folder-sort__clear {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.path-nav-folder-sort__clear:hover {
+    color: var(--danger-icon);
+}
+
+.path-nav-folder-sort__clear:focus-visible {
+    outline: 2px solid var(--ctl-focus-ring);
+    outline-offset: -2px;
+}
+
+@media (width < 960px) {
+    .path-nav-folder-sort {
+        max-width: 150px;
+    }
+
+    .path-nav-folder-sort__by {
+        display: none;
+    }
+}
+
+/* The individual chip wrapper, where the label and the chevron share a hover. */
+.path-nav-chip {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 1; /* shrink when space is tight, ellipsis on label */
+    min-width: 36px; /* never collapse below this */
+    position: relative;
+}
+
+/* The first chip is the library root and usually the longest, so it shrinks first. The path's
+   last folder says where the table is, so it shrinks last. */
+.path-nav-chip:first-child {
+    flex-shrink: 3;
+}
+
+.path-nav-path-filter > .path-nav-chip {
+    flex-shrink: 100;
+}
+
+.path-nav-path-filter > .path-nav-chip:first-child {
+    flex-shrink: 300;
+}
+
+.path-nav-path-filter > .path-nav-chip:last-of-type {
+    flex-shrink: 1;
+}
+
+/* The chip label is a <button> on a breadcrumb, so that the path is reachable from
+   the keyboard. A crumb written as <span data-action> could not be reached by Tab. A
+   filter chip reuses the class on an inert <span>. */
+.path-nav-chip-label {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 var(--space-2) 0 var(--space-3);
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: var(--text-sm);
+    color: var(--text-emphasis);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* There is no hard max-width, so the ellipsis appears only when the chip needs to
+   shrink. */
+    min-width: 0;
+    cursor: pointer;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    -webkit-user-select: none;
+    user-select: none;
+    transition: background 0.1s;
+    /* It is above 1 so that a descender such as g, y, p or q has room inside the
+   overflow:hidden box. line-height:1 clipped them. */
+    line-height: 1.4;
+}
+
+/* The crumb of the title the tab opened, its icon before the title's name. */
+.path-nav-chip--title .path-nav-chip-label {
+    gap: var(--space-3);
+}
+
+.path-nav-chip-label:focus-visible {
+    outline: none;
+    background: var(--bg-hover);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The chip separator, drawn as a chevron, opens the subfolder dropdown. */
+.path-nav-chip-sep {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    cursor: pointer;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    flex-shrink: 0;
+    transition: background 0.1s, color 0.1s;
+}
+
+/* Neutralize Font Awesome's built-in vertical-align so the icon is optically centered */
+.path-nav-chip-sep i {
+    vertical-align: 0;
+}
+
+/* Shared hover: both label and sep darken together (match dropdown bg) */
+.path-nav-chip:hover .path-nav-chip-label,
+.path-nav-chip:hover .path-nav-chip-sep {
+    background: var(--bg-hover);
+    color: var(--text-emphasis);
+}
+
+.path-nav-chip-sep:hover {
+    color: var(--text-emphasis);
+}
+
+/* A filter chip is a <div> whose body is inert. One large <button> deleted the filter
+   on any click, while a breadcrumb chip with the same accent hover navigated and an
+   editable chip's body did nothing: three meanings for one affordance, one of them
+   destructive and a stray click away. The clear button is now the only thing that
+   clears, on every chip, and the body only reads.
+   --chip-fill is the opaque backdrop the revealed actions and their fade share, and
+   the danger rule below repoints it, so that the red state stays opaque. */
+.path-nav-chip--filter {
+    --chip-fill: var(--path-nav-chip-fill);
+
+    align-items: center;
+    background: transparent;
+    border: none;
+    cursor: default;
+    padding: 0;
+    font-family: inherit;
+    font-size: inherit;
+    border-radius: var(--radius-sm);
+    transition: background 0.12s, box-shadow 0.12s;
+}
+
+.path-nav-chip--filter .path-nav-chip-label {
+    border-radius: var(--radius-sm);
+    cursor: default;
+    padding-right: var(--space-3);
+    transition: background 0.1s;
+}
+
+.path-nav-chip-filter-key {
+    color: var(--text-muted);
+    font-style: italic;
+    margin-right: var(--space-2);
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.path-nav-chip-filter-val {
+    color: var(--accent-text);
+    font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    line-height: 1.4;
+}
+
+.path-nav-chip--filter:hover .path-nav-chip-label {
+    background: var(--chip-fill);
+}
+
+/* No-nav label: clicking does nothing, no pointer cursor */
+.path-nav-chip-label--no-nav {
+    pointer-events: none;
+    cursor: default;
+}
+
+/* The chip actions are the clear button on every filter chip and the pencil on the
+   editable ones. They are out of flow. Reserving 18px each kept the row from
+   reflowing on hover and spent that room permanently, once per chip, and animating
+   the width put the reflow back. Absolute positioning gives both: nothing is reserved
+   at rest and nothing moves on reveal. The buttons carry an opaque backdrop and
+   ::after fades the value's tail underneath them, so an overlaid ellipsis reads as
+   intended. */
+.path-nav-chip-clear-filter,
+.path-nav-chip-edit-filter {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    overflow: hidden;
+    height: 20px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-micro);
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+    transition: opacity 0.12s ease, background 0.1s, color 0.12s;
+}
+
+/* The X caps the chip; the pencil sits inboard of it, so only the X rounds off the end. */
+.path-nav-chip-clear-filter {
+    right: 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.path-nav-chip-edit-filter {
+    right: 18px;
+}
+
+/* The fade behind the actions. Sized per variant so an editable chip clears both buttons. */
+.path-nav-chip--filter::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 30px;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: linear-gradient(to right, transparent, var(--chip-fill) 45%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+
+.path-nav-chip--filter-editable::after {
+    width: 48px;
+}
+
+.path-nav-chip--filter:is(:hover, :focus-within)::after {
+    opacity: 1;
+}
+
+.path-nav-chip--filter:is(:hover, :focus-within) :is(.path-nav-chip-clear-filter, .path-nav-chip-edit-filter) {
+    opacity: 1;
+    pointer-events: auto;
+    background: var(--chip-fill);
+}
+
+.path-nav-chip-edit-filter:hover {
+    color: var(--accent-text);
+}
+
+.path-nav-chip-clear-filter:hover {
+    color: var(--danger-icon);
+}
+
+.path-nav-chip-clear-filter:focus-visible,
+.path-nav-chip-edit-filter:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* The global reset lives inside the field, pinned to its trailing edge, after the
+   chips it refers to, which is what says what it clears. It also belongs here
+   structurally: parked in the right-hand button cluster it slid all four icon buttons
+   75px sideways every time a filter became active. Inside a flex:1 box it cannot move
+   anything outside the field. */
+.path-nav-clear-all-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    height: 22px;
+    margin-left: var(--space-3);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--accent-highlight-border);
+    border-radius: var(--radius-sm);
+    background: var(--modified-bg);
+    color: var(--modified-text);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-label);
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.12s, color 0.12s;
+}
+
+/* The clear button is sized to the label's font rather than its own. At
+   --text-label the glyph's ink is 9px tall against the label's 10px, and centering
+   two boxes of different ink heights leaves the icon half a pixel high, which
+   rasterizes to a visible 1px lift. Matching the ink heights centers both on the same
+   line. */
+.path-nav-clear-all-btn i {
+    font-size: var(--text-sm);
+}
+
+/* It shows only while the reader's own filters narrow the view, so it carries the modified
+   mark: a mint edge and tint with mint text, as a changed field does. The tint deepens under
+   the pointer, and focus takes the chips' inset ring. A red outline read as a destructive
+   control, which it is not. */
+.path-nav-clear-all-btn:is(:hover, :focus-visible) {
+    background: var(--accent-highlight-bg-emphasis);
+    outline: none;
+}
+
+.path-nav-clear-all-btn:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.path-nav-clear-all-btn[hidden] {
+    display: none;
+}
+
+/* The Filter options button closes the field. It is always there, so it takes no
+   modified mark and draws no border, and the field's trailing edge never moves. */
+.path-nav-options-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    margin-left: var(--space-2);
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+}
+
+.path-nav-options-btn:is(:hover, [aria-expanded="true"]) {
+    background: var(--bg-hover);
+    color: var(--text-emphasis);
+}
+
+.path-nav-options-btn:focus-visible {
+    outline: none;
+    color: var(--text-emphasis);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.path-nav-dropdown-wrap {
+    position: relative;
+}
+
+/* The four jump lists are each a `popover popover--flush popover--end` under their button,
+   with menu rows, and the subfolder list under a breadcrumb chevron is a `menu`. The script
+   pins every one of them inside the window. Where the window is shorter than a list, its rows
+   scroll and its header and search stay in view. */
+.path-nav-dropdown {
+    max-width: calc(100vw - var(--space-8));
+}
+
+.path-nav-dropdown:not([hidden]),
+.path-nav-dropdown > [data-jump-list] {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.path-nav-dropdown--wide {
+    min-width: 360px;
+}
+
+/* Task Results cuts a long scope short rather than widening the panel to fit it. */
+.path-nav-dropdown--results {
+    width: 470px;
+}
+
+.path-nav-dropdown--recent {
+    min-width: 280px;
+    max-width: min(800px, 100vw - var(--space-8));
+}
+
+/* Favorites holds shorthand names, so it is the one narrow list. A long label
+   ellipsizes rather than widening the panel to fit. The add/edit form takes the width
+   back for as long as it is open, because its inline icon grid needs 360px. */
+.path-nav-dropdown--narrow {
+    min-width: 240px;
+    max-width: 240px;
+}
+
+.path-nav-dropdown--narrow.path-nav-favorites-panel--form-open {
+    min-width: 360px;
+    max-width: 360px;
+}
+
+/* Tags jump list
+   Same `menu-row` as Favorites. The link comes first, then a control that never
+   applies the filter it sits on. The thumbtack is always visible, because a pin the
+   user has to hover to find is a pin they will not find. */
+/* The first visible unpinned row separates the two tag groups. */
+.path-nav-tag-row--group-start {
+    margin-top: var(--space-3);
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-3);
+}
+
+.path-nav-tag-count {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+/* An unused tag stays in the list. Its zero is muted rather than absent, because
+   "no titles carry this yet" is the answer the row is there to give. */
+.path-nav-tag-count.is-empty {
+    opacity: 0.45;
+}
+
+.path-nav-tag-pin-btn {
+    flex-shrink: 0;
+    opacity: 0.35;
+}
+
+.path-nav-tag-pin-btn:hover {
+    opacity: 1;
+}
+
+.path-nav-tag-pin-btn.is-pinned {
+    opacity: 1;
+    color: var(--accent-text);
+}
+
+/* The active task-results view was a bespoke teal pill in the right-hand button
+   cluster. It is a filter like any other, because it scopes the table to one job's
+   output, so it is a path-nav filter chip beside the search, preset and library ones,
+   and the cluster it vacated no longer changes width. See pathNavFilterChips(). */
+
+/* Narrow viewports
+   With a hard floor under the field, something else has to give below ~1000px.
+   Back/forward go first: they are the only controls in the bar with an exact
+   equivalent elsewhere (the browser's own back/forward), and Up still walks the
+   tree. */
+/* At a narrow width this is shedding priority 4. History is a secondary action and
+   the same listing is reachable from the path-nav menu. See STYLE_GUIDELINES
+   §12. */
+@media (width < 960px) {
+    .path-nav-btn--history {
+        display: none;
+    }
+}
+
+/* The path bar stands in for the folder in view while files are dragged over
+   anything that is not a folder row. See drop-import.js. It is a ring in the highlight,
+   as a folder row a drop would land in is, and a ring rather than a fill, so that the
+   bar's own focus-within border still reads. */
+.path-nav-input-wrap.is-drop-target {
+    border-color: var(--accent-highlight);
+    box-shadow: 0 0 0 2px var(--accent-highlight-border);
+}

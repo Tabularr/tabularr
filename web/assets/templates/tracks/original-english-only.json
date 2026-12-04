@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Original & English Only",
+  "category": "Language",
+  "description": "Keeps audio and subtitles in the title's original language and in English, and tracks with no language, and removes the rest. Original audio comes first and becomes the default. Forced subtitles such as Signs come first, then full English subtitles, which become the default. Commentary and audio description come last. A file with none of them keeps all its tracks of that type.",
+  "keywords": [
+    "original",
+    "english",
+    "remove",
+    "languages",
+    "foreign"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "keep": {
+        "mode": "only",
+        "languages": [
+          "original",
+          "en"
+        ],
+        "if_none_match": "keep_all"
+      },
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "original",
+              "en"
+            ]
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    },
+    "text": {
+      "keep": {
+        "mode": "only",
+        "languages": [
+          "original",
+          "en"
+        ],
+        "if_none_match": "keep_all"
+      },
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "forced",
+            "direction": "first"
+          },
+          {
+            "by": "language",
+            "values": [
+              "en",
+              "original"
+            ]
+          },
+          {
+            "by": "sdh",
+            "direction": "last"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      },
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      }
+    }
+  }
+}

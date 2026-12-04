@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<artist>
+  <biography>Line one.
+Line two &amp; .</biography>
+  <outline>Line one.
+Line two &amp; .</outline>
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-25 12:16:40</dateadded>
+  <title>Lanternfish</title>
+  <formed>1998-04-05</formed>
+  <enddate>2010-06-07</enddate>
+  <runtime>0</runtime>
+  <genre>Ambient</genre>
+  <genre>Drone</genre>
+  <style>Dark Ambient</style>
+  <style>Field Recording</style>
+  <art />
+  <disbanded>2010-06-07</disbanded>
+  <album>
+    <title>First Light (2001)</title>
+  </album>
+</artist>

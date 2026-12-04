@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Cli;
+
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
+use App\Tasks\Cli\BatchProgressBridge;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use Tests\Support\Tasks\CliSignalFunctions;
+
+/** Signal hooks install together and return to their default handlers during teardown. */
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
+final class BatchProgressBridgeSignalTest extends TestCase
+{
+    use \Tests\Support\Logging\AssertsNormalLogs;
+
+    /** Registration installs one handler for both signals and teardown restores their defaults. */
+    public function testSignalHandlersInstallAndResetTogether(): void
+    {
+        require dirname(__DIR__, 3) . '/Support/Tasks/CliSignalFunctions.php';
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        $bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), self::createStub(TaskJobLifecycleRepository::class), self::createStub(MercurePublisher::class), $logger, new ResultHandler($logger), self::createStub(DiscoveredFilesRecorder::class));
+        $level = ob_get_level();
+        $bridge->register(42, 'test-task', ['/m']);
+        try {
+            $handler = (new ReflectionProperty($bridge, 'signalHandler'))->getValue($bridge);
+            $installed = CliSignalFunctions::$handlers;
+
+        } finally {
+            $bridge->teardown();
+        }
+        self::assertSame([
+            true, true, [[SIGINT, $handler], [SIGTERM, $handler]],
+            [[SIGINT, $handler], [SIGTERM, $handler], [SIGINT, SIG_DFL], [SIGTERM, SIG_DFL]], null, $level,
+        ], [CliSignalFunctions::$async, is_callable($handler), $installed, CliSignalFunctions::$handlers, (new ReflectionProperty($bridge, 'signalHandler'))->getValue($bridge), ob_get_level()], 'signal-hooks');
+    }
+    /** The signal handler exits its child process after recording an informational cancellation. */
+    public function testSignalCancellationProducesNoHealthEvent(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . ';'
+            . 'require ' . var_export($root . '/tests/Support/Tasks/CliSignalFunctions.php', true) . ';'
+            . <<<'PHP'
+            $probe = new class('runProbe') extends \PHPUnit\Framework\TestCase {
+                public function runProbe(): void
+                {
+                    $logger = new \Tests\Support\Logging\SpyLogger();
+                    $jobs = self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class);
+                    $jobs->method('markFinished')->willReturn(\App\Core\Models\Result::success());
+                    $jobs->method('finalizeUnresolvedJobFiles')->willReturn(\App\Core\Models\Result::successWithInt(0));
+                    $jobs->method('updateProgress')->willReturn(\App\Core\Models\Result::success());
+                    $mercure = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
+                    $mercure->method('publishTaskEvent')->willReturn(\App\Core\Models\Result::success());
+                    $bridge = new \App\Tasks\Cli\BatchProgressBridge(
+                        new \App\Core\Utils\SystemMonotonicClock(), $jobs, $mercure, $logger,
+                        new \App\Core\Utils\ResultHandler($logger),
+                        self::createStub(\App\Tasks\Batch\Progress\DiscoveredFilesRecorder::class),
+                    );
+                    $bridge->register(42, 'test-task', ['/m']);
+                    register_shutdown_function(static function () use ($logger): void {
+                        fwrite(STDOUT, json_encode($logger->entries, JSON_THROW_ON_ERROR));
+                    });
+                    $handler = (new \ReflectionProperty($bridge, 'signalHandler'))->getValue($bridge);
+                    $handler(SIGINT);
+                }
+            };
+            $probe->runProbe();
+            PHP;
+        $process = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code]);
+        self::assertSame(130, $process->run(), $process->getErrorOutput());
+        $entries = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        self::assertIsArray($entries);
+        foreach ($entries as $entry) {
+            self::assertIsArray($entry);
+            self::assertArrayHasKey('level', $entry);
+            self::assertArrayHasKey('message', $entry);
+            self::assertIsString($entry['level']);
+            self::assertIsString($entry['message']);
+            $logger->log(\App\Core\Models\LogLevel::from($entry['level']), $entry['message']);
+        }
+        $this->assertNormalLog($logger, 'The task is being canceled after a stop signal.');
+        self::assertContains('Stop signal: SIGINT (Ctrl+C). Task run: 42.', $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
+    }
+
+}

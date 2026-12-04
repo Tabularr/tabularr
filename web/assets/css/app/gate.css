@@ -1,0 +1,226 @@
+/* The migration gate.
+   These styles serve the pages the app shows while it is holding requests back. See
+   src/Web/Views/layout-gate.php. Only tokens.css, base.css, and the progress, spinner, card,
+   and button components load alongside this, so nothing here relies on another component,
+   because the gate shell renders when the rest of the app cannot. The gate's box is
+   `card card--lg card--raised`, with `card--danger` once the gate reports a failure. */
+
+/* The body is base.css's `standalone-shell`, which sets the typography and colors and
+   centers `.gate-shell` in the window. */
+.gate-shell {
+    width: 100%;
+    max-width: 640px;
+}
+
+.gate-title {
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-lg);
+    color: var(--text-emphasis);
+}
+
+.gate-lead {
+    margin: 0 0 var(--space-6);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+/* The step line under the progress bar */
+
+.gate-progress-label {
+    margin: var(--space-4) 0 0;
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.gate-step-label {
+    color: var(--text-emphasis);
+}
+
+/* The title of a wait, beside the logo, as the title of a busy panel is. The logo is centered
+   on the title's first line, and the title's own margin moves to the pair. */
+.gate-busy {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-6);
+    margin-bottom: var(--space-5);
+    font-size: var(--text-lg);
+}
+
+.gate-busy > .gate-title {
+    margin: 0;
+}
+
+.gate-busy > .spinner {
+    margin-top: calc((1lh - var(--spinner-size)) / 2);
+}
+
+/* Failure detail */
+
+.gate-facts {
+    margin: 0 0 var(--space-6);
+    display: grid;
+    gap: var(--space-3);
+}
+
+.gate-fact {
+    display: flex;
+    gap: var(--space-4);
+    font-size: var(--text-label);
+}
+
+.gate-fact dt {
+    color: var(--text-muted);
+    min-width: 9rem;
+}
+
+.gate-fact dd {
+    margin: 0;
+    color: var(--text);
+}
+
+.gate-error-label {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-label);
+    color: var(--text-muted);
+}
+
+/* A database error message is wide and must never widen the page. */
+.gate-error {
+    margin: 0 0 var(--space-6);
+    padding: var(--space-5);
+    max-height: 220px;
+    overflow: auto;
+    background: var(--bg-surface);
+    border: 1px solid var(--danger-border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The sentence a visitor reads in place of a message that can name folders, which they may not read. */
+.gate-error-hidden {
+    margin: 0 0 var(--space-6);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+.gate-next {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+}
+
+.gate-next-title {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-base);
+    color: var(--text-emphasis);
+}
+
+.gate-steps {
+    margin: 0;
+    padding-left: var(--space-7);
+    color: var(--text);
+    line-height: 1.6;
+}
+
+.gate-steps li + li {
+    margin-top: var(--space-3);
+}
+
+.gate-steps code {
+    overflow-wrap: anywhere;
+}
+
+.gate-foot {
+    margin: var(--space-6) 0 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+/* The database recovery page: a list of backups to choose from and the buttons that act. */
+
+.gate-form .gate-next + .gate-next {
+    margin-top: var(--space-8);
+}
+
+.gate-backups {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    gap: var(--space-3);
+    max-height: 260px;
+    overflow: auto;
+}
+
+.gate-backup {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--space-5);
+    align-items: baseline;
+    padding: var(--space-4) var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    cursor: pointer;
+}
+
+.gate-backup input:checked + .gate-backup-name {
+    color: var(--accent);
+}
+
+.gate-backup-name {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--text-emphasis);
+    overflow-wrap: anywhere;
+}
+
+.gate-backup-meta {
+    grid-column: 2;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.gate-field {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.gate-field-label {
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+}
+
+.gate-input {
+    height: var(--ctl-height);
+    padding: 0 var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+}
+
+.gate-hint {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.gate-fields {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-5);
+}
+
+.gate-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+    margin-top: var(--space-8);
+}

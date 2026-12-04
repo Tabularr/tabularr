@@ -1,0 +1,356 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools\Provisioning;
+
+use App\Core\Files\FolderListing;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\ResultHandler;
+use FilesystemIterator;
+
+/**
+ * Installs a pinned upstream tool package into the data root, idempotently.
+ *
+ * The sequence is fixed, and the order of the first two steps is the security property:
+ *
+ *   1. download to staging, never into the activated directory
+ *   2. verify the SHA-256, before a single entry is unpacked
+ *   3. extract into staging
+ *   4. check that the executables the catalog promised are there
+ *   5. activate by `rename()`, so a reader sees the old tree or the new one
+ *   6. write the marker last, so a marker always describes a complete install
+ *   7. sweep staging
+ *
+ * Verification precedes extraction because extraction is the step that writes
+ * attacker-influenced names to disk.
+ *
+ * Writing the marker last makes every caller safe to run concurrently and repeatedly. An
+ * install interrupted at any point leaves either no package directory or the previous one,
+ * never a marker claiming something that is not there. The installer checkbox, the in-app
+ * button and the command line therefore need no locking between them.
+ */
+final class ToolInstaller
+{
+    /**
+     * The catalog is not injected. This class installs a {@see ToolDownload} it is handed,
+     * and the caller decides which one. That keeps what is pinned, a data question answered
+     * by {@see ToolDownloadCatalog}, apart from how it is installed. It also lets these
+     * mechanics be tested against small fixture archives rather than the 34 MB pinned ones.
+     */
+    public function __construct(
+        private readonly ToolDownloader $downloader,
+        private readonly ArchiveExtractor $extractor,
+        private readonly ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * The version currently installed for a package, or null when nothing is.
+     *
+     * Reads the marker rather than probing for the executable, because a binary that exists
+     * does not say which release it came from. The read lives in {@see ToolInstallMarker} so
+     * the settings page can ask the same question without owning a downloader.
+     */
+    public function installedVersion(ToolPackage $package): ?string
+    {
+        $version = ToolInstallMarker::version($package, $problem);
+        Result::success($problem ?? '', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);
+        return $version;
+    }
+
+    /** Whether the installed copy is the one this download describes. */
+    public function isCurrent(ToolDownload $download): bool
+    {
+        return $this->installedVersion($download->package) === $download->version;
+    }
+
+    /**
+     * Installs or re-installs one package.
+     *
+     * Returns a no-op rather than a failure when the pinned version is already installed,
+     * so a caller that always asks for all three need not know which are present.
+     *
+     * @param null|callable(int, int): void $onProgress  (bytesReceived, bytesExpected)
+     * @return Result<null>
+     */
+    public function install(ToolDownload $download, ?callable $onProgress = null): Result
+    {
+        $package = $download->package;
+
+        if ($this->isCurrent($download)) {
+            return Result::noOp("{$package->label()} {$download->version} is already installed.");
+        }
+
+        $this->sweepStaging();
+
+        $stagingDir = ManagedToolPaths::stagingRoot() . DIRECTORY_SEPARATOR
+            . $package->value . '-' . bin2hex(random_bytes(6));
+
+        if (!$this->makeDirectory($stagingDir)) {
+            return Result::fileSystemFailure(
+                "Could not create the staging directory {$stagingDir}. Is the data root writable?",
+            );
+        }
+
+        try {
+            return $this->installInto($download, $stagingDir, $onProgress);
+        } finally {
+            // Staging is not something anyone should find later. On success the activated
+            // tree has already been renamed out of here, so this removes only leftovers.
+            $this->removeTree($stagingDir);
+        }
+    }
+
+    /**
+     * @param null|callable(int, int): void $onProgress
+     * @return Result<null>
+     */
+    private function installInto(ToolDownload $download, string $stagingDir, ?callable $onProgress): Result
+    {
+        $archivePath = $stagingDir . DIRECTORY_SEPARATOR . 'download.' . $download->archiveExtension();
+
+        $downloaded = $this->downloader->download($download, $archivePath, $onProgress);
+        if ($downloaded->isFailure()) {
+            return $downloaded;
+        }
+
+        $verified = $this->verify($download, $archivePath);
+        if ($verified->isFailure()) {
+            return $verified;
+        }
+
+        $extractDir = $stagingDir . DIRECTORY_SEPARATOR . 'extract';
+        if (!$this->makeDirectory($extractDir)) {
+            return Result::fileSystemFailure("Could not create {$extractDir}.");
+        }
+
+        $extracted = $this->extractor->extract($archivePath, $extractDir);
+        if ($extracted->isFailure()) {
+            return $extracted;
+        }
+
+        // The wrapper directory, where the archive has one, is stripped by activating the
+        // directory inside it rather than by moving files about. One rename either way,
+        // and nothing is copied.
+        $sourceDir = $extractDir;
+        if ($download->stripPrefix !== '') {
+            $sourceDir = $extractDir . DIRECTORY_SEPARATOR
+                . rtrim(str_replace('/', DIRECTORY_SEPARATOR, $download->stripPrefix), DIRECTORY_SEPARATOR);
+
+            if (!is_dir($sourceDir)) {
+                return Result::unexpectedValueFailure(
+                    "The {$download->package->label()} archive did not contain the expected directory "
+                    . "'{$download->stripPrefix}'. The upstream layout has changed; the catalog entry needs updating.",
+                );
+            }
+        }
+
+        $missing = $this->missingExecutables($download, $sourceDir);
+        if ($missing !== []) {
+            return Result::unexpectedValueFailure(
+                "The {$download->package->label()} archive is missing the expected executable(s): "
+                . implode(', ', $missing) . '. The upstream layout has changed; the catalog entry needs updating.',
+            );
+        }
+
+        $activated = $this->activate($download->package, $sourceDir);
+        if ($activated->isFailure()) {
+            return $activated;
+        }
+
+        $marked = $this->writeMarker($download);
+        if ($marked->isFailure()) {
+            return $marked;
+        }
+
+        return Result::success(
+            "Installed {$download->package->label()} {$download->version} into "
+            . ManagedToolPaths::packageDir($download->package),
+        );
+    }
+
+    /** @return Result<null> */
+    private function verify(ToolDownload $download, string $archivePath): Result
+    {
+        $actualSize = @filesize($archivePath);
+        if ($actualSize !== $download->bytes) {
+            return Result::fileSizeFailure(sprintf(
+                'The %s download is %s bytes; %d were expected. The upstream file has changed, so '
+                . 'this refuses to install it.',
+                $download->package->label(),
+                is_int($actualSize) ? (string) $actualSize : 'an unknown number of',
+                $download->bytes,
+            ));
+        }
+
+        // Streamed rather than file_get_contents(), so the archive is never held in memory.
+        $actual = @hash_file('sha256', $archivePath);
+        if (!is_string($actual)) {
+            return Result::fileSystemFailure("Could not hash the downloaded file {$archivePath}.");
+        }
+
+        if (!hash_equals($download->sha256, strtolower($actual))) {
+            return Result::unexpectedValueFailure(sprintf(
+                'The %s download does not match its expected SHA-256 (expected %s, got %s). '
+                . 'Nothing was installed.',
+                $download->package->label(),
+                $download->sha256,
+                strtolower($actual),
+            ));
+        }
+
+        return Result::success('Checksum verified.');
+    }
+
+    /**
+     * Swap the staged tree in as the package directory.
+     *
+     * An existing install is moved aside first, because `rename()` will not replace a
+     * non-empty directory on Windows. Moving the old copy out, the new one in, then
+     * deleting the old keeps the window where neither exists as short as two renames. The
+     * old copy is never deleted until the new one is in place.
+     *
+     * @return Result<null>
+     */
+    private function activate(ToolPackage $package, string $sourceDir): Result
+    {
+        $target = ManagedToolPaths::packageDir($package);
+        if (!$this->makeDirectory(dirname($target))) {
+            return Result::fileSystemFailure('Could not create ' . dirname($target) . '.');
+        }
+
+        $displaced = null;
+        if (is_dir($target)) {
+            $displaced = ManagedToolPaths::stagingRoot() . DIRECTORY_SEPARATOR
+                . $package->value . '-replaced-' . bin2hex(random_bytes(6));
+
+            if (!$this->makeDirectory(ManagedToolPaths::stagingRoot()) || !@rename($target, $displaced)) {
+                return Result::fileSystemFailure(
+                    "Could not move the existing {$package->label()} install aside. "
+                    . 'Is one of its executables running?',
+                );
+            }
+        }
+
+        if (!@rename($sourceDir, $target)) {
+            // Put the old install back rather than leaving the user with neither.
+            if ($displaced !== null) {
+                @rename($displaced, $target);
+            }
+
+            return Result::fileSystemFailure("Could not move the new {$package->label()} install into {$target}.");
+        }
+
+        if ($displaced !== null) {
+            $this->removeTree($displaced);
+        }
+
+        return Result::success('Activated.');
+    }
+
+    /** @return Result<null> */
+    private function writeMarker(ToolDownload $download): Result
+    {
+        $encoded = Json::encodeValue([
+            'package'     => $download->package->value,
+            'version'     => $download->version,
+            'source'      => $download->url,
+            'sha256'      => $download->sha256,
+            'installedAt' => gmdate('c'),
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+        if (!is_string($encoded)) {
+            return Result::invalidJsonFailure('Could not encode the tool install marker.');
+        }
+
+        $path = ManagedToolPaths::markerPath($download->package);
+        if (@file_put_contents($path, $encoded . "\n") === false) {
+            return Result::fileSystemFailure("Could not write the install marker {$path}.");
+        }
+
+        return Result::success('Marker written.');
+    }
+
+    /** @return list<string> */
+    private function missingExecutables(ToolDownload $download, string $sourceDir): array
+    {
+        $missing = [];
+        foreach ($download->executables as $toolValue => $relative) {
+            $path = $sourceDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+            if (!is_file($path)) {
+                $missing[] = $toolValue;
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * Remove anything left in staging by an earlier run.
+     *
+     * A crash between extraction and activation leaves a directory that nothing looks at
+     * again but which can hold hundreds of megabytes. Sweeping at the start of an install,
+     * rather than only in the `finally` of the run that created it, cleans up after a
+     * process that was killed outright.
+     */
+    private function sweepStaging(): void
+    {
+        $root = ManagedToolPaths::stagingRoot();
+        if (!is_dir($root)) {
+            return; // The ordinary first install. Asking FolderListing::scan() to prove it costs a warning.
+        }
+
+        $entries = @FolderListing::scan($root);
+        if ($entries === false) {
+            return;
+        }
+
+        foreach ($entries as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+
+            $this->removeTree($root . DIRECTORY_SEPARATOR . $entry);
+        }
+    }
+
+    private function makeDirectory(string $path): bool
+    {
+        return is_dir($path) || @mkdir($path, 0o755, true) || is_dir($path);
+    }
+
+    private function removeTree(string $path): void
+    {
+        if (is_file($path) || is_link($path)) {
+            @unlink($path);
+
+            return;
+        }
+
+        if (!is_dir($path)) {
+            return;
+        }
+
+        // SKIP_DOTS rather than comparing against '.' and '..' by hand. This is a recursive
+        // delete running as the service account, so a wrong comparison means unbounded
+        // recursion into `.`, or a delete walking up through `..` into the directory holding
+        // every installed tool. An iterator that never yields them cannot have that bug.
+        if (!is_readable($path)) {
+            return; // A tree we cannot list is one we must not half-remove.
+        }
+
+        $entries = new FilesystemIterator(
+            $path,
+            FilesystemIterator::SKIP_DOTS | FilesystemIterator::CURRENT_AS_PATHNAME,
+        );
+
+        foreach ($entries as $entry) {
+            $this->removeTree((string) $entry);
+        }
+
+        @rmdir($path);
+    }
+}

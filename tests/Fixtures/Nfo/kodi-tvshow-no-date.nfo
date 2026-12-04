@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<tvshow>
+    <title>Firefly</title>
+    <showtitle>Firefly</showtitle>
+    <sorttitle>Firefly</sorttitle>
+    <userrating>0</userrating>
+    <top250>0</top250>
+    <season>1</season>
+    <episode>2</episode>
+    <displayseason>-1</displayseason>
+    <displayepisode>-1</displayepisode>
+    <outline></outline>
+    <plot></plot>
+    <tagline></tagline>
+    <runtime>0</runtime>
+    <mpaa></mpaa>
+    <playcount>0</playcount>
+    <lastplayed></lastplayed>
+    <id></id>
+    <premiered>1970-01-01</premiered>
+    <year>1970</year>
+    <status></status>
+    <code></code>
+    <aired></aired>
+    <trailer></trailer>
+    <resume>
+        <position>0.000000</position>
+        <total>0.000000</total>
+    </resume>
+    <dateadded>2026-11-26 03:50:00</dateadded>
+</tvshow>

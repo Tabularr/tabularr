@@ -1,0 +1,42 @@
+[2026-11-24T18:00:50+0000] [PACMAN] Running 'pacman -U --noconfirm ./Tabularr.0.1.0.13346-beta.x86_64.pkg.tar.zst'
+[2026-11-24T18:00:50+0000] [ALPM] transaction started
+[2026-11-24T18:00:51+0000] [ALPM] installed tabularr (0.1.0.13346beta-1)
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] Creating group 'tabularr' with GID 969.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] Creating user 'tabularr' (Tabularr service account) with UID 969 and GID 969.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] [tabularr] created the data folder /var/lib/tabularr
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] Tabularr asks for claim code 2222-3333-4444-5555 when it is first opened.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] It is also in /var/lib/tabularr/claim-code.txt.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] Created the settings file, /var/lib/tabularr/config.json.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] Wrote the web server's settings to /var/lib/tabularr/runtime/Caddyfile.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]   Some media tools are missing. Tabularr runs without them, and these wait:
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     ffmpeg       converting files, and playing them in the browser
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     mediainfo    reading what is inside each file
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     mkvmerge     editing and extracting tracks in MKV files
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     inotifywait  noticing a changed file at once (scheduled scans still run)
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]   This command installs them:
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     sudo pacman -Syu --needed ffmpeg mediainfo mkvtoolnix-cli inotify-tools
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]   To use copies kept elsewhere, set their paths in Settings → Media Tools,
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]   under Custom Executable Paths.
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] --------------------------------------------------------------------------
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]   Tabularr v0.1.0.13346-beta is installed. Start it now and at every boot with:
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     sudo systemctl enable --now tabularr
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     Then open      http://localhost:7676/
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     Claim code     2222-3333-4444-5555   (asked for when it is first opened)
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     Print it again sudo cat /var/lib/tabularr/claim-code.txt
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     Data folder    /var/lib/tabularr   (settings, databases, and logs)
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     See its state  systemctl status tabularr
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET]     Read its log   sudo journalctl -u tabularr -e
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] --------------------------------------------------------------------------
+[2026-11-24T18:00:51+0000] [ALPM-SCRIPTLET] 
+[2026-11-24T18:00:51+0000] [ALPM] transaction completed

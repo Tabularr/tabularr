@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<movie>
+  <plot><![CDATA[Movie plot (edited)]]></plot>
+  <outline><![CDATA[The tagline]]></outline>
+  <customrating>LabRating</customrating>
+  <lockdata>false</lockdata>
+  <dateadded>2001-01-01 00:00:00</dateadded>
+  <title>Lab Movie</title>
+  <originaltitle>Orig title</originaltitle>
+  <actor>
+    <name>Ann Actor</name>
+    <role>Pilot</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Bo Guest</name>
+    <role>Cook</role>
+    <type>GuestStar</type>
+  </actor>
+  <director>Dana Director</director>
+  <writer>Wren Writer</writer>
+  <writer>Wes Writer</writer>
+  <credits>Wren Writer</credits>
+  <credits>Wes Writer</credits>
+  <trailer>https://example.invalid/t</trailer>
+  <rating>6.6</rating>
+  <year>2001</year>
+  <sorttitle>Lab Movie</sorttitle>
+  <mpaa>Australia:MA</mpaa>
+  <imdbid>tt9992002</imdbid>
+  <tmdbid>99920001</tmdbid>
+  <language>en</language>
+  <countrycode>CA</countrycode>
+  <premiered>2001-02-03</premiered>
+  <releasedate>2001-02-03</releasedate>
+  <criticrating>88</criticrating>
+  <runtime>20</runtime>
+  <tagline>The tagline</tagline>
+  <country>Canada</country>
+  <genre>One</genre>
+  <genre>Two</genre>
+  <studio>StudioA</studio>
+  <studio>StudioB</studio>
+  <tag>NfoTag</tag>
+  <set>
+    <name>Lab Set</name>
+  </set>
+  <uniqueid type="tmdb">99920001</uniqueid>
+  <uniqueid type="imdb">tt9992002</uniqueid>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>711</bitrate>
+        <width>128</width>
+        <height>72</height>
+        <aspect>16:9</aspect>
+        <aspectratio>16:9</aspectratio>
+        <framerate>0.2</framerate>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+        <duration>20</duration>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <micodec>aac</micodec>
+        <bitrate>192000</bitrate>
+        <scantype>progressive</scantype>
+        <channels>1</channels>
+        <samplingrate>8000</samplingrate>
+        <default>False</default>
+        <forced>False</forced>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+</movie>

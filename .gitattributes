@@ -1,0 +1,53 @@
+# The whole repository is LF, as docs/CODING_STANDARDS.md states.
+#
+# Without this rule a clone with core.autocrlf=true, the Git for Windows default, checks
+# every script out with CRLF. The shebang then reads `#!/usr/bin/env bash\r`, and
+# build-deb.sh stops with `env: 'bash\r': No such file or directory` (exit 127). An older
+# checkout keeps the LF files it was given, so the fault shows only in a fresh clone, which
+# is every new contributor's and every release build's.
+* text=auto eol=lf
+
+# The one exception: cmd.exe mis-parses labels and goto in a batch file with LF
+# endings, so the double-clickable build wrapper must stay CRLF on disk.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Fixtures are byte-exact data, not source. SubRip subtitles and the captured
+# console output quoting them carry CRLF *as content*; normalizing would rewrite
+# the very bytes the tests assert on.
+tests/Fixtures/** -text
+
+# The list of common passwords ships as its publisher wrote it, and CommonPasswordsTest pins
+# its SHA-256. A diff of its 303,872 lines tells a reader nothing.
+src/Web/Security/CommonPasswords/** -text -diff
+
+# The public half of the package repository's signing key.
+*.gpg binary
+
+# A CHANGELOG merge keeps the lines both sides add. Every branch adds its entry at the
+# top of a section, so the default merge conflicts on each landing.
+CHANGELOG.md merge=union
+
+# The repository carries `.claude/launch.json`, because every worktree needs the preview
+# servers it defines, and nothing else under `.claude`. A package and a source download need
+# neither, and both leave it out by this line.
+.claude           export-ignore
+# A config.json left here seeds a new data root, and it holds credentials.
+src/Config/config.json export-ignore
+
+# GitHub folds the diffs of files a tool writes and leaves them out of the language count.
+api/openapi.json         linguist-generated
+site/data/tasks.json     linguist-generated
+THIRD-PARTY-NOTICES.txt  linguist-generated
+brand/logo/kit/**        linguist-generated
+# The players, the htmx build and the fonts are other projects' files, shipped as published.
+web/assets/htmx/**       linguist-vendored
+web/assets/shaka/**      linguist-vendored
+web/assets/js/jassub*    linguist-vendored
+web/assets/js/libbitsub*   linguist-vendored
+web/assets/js/libbitsub/** linguist-vendored
+web/assets/fontawesome/** linguist-vendored
+web/assets/fonts/**      linguist-vendored
+
+# The disk image window's layout is a Finder .DS_Store that build-app.sh copies byte for byte.
+deploy/macos/dmg-window.DS_Store binary

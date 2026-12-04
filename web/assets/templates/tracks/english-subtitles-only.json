@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "English Subtitles Only",
+  "category": "Subtitles",
+  "description": "Keeps English subtitles, and those with no language, and removes the rest. A file with neither keeps all its subtitles.",
+  "keywords": [
+    "english",
+    "remove",
+    "languages",
+    "foreign",
+    "subtitles"
+  ],
+  "config": {
+    "version": 2,
+    "text": {
+      "keep": {
+        "mode": "only",
+        "languages": [
+          "en"
+        ],
+        "if_none_match": "keep_all"
+      }
+    }
+  }
+}

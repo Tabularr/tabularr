@@ -1,0 +1,486 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Processors;
+
+use App\Config\Cli\RunOptions;
+use App\Config\LibraryPathSpelling;
+use App\Config\Model\MediaKind;
+use App\Config\Registry\LibraryRegistry;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\PathNormalizer;
+use App\Library\Files\LiveFileSnapshotRepository;
+use App\Library\Paths\MediaTypeClassifier;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\SidecarFiles;
+use App\Library\Scanner\FileSearch;
+use App\MediaInfo\Filter\FilterPrefilter;
+use App\MediaInfo\Filter\FilterSqlCompiler;
+use App\Tasks\Batch\Contracts\BatchProgressListener;
+use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
+use App\Tasks\Batch\Contracts\ProcessorInterface;
+use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
+use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
+use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Models\FileSource;
+use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Progress\NullBatchProgressListener;
+use App\Tasks\Facts\LiveFileQuery;
+
+/**
+ * Resolves which files a batch run processes and how they are grouped into batches. The
+ * two run back-to-back at the start of a run: file discovery, by filesystem scan, database
+ * query or explicit targets, and batch assembly into single, directory, title, season or
+ * all.
+ *
+ * Stateless. The only mutable state it touches is the injected FileSearch, whose results
+ * are drained and released here, and ProcessState, where the total item count is recorded.
+ */
+class BatchFileDiscoverer
+{
+    /** The placeholder prefix of the filter's bindings, apart from the `v` a task query takes. */
+    private const string FILTER_PLACEHOLDERS = 'mif';
+
+    public function __construct(
+        private readonly RunOptions                 $runOptions,
+        private readonly FileSearch                 $fileSearch,
+        private readonly LiveFileSnapshotRepository $liveFileSnapshotRepository,
+        private readonly TitlePathResolver          $titlePathResolver,
+        private readonly MediaTypeClassifier        $mediaTypeClassifier,
+        private readonly LoggerInterface            $logger,
+        private readonly ProcessState               $processState,
+        private readonly LibraryRegistry            $libraryRegistry,
+        private readonly FilterSqlCompiler          $filterSqlCompiler,
+        private readonly LiveFileQuery              $liveFileQuery,
+    ) {}
+
+    /**
+     * Run the appropriate search for this task, record the total item count on
+     * ProcessState, and return the discovered file paths. The FileSearch buffer is released
+     * before returning, because the file list can be large and FileSearch is a long-lived
+     * service in FrankenPHP worker mode.
+     *
+     * A processor that provides its own files is asked instead, and nothing is searched. It
+     * receives the run's `$claim`. Every other run walks or reads the library database as
+     * {@see source()} says, and a database read is narrowed by the run's MediaInfo filter
+     * wherever the filter compiles to SQL. A processor that takes a video's sidecars along when
+     * it renames or moves the video gets no sidecar as a file of its own, and the run counts
+     * the files that are left.
+     *
+     * @return string[]
+     */
+    public function discover(
+        ProcessorInterface     $processor,
+        string                 $effectiveSearchMode,
+        ?BatchProgressListener $listener = null,
+        ?FileMutationClaim     $claim = null,
+    ): array {
+        if ($processor instanceof ProvidesOwnFilesInterface) {
+            // A report from the library's history scopes its rows by the run's folders too.
+            if ($processor instanceof SettlesLibraryFilesInterface) {
+                $this->spellFoldersAsStored();
+            }
+            $files = $processor->provideFiles($listener ?? new NullBatchProgressListener(), $claim);
+            $this->processState->setTotalItems(count($files));
+            $this->processState->setScopeFileCount(count($files));
+
+            return $files;
+        }
+
+        $this->logger->verbose("Searching for media files...");
+        $queryScopeFileCount = 0;
+        $allocator = new SqlPlaceholderAllocator(self::FILTER_PLACEHOLDERS);
+        $prefilter = $this->compileFilter($allocator);
+
+        $relocated = [];
+        if ($this->source($processor, $effectiveSearchMode, $prefilter) === SearchMode::FILESYSTEM) {
+            $this->fileSearch->search();
+            $unseen = $this->fileSearch->getUnseenFiles();
+            $relocated = self::relocatedOf($processor, $unseen);
+            $this->processState->setUnseenFiles(array_values(array_diff($unseen, $relocated)));
+        } else {
+            $this->spellFoldersAsStored();
+            $directories = $this->runOptions->getDirectories();
+            $queryScopeFileCount = $this->liveFileSnapshotRepository->getLiveFileCount($directories);
+            $query = $this->libraryQuery($processor, $effectiveSearchMode, $prefilter, $allocator);
+            $pathsResult = $this->liveFileSnapshotRepository->getLiveFilePathsFromQuery($query);
+            if ($pathsResult->isFailure()) {
+                $this->logger->error("The library database could not list the run's files: " . $pathsResult->getMessage(), LogCategory::forClass(self::class));
+            }
+            $dbPaths = $pathsResult->isSuccess() ? $pathsResult->getValue() : [];
+            /** @var string[] $dbPaths */
+            $this->fileSearch->searchFromPaths(self::underDirectories($dbPaths, $directories));
+        }
+        $this->logger->verbose("Done searching for media files...");
+
+        $this->processState->setTotalItems($this->fileSearch->getTotalFiles() + count($relocated));
+        $this->processState->setScopeFileCount(max($queryScopeFileCount, $this->fileSearch->getScopeFileCount() + count($relocated)));
+
+        $files = [...$this->fileSearch->getFiles(), ...$relocated];
+        if ($processor instanceof CarriesSidecarsInterface) {
+            $files = SidecarFiles::withoutSidecars(array_values($files));
+            $this->processState->setTotalItems(count($files));
+        }
+        if ($processor instanceof NarrowsFoundFilesInterface) {
+            $files = $processor->narrowFoundFiles(array_values($files));
+            $this->processState->setTotalItems(count($files));
+            $this->processState->setScopeFileCount(count($files));
+        }
+        if ($processor instanceof OrdersFoundFilesInterface) {
+            $files = $processor->orderFoundFiles(array_values($files));
+        }
+
+        // Release the path list immediately: it can hold tens of thousands of paths, and
+        // FileSearch is a long-lived service in FrankenPHP worker mode.
+        $this->fileSearch->clear();
+
+        return $files;
+    }
+
+    /**
+     * The named files that are not at their path but that the processor says are elsewhere now,
+     * such as the original of a split whose stopped install sent it to the trash. Each one stays an
+     * item under the path its library row holds, so Accept finishes the install on that row, and
+     * the item is checked where the file is now.
+     *
+     * @param list<string> $unseen
+     * @return list<string>
+     */
+    private static function relocatedOf(ProcessorInterface $processor, array $unseen): array
+    {
+        if (!$processor instanceof RelocatesSourcesInterface) {
+            return [];
+        }
+
+        return array_values(array_filter($unseen, static fn(string $path): bool => $processor->relocatedSource($path) !== null));
+    }
+
+    /**
+     * Where the run's files come from: `filesystem` for a walk, or the mode that reads the
+     * library database. Named files are always walked. Named folders and run_all are walked
+     * in `filesystem` mode. When File List Source leaves the choice to the task, they are read
+     * from the library instead if the run's MediaInfo filter compiles and every named folder
+     * is inside a library, because a folder outside every library holds no listed file.
+     */
+    public function source(ProcessorInterface $processor, string $effectiveSearchMode, ?FilterPrefilter $prefilter = null): string
+    {
+        if ($processor instanceof ProvidesOwnFilesInterface) {
+            return $effectiveSearchMode;
+        }
+        $runOptions = $this->runOptions;
+        // A filesystem run with no target reaches the walk, which says there is nothing to walk.
+        // A query-mode task with no query of its own lists the live files.
+        if (!SearchMode::walksTargets($runOptions, $effectiveSearchMode)) {
+            return $effectiveSearchMode === SearchMode::QUERY && !SearchMode::hasOwnQuery($effectiveSearchMode, $processor)
+                ? SearchMode::DATABASE
+                : $effectiveSearchMode;
+        }
+        if ($runOptions->getFiles() !== [] || FileSource::effective($runOptions) !== FileSource::AUTOMATIC) {
+            return SearchMode::FILESYSTEM;
+        }
+        $prefilter ??= $this->filterSqlCompiler->compile($runOptions->getFilters(), new SqlPlaceholderAllocator(self::FILTER_PLACEHOLDERS));
+        if ($prefilter === null) {
+            return SearchMode::FILESYSTEM;
+        }
+        foreach ($runOptions->getDirectories() as $directory) {
+            if ($this->libraryRegistry->findLibraryPathForPath($directory) === null) {
+                return SearchMode::FILESYSTEM;
+            }
+        }
+
+        return SearchMode::DATABASE;
+    }
+
+    /**
+     * Give each named folder a library holds the spelling its rows carry, so the queries that
+     * scope by the run's folders read the files a walk of them would. On Windows and macOS a
+     * folder named in another case or Unicode form is the same folder on disk, and another
+     * range of the path index. See {@see LibraryPathSpelling::storedFolder()}.
+     */
+    private function spellFoldersAsStored(): void
+    {
+        $named = $this->runOptions->getDirectories();
+        // One listing per directory, however many of the run's folders sit in it.
+        $listings = [];
+        $stored = array_map(function (string $directory) use (&$listings): string {
+            $owner = $this->libraryRegistry->findLibraryPathForPath($directory);
+
+            return $owner === null ? $directory : LibraryPathSpelling::storedFolder($owner, $directory, null, $listings);
+        }, $named);
+        if ($stored !== $named) {
+            $this->runOptions->replaceDirectories($stored);
+        }
+    }
+
+    /**
+     * The query that lists the run's files from the library database: the task's own query
+     * or the live files in the run's scope, each narrowed by the compiled filter.
+     */
+    private function libraryQuery(ProcessorInterface $processor, string $effectiveSearchMode, ?FilterPrefilter $prefilter, SqlPlaceholderAllocator $allocator): BuiltQuery
+    {
+        $query = SearchMode::hasOwnQuery($effectiveSearchMode, $processor) ? $processor->getSearchQuery() : null;
+        if ($query === null) {
+            return $this->liveFileQuery->select($prefilter === null ? SqlFragment::raw('1') : $prefilter->condition, $allocator);
+        }
+        if ($prefilter === null) {
+            return $query;
+        }
+        // A task query that names a placeholder like the filter's gets the filter compiled
+        // again under a prefix none of its names start with, which narrows it.
+        $narrowed = $prefilter->narrow($query)
+            ?? $this->filterSqlCompiler->compile($this->runOptions->getFilters(), new SqlPlaceholderAllocator(self::prefixUnusedBy($query)))?->narrow($query);
+
+        return $narrowed ?? $query;
+    }
+
+    /** A placeholder prefix that no name the query writes or binds starts with. */
+    private static function prefixUnusedBy(BuiltQuery $query): string
+    {
+        $prefix = self::FILTER_PLACEHOLDERS;
+        $names = $query->sql . ' ' . implode(' ', array_keys($query->bindings));
+        while (str_contains($names, ':' . $prefix)) {
+            $prefix .= 'x';
+        }
+
+        return $prefix;
+    }
+
+    /**
+     * The run's MediaInfo filter compiled to SQL, or null when no condition compiles. The
+     * conditions left to the per-file check are named in the log.
+     */
+    private function compileFilter(SqlPlaceholderAllocator $allocator): ?FilterPrefilter
+    {
+        $prefilter = $this->filterSqlCompiler->compile($this->runOptions->getFilters(), $allocator);
+        if ($prefilter !== null && $prefilter->perFile !== []) {
+            $this->logger->verbose('Checked file by file rather than in the library database: ' . implode(', ', $prefilter->perFile), LogCategory::forClass(self::class));
+        }
+
+        return $prefilter;
+    }
+
+    /**
+     * The paths at or under one of `$directories`, or every path when none is named. A task
+     * query scopes itself through QueryPathFilter, and this check holds for a query that
+     * does not, so a folder run never reaches a file outside its folders.
+     *
+     * @param string[] $paths
+     * @param string[] $directories
+     * @return string[]
+     */
+    private static function underDirectories(array $paths, array $directories): array
+    {
+        if ($directories === []) {
+            return $paths;
+        }
+        $roots = [];
+        foreach ($directories as $directory) {
+            $roots[] = rtrim(PathNormalizer::onDiskKey($directory), '/') . '/';
+        }
+
+        return array_values(array_filter($paths, static function (string $path) use ($roots): bool {
+            $key = PathNormalizer::onDiskKey($path);
+            foreach ($roots as $root) {
+                if (str_starts_with($key, $root)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
+    }
+
+    /**
+     * Assemble the file list into batches according to the effective batch mode.
+     *
+     * It yields rather than returning an array, because the one production caller
+     * ({@see BatchProcessor::run()}) only foreaches the result. Materializing the list costs
+     * a second full copy of the run on top of $files, which BatchProcessor holds until run
+     * teardown: about 95 MB in SINGLE mode on a 138,000-file library, where every batch is a
+     * four-key array wrapping one path. SINGLE is the engine's default mode.
+     *
+     * The grouped modes still build their grouping map first, which is inherent to
+     * grouping, but no longer stack a second array of batches on top of it.
+     *
+     * @param string[] $files
+     * @param string $mode
+     * @return iterable<int, array{paths: array<int, string>, mode: string, label: string, meta: array<string, string|null>}>
+     */
+    public function buildBatches(array $files, string $mode): iterable
+    {
+        if ($files === []) {
+            return;
+        }
+
+        if ($mode === BatchMode::ALL) {
+            yield [
+                'paths' => array_values($files),
+                'mode'  => BatchMode::ALL,
+                'label' => 'all',
+                'meta'  => [],
+            ];
+            return;
+        }
+
+        if ($mode === BatchMode::SINGLE) {
+            foreach ($files as $file) {
+                yield [
+                    'paths' => [$file],
+                    'mode'  => BatchMode::SINGLE,
+                    'label' => basename($file),
+                    'meta'  => [],
+                ];
+            }
+            return;
+        }
+
+        if ($mode === BatchMode::DIRECTORY) {
+            foreach ($this->groupPathsByDirectory($files) as $directoryPath => $directoryFiles) {
+                yield [
+                    'paths' => array_values($directoryFiles),
+                    'mode'  => BatchMode::DIRECTORY,
+                    'label' => $directoryPath,
+                    'meta'  => ['directoryPath' => $directoryPath],
+                ];
+            }
+            return;
+        }
+
+        $groupedByTitle = $this->groupPathsByTitle($files);
+
+        if ($mode === BatchMode::TITLE) {
+            foreach ($groupedByTitle as $titlePath => $titleFiles) {
+                yield [
+                    'paths' => array_values($titleFiles),
+                    'mode'  => BatchMode::TITLE,
+                    'label' => $titlePath,
+                    'meta'  => ['titlePath' => $titlePath],
+                ];
+            }
+            return;
+        }
+
+        foreach ($this->groupPathsBySeason($groupedByTitle) as $titlePath => $seasonGroups) {
+            foreach ($seasonGroups as $seasonKey => $seasonFiles) {
+                yield [
+                    'paths' => array_values($seasonFiles),
+                    'mode'  => BatchMode::SEASON,
+                    'label' => $titlePath . ' - ' . (string) $seasonKey,
+                    'meta'  => [
+                        'titlePath' => $titlePath,
+                        'seasonKey' => is_string($seasonKey) ? $seasonKey : null,
+                    ],
+                ];
+            }
+        }
+    }
+
+    /**
+     * Group the discovered files under the configured directory that owns each one, falling
+     * back to the file's own parent when no configured directory does.
+     *
+     * Both sides are made comparable first. The paths arriving here came out of the walk,
+     * which spells every one of them through {@see \App\Config\LibraryPathSpelling}: one
+     * separator convention, and the configured casing down to the library root. The
+     * configured directory is the raw `--dir` or target-path string the user, the API or a
+     * preset supplied. A byte comparison against that has two ways to answer no while both
+     * sides name one folder: a prefix joined with `DIRECTORY_SEPARATOR` reads `C:/lib\`
+     * against a path spelled `C:/lib/…` on Windows, and a case difference misses on every
+     * platform.
+     *
+     * A miss falls through to `dirname()`, so DIRECTORY mode then produces one batch per
+     * deepest folder instead of one per configured directory, each labeled with that
+     * folder. Correct files, wrong grouping, wrong labels, and a progress group per folder.
+     *
+     * @param string[] $paths
+     * @return array<string, array<int, string>>
+     */
+    private function groupPathsByDirectory(array $paths): array
+    {
+        // Spelled once rather than once per file: this loop is O(files x directories) and
+        // the walk hands over tens of thousands of paths.
+        $configuredDirectories = [];
+        foreach ($this->runOptions->getDirectories() as $directory) {
+            $normalized = PathNormalizer::normalize($directory);
+            if ($normalized !== '') {
+                $configuredDirectories[] = $normalized;
+            }
+        }
+
+        $grouped = [];
+        foreach ($paths as $path) {
+            $matchedDirectory = null;
+            foreach ($configuredDirectories as $directory) {
+                // Whether a directory owns a file is a filesystem-identity question rather
+                // than a byte-wise one, and this is the test
+                // {@see \App\Config\LibraryPathMatcher} uses to decide library ownership.
+                // It covers the file being the directory itself.
+                if (!PathNormalizer::isAncestorOrEqualOnDisk($directory, $path)) {
+                    continue;
+                }
+                // Nested configured directories: the deepest one owns the file, so a run
+                // scoped to both a library and a folder inside it batches by the folder.
+                if ($matchedDirectory === null || strlen($directory) > strlen($matchedDirectory)) {
+                    $matchedDirectory = $directory;
+                }
+            }
+
+            $key = $matchedDirectory ?? dirname($path);
+            $grouped[$key][] = $path;
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * @param string[] $itemPaths
+     * @return array<string, array<int, string>>
+     */
+    private function groupPathsByTitle(array $itemPaths): array
+    {
+        // A movie folder can hold several files, such as two versions or a video beside its
+        // VobSub pair, and each of them belongs to the title's batch.
+        $grouped = [];
+        foreach ($itemPaths as $itemPath) {
+            $grouped[$this->titlePathResolver->getTitlePath($itemPath)][] = $itemPath;
+        }
+        return $grouped;
+    }
+
+    /**
+     * @param array<string, array<int, string>> $groupedByTitle
+     * @return array<string, array<int|string, array<int, string>>>
+     */
+    private function groupPathsBySeason(array $groupedByTitle): array
+    {
+        $result = [];
+
+        foreach ($groupedByTitle as $title => $paths) {
+            // Movies and non-series content stay as they are.
+            if ($paths === [] || $this->mediaTypeClassifier->getMediaKind($paths[0]) !== MediaKind::Series) {
+                $result[$title][] = $paths;
+                continue;
+            }
+
+            $seasonGroups = [];
+            foreach ($paths as $path) {
+                $season = $this->titlePathResolver->extractSeasonFolder($path);
+                $seasonKey = $season ?: 'Unknown Season';
+                $seasonGroups[$seasonKey][] = $path;
+            }
+            $result[$title] = $seasonGroups;
+        }
+
+        return $result;
+    }
+}

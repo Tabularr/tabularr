@@ -1,0 +1,877 @@
+/* Track editor modal shell, file cards, rows, fields, and flags. */
+
+/* The Edit Tracks modal's presentation.
+   It renders on the shared modal shell, as .modal-content.modal-size--standard, which
+   modals.css owns. The inputs use the modal's own .et-input, and the per-row keep and
+   flag controls reuse .et-track and data-field markup, which track-editor.js and the
+   action bar in track-editor-actions.js both drive. Every .et-* style lives here, and the
+   shared check, handle and index controls reuse the .shared-builder-* classes from
+   shared-builder.css. The row grid is shared with the column header. See --et-cols. */
+
+/* Header tweaks */
+
+/* The single grid template the column header and every track row share, so that the
+   columns line up across both. It is defined on .et-modal so that descendants inherit
+   it, because the header lives in a different parent than the track rows.
+   --et-cols declares the tracks, fixed in pixels except for spec and title, which are
+   elastic. Spec takes 1.2 shares of the spare width for each share title takes, so at 1440 pixels
+   the facts of a 4K Dolby Vision video, whose chip reads DV HDR10, and of a 7.1 TrueHD Atmos
+   track show whole, and the title still has room for a long title. They run select, track, codec, spec, language, title, flags and status. The
+   title column holds the title format button beside the title. The track column is wide enough for a moved label such as S20 → S19, so
+   the annotation appearing never shifts the columns beside it. Codec and spec are
+   separate columns, so that every spec chip starts at the same x across rows. Flags
+   stay one flex slot holding seven icon buttons. A list narrower than the grid takes the two
+   line row at the end of this file instead. */
+.et-modal {
+    /* The two elastic columns take their minimums in rem rather than em. em resolves
+       against each element's own font-size, and the column header is set in
+       --text-micro, so em minimums made its columns narrower than the rows'. rem is
+       root-relative, so the header and the track rows take the same
+       minimum track and stay column-aligned at every width.
+       --et-cols and --et-grid-min change together: the minimum is the sum of every
+       fixed column, the two elastic columns' minimums, seven gaps, the row's
+       horizontal padding and its 1px borders. */
+    --et-select-w: 16px;
+    --et-track-w: 112px;
+    --et-lang-w: 128px;
+    /* The status column fits the 66px Modified badge, the space after it and two control
+       squares. */
+    --et-status-w: calc(66px + var(--space-4) + 2 * var(--et-ctl-h) + 2 * var(--space-2));
+    --et-cols: var(--et-select-w) var(--et-track-w) 72px minmax(7rem, 1.2fr) var(--et-lang-w) minmax(8rem, 1fr) 212px var(--et-status-w);
+    --et-col-gap: var(--space-3);
+    --et-grid-min: calc(var(--et-select-w) + var(--et-track-w) + 72px + 7rem + var(--et-lang-w) + 8rem + 212px + var(--et-status-w) + 7 * var(--et-col-gap) + 2 * var(--space-3) + 2px);
+    /* Flat grid children: sizing */
+    /* Every direct child of a row sits in its own grid column. Inputs, the language
+       wrapper, the policy combobox, and the flag/keep/type icon buttons all share
+       one control height so they line up horizontally as a single control bar. */
+    --et-ctl-h: var(--ctl-height-sm);
+}
+
+/* The status bar's blocker: while it shows, the status line's own text and icon step
+   aside for it. */
+.et-modal .modal-statusbar.has-callout :where([data-et-status-text]:empty, [data-et-status-icon]) {
+    display: none;
+}
+
+/* Apply anyway sits in the callout's flow container, top-aligned with the
+   message, so the callout icon stays on the first line. */
+.et-blocker-body {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.et-blocker-body [data-et-blocker-text] {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.et-blocker-body > .btn {
+    flex: 0 0 auto;
+}
+
+.et-modal .modal-statusbar [data-et-status-icon] {
+    flex: 0 0 auto;
+}
+
+/* Font Awesome forces `display: var(--fa-display, inline-block)` onto .fa-solid,
+   which outranks the user agent's `[hidden] { display: none }` rule, so the warning
+   triangle stayed on screen with no message text beside it. This pins the hidden
+   state, so that the script's `icon.hidden = true` hides it. */
+.et-modal .modal-statusbar [data-et-status-icon][hidden] {
+    display: none;
+}
+
+.et-modal .ctx-dialog-option-toggle {
+    white-space: nowrap;
+}
+
+/* Body / file cards */
+.et-body-region {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 60vh;
+}
+
+.et-body {
+    container: et-list / inline-size;
+    flex: 1 1 auto;
+    min-height: 0; /* allow the body to shrink within the flex column */
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    /* This is the residual space every child gets. The rest of the space between
+       two file cards is the divider's own margin, so that it can shrink for a
+       neighbor that is a one-line notice rather than a track list. See
+       .et-divider. */
+    gap: var(--space-4);
+    padding: var(--space-9);
+    /* Reserve the scrollbar gutter on the right so the track grid's right inset
+       is stable whether or not a scrollbar is showing. */
+    scrollbar-gutter: stable;
+    /* app/track-editor-view keeps the file at the top of the screen in place itself as files
+       are drawn and measured, and the browser's own anchoring would move it a second time. */
+    overflow-anchor: none;
+}
+
+/* The two spacers stand in for the files that are not drawn above and below the drawn ones,
+   and app/track-editor-view sets their heights. Those heights take in the gaps between the
+   files, so each spacer gives back the gap the list puts beside it, and the first file sits
+   where it sits when no spacer is there. */
+.et-spacer {
+    flex-shrink: 0;
+}
+
+.et-spacer--top {
+    margin-block-end: calc(-1 * var(--space-4));
+}
+
+.et-spacer--bottom {
+    margin-block-start: calc(-1 * var(--space-4));
+}
+
+/* The last track can scroll above the action bar and its shadow. */
+.et-body-region.has-actions > .et-body {
+    padding-bottom: calc(var(--space-9) + var(--ctl-height-sm) + 2 * var(--space-5));
+}
+
+.et-body > .et-file,
+.et-body > .et-divider {
+    min-width: var(--et-grid-min);
+}
+
+/* The divider between file cards owns most of the space between them: an 8px gap
+   plus 16px on each side, which totals the 24px and 24px the body's gap handed out.
+   An unsupported file renders as a single 28px notice line rather than a track list,
+   and is therefore not framed by 48px of empty band. Against such a neighbor the
+   divider gives its margin back and the notices sit close. */
+.et-divider {
+    margin-block: var(--space-8);
+}
+
+.et-divider[hidden] {
+    display: none;
+}
+
+.et-divider.et-divider--beside-unsupported {
+    margin-block: 0;
+}
+
+/* A file card never shrinks, or the flex column squeezes it below its rows. Only the files
+   near the screen are drawn at all, so a card needs no containment of its own. */
+.et-file {
+    flex-shrink: 0;
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.et-file--disabled {
+    opacity: 0.6;
+}
+
+.et-file-head {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-2);
+    font-weight: 600;
+    background: var(--bg-surface);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+
+.et-file-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.et-file-identity {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+/* The icon carries its own per-extension color inline (FileIconService), so
+   this only has to place it. */
+.et-file-icon {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+}
+
+.et-file-name {
+    display: block;
+    min-width: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1;
+}
+
+.et-file-callouts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+    min-width: 0;
+}
+
+.et-file-callouts[hidden],
+.et-file-callouts:empty {
+    display: none;
+}
+
+.et-file-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.et-file-summary span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    line-height: 1;
+}
+
+.et-file-summary i {
+    font-size: var(--text-xs);
+}
+
+.et-file-note {
+    margin-left: auto;
+    font-weight: 400;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.et-footer-counts {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.et-footer-group {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--border);
+}
+
+.et-footer-group[hidden] {
+    display: none;
+}
+
+.et-footer-note {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.et-footer-note[hidden] {
+    display: none;
+}
+
+/* Track rows */
+.et-tracks {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-3) 0;
+    gap: var(--space-2);
+}
+
+/* The row and the column header share the same grid template (see --et-cols on
+   .et-modal) so every column lines up vertically. */
+.et-track,
+.et-colheader {
+    display: grid;
+    grid-template-columns: var(--et-cols);
+    column-gap: var(--et-col-gap);
+    align-items: center;
+}
+
+.et-track {
+    position: relative;
+    border: 1px solid transparent;
+    border-bottom: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    transition: background 0.12s, border-color 0.12s;
+    padding: var(--space-2) var(--space-3);
+}
+
+/* Equal-specificity, later source order: keep every track card bordered the same,
+   overriding the shared .et-track:last-child { border-bottom: none }. */
+.et-track:last-child {
+    border-bottom: none;
+}
+
+.et-modal .et-track:last-child {
+    border-bottom: 1px solid transparent;
+}
+
+.et-track + .et-track {
+    margin-top: 0; /* gap on .et-tracks handles spacing */
+}
+
+/* Hover the underlying controls' region, not the whole row card. */
+.et-track:hover {
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+.et-track.et-dragging {
+    opacity: 0.5;
+    background-image: linear-gradient(var(--bg-active), var(--bg-active));
+}
+
+/* The select column holds the row's select box alone. */
+.et-select-cell {
+    display: flex;
+    align-items: center;
+}
+
+.et-select {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+/* The track cell: the drag handle, the type icon and the label, such as A2. */
+.et-track-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.et-track-label {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-emphasis);
+}
+
+/* A row a finding names carries the finding's severity icon beside its label, and its
+   tooltip names the findings, so the problem is visible on the row it is fixed on. */
+.et-track-issue {
+    display: inline-flex;
+    color: var(--warning-icon);
+    font-size: var(--text-caption);
+}
+
+.et-track-issue[data-severity="error"] {
+    color: var(--danger-icon);
+}
+
+.et-track-issue[hidden] {
+    display: none;
+}
+
+/* Show on a finding scrolls to its row and flashes it once. */
+.et-track.is-issue-target {
+    animation: et-issue-target 1.2s ease-out;
+}
+
+@keyframes et-issue-target {
+    from { background: var(--warning-bg); }
+    to { background: transparent; }
+}
+
+/* A moved track reads A2 → A1 in the modified color, on the tint every changed value takes. */
+.et-track-label.is-modified {
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--modified-bg);
+    color: var(--modified-text);
+}
+
+/* The type icon is the row's own text color. The glyph tells video, audio and subtitle
+   apart, and the accent stays free for a flag that is on. */
+.et-type {
+    flex: 0 0 auto;
+    width: 18px;
+    color: var(--text);
+    font-size: var(--text-sm);
+    text-align: center;
+}
+
+.et-track.is-removed {
+    background: linear-gradient(var(--danger-bg), var(--danger-bg)), var(--bg-elevated);
+}
+
+.et-track.is-removed > :not(.et-status) {
+    opacity: .55;
+}
+
+/* A fixed slot each for the Modified or Removed badge, the row menu and the trash, so the badge
+   appearing moves neither control. */
+.et-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--et-ctl-h) var(--et-ctl-h);
+    align-items: center;
+    column-gap: var(--space-2);
+    min-width: 0;
+}
+
+.et-status > .et-like-this {
+    grid-column: 2;
+}
+
+.et-status > .et-drop {
+    grid-column: 3;
+}
+
+.et-drop {
+    position: relative;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--et-ctl-h);
+    height: var(--et-ctl-h);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    color: var(--text-muted);
+    opacity: .55;
+    background: transparent;
+    border: 1px solid transparent;
+    transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+
+/* The keep checkbox sits right before the label, which names it with `for`. */
+.et-keep-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.et-drop i {
+    font-size: var(--text-sm);
+    pointer-events: none;
+}
+
+/* It uses :focus-visible rather than :focus. The checkbox keeps focus after a mouse click,
+   and a plain :focus left the can drawn in danger red after the second click had restored
+   the track, until something else was clicked. Keyboard focus still lights it, because a
+   click does not set :focus-visible. */
+.et-drop:hover,
+input:focus-visible + .et-drop {
+    color: var(--danger-icon);
+    opacity: 1;
+}
+
+/* A removed track, which `is-removed` on the row marks while its keep box is clear. */
+.et-track.is-removed .et-drop {
+    color: var(--danger-icon);
+    opacity: 1;
+    background: var(--danger-bg);
+}
+
+/* Identity columns: codec + spec chips (now split) */
+.et-codec-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.et-codec {
+    min-width: 3.5em;
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The Modified or Removed mark fills its column up to a space before the row menu. A removed
+   track shows Removed, and another changed track Modified. */
+.et-modified-mark,
+.et-removed-mark {
+    grid-column: 1;
+    min-width: 0;
+    margin-inline-end: var(--space-4);
+}
+
+.et-track:not(.is-modified) .et-modified-mark,
+.et-track.is-removed .et-modified-mark,
+.et-track:not(.is-removed) .et-removed-mark {
+    display: none;
+}
+
+.et-spec {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* A row's facts are fitting badges, and a narrow list cuts them from the end, so the facts that
+   come first keep their whole text longest. The last, which is usually the longest, such as an
+   audio track's format name, gives up its room first, then the one before it, and so on. Flex
+   takes from each badge in proportion to its flex-shrink times its width, all at once, so each
+   badge's share is 100,000 times the share of the one before it. The one before then loses less
+   than the 1/64 pixel a browser lays out until the later one reaches its min-width, because a
+   badge that lost even a sliver of a pixel shows an ellipsis. */
+.et-spec > .badge:nth-last-child(3) {
+    flex-shrink: 1e5;
+}
+
+.et-spec > .badge:nth-last-child(2) {
+    flex-shrink: 1e10;
+}
+
+.et-spec > .badge:last-child {
+    flex-shrink: 1e15;
+}
+
+/* The text fields are `.control.control--sm` fields, and `.et-input` places them. */
+.et-input--flex {
+    width: auto;
+    flex: 1 1 60px;
+    min-width: 0;
+}
+
+.et-title {
+    flex: 1 1 auto;
+    min-width: 6em;
+}
+
+/* The title and the title format button share the title column. */
+.et-title-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.et-title-format {
+    flex: none;
+}
+
+/* The title stretches to fill its column. */
+.et-modal .et-title {
+    width: 100%;
+    min-width: 0;
+}
+
+/* The title and its revert button are one control-affix, which fills the rest of the cell. */
+.et-title-box {
+    flex: 1 1 auto;
+}
+
+/* A row's flags keep a gap before the status column. */
+.et-track .track-flag-group {
+    margin-right: var(--space-2);
+}
+
+/* Column header row */
+/* One `list-head` serves the whole list and stays pinned while it scrolls. It takes the same
+   grid as the rows, so that the labels line up with their columns. It bleeds across the
+   scroll body's padding in an opaque band, so the rows pass under it, and its inset matches
+   a row's padding and edge, which puts its grid origin on the rows' origin. */
+.et-colheader {
+    --list-head-inset: calc(var(--space-9) + var(--space-3) + 1px);
+
+    position: sticky;
+    top: calc(-1 * var(--space-9));
+    z-index: 2;
+    min-width: calc(var(--et-grid-min) + 2 * var(--space-9));
+    margin-inline: calc(-1 * var(--space-9));
+}
+
+/* The Track label clears its checkbox by the drag glyph's inset. */
+.et-colheader > .list-head__name:nth-child(2) {
+    margin-left: 6.25px;
+}
+
+/* No header shows while every supported file is hidden by the file filters. The editor
+   carries `has-tracks` while a shown file has tracks to edit, which the dialog renders and
+   app/track-editor-filter keeps. */
+.et-editor-view:not(.has-tracks) .et-colheader {
+    display: none;
+}
+
+input.et-select-check {
+    width: 15px;
+    height: 15px;
+    appearance: auto;
+    accent-color: var(--ctl-check-accent);
+    cursor: pointer;
+}
+
+/* The header's box selects every shown track. It sits over the rows' select boxes, and
+   its focus ring stays outside the header cell's clip. */
+.et-select--all {
+    overflow: visible;
+}
+
+/* A file's select box sits in its heading, over the rows' select boxes. The heading's
+   inline padding is --space-2 and a row's grid starts at --space-3 plus its 1px border. */
+.et-select--file {
+    flex: 0 0 auto;
+    margin-inline-start: calc(var(--space-3) - var(--space-2) + 1px);
+}
+
+/* A list too narrow for the one line grid, which --et-grid-min is the width of, keeps the
+   fields that are edited on the row, under the same headings. What the track is moves to a
+   line under them that follows their columns, so the two lines read as columns: the codec
+   starts under the language field, the pills under the title field, and the Modified or
+   Removed badge under the track's label, so the badge appearing moves no field. */
+@container et-list (width < 970px) {
+    .et-body > .et-file,
+    .et-body > .et-divider,
+    .et-colheader {
+        min-width: 0;
+    }
+
+    .et-track,
+    .et-colheader {
+        grid-template-columns: var(--et-select-w) var(--et-track-w) var(--et-lang-w) minmax(0, 1fr) 212px var(--et-ctl-h) var(--et-ctl-h);
+        column-gap: var(--space-3);
+    }
+
+    .et-track {
+        grid-template-areas:
+            "select name language title flags menu drop"
+            ". mark codec spec spec spec spec";
+        row-gap: var(--space-3);
+    }
+
+    .et-track > .et-select-cell {
+        grid-area: select;
+    }
+
+    .et-track > .et-track-name {
+        grid-area: name;
+    }
+
+    .et-track > .lang-field {
+        grid-area: language;
+    }
+
+    .et-track > .et-title-cell {
+        grid-area: title;
+    }
+
+    .et-track > .track-flag-group {
+        grid-area: flags;
+    }
+
+    .et-track > .et-codec-wrap,
+    .et-track > .et-spec {
+        justify-self: start;
+        max-width: 100%;
+    }
+
+    .et-track > .et-codec-wrap {
+        grid-area: codec;
+    }
+
+    .et-track > .et-spec {
+        grid-area: spec;
+    }
+
+    .et-track .et-codec {
+        color: var(--text-muted);
+    }
+
+    .et-track > .et-status {
+        display: contents;
+    }
+
+    .et-modified-mark,
+    .et-removed-mark {
+        grid-area: mark;
+        justify-self: start;
+        margin-inline-end: 0;
+    }
+
+    .et-status > .et-like-this {
+        grid-area: menu;
+    }
+
+    .et-status > .et-drop {
+        grid-area: drop;
+    }
+
+    .et-colheader > .list-head__name:is(:nth-child(3), :nth-child(4)) {
+        display: none;
+    }
+}
+
+/* Narrower still, the flags join the line under the fields at its end, after the pills, so the
+   title keeps its width. */
+@container et-list (width < 780px) {
+    .et-track,
+    .et-colheader {
+        grid-template-columns: var(--et-select-w) var(--et-track-w) var(--et-lang-w) minmax(0, 1fr) var(--et-ctl-h) var(--et-ctl-h);
+    }
+
+    .et-track {
+        grid-template-areas:
+            "select name language title menu drop"
+            ". mark codec spec spec spec";
+    }
+
+    .et-track > .track-flag-group {
+        --track-flag-size: 22px;
+
+        grid-area: spec;
+        justify-self: end;
+        margin-right: 0;
+    }
+
+    .et-track > .et-spec {
+        max-width: calc(100% - 180px);
+    }
+
+    .et-colheader > .list-head__name:nth-child(7) {
+        grid-column: 5 / -1;
+        justify-self: end;
+    }
+
+    .et-colheader > .list-head__name:nth-child(8) {
+        display: none;
+    }
+}
+
+/* The footer is one line: a count shows once it counts something, and Undo and Reset are
+   icons with their names as tooltips. */
+@media (width < 1200px) {
+    .et-footer-counts > .is-zero,
+    .et-footer-group > .btn > i + span {
+        display: none;
+    }
+
+    .et-footer-group {
+        padding-left: var(--space-3);
+    }
+}
+
+/* The list takes what the window's height leaves. Each file's own button starts its content
+   check, and the tracks count stands for the files count. */
+@media (width < 960px) {
+    .et-body-region {
+        max-height: none;
+    }
+
+    .et-body {
+        padding: var(--space-5) var(--space-6);
+    }
+
+    .et-body-region.has-actions > .et-body {
+        padding-bottom: calc(var(--space-6) + var(--ctl-height-sm) + 2 * var(--space-4));
+    }
+
+    .et-colheader {
+        --list-head-inset: calc(var(--space-6) + var(--space-3) + 1px);
+
+        top: calc(-1 * var(--space-5));
+        margin-inline: calc(-1 * var(--space-6));
+    }
+
+    .et-modal .modal-statusbar--strip {
+        min-height: 0;
+    }
+
+    .et-footer-group[data-analyze-group],
+    .et-footer-counts > .et-count-detail {
+        display: none;
+    }
+}
+
+/* The title format popover, a `popover popover--fixed popover--flush` the script places under
+   a row's title button. Its sections carry the padding the flush box leaves out. */
+.et-title-panel {
+    width: 380px;
+}
+
+.et-title-panel-formats {
+    display: flex;
+    flex-direction: column;
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.et-title-panel-combine {
+    padding: var(--space-2) var(--space-6) var(--space-6);
+}
+
+/* The title format editor, a `popover popover--fixed` the script places under its row. */
+.et-format-panel {
+    /* It is a body-level singleton, so .et-modal's control-height variable does not
+       cascade here and it is re-derived from the same source. */
+    --et-ctl-h: var(--ctl-height-sm);
+
+    width: 480px;
+    max-width: calc(100vw - 16px);
+}
+
+.et-format-panel-preview {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: 10px;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.et-format-panel-preview-label {
+    flex: 0 0 auto;
+}
+
+.et-format-panel-out {
+    color: var(--accent-text);
+    min-width: 0;
+}
+
+.et-format-panel-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: 12px;
+}
+
+/* The action buttons keep their width. Name, save and delete sit on the left, and
+   Close and Apply sit on the far right. */
+.et-format-panel-actions .btn {
+    flex: 0 0 auto;
+}
+
+.et-format-panel-name {
+    flex: 0 1 10rem;
+    min-width: 6rem;
+}
+
+.et-format-panel-spacer {
+    flex: 1 1 auto;
+    min-width: var(--space-3);
+}

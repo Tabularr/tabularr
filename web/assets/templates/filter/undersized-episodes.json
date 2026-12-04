@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Undersized Episodes",
+  "category": "Series",
+  "description": "Finds episode videos more than 50% smaller than the season average.",
+  "keywords": [
+    "outliers",
+    "small",
+    "size"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_volume",
+        "field": "file_size_deviation_pct",
+        "operator": "lt",
+        "values": [
+          "-50"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

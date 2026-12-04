@@ -1,0 +1,28 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<album>
+  <review>Line one.
+Line two &amp; .</review>
+  <outline>Line one.
+Line two &amp; .</outline>
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-25 12:16:42</dateadded>
+  <title>Deep Sea Sampler</title>
+  <genre>Ambient</genre>
+  <genre>Drone</genre>
+  <style>Dark Ambient</style>
+  <style>Field Recording</style>
+  <musicbrainzalbumid>44444444-4444-4444-8444-444444444444</musicbrainzalbumid>
+  <musicbrainzalbumartistid>89ad4ac3-39f7-470e-963a-56509c546377</musicbrainzalbumartistid>
+  <musicbrainzreleasegroupid>55555555-5555-4555-8555-555555555555</musicbrainzreleasegroupid>
+  <art />
+  <track>
+    <position>1</position>
+    <title>Cut 1</title>
+    <duration>00:02</duration>
+  </track>
+  <track>
+    <position>2</position>
+    <title>Cut 2</title>
+    <duration>00:02</duration>
+  </track>
+</album>

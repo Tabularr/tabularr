@@ -1,0 +1,101 @@
+{
+  "name": "tabularr/tabularr",
+  "description": "A self-hosted manager for a large library of video and music: it indexes the files you have, enriches them with metadata, and runs batch work over them.",
+  "type": "project",
+  "license": "AGPL-3.0-or-later",
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/",
+      "Site\\": "site/src/",
+      "PresetSite\\": "presets/src/",
+      "FeedbackSite\\": "feedback/src/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit --configuration phpunit.xml.dist",
+    "test:plan-gate": "phpunit --configuration tests/phpunit-plan-gate.xml.dist",
+    "mutate": "@php tools/mutate.php",
+    "cs": [
+      "php-cs-fixer check --diff",
+      "php-cs-fixer check --diff --path-mode=intersection src/Web/Views"
+    ],
+    "cs:fix": [
+      "php-cs-fixer fix",
+      "php-cs-fixer fix --path-mode=intersection src/Web/Views"
+    ],
+    "security": [
+      "@composer audit",
+      "npm audit --audit-level=high",
+      "npm audit --prefix tools/lint --audit-level=high",
+      "@php tools/audit-desktop-crates.php"
+    ],
+    "post-install-cmd": "@php tools/patches/apply-patches.php",
+    "post-update-cmd": "@php tools/patches/apply-patches.php"
+  },
+  "require": {
+    "php": "^8.5",
+    "ext-ctype": "*",
+    "ext-curl": "*",
+    "ext-filter": "*",
+    "ext-iconv": "*",
+    "ext-intl": "*",
+    "ext-mbstring": "*",
+    "ext-openssl": "*",
+    "ext-pdo": "*",
+    "ext-pdo_sqlite": "*",
+    "ext-session": "*",
+    "ext-sqlite3": "*",
+    "ext-tokenizer": "*",
+    "ext-zlib": "*",
+    "php-di/php-di": "^7.0",
+    "neitanod/forceutf8": "^2.0"
+  },
+  "suggest": {
+    "ext-ffi": "Enables the in-app memory-release control on glibc Linux. App\\Core\\Diagnostics\\LibcMallocTrimmer uses FFI to call malloc_trim(0), which is the only lever that returns SQLite's freed pages from glibc's fragmented per-worker arenas to the OS. WITHOUT it the app runs normally and the control reports why it could not act (see AllocatorTrimmer's null case and MemoryReclaimResult) — which is why this is a suggestion and not a requirement. The Linux runtime the packages and the image bundle is built with it on both architectures. See docs/PACKAGING.md \"The runtime\". On Windows it is also how the app monitors library paths for changes: App\\Library\\Watch\\Kernel32DirectoryChanges calls ReadDirectoryChangesW through it, and the Windows runtime's php.ini loads it.",
+    "ext-gd": "Shrinks a title's poster that passes a chat service's size limit, in App\\Notifications\\ChatPoster. WITHOUT it such a poster is left off the message, which still goes. Posters are rarely that large, since the artwork sources serve them at a few hundred kilobytes. The Linux and macOS runtimes carry it, and the Windows runtime's php.ini loads it.",
+    "ext-pcntl": "Marks a command-line task run canceled, and tells the open pages, when Ctrl+C or a stop signal ends it, in App\\Tasks\\Cli\\BatchProgressBridge on Linux and macOS. WITHOUT it the signal ends the process before the run is marked. Windows has no pcntl, and every use is guarded.",
+    "ext-posix": "Puts the app's child processes in their own session, stops a stuck one, and names the account that owns a file or runs the app, on Linux and macOS. WITHOUT it a child shares the server's session, a stuck lane is left to finish, and the reports name the uid and gid. Windows has no posix, so every use is guarded. The Linux and macOS runtimes carry it.",
+    "ext-sockets": "Reads which program holds a port on macOS, in App\\Core\\Diagnostics\\MacOsPortListenerTable. WITHOUT it a port conflict there names no program. The Linux runtime carries it too, because every runtime is built from this list."
+  },
+  "require-dev": {
+    "roave/security-advisories": "dev-latest",
+    "phpunit/phpunit": "^13.0",
+    "phpstan/phpstan": "^2.2.11",
+    "infection/infection": "^0.35.3",
+    "cweagans/composer-patches": "^2.0",
+    "brianium/paratest": "^7.24",
+    "friendsofphp/php-cs-fixer": "^3.95",
+    "nikic/php-parser": "5.8",
+    "opis/json-schema": "^2.6",
+    "symfony/yaml": "^8.1",
+    "league/commonmark": "^2.10",
+    "composer/semver": "^3.5"
+  },
+  "config": {
+    "process-timeout": 0,
+    "optimize-autoloader": true,
+    "preferred-install": "dist",
+    "allow-plugins": {
+      "infection/extension-installer": true,
+      "cweagans/composer-patches": true
+    }
+  },
+  "extra": {
+    "patches": {
+      "brianium/paratest": {
+        "Write each test line straight to the worker's stdin, which Windows select() can leave unwritable": "tools/patches/paratest-wrapper-worker-stdin.patch"
+      },
+      "infection/infection": {
+        "Windows: bound complete PHPUnit commands to 7000 bytes and optimize filters within that budget": "tools/patches/infection-windows-filter-limit.patch"
+      },
+      "infection/include-interceptor": {
+        "Pass stream lock operations and nonblocking flags through to flock": "tools/patches/infection-include-interceptor-lock.patch"
+      }
+    }
+  }
+}

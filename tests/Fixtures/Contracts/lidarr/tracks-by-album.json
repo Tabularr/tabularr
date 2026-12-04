@@ -1,0 +1,84 @@
+{
+    "product": "lidarr",
+    "case": "tracks-by-album",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Per-album tracks, re-keyed by track id. Carries trackNumber as a STRING, plus mediumNumber (disc) and the MusicBrainz foreignTrackId/foreignRecordingId.",
+    "trimmed": {
+        "/": 22
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/track?albumId=76929",
+        "query": {
+            "albumId": "76929"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:03 GMT"
+        },
+        "body": [
+            {
+                "artistId": 1,
+                "foreignTrackId": "edadabdf-30cb-150b-f19d-1c08b0a6edaf",
+                "foreignRecordingId": "dbddffe8-f2f5-79cf-ffd4-5cd8ca8afbdd",
+                "trackFileId": 932291,
+                "albumId": 76929,
+                "explicit": false,
+                "absoluteTrackNumber": 1,
+                "trackNumber": "1",
+                "title": "Bdse (Eymzft'j Jqvsrwb)",
+                "duration": 231706,
+                "mediumNumber": 1,
+                "hasFile": true,
+                "ratings": {
+                    "votes": 0,
+                    "value": 0
+                },
+                "id": 2855428
+            },
+            {
+                "artistId": 1,
+                "foreignTrackId": "c6b5bd36-fcbb-7b8b-eb7e-baba9b7dce75",
+                "foreignRecordingId": "cdbcfaed-91de-6668-aadd-f3f076a94d1c",
+                "trackFileId": 948775,
+                "albumId": 76929,
+                "explicit": false,
+                "absoluteTrackNumber": 2,
+                "trackNumber": "2",
+                "title": "Qahvqp Qbw (Knvmmq'l Xvinsvh)",
+                "duration": 261226,
+                "mediumNumber": 1,
+                "hasFile": true,
+                "ratings": {
+                    "votes": 0,
+                    "value": 0
+                },
+                "id": 2855429
+            },
+            {
+                "artistId": 1,
+                "foreignTrackId": "315e9cab-e9ea-04be-af5d-baceedce315e",
+                "foreignRecordingId": "793d6580-cca4-fa7b-a450-bcea3d91793b",
+                "trackFileId": 966001,
+                "albumId": 76929,
+                "explicit": false,
+                "absoluteTrackNumber": 3,
+                "trackNumber": "3",
+                "title": "Qpxn qb Yikxwdgg (Txjfox'n Lmcswqp)",
+                "duration": 294186,
+                "mediumNumber": 1,
+                "hasFile": true,
+                "ratings": {
+                    "votes": 0,
+                    "value": 0
+                },
+                "id": 2855430
+            }
+        ]
+    }
+}

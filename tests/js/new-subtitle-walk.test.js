@@ -1,0 +1,165 @@
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+
+vi.mock("app/subtitle-tree", () => ({managerRoot: () => document.getElementById("subtitle-manager"), showSource: vi.fn()}));
+
+const {WALK_EVENT, followElsewhere, followWalk, labelCheckedRows, walkParams} = await import("../../web/assets/js/app/new-subtitle-walk.js");
+const {showSource} = await import("app/subtitle-tree");
+
+/**
+ * Edit Subtitles opened by Review, with three subtitle rows, a walk through them, and the
+ * Checked label its footer holds.
+ *
+ * @param {{steps: number[], sources: Record<string, string>, checked: string[]}} walk
+ */
+function dialog(walk) {
+    document.body.innerHTML = `<div id="subtitle-manager">
+        ${["a", "b", "c"].map((source) => `<div class="sm-row-track" data-source="${source}"><span data-col="status"><span class="badge">Unclear</span></span></div>`).join("")}
+        <div id="new-subtitles-strip" data-walk="${walk.steps.join(" ")}"></div>
+        <div hidden data-new-subtitle-walk='${JSON.stringify(walk)}'></div>
+        <template data-checked-label><span class="badge badge--success">Checked</span></template>
+        <button type="button" data-action="ctx.dismiss"></button>
+    </div>`;
+}
+
+describe("new-subtitle-walk", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.mocked(showSource).mockClear();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        document.body.innerHTML = "";
+    });
+
+    it("labels each tree row whose subtitle is checked once, first in its status cell", () => {
+        dialog({steps: [1, 3], sources: {1: "a", 2: "b", 3: "c"}, checked: ["b"]});
+
+        labelCheckedRows();
+        labelCheckedRows();
+
+        const cell = document.querySelector('[data-source="b"] [data-col="status"]');
+        expect(cell?.querySelectorAll("[data-walk-checked]")).toHaveLength(1);
+        expect(cell?.firstElementChild?.textContent).toBe("Checked");
+        expect(document.querySelector('[data-source="a"] [data-walk-checked]')).toBeNull();
+    });
+
+    it("labels the row Checked marked and shows the next subtitle that waits", () => {
+        dialog({steps: [1, 2, 3], sources: {1: "a", 2: "b", 3: "c"}, checked: []});
+
+        followWalk(new CustomEvent(WALK_EVENT, {detail: {marked: 1, checked: true, next: 2}}));
+        vi.runAllTimers();
+
+        expect(document.querySelector('[data-source="a"] [data-walk-checked]')).not.toBeNull();
+        expect(showSource).toHaveBeenCalledWith("b");
+    });
+
+    it("leaves the row Ignore marked without the label and moves on", () => {
+        dialog({steps: [1, 2], sources: {1: "a", 2: "b"}, checked: []});
+
+        followWalk(new CustomEvent(WALK_EVENT, {detail: {marked: 1, checked: false, next: 2}}));
+        vi.runAllTimers();
+
+        expect(document.querySelector("[data-walk-checked]")).toBeNull();
+        expect(showSource).toHaveBeenCalledWith("b");
+    });
+
+    it("closes the dialog when none is left", () => {
+        dialog({steps: [3], sources: {3: "c"}, checked: ["a", "b"]});
+        const close = vi.fn();
+        document.querySelector('[data-action="ctx.dismiss"]')?.addEventListener("click", close);
+
+        followWalk(new CustomEvent(WALK_EVENT, {detail: {marked: 3, checked: true, next: 0}}));
+        vi.runAllTimers();
+
+        expect(close).toHaveBeenCalledOnce();
+        expect(showSource).not.toHaveBeenCalled();
+    });
+
+    it("sends the walk with a strip drawn again", () => {
+        dialog({steps: [4, 7], sources: {}, checked: []});
+
+        expect(walkParams().getAll("walk[]")).toEqual(["4", "7"]);
+    });
+
+    it("sends how many selected subtitles the dialog could not show with a strip drawn again", () => {
+        dialog({steps: [4, 7], sources: {}, checked: []});
+        document.getElementById("new-subtitles-strip")?.setAttribute("data-missing", "2");
+
+        expect(walkParams().get("missing")).toBe("2");
+    });
+
+    describe("a change made elsewhere", () => {
+        /** @type {ReturnType<typeof vi.fn>} */
+        let ajax;
+
+        beforeEach(() => {
+            ajax = vi.fn(() => Promise.resolve());
+            /** @type {any} */ (window).htmx = {ajax};
+        });
+
+        afterEach(() => {
+            delete (/** @type {any} */ (window).htmx);
+        });
+
+        it("draws the strip again with its walk, so its count follows a check made in another tab", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            document.getElementById("new-subtitles-strip")?.setAttribute("data-new-subtitle-id", "4");
+
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 3, checked: [7]}}));
+            vi.runAllTimers();
+
+            expect(ajax).toHaveBeenCalledOnce();
+            expect(ajax.mock.calls[0][1]).toBe("/partials/new-subtitles/strip/4?walk[]=4&walk[]=7");
+            expect(ajax.mock.calls[0][2]).toMatchObject({target: "#new-subtitles-strip", swap: "outerHTML"});
+        });
+
+        it("leaves the strip alone for a change of this tab's own strip, which answered with its strip already", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            document.getElementById("new-subtitles-strip")?.setAttribute("data-new-subtitle-id", "4");
+
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {checked: [4]}}));
+            vi.runAllTimers();
+
+            expect(ajax).not.toHaveBeenCalled();
+        });
+
+        it("leaves the strip alone for the hub's copy of this strip's own Checked, which names the count and may arrive before the answer", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            const strip = /** @type {HTMLElement} */ (document.getElementById("new-subtitles-strip"));
+            strip.setAttribute("data-new-subtitle-id", "4");
+            strip.innerHTML = "<button type=\"button\" id=\"checked\">Checked</button>";
+            const button = /** @type {HTMLElement} */ (document.getElementById("checked"));
+            button.dispatchEvent(new CustomEvent("htmx:beforeRequest", {bubbles: true, detail: {requestConfig: {path: "/ui/new-subtitles/check"}}}));
+
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 3, checked: [4], ignored: []}}));
+            vi.runAllTimers();
+            expect(ajax).not.toHaveBeenCalled();
+
+            button.dispatchEvent(new CustomEvent("htmx:afterRequest", {bubbles: true, detail: {requestConfig: {path: "/ui/new-subtitles/check"}, successful: true}}));
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 2, checked: [7], ignored: []}}));
+            vi.runAllTimers();
+            expect(ajax).toHaveBeenCalledOnce();
+        });
+
+        it("draws nothing while no strip is open", () => {
+            document.body.innerHTML = "<div id=\"subtitle-manager\"></div>";
+
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 3}}));
+            vi.runAllTimers();
+
+            expect(ajax).not.toHaveBeenCalled();
+        });
+
+        it("sends one drawing for a burst of changes", () => {
+            dialog({steps: [4, 7], sources: {}, checked: []});
+            document.getElementById("new-subtitles-strip")?.setAttribute("data-new-subtitle-id", "4");
+
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 3}}));
+            followElsewhere(new CustomEvent("new-subtitles-changed", {detail: {count: 2}}));
+            vi.runAllTimers();
+
+            expect(ajax).toHaveBeenCalledOnce();
+        });
+    });
+});

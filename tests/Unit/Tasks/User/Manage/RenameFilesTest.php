@@ -1,0 +1,2052 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Manage;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Files\FileTransfer;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Identity\RenumberedItems;
+use App\Library\Merge\MetadataMergeService;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\RenameRuleEngine;
+use App\Library\Rename\SidecarFiles;
+use App\Library\Rename\TemplateContext;
+use App\Library\Rename\TemplateContextLoader;
+use App\Library\Rename\TemplateContextSource;
+use App\Library\Scanner\FilmFileRoleParser;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaServer\Plexmatch\PlexmatchNumbers;
+use App\MediaServer\SeriesWriters\SeriesTwins;
+use App\MediaServer\SeriesWriters\SeriesWriters;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedger;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackStart;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeRename\EpisodeRenamePlanner;
+use App\MetadataProvider\EpisodeRename\EpisodeRenameRepository;
+use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\Models\LongNamesTaskOption;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Plans\RenamePlan;
+use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Manage\FollowingSidecars;
+use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Rename\EpisodeRenameRunFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\SeriesWritersFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Temp\ReachesLongSharePaths;
+
+final class RenameFilesTest extends TestCase
+{
+    use \Tests\Support\Logging\AssertsNormalLogs;
+
+    use CreatesTemporaryDirectories;
+    use ReachesLongSharePaths;
+    use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+
+    private string $tmp;
+    private TaskPlanRegistry $registry;
+
+    /** @var array<int, TemplateContext>|null Contexts a template-mode test hands the task. */
+    private ?array $contexts = null;
+
+    private bool $dryRun = false;
+
+    /** The stored `library.long_names` value the run's policy reads. */
+    private string $longNamesSetting = 'fit_file_names';
+
+    /** The stored `library.windows_path_limit` value the run's fitter reads. */
+    private int $windowsPathLimit = 259;
+
+    /** The run's Long Name Handling option, or null for a run that leaves it at its default. */
+    private ?string $longNamesOption = null;
+
+    private ?EpisodeRenameRunFactory $episodeRenameRuns = null;
+
+    /** @var array{places: array<string, string>, foreign: bool} */
+    private array $plexmatch = ['places' => [], 'foreign' => false];
+
+    protected function setUp(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('rename-files');
+        $this->registry = new TaskPlanRegistry();
+        $this->contexts = null;
+        $this->dryRun = false;
+        $this->longNamesSetting = 'fit_file_names';
+        $this->windowsPathLimit = 259;
+        $this->longNamesOption = null;
+    }
+
+    /** An episode name of 302 bytes, whose title carries the excess. */
+    private static function longEpisodeName(string $extension = 'mkv'): string
+    {
+        return 'Show (2020) - S01E01 - ' . trim(str_repeat('Long Title ', 24)) . ' [WEBDL-1080p][x264]-GRP.' . $extension;
+    }
+
+    public function testANewNamePastTheLimitIsShortenedUnderTheAppSetting(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        $written = basename($outcome->outputs[0]->path);
+        self::assertTrue($outcome->changed);
+        self::assertLessThanOrEqual(255 - strlen('.en.forced'), strlen($written), 'room stays for a forced subtitle');
+        self::assertStringStartsWith('Show (2020) - S01E01 - Long Title', $written);
+        self::assertStringEndsWith('... [WEBDL-1080p][x264]-GRP.mkv', $written);
+        self::assertFileExists($this->tmp . '/' . $written);
+        self::assertSame(
+            'Name shortened to fit ' . SettingsPath::FileNaming->then('Long Name Handling') . ': ' . self::longEpisodeName() . ' became ' . $written,
+            $outcome->report?->details[0]->text,
+        );
+    }
+
+    public function testTheLongNamesOptionRefusesWhatTheSettingWouldShorten(): void
+    {
+        $this->longNamesOption = 'refuse';
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $result = $this->task()->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertSame('The new name is too long', $outcome->report?->summary);
+        self::assertSame('Skipped: ' . $outcome->report->details[0]->text, $result->getMessage());
+        self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
+        self::assertSame('RenameFiles', $result->getCategory());
+        self::assertStringEndsWith('the Long Name Handling option of this task.', (string) $outcome->report->details[0]->text);
+    }
+
+    public function testTheLongNamesOptionShortensWhatTheSettingWouldRefuse(): void
+    {
+        $this->longNamesSetting = 'refuse';
+        $this->longNamesOption = 'fit_file_names';
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->changed);
+        self::assertStringContainsString('the Long Name Handling option of this task', (string) $outcome->report?->details[0]->text);
+    }
+
+    public function testAppSettingLeavesTheSettingInCharge(): void
+    {
+        $this->longNamesSetting = 'refuse';
+        $this->longNamesOption = 'app_setting';
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertStringEndsWith(SettingsPath::FileNaming->then('Long Name Handling') . '.', (string) $outcome->report?->details[0]->text);
+    }
+
+    /**
+     * Rename Files keeps fitting a long name by characters under Long Name Handling, cutting
+     * the episode title to its few characters and then the show's title, because the whole
+     * word rules of Shorten Long Filenames belong to that task alone. The name is an episode of a
+     * show with a long title, whose folder leaves 130 characters for the name.
+     */
+    public function testTheWholeWordRulesOfShortenLongFilenamesLeaveRenameFilesAlone(): void
+    {
+        $this->dryRun = true;
+        $this->longNamesSetting = 'fit_windows_paths';
+        $src = $this->makeFile('old.mkv');
+        $name = 'The Laid-Off Cheat-Granting Mage Enjoys a Leisurely Life of Adventure in Another World (2026) - S01E02 - 002 - [CR][WEBDL-1080p][8bit][x264][EAC3 2.0][JA+EN] - When I Was Laid Off I Never Thought That I Would Find a New Home Here -ToonsHub.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => $name],
+        ]], $src);
+        $this->windowsPathLimit = strlen($this->tmp . '/') + 130 + strlen('.en.forced');
+
+        $result = $this->task()->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame(
+            'The Laid-Off Cheat-Granting Ma... (2026) - S01E02 - 002 - [CR][WEBDL-1080p][8bit][x264][EAC3 2.0][JA+EN] - When I... -ToonsHub.mkv',
+            $outcome->report?->details[0]->items[0]['text'] ?? '',
+        );
+    }
+
+    public function testADryRunReportsTheShortenedName(): void
+    {
+        $this->dryRun = true;
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->wouldChange);
+        self::assertFileExists($src);
+        $newName = $outcome->report?->details[0]->items[0]['text'] ?? '';
+        self::assertSame('New name', $outcome->report?->details[0]->label);
+        self::assertStringEndsWith('... [WEBDL-1080p][x264]-GRP.mkv', $newName);
+        self::assertStringContainsString(' became ' . $newName, (string) $outcome->report->details[1]->text);
+    }
+
+    public function testASidecarFollowsTheShortenedName(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->makeFile('old.en.forced.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        $written = basename($outcome->outputs[0]->path);
+        $sidecar = substr($written, 0, -strlen('.mkv')) . '.en.forced.srt';
+        self::assertSame(OutputKind::MoveAuxiliary, $outcome->outputs[1]->kind);
+        self::assertSame($this->tmp . '/' . $sidecar, $outcome->outputs[1]->path);
+        self::assertFileExists($this->tmp . '/' . $sidecar);
+        self::assertLessThanOrEqual(255, strlen($sidecar));
+    }
+
+    /** A name the fit leaves as the file's own is no rename, so a second run changes nothing. */
+    public function testAFileAlreadyAtItsShortenedNameIsNotRenamedAgain(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+        $shortened = $this->runTask($src)->outputs[0]->path;
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $shortened, 'new_name' => self::longEpisodeName()],
+        ]], $shortened);
+
+        $outcome = $this->runTask($shortened);
+
+        self::assertFalse($outcome->changed);
+        self::assertSame('Already named ' . basename($shortened), $outcome->report?->summary);
+    }
+
+    /** An undo restores the name exactly, so it is never fitted, and the transfer refuses a name past 255 bytes. */
+    public function testAnUndoIsNeverFitted(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 7, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $result = $this->task()->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Could not rename the file', $result->getMessage());
+        self::assertFileExists($src);
+    }
+
+    /** Completion announces the name the file was written under, which the plan alone cannot give. */
+    public function testCompletionAnnouncesTheShortenedPath(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'ask_connections_to_rescan' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+        /** @var list<array{kind: string, oldPath: string, newPath: string}> $announced */
+        $announced = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(
+            static function (array $changes) use (&$announced): void {
+                $announced = $changes;
+            },
+        );
+        $task = $this->task($broadcaster);
+        $written = $this->runTaskWith($task, $src)->outputs[0]->path;
+
+        $task->afterRun();
+
+        self::assertSame([['kind' => 'file', 'oldPath' => $src, 'newPath' => $written]], $announced);
+    }
+
+    /** A numbered name is fitted too, and its file report names the numbered name it came from. */
+    public function testANumberedNameIsFitted(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+        $taken = $this->dryRunName($src);
+        $this->makeFile($taken);
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => self::longEpisodeName()],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        $written = basename($outcome->outputs[0]->path);
+        self::assertNotSame($taken, $written);
+        self::assertLessThanOrEqual(255, strlen($written));
+        self::assertFileExists($this->tmp . '/' . $taken);
+        self::assertFileExists($this->tmp . '/' . $written);
+    }
+
+    /**
+     * A name with no tokens after its title is cut at the end of the title, in front of the
+     * number, so the numbered name keeps its number and the file is renamed.
+     */
+    public function testANumberedNameThatIsShortenedKeepsItsNumber(): void
+    {
+        $long = 'Show - S01E01 - ' . trim(str_repeat('Long Title ', 24)) . '.mkv';
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => $long],
+        ]], $src);
+        $taken = $this->dryRunName($src);
+        $this->makeFile($taken);
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => $long],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->changed);
+        $names = $this->names();
+        self::assertCount(2, $names);
+        self::assertContains($taken, $names);
+        $numbered = array_values(array_diff($names, [$taken]))[0];
+        self::assertStringStartsWith('Show - S01E01 - Long Title', $numbered);
+        self::assertStringEndsWith('....1.mkv', $numbered);
+        self::assertLessThanOrEqual(strlen($taken), strlen($numbered), 'the numbered name is no longer than the name without a number');
+    }
+
+    /**
+     * A name whose title is already as short as it may be has nothing left to cut, so its
+     * numbered name cannot fit and the file is skipped with the limit.
+     */
+    public function testANumberedNameThatCannotBeShortenedSkipsTheFile(): void
+    {
+        // 245 bytes is the longest name a video takes, because ten more are kept for `.en.forced.srt`.
+        $fixed = 'Show - S01E01 - Title [].mkv';
+        $full = 'Show - S01E01 - Title [' . str_repeat('x', 245 - strlen($fixed)) . '].mkv';
+        self::assertSame(245, strlen($full));
+        $src = $this->makeFile('old.mkv');
+        $this->makeFile($full);
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => $full],
+        ]], $src);
+
+        $message = $this->skipMessage($this->task(), $src);
+
+        self::assertStringContainsString('cannot be written', $message);
+        self::assertStringContainsString('cannot fit', $message);
+        self::assertSame([$full, 'old.mkv'], $this->names());
+    }
+
+    /** The name a dry run of the seeded plan would give `$src`. */
+    private function dryRunName(string $src): string
+    {
+        $this->dryRun = true;
+        $name = (string) ($this->runTask($src)->report?->details[0]->items[0]['text'] ?? '');
+        $this->dryRun = false;
+
+        return $name;
+    }
+
+    public function testExplicitRenameDeclaresMoveOutput(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->changed);
+        self::assertFalse($outcome->needsUpdate);
+        self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
+        self::assertFileDoesNotExist($src);
+        self::assertFileExists($this->tmp . '/' . 'new.mkv');
+        self::assertSame('Renamed to the entered name', $outcome->report?->summary);
+        self::assertSame([], $outcome->report->details, 'a real run leaves the new name to the diff');
+    }
+
+    /** A file whose share path passes MAX_PATH is renamed, because each check opens the device spelling. */
+    #[Group('long-share-path')]
+    public function testAFileOnALongSharePathIsRenamed(): void
+    {
+        $long = self::longFolderName('r') . '/' . self::longFolderName('n');
+        $this->requireLongShareSpelling($this->tmp);
+        $local = $this->tmp . '/' . $long;
+        $this->tmp = $this->longShareFolder($this->tmp, $long);
+        file_put_contents($local . '/old.mkv', 'content');
+        $src = $this->tmp . '/old.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTaskWith($this->task(transfer: FileTransferFactory::measuringDevices()), $src);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame(['content', false], [(string) file_get_contents($local . '/new.mkv'), is_file($local . '/old.mkv')]);
+    }
+
+    /** A dry run renames nothing, so its report carries the name a real run would give. */
+    public function testADryRunReportsTheNameARealRunWouldGive(): void
+    {
+        $this->dryRun = true;
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->wouldChange);
+        self::assertFalse($outcome->changed);
+        self::assertSame([], $outcome->outputs);
+        self::assertFileExists($src);
+        self::assertSame('Would rename to the entered name', $outcome->report?->summary);
+        self::assertSame('New name', $outcome->report->details[0]->label);
+        self::assertSame([['text' => 'new.mkv', 'title' => '']], $outcome->report->details[0]->items);
+    }
+
+    public function testRulesRenameRecomputesName(): void
+    {
+        $src = $this->makeFile('a.mkv');
+        $this->seed(['version' => 1, 'mode' => 'rules', 'rules' => ['prefix' => 'X-'], 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($this->tmp . '/' . 'X-a.mkv');
+        self::assertSame('Renamed by rename rules', $outcome->report?->summary);
+        self::assertSame('Rules', $outcome->report->details[0]->label);
+        self::assertSame([['text' => 'Prefix', 'title' => 'Adds "X-" before the name']], $outcome->report->details[0]->items);
+    }
+
+    /** @return array<string, array{array<int|string, mixed>}> */
+    public static function editVectors(): array
+    {
+        $json = file_get_contents(dirname(__DIR__, 4) . '/Fixtures/rename-edit-vectors.json');
+        self::assertIsString($json);
+        $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        self::assertIsArray($data['cases']);
+        $vectors = [];
+        foreach ($data['cases'] as $case) {
+            self::assertIsArray($case);
+            self::assertIsString($case['label']);
+            $vectors[$case['label']] = [$case];
+        }
+        return $vectors;
+    }
+
+    /** @param array<int|string, mixed> $case */
+    #[DataProvider('editVectors')]
+    public function testEditModeReplaysSharedVector(array $case): void
+    {
+        self::assertIsArray($case['edits']);
+        self::assertIsString($case['name']);
+        self::assertIsString($case['expected']);
+        if ($case['edits']['items'] === []) {
+            $result = RenamePlan::fromArray(['version' => 1, 'mode' => 'edit', 'entries' => [['media_file_id' => 1, 'path' => '/old.mkv']], 'edits' => $case['edits']]);
+            self::assertTrue($result->isFailure());
+            return;
+        }
+        $src = $this->makeFile($case['name']);
+        $this->seed(['version' => 1, 'mode' => 'edit', 'preserve_subtitle_tags' => $case['preserve'],
+            'entries' => [['media_file_id' => 1, 'path' => $src]], 'edits' => $case['edits']], $src);
+        $outcome = $this->runTask($src);
+        if ($case['empty']) {
+            self::assertTrue($outcome->isSkipped());
+            self::assertFileExists($src);
+            return;
+        }
+        if (strlen($case['expected']) > 255) {
+            self::assertTrue($outcome->changed);
+            self::assertLessThanOrEqual(255, strlen(basename($outcome->outputs[0]->path)));
+            self::assertFileExists($outcome->outputs[0]->path);
+            return;
+        }
+        self::assertFileExists($this->tmp . '/' . $case['expected']);
+        self::assertSame($case['expected'] !== $case['name'], $outcome->changed);
+    }
+
+    /** An edit that does not fit one file is named in that file's report, and the rest apply. */
+    public function testAnEditThatDoesNotFitIsReportedAndTheOthersApply(): void
+    {
+        $src = $this->makeFile('short.mkv');
+        $this->seed(['version' => 1, 'mode' => 'edit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ], 'edits' => ['items' => [
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 40, 'insert' => ''],
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 0, 'insert' => 'A '],
+        ]]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertFileExists($this->tmp . '/A short.mkv');
+        $details = $outcome->report->details ?? [];
+        self::assertSame('Skipped edits', $details[0]->label ?? null);
+        self::assertSame([['text' => 'Edit 1', 'title' => '']], $details[0]->items);
+    }
+
+    /** A case edit replays on the current name with part A's title case, and Undo renames it back. */
+    public function testACaseEditReplaysOnTheCurrentName(): void
+    {
+        $src = $this->makeFile('the expanse s02e05.mkv');
+        $this->seed(['version' => 1, 'mode' => 'edit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ], 'edits' => ['items' => [
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 18, 'insert' => '', 'case' => 'title'],
+        ]]], $src);
+
+        self::assertTrue($this->runTask($src)->changed);
+        self::assertContains('The Expanse S02E05.mkv', scandir($this->tmp) ?: []);
+
+        $renamed = $this->tmp . '/The Expanse S02E05.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $renamed, 'new_name' => 'the expanse s02e05.mkv'],
+        ]], $renamed);
+        self::assertTrue($this->runTask($renamed)->changed, 'Undo renames the file back');
+        self::assertContains('the expanse s02e05.mkv', scandir($this->tmp) ?: []);
+    }
+
+    /** One edit that does not fit is logged in the singular, as the preview's "Edit 1 skipped" is. */
+    public function testOneEditThatDoesNotFitIsLoggedInTheSingular(): void
+    {
+        $src = $this->makeFile('short.mkv');
+        $this->seed(['version' => 1, 'mode' => 'edit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ], 'edits' => ['items' => [
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 40, 'insert' => ''],
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 0, 'insert' => 'A '],
+        ]]], $src);
+        $logger = new SpyLogger();
+
+        $this->runTaskWith($this->task(logger: $logger), $src);
+
+        self::assertContains('Edit 1 does not fit ' . $src . ', and the others apply.', $this->verboseLines($logger));
+    }
+
+    /** Two edits that do not fit are logged in the plural. */
+    public function testTwoEditsThatDoNotFitAreLoggedInThePlural(): void
+    {
+        $src = $this->makeFile('short.mkv');
+        $this->seed(['version' => 1, 'mode' => 'edit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ], 'edits' => ['items' => [
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 40, 'insert' => ''],
+            ['anchor' => 'start', 'offset' => 30, 'remove' => 0, 'insert' => 'x'],
+            ['anchor' => 'start', 'offset' => 0, 'remove' => 0, 'insert' => 'A '],
+        ]]], $src);
+        $logger = new SpyLogger();
+
+        $this->runTaskWith($this->task(logger: $logger), $src);
+
+        self::assertContains('Edits 1, 2 do not fit ' . $src . ', and the others apply.', $this->verboseLines($logger));
+    }
+
+    /** Renames and refusals retain their report without moving a failure's path into its summary. */
+    #[DataProvider('reportCases')]
+    public function testEachResultCarriesItsReport(string $case): void
+    {
+        $source = $this->makeFile('old.mkv');
+        $name = $case === 'same' ? 'old.mkv' : 'new.mkv';
+        if ($case !== 'unplanned') {
+            $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+                ['media_file_id' => 1, 'path' => $source, 'new_name' => $name],
+            ]], $source);
+        }
+        if ($case === 'missing') {
+            unlink($source);
+        }
+        if ($case === 'occupied') {
+            $this->makeFile('new.mkv');
+        }
+        $this->dryRun = $case === 'dry';
+        $result = $this->task(transfer: $case === 'failure' ? FileTransferFactory::crossDevice() : null)->processItem($this->taskRunFile($source));
+        if ($case === 'failure') {
+            self::assertTrue($result->isFailure());
+            self::assertSame('Could not rename the file', \App\Tasks\Batch\Results\FileReport::failure($result)->summary);
+            self::assertFileExists($source);
+            return;
+        }
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        $skip = in_array($case, ['unplanned', 'missing', 'occupied'], true);
+        self::assertSame($skip ? \App\Tasks\Batch\Results\ItemResolution::Skipped : \App\Tasks\Batch\Results\ItemResolution::Evaluated, $outcome->resolution);
+        self::assertSame($case === 'changed', $outcome->changed);
+        self::assertSame($case === 'dry', $outcome->wouldChange);
+        self::assertFalse($outcome->matched);
+        self::assertSame(match ($case) {
+            'same' => 'Already named old.mkv',
+            'dry' => 'Would rename to the entered name',
+            'unplanned' => 'No plan entry for this file',
+            'missing' => 'Source file is missing on disk',
+            'occupied' => 'A file with that name already exists',
+            default => 'Renamed to the entered name',
+        }, $outcome->report?->summary);
+        if ($case === 'dry') {
+            self::assertSame('New name', $outcome->report->details[0]->label);
+            self::assertSame(\App\Tasks\Batch\Results\FileReportTagTone::Changed, $outcome->report->details[0]->tone);
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function reportCases(): iterable
+    {
+        foreach (['changed', 'same', 'dry', 'unplanned', 'missing', 'occupied', 'failure'] as $case) {
+            yield $case => [$case];
+        }
+    }
+
+    /** @return list<string> */
+    private function verboseLines(SpyLogger $logger): array
+    {
+        $lines = [];
+        foreach ($logger->entries as $entry) {
+            if ($entry['level'] === LogLevel::Verbose && is_string($entry['message'])) {
+                $lines[] = $entry['message'];
+            }
+        }
+
+        return $lines;
+    }
+
+    /** A name whose edits remove everything before the first dot skips the file, as one left with no name. */
+    public function testEditsThatLeaveALeadingDotSkipTheFile(): void
+    {
+        $src = $this->makeFile('Film.Name.mkv');
+        $this->seed(['version' => 1, 'mode' => 'edit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ], 'edits' => ['items' => [['anchor' => 'start', 'offset' => 0, 'remove' => 4, 'insert' => '']]]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertFileDoesNotExist($this->tmp . '/.Name.mkv');
+    }
+
+    /** Edits that empty the editable part skip the file rather than renaming it to its extension. */
+    public function testEditsThatEmptyTheNameSkipTheFile(): void
+    {
+        $src = $this->makeFile('abc.mkv');
+        $this->seed(['version' => 1, 'mode' => 'edit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ], 'edits' => ['items' => [['anchor' => 'start', 'offset' => 0, 'remove' => 3, 'insert' => '']]]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+    }
+
+    public function testSameNameIsCompletedNoOp(): void
+    {
+        $src = $this->makeFile('same.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'same.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isEvaluated());
+        self::assertFalse($outcome->hasEffect());
+    }
+
+    public function testCollisionSkipsLoudly(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        file_put_contents($this->tmp . '/' . 'taken.mkv', 'other');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'taken.mkv'],
+        ]], $src);
+
+        $logger = new SpyLogger();
+        $outcome = $this->runTaskWith($this->task(logger: $logger), $src);
+        $this->assertNormalLog($logger, 'The target name is already in use, so the file is skipped.');
+        self::assertContains('Target: ' . $this->tmp . '/taken.mkv', $logger->messagesAt(LogLevel::Debug));
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src); // not renamed over the collision
+        self::assertSame('other', file_get_contents($this->tmp . '/' . 'taken.mkv'));
+    }
+
+    /** A name another file of the plan gives up is renamed into once that file has moved. */
+    public function testAShiftRenamesEachFileAfterTheOneThatHoldsItsNewName(): void
+    {
+        $paths = [];
+        foreach ([1, 2, 3] as $number) {
+            $paths[$number] = $this->tmp . '/E0' . $number . '.mkv';
+            file_put_contents($paths[$number], 'episode ' . $number);
+        }
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $paths[1], 'new_name' => 'E02.mkv'],
+            ['media_file_id' => 2, 'path' => $paths[2], 'new_name' => 'E03.mkv'],
+            ['media_file_id' => 3, 'path' => $paths[3], 'new_name' => 'E04.mkv'],
+        ]], $paths[1]);
+        $task = $this->task();
+
+        $order = $task->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null);
+        self::assertSame([$paths[3], $paths[2], $paths[1]], $order);
+        foreach ($order as $path) {
+            self::assertTrue($this->runTaskWith($task, $path)->changed);
+        }
+
+        self::assertFileDoesNotExist($paths[1]);
+        foreach ([2, 3, 4] as $number) {
+            self::assertSame('episode ' . ($number - 1), file_get_contents($this->tmp . '/E0' . $number . '.mkv'));
+        }
+    }
+
+    /** Files that trade names keep them, because no order of renames frees the first name. */
+    public function testFilesThatTradeNamesAreEachSkippedAndKeepTheirContent(): void
+    {
+        $first = $this->tmp . '/A.mkv';
+        $second = $this->tmp . '/B.mkv';
+        file_put_contents($first, 'a');
+        file_put_contents($second, 'b');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'B.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'A.mkv'],
+        ]], $first);
+        $task = $this->task();
+
+        $order = $task->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null);
+        self::assertEqualsCanonicalizing([$first, $second], $order);
+        foreach ($order as $path) {
+            $outcome = $this->runTaskWith($task, $path);
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame('The file trades names in a circle with other files of this run', $outcome->report?->summary);
+        }
+
+        self::assertSame('a', file_get_contents($first));
+        self::assertSame('b', file_get_contents($second));
+    }
+
+    public function testNumberedCollisionUsesTheFirstFreeSuffixBeforeTheExtension(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $taken = $this->makeFile('taken.mkv');
+        $takenOne = $this->makeFile('taken.1.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'taken.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->changed);
+        self::assertSame($this->tmp . '/' . 'taken.2.mkv', $outcome->outputs[0]->path);
+        self::assertFileDoesNotExist($src);
+        self::assertSame('content', file_get_contents($taken));
+        self::assertSame('content', file_get_contents($takenOne));
+    }
+
+    public function testNumberedBatchReportsTheActualDestinationsAfterRun(): void
+    {
+        $first = $this->makeFile('first.mkv');
+        $second = $this->makeFile('second.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'shared.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'shared.mkv'],
+        ]], $first);
+        $broadcaster = self::createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
+            ['kind' => 'file', 'oldPath' => $first, 'newPath' => $this->tmp . '/' . 'shared.mkv'],
+            ['kind' => 'file', 'oldPath' => $second, 'newPath' => $this->tmp . '/' . 'shared.1.mkv'],
+        ], false);
+        $task = $this->task($broadcaster);
+
+        self::assertTrue($this->runTaskWith($task, $first)->changed);
+        self::assertTrue($this->runTaskWith($task, $second)->changed);
+        $task->afterRun();
+
+        self::assertFileExists($this->tmp . '/' . 'shared.mkv');
+        self::assertFileExists($this->tmp . '/' . 'shared.1.mkv');
+    }
+
+    public function testSubtitleConflictSkipsOccupiedNumbersBeforeTags(): void
+    {
+        $src = $this->makeFile('old.en.forced.srt');
+        $this->makeFile('taken.en.forced.srt');
+        $this->makeFile('taken.1.en.forced.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'taken.srt'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->changed);
+        self::assertSame($this->tmp . '/' . 'taken.2.en.forced.srt', $outcome->outputs[0]->path);
+    }
+
+    public function testSubtitleRulesPreserveTagsByDefault(): void
+    {
+        $src = $this->makeFile('old.pt-BR.forced.srt');
+        $this->seed(['version' => 1, 'mode' => 'rules', 'rules' => ['suffix' => '.1'], 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ]], $src);
+        self::assertSame($this->tmp . '/' . 'old.1.pt-BR.forced.srt', $this->runTask($src)->outputs[0]->path);
+    }
+
+    public function testSubtitleTemplateKeepsOriginalTags(): void
+    {
+        $src = $this->makeFile('old.en.sdh.srt');
+        $this->contexts = [1 => TemplateContext::fromArray(['movietitle' => 'New Movie'])];
+        $this->seedTemplate('{Movie Title}', $src);
+        self::assertSame($this->tmp . '/' . 'New Movie.en.sdh.srt', $this->runTask($src)->outputs[0]->path);
+    }
+
+    public function testSubtitleTagsCanBeEditedWhenPreservationIsDisabled(): void
+    {
+        $src = $this->makeFile('old.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'rules', 'preserve_subtitle_tags' => false,
+            'rules' => ['find' => '.en', 'replace_with' => '.pt'], 'entries' => [
+                ['media_file_id' => 1, 'path' => $src],
+            ]], $src);
+        self::assertSame($this->tmp . '/' . 'old.pt.srt', $this->runTask($src)->outputs[0]->path);
+    }
+
+    public function testSkipsWhenNoPlanEntry(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $result = $this->task()->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess());
+        self::assertTrue($result->getValue()->isSkipped());
+        self::assertSame('No plan entry for this file', $result->getValue()->report?->summary);
+        self::assertSame('Skipped: No plan entry for this file.', $result->getMessage());
+        self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
+        self::assertSame('RenameFiles', $result->getCategory());
+    }
+
+    // Template mode
+
+    public function testTemplateRendersTheStemAndKeepsTheExtension(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray([
+            'seriestitle' => 'The Series Title',
+            'season'      => 1,
+            'episode'     => 2,
+        ], MediaKind::Series)];
+        $this->seedTemplate('{Series Title} - S{season:00}E{episode:00}', $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($this->tmp . '/' . 'The Series Title - S01E02.mkv');
+        self::assertSame('Renamed from a template', $outcome->report?->summary);
+        self::assertCount(1, $outcome->report->details);
+        self::assertSame('Template', $outcome->report->details[0]->label);
+        self::assertSame('{Series Title} - S{season:00}E{episode:00}', $outcome->report->details[0]->items[0]['text']);
+    }
+
+    public function testTemplateAppliesTheThenRowRulesToTheRenderedName(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray(['seriestitle' => 'The Series Title'])];
+        $this->seedTemplate('{Series Title}', $src, ['find' => ' ', 'replace_with' => '.']);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($this->tmp . '/' . 'The.Series.Title.mkv');
+        self::assertSame('Then', $outcome->report?->details[1]->label);
+        self::assertSame(
+            [['text' => 'Replace', 'title' => 'Replaces the text " " with "."']],
+            $outcome->report->details[1]->items,
+        );
+    }
+
+    public function testTemplateSkipsWhenTheSeasonIsMissing(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray(['seriestitle' => 'Show', 'episode' => 2], MediaKind::Series)];
+        $this->seedTemplate('{Series Title} - S{season:00}E{episode:00}', $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+    }
+
+    /**
+     * The loader returns only the ids it found, so a file with no library record behind it
+     * has no context at all. Renaming it anyway writes the bare extension.
+     */
+    public function testTemplateSkipsWhenTheFileHasNoContext(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [];
+        $this->seedTemplate('{Series Title}', $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertFileDoesNotExist($this->tmp . '/' . '.mkv');
+    }
+
+    public function testTemplateSkipsWhenEveryTokenRendersEmpty(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray([])];
+        $this->seedTemplate('{Series Title}', $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertFileDoesNotExist($this->tmp . '/' . '.mkv');
+    }
+
+    /**
+     * The engine skips an empty stem, so this guard only fires when the Then-row rules
+     * eat the name the engine produced. It is the last thing between a rename and a file
+     * called `.mkv`.
+     */
+    public function testAThenRowThatEatsTheStemIsSkippedRatherThanRenamedToTheExtension(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray(['seriestitle' => 'Show'])];
+        $this->seedTemplate('{Series Title}', $src, ['find' => 'Show', 'replace_with' => '']);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertFileExists($src);
+        self::assertFileDoesNotExist($this->tmp . '/' . '.mkv');
+    }
+
+    public function testTemplateSkipsAMultiEpisodeFile(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray([
+            'seriestitle' => 'Show',
+            'season'      => 1,
+            'episode'     => 1,
+            'entry.count' => 2,
+        ], MediaKind::Series)];
+        $this->seedTemplate('{Series Title} - S{season:00}E{episode:00}', $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame("The file's episodes are not numbered in a row", $outcome->report?->summary);
+        self::assertFileExists($src);
+    }
+
+    /** A two-episode file whose absolute numbers have a gap keeps its name rather than taking one number. */
+    public function testTemplateSkipsAbsoluteNumbersWithAGap(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray([
+            'seriestitle' => 'Show',
+            'season'      => 1,
+            'episode'     => 17,
+            'absolute'    => 17,
+            'entry.count' => 2,
+        ], MediaKind::Series)];
+        $this->seedTemplate('{Series Title} - {absolute:000}', $src);
+
+        $outcome = $this->runTask($src);
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame("The file's absolute numbers are not in a row", $outcome->report?->summary);
+        self::assertFileExists($src);
+        self::assertFileDoesNotExist($this->tmp . '/Show - 017.mkv');
+    }
+
+    /**
+     * A singleton processor holds the contexts it loaded. `spl_object_id()` comes back
+     * once the previous plan is freed, so keying the cache on it served the previous
+     * job's contexts to the next one.
+     */
+    public function testASecondPlanDoesNotReadTheFirstPlansContexts(): void
+    {
+        $first = $this->makeFile('one.mkv');
+        $this->contexts = [1 => TemplateContext::fromArray(['seriestitle' => 'First'])];
+        $task = $this->task();
+        $this->seedTemplate('{Series Title}', $first);
+        self::assertTrue($this->runTaskWith($task, $first)->changed);
+        $task->afterRun();
+
+        // Free the first plan the way RenameFromTemplate::beforeBatch() does, so a new
+        // plan object can land on the same spl_object_id().
+        $this->registry->clear();
+        gc_collect_cycles();
+
+        $second = $this->makeFile('two.mkv');
+        $this->contexts = [2 => TemplateContext::fromArray(['seriestitle' => 'Second'])];
+        $this->seedTemplate('{Series Title}', $second, null, 2);
+        self::assertTrue($this->runTaskWith($task, $second)->changed);
+
+        self::assertFileExists($this->tmp . '/' . 'First.mkv');
+        self::assertFileExists($this->tmp . '/' . 'Second.mkv');
+    }
+
+    // helpers
+
+    private function runTask(string $src): ProcessOutcome
+    {
+        return $this->runTaskWith($this->task(), $src);
+    }
+
+    private function runTaskWith(RenameFiles $task, string $src): ProcessOutcome
+    {
+        $result = $task->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        return $outcome;
+    }
+
+    /** The message of a run on `$src` that must end as a skip. */
+    private function skipMessage(RenameFiles $task, string $src): string
+    {
+        $result = $task->processItem($this->taskRunFile($src));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($result->getValue()->isSkipped());
+
+        return $result->getMessage();
+    }
+
+    public function testARenameByATemplateNamesTheDetailedMediaInfoItsTokensNeed(): void
+    {
+        $src = $this->makeFile('a.mkv');
+        $task = $this->task();
+        self::assertTrue($task->detailedMediaInfoNeed($this->taskRunFile($src))->isEmpty(), 'No plan needs nothing.');
+
+        $this->seedTemplate('{Movie Title} {MediaInfo AudioCodec} {MediaInfo AudioChannels}', $src);
+
+        self::assertSame(
+            [\App\MediaInfo\DetailedMediaInfoField::AudioFormat, \App\MediaInfo\DetailedMediaInfoField::AudioChannelLayout],
+            $task->detailedMediaInfoNeed($this->taskRunFile($src))->fields,
+        );
+    }
+
+    /** @param array<string, mixed>|null $rules */
+    private function seedTemplate(string $template, string $srcPath, ?array $rules = null, int $mediaFileId = 1): void
+    {
+        $plan = ['version' => 1, 'mode' => 'template', 'template' => $template, 'entries' => [
+            ['media_file_id' => $mediaFileId, 'path' => $srcPath],
+        ]];
+        if ($rules !== null) {
+            $plan['rules'] = $rules;
+        }
+        $this->seed($plan, $srcPath);
+    }
+
+    /** @param array<string, mixed> $planArray */
+    private function seed(array $planArray, string $srcPath): void
+    {
+        $planResult = RenamePlan::fromArray($planArray);
+        self::assertTrue($planResult->isSuccess());
+        $plan = $planResult->getValue();
+        self::assertInstanceOf(RenamePlan::class, $plan);
+        $entriesByPath = [];
+        foreach ($plan->entries() as $entry) {
+            $entriesByPath[$entry->path] = $entry;
+        }
+        $this->registry->initialize($plan, $entriesByPath);
+    }
+
+
+    /** Completion keeps multiple destinations and excludes pending or missing renames. */
+    public function testCompletionReportsOnlyFinishedExplicitRenames(): void
+    {
+        $first = $this->makeFile('one.mkv');
+        $second = $this->makeFile('two.mkv');
+        $pending = $this->makeFile('pending.mkv');
+        $missing = $this->tmp . '/' . 'missing.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'ask_connections_to_rescan' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'first.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'second.mkv'],
+            ['media_file_id' => 3, 'path' => $pending, 'new_name' => 'held.mkv'],
+            ['media_file_id' => 4, 'path' => $missing, 'new_name' => 'absent.mkv'],
+        ]], $first);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
+            ['kind' => 'file', 'oldPath' => $first, 'newPath' => $this->tmp . '/' . 'first.mkv'],
+            ['kind' => 'file', 'oldPath' => $second, 'newPath' => $this->tmp . '/' . 'second.mkv'],
+        ], true);
+        $task = $this->task($broadcaster);
+        self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
+        self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
+        $this->makeFile('held.mkv');
+
+        $task->afterRun();
+    }
+
+    /** A template caller supplies the claim and the resulting operation identity. */
+    public function testPublicPlanExecutorKeepsCallerEffectsAndClaimRefusals(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+        $task = $this->task();
+        $failure = Result::fileInUseNoOp('source is busy');
+        $result = $task->processPlanItem($this->taskRunFile($src), static fn(): Result => $failure, null);
+        self::assertSame($failure, $result);
+        self::assertSame('content', file_get_contents($src));
+        $result = $task->processPlanItem(
+            $this->taskRunFile($src),
+            static fn(): Result => Result::success(),
+            null,
+            markNeedsUpdate: true,
+        );
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate);
+        self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
+        self::assertTrue((new \ReflectionMethod($task, 'processPlanItem'))->isPublic());
+    }
+
+    private function task(?LibraryChangeBroadcaster $broadcaster = null, ?FileTransfer $transfer = null, ?LoggerInterface $logger = null): RenameFiles
+    {
+        $config = self::createStub(Config::class);
+        $runOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $runOptions->method('isDryRun')->willReturn($this->dryRun);
+
+        $library = self::createStub(MainDatabase::class);
+        $library->method('getDb')->willReturn(new SqliteConnection(':memory:'));
+
+        // A template-mode test hands over its own contexts. Everything else keeps the
+        // real loader, which the other modes never reach.
+        $source = $this->contexts === null
+            ? new TemplateContextLoader(
+                $library,
+                self::createStub(LoggerInterface::class),
+                new SqliteRunnerFactory(),
+                new FilmFileRoleParser(),
+            )
+            : new FixedTemplateContextSource(fn(): array => $this->contexts ?? []);
+
+        $guarded = $this->guardedTransfer($this->tmp, $transfer ?? FileTransferFactory::sameDevice());
+
+        return new RenameFiles(
+            $config,
+            $logger ?? self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            $this->registry,
+            $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
+            $guarded,
+            $source,
+            new \App\Library\Rename\SubtitleRenamePolicy(new \App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser(new \App\Core\Utils\LanguageUtils()), new RenameRuleEngine()),
+            new \App\Library\Rename\RenameEditEngine(new \App\Library\Rename\SubtitleRenamePolicy(new \App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser(new \App\Core\Utils\LanguageUtils()), new RenameRuleEngine()), new RenameRuleEngine()),
+            new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()),
+            FileTransferFactory::renamedNameFitter($this->longNamesSetting, $this->windowsPathLimit),
+            $this->taskOptions(),
+            $this->episodeRenameRuns ?? self::createStub(EpisodeRenameRunFactory::class),
+            $this->titlePaths(),
+            new FollowingSidecars(new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting)),
+        );
+    }
+
+    private function titlePaths(): TitlePathResolver
+    {
+        $resolver = self::createStub(TitlePathResolver::class);
+        $resolver->method('getTitlePath')->willReturn($this->tmp);
+
+        return $resolver;
+    }
+
+    /** The undo of a rename to an episode order puts a file back in the folder it left, with its subtitle. */
+    public function testAnUndoPutsAFileBackInItsFolderAndCarriesWatchHistory(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        file_put_contents($this->tmp . '/Season 01/Show - S01E13.mkv', 'content');
+        file_put_contents($this->tmp . '/Season 01/Show - S01E13.en.srt', 'subtitle');
+        $now = $this->tmp . '/Season 01/Show - S01E13.mkv';
+        $then = $this->tmp . '/Season 02/Show - S02E01.mkv';
+        $this->seed(self::orderUndo($now, $this->tmp . '/Season 02'), $now);
+        $service = $this->createMock(WatchPutBackService::class);
+        $service->expects(self::once())->method('begin')->with([$this->tmp], ['plex-1' => ['900' => 'Show']], 'Undo Rename')
+            ->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('afterMoveOrRename');
+        $broadcaster->expects(self::once())->method('afterRenumber')->with([$this->tmp], true, [$then]);
+        $this->episodeRenameRuns = $this->episodeRenames($service, $broadcaster);
+        $task = $this->task($broadcaster);
+
+        $result = $task->processItem($this->taskRunFile($now));
+        $task->afterRun();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('content', file_get_contents($then));
+        self::assertSame('subtitle', file_get_contents($this->tmp . '/Season 02/Show - S02E01.en.srt'));
+        self::assertDirectoryDoesNotExist($this->tmp . '/Season 01');
+    }
+
+    public function testAnUndoLeavesAFileWhoseNumberAnotherFileHas(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $now = $this->tmp . '/Season 01/Show - S01E13.mkv';
+        file_put_contents($now, 'content');
+        $this->seed(self::orderUndo($now, $this->tmp . '/Season 02'), $now);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $planner = self::createStub(EpisodeRenamePlanner::class);
+        $planner->method('keptByNumber')->willReturn([$now => 'S02E01']);
+        $this->episodeRenameRuns = $this->episodeRenames($service, $broadcaster, $planner);
+        $task = $this->task($broadcaster);
+
+        $result = $task->processItem($this->taskRunFile($now));
+        $task->afterRun();
+
+        self::assertSame('Another file has the number S02E01', $result->getValue()->report?->summary);
+        self::assertFileExists($now);
+        self::assertDirectoryDoesNotExist($this->tmp . '/Season 02');
+    }
+
+    public function testAnUndoThatCannotSaveWatchHistoryRenamesNothing(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $now = $this->tmp . '/Season 01/Show - S01E13.mkv';
+        file_put_contents($now, 'content');
+        $this->seed(self::orderUndo($now, $this->tmp . '/Season 02'), $now);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::dependencyFailure('Plex does not answer.'));
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::never())->method('afterRenumber');
+        $this->episodeRenameRuns = $this->episodeRenames($service, $broadcaster);
+        $task = $this->task($broadcaster);
+
+        $result = $task->processItem($this->taskRunFile($now));
+        $task->afterRun();
+
+        self::assertSame('Watch history could not be saved', $result->getValue()->report?->summary);
+        self::assertFileExists($now);
+        self::assertDirectoryDoesNotExist($this->tmp . '/Season 02');
+    }
+
+    /**
+     * @param list<array<string, string>>|null $sidecars
+     * @param array<string, string> $plexmatch
+     * @return array<string, mixed>
+     */
+    private static function orderUndo(string $path, string $folder, ?array $sidecars = null, array $plexmatch = []): array
+    {
+        return ['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'renumbers' => true, 'put_watch_history_back' => true, 'ask_connections_to_rescan' => true, 'preserve_subtitle_tags' => false, 'entries' => [[
+            'media_file_id' => 1,
+            'path' => $path,
+            'new_name' => 'Show - S02E01.mkv',
+            'new_folder' => $folder,
+            'sidecars' => $sidecars ?? [['path' => dirname($path) . '/Show - S01E13.en.srt', 'new_name' => 'Show - S02E01.en.srt']],
+            'plexmatch' => $plexmatch,
+        ]]];
+    }
+
+    private function episodeRenames(WatchPutBackService $service, LibraryChangeBroadcaster $broadcaster, ?EpisodeRenamePlanner $planner = null): EpisodeRenameRunFactory
+    {
+        $repository = self::createStub(EpisodeRenameRepository::class);
+        $repository->method('titleIdsAt')->willReturn(Result::successWithArray([1]));
+        $repository->method('seriesOnServers')->willReturn(Result::successWithArray(['plex-1' => ['900' => ['title' => 'Show', 'titleId' => 1]]]));
+        $map = self::createStub(EpisodeMapRepository::class);
+        $map->method('carry')->willReturn(Result::success());
+        $map->method('storedMatches')->willReturn(Result::successWithArray([]));
+        $merge = self::createStub(MetadataMergeService::class);
+        $merge->method('mergeTitles')->willReturn(Result::success());
+        $items = $this->createMock(RenumberedItems::class);
+        $items->method('itemOf')->willReturn(Result::successWithInt(0));
+        $items->expects(self::atMost(1))->method('follow')->with(1, $this->tmp . '/Season 02/Show - S02E01.mkv')->willReturn(Result::successWithArray(['before' => [9], 'after' => [4]]));
+
+        return new EpisodeRenameRunFactory($repository, $items, $map, $merge, $service, $broadcaster, new ResultHandler(FileTransferFactory::silentLogger()), $planner ?? self::createStub(EpisodeRenamePlanner::class), $this->writers(), $this->plexmatchNumbers());
+    }
+
+    private function writers(): SeriesWriters
+    {
+        $putBack = self::createStub(WatchPutBackService::class);
+        $putBack->method('free')->willReturn(Result::success());
+
+        return SeriesWritersFactory::in($this->tmp . '-writers', self::createStub(SeriesTwins::class), $putBack);
+    }
+
+    private function plexmatchNumbers(): PlexmatchNumbers
+    {
+        $numbers = self::createStub(PlexmatchNumbers::class);
+        $numbers->method('of')->willReturnCallback(fn(): array => $this->plexmatch);
+
+        return $numbers;
+    }
+
+    /** The run's task options, with the Long Name Handling option when the test sets one. */
+    private function taskOptions(): TaskRunOptions
+    {
+        $options = new TaskRunOptions();
+        $options->initialize($this->longNamesOption === null ? [] : [LongNamesTaskOption::KEY => $this->longNamesOption]);
+
+        return $options;
+    }
+
+    private function taskRunFile(string $path): TaskRunFile
+    {
+        return new TaskRunFile($path);
+    }
+
+    private function makeFile(string $name): string
+    {
+        $path = $this->tmp . '/' . $name;
+        file_put_contents($path, 'content');
+        return $path;
+    }
+
+    /**
+     * A case-only name changes the name on disk, lands in the move list and is announced,
+     * on a case-sensitive filesystem and a case-insensitive one alike.
+     */
+    public function testACaseOnlyRenameChangesTheNameOnDisk(): void
+    {
+        $src = $this->makeFile('same.mkv');
+        $renamed = $this->tmp . '/SAME.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'SAME.mkv'],
+        ]], $src);
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::once())->method('appendToGroupList')
+            ->with(7, 'rename-moves', 'moves', ['old_path' => $src, 'new_path' => $renamed])
+            ->willReturn(Result::successWithInt(1));
+        $broadcaster = self::createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')
+            ->with([['kind' => 'file', 'oldPath' => $src, 'newPath' => $renamed]], false);
+        $batch = new BatchContext([$this->taskRunFile($src)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+        $task = $this->task($broadcaster);
+
+        $task->processBatch($batch);
+        $task->afterRun();
+
+        self::assertSame(['SAME.mkv'], array_values(array_diff((array) scandir($this->tmp), ['.', '..'])));
+    }
+
+    /** The entry is written before the rename, so one that was not made is taken away again. */
+    public function testARenameThatFailsLeavesNoEntryForAnUndo(): void
+    {
+        $src = $this->makeFile('a.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [['media_file_id' => 1, 'path' => $src, 'new_name' => 'b.mkv']]], $src);
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::once())->method('appendToGroupList')->willReturn(Result::successWithInt(1));
+        $repository->expects(self::once())->method('dropLastOfGroupList')->with(7, 'rename-moves', 'moves')->willReturn(Result::successWithInt(1));
+        $batch = new BatchContext([$this->taskRunFile($src)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        $this->task(transfer: FileTransferFactory::readOnlyUnder($this->tmp))->processBatch($batch);
+
+        self::assertFileExists($src);
+    }
+
+    /**
+     * A rename step that throws before the file reached its new name takes its entry away too, so
+     * the undo lists no rename that was never made. The throw still ends the step as before.
+     */
+    public function testARenameThatThrowsLeavesNoEntryForAnUndo(): void
+    {
+        $src = $this->makeFile('a.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [['media_file_id' => 1, 'path' => $src, 'new_name' => 'b.mkv']]], $src);
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::once())->method('appendToGroupList')->willReturn(Result::successWithInt(1));
+        $repository->expects(self::once())->method('dropLastOfGroupList')->with(7, 'rename-moves', 'moves')->willReturn(Result::successWithInt(1));
+        $transfer = self::createStub(FileTransfer::class);
+        $transfer->method('rename')->willThrowException(new \RuntimeException('The disk went away.'));
+        $batch = new BatchContext([$this->taskRunFile($src)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        try {
+            $this->task(transfer: $transfer)->processBatch($batch);
+            // @phpstan-ignore catch.swallowedException (the throw is the step under test, and the entry is what it checks)
+        } catch (\RuntimeException) {
+            // Whether the batch ends the run or only the file, the entry is gone.
+        }
+
+        self::assertFileExists($src);
+    }
+
+    /**
+     * A rename step that throws after the file reached its new name keeps its entry, because the
+     * undo has to find that rename, and the entry is written before the rename for that reason.
+     */
+    public function testARenameThatThrowsAfterTheMoveKeepsItsEntry(): void
+    {
+        $src = $this->makeFile('a.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [['media_file_id' => 1, 'path' => $src, 'new_name' => 'b.mkv']]], $src);
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::once())->method('appendToGroupList')->willReturn(Result::successWithInt(1));
+        $repository->expects(self::never())->method('dropLastOfGroupList');
+        $transfer = self::createStub(FileTransfer::class);
+        $transfer->method('rename')->willReturnCallback(static function (string $from, string $to): never {
+            file_put_contents($to, (string) file_get_contents($from));
+            unlink($from);
+            // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a step that ends after the move)
+            throw new \RuntimeException('The log went away.');
+        });
+        $batch = new BatchContext([$this->taskRunFile($src)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        try {
+            $this->task(transfer: $transfer)->processBatch($batch);
+            // @phpstan-ignore catch.swallowedException (the throw is the step under test, and the entry is what it checks)
+        } catch (\RuntimeException) {
+            // Whether the batch ends the run or only the file, the entry stays.
+        }
+
+        self::assertFileExists($this->tmp . '/b.mkv');
+    }
+
+    /**
+     * A case-insensitive filesystem answers the new spelling from the file being renamed,
+     * and that is the file itself rather than a conflict.
+     */
+    public function testACaseOnlyTargetThatIsTheSourceIsRenamedRatherThanSkipped(): void
+    {
+        $src = $this->caseOnlyPairOnDisk();
+        $transfer = $this->createMock(FileTransfer::class);
+        $transfer->expects(self::once())->method('sameFileUnderAnotherCase')
+            ->with($src, $this->tmp . '/SAME.mkv')->willReturn(true);
+        $transfer->expects(self::once())->method('rename')
+            ->with($src, $this->tmp . '/SAME.mkv')->willReturn(Result::success());
+
+        $outcome = $this->runTaskWith($this->task(transfer: $transfer), $src);
+
+        self::assertTrue($outcome->changed);
+    }
+
+    /** A case-only name another file already carries is a conflict, as any taken name is. */
+    public function testACaseOnlyTargetThatIsAnotherFileIsSkipped(): void
+    {
+        $src = $this->caseOnlyPairOnDisk();
+        $transfer = $this->createMock(FileTransfer::class);
+        $transfer->expects(self::once())->method('sameFileUnderAnotherCase')
+            ->with($src, $this->tmp . '/SAME.mkv')->willReturn(false);
+        $transfer->expects(self::never())->method('rename');
+
+        self::assertStringContainsString('A file with that name already exists', $this->skipMessage($this->task(transfer: $transfer), $src));
+    }
+
+    /**
+     * `same.mkv` planned as `SAME.mkv`, with `SAME.mkv` answering on disk.
+     *
+     * A case-insensitive filesystem answers it from `same.mkv`, and a case-sensitive one
+     * gets a second file, so both reach the same branch of the task.
+     */
+    private function caseOnlyPairOnDisk(): string
+    {
+        $src = $this->makeFile('same.mkv');
+        if (!file_exists($this->tmp . '/SAME.mkv')) {
+            $this->makeFile('SAME.mkv');
+        }
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'SAME.mkv'],
+        ]], $src);
+
+        return $src;
+    }
+
+    /**
+     * A rename whose entry the job's move list did not take is not made, and its failure takes no
+     * other file's entry away.
+     */
+    public function testAFileWhoseUndoEntryCannotBeWrittenKeepsItsName(): void
+    {
+        $first = $this->makeFile('one.mkv');
+        $second = $this->makeFile('two.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'first.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'second.mkv'],
+        ]], $first);
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->method('appendToGroupList')->willReturnCallback(
+            static fn(int $jobId, string $key, string $list, array $item): Result => ($item['old_path'] ?? '') === $second
+                ? Result::databaseFailure('database or disk is full')
+                : Result::successWithInt(1),
+        );
+        $repository->expects(self::never())->method('dropLastOfGroupList');
+        $batch = new BatchContext([$this->taskRunFile($first), $this->taskRunFile($second)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        $this->task()->processBatch($batch);
+
+        self::assertFileExists($this->tmp . '/first.mkv');
+        self::assertFileExists($second, 'The file whose entry was not written keeps its name.');
+        self::assertFileDoesNotExist($this->tmp . '/second.mkv');
+    }
+
+    /** Each completed rename lands in the job's move list, and a skipped one does not. */
+    public function testACompletedRenameIsRecordedInTheJobsMoveList(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $taken = $this->makeFile('taken-src.mkv');
+        $this->makeFile('taken.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+            ['media_file_id' => 2, 'path' => $taken, 'new_name' => 'taken.mkv'],
+        ]], $src);
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::once())->method('appendToGroupList')
+            ->with(7, 'rename-moves', 'moves', ['old_path' => $src, 'new_path' => $this->tmp . '/new.mkv'])
+            ->willReturn(Result::successWithInt(1));
+        $batch = new BatchContext([$this->taskRunFile($src), $this->taskRunFile($taken)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        $this->task()->processBatch($batch);
+
+        self::assertFileExists($this->tmp . '/new.mkv');
+        self::assertFileExists($taken);
+    }
+
+    /** The run takes the plan's files in plan order, a file gone from disk included. */
+    public function testItProvidesThePlansFilesInPlanOrder(): void
+    {
+        $later = $this->makeFile('b.mkv');
+        $gone = $this->tmp . '/gone.mkv';
+        $earlier = $this->makeFile('a.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $later, 'new_name' => 'x.mkv'],
+            ['media_file_id' => 2, 'path' => $gone, 'new_name' => 'y.mkv'],
+            ['media_file_id' => 3, 'path' => $earlier, 'new_name' => 'z.mkv'],
+        ]], $later);
+
+        $files = $this->task()->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null);
+
+        self::assertSame([$later, $gone, $earlier], $files);
+    }
+
+    /** An undo entry renames the file back and says which task it undid. */
+    public function testAnUndoEntryRenamesBackAndNamesTheUndoneTask(): void
+    {
+        $src = $this->makeFile('new.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'old.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertTrue($outcome->changed);
+        self::assertFileExists($this->tmp . '/old.mkv');
+        self::assertSame('Renamed back to the name before task #5', $outcome->report?->summary);
+    }
+
+    /** An undo entry whose file is gone from its recorded path is skipped with that reason. */
+    public function testAnUndoEntryWhoseFileIsGoneIsSkipped(): void
+    {
+        $src = $this->tmp . '/new.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'old.mkv'],
+        ]], $src);
+
+        self::assertSame('Skipped: ' . RenameFiles::UNDO_MOVED_REASON . '.', $this->skipMessage($this->task(), $src));
+    }
+
+    /** An undo entry never follows its file to the place a later move took it. */
+    public function testAnUndoEntryDoesNotFollowAFileThatMovedOn(): void
+    {
+        $moved = $this->makeFile('moved-on.mkv');
+        $planResult = RenamePlan::fromArray(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $this->tmp . '/new.mkv', 'new_name' => 'old.mkv'],
+        ]]);
+        self::assertTrue($planResult->isSuccess());
+        $plan = $planResult->getValue();
+        $this->registry->initialize($plan, [$moved => $plan->entries()[0]]);
+
+        self::assertSame('Skipped: ' . RenameFiles::UNDO_MOVED_REASON . '.', $this->skipMessage($this->task(), $moved));
+        self::assertFileExists($moved);
+        self::assertFileDoesNotExist($this->tmp . '/old.mkv');
+    }
+
+    /** An undo entry whose old name is taken is skipped as a conflict. */
+    public function testAnUndoEntryWhoseOldNameIsTakenIsSkipped(): void
+    {
+        $src = $this->makeFile('new.mkv');
+        $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'old.mkv'],
+        ]], $src);
+
+        self::assertSame('Skipped: A file with that name already exists.', $this->skipMessage($this->task(), $src));
+        self::assertFileExists($src);
+    }
+
+    /** Each sidecar the folder holds follows its video and declares an auxiliary move from its old path. */
+    public function testASidecarFollowsItsVideo(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie.en.srt');
+        $this->makeFile('Movie-poster.jpg');
+        $this->makeFile('Movie 2.mkv');
+        $this->makeFile('Movie 2.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame(['Film-poster.jpg', 'Film.en.srt', 'Film.mkv', 'Movie 2.en.srt', 'Movie 2.mkv'], $this->names());
+        self::assertSame([OutputKind::Move, OutputKind::MoveAuxiliary, OutputKind::MoveAuxiliary], array_map(static fn($output) => $output->kind, $outcome->outputs));
+        self::assertSame($this->tmp . '/Movie-poster.jpg', $outcome->outputs[1]->fromPath);
+        self::assertSame($this->tmp . '/Film-poster.jpg', $outcome->outputs[1]->path);
+        self::assertSame('Sidecars', $outcome->report?->details[0]->label);
+        self::assertSame([['text' => 'Film-poster.jpg', 'title' => 'From Movie-poster.jpg'], ['text' => 'Film.en.srt', 'title' => 'From Movie.en.srt']], $outcome->report->details[0]->items);
+    }
+
+    /** A sidecar one video's rename gives a later video's stem follows that video in the same run. */
+    public function testALaterVideoInTheFolderPlansFromTheNamesTheRunMoved(): void
+    {
+        $first = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie Cut.nfo');
+        $second = $this->makeFile('Film Cut.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $first, 'new_name' => 'Film.mkv'],
+            ['media_file_id' => 2, 'path' => $second, 'new_name' => 'Final.mkv'],
+        ]], $first);
+        $task = $this->task();
+
+        $this->runTaskWith($task, $first);
+        self::assertSame(['Film Cut.mkv', 'Film Cut.nfo', 'Film.mkv'], $this->names());
+        $this->runTaskWith($task, $second);
+
+        self::assertSame(['Film.mkv', 'Final.mkv', 'Final.nfo'], $this->names());
+    }
+
+    public function testAPlanWithoutRenameSidecarsLeavesThemInPlace(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame(['Film.mkv', 'Movie.en.srt'], $this->names());
+        self::assertCount(1, $outcome->outputs);
+    }
+
+    /** A sidecar that is a plan entry or a held path follows its own rule rather than its video. */
+    public function testACheckedSidecarKeepsItsOwnName(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        $entry = $this->makeFile('Movie.en.srt');
+        $held = $this->makeFile('Movie.de.srt');
+        $this->makeFile('Movie.nfo');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'held_paths' => [$held], 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+            ['media_file_id' => 2, 'path' => $entry, 'new_name' => 'Subtitle.en.srt'],
+        ]], $src);
+
+        $this->runTask($src);
+
+        self::assertSame(['Film.mkv', 'Film.nfo', 'Movie.de.srt', 'Movie.en.srt'], $this->names());
+    }
+
+    public function testATakenSidecarNameSkipsTheVideo(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie.en.srt');
+        $this->makeFile('Film.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+
+        $logger = new SpyLogger();
+        self::assertSame('Skipped: The sidecar name Film.en.srt is taken.', $this->skipMessage($this->task(logger: $logger), $src));
+        $this->assertNormalLog($logger, 'The sidecar target name is already in use, so the file is skipped.');
+        self::assertContains('Sidecar target: ' . $this->tmp . '/Film.en.srt', $logger->messagesAt(LogLevel::Debug));
+        self::assertSame(['Film.en.srt', 'Movie.en.srt', 'Movie.mkv'], $this->names());
+    }
+
+    /** Numbering a taken name picks the first number free for the video and every sidecar. */
+    public function testANumberedNameKeepsTheSidecarNamesFree(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie.en.srt');
+        $this->makeFile('Film.mkv');
+        $this->makeFile('Film.1.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'number_conflicts' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+
+        $this->runTask($src);
+
+        self::assertSame(['Film.1.en.srt', 'Film.2.en.srt', 'Film.2.mkv', 'Film.mkv'], $this->names());
+    }
+
+    /** A case-only rename of a video renames its sidecars the same way on every filesystem. */
+    public function testACaseOnlyRenameRenamesTheSidecars(): void
+    {
+        $src = $this->makeFile('movie.mkv');
+        $this->makeFile('movie.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Movie.mkv'],
+        ]], $src);
+
+        $this->runTask($src);
+
+        self::assertSame(['Movie.en.srt', 'Movie.mkv'], $this->names());
+    }
+
+    public function testADryRunListsTheSidecarsAndMovesNothing(): void
+    {
+        $this->dryRun = true;
+        $src = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame(['Movie.en.srt', 'Movie.mkv'], $this->names());
+        self::assertNotNull($outcome->report);
+        self::assertSame(['New name', 'Sidecars'], array_map(static fn($detail) => $detail->label, $outcome->report->details));
+    }
+
+    /** A sidecar's move lands in the move list after its video's and names the video's new path. */
+    public function testASidecarMoveIsRecordedWithItsVideo(): void
+    {
+        $src = $this->makeFile('Movie.mkv');
+        $this->makeFile('Movie.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Film.mkv'],
+        ]], $src);
+        $recorded = [];
+        $repository = $this->createMock(TaskResultRepository::class);
+        $repository->expects(self::exactly(2))->method('appendToGroupList')
+            ->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$recorded): Result {
+                $recorded[] = $item;
+
+                return Result::successWithInt(1);
+            });
+        $batch = new BatchContext([$this->taskRunFile($src)]);
+        $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
+
+        $this->task()->processBatch($batch);
+
+        self::assertSame([
+            ['old_path' => $src, 'new_path' => $this->tmp . '/Film.mkv'],
+            ['old_path' => $this->tmp . '/Movie.en.srt', 'new_path' => $this->tmp . '/Film.en.srt', 'sidecar_of' => $this->tmp . '/Film.mkv'],
+        ], $recorded);
+    }
+
+    /** An undo entry moves back the sidecars it names and no others. */
+    public function testAnUndoEntryMovesItsSidecarsBack(): void
+    {
+        $src = $this->makeFile('Film.mkv');
+        $this->makeFile('Film.en.srt');
+        $this->makeFile('Film.nfo');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'Movie.mkv', 'sidecars' => [
+                ['path' => $this->tmp . '/Film.en.srt', 'new_name' => 'Movie.en.srt'],
+                ['path' => $this->tmp . '/Film.gone.srt', 'new_name' => 'Movie.gone.srt'],
+            ]],
+        ]], $src);
+
+        $outcome = $this->runTask($src);
+
+        self::assertSame(['Film.nfo', 'Movie.en.srt', 'Movie.mkv'], $this->names());
+        self::assertSame($this->tmp . '/Film.en.srt', $outcome->outputs[1]->fromPath);
+    }
+
+    public function testAnUndoSidecarOutsideItsFilesFolderIsRefused(): void
+    {
+        $plan = RenamePlan::fromArray(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => [
+            ['media_file_id' => 1, 'path' => $this->tmp . '/Film.mkv', 'new_name' => 'Movie.mkv', 'sidecars' => [
+                ['path' => $this->tmp . '/other/Film.en.srt', 'new_name' => 'Movie.en.srt'],
+            ]],
+        ]]);
+
+        self::assertTrue($plan->isFailure());
+        self::assertSame('Each sidecar must be a path in its file\'s folder.', $plan->getMessage());
+    }
+
+    /** @return list<string> */
+    private function names(): array
+    {
+        $entries = scandir($this->tmp);
+        self::assertIsArray($entries);
+        $names = array_values(array_diff($entries, ['.', '..']));
+        sort($names, SORT_STRING);
+
+        return $names;
+    }
+
+    /** A different-device answer fails instead of copying under the target name. */
+    public function testCrossDeviceRenamePreservesTheSource(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $destination = $this->tmp . '/' . 'new.mkv';
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+
+        $result = $this->task(transfer: FileTransferFactory::crossDevice())->processItem($this->taskRunFile($src));
+
+        self::assertSame([true, 'content', false], [$result->isFileSystemFailure(), file_get_contents($src), file_exists($destination)]);
+    }
+
+    /** A held claim blocks the rename only when this run writes files. */
+    #[DataProvider('claimCases')]
+    public function testACompetingRunPreventsTheRename(bool $dryRun): void
+    {
+        $this->dryRun = $dryRun;
+        $src = $this->makeFile('old.mkv');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+        $queue = $this->createMock(TaskQueueRepository::class);
+        $queue->expects($dryRun ? self::never() : self::once())->method('tryClaimFileForProcessing')
+            ->with(7, 0, $src)->willReturn(Result::successWithBool(false));
+        $queue->expects(self::never())->method('releaseFileClaim');
+        $transfer = $this->createMock(FileTransfer::class);
+        $transfer->expects(self::never())->method('rename');
+        $item = $this->taskRunFile($src);
+        $batch = new BatchContext([$item]);
+        $batch->setFileMutationClaim(new FileMutationClaim($queue, self::createStub(LoggerInterface::class), 7, new TaskDeadline(new SettableMonotonicClock())));
+
+        $this->task(transfer: $transfer)->processBatch($batch);
+
+        self::assertSame([$dryRun, !$dryRun, 'content', false], [$batch->getOutcome($item)?->wouldChange,
+            $batch->getOutcome($item)?->isFailed(), file_get_contents($src), file_exists($this->tmp . '/' . 'new.mkv')]);
+    }
+
+    /**
+     * The claim holds every sidecar the rename takes, so a run that is rewriting a subtitle never
+     * finds it renamed under it, and lets them all go after.
+     */
+    public function testTheClaimHoldsEverySidecarTheRenameTakes(): void
+    {
+        $src = $this->makeFile('old.mkv');
+        $this->makeFile('old.en.srt');
+        $this->makeFile('other.en.srt');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'rename_sidecars' => true, 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
+        ]], $src);
+        $claimed = null;
+        $released = null;
+        $queue = self::createStub(TaskQueueRepository::class);
+        $queue->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along = []) use (&$claimed): Result {
+            $claimed = $along;
+
+            return Result::successWithBool(true);
+        });
+        $queue->method('releaseFileClaim')->willReturnCallback(static function (int $jobId, int $mediaFileId, ?string $path, array $along = []) use (&$released): Result {
+            $released = $along;
+
+            return Result::successWithInt(1);
+        });
+        $item = $this->taskRunFile($src);
+        $batch = new BatchContext([$item]);
+        $batch->setFileMutationClaim(new FileMutationClaim($queue, self::createStub(LoggerInterface::class), 7, new TaskDeadline(new SettableMonotonicClock())));
+
+        $this->task()->processBatch($batch);
+
+        self::assertSame([\App\Core\Utils\PathNormalizer::normalize($this->tmp . '/old.en.srt')], array_map(
+            static fn(mixed $path): string => \App\Core\Utils\PathNormalizer::normalize(is_string($path) ? $path : ''),
+            $claimed ?? [],
+        ));
+        self::assertSame($claimed, $released);
+        self::assertFileExists($this->tmp . '/new.en.srt');
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function claimCases(): array
+    {
+        return ['preview' => [true], 'real' => [false]];
+    }
+
+    /** A list sends a name it did not change as it shows it, with U+FFFD, which must not rename the file. */
+    #[RequiresOperatingSystemFamily('Linux')]
+    public function testAnUnchangedNameThatIsNotUtf8IsLeftAsItIs(): void
+    {
+        $src = $this->makeFile("Film \xE9.mkv");
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
+            ['media_file_id' => 1, 'path' => $src, 'new_name' => "Film \u{FFFD}.mkv"],
+        ]], $src);
+
+        self::assertFalse($this->runTask($src)->changed);
+        self::assertFileExists($src);
+    }
+
+    /** A video's own folders come back with it, and the app's .plexmatch says what it said. */
+    public function testAnUndoBringsTheFoldersAndThePlexmatchBack(): void
+    {
+        $now = $this->tmp . '/Season 01/Show - S01E13.mkv';
+        $then = $this->tmp . '/Season 02/Show - S02E01.mkv';
+        mkdir($this->tmp . '/Season 01/Show - S01E13.trickplay', 0o777, true);
+        mkdir($this->tmp . '/Season 01/Subs/Show - S01E13', 0o777, true);
+        file_put_contents($now, 'content');
+        file_put_contents($this->tmp . '/Season 01/Show - S01E13.trickplay/0.jpg', 'x');
+        file_put_contents($this->tmp . '/Season 01/Subs/Show - S01E13/1.srt', 'x');
+        $plan = self::orderUndo($now, $this->tmp . '/Season 02', [
+            ['path' => $this->tmp . '/Season 01/Show - S01E13.trickplay', 'new_name' => 'Show - S02E01.trickplay'],
+            ['path' => $this->tmp . '/Season 01/Subs/Show - S01E13', 'new_name' => 'Show - S02E01', 'subfolder' => 'Subs'],
+        ], [$then => '5:1', $this->tmp . '/Season 01/Other.mkv' => '5:2']);
+        $this->plexmatch = ['places' => [$now => '1:13', $this->tmp . '/Season 01/Other.mkv' => '1:2', $this->tmp . '/Season 01/Third.mkv' => '1:3'], 'foreign' => true];
+        $this->seed($plan, $now);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+        $this->episodeRenameRuns = $this->episodeRenames($service, self::createStub(LibraryChangeBroadcaster::class));
+        $recorder = $this->recorder();
+        $task = $this->task();
+
+        $result = $task->processPlanItem($this->taskRunFile($now), static fn(): Result => Result::success(), $recorder);
+        $task->afterRun();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($this->tmp . '/Season 02/Show - S02E01.trickplay/0.jpg');
+        self::assertFileExists($this->tmp . '/Season 02/Subs/Show - S02E01/1.srt');
+        self::assertDirectoryDoesNotExist($this->tmp . '/Season 01', 'The emptied Subs goes.');
+        $outputs = $result->getValue()->outputs;
+        self::assertSame([$then => '5:1', $this->tmp . '/Season 01/Other.mkv' => '5:2'], $outputs[0]->plexPlaces);
+        self::assertSame([$now => '1:13', $this->tmp . '/Season 01/Other.mkv' => '1:2'], $this->recorded[0]['plexmatch'] ?? null, 'The undo of the undo knows what it said too.');
+        self::assertContains($this->tmp . '/Season 02/Subs/Show - S02E01/1.srt', array_column($outputs, 'path'));
+        self::assertStringContainsString('was not written by Tabularr', (string) json_encode($result->getValue()->report?->toJson()));
+    }
+
+    public function testAnUndoOfASeriesAnotherTaskWorksOnRenamesNothing(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $now = $this->tmp . '/Season 01/Show - S01E13.mkv';
+        file_put_contents($now, 'content');
+        $this->seed(self::orderUndo($now, $this->tmp . '/Season 02'), $now);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+        $this->episodeRenameRuns = $this->episodeRenames($service, self::createStub(LibraryChangeBroadcaster::class));
+        $other = $this->writers()->claim(SeriesWriters::WRITE_PLEXMATCH, [$this->tmp])->getValue();
+        $task = $this->task();
+
+        $result = $task->processItem($this->taskRunFile($now));
+        $task->afterRun();
+        $other->release();
+
+        self::assertSame('Another task is working on the series', $result->getValue()->report?->summary);
+        self::assertFileExists($now);
+    }
+
+    /**
+     * The undo writes a rename into the watch history ledger only once nothing stands in its way. A
+     * rename it wrote down and then refused would stand there as made, and the put back would wait
+     * for a media server to show the file at a name it never took.
+     */
+    public function testAnUndoOfASeriesAnotherTaskWorksOnOwesItsWatchHistoryNothing(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $second = $this->tmp . '/Season 01/Show - S01E05.mkv';
+        $third = $this->tmp . '/Season 01/Show - S01E09.mkv';
+        file_put_contents($second, 'the third episode');
+        file_put_contents($third, 'the seventh episode');
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'renumbers' => true, 'put_watch_history_back' => true, 'preserve_subtitle_tags' => false, 'entries' => [
+            ['media_file_id' => 1, 'path' => $second, 'new_name' => 'Show - S01E03.mkv'],
+            ['media_file_id' => 2, 'path' => $third, 'new_name' => 'Show - S01E07.mkv'],
+        ]], $second);
+        $ledgerPath = $this->tmp . '/ledger';
+        touch($ledgerPath);
+        $handle = fopen($ledgerPath, 'r+');
+        $lock = fopen($ledgerPath . WatchPutBackLedger::LOCK, 'c');
+        self::assertIsResource($handle);
+        self::assertIsResource($lock);
+        $ledger = new WatchPutBackLedger($handle, $lock, $ledgerPath);
+        $ledger->saved('plex-1', 'save-1', [$second, $third]);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'], [], $ledger)));
+        $this->episodeRenameRuns = $this->episodeRenames($service, self::createStub(LibraryChangeBroadcaster::class));
+        $other = $this->writers()->claim(SeriesWriters::WRITE_PLEXMATCH, [$this->tmp])->getValue();
+        $task = $this->task();
+
+        $first = $task->processItem($this->taskRunFile($second));
+        $next = $task->processItem($this->taskRunFile($third));
+        $owed = $ledger->contents()->parts[0]->moves;
+        $task->afterRun();
+        $other->release();
+
+        self::assertSame('Another task is working on the series', $first->getValue()->report?->summary);
+        self::assertSame('Another task is working on the series', $next->getValue()->report?->summary);
+        self::assertSame([], $owed, 'No file was renamed, so the ledger names no rename.');
+        self::assertFileDoesNotExist($ledgerPath, 'A ledger that owes nothing is not left for the put back.');
+    }
+
+    /** @var list<array<string, mixed>> */
+    private array $recorded = [];
+
+    private function recorder(): TaskResultRecorder
+    {
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $key, string $list, array $item): Result {
+            $this->recorded[] = Cast::toStringKeyedArray($item);
+
+            return Result::successWithInt(1);
+        });
+
+        return new TaskResultRecorder($results, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+    }
+
+    /**
+     * A part of a film or of an episode in parts keeps its name with a reason of its own, and
+     * never with the catch-all that says the template gave no name.
+     */
+    public function testAPartThatKeepsItsNameSaysSo(): void
+    {
+        $skip = new \ReflectionMethod(RenameFiles::class, 'templateSkip');
+        foreach (['Each part of a multi-part film keeps its name.', 'Each part of an episode in parts keeps its name.'] as $reason) {
+            $taskSkip = $skip->invoke(null, $reason);
+            self::assertInstanceOf(\App\Tasks\Batch\Results\TaskSkip::class, $taskSkip);
+            self::assertSame(rtrim($reason, '.'), $taskSkip->reason);
+            self::assertSame([], $taskSkip->details, 'The catch-all repeats the reason as a detail.');
+        }
+    }
+}
+
+/**
+ * Hands the task a fixed context map, the way the loader would for ids it found.
+ *
+ * The map is read per call rather than captured, so a test can run one task object over
+ * two plans and give each its own contexts.
+ */
+final class FixedTemplateContextSource implements TemplateContextSource
+{
+    /** @param \Closure(): array<int, TemplateContext> $contexts */
+    public function __construct(private \Closure $contexts) {}
+
+    #[\Override]
+    public function load(array $mediaFileIds, ?array $fieldKeys = null): Result
+    {
+        $available = ($this->contexts)();
+        $found = [];
+        foreach ($mediaFileIds as $id) {
+            if (isset($available[$id])) {
+                $found[$id] = $available[$id];
+            }
+        }
+
+        return Result::successWithArray($found, 'Fixed contexts.');
+    }
+}

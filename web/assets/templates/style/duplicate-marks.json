@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Duplicate Marks",
+  "category": "Files",
+  "description": "Marks duplicate group sizes with an orange background and clone icon.",
+  "keywords": [
+    "copies",
+    "repeated",
+    "cleanup",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "dup_gt",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "duplicate_group_size"
+          }
+        ],
+        "operator": "gt",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-clone",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-orange",
+          "fillSoft": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

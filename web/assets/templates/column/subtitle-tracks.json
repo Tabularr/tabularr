@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Subtitle Tracks",
+  "category": "Tracks",
+  "description": "Shows each file's subtitle tracks with their titles, formats, languages, and Default and Forced flags, for a screen too narrow for Media Tracks.",
+  "keywords": [
+    "subtitles",
+    "captions",
+    "languages",
+    "forced",
+    "narrow"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.text_count",
+      "label": "#",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.track_id",
+      "label": "ID",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.title",
+      "label": "Title",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.codec_id",
+      "label": "Codec",
+      "width": "auto",
+      "format": "last_word",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.language_normalized",
+      "label": "Language",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.default",
+      "label": "Default",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.forced",
+      "label": "Forced",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

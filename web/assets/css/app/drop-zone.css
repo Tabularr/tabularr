@@ -1,0 +1,44 @@
+/* The drop zone: the box that takes files dragged onto it, and a click that browses for them.
+
+   At rest it is a dashed neutral edge around the feature's own content. While files are
+   dragged over it, `is-drag-over` on the zone draws the solid highlight edge and the
+   highlight's wash, as every target a drop of files would land in does. A leading icon takes the accent. The default is the large zone of a page or a
+   dialog body, and `--sm` is the one-line zone above a list. The feature lays out the
+   content inside the zone. */
+
+.drop-zone {
+    box-sizing: border-box;
+    padding: var(--space-6) var(--space-4);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.drop-zone--sm {
+    padding: var(--space-3) var(--space-5);
+    font-size: var(--text-xs);
+}
+
+.drop-zone > i {
+    color: var(--accent-icon);
+}
+
+.drop-zone.is-drag-over {
+    border-style: solid;
+    border-color: var(--accent-highlight);
+    background: var(--accent-highlight-bg-emphasis);
+}
+
+/* A zone that is itself the click target is a label for the file input right before it,
+   and it shows so on hover and on keyboard focus. */
+label.drop-zone {
+    cursor: pointer;
+}
+
+label.drop-zone:hover,
+input:focus-visible + .drop-zone {
+    border-color: var(--accent);
+    color: var(--text-emphasis);
+}

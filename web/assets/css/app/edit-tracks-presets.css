@@ -1,0 +1,111 @@
+/* Applied-preset preview, editor modes, and recipe builder integration. */
+
+/* The active preset's preview row. It is a child of .et-editor-view, a flex column,
+   so it pins to its own height rather than sharing the track list's free space. */
+/* The apply-presets row keeps the shared builder's spacing but intentionally
+   has no field-group surface: the combobox already owns its field chrome. */
+.et-preset-row {
+    flex: 0 0 auto;
+}
+
+.et-file-filters {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-left: auto;
+}
+
+.et-supported-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: nowrap;
+    color: var(--text);
+    font-size: var(--text-label);
+    cursor: pointer;
+}
+
+/* Sized to its content, not to the row: the combo only ever holds preset names,
+   so letting it flex-grow into the free space left it stretched across the
+   dialog. The active-preset chips next to it take that space instead. */
+.et-preset-row :where(#et-preset-combo) {
+    flex: 0 1 16rem;
+    min-width: 10rem;
+    /* The active-preset chips need the room beside it, which the shared cap leaves them
+       too little of. */
+    max-width: 16rem;
+}
+
+/* The chips live in the header row's right-hand slot (where the builders put
+   Name). They push to the trailing edge and wrap to a second line on overflow,
+   never overlapping the combo. */
+.et-active-presets {
+    margin-inline-start: auto;
+}
+
+.et-active-presets[hidden] {
+    display: none;
+}
+
+/* Narrow keeps the picker, the search and the buttons on one line, and chips take the next.
+   The picker reads as presets without its label. */
+@media (width < 960px) {
+    .et-preset-row .shared-builder-field-label {
+        display: none;
+    }
+
+    .et-preset-row :where(#et-preset-combo) {
+        flex: 0 1 11rem;
+        min-width: 0;
+    }
+
+    .et-file-filters {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .et-file-filters > .search-field {
+        flex: 1 1 6rem;
+        width: auto;
+        min-width: 0;
+    }
+
+    .et-active-presets {
+        order: 1;
+        flex-basis: 100%;
+        margin-inline-start: 0;
+    }
+}
+
+.et-active-presets__item {
+    max-width: 18rem;
+}
+
+/* The Modified badge keeps its whole word, and the name beside it gives way. */
+.et-active-presets__mark {
+    flex-shrink: 0;
+}
+
+.et-active-presets__handle {
+    color: var(--accent-icon);
+    cursor: grab;
+}
+
+/* The editor's hamburger sits at the row's right, so its menu is the shared menu's
+   `--end` variant. */
+.et-preset-menu-wrap {
+    position: relative;
+}
+
+.et-editor-view {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+}
+
+.et-preview-fragment__content {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+}

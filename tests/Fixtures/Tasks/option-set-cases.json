@@ -1,0 +1,19 @@
+[
+  {"name":"missing", "value":null, "set":false},
+  {"name":"false", "value":false, "set":false},
+  {"name":"true", "value":true, "set":true},
+  {"name":"zero", "value":0, "set":false},
+  {"name":"negative", "value":-1, "set":false},
+  {"name":"positive", "value":1, "set":true},
+  {"name":"fraction", "value":0.25, "set":true},
+  {"name":"empty text", "value":"", "set":false},
+  {"name":"blank text", "value":" \t\n", "set":false},
+  {"name":"text", "value":"en", "set":true},
+  {"name":"text zero", "value":"0", "set":true},
+  {"name":"empty list", "value":[], "set":false},
+  {"name":"blank list", "value":["", "  ", null, false], "set":false},
+  {"name":"list item", "value":[" ", "en"], "set":true},
+  {"name":"list zero", "value":[0], "set":true},
+  {"name":"list true", "value":[true], "set":true},
+  {"name":"nested list", "value":[[]], "set":false}
+]

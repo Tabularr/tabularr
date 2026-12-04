@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
+use App\Realtime\Mercure\Events\EmbeddedTextExtractedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
+
+/**
+ * Runs one extraction for `bin/embedded-text-extract.php`: takes the entry's lock, reads the
+ * video, writes the manifest, publishes the outcome and prunes the cache.
+ *
+ * The video is stat'ed before and after the read. A video that changed in between yields a
+ * failure rather than a manifest, because the tracks would describe neither version, and
+ * the next request, holding the new fingerprint, starts a fresh extraction.
+ */
+final class EmbeddedTextExtractionRunner
+{
+    public const int EXIT_OK = 0;
+    public const int EXIT_FAILED = 1;
+    public const int EXIT_USAGE = 2;
+
+    public function __construct(
+        private readonly MonotonicClock $monotonicClock,
+        private readonly EmbeddedTextStore       $store,
+        private readonly EmbeddedTextExtractor   $extractor,
+        private readonly EmbeddedTextCachePruner $pruner,
+        private readonly MercurePublisher        $publisher,
+        private readonly ResultHandler           $resultHandler,
+        private readonly LoggerInterface         $logger,
+        private readonly EmbeddedSubtitleAnalysisService $analysisResults,
+    ) {}
+
+    /** Returns the process exit code. Another process holding the entry's lock is a success. */
+    public function run(string $directoryName): int
+    {
+        $key = EmbeddedTextKey::fromDirectoryName($directoryName);
+        if ($key === null) {
+            $this->logger->error('Not an embedded text entry: ' . $directoryName, LogCategory::forClass(self::class));
+
+            return self::EXIT_USAGE;
+        }
+
+        $lock = $this->store->tryLock($key);
+        if ($lock === null) {
+            $this->logger->debug('Another process holds the lock for ' . $directoryName, LogCategory::forClass(self::class));
+
+            return self::EXIT_OK;
+        }
+
+        try {
+            return $this->extractUnderLock($key);
+        } finally {
+            $this->store->unlock($lock);
+        }
+    }
+
+    private function extractUnderLock(EmbeddedTextKey $key): int
+    {
+        $manifest = $this->store->readManifest($key, $problem);
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
+        if ($manifest !== null) {
+            return self::EXIT_OK;
+        }
+
+        $request = $this->store->readRequest($key, $problem);
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
+        if ($request === null) {
+            return $this->fail($key, 'The subtitle extraction was started without a video.');
+        }
+
+        $this->store->clearExtractedFiles($key);
+        $videoPath = $request['video_path'];
+        $before = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
+        if ($before === null) {
+            return $this->fail($key, 'The video cannot be read.');
+        }
+        if (!$before->equals($key)) {
+            return $this->fail($key, 'The video changed before its subtitles were read.');
+        }
+
+        $started = $this->monotonicClock->now();
+        $extracted = $this->extractor->extract($videoPath, $this->store->entryDirectory($key))->log($this->resultHandler, __METHOD__);
+        if ($extracted->isFailure()) {
+            return $this->fail($key, 'The subtitles could not be read from the video.');
+        }
+
+        $after = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
+        if ($after === null || !$after->equals($key)) {
+            return $this->fail($key, 'The video changed while its subtitles were read.');
+        }
+
+        /** @var list<EmbeddedTextTrack> $tracks */
+        $tracks = $extracted->getValue();
+        $manifestWrite = $this->store->writeManifest(EmbeddedTextManifest::fromExtraction($key, $tracks, time()))->log($this->resultHandler, __METHOD__);
+        if ($manifestWrite->isFailure()) {
+            return $this->fail($key, 'The subtitle cache cannot be written.');
+        }
+
+        $this->analysisResults->analyze(EmbeddedTextManifest::fromExtraction($key, $tracks, time()));
+
+        $this->logger->verbose(sprintf(
+            'Extracted %s subtitle track(s) of media_file_id=%d in %.1f s.',
+            CountFormatter::format(count($tracks)),
+            $key->mediaFileId,
+            $this->monotonicClock->now() - $started,
+        ), LogCategory::forClass(self::class));
+
+        $this->publisher->publishEvent(MercureTopics::embeddedText($key->mediaFileId), EmbeddedTextExtractedEvent::ready($key->mediaFileId, $key->directoryName()))
+            ->log($this->resultHandler, __METHOD__);
+        $this->pruner->prune($key)->log($this->resultHandler, __METHOD__);
+
+        return self::EXIT_OK;
+    }
+
+    /** Records the failure, drops any partial output and publishes the outcome. */
+    private function fail(EmbeddedTextKey $key, string $reason): int
+    {
+        $this->logger->warning('Embedded text extraction failed for ' . $key->directoryName() . ': ' . $reason, LogCategory::forClass(self::class));
+        $this->store->clearExtractedFiles($key);
+        $this->store->recordFailure($key, $reason)->log($this->resultHandler, __METHOD__);
+        $this->publisher->publishEvent(MercureTopics::embeddedText($key->mediaFileId), EmbeddedTextExtractedEvent::failed($key->mediaFileId, $reason, $key->directoryName()))
+            ->log($this->resultHandler, __METHOD__);
+
+        return self::EXIT_FAILED;
+    }
+}

@@ -1,0 +1,414 @@
+/**
+ * The shots of the home page, which `templates/home.php` shows.
+ *
+ * detail-sources, filter-builder and monitor-dry belong to first-hour.spec.mjs. The showcase's
+ * Media Table opens on All Libraries as a flat list, with the Languages column preset and the
+ * Premium Audio Marks style. A shot that needs another library or view names it in the address,
+ * which the table does not remember.
+ */
+
+import {
+    allowLibraryAgents,
+    providerSwitch,
+    clickRow,
+    contextMenu,
+    dialog,
+    fileRowId,
+    isVideo,
+    libraryId,
+    open,
+    openDetail,
+    openMediaTable,
+    pageDownTo,
+    plexProviderOff,
+    presetNamed,
+    settle,
+    shot,
+    showAdvancedSettings,
+    until,
+    videoNamed,
+    waitForGrid,
+} from "./shot.mjs";
+
+/**
+ * Opens the Media Table and its library band's Explore Library drawer.
+ *
+ * @param {import("@playwright/test").Page} page
+ */
+async function openExplore(page) {
+    await openMediaTable(page);
+    await page.getByRole("button", {name: /Explore Library/}).click();
+    await settle(page);
+
+    return page.locator("#library-stats-panel");
+}
+
+/**
+ * The first id a preset control holds, or null when it holds none.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {string} selector The control's hidden input, such as `#column-preset-id`.
+ */
+async function presetOf(page, selector) {
+    const value = await page.locator(selector).inputValue();
+
+    return value.split(",")[0] || null;
+}
+
+// The whole app at the design width, on the showcase's Anime library grouped by folder, with the
+// styles the table opens with and Size Bars and Rating Meters, so each file's size has its bar.
+shot("hero", {}, async (page) => {
+    const anime = await libraryId(page, "Anime");
+    await openMediaTable(page);
+    const styles = [...(await page.locator("#style-preset-ids").first().inputValue()).split(",").filter((id) => id !== ""),
+        await presetNamed(page, "style", "Size Bars and Rating Meters")];
+    await open(page, `/media?sort=filename&dir=asc&view=folder&library_ids=${anime}&style_preset_ids=${[...new Set(styles)].join(",")}`);
+    await waitForGrid(page);
+    await settle(page);
+
+    return null;
+});
+
+// The Column Preset Builder holding the table's selected column preset.
+shot("column-builder", {}, async (page) => {
+    await openMediaTable(page);
+    const preset = await presetOf(page, "#column-preset-id");
+    await page.evaluate((id) => window.mediaUi.openColumnBuilder(id), preset);
+    await settle(page);
+
+    return page.locator("#column-builder-modal .modal-content");
+});
+
+// The Style Preset Builder holding Tabularr Default, a style preset every install has, with the
+// column picker of its first style open, which groups the columns by their source.
+shot("style-builder", {}, async (page) => {
+    await openMediaTable(page);
+    const preset = await presetNamed(page, "style", "Tabularr Default");
+    await page.evaluate((id) => window.mediaUi.openStyleBuilder(String(id)), preset);
+    await settle(page);
+    const modal = page.locator("#style-builder-modal .modal-content");
+    await modal.locator(".columns-picker-trigger").first().click();
+    await settle(page);
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return modal;
+});
+
+// The Media Table on the showcase's TV Shows library with the Sources column preset. Each of its
+// columns is named after the app it comes from: Sonarr's status, monitoring, quality profile and
+// network, and Plex's content rating, audience rating and the IMDb rating Plex passes on.
+shot("sources-table", {}, async (page) => {
+    await openMediaTable(page);
+    const sources = await presetNamed(page, "column", "Sources");
+    const tv = await libraryId(page, "TV Shows");
+    await openMediaTable(page, `library_ids=${tv}&column_preset_id=${sources}`);
+
+    return null;
+});
+
+// The detail panel's Tracks tab.
+shot("detail-tracks", {}, async (page) => {
+    const panel = await openDetail(page);
+    await panel.locator("#media-detail-tab-tracks").click();
+    await settle(page);
+
+    return panel;
+});
+
+// The Explore Library drawer on its Overview.
+shot("stats-overview", {}, async (page) => openExplore(page));
+
+// The Explore Library drawer on its History chart.
+shot("stats-history", {}, async (page) => {
+    const panel = await openExplore(page);
+    await panel.getByText(/^History$/).first().click();
+    await settle(page);
+
+    return panel;
+});
+
+/** The tasks the showcase ran, which the picker lists as Recently Used, newest first. */
+const RECENT_TASKS = ["c89a360c", "4c0462e8", "180674e4", "5cf91dee"];
+
+// The Run Task picker on All, led by Recently Used. The browser keeps that list, so the shot
+// writes the showcase's runs into it, and its Pinned count is the showcase's six pins.
+shot("task-picker", {}, async (page) => {
+    await openMediaTable(page);
+    await page.evaluate((keys) => localStorage.setItem("media_ui_recent_tasks", JSON.stringify(keys)), RECENT_TASKS);
+    await page.evaluate(() => window.mediaUi.openTaskPicker());
+    await settle(page);
+
+    return page.locator("#task-picker-modal .modal-content");
+});
+
+// The right-click menu of a file with Run Task open on the showcase's pinned tasks, cut to the
+// menu and the rows around it.
+shot("ctx-runtask", {}, async (page) => {
+    await openMediaTable(page);
+    await contextMenu(page, await fileRowId(page, isVideo), "run-task");
+    await settle(page);
+    const boxes = await page.locator(".ctx-menu:visible, .ctx-submenu:visible").evaluateAll((menus) =>
+        menus.map((menu) => menu.getBoundingClientRect().toJSON()));
+    const left = Math.min(...boxes.map((box) => box.left)) - 340;
+    const top = Math.min(...boxes.map((box) => box.top)) - 40;
+    const bottom = Math.max(...boxes.map((box) => box.bottom)) + 40;
+
+    return {clip: {x: Math.max(0, left), y: Math.max(0, top), width: 1000, height: Math.max(540, bottom - Math.max(0, top))}};
+});
+
+// Staged Files with the outputs of four finished runs waiting on it, each over another title and
+// by another task: Convert to MKV, Remove Subtitles in Other Languages, Remove Audio in Other Languages, and
+// Convert Embedded ASS to SRT.
+shot("staged", {viewport: {width: 1440, height: 760}}, async (page) => {
+    await open(page, "/staged");
+
+    return null;
+});
+
+/**
+ * Opens the Media Table on the search `query` and selects the two video files whose names hold
+ * `first` and `second`.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {string} query
+ * @param {string} first
+ * @param {string} second
+ * @returns {Promise<number>} The first selected file's id.
+ */
+async function selectTwoVideos(page, query, first, second) {
+    await openMediaTable(page, "q=" + encodeURIComponent(query));
+    const firstId = await fileRowId(page, videoNamed(first));
+    const secondId = await fileRowId(page, videoNamed(second));
+    await clickRow(page, firstId);
+    await settle(page);
+    await clickRow(page, secondId, {modifiers: ["Control"]});
+    await settle(page);
+
+    return firstId;
+}
+
+// Edit Tracks for the first two episodes of Cowboy Bebop, which carry English and Japanese
+// audio, so the dialog shows one change made across two files.
+shot("edit-tracks", {viewport: {width: 1600, height: 1100}}, async (page) => {
+    const file = await selectTwoVideos(page, "Cowboy Bebop (1998) - S01E0", "S01E01", "S01E02");
+    await (await contextMenu(page, file, "edit-tracks")).click();
+    // The tracks arrive by a fetch after the dialog opens, and the issue totals are announced
+    // half a second after them, neither of which settle() sees.
+    await dialog(page).locator("[data-track-id]").first().waitFor();
+    await page.waitForFunction(() => document.querySelector("[data-issue-region-announcement]")?.textContent?.trim(), null, {polling: 100});
+    // No focused field or hovered button shows in the shot.
+    await page.evaluate(() => /** @type {HTMLElement | null} */ (document.activeElement)?.blur());
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return dialog(page);
+});
+
+// Edit Subtitles for the first two episodes of Batman: The Brave and the Bold, each with its
+// embedded English, Spanish, and Portuguese subtitles and two external ones beside it, an English
+// subtitle for the deaf and hard of hearing and a French one, which guest_files.sh in the private
+// showcase folder writes beside each.
+shot("subtitles", {viewport: {width: 1600, height: 1000}}, async (page) => {
+    const file = await selectTwoVideos(page, "Batman - The Brave and the Bold (2008) - S01E0", "S01E01", "S01E02");
+    await (await contextMenu(page, file, "edit-subtitles")).click();
+    await settle(page);
+    const modal = dialog(page);
+    await modal.locator(".sm-row-track").filter({hasText: ".fr.srt"}).last().waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return modal;
+});
+
+// Settings, Task Presets, from the first presets down to Edit Tracks' last one.
+shot("task-presets", {viewport: {width: 1220, height: 1600}}, async (page) => {
+    await open(page, "/settings/task-presets");
+
+    return pageDownTo(page, page.locator("tr").filter({hasText: "Original Language First"}).first());
+});
+
+// File History of the first episode of Rick and Morty that the showcase's Shorten Long Filenames
+// run renamed, so the task stands between the two versions. The build picks the length that
+// shortens about half of the names it can, so which episodes it renames can change from one
+// build to the next, and the shot finds one by the "..." a shortened name ends its title with.
+shot("file-history", {}, async (page) => {
+    await openMediaTable(page, "q=" + encodeURIComponent("Rick and Morty (2013) - S0"));
+    const shortened = await fileRowId(page, (row) => isVideo(row) && String(row.attrs.filename).includes("... ["));
+    await (await contextMenu(page, shortened, "history")).click();
+    await settle(page);
+
+    return page.locator("#history-modal .modal-content");
+});
+
+/**
+ * Saves Library Access on Settings, General as `label` and reopens the page.
+ *
+ * The showcase is built with Read and Write. A run works on its own scratch copy of it, so
+ * a value saved here never reaches the stable copy.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {string} label The option's label, "Read Only" or "Read and Write".
+ */
+async function saveLibraryAccess(page, label) {
+    await open(page, "/settings/general");
+    const row = page.locator('[data-setting-key="library_read_only"]');
+    await row.locator(".segmented-control__item", {hasText: new RegExp("^\\s*" + label + "\\s*$")}).click();
+    const save = page.locator("#settings-save-btn");
+    if (await save.isEnabled()) {
+        await save.click();
+        await settle(page);
+    }
+    await open(page, "/settings/general");
+}
+
+// The Safety section of Settings, General, with Library Access set to Read Only.
+shot("library-access", {after: (page) => saveLibraryAccess(page, "Read and Write")}, async (page) => {
+    await saveLibraryAccess(page, "Read Only");
+
+    return page.locator("#safety");
+});
+
+/**
+ * Posts a form to the app with the page's sign-in, and answers its JSON.
+ *
+ * @param {import("@playwright/test").Page} page
+ * @param {string} url
+ * @param {Record<string, string>} fields
+ * @returns {Promise<any>}
+ */
+async function postForm(page, url, fields) {
+    return page.evaluate(async ([address, values]) => {
+        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+        const response = await fetch(address, {
+            method: "POST",
+            body: new URLSearchParams({_csrf: token, ...values}),
+            headers: {Accept: "application/json"},
+        });
+
+        return response.headers.get("Content-Type")?.includes("json") ? response.json() : null;
+    }, [url, fields]);
+}
+
+/** The tag the Auto Tagging shot makes, which its `after` deletes again. */
+let autoTaggingTagId = 0;
+
+// Settings, Title Tags, Auto Tagging: a new rule that tags 4K titles by their file name, sending
+// the tag to Sonarr and Radarr, with the preview of the titles it would tag. Four of the showcase's
+// titles have 2160p in a file name. The rule is never saved.
+shot("auto-tagging", {
+    viewport: {width: 1600, height: 1180},
+    after: async (page) => {
+        if (autoTaggingTagId > 0) {
+            await postForm(page, "/ui/tags/delete", {id: String(autoTaggingTagId)});
+        }
+    },
+}, async (page) => {
+    await open(page, "/settings/tags?view=rules");
+    const saved = await postForm(page, "/ui/tags/save", {label: "4K", color: "style-amber", icon: "fa-tv"});
+    autoTaggingTagId = Number(saved?.data?.tag?.id || 0);
+    await page.locator("[data-ttag-new-rule]").first().click();
+    await settle(page);
+    await page.fill("#ttag-rule-name", "4K by File Name");
+    await page.click("#ttag-rule-json-toggle");
+    await page.fill("#ttag-rule-conditions", JSON.stringify([{
+        id: "rule_1", source: "file", field: "filename", operator: "contains", values: ["2160p"], connector: "and", enabled: true,
+    }], null, 4));
+    await page.click("#ttag-rule-json-toggle");
+    const tags = page.locator("#ttag-rule-tags input.token-field-text");
+    await tags.fill("4K");
+    await tags.press("Enter");
+    await page.locator("#ttag-rule-name").click();
+    await until(page, () => document.querySelectorAll("#ttag-rule-sends input[name='sends[]']").length > 0, null, "the Send to Apps list");
+    for (const box of await page.locator("#ttag-rule-sends input[name='sends[]']:not(:disabled)").all()) {
+        await box.check();
+    }
+    await page.click("#ttag-rule-preview-matches");
+    await until(page, () => document.querySelector("#ttag-rule-preview .ttag-preview") !== null, null, "the rule's preview");
+    await page.locator("#ttag-rule-preview .ttag-preview-sample summary").click();
+    await settle(page);
+
+    return page.locator("#ttag-rule-modal .modal-content");
+});
+
+// Settings, Metadata, Add to Plex: the Plex libraries of series, the first one checked, ready to
+// get the agent with Plex Series first and Tabularr behind it. The home page and the Plex
+// metadata provider guide show it. It needs the Tabularr Metadata Provider on and the Plex connection's permission
+// Allow Changing Library Agents saved, which its `after` step turns off again, and the
+// showcase's Plex has to answer, because the dialog reads its libraries. Nothing is added.
+shot("plex-provider-add", {
+    // The dialog lies over the Custom Metadata Provider for Plex section, whose addresses the privacy
+    // gate reads under it, so they are redacted as the plex-provider-host shot redacts them.
+    redact: {
+        "#plex-provider-base": "http://tabularr.example:7676",
+        "#plex-provider-rows code:text-is('http://192.168.1.10:7676')": "http://tabularr.example:7676",
+        "#plex-provider-address": "http://tabularr.example:7676/plex-provider/••••••••",
+    },
+    after: async (page) => {
+        await plexProviderOff(page);
+        await allowLibraryAgents(page, false);
+    },
+}, async (page) => {
+    await allowLibraryAgents(page, true);
+    await showAdvancedSettings(page, true);
+    await providerSwitch(page, true);
+    await page.locator('[data-action="plex-provider.open"]').click();
+    const modal = dialog(page);
+    await modal.locator("#plex-provider-libraries table").waitFor({timeout: 30_000});
+    await modal.locator("input[data-plex-provider-library]:not(:disabled)").first().check();
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return modal;
+});
+
+/**
+ * The smallest box that holds every one of `boxes`, for a shot of a dialog and the menu it opened.
+ *
+ * @param {{x: number, y: number, width: number, height: number}[]} boxes
+ */
+function around(boxes) {
+    const left = Math.min(...boxes.map((box) => box.x));
+    const top = Math.min(...boxes.map((box) => box.y));
+    const right = Math.max(...boxes.map((box) => box.x + box.width));
+    const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+
+    return {x: left, y: top, width: right - left, height: bottom - top};
+}
+
+// The Filter Preset Builder on Video Files, a filter preset every install starts with, with its preset menu
+// open on Export, Import, and Share. The menu opens above the dialog, so the shot holds both.
+shot("share-preset-menu", {}, async (page) => {
+    await openMediaTable(page);
+    const preset = await presetNamed(page, "filter", "Video Files");
+    await page.evaluate((id) => window.mediaUi.openFilterBuilder(String(id)), preset);
+    await settle(page);
+    const modal = page.locator("#filter-builder-modal .modal-content");
+    await modal.locator('[data-action="builder.toggle-hamburger"]').click();
+    const menu = page.locator("#filter-builder-hamburger-menu");
+    await menu.waitFor();
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return {clip: around([await modal.boundingBox(), await menu.boundingBox()])};
+});
+
+// The preset browser of the Style Preset Builder on its Included tab, which the builder's Templates
+// button opens, on the Packs category, whose templates each style several kinds of column and
+// show the most colors as cards.
+shot("template-browser", {viewport: {width: 1600, height: 1000}}, async (page) => {
+    await openMediaTable(page);
+    const preset = await presetNamed(page, "style", "Tabularr Default");
+    await page.evaluate((id) => window.mediaUi.openStyleBuilder(String(id)), preset);
+    await settle(page);
+    const modal = page.locator("#style-builder-modal .modal-content");
+    await modal.locator('[data-action="builder.toggle-hamburger"]').click();
+    await page.locator('[data-action="builder.enter-templates"]:visible').first().click();
+    await modal.locator(".preset-browser [data-preset-id], .preset-browser article").first().waitFor();
+    await modal.locator('[data-action="builder.template-category"][data-category="Packs"]').click();
+    await settle(page);
+    await page.mouse.move(0, 0);
+    await settle(page);
+
+    return modal;
+});

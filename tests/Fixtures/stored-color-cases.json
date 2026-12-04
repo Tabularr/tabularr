@@ -1,0 +1,33 @@
+{
+  "_comment": "Shared stored color cases. App\\Core\\Utils\\StoredColor::css() in PHP and colorCssValue() of web/assets/js/app/color-picker.js read each one, so a page and the builder draw the same color or none. text is the color as a row's text, where it differs, which StoredColor::textCss() and textCssValue() read.",
+  "colors": [
+    {"stored": "style-red", "css": "var(--style-red)", "text": "var(--style-red-text)"},
+    {"stored": " style-black ", "css": "var(--style-black)", "text": "var(--style-black-text)"},
+    {"stored": "accent2-icon", "css": "var(--accent2-icon)"},
+    {"stored": "text-muted", "css": "var(--text-muted)"},
+    {"stored": "contrast", "css": "var(--contrast)"},
+    {"stored": "#fff", "css": "#fff"},
+    {"stored": "#FFF8", "css": "#FFF8"},
+    {"stored": "#7c3aed", "css": "#7c3aed"},
+    {"stored": "#7c3aed80", "css": "#7c3aed80"},
+    {"stored": "RebeccaPurple", "css": "rebeccapurple"}
+  ],
+  "none": [
+    "", "   ", "#", "#12", "#12345", "#1234567", "#123456789", "#gggggg", "# fff", "##fff",
+    "style-mauve", "style-", "style-red;", "no-such-token", "surface", "Style-Red", "ACCENT",
+    "#f00;position:fixed;inset:0", "#fff\"><a href=\"https://example.invalid\">x</a>", "#fff url(/x)",
+    "red;color:blue", "red)", "x);--y:url(/x", "style-red);--y:url(/x", "var(--accent)", "url(/x)", "rgb(1,2,3)",
+    "constructor", "__proto__", "toString", "#fff\n;"
+  ],
+    "mixes": [
+        {"colors": ["style-red", "#00ff00"], "space": "oklch"},
+        {"colors": ["style-slate", "style-teal"], "space": "oklch"},
+        {"colors": ["style-red", "#f0f1f0"], "space": "oklch"},
+        {"colors": ["style-red", "#fff"], "space": "oklab"},
+        {"colors": ["#FFFFFF", "style-red"], "space": "oklab"},
+        {"colors": ["#808080cc", "style-red"], "space": "oklab"},
+        {"colors": ["style-red", " Silver "], "space": "oklab"},
+        {"colors": ["style-gray", "style-red"], "space": "oklab"},
+        {"colors": ["style-black", "style-white"], "space": "oklab"}
+    ]
+}

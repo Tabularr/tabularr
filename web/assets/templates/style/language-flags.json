@@ -1,0 +1,163 @@
+{
+  "preset_type": "style",
+  "name": "Language Flags",
+  "category": "Tracks",
+  "description": "Adds a flag to every language and country, in the columns of every source.",
+  "keywords": [
+    "locale",
+    "country",
+    "captions",
+    "multilingual"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "language_flags",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "original_language"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "original_language"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "metadata_language"
+          },
+          {
+            "source": "video",
+            "field": "language"
+          },
+          {
+            "source": "video",
+            "field": "language_normalized"
+          },
+          {
+            "source": "audio",
+            "field": "language"
+          },
+          {
+            "source": "audio",
+            "field": "language_normalized"
+          },
+          {
+            "source": "text",
+            "field": "language"
+          },
+          {
+            "source": "text",
+            "field": "language_normalized"
+          },
+          {
+            "source": "mediamanager_file",
+            "field": "languages"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "original_language"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "original_language_code"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "spoken_languages"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "asked_language"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "original_language"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "original_language_code"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "spoken_languages"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "asked_language"
+          },
+          {
+            "source": "nfo_title",
+            "field": "languages"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "auto:language-flag",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false
+        }
+      },
+      {
+        "id": "country_flags",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "music",
+            "field": "release_country"
+          },
+          {
+            "source": "title",
+            "field": "countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "origin_countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "production_countries"
+          },
+          {
+            "source": "thetvdb_title",
+            "field": "asked_country"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "origin_countries"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "production_countries"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "asked_country"
+          },
+          {
+            "source": "nfo_title",
+            "field": "countries"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "auto:country-flag",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false
+        }
+      }
+    ]
+  }
+}

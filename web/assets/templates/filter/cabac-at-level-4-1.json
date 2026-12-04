@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "CABAC at Level 4.1",
+  "category": "Video",
+  "description": "Finds AVC video encoded with CABAC at level 4.1. Change the level to find another.",
+  "keywords": [
+    "AVC",
+    "H.264",
+    "entropy coding",
+    "profile level",
+    "codec"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "format_settings_cabac",
+        "operator": "eq",
+        "values": [
+          "Yes"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "video",
+        "field": "format_level",
+        "operator": "eq",
+        "values": [
+          "4.1"
+        ],
+        "track": "same"
+      }
+    ],
+    "additional_files": ""
+  }
+}

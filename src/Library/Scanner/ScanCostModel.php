@@ -1,0 +1,337 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Scanner;
+
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Library\Extensions\FileTypeService;
+use App\Library\ValueObjects\ScanPhase;
+use App\Library\ValueObjects\ScanPlan;
+use App\Library\ValueObjects\ScanWorkload;
+use App\MediaInfo\MediaInfoParseSpeed;
+
+/**
+ * What each step of a scan that walks the files costs in seconds, from the costs production's
+ * first scans and its Scan & Update measured. {@see ScanProgressReporter} sizes the bar with it.
+ *
+ * A forced pass, as Scan & Update and a deep scan run, reads every title in scope rather than
+ * what the walk changed: a media manager each title of its kind at its type's cost per title,
+ * and a media server each file at its type's walk cost. A metadata provider fetches a series
+ * and any other title at their own costs.
+ *
+ * A file's cost depends on its class. Production walked and read its audio files two to three
+ * times faster than its video files, and it walked music first, so one cost for every file put
+ * the bar 12 points ahead. Media info's costs were measured with 8 workers at Standard parse
+ * speed. They scale with the configured count, and Fast divides them by
+ * {@see SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP}.
+ */
+final readonly class ScanCostModel
+{
+    public const string AUDIO = 'audio';
+
+    public const string VIDEO = 'video';
+
+    public const string OTHER = 'other';
+
+    /**
+     * @param bool $inDetail Whether the scan reads its files in detail whatever `$parseSpeed`
+     *        says, as a scan that finds few new files does while Detailed MediaInfo is Automatic.
+     * @param int $detailedUpTo The most new files a scan reads in detail whatever `$parseSpeed`
+     *        says, {@see \App\MediaInfo\DetailedMediaInfoMode::detailedScanLimit()}, so the first
+     *        estimate of a scan that finds that many or fewer prices them at the detailed cost.
+     */
+    public function __construct(
+        private int                 $mediaInfoWorkers = SettingsRegistry::SCAN_MEDIA_INFO_COST_WORKERS,
+        private MediaInfoParseSpeed $parseSpeed = MediaInfoParseSpeed::Standard,
+        private bool                $inDetail = false,
+        private int                 $detailedUpTo = 0,
+    ) {}
+
+    /** The number of media info reads at once these costs reckon with. */
+    public function mediaInfoWorkers(): int
+    {
+        return max(1, $this->mediaInfoWorkers);
+    }
+
+    /** The same costs with media info read `$workers` files at once. */
+    public function withMediaInfoWorkers(int $workers): self
+    {
+        return new self(max(1, $workers), $this->parseSpeed, $this->inDetail, $this->detailedUpTo);
+    }
+
+    /** The same costs with media info read in detail, or at the configured level again. */
+    public function readingInDetail(bool $inDetail): self
+    {
+        return new self($this->mediaInfoWorkers, $this->parseSpeed, $inDetail, $this->detailedUpTo);
+    }
+
+    /** The cost class of a file by its extension: audio, video, or other. */
+    public static function fileClass(string $path): string
+    {
+        return match (FileTypeService::getCategory(pathinfo($path, PATHINFO_EXTENSION))) {
+            FileTypeService::CATEGORY_AUDIO => self::AUDIO,
+            FileTypeService::CATEGORY_VIDEO => self::VIDEO,
+            default => self::OTHER,
+        };
+    }
+
+    public static function isAudio(string $path): bool
+    {
+        return self::fileClass($path) === self::AUDIO;
+    }
+
+    /** Seconds the walk's comparison takes for a workload's files. */
+    public function reconcileSeconds(ScanWorkload $workload): float
+    {
+        return self::seconds(
+            $workload->newAudioFiles * SettingsRegistry::SCAN_RECONCILE_AUDIO_FILE_COST_MICROSECONDS
+            + ($workload->newVideoFiles + $workload->newOtherFiles) * SettingsRegistry::SCAN_RECONCILE_OTHER_FILE_COST_MICROSECONDS
+            + ($workload->knownAudioFiles + $workload->knownOtherFiles + $workload->unwalkedFiles) * SettingsRegistry::SCAN_RECONCILE_KNOWN_FILE_COST_MICROSECONDS,
+        );
+    }
+
+    /**
+     * Seconds the walk's comparison takes per audio file and per other file of a slice, its new
+     * and known files averaged, so the slice's files earn exactly its {@see reconcileSeconds()}.
+     *
+     * @return array{float, float} [audio, other]
+     */
+    public function reconcileFileSeconds(ScanWorkload $slice): array
+    {
+        $other = $slice->newVideoFiles + $slice->newOtherFiles;
+
+        return [
+            self::average(
+                $slice->newAudioFiles * SettingsRegistry::SCAN_RECONCILE_AUDIO_FILE_COST_MICROSECONDS
+                + $slice->knownAudioFiles * SettingsRegistry::SCAN_RECONCILE_KNOWN_FILE_COST_MICROSECONDS,
+                $slice->newAudioFiles + $slice->knownAudioFiles,
+            ),
+            self::average(
+                $other * SettingsRegistry::SCAN_RECONCILE_OTHER_FILE_COST_MICROSECONDS
+                + $slice->knownOtherFiles * SettingsRegistry::SCAN_RECONCILE_KNOWN_FILE_COST_MICROSECONDS,
+                $other + $slice->knownOtherFiles,
+            ),
+        ];
+    }
+
+    /** Seconds media info takes per file of the class with the configured workers and parse speed. */
+    public function mediaInfoFileSeconds(bool $audio): float
+    {
+        $cost = $audio
+            ? SettingsRegistry::SCAN_MEDIA_INFO_AUDIO_FILE_COST_MICROSECONDS
+            : SettingsRegistry::SCAN_MEDIA_INFO_VIDEO_FILE_COST_MICROSECONDS;
+        $speed = $this->inDetail ? MediaInfoParseSpeed::detailed() : $this->parseSpeed;
+        $speedup = $speed === MediaInfoParseSpeed::Fast ? SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP : 1;
+
+        return self::seconds($cost * SettingsRegistry::SCAN_MEDIA_INFO_COST_WORKERS / max(1, $this->mediaInfoWorkers) / $speedup);
+    }
+
+    /**
+     * Seconds a metadata provider's pass takes over the titles it counted, of which it owes and
+     * fetches at most `$owed`, `$seriesShare` of them series. Every other title it holds and
+     * passes by at {@see SettingsRegistry::SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS}, which is
+     * most of a repeat scan's count. A pass with titles to count adds its opening reads.
+     */
+    public function providerSeconds(ScanPhase $phase, int $titles, int $owed, float $seriesShare = 0.0): float
+    {
+        if ($titles <= 0) {
+            return 0.0;
+        }
+        $fetched = min($titles, max(0, $owed));
+        $share = min(1.0, max(0.0, $seriesShare));
+        $weights = $phase->scanWeights();
+
+        return self::seconds(
+            $fetched * ($share * $weights->seriesTitleCost() + (1.0 - $share) * $weights->titleMicroseconds)
+            + ($titles - $fetched) * SettingsRegistry::SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS,
+        ) + $this->fixedSeconds($phase);
+    }
+
+    /**
+     * Seconds a metadata provider's pass takes to fetch `$series` series and `$others` other
+     * titles that are not music.
+     */
+    private function providerFetchSeconds(ScanPhase $phase, int $series, int $others): float
+    {
+        $weights = $phase->scanWeights();
+
+        return self::seconds(max(0, $series) * $weights->seriesTitleCost() + max(0, $others) * $weights->titleMicroseconds);
+    }
+
+    /**
+     * Seconds each forced media manager and media server lane takes over its first pass, beside
+     * media info, keyed by phase value. A media manager reads every title of its kind in scope,
+     * the new music left for wave 2 with its media info. A media server reads every file in
+     * scope, its music left for wave 2 when the walk found new music.
+     *
+     * @param array<string, int> $knownTitles The database's titles in scope by {@see MediaKind} value.
+     * @return array<string, float>
+     */
+    public function forcedFirstPassSeconds(ScanPlan $plan, ScanWorkload $workload, array $knownTitles): array
+    {
+        $seconds = [];
+        foreach ($plan->phases as $phase) {
+            if (!$phase->isLaneable() || !$plan->forces($phase)) {
+                continue;
+            }
+            $kind = $phase->libraryKind();
+            if ($kind !== null) {
+                $titles = ($knownTitles[$kind->value] ?? 0) + match ($kind) {
+                    MediaKind::Series => $workload->newSeriesTitles,
+                    MediaKind::Movie => $workload->newOtherTitles - $workload->newSeriesTitles,
+                    MediaKind::Music => 0,
+                };
+                $seconds[$phase->value] = self::seconds(max(0, $titles) * $phase->scanWeights()->forcedTitleMicroseconds);
+                continue;
+            }
+            $files = $workload->knownOtherFiles + $workload->newVideoFiles + $workload->newOtherFiles + $workload->unwalkedFiles
+                + ($workload->newAudioFiles > 0 ? 0 : $workload->knownAudioFiles);
+            $seconds[$phase->value] = self::seconds($files * $phase->forcedFileMicroseconds());
+        }
+
+        return $seconds;
+    }
+
+    /**
+     * Seconds a step takes before its first unit: the unlisted-file check's opening reads and a
+     * metadata provider's opening reads and searches. Any other step has none.
+     */
+    public function fixedSeconds(ScanPhase $phase): float
+    {
+        return match (true) {
+            $phase === ScanPhase::unlisted() => self::seconds(SettingsRegistry::SCAN_UNLISTED_FIXED_COST_MICROSECONDS),
+            $phase->metadataProviderType() !== null => self::seconds(SettingsRegistry::SCAN_PROVIDER_FIXED_COST_MICROSECONDS),
+            default => 0.0,
+        };
+    }
+
+    /**
+     * Seconds the media servers' lanes take over a first pass of `$titles` titles, while media
+     * info beside them reads at {@see mediaInfoBesideServerLanes()} times its cost.
+     */
+    public function serverLaneFirstPassSeconds(int $titles): float
+    {
+        return self::seconds(
+            SettingsRegistry::SCAN_SERVER_LANE_FIRST_PASS_FIXED_COST_MICROSECONDS
+            + max(0, $titles) * SettingsRegistry::SCAN_SERVER_LANE_FIRST_PASS_TITLE_COST_MICROSECONDS,
+        );
+    }
+
+    /** How many times its cost media info takes per file while the media servers' lanes run. */
+    public function mediaInfoBesideServerLanes(): float
+    {
+        return SettingsRegistry::SCAN_MEDIA_INFO_BESIDE_SERVER_LANES_SLOWDOWN;
+    }
+
+    /**
+     * Seconds media info takes over work that costs `$seconds`, when the media servers' lanes
+     * run beside it for the first `$window` seconds of it.
+     */
+    public function besideServerLanes(float $seconds, float $window): float
+    {
+        $slowdown = $this->mediaInfoBesideServerLanes();
+        if ($seconds * $slowdown <= $window) {
+            return $seconds * $slowdown;
+        }
+
+        return $window + $seconds - $window / $slowdown;
+    }
+
+    /**
+     * Seconds media info takes over the workload's new files. A plan with a media server runs
+     * its lane beside media info over the new titles, or for `$serverWindow` seconds when its
+     * pass is forced.
+     */
+    private function mediaInfoSeconds(ScanPlan $plan, ScanWorkload $workload, float $serverWindow): float
+    {
+        $newFiles = $workload->newAudioFiles + $workload->newVideoFiles;
+        $costs = $newFiles > 0 && $newFiles <= $this->detailedUpTo ? $this->readingInDetail(true) : $this;
+        $seconds = $workload->newAudioFiles * $costs->mediaInfoFileSeconds(true)
+            + $workload->newVideoFiles * $costs->mediaInfoFileSeconds(false);
+        foreach (ScanPhase::mediaServers() as $server) {
+            if ($plan->includes($server)) {
+                return $this->besideServerLanes($seconds, max($serverWindow, $this->serverLaneFirstPassSeconds($workload->newTitles())));
+            }
+        }
+
+        return $seconds;
+    }
+
+    /**
+     * Seconds the media servers' lanes run their first pass beside media info: the longest of
+     * their forced passes, or 0 when none is forced.
+     *
+     * @param array<string, float> $firstPasses See {@see forcedFirstPassSeconds()}.
+     */
+    public static function serverWindow(array $firstPasses): float
+    {
+        $window = 0.0;
+        foreach ($firstPasses as $phase => $seconds) {
+            if (ScanPhase::tryFrom($phase)?->mediaServerType() !== null) {
+                $window = max($window, $seconds);
+            }
+        }
+
+        return $window;
+    }
+
+    /**
+     * Seconds each phase of the plan is expected to take for a workload, keyed by phase value.
+     *
+     * A media manager or media server phase is sized by the music albums it walks after media
+     * info, which is all the time it adds while media info is the long pole. A forced lane's
+     * first pass beside media info is {@see forcedFirstPassSeconds()}. A metadata provider owes
+     * every new title that is not music. The unlisted-file check and each provider add the time
+     * their opening reads take.
+     *
+     * @param array<string, int> $knownTitles The database's titles in scope by {@see MediaKind} value.
+     * @return array<string, float>
+     */
+    public function estimates(ScanPlan $plan, ScanWorkload $workload, array $knownTitles = []): array
+    {
+        $serverWindow = self::serverWindow($this->forcedFirstPassSeconds($plan, $workload, $knownTitles));
+        $estimates = [];
+        foreach ($plan->phases as $phase) {
+            $estimates[$phase->value] = match (true) {
+                $phase === ScanPhase::reconcile() => $this->reconcileSeconds($workload),
+                $phase === ScanPhase::mediaInfo() => $this->mediaInfoSeconds($plan, $workload, $serverWindow),
+                $phase->metadataProviderType() !== null => $this->providerFetchSeconds($phase, $workload->newSeriesTitles, $workload->newOtherTitles - $workload->newSeriesTitles),
+                // A walk finds out how many it owes, and the pass counts them before it reads one.
+                $phase === ScanPhase::nfo() => 0.0,
+                $phase->isLaneable() => self::seconds($workload->newMusicTitles * $phase->scanWeights()->heldAlbumMicroseconds),
+                $phase === ScanPhase::unlisted() => $workload->newFiles() * ($this->unitSeconds($phase) ?? 0.0),
+                default => $workload->newTitles() * ($this->unitSeconds($phase) ?? 0.0),
+            } + $this->fixedSeconds($phase);
+        }
+
+        return $estimates;
+    }
+
+    /**
+     * Seconds one counted unit of a phase costs, for a phase whose own count replaces its
+     * estimate once it reports one, or null for a phase whose estimate stands.
+     */
+    public function unitSeconds(ScanPhase $phase): ?float
+    {
+        return match (true) {
+            $phase === ScanPhase::companions() => self::seconds(SettingsRegistry::SCAN_COMPANION_TITLE_COST_MICROSECONDS),
+            $phase === ScanPhase::nfo() => self::seconds(SettingsRegistry::SCAN_NFO_FILE_COST_MICROSECONDS),
+            $phase === ScanPhase::unlisted() => self::seconds(SettingsRegistry::SCAN_UNLISTED_FILE_COST_MICROSECONDS),
+            $phase === ScanPhase::merge() => self::seconds(SettingsRegistry::SCAN_MERGE_TITLE_COST_MICROSECONDS),
+            $phase->metadataProviderType() !== null => self::seconds($phase->scanWeights()->titleMicroseconds),
+            default => null,
+        };
+    }
+
+    private static function seconds(int|float $microseconds): float
+    {
+        return $microseconds / 1_000_000;
+    }
+
+    private static function average(int $microseconds, int $files): float
+    {
+        return $files > 0 ? self::seconds($microseconds / $files) : 0.0;
+    }
+}

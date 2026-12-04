@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Unmonitored Titles",
+  "category": "Library",
+  "description": "Finds titles marked unmonitored by the media manager.",
+  "keywords": ["Sonarr", "Radarr", "Lidarr", "monitoring"],
+  "config": {
+    "rules": [
+      {
+        "source": "mediamanager_title",
+        "field": "monitored",
+        "operator": "eq",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

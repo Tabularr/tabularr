@@ -1,0 +1,83 @@
+# Dependency updates, one ecosystem per entry.
+#
+# Weekly rather than daily: this is a single-maintainer project, and a daily cadence
+# produces more pull requests than anyone reviews. Minor and patch updates are grouped so
+# an ordinary week is one pull request per ecosystem instead of a dozen. Major updates stay
+# separate because each one is a decision. A version waits a week before it is offered, because most
+# bad releases are withdrawn within days. A security update does not wait.
+#
+# No entry names a branch, so each pull request aims at the default branch, `develop`.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Internal
+    groups:
+      php-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directories: ["/", "/tools/lint"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Internal
+    groups:
+      js-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: cargo
+    directory: "/desktop"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Internal
+    groups:
+      rust-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directory: "/.github/ci"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Internal
+    groups:
+      check-images:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: Internal
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch

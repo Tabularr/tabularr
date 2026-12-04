@@ -1,0 +1,928 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\ProducedFile;
+use App\Core\Files\TransferOptions;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\TempPathProvider;
+use App\Core\ValueCatalog;
+use App\Library\Cleanup\TrashFolder;
+use App\Library\Cleanup\TrashPathProvider;
+use App\Library\Exclusions\ExtensionListParser;
+use App\Library\Extensions\ExtensionGroupService;
+use App\Library\Extensions\FileTypeService;
+use App\Library\Rename\SidecarFiles;
+use App\MediaInfo\Display\ServiceKind;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoText;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
+use App\MediaProcessing\Pipeline\Models\FileReplacement;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\MediaProcessing\Subtitles\Analysis\Language\TextLanguageDetector;
+use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaner;
+use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
+use App\MediaProcessing\Subtitles\Cues\Cue;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner;
+use App\MediaProcessing\Subtitles\Embedding\SubtitleEmbedderUsingFfmpeg;
+use App\MediaProcessing\Subtitles\Embedding\SubtitleEmbedderUsingMkvMerge;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackFactory;
+use App\MediaProcessing\Subtitles\Parsing\SubtitleFileReader;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\ScheduleOptionGuard;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\TaskOptionValidator;
+use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Contracts\TriggerOptionGuard;
+use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Plans\SubtitleEmbedPlan;
+use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
+use App\Tasks\SubtitleApply\SubtitleEmbedPlanAdmission;
+use App\Tasks\TrackRemoval\TrackRemovalLanguages;
+
+/**
+ * Embeds adjacent subtitle files into a video and installs a new version.
+ * MP4 output keeps its container unless conversion to MKV is enabled.
+ * Sidecar names provide the track language and flags. An Edit Subtitles run carries a
+ * {@see SubtitleEmbedPlan} that names the files and their languages, and the plan replaces
+ * the search beside the video and the language and format lists.
+ *
+ * @return Result<ProcessOutcome>
+ */
+#[Task(
+    key                : '22da6dcb',
+    label              : 'Embed Subtitles',
+    writesFiles        : true,
+    schedulable        : Schedulable::Yes,
+    triggerable        : Triggerable::Yes,
+    description        : 'Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.',
+    changeVerb         : 'embedded',
+    icon               : 'fa-closed-captioning',
+    category           : 'subtitles',
+    defaults           : [
+        'languages'               => self::DEFAULT_LANGUAGES,
+        'subtitle_extensions'                => self::DEFAULT_SUBTITLE_EXTENSIONS,
+        'track_titles'            => self::DEFAULT_TRACK_TITLES,
+        'unnamed_subtitles'       => self::DEFAULT_UNNAMED_SUBTITLES,
+        'unnamed_subtitle_language' => self::DEFAULT_UNNAMED_SUBTITLE_LANGUAGE,
+        'keep_existing_subtitles' => self::DEFAULT_KEEP_EXISTING_SUBTITLES,
+        'keep_subtitle_files'     => self::DEFAULT_KEEP_SUBTITLE_FILES,
+        'clean_subtitle_text'     => self::DEFAULT_CLEAN_SUBTITLE_TEXT,
+        'convert_to_mkv'          => self::DEFAULT_CONVERT_TO_MKV,
+        'include_extensions'           => self::DEFAULT_TARGET_EXTS,
+        'skip_processed'          => false,
+        'cleaning_languages'            => SubtitleCleaningOptions::DEFAULT_LANGUAGES,
+    ],
+    optionsSchema      : [
+        [
+            'key'         => 'languages',
+            'type'        => 'tag-input',
+            'suggest'     => ValueCatalog::SubtitleLanguage,
+            'label'       => 'Subtitle Languages to Embed',
+            'description' => 'Only subtitle files with one of these languages are embedded, including languages assigned by Missing Subtitle Language. '
+                . 'Leave blank to embed every subtitle file.',
+            'heading'     => 'Subtitle Files',
+        ],
+        [
+            'key'         => 'subtitle_extensions',
+            'type'        => 'tag-input',
+            'suggest'     => ValueCatalog::Extension,
+            'label'       => 'Subtitle Formats to Embed',
+            'description' => 'Only subtitle files with these extensions are embedded. '
+                . 'Blank accepts every supported format; MP4 keeps text subtitles only unless Convert Video to MKV is enabled.',
+            'heading'     => 'Subtitle Files',
+        ],
+        ['key' => 'keep_existing_subtitles', 'type' => 'checkbox', 'label' => 'Keep Existing Subtitle Tracks',
+            'description' => 'The video keeps its current subtitle tracks alongside the new tracks. '
+                . 'When the option is off, the new tracks replace every subtitle track in the video.', 'heading' => 'Existing Subtitles'],
+        ['key' => 'keep_subtitle_files', 'type' => 'checkbox', 'label' => 'Keep Embedded Subtitle Files',
+            'description' => 'The subtitle files stay beside the video after embedding. When the option is off, they move to the trash.',
+            'heading' => 'Existing Subtitles'],
+        ['key' => 'clean_subtitle_text', 'type' => 'checkbox', 'label' => 'Clean New Subtitle Tracks',
+            'description' => 'Text subtitles are cleaned as they are embedded, and the files beside the video keep their text. '
+                . 'Image subtitles are embedded as they are.', 'heading' => 'Cleaning'],
+        ['key' => 'convert_to_mkv', 'type' => 'checkbox', 'label' => 'Convert Video to MKV',
+            'description' => 'Non-MKV videos selected by the extension filter become MKV when subtitles are embedded. When this is off, MP4 stays MP4 and accepts text subtitles only.',
+            'heading' => 'Output'],
+        [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning'],
+        ['key' => 'unnamed_subtitles', 'type' => 'select', 'label' => 'Missing Subtitle Language',
+            'options' => [
+                ['value' => 'undetermined', 'label' => 'Undetermined'],
+                ['value' => 'detect', 'label' => 'Detect from Text'],
+                ['value' => 'set', 'label' => 'Set Language'],
+            ],
+            'description' => 'The language a subtitle file gets when its name carries none. Detect from Text uses the language its text reads as, '
+                . 'and leaves the file undetermined when the text is too short or unclear. A language in the name always wins.', 'heading' => 'Tracks'],
+        ['key' => 'unnamed_subtitle_language', 'type' => 'tag-input', 'suggest' => ValueCatalog::SubtitleLanguage,
+            'label' => 'Language to Set',
+            'description' => 'When Missing Subtitle Language is Set Language, every subtitle file whose name carries no language gets this one.',
+            'heading' => 'Tracks'],
+        ['key' => 'track_titles', 'type' => 'checkbox', 'label' => 'Add Language Track Titles',
+            'description' => 'Each embedded track is titled with its language, such as English or English (SDH). '
+                . 'An undetermined language gets no title.', 'heading' => 'Tracks', 'folded' => true],
+    ],
+    mutatesFiles       : true,
+    leavesDiscTreesWhole: true,
+    resolvesSidecars   : false,
+    planClass          : SubtitleEmbedPlan::class,
+    toolsFor: [
+        ToolFiles::MKV => [ExternalTool::MkvMerge],
+        'A video it converts to MKV' => [ExternalTool::MkvMerge],
+        'An MP4 that keeps its container' => [ExternalTool::Ffmpeg],
+        ToolFiles::UNREAD => [ExternalTool::MediaInfo],
+        ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
+    ],
+)]
+class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidator, ScheduleOptionGuard, TriggerOptionGuard
+{
+    use SkipsFilesOffThePlan;
+    /**
+     * A schedule may keep the embedded files only when every video ends as an MKV that keeps its
+     * tracks, because only an MKV is checked for the tracks it already carries, and a kept file
+     * beside any other video is embedded again on the next run.
+     */
+    #[\Override]
+    public static function scheduleOptionRefusal(array $options): ?string
+    {
+        return self::embedsKeptFilesAgain($options)
+            ? 'Embed Subtitles cannot run on a schedule with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because each run embeds the kept files again.'
+            : null;
+    }
+
+    /**
+     * Sonarr and Radarr call a trigger again for the same video at an upgrade and a rename, and
+     * Bazarr once for each subtitle it saves beside it, so a trigger refuses the kept files for
+     * the same reason and with the same exception as a schedule.
+     */
+    #[\Override]
+    public static function triggerOptionRefusal(array $options): ?string
+    {
+        return self::embedsKeptFilesAgain($options)
+            ? 'Embed Subtitles cannot be started by a trigger with Keep Embedded Subtitle Files on, unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too, because another app calls a trigger again for the same video, and each call embeds the kept subtitle files in it again.'
+            : null;
+    }
+
+    /**
+     * Whether a second run would embed the kept subtitle files again: the files stay beside the
+     * video, and the video does not end as an MKV whose carried tracks the run checks first.
+     *
+     * @param array<string, mixed> $options
+     */
+    private static function embedsKeptFilesAgain(array $options): bool
+    {
+        $keepsFiles = Cast::toBool($options['keep_subtitle_files'] ?? self::DEFAULT_KEEP_SUBTITLE_FILES);
+        $checksCarried = Cast::toBool($options['keep_existing_subtitles'] ?? self::DEFAULT_KEEP_EXISTING_SUBTITLES)
+            && Cast::toBool($options['convert_to_mkv'] ?? self::DEFAULT_CONVERT_TO_MKV);
+
+        return $keepsFiles && !$checksCarried;
+    }
+
+    public const array DEFAULT_TARGET_EXTS = ['mkv', 'mp4'];
+
+    #[SkipReason(when: 'The file is not a video, such as a subtitle a run on a folder picks up when its file types include one.')]
+    private const string NOT_A_VIDEO = 'This task processes video files only';
+
+    #[SkipReason(when: 'The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off.')]
+    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Enable Convert Video to MKV for this video';
+
+    #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from Edit Subtitles planned none.')]
+    private const string NO_SUBTITLE_FILE = 'No subtitle file beside the video shares its name';
+
+    #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
+    private const string MP4_TEXT_ONLY = 'MP4 accepts text subtitle sidecars only. Enable Convert Video to MKV for image subtitles';
+
+    #[SkipReason(when: '*Subtitle Languages to Embed* is blank, and every subtitle file beside the video is left out, such as a VobSub index whose .sub is missing.', blocked: true)]
+    private const string NONE_EMBEDDABLE = 'No subtitle file beside the video can be embedded';
+
+    #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed*, with *Missing Subtitle Language* giving a language to the files whose names carry none.')]
+    private const string NO_LANGUAGE_MATCHES = 'No subtitle file beside the video has a language matching {languages}';
+
+    #[SkipReason(when: '*Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* are on, and an MKV already carries every text subtitle file beside it: a track of the same format, language, and forced flag with as many cues. The details name the files.')]
+    private const string ALREADY_EMBEDDED = 'The video already carries every subtitle file beside it';
+
+    #[SkipReason(when: 'No subtitle file beside the video has a language of *Subtitle Languages to Embed* in its name, with *Missing Subtitle Language* at Undetermined. The reason gives a name that would match.')]
+    private const string NOT_NAMED_FOR = 'No subtitle file beside the video is named for {languages}. The language goes in the name, such as {example}';
+
+    public function __construct(
+        Config                                  $config,
+        LoggerInterface                         $logger,
+        ResultHandler                           $resultHandler,
+        private readonly SidecarSubtitleScanner $sidecarScanner,
+        private readonly SubtitleTrackFactory   $subtitleTrackFactory,
+        private readonly TaskRunFileFactory       $taskRunFileFactory,
+        private readonly SubtitleEmbedderUsingMkvMerge $embedder,
+        private readonly SubtitleEmbedderUsingFfmpeg $ffmpegEmbedder,
+        private readonly FileInstaller          $fileInstaller,
+        // The app's own scratch space, for the sidecar about to be consumed. It is an input
+        // to mkvmerge and is deleted either way, so it never has to be on the media's
+        // filesystem. The embedded video is an output, and the embedder that writes it
+        // takes its own path from OutputTempPathProvider.
+        private readonly TempPathProvider       $tempPathProvider,
+        private readonly TrashPathProvider      $trashPathProvider,
+        private readonly SubtitleFileReader     $subtitleFileReader,
+        private readonly SubtitleCleaner        $subtitleCleaner,
+        private readonly TaskRunOptions         $taskRunOptions,
+        private readonly FileTransfer           $fileTransfer,
+        private readonly LanguageUtils          $languageUtils,
+        private readonly SubtitleEmbedPlanAdmission $planAdmission,
+        private readonly LanguageMatcher        $languageMatcher,
+        private readonly CueListLoader          $cueListLoader,
+        private readonly TextLanguageDetector   $languageDetector,
+        private readonly MediaInfoService       $mediaInfo,
+        private readonly ExtensionGroupService  $extensionGroupService,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /**
+     * The sidecar languages to embed. Blank embeds every sidecar, including one whose name
+     * carries no language.
+     *
+     * @var list<string>
+     */
+    public const array DEFAULT_LANGUAGES = [];
+
+    /**
+     * The sidecar extensions to look for. It is a list, like every other `tag-input`
+     * default. {@see listOption()} also accepts a comma-separated string, because an API call
+     * or a webhook query may send `srt,ass`.
+     *
+     * @var list<string>
+     */
+    public const array DEFAULT_SUBTITLE_EXTENSIONS = ['srt', 'ass', 'sup'];
+
+    public const bool DEFAULT_TRACK_TITLES = true;
+    public const bool DEFAULT_KEEP_EXISTING_SUBTITLES = true;
+    public const bool DEFAULT_KEEP_SUBTITLE_FILES = false;
+    public const bool DEFAULT_CLEAN_SUBTITLE_TEXT = false;
+    public const bool DEFAULT_CONVERT_TO_MKV = false;
+    public const string DEFAULT_UNNAMED_SUBTITLES = 'undetermined';
+    public const array DEFAULT_UNNAMED_SUBTITLE_LANGUAGE = [];
+
+    #[\Override]
+    public static function optionRefusal(array $options): ?string
+    {
+        if (($options['unnamed_subtitles'] ?? self::DEFAULT_UNNAMED_SUBTITLES) !== 'set') {
+            return null;
+        }
+
+        return count(self::listValues($options['unnamed_subtitle_language'] ?? self::DEFAULT_UNNAMED_SUBTITLE_LANGUAGE)) === 1
+            ? null : 'Set Language requires exactly one Language to Set.';
+    }
+
+    /**
+     * The sidecar formats mkvmerge reads, which a blank `subtitle_extensions` stands for. A requested
+     * extension outside it is dropped, because one unreadable input fails the whole mux. A
+     * VobSub `.sub` is never listed, because it is embedded through its `.idx`.
+     *
+     * @var list<string>
+     */
+    public const array EMBEDDABLE_EXTS = ['srt', 'ass', 'ssa', 'vtt', 'sup', 'idx', 'usf'];
+
+    /**
+     * Text subtitle containers safe to transcode to UTF-8, which never includes a bitmap
+     * format such as .sup.
+     *
+     * It is deliberately not an option. This is a fact about the formats rather than a
+     * policy about this run, and transcoding a bitmap sidecar would corrupt it.
+     */
+    private const array TEXT_SUBTITLE_EXTS = ['srt', 'ass', 'ssa', 'vtt'];
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+        $sourceExtension = strtolower($taskRunFile->getExtension());
+        if (FileTypeService::getCategory($sourceExtension) !== FileTypeService::CATEGORY_VIDEO) {
+            return $this->skippedItem(TaskSkip::of(self::NOT_A_VIDEO), LogCategory::forClass(self::class));
+        }
+        $convertToMkv = $this->optionEnabled('convert_to_mkv', self::DEFAULT_CONVERT_TO_MKV)
+            && $sourceExtension !== 'mkv';
+        if ($sourceExtension !== 'mkv' && $sourceExtension !== 'mp4' && !$convertToMkv) {
+            return $this->skippedItem(TaskSkip::of(self::KEEPS_NO_CONTAINER), LogCategory::forClass(self::class));
+        }
+
+        $refusal = $this->planAdmission->refusal($realPath);
+        if ($refusal !== null) {
+            return $this->planSkip($refusal, $realPath, LogCategory::forClass(self::class));
+        }
+        $planned = $this->planAdmission->sidecars($realPath);
+        $found = $planned;
+        if ($found === null) {
+            $scanned = $this->sidecarScanner->scan($realPath, $this->resolveExts())->log($this->resultHandler, __METHOD__);
+            if ($scanned->isFailure()) {
+                return Result::fileSystemFailure('Could not look for subtitle files beside the video')->withCause($scanned);
+            }
+            $found = $scanned->getValue();
+        }
+        if ($found === []) {
+            return $this->skippedItem(TaskSkip::of(self::NO_SUBTITLE_FILE), LogCategory::forClass(self::class));
+        }
+
+        $languages = $planned === null ? $this->listOption('languages', self::DEFAULT_LANGUAGES) : [];
+        $sidecars = [];
+        foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
+            if ($sourceExtension === 'mp4' && !$convertToMkv
+                && !in_array($sidecar['extension'], self::TEXT_SUBTITLE_EXTS, true)) {
+                $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . basename($sidecar['path']), LogCategory::forClass(self::class));
+                continue;
+            }
+            if ($planned === null && $sidecar['language'] === '') {
+                [$sidecar['language'], $resolution] = $this->unnamedLanguage($sidecar['path'], $sidecar['extension']);
+                if ($resolution !== '') {
+                    $sidecar['languageResolution'] = $resolution;
+                }
+            }
+            if (!$this->matchesLanguage($sidecar['language'], $languages)) {
+                continue;
+            }
+            $companion = $sidecar['extension'] === 'idx' ? $this->vobSubCompanion($sidecar['path']) : '';
+            if ($companion === null) {
+                $this->logger->info('Not embedded, because a VobSub index needs its .sub beside it: ' . basename($sidecar['path']), LogCategory::forClass(self::class));
+                continue;
+            }
+            $sidecars[] = $sidecar + ['companion' => $companion];
+        }
+        if ($sidecars === []) {
+            if ($sourceExtension === 'mp4' && !$convertToMkv) {
+                return $this->skippedItem(TaskSkip::of(self::MP4_TEXT_ONLY), LogCategory::forClass(self::class));
+            }
+            $skip = match (true) {
+                $languages === [] => TaskSkip::of(self::NONE_EMBEDDABLE),
+                $this->taskRunOptions->get('unnamed_subtitles', self::DEFAULT_UNNAMED_SUBTITLES) !== self::DEFAULT_UNNAMED_SUBTITLES
+                    => TaskSkip::of(self::NO_LANGUAGE_MATCHES, languages: implode(', ', $languages)),
+                default => TaskSkip::of(
+                    self::NOT_NAMED_FOR,
+                    languages: implode(', ', $languages),
+                    example: pathinfo($realPath, PATHINFO_FILENAME) . '.en.srt',
+                ),
+            };
+            return $this->skippedItem($skip, LogCategory::forClass(self::class));
+        }
+
+        // A file kept beside the video after an earlier embed is not embedded twice. A run
+        // from Edit Subtitles chose its files, so it embeds what it chose.
+        $carried = [];
+        if ($planned === null && $sourceExtension === 'mkv'
+            && $this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES)
+            && $this->optionEnabled('keep_existing_subtitles', self::DEFAULT_KEEP_EXISTING_SUBTITLES)) {
+            [$sidecars, $carried] = $this->withoutCarried($taskRunFile, $sidecars);
+            if ($sidecars === []) {
+                return $this->skippedItem(
+                    TaskSkip::of(self::ALREADY_EMBEDDED)->withDetail(self::carriedDetail($carried)),
+                    LogCategory::forClass(self::class),
+                );
+            }
+        }
+
+        $planned = $this->fileInstaller->planNewVersionPath($taskRunFile, $convertToMkv ? 'mkv' : null)
+            ->log($this->resultHandler, __METHOD__);
+        // A new name the Long Name Handling mode refuses skips the file in the batch processor,
+        // which finds the refusal in the cause.
+        if ($planned->isFailure()) {
+            return Result::fileSystemFailure('Could not name the edited file')->withCause($planned);
+        }
+
+        // Check for a dry run before transcoding, because the encoding fix below writes
+        // temp files.
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
+                ->report($this->embeddedReport($sidecars, $carried, $convertToMkv, true))->build());
+        }
+
+        // The embed happens from here, so the video is claimed for the whole mux and
+        // install.
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        // Build the collection, transcoding a non-UTF-8 text sidecar to a UTF-8 temp copy
+        // first. mkvmerge muxes text as it stands, so a CP1252 .srt would embed mojibake. A
+        // bitmap format such as .sup is never transcoded. The temps are cleaned up after
+        // the embed.
+        $cleanText = $this->optionEnabled('clean_subtitle_text', self::DEFAULT_CLEAN_SUBTITLE_TEXT);
+        $titled = $this->optionEnabled('track_titles', self::DEFAULT_TRACK_TITLES);
+
+        $collection = new SubtitleTrackCollection();
+        $tempSidecars = [];
+        foreach ($sidecars as $sidecar) {
+            $embedPath = $this->prepareSidecar($sidecar['path'], $sidecar['extension'], $cleanText);
+            if ($embedPath !== $sidecar['path']) {
+                $tempSidecars[] = $embedPath;
+            }
+            $track = $this->subtitleTrackFactory->create();
+            $track->setSubtitleFile($this->taskRunFileFactory->createSubtitleFile($embedPath));
+            $track->setExtension($sidecar['extension']);
+            $track->setTextSubtitles(true);
+            if ($sidecar['language'] !== '') {
+                $track->setLanguage($sidecar['language']);
+            } elseif (!isset($sidecar['languageResolution'])) {
+                $this->logger->verbose('No language in the name of ' . basename($sidecar['path']) . ', so it embeds as undetermined.', LogCategory::forClass(self::class));
+            }
+            $track->setForced($sidecar['forced']);
+            $track->setHearingImpaired($sidecar['hearing']);
+            $title = $titled ? $this->trackTitle($sidecar['language'], $sidecar['forced'], $sidecar['hearing']) : '';
+            $track->setTitle($title);
+            $collection->add($track);
+        }
+
+        $keepExisting = $this->optionEnabled('keep_existing_subtitles', self::DEFAULT_KEEP_EXISTING_SUBTITLES);
+        $embedResult = (
+            $sourceExtension === 'mp4' && !$convertToMkv
+            ? $this->ffmpegEmbedder->embed($taskRunFile, $collection, $keepExisting, true)
+            : $this->embedder->embed($taskRunFile, $collection, $keepExisting)
+        )->log($this->resultHandler, __METHOD__);
+        // The transcode temps have served their purpose regardless of the outcome.
+        foreach ($tempSidecars as $temp) {
+            @unlink(WindowsLongPath::forPhp($temp));
+        }
+        if ($embedResult->isFailure()) {
+            return Result::commandFailure('Could not embed the subtitles')->withCause($embedResult)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // Install the embedder's output as the new version. That records the
+        // FileReplacement and the lineage is derived from it, so no fate output is
+        // declared, because the contract forbids an install alongside a declared fate.
+        // The path is carried up and never recomputed. An output temp name ends in a
+        // random suffix, so the only thing that knows where the output is, is whatever
+        // wrote it.
+        $tempFile = Cast::toString($embedResult->getValue());
+        $problem = ProducedFile::problem($tempFile, 'The output was not created or is empty.');
+        if ($problem !== null) {
+            return Result::commandFailure("Embed produced no output file\n" . $problem)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $installResult = $this->fileInstaller->installNewVersion($taskRunFile, $tempFile, $convertToMkv ? 'mkv' : null)
+            ->log($this->resultHandler, __METHOD__);
+        if ($installResult->isFailure()) {
+            return Result::fileSystemFailure('Could not install the edited file')->withCause($installResult)->withCategory(LogCategory::forClass(self::class));
+        }
+        $replacement = $installResult->getValue();
+        if (!$replacement instanceof FileReplacement) {
+            return Result::unexpectedValueFailure('Install returned no file replacement')->withCategory(LogCategory::forClass(self::class));
+        }
+        $installedPath = $replacement->installedPath;
+        $this->recordEmbeddedFiles($taskRunFile, $sidecars);
+
+        // The consumed sidecars are now embedded, so they are trashed on disk and each is
+        // declared TrashConsumed. The reconciler then soft-deletes its media_files row
+        // immediately rather than waiting for the next scan. This is allowed alongside the
+        // video install's recorded FileReplacement, and the declared path is the sidecar's
+        // original location, used only to find its database row.
+        $outcomeBuilder = (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate();
+        if (!$this->optionEnabled('keep_subtitle_files', self::DEFAULT_KEEP_SUBTITLE_FILES)) {
+            foreach ($sidecars as $sidecar) {
+                foreach (array_filter([$sidecar['path'], $sidecar['companion']]) as $consumed) {
+                    $path = $this->consumedPathAfterInstall($consumed, $realPath, $installedPath);
+                    if ($this->trashSidecar($path)) {
+                        $outcomeBuilder->withOutput(new OutputFile($consumed, OutputKind::TrashConsumed));
+                    }
+                }
+            }
+        }
+        $outcomeBuilder->report($this->embeddedReport($sidecars, $carried, $convertToMkv, false));
+
+        $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle file', 'subtitle files') . ' into ' . basename($installedPath), LogCategory::forClass(self::class));
+
+        return Result::successWithObject($outcomeBuilder->build());
+    }
+
+    /**
+     * Records each embedded file on the video's item data, in the order it was embedded, so the
+     * check a person gave the file on this video moves into the track it became. The file is
+     * hashed here, before it may go to the trash, and one that cannot be read is recorded with no
+     * hash, which leaves its track a new subtitle. No cue count is read, because the run parses
+     * no file it does not need, and mkvmerge adds the files in this order after the video's own
+     * tracks, so their languages and order find their tracks.
+     *
+     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
+     */
+    private function recordEmbeddedFiles(TaskRunFile $taskRunFile, array $sidecars): void
+    {
+        $facts = EmbeddedTrackFacts::of($taskRunFile);
+        foreach ($sidecars as $sidecar) {
+            $hash = @hash_file(SubtitleContentHash::ALGORITHM, WindowsLongPath::forPhp($sidecar['path']));
+            $language = $sidecar['language'] === '' ? '' : strtolower((string) $this->languageUtils->normalizeToIso2($sidecar['language']));
+            $facts = $facts->withSidecar(new EmbeddedSidecar($sidecar['path'], $language, null, $hash === false ? '' : $hash));
+        }
+        $facts->recordOn($taskRunFile);
+    }
+
+    /**
+     * Names the sidecars the run embeds and any container conversion.
+     *
+     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
+     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $carried
+     */
+    private function embeddedReport(array $sidecars, array $carried, bool $convertToMkv, bool $dryRun): FileReport
+    {
+        $report = $this->sidecarReport($sidecars, $convertToMkv, $dryRun);
+
+        return $carried === [] ? $report : $report->withDetail(self::carriedDetail($carried));
+    }
+
+    /** @param list<array{path: string}> $carried */
+    private static function carriedDetail(array $carried): FileReportDetail
+    {
+        return FileReportDetail::text('Already embedded: ' . implode(', ', array_map(static fn(array $sidecar): string => basename($sidecar['path']), $carried)));
+    }
+
+    /**
+     * Splits the sidecars into those to embed and those the video already carries.
+     *
+     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
+     * @return array{0: list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}>, 1: list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}>}
+     */
+    private function withoutCarried(TaskRunFile $taskRunFile, array $sidecars): array
+    {
+        $read = $this->mediaInfo->getMediaInfoWithInMemoryFallback($taskRunFile)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return [$sidecars, []];
+        }
+        /** @var MediaInfoRecord $record */
+        $record = $read->getValue();
+        $embed = [];
+        $carried = [];
+        foreach ($sidecars as $sidecar) {
+            if ($this->videoCarries($record->textTracks, $sidecar)) {
+                $carried[] = $sidecar;
+            } else {
+                $embed[] = $sidecar;
+            }
+        }
+
+        return [$embed, $carried];
+    }
+
+    /**
+     * Whether a text track holds this text sidecar: the same format, language and forced
+     * flag, the same SDH flag where the media information reports one, and as many lines.
+     * mkvmerge records a text track's line count, so a sidecar an earlier run embedded
+     * matches its track, and another file of the same language almost never does. An image
+     * sidecar has no line count to compare, so it is never matched.
+     *
+     * @param array<int, MediaInfoText> $tracks
+     * @param array{path: string, extension: string, language: string, forced: bool, hearing: bool} $sidecar
+     */
+    private function videoCarries(array $tracks, array $sidecar): bool
+    {
+        if (!in_array($sidecar['extension'], self::TEXT_SUBTITLE_EXTS, true) || !CueListLoader::canRead($sidecar['extension'])) {
+            return false;
+        }
+        $cues = $this->cueListLoader->fromPath($sidecar['path'])->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
+        if ($cues->isFailure()) {
+            return false;
+        }
+        $count = $cues->getValue()->count();
+        $format = SubtitleFormat::fromExtension($sidecar['extension']);
+        foreach ($tracks as $track) {
+            if ($track->elementCount !== $count || SubtitleFormat::fromMediaInfo($track->format, $track->codecId) !== $format
+                || (bool) $track->forced !== $sidecar['forced']
+                || ($track->serviceKind !== null && ServiceKind::contains($track->serviceKind, 'HI') !== $sidecar['hearing'])) {
+                continue;
+            }
+            $language = (string) $track->language;
+            $sameLanguage = $sidecar['language'] === ''
+                ? TrackRemovalLanguages::isUntagged($language)
+                : $this->languageMatcher->matches($language, [$sidecar['language']]);
+            if ($sameLanguage) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Names the sidecars the run embeds and any container conversion.
+     *
+     * @param list<array{path: string, extension: string, language: string, forced: bool, hearing: bool, companion: string, languageResolution?: string}> $sidecars
+     */
+    private function sidecarReport(array $sidecars, bool $convertToMkv, bool $dryRun): FileReport
+    {
+        $items = [];
+        foreach ($sidecars as $sidecar) {
+            $title = $this->optionEnabled('track_titles', self::DEFAULT_TRACK_TITLES)
+                ? $this->trackTitle($sidecar['language'], $sidecar['forced'], $sidecar['hearing']) : '';
+            $name = $title !== '' ? $title : ($sidecar['language'] !== '' ? $sidecar['language'] : 'Undetermined');
+            $items[] = ['text' => $name . ' · ' . strtoupper($sidecar['extension']), 'title' => basename($sidecar['path'])];
+        }
+        $verb = $dryRun ? 'Would embed' : 'Embedded';
+        $report = FileReport::summary($verb . ' ' . CountFormatter::withNoun(count($sidecars), 'subtitle', 'subtitles')
+            . ($convertToMkv ? ($dryRun ? ' and convert to MKV' : ' and converted to MKV') : ''))
+            ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added));
+        foreach ($sidecars as $sidecar) {
+            if (isset($sidecar['languageResolution'])) {
+                $report = $report->withDetail(FileReportDetail::text(basename($sidecar['path']) . ': ' . $sidecar['languageResolution'] . '.'));
+            }
+        }
+
+        return $report;
+    }
+
+    /**
+     * Resolves an unnamed sidecar before filtering and track creation.
+     * @return array{string, string} The language and its report detail, blank for the default behavior.
+     */
+    private function unnamedLanguage(string $path, string $extension): array
+    {
+        $mode = $this->taskRunOptions->get('unnamed_subtitles', self::DEFAULT_UNNAMED_SUBTITLES);
+        if ($mode === 'set') {
+            $languages = self::listValues($this->taskRunOptions->get('unnamed_subtitle_language', self::DEFAULT_UNNAMED_SUBTITLE_LANGUAGE));
+            $language = count($languages) === 1 ? $languages[0] : '';
+
+            return [$language, ($this->languageUtils->displayName($language) ?: 'Undetermined') . ', set by Language to Set'];
+        }
+        if ($mode !== 'detect') {
+            return ['', ''];
+        }
+        if (!CueListLoader::canRead($extension)) {
+            return $this->undeterminedLanguage($path, 'this format has no readable text', null);
+        }
+
+        $cues = $this->cueListLoader->fromPath($path)->withLogLevel(LogLevel::Verbose)->log($this->resultHandler, __METHOD__);
+        if ($cues->isFailure()) {
+            return $this->undeterminedLanguage($path, 'the subtitle text could not be read', null);
+        }
+        $text = implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $cues->getValue()->cues));
+        $detection = $this->languageDetector->detect($text);
+        if (!$detection->isReliable()) {
+            return $this->undeterminedLanguage($path, $detection->evidence->reason(), $detection->confidence);
+        }
+        $iso2 = $this->languageUtils->normalizeToIso2($detection->language);
+        if ($iso2 === null) {
+            return $this->undeterminedLanguage($path, 'the detected language has no known code', $detection->confidence);
+        }
+        $language = strtolower($iso2);
+        $detail = $this->languageUtils->displayName($language) . ', detected from the text'
+            . self::confidence($detection->confidence);
+        $this->logger->verbose(basename($path) . ': ' . $detail . '.', LogCategory::forClass(self::class));
+
+        return [$language, $detail];
+    }
+
+    /**
+     * Leaves an unnamed sidecar undetermined and says why. A format with no text to read has no
+     * confidence to report.
+     * @return array{string, string}
+     */
+    private function undeterminedLanguage(string $path, string $reason, ?float $confidence): array
+    {
+        $detail = 'Undetermined, ' . $reason . ($confidence === null ? '' : self::confidence($confidence));
+        $this->logger->verbose(basename($path) . ': ' . $detail . '.', LogCategory::forClass(self::class));
+
+        return ['', $detail];
+    }
+
+    /** A detection's confidence as Check Actual Subtitle Language shows it, such as ` (confidence 92%)`. */
+    private static function confidence(float $confidence): string
+    {
+        return ' (confidence ' . (int) round($confidence * 100) . '%)';
+    }
+
+    /** @return list<string> */
+    private static function listValues(mixed $raw): array
+    {
+        $items = is_array($raw) ? $raw : explode(',', Cast::toString($raw));
+
+        return array_values(array_filter(
+            array_map(static fn(mixed $item): string => strtolower(trim(Cast::toString($item))), $items),
+            static fn(string $item): bool => $item !== '',
+        ));
+    }
+
+    /**
+     * Return the path to embed for a sidecar.
+     *
+     * A bitmap format such as .sup is embedded untouched. A text format is read and
+     * transcoded to UTF-8, with the BOM stripped and the line endings normalized by
+     * {@see SubtitleFileReader}, and a UTF-8 temp copy is written when the encoding changed
+     * or a cleaning pass was requested. With `$cleanText` on, that temp is then cleaned in
+     * place by {@see SubtitleCleaner}, which removes advertisements and matched patterns
+     * and fixes the formatting. It is best-effort: any read or write failure falls back to
+     * the original.
+     */
+    private function prepareSidecar(string $sidecarPath, string $extension, bool $cleanText): string
+    {
+        if (!in_array($extension, self::TEXT_SUBTITLE_EXTS, true)) {
+            return $sidecarPath;
+        }
+
+        $subtitleFile = $this->taskRunFileFactory->createSubtitleFile($sidecarPath);
+        $readResult = $this->subtitleFileReader->readFile($subtitleFile)->log($this->resultHandler, __METHOD__);
+        if ($readResult->isFailure()) {
+            return $sidecarPath; // unreadable → embed as-is
+        }
+
+        // A temp is needed only when the encoding changed or the text is to be cleaned.
+        if (!$subtitleFile->isModified() && !$cleanText) {
+            return $sidecarPath;
+        }
+
+        $tempPath = $this->tempPathProvider->getProcessTempDir() . DIRECTORY_SEPARATOR . basename($sidecarPath);
+        if (@file_put_contents(WindowsLongPath::forPhp($tempPath), $subtitleFile->getContents()) === false) {
+            $this->logger->warning('Could not write UTF-8 temp for sidecar: ' . $sidecarPath, LogCategory::forClass(self::class));
+            return $sidecarPath;
+        }
+
+        if ($cleanText) {
+            // The temp is already UTF-8. The cleaner reads it, applies its passes and
+            // writes the cleaned result back to the temp. A no-op leaves it as it stands.
+            $this->subtitleCleaner->cleanSubtitle(
+                $this->taskRunFileFactory->createSubtitleFile($tempPath),
+                SubtitleCleaningTaskOption::optionsFrom($this->taskRunOptions),
+            )->log($this->resultHandler, __METHOD__);
+        }
+
+        $this->logger->debug('Prepared sidecar (utf8' . ($cleanText ? '+clean' : '') . '): ' . basename($sidecarPath), LogCategory::forClass(self::class));
+        return $tempPath;
+    }
+
+    /**
+     * The extensions to scan for. A blank list stands for every embeddable format, an
+     * `@group` expands to its extensions, and a requested extension mkvmerge cannot read is
+     * dropped.
+     *
+     * @return list<string>
+     */
+    private function resolveExts(): array
+    {
+        $listed = $this->listOption('subtitle_extensions', self::DEFAULT_SUBTITLE_EXTENSIONS);
+        if ($listed === []) {
+            return self::EMBEDDABLE_EXTS;
+        }
+        $unknown = [];
+        $requested = ExtensionListParser::parse(implode(',', $listed), $this->extensionGroupService->getMergedGroups(), $unknown);
+        foreach ($unknown as $group) {
+            $this->logger->warning('Unknown extension group "@' . $group . '" in Subtitle Formats to Embed.', LogCategory::forClass(self::class));
+        }
+        $unsupported = array_diff($requested, self::EMBEDDABLE_EXTS);
+        if ($unsupported !== []) {
+            $this->logger->debug('Ignored subtitle formats mkvmerge cannot embed: ' . implode(', ', $unsupported), LogCategory::forClass(self::class));
+        }
+
+        return array_values(array_intersect($requested, self::EMBEDDABLE_EXTS));
+    }
+
+    /**
+     * A `tag-input` value, lowercased. A comma-separated string is accepted too, because an
+     * API call or a webhook query may send one.
+     *
+     * @param list<string> $default
+     * @return list<string>
+     */
+    private function listOption(string $key, array $default): array
+    {
+        return self::listValues($this->taskRunOptions->get($key, $default));
+    }
+
+    /** Read a task checkbox after option precedence has resolved its value. */
+    private function optionEnabled(string $key, bool $default): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get($key, $default), $default);
+    }
+
+    /**
+     * Whether a sidecar's resolved language is one of the requested languages, as
+     * {@see LanguageMatcher} reads them. A blank request accepts every sidecar, and a
+     * sidecar whose name carries no language reads as `und`.
+     *
+     * @param list<string> $languages
+     */
+    private function matchesLanguage(string $language, array $languages): bool
+    {
+        return $languages === [] || $this->languageMatcher->matches($language, $languages);
+    }
+
+    /**
+     * The track title for a sidecar: its language name, followed by Forced or SDH in
+     * parentheses. A sidecar with no language, or with a code that has no known name,
+     * gets no title.
+     */
+    private function trackTitle(string $language, bool $forced, bool $hearing): string
+    {
+        $name = $this->languageUtils->displayName($language);
+        if ($name === '' || strcasecmp($name, $language) === 0) {
+            return '';
+        }
+        $properties = [];
+        if ($forced) {
+            $properties[] = SettingsRegistry::TRACK_TITLE_PROPERTY_WORDS['forced'];
+        }
+        if ($hearing) {
+            $properties[] = SettingsRegistry::TRACK_TITLE_PROPERTY_WORDS['hearing_impaired'];
+        }
+
+        if ($properties === []) {
+            return $name;
+        }
+        // A regional name already ends in its region, as in "Portuguese (Brazil)", and the
+        // type joins that pair rather than opening a second one.
+        return str_ends_with($name, ')')
+            ? substr($name, 0, -1) . ', ' . implode(' ', $properties) . ')'
+            : $name . ' (' . implode(' ', $properties) . ')';
+    }
+
+    /**
+     * The `.sub` holding a VobSub index's images, or null when it is missing. mkvmerge
+     * reads it through the `.idx`, so it is consumed along with it.
+     */
+    private function vobSubCompanion(string $idxPath): ?string
+    {
+        $base = substr($idxPath, 0, -3);
+        foreach (['sub', 'SUB', 'Sub'] as $extension) {
+            if (is_file(WindowsLongPath::forPhp($base . $extension))) {
+                return $base . $extension;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Find a consumed sidecar after FileInstaller renames files beside the new version. The
+     * new name is the one {@see SidecarFiles} gives a sidecar of the original video.
+     */
+    private function consumedPathAfterInstall(string $sidecar, string $originalVideo, string $installedVideo): string
+    {
+        if (is_file(WindowsLongPath::forPhp($sidecar))) {
+            return $sidecar;
+        }
+        $name = basename($sidecar);
+        if (SidecarFiles::sidecarNames(basename($originalVideo), [$name]) === []) {
+            return $sidecar;
+        }
+
+        return PathNormalizer::join(dirname($sidecar), SidecarFiles::targetName($name, basename($originalVideo), basename($installedVideo)));
+    }
+
+    /** Move a consumed sidecar to trash and report whether the move succeeded. */
+    private function trashSidecar(string $path): bool
+    {
+        if (!is_file(WindowsLongPath::forPhp($path))) {
+            return false;
+        }
+        $trashFileResult = $this->trashPathProvider->getTrashFile($path, TrashFolder::of(self::class))->log($this->resultHandler, __METHOD__);
+        if ($trashFileResult->isFailure()) {
+            // The cleanup is best-effort. With the trash unavailable the consumed sidecar
+            // stays in place next to the video, and the line carries the reason.
+            $this->logger->warning('The trash is unavailable, so the consumed sidecar stays in place: ' . $path
+                . '. ' . $trashFileResult->getMessage(), LogCategory::forClass(self::class));
+            return false;
+        }
+        $trashFile = $trashFileResult->getValue();
+        $trashDir = dirname($trashFile);
+        $folder = $this->fileTransfer->createDirectory($trashDir)->log($this->resultHandler, __METHOD__);
+        if ($folder->isFailure()) {
+            $this->logger->warning('Could not create trash dir for consumed sidecar: ' . $trashDir, LogCategory::forClass(self::class));
+            return false;
+        }
+        $trashed = $this->fileTransfer->move($path, $trashFile, TransferOptions::labeled('trash-consumed-sidecar'))
+            ->log($this->resultHandler, __METHOD__);
+        if ($trashed->isFailure()) {
+            $this->logger->warning(
+                'Could not trash consumed sidecar: ' . $path . ' - ' . $trashed->getMessage(),
+                LogCategory::forClass(self::class),
+            );
+            return false;
+        }
+        return true;
+    }
+}

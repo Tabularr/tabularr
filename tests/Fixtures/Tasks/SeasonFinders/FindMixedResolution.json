@@ -1,0 +1,493 @@
+{
+  "uniform": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.2 has resolution 1080p, release group NTb, and platform NF."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "mixed": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    }
+  },
+  "unknown-on": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"resolution": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"resolution": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    }
+  },
+  "unknown-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p, Unknown"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"resolution": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 3 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 3 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 3 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p, Unknown"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"resolution": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 3 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 3 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 3 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    }
+  },
+  "pair-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known resolutions are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known resolutions are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known resolutions are all 1080p", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No resolution in the filename, so Ignore Unknown Resolutions leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "pair-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, Unknown"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, Unknown"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    }
+  },
+  "all-unknown-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01.mkv",
+        "Episode 1.1 has resolution unknown, release group NULL, and platform N/A.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "all-unknown-off": {
+    "hooks": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01.mkv",
+        "Episode 1.1 has resolution unknown, release group NULL, and platform N/A.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no resolution in their filenames", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "majority": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 3, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, the most common resolution in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, the most common resolution in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, unlike the most common resolution 1080p in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.2 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.3 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 3, 41, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, the most common resolution in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, the most common resolution in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, unlike the most common resolution 1080p in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.2 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.3 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    }
+  },
+  "missing-metadata": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    }
+  },
+  "missing-identity": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode unknown has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode unknown has resolution 720p, release group OTHER, and platform NF."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode unknown has resolution 1080p, release group NTb, and platform NF.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode unknown has resolution 720p, release group OTHER, and platform NF."
+      ]
+    }
+  },
+  "recorder-failure": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, null, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_resolutions": "1080p, 720p"}],
+        ["file", 1, null, {"resolution": "1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"resolution": "720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "1080p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "720p, one of 2 resolutions in the season", "details": [{"kind": "tags", "label": "Resolution", "items": [{"text": "720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season resolutions", "items": [{"text": "1080p", "title": ""}, {"text": "720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+      ]
+    }
+  }
+}

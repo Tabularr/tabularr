@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "File Extension Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds files whose filename extension differs from the MediaInfo extension.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "extension",
+    "container",
+    "metadata"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "general",
+          "field": "file_extension"
+        }
+      },
+      {
+        "source": "general",
+        "field": "file_extension",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

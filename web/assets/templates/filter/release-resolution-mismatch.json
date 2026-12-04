@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Release Resolution Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds files whose parsed release resolution differs from the media manager resolution.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "quality",
+    "resolution",
+    "Sonarr",
+    "Radarr"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "resolution",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "mediamanager_file",
+          "field": "quality_resolution"
+        }
+      },
+      {
+        "source": "release",
+        "field": "resolution",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "mediamanager_file",
+        "field": "quality_resolution",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

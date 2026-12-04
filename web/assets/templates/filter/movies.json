@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Movies",
+  "category": "Movies",
+  "description": "Finds files associated with movie titles.",
+  "keywords": ["films", "cinema", "kind"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

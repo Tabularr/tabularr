@@ -1,0 +1,230 @@
+{
+    "product": "emby",
+    "case": "items-by-ids-albums-2",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The Emby MusicAlbum trap. `/Items?Ids=…&UserId=…` returns EVERY id for Series/Season/Movie/Audio and ZERO items for MusicAlbum on Emby — HTTP 200, TotalRecordCount 0, no error. Both requests the client makes are recorded: the one with a user context and the retry without.",
+    "trimmed": {
+        "/Items/0/Genres": 5,
+        "/Items/0/GenreItems": 5,
+        "/Items/1/Composers": 6
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Items?Ids=967503%2C1014443%2C1007230&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CDateCreated%2CDateModified%2CSortName%2CProductionYear%2CRemoteTrailers%2CTags%2CTagItems%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount",
+        "query": {
+            "Ids": "967503,1014443,1007230",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:49 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "_+",
+                    "ServerId": "[redacted]",
+                    "Id": "967503",
+                    "DateCreated": "2025-08-31T16:48:45.0000000Z",
+                    "DateModified": "2026-08-05T04:44:43.0000000Z",
+                    "PresentationUniqueKey": "fe6f14f7f5b51d6be0c3eff30e1e925d",
+                    "SortName": "_+",
+                    "Genres": [
+                        "Ambient",
+                        "Electronic"
+                    ],
+                    "RunTimeTicks": 55492963280,
+                    "ProductionYear": 2017,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "e5edb7fa-db4b-80cc-a21f-4569248de5ad",
+                        "MusicBrainzReleaseGroup": "cf12aaa8-dd9f-daed-ab3b-cacde3dbcf1e",
+                        "MusicBrainzAlbumArtist": "adc5676b-9e06-c0a5-59e2-c2e04efcadaf",
+                        "AudioDbArtist": "196989",
+                        "AudioDbAlbum": "2344351"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ybyseqj",
+                            "Id": 956393
+                        },
+                        {
+                            "Name": "Xzpnxojhgv",
+                            "Id": 956123
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "957566",
+                    "ParentBackdropImageTags": [
+                        "850486b941a9181e300700ecb2b651c2"
+                    ],
+                    "Artists": [
+                        "HK"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "HK",
+                            "Id": "957566"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "HK",
+                            "Id": "957566"
+                        }
+                    ],
+                    "AlbumArtist": "HK",
+                    "AlbumArtists": [
+                        {
+                            "Name": "HK",
+                            "Id": "957566"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "cf9d55a5b907af6d7f2789ebcd3ed27c"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "-",
+                    "ServerId": "[redacted]",
+                    "Id": "1014443",
+                    "DateCreated": "2025-08-31T20:43:45.0000000Z",
+                    "DateModified": "2026-08-05T07:03:02.0000000Z",
+                    "PresentationUniqueKey": "e8cbe697d3ce4aa3bb64343f7ebae3b4",
+                    "SortName": "-",
+                    "Genres": [
+                        "Folk Pop",
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 36935836740,
+                    "ProductionYear": 2023,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "fed82b4d-2600-ceb5-8de9-09adfcd2f8d8",
+                        "MusicBrainzReleaseGroup": "dffecfb6-00d9-fa5f-edca-3ec2cd1b3ffe",
+                        "MusicBrainzAlbumArtist": "b4fdca4b-37db-aacf-ceaf-bf6fb133b4fd",
+                        "DiscogsRelease": "40773939",
+                        "AudioDbArtist": "565355",
+                        "AudioDbAlbum": "1434852"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Wqjw Vcu",
+                            "Id": 956738
+                        },
+                        {
+                            "Name": "Cba",
+                            "Id": 956010
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "963116",
+                    "ParentBackdropImageTags": [
+                        "d04ff35b18ee4a2bf77f5ced468cafe3"
+                    ],
+                    "Artists": [
+                        "Yb Ijhdbch"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "963116"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Ppubx Oveqhkj",
+                            "Id": "965468"
+                        },
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "963116"
+                        }
+                    ],
+                    "AlbumArtist": "Yb Ijhdbch",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "963116"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "e586596e301f634dedd1b537adea78ec"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "-Zuxubpa 8-",
+                    "ServerId": "[redacted]",
+                    "Id": "1007230",
+                    "DateCreated": "2026-05-28T00:22:05.0000000Z",
+                    "DateModified": "2026-08-05T06:29:52.0000000Z",
+                    "PresentationUniqueKey": "346aaf8effceb5fde232eb6eeecaee59",
+                    "SortName": "-Zuxubpa 8-",
+                    "Genres": [
+                        "Power Metal"
+                    ],
+                    "RunTimeTicks": 11602285710,
+                    "ProductionYear": 2020,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "3ae0b9a3-df8a-fcda-e606-9dc1dd733aee",
+                        "MusicBrainzReleaseGroup": "f60a3c0a-3550-a17e-cf1f-dfaa9abab60a",
+                        "MusicBrainzAlbumArtist": "32ef7efd-3eca-48aa-50cd-dab414e3faef",
+                        "DiscogsRelease": "21802926"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Btyyt Kqmrg",
+                            "Id": 957291
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "1007229",
+                    "ParentBackdropImageTags": [
+                        "e6b77f763a7bdf0b98e9fb53046c3c70"
+                    ],
+                    "Artists": [
+                        "CBYOCS"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "CBYOCS",
+                            "Id": "1007229"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Hxkjcw Ikdistb",
+                            "Id": "1007231"
+                        }
+                    ],
+                    "AlbumArtist": "CBYOCS",
+                    "AlbumArtists": [
+                        {
+                            "Name": "CBYOCS",
+                            "Id": "1007229"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "72823d8251fbe84f45793ab8749c4d57"
+                    },
+                    "BackdropImageTags": []
+                }
+            ],
+            "TotalRecordCount": 3
+        }
+    }
+}

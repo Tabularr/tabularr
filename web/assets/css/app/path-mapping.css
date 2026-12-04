@@ -1,0 +1,216 @@
+/* The path mapping editor: pairs of a server path and a local path, one row each, with an
+   arrow between them and a remove button after them.
+
+   The connection dialog, the API token dialog and the Media Table settings page's path
+   translation all use it. Rows are created on demand, and the editor keeps one blank row
+   visible when no mapping is configured. The discovery, suggestion, report and deferred
+   pieces are the connection dialog's, which reads the service's own folders. */
+
+.path-mapping-help {
+    margin: 0 0 var(--space-7);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+/* The header and the rows fill the column they sit in, also a dialog's control column, which
+   packs its items at the start, so the header's tracks line up over the rows'. */
+.path-mapping-columns,
+.path-mapping-rows {
+    align-self: stretch;
+}
+
+.path-mapping-columns,
+.path-mapping-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) var(--ctl-height);
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.path-mapping-columns {
+    margin-bottom: var(--space-2);
+    padding: 0 var(--space-1);
+    color: var(--ctl-label-color);
+    font-size: var(--ctl-label-size);
+    font-weight: 600;
+}
+
+.path-mapping-rows {
+    display: grid;
+    gap: var(--space-3);
+}
+
+/* The two paths are `.control` fields that fill their tracks. */
+.path-mapping-row .control {
+    width: 100%;
+    min-width: 0;
+}
+
+.path-mapping-arrow {
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.path-mapping-remove {
+    color: var(--text);
+}
+
+.path-mapping-remove:disabled {
+    cursor: not-allowed;
+}
+
+.path-mapping-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+}
+
+/* A row Detect mappings suggested. It is filled in on both sides like a stored rule, so the
+   dashed border is what says it is not saved yet. */
+.path-mapping-row[data-mapping-seeded="1"] .control {
+    border-style: dashed;
+}
+
+/* A remote half the service reported rather than one the user typed. Read-only, so it
+   reads as a value handed over rather than a field left half-filled. */
+.path-mapping-row .control.path-mapping-input--discovered {
+    background: var(--bg-main);
+    color: var(--text);
+    cursor: default;
+}
+
+.path-mapping-discovery {
+    margin: 0 0 var(--space-5);
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.path-mapping-suggestion {
+    margin-bottom: var(--space-5);
+}
+
+.path-mapping-suggestion button {
+    margin-left: var(--space-3);
+}
+
+/* The Test Mappings result. Sits under the rows rather than in a dialog of its own:
+   the whole point is reading it beside the rules it is describing. */
+.path-mapping-report {
+    margin-top: var(--space-5);
+    padding: var(--space-4);
+    background: var(--bg-main);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+}
+
+.path-mapping-report-line {
+    margin: 0 0 var(--space-2);
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.path-mapping-report-line:last-child {
+    margin-bottom: 0;
+}
+
+/* The paths a report line names, one per line. It scrolls past a dozen, because a Plex
+   server can report sixty folders this machine does not have. */
+.path-mapping-report-paths {
+    max-height: calc(12 * 1.5em);
+    margin: 0 0 var(--space-2);
+    padding: 0 0 0 var(--space-6);
+    overflow-y: auto;
+    line-height: 1.5;
+}
+
+.path-mapping-report-paths:last-child {
+    margin-bottom: 0;
+}
+
+.path-mapping-report-paths code {
+    overflow-wrap: anywhere;
+}
+
+.path-mapping-report-line--ok {
+    color: var(--success-text);
+}
+
+.path-mapping-report-line--warn {
+    color: var(--warning-text);
+}
+
+/* The editor has no stacking rule for narrow viewports. The connection editor's list is a
+   `modal-size--lg` dialog at `min(92vw, 900px)`, which keeps its design width down to a
+   viewport of about 978px. At the 720px supported floor the modal body pans instead, as
+   STYLE_GUIDELINES §12 says, and both rows still have room at the narrow tier. */
+
+/* The reported folders held back from the rows, in renderDeferredFolders(). It is one
+   line, so that the common case, a service reporting far more folders than this app
+   indexes, does not become a wall of empty rows. */
+.path-mapping-deferred {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* `hidden` alone hides none of these.
+   The attribute carries `display: none` from the user agent stylesheet, and every
+   rule below sets an explicit `display` that outranks it. `.callout` is
+   `display: flex`, and so is the deferred line. Without this the same-server suggestion
+   showed an empty box with a button beside it. It matches the `.btn[hidden]` guard the
+   buttons sheet carries. */
+.path-mapping-suggestion[hidden],
+.path-mapping-deferred[hidden] {
+    display: none;
+}
+
+/* The row-aligned editor snaps its columns to the tracks of the settings rows above it.
+   In the connection dialog the editor spans a modal with no label column to answer to.
+   On the Media Table settings page it sits directly under ordinary settings rows, and
+   its own even split put the divider at about 723px against a label and value boundary
+   at 718px, which reads as a failed alignment rather than a different one.
+
+   The server path sits over the label column, the arrow occupies the grid gutter, and the
+   local path starts on the same pixel as every control above it. The column gaps are
+   baked into the track sizes, at `column-gap: 0`, because the gutter has to be the
+   settings row's --space-10 while the remove button keeps a normal --space-3 of
+   daylight, and one `gap` cannot be both. */
+.path-mapping--row-aligned .path-mapping-columns,
+.path-mapping--row-aligned .path-mapping-row {
+    grid-template-columns:
+        minmax(200px, 340px)
+        var(--space-10)
+        minmax(200px, 1fr)
+        calc(var(--ctl-height) + var(--space-3));
+    column-gap: 0;
+}
+
+/* The button is the last track's only occupant and that track is deliberately
+   wider than it, so pin it to the trailing edge instead of letting it stretch. */
+.path-mapping--row-aligned .path-mapping-remove {
+    justify-self: end;
+    width: var(--ctl-height);
+}
+
+/* The header strip's --space-1 side padding shifted its labels 2px off the
+   inputs below. With the tracks now doing the aligning, that inset is the only
+   thing left breaking it. */
+.path-mapping--row-aligned .path-mapping-columns {
+    padding: 0;
+    margin-top: var(--space-8);
+}
+
+/* Below the settings breakpoint the rows above stack into one column, so there is no
+   label track left to align with and this falls back to the shared even split. */
+@media (width < 960px) {
+    .path-mapping--row-aligned .path-mapping-columns,
+    .path-mapping--row-aligned .path-mapping-row {
+        grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) var(--ctl-height);
+        column-gap: var(--space-3);
+    }
+}

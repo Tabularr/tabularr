@@ -1,0 +1,20 @@
+# A Scan & Update of one large series library, from its job row and its log, with every count and
+# every time scaled to a fifth, so each rate stands. A step row is one sequential step: its seconds
+# and the files or titles it counted. A lane row is a lane's first pass beside media info: its
+# seconds from the group's start and the titles it read. A scope row is what the scan found before
+# its walk: the files the database held, the new files the walk added, and the series it held.
+# kind,name,seconds,units
+scope,files,0,67614
+scope,new,0,23
+scope,series,0,2174
+step,reconcile,17.754,67637
+step,companions,0.001,19
+step,mediainfo,10.335,24
+lane,sonarr,212.671,2174
+lane,plex,128.758,
+lane,jellyfin,253.171,
+lane,emby,125.605,
+step,unlisted,0.696,23
+step,thetvdb,267.529,2174
+step,themoviedb,378.625,2174
+step,merge,5.481,2174

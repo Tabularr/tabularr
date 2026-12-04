@@ -1,0 +1,140 @@
+/* The switch: a checkbox drawn as a track and a thumb.
+
+   `App\Web\Presenters\ToggleSwitch` and `app/toggle-switch` draw every one: a
+   `label.switch` holding the checkbox with `role="switch"`, a `.switch-track` with its
+   `.switch-thumb`, and an optional `.switch-label` caption after the track. The default is
+   44 by 24 and sits alone in a dialog's form row. `.switch--sm` is 36 by 20 with a 14px thumb
+   and a bordered track, and it sits wherever the switch is one control among many: settings
+   rows and tables, option rows, toolbars and panels. */
+
+/* The root names its element, so that it ties the `.field--inline-checks label` recipe a
+   dialog's switch sits in, and this sheet loads after forms.css. */
+label.switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-5);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    position: relative;
+}
+
+.switch input[type="checkbox"],
+.switch input[type="checkbox"]:checked {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.switch-track {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    background: var(--border);
+    border-radius: var(--radius-2xl);
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
+
+.switch input[type="checkbox"]:checked + .switch-track {
+    background: var(--ctl-active-bg);
+}
+
+/* A disabled switch turns gray, on or off, and refuses the pointer, so it reads as a setting
+   that cannot change here rather than one that ignores the click. On is the stronger gray. */
+.switch input[type="checkbox"]:disabled + .switch-track {
+    background: var(--ctl-disabled-bg);
+    cursor: not-allowed;
+}
+
+.switch input:checked:disabled + .switch-track {
+    background: var(--ctl-disabled-fill);
+}
+
+.switch input:disabled + .switch-track .switch-thumb {
+    box-shadow: none;
+}
+
+/* Off, its thumb turns gray too, so it differs from a switch that is off and can change. */
+input:disabled:not(:checked) + .switch-track .switch-thumb {
+    background: var(--ctl-disabled-fill);
+}
+
+/* The input is invisible, so the track shows where keyboard focus is. */
+.switch input[type="checkbox"]:focus-visible + .switch-track {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+.switch-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    background: var(--white);
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 3px var(--shadow);
+}
+
+:where(.switch) input[type="checkbox"]:checked + .switch-track .switch-thumb {
+    transform: translateX(20px);
+}
+
+/* The caption stays on one line, where a wrapped caption would push the track down, and a
+   heading's capitals and weight never reach it. */
+.switch-label {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--text);
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+}
+
+/* The small switch. Its track is bordered and sits on the deeper background, so it reads
+   as a control on a settings card or a toolbar. Its caption is the toolbar size. The root
+   names both classes, so that it ties `label.switch`. */
+/* The caption before the track, where the switch leads a row of buttons, as Show advanced
+   does in the settings action bar. */
+.switch--caption-first {
+    flex-direction: row-reverse;
+}
+
+.switch.switch--sm {
+    gap: var(--space-3);
+}
+
+.switch--sm .switch-label {
+    font-size: var(--text-label);
+}
+
+.switch--sm .switch-track {
+    width: 36px;
+    height: 20px;
+    border: 1px solid var(--border);
+    background: var(--bg-deeper);
+}
+
+.switch--sm input:checked + .switch-track {
+    border-color: var(--ctl-active-bg);
+}
+
+/* Disabled, on or off, its track drops the edge, as a disabled button does. */
+.switch--sm input:disabled + .switch-track {
+    border-color: transparent;
+}
+
+.switch--sm .switch-thumb {
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+}
+
+.switch--sm input:checked + .switch-track .switch-thumb {
+    transform: translateX(16px);
+}

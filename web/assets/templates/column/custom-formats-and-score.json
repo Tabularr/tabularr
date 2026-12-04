@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Custom Formats and Score",
+  "category": "Releases",
+  "description": "Shows the custom formats and score the media manager gives each file, with its quality, profile, and release group.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "TRaSH",
+    "CF",
+    "score",
+    "quality profile"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.custom_formats",
+      "label": "Custom Formats",
+      "width": "260px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.custom_format_score",
+      "label": "Score",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.quality_name",
+      "label": "Quality",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.quality_profile",
+      "label": "Quality Profile",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.quality_cutoff_not_met",
+      "label": "Below Cutoff",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.release_group",
+      "label": "Release Group",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Repositories;
+
+use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\TitleSearch;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\RowCast;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\Web\Presenters\EpisodeOrderGroup;
+
+/**
+ * Reads the series of Metadata Matches' Episode Orders view by group. A series whose files have not
+ * been counted yet is in none. See docs/METADATA_PROVIDERS.md "The Episode Matching area".
+ */
+class EpisodeOrderReviewRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, private readonly EpisodeOrderGroupStore $store, private readonly UntilChangedMemo $kept)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * What a read of the stored groups adds to them, which a request reads once and hands to each
+     * call below, so the counts, the series a media server shows wrong, and a page agree.
+     *
+     * @return Result<EpisodeOrderGroupSnapshot>
+     */
+    public function snapshot(): Result
+    {
+        return $this->store->snapshot();
+    }
+
+    /**
+     * How many series each group holds, from the stored groups, which an index counts, so the top
+     * bar and the overview never group the library.
+     *
+     * @return Result<array<string, int>> Keyed by group.
+     */
+    public function counts(EpisodeOrderGroupSnapshot $snapshot): Result
+    {
+        return $this->store->counts($snapshot);
+    }
+
+    /**
+     * The group of every series that a media server shows a file of as the wrong episode, hidden
+     * files left out, keyed by the series' id. Metadata Matches splits Media Server Episodes by it.
+     * It reads the stored group of each of those series, about 370 on the reference library, and
+     * keeps which series those are until a table it read changes.
+     *
+     * @return Result<array<int, string>>
+     */
+    public function wrongSeriesGroups(EpisodeOrderGroupSnapshot $snapshot): Result
+    {
+        $series = $this->kept->remember('series-shown-wrong', fn(): Result => $this->runner->fetchColumnList(
+            /* bulk-read-allow: one row per series with a file a media server shows wrong, about 370 on the reference library */
+            /* sql-identifier: JUDGED is a literal constant */
+            'SELECT DISTINCT me.media_title_id FROM mediaserver_entries s INDEXED BY idx_mediaserver_entries_shown_episode
+               CROSS JOIN media_entries me ON me.id = s.media_entry_id
+               JOIN connections c ON c.id = s.connection_id AND ' . ShownEpisodeRepository::JUDGED . '
+              WHERE s.shown_episode IS NOT NULL AND s.shown_episode_hidden_at IS NULL',
+            [],
+            'series shown wrong',
+            LogCategory::forClass(self::class),
+        ));
+
+        return $series->isFailure() ? $series : $this->store->groupsOf($snapshot, array_map(RowCast::int(...), $series->getValue()));
+    }
+
+    /**
+     * How many series of a group hold a search's text in their name, year, or folder.
+     *
+     * @return Result<int>
+     */
+    public function searchedCount(EpisodeOrderGroupSnapshot $snapshot, EpisodeOrderGroup $group, TitleSearch $search): Result
+    {
+        return $this->store->count($snapshot, $group->value, $search);
+    }
+
+    /**
+     * One page of a group by title. A negative limit reads them all. A search keeps the series
+     * whose name, year, or folder holds its text.
+     *
+     * The stored groups name the series of the page through an index, and only their rows are
+     * read, 500 at a time for a whole group, which Export Table as CSV and a group's titles read.
+     * A series a write moved to another group since the snapshot was read is left out.
+     *
+     * @return Result<list<array<string, mixed>>>
+     */
+    public function page(EpisodeOrderGroupSnapshot $snapshot, string $tmdb, string $tvdb, EpisodeOrderGroup $group, int $limit, int $offset, ?TitleSearch $search = null): Result
+    {
+        $ids = $this->store->ids($snapshot, $group->value, $limit < 0 ? -1 : $limit, $offset, $search);
+        if ($ids->isFailure()) {
+            return $ids;
+        }
+        $page = [];
+        foreach (array_chunk($ids->getValue(), 500) as $shown) {
+            $in = SqlFragment::inList('mt.id', $shown, new SqlPlaceholderAllocator());
+            /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL, and the id list is bound */
+            $read = $this->runner->fetchAll(
+                EpisodeOrderGrouping::sql(' AND ' . $in->sql),
+                EpisodeOrderGrouping::bindings($tmdb, $tvdb) + $in->bindings,
+                'episode order group page',
+                LogCategory::forClass(self::class),
+            );
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $rows = [];
+            foreach ($read->getValue() as $row) {
+                $rows[RowCast::int($row['id'] ?? null)] = $row;
+            }
+            foreach ($shown as $id) {
+                if (isset($rows[$id]) && RowCast::string($rows[$id]['grp'] ?? null) === $group->value) {
+                    $page[] = $rows[$id];
+                }
+            }
+        }
+
+        return Result::successWithArray($page, 'Episode order group page read.', LogLevel::Debug);
+    }
+
+    /**
+     * One series' row, or null for a title that is no series with files.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function find(string $tmdb, string $tvdb, int $titleId): Result
+    {
+        /* sql-identifier: EpisodeOrderGrouping::sql() is literal SQL */
+        return $this->runner->fetchOne(
+            EpisodeOrderGrouping::sql(' AND mt.id = :title_id'),
+            EpisodeOrderGrouping::bindings($tmdb, $tvdb) + [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode order title',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The files of these series by season, and how many of a provider's episodes each season of the
+     * order its rows hold lists.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<array<int, array{files: array<int, int>, listed: array<string, array<int, int>>}>>
+     */
+    public function seasons(array $titleIds): Result
+    {
+        $in = SqlFragment::inList('me.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        $files = $this->runner->fetchAll(
+            "SELECT me.media_title_id, mv.number AS season, COUNT(*) AS episodes, '' AS service
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+              WHERE " . $in->sql . ' AND EXISTS (SELECT 1 FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
+                                                  WHERE mei.media_entry_id = me.id)
+              GROUP BY me.media_title_id, mv.number',
+            $in->bindings,
+            'episode order seasons on disk',
+            LogCategory::forClass(self::class),
+        );
+        $of = SqlFragment::inList('e.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the rule's fragments are literal SQL over literal columns */
+        $listed = $this->runner->fetchAll(
+            'SELECT e.media_title_id, e.season_number AS season, COUNT(*) AS episodes, e.service
+               FROM metadataprovider_entries e
+              WHERE ' . $of->sql . ' AND e.connection_id = (SELECT MIN(x.connection_id) FROM metadataprovider_titles x
+                                                             WHERE x.media_title_id = e.media_title_id AND x.service = e.service AND x.episodes_fetched_at IS NOT NULL
+                                                               AND ' . MetadataProviderWinningRow::connectionIsOn('x.connection_id') . ')
+              GROUP BY e.media_title_id, e.service, e.season_number',
+            $of->bindings,
+            'episode order seasons listed',
+            LogCategory::forClass(self::class),
+        );
+        if ($files->isFailure()) {
+            return $files;
+        }
+        if ($listed->isFailure()) {
+            return $listed;
+        }
+        $seasons = [];
+        foreach ([...$files->getValue(), ...$listed->getValue()] as $row) {
+            $titleId = RowCast::int($row['media_title_id'] ?? null);
+            $service = RowCast::string($row['service'] ?? null);
+            $seasons[$titleId] ??= ['files' => [], 'listed' => []];
+            if ($service === '') {
+                $seasons[$titleId]['files'][RowCast::int($row['season'] ?? null)] = RowCast::int($row['episodes'] ?? null);
+            } else {
+                $seasons[$titleId]['listed'][$service][RowCast::int($row['season'] ?? null)] = RowCast::int($row['episodes'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($seasons, 'Seasons read.', LogLevel::Debug);
+    }
+
+    /**
+     * Hides a series from the view, or shows it again.
+     *
+     * @return Result<int>
+     */
+    public function setHidden(int $titleId, string $tmdb, bool $hidden): Result
+    {
+        return $this->runner->execute(
+            'INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_orders_hidden_at)
+             VALUES (:media_title_id, :service, :hidden_at)
+             ON CONFLICT(media_title_id, service) DO UPDATE SET episode_orders_hidden_at = excluded.episode_orders_hidden_at',
+            [
+                ':media_title_id' => [$titleId, SQLITE3_INTEGER],
+                ':service'        => [$tmdb, SQLITE3_TEXT],
+                ':hidden_at'      => $hidden ? [DbClock::now(), SQLITE3_TEXT] : [null, SQLITE3_NULL],
+            ],
+            'episode orders hide',
+            LogCategory::forClass(self::class),
+        );
+    }
+}

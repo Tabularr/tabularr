@@ -1,0 +1,296 @@
+---
+covers:
+  - src/Core/Database
+  - bin/migrate.php
+  - src/Scheduling/DatabaseOptimizeExpediter.php
+  - setting:library_cache_size_mb
+---
+
+# Database
+
+SQLite is the app's only datastore. Two files hold everything: `tabularr.db` for what the
+user would lose, and `runtime.db` for what the app can rebuild or forget. Every process
+opens one connection to the main file and attaches the runtime file to it, and every
+statement goes through the same small stack in `App\Core\Database`.
+
+CODING_STANDARDS "SQL & Database Handling", "Schema changes", and "Schema naming" hold the
+rules a change must follow. This document describes the parts those rules govern.
+
+## Two files
+
+| File | Holds | Backed up | Losing it costs |
+|---|---|---|---|
+| `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, notices, the cache tables | Yes | The user's library |
+| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, what the Set Episode Order in Plex dialog read of each series and each of Plex's episode listings, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, statistics | No | History, rebuilt or regrown in use |
+
+The rule decides every new table. Data the app produces at runtime and can lose without
+losing user data goes in `runtime.db`, and user data or configuration goes in the main
+database. A table that must commit together with a main table stays in main, because a
+transaction across two attached WAL files is atomic per file and not across them.
+
+`RuntimeDatabase` attaches `runtime.db` as schema `runtime`, so a query names
+`runtime.job_logs`. An ATTACH waits out the busy timeout like any statement, and one that finds
+`runtime.db` still locked is tried again under `SqliteRetryPolicy::defaultRead()`, as a busy read
+is, and stops as every busy retry does, which the busy timeout paragraph below explains. When every try is refused, the connection records why, so a later read of a `runtime.`
+table fails with "no such table" followed by "runtime.db could not be attached: database is
+locked", which `ReaderMessage` turns into the busy text a person reads. SQLite cannot enforce a foreign key across files, so those columns are
+logical references. A write pair that spans both files is crash-tolerant by design, either
+idempotent on a re-run or healed by a reconcile sweep. The job create and its job files are
+healed by `TaskJobLifecycleRepository::reconcileOrphanedActiveJobs()`, and a new pair needs
+its own reconcile path.
+
+Both files live in the database directory, `<data root>/databases` unless `db_dir` names
+another. DATA_DIRECTORY.md covers the layout and the network filesystems the app refuses.
+
+## The connection stack
+
+| Class | Does |
+|---|---|
+| `SqliteConnectionFactory` | Opens every connection and applies the busy timeout and PRAGMAs |
+| `SqliteConnection`, `SqliteStatement`, `SqliteResultSet` | The subset of the `SQLite3` API the app calls, on `Pdo\Sqlite` |
+| `MainDatabase` | Owns the shared main connection and reopens it in place |
+| `MainDatabasePermit` | Says whether this process may open the main database, and whether it may create the file, as [DATABASE_RESTORE.md](DATABASE_RESTORE.md#who-may-create-the-database) describes |
+| `SqliteStatementRunner` | Prepares, binds, runs, and fetches, and returns a `Result` whose debug line ends with how long the statement took, such as `loaded in 0.4 ms.` A statement that took `SettingsRegistry::SQLITE_SLOW_STATEMENT_MS` or longer also gets a debug line of the runner's own, which starts with `Slow statement:`, because a caller may leave the `Result` unlogged |
+| `SqliteBusyRetry`, `SqliteRetryPolicy` | Retry a busy or locked statement with backoff, and tell an answer that reports damage, which no retry mends, from one that reports a busy database. Error 15, the locking protocol error a reader in WAL mode gets when it cannot take a read lock, counts as locked, so it is tried again and words as busy if it still fails |
+| `SqliteTransactionRunner` | Runs a multi-statement write in one transaction |
+| `StaleReadSnapshot` | Tells a connection pinned to an old read snapshot from a contended database |
+| `QueryPlanAuditor` | Logs a notice when a statement's plan scans a hot table |
+
+`SqliteConnectionFactory` sets `busy_timeout` to `SettingsRegistry::SQLITE_BUSY_TIMEOUT_MS`,
+WAL journal mode, `synchronous = NORMAL`, and a WAL size limit, and `MainDatabase` adds
+foreign-key enforcement and a page cache sized by `library_cache_size_mb`. One factory means one busy timeout, because two processes
+with different timeouts starve each other.
+
+`SqliteBusyRetry` and `SqliteTransactionRunner` try a busy statement, a busy BEGIN, and a busy
+COMMIT again only while the try that failed waited less than the busy timeout, because SQLite has
+already waited the whole timeout inside such a try, and a lock that outlasted it would make each
+further try wait it again, so five tries of a write waited two and a half minutes.
+`SqliteBusyRetry::waitedOutTheBusyTimeout()` reads the connection's own `busy_timeout`. A try that
+SQLite refuses at once, as it does when waiting cannot help, is still tried again with backoff, and
+so is every try on a connection whose busy timeout is shorter than the waits between the tries,
+because there the waits give the lock its time.
+
+At `synchronous = NORMAL` a power cut can lose the last commits, while a file the app moved and
+synced stays moved. A record that must be on disk before a file changes, as the owed trash
+record before a move, is written inside `SqliteConnection::withSyncedCommits()`, which commits at
+`FULL` and puts the level back. Inside a caller's open transaction the level cannot change, and
+that transaction's commit decides.
+
+### `Pdo\Sqlite` behind a `SQLite3` surface
+
+The app's own connection classes keep the method names, return types, and failure values of
+the `SQLite3` extension, and `SqliteConnectionContractTest` pins them against the extension.
+Behind them is `Pdo\Sqlite`, because `SQLite3::query()` and `SQLite3Stmt::execute()` run every
+statement twice before its first row. A query that sorts before returning anything therefore
+cost twice its work.
+
+| Measured on a large library, 2026-09-25 | `SQLite3` | `Pdo\Sqlite` |
+|---|---|---|
+| Statement runs before the first row | 2 | 1 |
+| A 200-row page sorted by release date, Debian 13 | 437 ms | 221 ms |
+| The same, Windows 11 | 1,183 ms | 398 ms |
+
+`SqliteConnection` absorbs the differences between the two engines.
+
+- It sets PDO to return false rather than throw, and copies a failed statement's error to
+  the connection, where the app reads it.
+- It registers `PATH_LAST_PART()` on every connection, a test's included, which answers the part of
+  a path after its last slash, because SQLite has no function that finds the last slash. The Folder
+  Name field reads it, and `FilePathParts` says why a trick with `rtrim()` was not fast enough.
+- It binds a float as the shortest text that reads back as the same double, because PDO has
+  no float parameter type.
+- It keeps the last error across a cleanup statement through `keepingLastError()`, so a
+  `ROLLBACK` does not erase why the write failed.
+- It reopens by replacing its inner handle, so every repository holding the object heals.
+- A result set says through `failedPartway()` whether its last fetch stopped on an error rather
+  than after the last row. The extension leaves that to the connection's last error, which a
+  statement run between two fetches overwrites. A runner read that loops over rows asks it, so
+  a read that fails partway fails rather than answering with the rows before the error.
+
+One difference remains. A result set that was never fetched and is still referenced holds
+its first row and the read with it, so a later write on that connection fails as busy. The
+runner finalizes every result before it returns, and `StaleReadSnapshot` recognizes the
+condition and reopens the connection.
+
+The Windows build of SQLite that PHP ships is compiled with `/Qspectre`, which made every
+operation about 1.45 times slower. The Windows installer builds the same SQLite version with
+the same release flags minus that one.
+
+### Query plans
+
+The factory gives every connection a `QueryPlanAuditor`. Each distinct statement text runs
+through `EXPLAIN QUERY PLAN` once per connection. A scan of a table in
+`SettingsRegistry::QUERY_PLAN_SCAN_WATCHLIST`, or a seek that uses only a prefix of a hot key
+set the statement fully constrains, is logged as a notice. A statement that constrains two key
+sets and seeks the whole of one of them is not such a seek, because it reads only the rows that
+key names, which is how a delete of a `job_files` row with `media_file_id = 0` seeks the path
+index that a partial index leaves it. A refused index is visible at
+prepare time on an empty database, so the notice names a regression before production data
+makes it slow. PLANNER_STATISTICS.md covers the statistics the planner reads.
+
+## Schema and migrations
+
+`Migration\SchemaMigrator` is the single entry point for schema work. It routes on
+`PRAGMA user_version`.
+
+| Database | What happens |
+|---|---|
+| At `SCHEMA_VERSION` | Attach `runtime.db` and ensure the cache tables, nothing else |
+| Empty | `CurrentSchema::create()` and the stamp, in one transaction, then each ID sequence raised above the IDs `runtime.db` holds |
+| From `MIN_SUPPORTED_VERSION` to `SCHEMA_VERSION` | Each pending step in order, stamped after each, then a `CurrentSchema::ensure()` sweep |
+| Below `MIN_SUPPORTED_VERSION` | Recorded as too old, and left unchanged |
+| Above `SCHEMA_VERSION` | Recorded as too new, and left unchanged |
+
+`Schema\CurrentSchema` owns the current shape as idempotent DDL, and a fresh database runs no
+historical step. Each `Migration\Steps\V{n}` class moves an existing database one version
+forward, and is idempotent, so a crash between a step and its stamp re-runs the step
+harmlessly. `MigrationStepRerunTest` runs every step a second time on the database its first run
+left, and fails a step that fails there or changes the schema again. A step copies the constants it needs rather than importing a live catalog, so its
+behavior never changes after it ships. `SchemaDdlOperations` holds the shared DDL helpers. Each
+keeps a statement SQLite refuses, and the runner fails a step that leaves one, whatever the step
+returned, so no version is stamped over a column, index, or name that is not there.
+A step's `describe()` is its name, which says what Tabularr is doing while the step runs. The
+Updating the Database page shows it after "Step N of M:" while the step runs and after "Failed
+while" when it failed, and the error lines of `SchemaMigrator` and `RuntimeSchemaMigrator` quote
+it, so a name starts with the -ing form of a verb and has no closing period, as in "Recording
+which new subtitles a person ignored, and the language of each new subtitle". A name written as
+an instruction, such as "Back up the database before the update", reads on that page as a request
+to the person. `SchemaMigrator::BACKUP_STEP_LABEL`, the name of the backup before the first step,
+reads the same way, and the page counts that backup as step 1 of an update that makes it, so the
+first schema step of nine reads "Step 2 of 10". A retry that reuses that backup keeps counting it,
+and a run handed a restored backup counts only its schema steps, and `MigrationStepNamesTest` holds every name of both databases to the form.
+A step that copies rows into a rebuilt table turns foreign keys off for the copy and back on
+after it. A row a delete outside the app left behind can name a parent that is gone, and the
+copy keeps it rather than failing the step at every start.
+
+The fresh build is the one place that knows an install is new. It writes the
+`media_table.starter_presets_pending` marker for the starter presets, which
+PRESET_TEMPLATES.md "Starter presets" covers, and an upgrade never writes it.
+
+`runtime.db` has its own `RuntimeSchemaMigrator`, `RuntimeSchema`, and R steps, with its own
+version and floor. The floors are the oldest schema an installed copy can be at. An install
+below them restores a supported backup or starts a new database.
+
+Every branch but the first runs under `MigrationLock`, the fresh build included, because a
+database with no tables and one with tables and no stamp are the same database a moment
+apart. Before the first step of an upgrade changes the database, `SchemaMigrator` asks its
+`UpdateBackup` port, which `App\Backup\PreUpdateBackup` implements, for a backup in the backup
+folder named `pre_update_`. A backup that cannot be made runs no step and records
+`not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
+second one. An update that stopped before its first step and whose backup is gone since makes
+the backup again. HEALTH.md "The migration gate" covers who runs a pending migration and what the user
+sees meanwhile.
+
+`SchemaConvergenceTest` compares a fresh database with a migrated one, and
+`SchemaMigrationChainTest` fails a gap in the step chain. The upgrade fixtures in
+`tests/Fixtures/Schema` hold the oldest supported shapes.
+
+### Shared strings
+
+`shared_strings` stores a long string that many rows repeat once, and each row holds its ID.
+A video or audio track's encoder settings and every overview of a media server, media manager,
+metadata provider, and NFO file live there, and the merged summaries name the same rows.
+`App\Core\Database\SharedStrings` owns the table, its kinds, and the columns that reference each
+kind. A new column joins by naming its kind in `SharedStrings::REFERENCES`.
+
+| Rule | Why |
+|---|---|
+| The index holds a 32-bit hash of the value, and a lookup compares the value too | The index stays small, and a collision finds no wrong string |
+| A writer interns inside the transaction that writes the reference | A sweep never deletes a string between its insert and its first reference |
+| The metadata merge writes an ID it read through a lookup of the string's row | The merge reads outside its transaction, and a string swept in between is written as none rather than as a missing one |
+| Each row keeps its own reference | Two sources with the same text share a string, and the detail panel still picks a source per row |
+| Prune History and Logs deletes a string no reference of its kind holds | A string a row stopped naming does not stay for ever |
+
+`MediaFieldColumns::valueSql()` reads a reference as its string, so a filter, a sort, and a
+column read the text. A shared string is never empty, so *Is empty* and *Is not empty* ask about
+the reference through `SharedStrings::referenceOf()` and read no string. `tools/data-consistency.php` reports a reference to a missing string or
+to a string of another kind.
+
+### Cache tables
+
+`Schema\CacheSchema` creates `cache_versions` and `cache_folder_counts` in the main database
+on every boot, with `CREATE TABLE IF NOT EXISTS` and no version bump, because a cache table
+has no data to migrate. CACHING.md "Cache tables" says why they live in main.
+
+`cache_episode_order_groups` is the exception, because its triggers mark a series as owed in the
+same transaction as each write that can move it, and its first fill groups every series once. A
+schema step creates it with `CurrentSchema::episodeOrderGroupStatements()`, which a fresh database
+runs too, and fills it. METADATA_PROVIDERS.md "Stored groups" says how it stays current.
+
+`cache_shared_counts` in `runtime.db` holds the counts that every page reads, stored once for every
+process with the change counts they were counted at, which FILTERS.md describes beside
+`UntilChangedMemo`. `RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`.
+
+### Change counts
+
+`Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main
+database and in `runtime.db`, and each database keeps the counts in its own `app_table_changes`
+table. A trigger raises a table's count on each update and delete, and on each insert of a table
+listed with `inserts`, while the AUTOINCREMENT sequence counts the inserts of the others.
+`ConnectionChangeProbe` adds the two, and leaves the sequence out for a table with an insert
+trigger, because an upsert that becomes an update, an `INSERT OR IGNORE`, and an
+`ON CONFLICT DO NOTHING` all raise the sequence without inserting a row. A table listed with
+`columns` counts only an update of those columns, so a scan that rewrites a time stamp keeps a
+value that never read it, and a table listed with `changed` counts an update only when one of
+those columns really changes, which the trigger's `WHEN` compares. A generated column is counted
+while every column `TableChangeCounts::GENERATED` says it is computed from is, so the `directory`
+of `media_files` is counted through its path and file name. A table that lists a generated column
+in its `columns` counts it by its own value, so `fetched` and `episodes_fetched` of
+`metadataprovider_titles`, which say whether `fetched_at` and `episodes_fetched_at` are set, move
+the count when a title is fetched for the first time or its fetch is forgotten, and not when a
+fetch writes a new time. A read that asks only whether a row was fetched reads them, and a read of
+a fetch time itself is never kept, because the fetch times are not counted, so a media table view
+filtered or sorted on a provider's Last Fetched reads its set again after every commit.
+
+V279 and R85 count the tables the warnings on every page and the provider filters read, and V280
+and R86 add the tables the media table's filters, sorts, and page totals read, the MediaInfo
+track tables and `media_volumes` among them, and the Lidarr titles, their absences, and the owed
+reads the Unplaced Albums count reads. FILTERS.md "Kept match sets" says how a kept set uses
+them. V284 counts `metadataprovider_titles`, `metadataprovider_volumes`, and
+`metadataprovider_episode_orders` only by a new value, and leaves out the fetch times and
+`updated_at` that a fetch writes on every row it reads, so Get Latest from TMDB and Get Latest
+from TVDB no longer drop the kept counts of Metadata Matches. V286 adds `file_size`,
+`file_mtime`, and `edge_hash` to the counted columns of `media_files`, so a view that shows a
+total size, a Duplicate Group Size filter, and the rollups of titles and volumes are kept across
+commits to other tables. A scan that finds a file changed writes its size and time in the same
+update as the rest of the file, so it moves the count once, as before.
+
+## A replaced file
+
+`MainDatabase` reopens in place when a restore replaced the file. `DatabaseEpoch` writes a
+token under the runtime directory, and each long-lived process compares it at its
+unit-of-work boundary through `ReplaceableDatabase::reopenIfReplaced()`. The reopen
+re-attaches `runtime.db`, because an ATTACH does not survive a close. A restore that Windows
+parks for the next start lands in `Bootstrap`, before the startup check opens the file, and
+one attempt per start makes it. DATABASE_RESTORE.md covers the swap.
+
+## Maintenance
+
+| Work | When | Why then |
+|---|---|---|
+| Row pruning | Daily, [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md) | Bounded deletes by age, with the history rules in TASK_ENGINE.md |
+| `ANALYZE`, one table at a time | Daily, after an optimize, and during a scan for a table it outgrew or whose statistics describe a filled column as empty | The planner's statistics never refresh by themselves |
+| `VACUUM` | Every Monday at 00:30, and from Settings → Database | It holds an exclusive lock on the whole file, so it never follows a scan, a purge, or a library change |
+
+A migration that rebuilds a table leaves the old pages on the freelist, and only a `VACUUM`
+returns them to the disk. `DatabaseOptimizeExpediter` moves the weekly schedule forward to
+the first night after such an upgrade at its time of day, 00:30 as seeded, rather than its
+next Monday. It never runs the task itself, never enables a disabled schedule and never moves
+one later.
+
+## Invariants
+
+| Invariant | Failure it prevents |
+|---|---|
+| Every connection comes from `SqliteConnectionFactory` | Two busy timeouts, and one process starving another. |
+| A runtime table holds nothing a user would miss | Deleting `runtime.db` as a recovery step loses user data. |
+| A pair spanning both files has a reconcile path | A crash leaves a job with no file rows, or the reverse, for ever. |
+| A runtime column that holds a main ID is listed in `IdSequenceFloor` | A restored or new database gives a new job or file the ID of rows `runtime.db` keeps, and shows another run's files and log. |
+| A schema change lands in `CurrentSchema` and a step | A fresh install and an upgraded one disagree, or an upgrade strands at the floor. |
+| A step never imports a live catalog | An old step does something different on the next upgrade than on the last one. |
+| A step that rebuilds a table copies its rows with foreign keys off | One row that names a deleted parent stops the upgrade at the migration page on every start. |
+| The runner finalizes every result before it returns | An unfetched result pins a read and fails the next write as busy. |
+| An upsert a repeat pass runs over every row writes only a row whose value changed and whose caller's condition holds, through `UpsertChangeGuard` | A plain scan rewrites hundreds of thousands of identical rows, which grows the WAL and the next backup. |
+| No code inserts an explicit ID at or below a table's sequence, or `REPLACE`s a row, in a table `TableChangeCounts` watches with its sequence rather than an insert trigger | The write moves no change count, so `UntilChangedMemo` keeps a count of Metadata Matches that no longer holds. |
+| A step that rebuilds a table `TableChangeCounts` watches creates its counting triggers again | Dropping a table drops its triggers, and `ConnectionChangeProbe` then stops counting the table, so every kept value that reads it follows every commit, which is correct but slow. |
+| A step that drops a column a counting trigger names drops that table's counting triggers first and creates them again after | SQLite refuses to drop a column that a trigger's `WHEN` compares, so the step would fail at every start. |

@@ -1,0 +1,585 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\ImageCache;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Cache\CachePaths;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use Throwable;
+
+/**
+ * On-disk cache for proxied artwork, and the one home for whether upstream has already
+ * been asked for an image. {@see \App\Web\Controllers\MediaArtworkController} and
+ * {@see \App\Web\Controllers\MediaCoverController} share it.
+ *
+ * It caches misses as well as hits, which is why it exists. Writing a cache file only on
+ * success re-runs the full upstream walk for an artwork-less title on every page load.
+ * {@see \App\Connections\Servarr\Cover\ServarrCoverClient} tries up to 3 filename candidates
+ * across 2 path variants, which is 6 GETs, and sends a request again with the key in the query
+ * only on a 401 or 403. Then Plex is tried, then a 404 comes back. Two artwork-less titles on a
+ * page are over a dozen serialized upstream requests per refresh, on every refresh. A miss is
+ * the expensive answer, so it is the one most worth remembering.
+ *
+ * Hits and misses are separate `.cache` and `.miss` files rather than one file with a
+ * sentinel. That keeps an empty body from meaning two things, lets each kind carry its own
+ * TTL through its mtime, and makes the cache directory self-describing to someone looking
+ * at it.
+ *
+ * A hit's mtime is when its source last gave or confirmed the image, and its atime is when the
+ * image was last looked at, which {@see enforceLimit()} reads. docs/CACHING.md "The artwork
+ * cache" holds the lifetimes.
+ */
+final class ArtworkCacheStore
+{
+    /**
+     * How the key of every metadata provider's image starts. Such an image is never asked about
+     * again, because its path names it, and is never kept past the providers' limit.
+     */
+    public const string PROVIDER_PREFIX = 'provider';
+
+    /** The part of the limit a trim leaves, so the next writes do not trim again at once. */
+    private const float TRIM_TO = 0.9;
+
+    /** How old a recorded look gets before a read records another. */
+    private const int LOOK_RECORD_SECONDS = 86_400;
+
+    /**
+     * How far in the future a file's time may lie before it counts as past every lifetime. A clock
+     * that jumped ahead and back leaves such times, which would otherwise keep a file for as long.
+     */
+    private const int CLOCK_SKEW_SECONDS = 300;
+
+    /** How old a temporary file of an interrupted write gets before the sweep deletes it. */
+    private const int TEMPORARY_FILE_SECONDS = 3_600;
+
+    /**
+     * @param (\Closure(string): array{float|false, float|false})|null $diskRoom the free bytes and the
+     *        size of the disk a folder is on, for a test
+     * @param (\Closure(): void)|null $trimListed what runs once a trim has listed the cache and before
+     *        it deletes, for a test that runs another trim at that moment
+     */
+    public function __construct(
+        private readonly Config          $config,
+        private readonly LoggerInterface $logger,
+        private readonly ?\Closure       $diskRoom = null,
+        private readonly ?\Closure       $trimListed = null,
+    ) {}
+
+    /**
+     * Returns the cached outcome for a key, or null when nothing usable is cached
+     * (never written, expired, or unreadable) and the caller must ask upstream.
+     *
+     * A returned entry may itself be a miss. See {@see ArtworkCacheEntry::isMiss()}. No
+     * entry and an entry recording no artwork are different answers, and collapsing them
+     * is the bug this class fixes.
+     *
+     * @param (\Closure(): string)|null $origin What the image would come from now, as
+     *        {@see storeImage()} took it. It is asked only of an image young enough to serve, and
+     *        one from elsewhere is not fresh.
+     * @param string $dueKey The key of {@see markDue()} the image belongs to. One older than the
+     *        mark is not fresh.
+     */
+    public function read(string $key, ?\Closure $origin = null, string $dueKey = ''): ?ArtworkCacheEntry
+    {
+        $hitPath = $this->pathFor($key, 'cache');
+        if ($hitPath === '') {
+            return null;
+        }
+
+        $due = $this->dueSince($dueKey);
+        if ($this->isFresh($hitPath, self::lifetimeOf($key))) {
+            $stored = $this->readImage($hitPath);
+            if ($stored !== null && $stored['asked'] > $due && ($origin === null || $stored['origin'] === $origin())) {
+                $this->recordLook($hitPath);
+
+                return ArtworkCacheEntry::image($stored['image']);
+            }
+        }
+
+        $missPath = $this->pathFor($key, 'miss');
+        if ($this->isFresh($missPath, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS) && (int) @filemtime($missPath) > $due
+            && ($origin === null || @file_get_contents($missPath) === $origin())) {
+            return ArtworkCacheEntry::miss();
+        }
+
+        return null;
+    }
+
+    /**
+     * A name of what a key answers now, which a page puts into the image's address so a browser keeps
+     * that answer until it changes: when the image was given or confirmed, or `n` and when the source
+     * said it had none. '' is an image whose source is asked at the next look, and null one the
+     * request waits for, or none at all.
+     *
+     * @param (\Closure(): string)|null $origin What the image would come from now, as {@see read()}
+     *        takes it. An image of another item of its sources is waited for.
+     */
+    public function versionOf(string $key, string $dueKey = '', ?\Closure $origin = null): ?string
+    {
+        $path = $this->pathFor($key, 'cache');
+        $mtime = $path === '' ? false : @filemtime($path);
+        $due = $this->dueSince($dueKey);
+        if ($mtime === false) {
+            $missPath = $this->pathFor($key, 'miss');
+            $missed = $this->isFresh($missPath, SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS) ? (int) @filemtime($missPath) : 0;
+
+            return $missed > $due && ($origin === null || @file_get_contents($missPath) === $origin()) ? 'n' . $missed : null;
+        }
+        $fresh = self::ageOf($mtime) <= self::lifetimeOf($key);
+        if (!$fresh && self::isProviderKey($key)) {
+            return null;
+        }
+        $stored = $origin === null ? null : $this->storedOrigin($path);
+        $now = $origin === null ? null : $origin();
+        if ($stored !== null && $now !== null && explode('.', $stored)[0] !== explode('.', $now)[0]) {
+            return null;
+        }
+
+        return $fresh && $mtime > $due && $stored === $now ? (string) $mtime : '';
+    }
+
+    /** The origin an image was stored with, read from its first line alone. */
+    private function storedOrigin(string $path): ?string
+    {
+        $handle = @fopen($path, 'rb');
+        $line = $handle === false ? false : fgets($handle, 4096);
+        if ($handle !== false) {
+            fclose($handle);
+        }
+
+        return $line === false ? null : explode("\t", rtrim($line, "\n"))[1] ?? '';
+    }
+
+    /**
+     * The image a key still holds whatever its age, for a caller about to ask its source whether
+     * it changed. A metadata provider's image is never held past its lifetime, so it has none.
+     */
+    public function held(string $key): ?CoverImage
+    {
+        return $this->heldEntry($key)['image'] ?? null;
+    }
+
+    /**
+     * {@see held()} with the origin the image was stored with.
+     *
+     * @return array{image: CoverImage, origin: string, asked: int}|null
+     */
+    public function heldEntry(string $key): ?array
+    {
+        $path = self::isProviderKey($key) ? '' : $this->pathFor($key, 'cache');
+        $entry = $path === '' || !is_file($path) ? null : $this->readImage($path);
+        if ($entry !== null) {
+            $this->recordLook($path);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Says that the images and the misses under each key are to be asked about at their next look.
+     *
+     * @param list<string> $dueKeys
+     */
+    public function markDue(array $dueKeys): void
+    {
+        foreach ($dueKeys as $key) {
+            $path = $this->pathFor($key, 'due');
+            if ($path !== '' && $this->ensureDirectory($path)) {
+                @touch($path);
+            }
+        }
+    }
+
+    /** When a key was marked, or -1. A mark from the future is made again now. */
+    private function dueSince(string $dueKey): int
+    {
+        $path = $dueKey === '' ? '' : $this->pathFor($dueKey, 'due');
+        $marked = $path === '' ? false : @filemtime($path);
+        if ($marked !== false && self::ageOf($marked) === PHP_INT_MAX) {
+            $marked = time();
+            @touch($path, $marked);
+        }
+
+        return $marked === false ? -1 : $marked;
+    }
+
+    /**
+     * Installs a complete image with a rename from a unique file beside the entry. Storing the
+     * image a key holds already starts its lifetime again.
+     *
+     * @param string $origin What the image came from, which {@see read()} compares.
+     * @param int|null $askAgainSeconds A shorter time until the source is asked again, for an image
+     *                                  its source did not answer for.
+     */
+    public function storeImage(string $key, CoverImage $image, string $origin = '', ?int $askAgainSeconds = null): void
+    {
+        $path = $this->pathFor($key, 'cache');
+        if ($path === '' || !$this->ensureDirectory($path)) {
+            return;
+        }
+
+        $temp = '';
+        try {
+            $temp = CachePaths::temporaryFile($path, bin2hex(random_bytes(8)));
+            // The first line is the content type, the origin, the validator, and when a source that
+            // did not answer was asked, none of which holds a tab or a line break. The rest is the
+            // raw image.
+            $now = time();
+            $asked = $askAgainSeconds === null ? '' : (string) $now;
+            $data = implode("\t", [$image->contentType, $origin, $image->validator?->toLine() ?? '', $asked]) . "\n" . $image->body;
+            if (!$this->hasRoomFor($path, strlen($data))) {
+                return;
+            }
+            if (@file_put_contents($temp, $data, LOCK_EX) !== strlen($data)) {
+                $this->logger->debug('Cannot write complete artwork cache entry: ' . $path, LogCategory::forClass(self::class));
+
+                return;
+            }
+            if (!@rename($temp, $path)) {
+                $this->logger->debug('Cannot install artwork cache entry: ' . $path, LogCategory::forClass(self::class));
+
+                return;
+            }
+            if ($askAgainSeconds !== null) {
+                @touch($path, $now - max(0, self::lifetimeOf($key) - $askAgainSeconds), $now);
+            }
+
+            @unlink($this->pathFor($key, 'miss'));
+            if (random_int(1, SettingsRegistry::MEDIA_ARTWORK_WRITES_PER_LIMIT_CHECK) === 1) {
+                $this->enforceLimit();
+            }
+        } catch (Throwable $e) {
+            $this->logger->logThrowable($e);
+        } finally {
+            if ($temp !== '' && is_file($temp)) {
+                @unlink($temp);
+            }
+        }
+    }
+
+    /**
+     * Records "upstream has no artwork for this key". The mtime is when, and the content what it was
+     * asked of, which {@see read()} compares, so a new match is asked at once.
+     */
+    public function storeMiss(string $key, string $origin = ''): void
+    {
+        $path = $this->pathFor($key, 'miss');
+        if ($path === '' || !$this->ensureDirectory($path)) {
+            return;
+        }
+
+        @file_put_contents($path, $origin, LOCK_EX);
+    }
+
+    /**
+     * How long a key's image is served before its source is asked again. A provider's image is
+     * dropped a browser's day before the providers' limit, so no browser serves it past it.
+     */
+    private static function lifetimeOf(string $key): int
+    {
+        return self::isProviderKey($key)
+            ? SettingsRegistry::METADATA_PROVIDER_KEEP_DAYS * 86_400 - SettingsRegistry::MEDIA_ARTWORK_BROWSER_CACHE_SECONDS
+            : SettingsRegistry::MEDIA_ARTWORK_ASK_AGAIN_SECONDS;
+    }
+
+    private static function isProviderKey(string $key): bool
+    {
+        return str_starts_with($key, self::PROVIDER_PREFIX);
+    }
+
+    /** @return array{image: CoverImage, origin: string, asked: int}|null */
+    private function readImage(string $path): ?array
+    {
+        $data = @file_get_contents($path);
+        $end = $data === false ? false : strpos($data, "\n");
+        if ($data === false || $end === false || $end + 1 >= strlen($data)) {
+            return null;
+        }
+        $parts = explode("\t", substr($data, 0, $end));
+
+        return [
+            'image'  => new CoverImage(substr($data, $end + 1), $parts[0], ImageValidator::fromLine($parts[2] ?? '')),
+            'origin' => $parts[1] ?? '',
+            'asked'  => max((int) @filemtime($path), (int) ($parts[3] ?? 0)),
+        ];
+    }
+
+    /**
+     * Whether an entry may be written, which a disk nearly full refuses once it would make the
+     * cache larger. The entry it would have replaced goes, because its picture is the old one.
+     */
+    private function hasRoomFor(string $path, int $bytes): bool
+    {
+        if ($bytes <= (int) @filesize($path)) {
+            return true;
+        }
+        $directory = dirname($path);
+        [$free, $total] = $this->diskRoom === null ? [@disk_free_space($directory), @disk_total_space($directory)] : ($this->diskRoom)($directory);
+        $least = min(SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_BYTES, $total === false ? PHP_INT_MAX : $total * SettingsRegistry::MEDIA_ARTWORK_MIN_FREE_PART);
+        if ($free === false || $free >= $least) {
+            return true;
+        }
+        @unlink($path);
+        $this->logger->debug('The artwork cache keeps no new image, because its disk is nearly full.', LogCategory::forClass(self::class));
+
+        return false;
+    }
+
+    /** Records that an image was looked at, once a day, and leaves its age as it is. */
+    private function recordLook(string $path): void
+    {
+        $now = time();
+        $looked = @fileatime($path);
+        $mtime = @filemtime($path);
+        if ($looked !== false && $mtime !== false && $now - $looked > self::LOOK_RECORD_SECONDS) {
+            @touch($path, $mtime, $now);
+        }
+    }
+
+    private function isFresh(string $path, int $ttlSeconds): bool
+    {
+        if ($path === '' || !is_file($path)) {
+            return false;
+        }
+        $mtime = @filemtime($path);
+
+        return $mtime !== false && self::ageOf($mtime) <= $ttlSeconds;
+    }
+
+    /** How long ago a file's time was, past every lifetime for one in the future. */
+    private static function ageOf(int $mtime): int
+    {
+        $age = time() - $mtime;
+
+        return $age < -self::CLOCK_SKEW_SECONDS ? PHP_INT_MAX : max(0, $age);
+    }
+
+    private function ensureDirectory(string $path): bool
+    {
+        $dir = dirname($path);
+        if (is_dir($dir)) {
+            return true;
+        }
+        if (@mkdir($dir, 0775, true) || is_dir($dir)) {
+            return true;
+        }
+
+        $this->logger->debug('Cannot create artwork cache dir: ' . $dir, LogCategory::forClass(self::class));
+
+        return false;
+    }
+
+    /**
+     * Cache file path for a key. Returns '' when the app has no writable data
+     * location, which the callers treat as "caching is off" rather than an error.
+     */
+    private function pathFor(string $key, string $extension): string
+    {
+        $dir = $this->directory();
+
+        return CachePaths::file($dir, $this->safeKey($key) . '.' . $extension);
+    }
+
+    /**
+     * The cache directory, or '' when the app has no writable data location.
+     *
+     * {@see sweepExpired()} reads the layout from the place {@see pathFor()} writes it. A
+     * sweeper resolving this on its own keeps working until the fallback below changes,
+     * and then cleans an empty directory while the real one grows.
+     */
+    private function directory(): string
+    {
+        // data_dir is optional in config; fall back to the always-resolved db dir
+        // (same app-owned, writable location the SQLite files live in).
+        return CachePaths::directory($this->config->getDataDir(), $this->config->getDbDir(), 'artwork');
+    }
+
+    /**
+     * Deletes every entry past its time and trims the cache to its limit. Returns how many files
+     * were removed.
+     *
+     * A miss goes when a read stops serving it, and a provider's image likewise. Any other image
+     * outlives its freshness, so its source can be asked whether it changed, and goes
+     * {@see SettingsRegistry::MEDIA_ARTWORK_KEEP_SECONDS} after its source last answered for it.
+     *
+     * Read-side expiry alone is not enough. {@see isFresh()} returns false and the caller
+     * re-fetches, overwriting the file, which bounds a live key and leaks every key that
+     * stops being asked for: a renamed title, a deleted movie, a library that was
+     * re-pointed. On a 68,000-title library that is eventually the whole cache, none of it
+     * reachable.
+     *
+     * It is scoped by extension to `.cache`, `.miss`, and `.due`, the names this class writes.
+     * The directory is app-owned, and matching what this class creates keeps the sweeper
+     * honest if `data_dir` is later pointed somewhere shared.
+     */
+    public function sweepExpired(): int
+    {
+        $dir = $this->directory();
+        if ($dir === '' || !is_dir($dir)) {
+            return 0;
+        }
+
+        $deleted = 0;
+        foreach (['cache', 'miss', 'due'] as $extension) {
+            foreach ((array) glob(CachePaths::file($dir, '*.' . $extension)) as $path) {
+                if (!is_string($path) || !is_file($path)) {
+                    continue;
+                }
+                $ttl = match (true) {
+                    $extension === 'miss' => SettingsRegistry::MEDIA_ARTWORK_MISS_CACHE_TTL_SECONDS,
+                    // Past it every image of an older look is asked about anyway.
+                    $extension === 'due' => SettingsRegistry::MEDIA_ARTWORK_ASK_AGAIN_SECONDS,
+                    self::isProviderKey(basename($path)) => self::lifetimeOf(basename($path)),
+                    default => SettingsRegistry::MEDIA_ARTWORK_KEEP_SECONDS,
+                };
+                $mtime = @filemtime($path);
+                if ($mtime === false || self::ageOf($mtime) <= $ttl) {
+                    continue;
+                }
+                if (@unlink($path)) {
+                    $deleted++;
+                }
+            }
+        }
+        // A write a kill interrupted leaves its temporary file, which nothing else counts or reads.
+        foreach ((array) glob(CachePaths::file($dir, '*.tmp')) as $path) {
+            $mtime = is_string($path) ? @filemtime($path) : false;
+            if (is_string($path) && $mtime !== false && self::ageOf($mtime) > self::TEMPORARY_FILE_SECONDS && @unlink($path)) {
+                $deleted++;
+            }
+        }
+        $deleted += $this->enforceLimit();
+
+        if ($deleted > 0) {
+            $this->logger->debug('Swept ' . $deleted . ' expired artwork cache file(s).', LogCategory::forClass(self::class));
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Deletes the images looked at longest ago once the cache passes its limit, down to
+     * {@see TRIM_TO} of it. Returns how many files were removed.
+     */
+    public function enforceLimit(int $maxBytes = SettingsRegistry::MEDIA_ARTWORK_CACHE_MAX_BYTES): int
+    {
+        $dir = $this->directory();
+        if ($dir === '' || !is_dir($dir)) {
+            return 0;
+        }
+        $total = 0;
+        $images = [];
+        foreach (new \FilesystemIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::CURRENT_AS_PATHNAME) as $path) {
+            // Another process may delete the file between the listing and the look.
+            $stat = is_string($path) && str_ends_with($path, '.cache') ? @stat($path) : false;
+            if (is_string($path) && $stat !== false) {
+                $images[$path] = ['looked' => $stat['atime'], 'size' => $stat['size']];
+                $total += $stat['size'];
+            }
+        }
+        if ($total <= $maxBytes) {
+            return 0;
+        }
+
+        uasort($images, static fn(array $a, array $b): int => $a['looked'] <=> $b['looked']);
+        if ($this->trimListed !== null) {
+            ($this->trimListed)();
+        }
+        $deleted = 0;
+        foreach ($images as $path => $image) {
+            if ($total <= $maxBytes * self::TRIM_TO) {
+                break;
+            }
+            // A trim running at the same time, such as the sweep beside a write's, may have deleted
+            // the file first. It is gone either way, so it counts against the total, and this trim
+            // stops where one trim alone would.
+            if (@unlink($path)) {
+                $total -= $image['size'];
+                $deleted++;
+            } elseif (!file_exists($path)) {
+                $total -= $image['size'];
+            }
+        }
+        $this->logger->debug('Trimmed ' . $deleted . ' artwork cache file(s), because the cache passed its limit.', LogCategory::forClass(self::class));
+
+        return $deleted;
+    }
+
+    /**
+     * Deletes every entry, image or miss, whose key starts with `$keyPrefix` and whose file is
+     * older than `$olderThanSeconds`, whatever the lifetimes {@see read()} applies. Returns how
+     * many files were removed. A metadata provider's terms cap how long its images may be kept,
+     * and this enforces the cap even where Clean Up Tabularr Data does not run.
+     */
+    public function deleteKeysOlderThan(string $keyPrefix, int $olderThanSeconds): int
+    {
+        $dir = $this->directory();
+        $prefix = $this->safeKey($keyPrefix);
+        if ($dir === '' || !is_dir($dir) || $prefix === '') {
+            return 0;
+        }
+
+        $deleted = 0;
+        foreach (['cache', 'miss'] as $extension) {
+            foreach ((array) glob(CachePaths::file($dir, $prefix . '*.' . $extension)) as $path) {
+                if (!is_string($path) || !is_file($path)) {
+                    continue;
+                }
+                $mtime = @filemtime($path);
+                if ($mtime !== false && self::ageOf($mtime) > $olderThanSeconds && @unlink($path)) {
+                    $deleted++;
+                }
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Deletes every entry, image or miss, whose key starts with one of the prefixes, in one walk of the
+     * directory however many there are. Returns how many files were removed.
+     *
+     * @param list<string> $keyPrefixes Each ends with the `_` that closes it.
+     */
+    public function deleteKeysUnder(array $keyPrefixes): int
+    {
+        $dir = $this->directory();
+        $wanted = array_fill_keys(array_filter(array_map($this->safeKey(...), $keyPrefixes), static fn(string $prefix): bool => str_ends_with($prefix, '_')), true);
+        if ($wanted === [] || $dir === '' || !is_dir($dir)) {
+            return 0;
+        }
+        $deleted = 0;
+        foreach (new \FilesystemIterator($dir, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::KEY_AS_FILENAME | \FilesystemIterator::CURRENT_AS_PATHNAME) as $name => $path) {
+            if (!is_string($path) || !in_array(pathinfo($name, PATHINFO_EXTENSION), ['cache', 'miss'], true)) {
+                continue;
+            }
+            for ($end = strpos($name, '_'); $end !== false; $end = strpos($name, '_', $end + 1)) {
+                if (isset($wanted[substr($name, 0, $end + 1)])) {
+                    $deleted += @unlink($path) ? 1 : 0;
+                    break;
+                }
+            }
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Keys come from callers that build them out of upstream ids and filenames, so
+     * they are constrained to characters that cannot escape the cache directory or
+     * collide once flattened.
+     */
+    private function safeKey(string $key): string
+    {
+        $safe = preg_replace('/[^A-Za-z0-9._-]/', '_', $key) ?? '';
+
+        // A long key, and MediaCoverController folds a whole query string into one, would
+        // pass the filesystem's name limit, so an oversized key carries a hash of the
+        // original instead, which is still one to one and shorter.
+        return strlen($safe) <= 100 ? $safe : substr($safe, 0, 60) . '_' . sha1($key);
+    }
+}

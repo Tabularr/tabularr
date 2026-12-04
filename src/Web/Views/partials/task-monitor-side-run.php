@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Utils\DateFormatter;
+use App\Tasks\Jobs\TaskJob;
+use App\Web\Help\HelpTopic;
+use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\TaskMonitorSidePanel;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The side panel's Run card: when the run was queued, started and finished, what it ran over
+ * who started it, the sources that joined a queued scan, the runs it retries or that retried it, and the task's help page once one
+ * claims it. Every file list pull sends it out of band, so the start and finish times appear
+ * without reopening the monitor.
+ *
+ * @param TaskJob $job
+ * @param DateFormatter|null $dateFormatter The per-request template global.
+ * @param bool $oob
+ * @param list<int> $retryIds The retries of this run, newest first.
+ * @param string $scanSources The sources of a scan that later launches joined, or ''.
+ */
+/** @var TaskJob $job */
+/** @var DateFormatter|null $dateFormatter */
+$dateFormatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
+$oobAttribute = (bool) ($oob ?? false) ? ' hx-swap-oob="true"' : '';
+$scanSources = is_string($scanSources ?? null) ? $scanSources : '';
+/** @var list<int> $retryIds */
+$retryIds = is_array($retryIds ?? null) ? array_values(array_filter($retryIds, 'is_int')) : [];
+$time = static function (?string $value) use ($dateFormatter): string {
+    if ($value === null || $value === '') {
+        return '—';
+    }
+    return $dateFormatter !== null ? $dateFormatter->eventHtml($value) : ViewEscape::escape($value);
+};
+$taskPage = LearnMore::html(HelpTopic::task($job->taskKey), $helpTopics ?? null);
+?>
+<section class="card card--sm tm-side-section" id="tm-side-run"<?= $oobAttribute ?>>
+    <h3 class="tm-side-heading">Run</h3>
+    <dl class="tm-side-facts">
+        <dt>Queued</dt>
+        <dd><?= $time($job->queuedAt) ?></dd>
+        <?php $targetDescription = TaskMonitorSidePanel::targetDescription($job, $dateFormatter); ?>
+        <?php if ($targetDescription !== ''): ?>
+            <dt>Target</dt>
+            <dd><?= ViewEscape::escape($targetDescription) ?></dd>
+        <?php endif; ?>
+        <dt>Started</dt>
+        <dd><?= $time($job->startedAt) ?></dd>
+        <?php if ($job->finishedAt !== null && $job->finishedAt !== ''): ?>
+            <dt>Finished</dt>
+            <dd><?= $time($job->finishedAt) ?></dd>
+        <?php endif; ?>
+        <dt>Origin</dt>
+        <dd><?= ViewEscape::escape(TaskMonitorSidePanel::startedLabel($job)) ?></dd>
+        <?php if ($scanSources !== ''): ?>
+            <dt>Sources</dt>
+            <dd><?= ViewEscape::escape($scanSources) ?></dd>
+        <?php endif; ?>
+        <?php if ($job->retryOfJobId !== null): ?>
+            <dt>Retry of</dt>
+            <dd><button class="btn btn--link" type="button" title="Open run #<?= (int) $job->retryOfJobId ?>"
+                        data-action="task-monitor.open-task" data-job-id="<?= (int) $job->retryOfJobId ?>">#<?= (int) $job->retryOfJobId ?></button></dd>
+        <?php endif; ?>
+        <?php if ($job->realRunOfJobId !== null): ?>
+            <dt>Real run of</dt>
+            <dd><button class="btn btn--link" type="button" title="Open run #<?= (int) $job->realRunOfJobId ?>"
+                        data-action="task-monitor.open-task" data-job-id="<?= (int) $job->realRunOfJobId ?>">#<?= (int) $job->realRunOfJobId ?></button></dd>
+        <?php endif; ?>
+        <?php if ($retryIds !== []): ?>
+            <dt>Retried as</dt>
+            <dd class="tm-side-run-links"><?php foreach ($retryIds as $retryId): ?><button class="btn btn--link" type="button" title="Open run #<?= (int) $retryId ?>"
+                        data-action="task-monitor.open-task" data-job-id="<?= (int) $retryId ?>">#<?= (int) $retryId ?></button><?php endforeach; ?></dd>
+        <?php endif; ?>
+        <?php if ($taskPage !== ''): ?>
+            <dt>Task page</dt>
+            <dd><?= $taskPage ?></dd>
+        <?php endif; ?>
+    </dl>
+</section>

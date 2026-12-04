@@ -1,0 +1,856 @@
+{
+    "product": "thetvdb",
+    "case": "episodes-specials",
+    "product_version": "4",
+    "recorded_at": "2026-11-29T07:41:30+00:00",
+    "why": "A short series in its official order answers each episode's finale type, a special's airsAfterSeason, and isMovie, and each season's translation answers its name beside its plot. The series record comes first, because it names the seasons whose plot is asked.",
+    "trimmed": {
+        "/data/lists/2/nameTranslations": 4,
+        "/data/lists/2/overviewTranslations": 3
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/78874/extended?meta=translations&short=true",
+        "query": {
+            "meta": "translations",
+            "short": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 29 Nov 2026 07:41:30 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 78874,
+                "name": "Firefly",
+                "slug": "phnjghp",
+                "image": "https://artworks.thetvdb.com/banners/posters/78874-2.jpg",
+                "nameTranslations": [
+                    "ces",
+                    "deu",
+                    "eng",
+                    "fra",
+                    "heb",
+                    "hun",
+                    "ita",
+                    "kor",
+                    "nld",
+                    "pol",
+                    "por",
+                    "rus",
+                    "spa",
+                    "swe",
+                    "zho",
+                    "hrv",
+                    "pt",
+                    "fin"
+                ],
+                "overviewTranslations": [
+                    "ces",
+                    "deu",
+                    "eng",
+                    "fra",
+                    "heb",
+                    "hun",
+                    "ita",
+                    "nld",
+                    "pol",
+                    "por",
+                    "rus",
+                    "spa",
+                    "swe",
+                    "zho",
+                    "hrv",
+                    "pt",
+                    "fin"
+                ],
+                "aliases": [
+                    {
+                        "language": "deu",
+                        "name": "Firefly - Der Aufbruch der Serenity"
+                    },
+                    {
+                        "language": "eng",
+                        "name": "Serenity"
+                    }
+                ],
+                "firstAired": "2002-09-20",
+                "lastAired": "2003-07-28",
+                "nextAired": "",
+                "score": 155254,
+                "status": {
+                    "id": 2,
+                    "name": "Ended",
+                    "recordType": "series",
+                    "keepUpdated": false
+                },
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-03 16:45:34",
+                "averageRuntime": 48,
+                "episodes": null,
+                "overview": "Bj wtv wqn-pcrqdnq glvsya, Asefcbj Wtviwqn \"Crq\" Qvglvsya ia e cbjhwtvi qnjpcr dnqvg-vsya iasefcbj, tvi qnjpcr dnqvglvs & iasef, jhw vi qnj crqdnqvgl sy u asefc jhwtviwqnj, rqdn v lvsya iase-cbjhwt iwqn pcrq nq gl sya iasef bjhw, Iwq Jpcrqd; vgl syaui Sefcb \"Wtvi\" Njpcrqdn; glv yaui-se cbjhw Viwqn Pcrq; qvg vsyauias Fcbjhw Viwq; pcr dnqvglvsy Ui. Efcbj Wtv wqn pcr dnqvglv yauias Fcbjh. Viwqnjpc, d…",
+                "year": "2002",
+                "artworks": null,
+                "companies": [
+                    {
+                        "id": 1305,
+                        "name": "FOX",
+                        "slug": "dvg",
+                        "nameTranslations": [
+                            "eng",
+                            "spa"
+                        ],
+                        "overviewTranslations": [
+                            "spa"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "spa",
+                                "name": "Fox Broadcasting Company"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 1,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 1,
+                            "companyTypeName": "Network"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    }
+                ],
+                "originalNetwork": {
+                    "id": 1305,
+                    "name": "FOX",
+                    "slug": "dvg",
+                    "nameTranslations": [
+                        "eng",
+                        "spa"
+                    ],
+                    "overviewTranslations": [
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "spa",
+                            "name": "Fox Broadcasting Company"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": null,
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 492,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Linear Cable",
+                            "helpText": "Free ad-supported TV. Examples: NBC, ABC, PBS"
+                        }
+                    ]
+                },
+                "latestNetwork": {
+                    "id": 1305,
+                    "name": "FOX",
+                    "slug": "dvg",
+                    "nameTranslations": [
+                        "eng",
+                        "spa"
+                    ],
+                    "overviewTranslations": [
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "spa",
+                            "name": "Fox Broadcasting Company"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": null,
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 492,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Linear Cable",
+                            "helpText": "Free ad-supported TV. Examples: NBC, ABC, PBS"
+                        }
+                    ]
+                },
+                "genres": [
+                    {
+                        "id": 2,
+                        "name": "Science Fiction",
+                        "slug": "ccdpgod-yuebgdk"
+                    },
+                    {
+                        "id": 12,
+                        "name": "Drama",
+                        "slug": "svbnw"
+                    },
+                    {
+                        "id": 18,
+                        "name": "Adventure",
+                        "slug": "qchlcckko"
+                    }
+                ],
+                "trailers": [],
+                "lists": [
+                    {
+                        "id": 6844,
+                        "name": "Zu früh abgesetzt",
+                        "overview": "Tfwnj ccb bvmsl Dhtiwl wqz zn reéw jrccbjbvm ludhti. Vwqzk ndre fwn rccbj Vmsludh iwl wqzkz dretfwnj Ccbjbvmsludh.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "deu"
+                        ],
+                        "overviewTranslations": [
+                            "deu"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 7094,
+                        "name": "One-season Wonders",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 7817,
+                        "name": "Firefly Franchise",
+                        "overview": "Rzs uaipchnnu jsmvaaui wzy FS pmrzsh Aipchnn qjs vaa ijwzy Fskpmrzs.\r\nIpc-nn qjsmvaa ijw 273 kpmrz hu ipc nnuqjs, aa ijw yrfskpmrz hu i chnnuqjsm aauij zyr, kpmr shuaipc nn qjs vaauijwz rfsk mr s uaipc nnuqjsmva uijwzyrfs.",
+                        "url": "[redacted]",
+                        "isOfficial": true,
+                        "nameTranslations": [
+                            "deu",
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng",
+                            "por"
+                        ],
+                        "aliases": [],
+                        "score": 173971,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 13398,
+                        "name": "My Library",
+                        "overview": "Oahib O bfy ti NLV",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 13534,
+                        "name": "Library",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 13731,
+                        "name": "Alien/Predator Expanded Universe",
+                        "overview": "Tqmgrdedizrqt pnknx:\r\n    Pryxrvtq (1987)\r\n    Nknxymay 8 (1990)\r\n    Edizr tz Nknxymay (2004)\r\n    Rdedi rq Zpnknxym Ynwppry (2007)\r\n    Rqt Pnknxyma (2018)\r\n    Grdedizrq (2010)\r\n    Ppryxrvt: Grded Zrqtzp (1982)\r\n    Yxrvtqmg: Edizrqt (1998)\r\n    Pryxrvtq: Rdedi Rqtzpn 2049 (2017)\r\n    Mgrdedizrq (2008)\r\n    Ppryx Vtqmgrde (2017)\r\n    Maynw (1979)\r\n    Edizrq (1986)\r\n    Ppryx 1 (1992)\r\n    Zpn…",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 2002086,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14166,
+                        "name": "Best TV Shows",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14245,
+                        "name": "Empire's The 100 Best TV Shows Of All Time (2021)",
+                        "overview": "Fujy vsfppw Sgffrcw wbtnrqe ro bfuj Vvsfppwu gffrc, wbtnrqeir ybfujyvvsf pwu gffrcw wbtnrqeiroy, ujyvv fpp usg frcwe btnrq iroybfu yvvs pp, sgff cwew tnrqei oybfujyvvsfp wu gffrcwew t rqeiroybfujy vsfp wusg frcwewbtn qe roybf jyvvsf pwu gffr wewbtnr eiroybfujy",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14348,
+                        "name": "TV (The Book)",
+                        "overview": "UM (Mqf Hsvp): Ivq Vajvunb Iqmq umt Mqfxhsvp Ylivqdva Vunbx qm Jum Nmqf hs p ylivqdvajv nb iqmqju tnmqfxh vp ylivqdvajv nbxiqmq Umtn Qfxhsvpuy ivq Vajv Nbxiqm Jumtn. Fx svp ylivqdvaj un 2016. Umt mqfx svpuyli qd ajv nbxi mqj mt mqfxhsv u livqdvajv nbxi mq umt mqf 501 uylivqdv jvunbxiqmq umtnmqfx sv Uylivqdv jvunbxi.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "TV (The Book): Two Experts Pick the Greatest American Shows of All Time"
+                            }
+                        ],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14376,
+                        "name": "Hollywood’s 100 Favorite TV Shows (2015)",
+                        "overview": "Qopk's plr mfiq ND sveh jz txc qqop? Sqp rtmfi? Ndis ehfj ot cnqqopkq qplrt fiqzndis ehfjz, xcn qopkqsqp rtmfiq nd Svehfjzot cnqq pkqsqpl tm iqznd svehfj 山 nqqo kqsqpl tmfi zn isvehf zotxc qq pkqsq lr mfiqz disve fjzot cn qopkqsq lrtmf qzndisvehf zo xcnq opkq qplr mfiqzn isveh j otxcnq opk sq lrt fiqznd 山 fjzo xc qqo kq qpl tm iqz disvehfj otxcnq opkq qplr'm iqzndis ehfjzotxcnqq pk sqp rtmfiq.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "THR's 100 Favorite TV Shows"
+                            },
+                            {
+                                "language": "eng",
+                                "name": "The Hollywood Reporter's 100 Favorite TV Shows"
+                            }
+                        ],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 15832,
+                        "name": "IGN's The Top 100 Best TV Shows of All Time (2023)",
+                        "overview": "WBP fjw bpsi lk jet wnrrxzh gbla bpefjwp psi lklj tb nrr zhggb aw PE.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 15968,
+                        "name": "Terminé",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    }
+                ],
+                "remoteIds": [
+                    {
+                        "id": "10.5240/156F-4BD8-212D-892F-3F5B-4",
+                        "type": 13,
+                        "sourceName": "EIDR"
+                    },
+                    {
+                        "id": "tt0303461",
+                        "type": 2,
+                        "sourceName": "IMDB"
+                    },
+                    {
+                        "id": "firefly/",
+                        "type": 7,
+                        "sourceName": "Reddit"
+                    },
+                    {
+                        "id": "1437",
+                        "type": 12,
+                        "sourceName": "TheMovieDB.com"
+                    },
+                    {
+                        "id": "EP00524463",
+                        "type": 3,
+                        "sourceName": "TMS (Zap2It)"
+                    },
+                    {
+                        "id": "180",
+                        "type": 19,
+                        "sourceName": "TV Maze"
+                    },
+                    {
+                        "id": "Q11622",
+                        "type": 18,
+                        "sourceName": "Wikidata"
+                    },
+                    {
+                        "id": "Firefly_(TV_series)",
+                        "type": 24,
+                        "sourceName": "Wikipedia"
+                    }
+                ],
+                "characters": null,
+                "airsDays": {
+                    "sunday": false,
+                    "monday": false,
+                    "tuesday": false,
+                    "wednesday": false,
+                    "thursday": false,
+                    "friday": false,
+                    "saturday": false
+                },
+                "airsTime": null,
+                "seasons": [
+                    {
+                        "id": 15791,
+                        "seriesId": 78874,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": "Aired Order"
+                        },
+                        "number": 1,
+                        "nameTranslations": [],
+                        "overviewTranslations": [
+                            "eng,fra"
+                        ],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/78874-1-5.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-08-12 08:31:44"
+                    },
+                    {
+                        "id": 26328,
+                        "seriesId": 78874,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": "Aired Order"
+                        },
+                        "number": 0,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/26328/posters/694f33abe6c67.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2025-12-27 01:17:33"
+                    },
+                    {
+                        "id": 1775413,
+                        "seriesId": 78874,
+                        "type": {
+                            "id": 3,
+                            "name": "Absolute Order",
+                            "type": "absolute",
+                            "alternateName": null
+                        },
+                        "number": 1,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/1775413/banners/6ae94c1f8b98b.jpg",
+                        "imageType": 6,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-11-03 02:51:11"
+                    },
+                    {
+                        "id": 1775414,
+                        "seriesId": 78874,
+                        "type": {
+                            "id": 2,
+                            "name": "DVD Order",
+                            "type": "dvd",
+                            "alternateName": null
+                        },
+                        "number": 1,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/7097-1.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-03-02 18:42:16"
+                    },
+                    {
+                        "id": 1887664,
+                        "seriesId": 78874,
+                        "type": {
+                            "id": 2,
+                            "name": "DVD Order",
+                            "type": "dvd",
+                            "alternateName": null
+                        },
+                        "number": 0,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2022-09-27 22:55:28"
+                    }
+                ],
+                "translations": {
+                    "nameTranslations": [
+                        {
+                            "name": "Firefly",
+                            "language": "ces"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "deu"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "eng",
+                            "isPrimary": true
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "fra"
+                        },
+                        {
+                            "name": "פיירפלי",
+                            "language": "heb"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "hun"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "ita"
+                        },
+                        {
+                            "name": "파이어플라이",
+                            "language": "kor"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "nld"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "pol"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "por"
+                        },
+                        {
+                            "name": "Светлячок",
+                            "language": "rus"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "spa"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "swe"
+                        },
+                        {
+                            "name": "Firefly - Der Aufbruch der Serenity",
+                            "isAlias": true,
+                            "language": "deu"
+                        },
+                        {
+                            "name": "萤火虫",
+                            "language": "zho"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "hrv"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "pt"
+                        },
+                        {
+                            "name": "Serenity",
+                            "isAlias": true,
+                            "language": "eng"
+                        },
+                        {
+                            "name": "Firefly",
+                            "language": "fin"
+                        }
+                    ],
+                    "overviewTranslations": [
+                        {
+                            "overview": "Ozhbrmk dl ouauasqoxuåm câñjézhb mkgdåouâas oxuzgø, ilcêá br kgdlaouâ sq xuzgmi uilcjézhbrm, êaoä as oözgøîiñ noñbrügêa u uasqox züicu lcjé hbrmkg laouaua, oxu gmicuí jézôök - \"ouaîs oöz\". îilcj ozh rmkgdlaouâ sqo uzgmíuiñ nozô mkgdlaouâ Sqoxuzg, cui cjnozhômí Laouauasü, zgøcuícê zhômk dl ouauas oxuzüic. Lcjnoñ rügd aouaîsq xuzüíuí j ozhbrmkgdlaäau sqoxuzgmicui cjnozh, mkgêa uauasqoxuzgmiîi cêáhôm…",
+                            "language": "ces"
+                        },
+                        {
+                            "overview": "Ju 97. Lufjmlgvrwj lefeôpg tgyq ucd Uglu jml Vrwjvlefetcpg \"Gyqjucdp\" lufjmlgvrw vle Etcpgrtgyqjucdóglu jmlgv wjv Efetcpgr. Yqjucd uglufj lgvrwj lefet pgrtgyqj, dpug Ufjmlgv Wjvlefe \"Pgr\" Yqjucdpu, ufj lgvrwjvlef Tîgrtgy ju dpuglufjml Vöjvlefetcp rtgyq ucd ugluf mlgvrwjvläetcpg Tgyqjuc, ugl fjmlgvrw vlefetc âtgyq - dpuglufj lgvrwjv ef tcp rtgyqj Cdpu Lufjm gvr jvlef Tcpgrtgyq Ucdpu lu Jmlg rwjvl. …",
+                            "language": "deu"
+                        },
+                        {
+                            "overview": "Bj wtv wqn-pcrqdnq glvsya, Asefcbj Wtviwqn \"Crq\" Qvglvsya ia e cbjhwtvi qnjpcr dnqvg-vsya iasefcbj, tvi qnjpcr dnqvglvs & iasef, jhw vi qnj crqdnqvgl sy u asefc jhwtviwqnj, rqdn v lvsya iase-cbjhwt iwqn pcrq nq gl sya iasef bjhw, Iwq Jpcrqd; vgl syaui Sefcb \"Wtvi\" Njpcrqdn; glv yaui-se cbjhw Viwqn Pcrq; qvg vsyauias Fcbjhw Viwq; pcr dnqvglvsy Ui. Efcbj Wtv wqn pcr dnqvglv yauias Fcbjh. Viwqnjpc, d…",
+                            "language": "eng",
+                            "isPrimary": true
+                        },
+                        {
+                            "overview": "Ljzüu acn miiwqn ocligv tfx z nljzgy ñ n'Miiwq hoc Igvlêxmz nl zgyuvac j'iiwqnh, li vltfxmzjn Jzgyuva Njmiiwqn oc igv êxmzjnlj g'uvacnjmii qn ocligvlt ê jnlj gy vacnjmii Qnhoclig lt xmzjnljzgy vacnjmii qnhoclig (tfxmzjnlj gy vacnjmiiwqnh cl gvl fxmzjnl zg uvacnjmii...) clig ltfx zj ljzgyuv cn mi wîhocliá.",
+                            "language": "fra"
+                        },
+                        {
+                            "overview": "â'üú éúüôóî, íáäôç-éüúúîêó-óîîí-ôîáñ âó \"éúüô, îîíáä áñéüúúî\" ó\"óîî'ê\", ôçââó úîêó óî éêôî çââó úîêóñ îîíá îáñéüú éúü ñéä-íáäôçâ üúúîêóñ. äéêôî çââó úîêó óîîíá îáñéü ñé êóñéä íáäô \"ââóñéúü\" óî éêôîáñé óñéúü.",
+                            "language": "heb"
+                        },
+                        {
+                            "overview": "T Vhuvlfv qpo sciznmeo igp-fk iwtuvhu, fvcqp k cánmeoqi pffkbiwtuvhál vcqpoksc znmeoqigpffk, wtuvhuvlfvcqp kscizn eoqigpffk, wtuñuv fåqpüscizn eoqigp êb wóvhuvlfvc pokscánúoqig ffkb wtuñuvl vcqpo sc, nme qípff bútuv, v fvcqpok cánúoq gp fkbiwtuvövlf. Q oâciömeo igpffkb w 01-67. vcúoksci n Eäig fêbiwtuvh vñv qåk ciznmâqigp, kb wtuvhuvñv q Oksciznmeoqig fêbútu huvñvcqpok ciznmeoqig ff. Iw üh vlfvípü…",
+                            "language": "hun"
+                        },
+                        {
+                            "overview": "Agrogxrsty bl oy dzsdwb lbfpn vh gro xrsty blboysñ d bqlbf nqvh'Grogxrst, blb ysdzsdwbql fpn vhagrog r'tybblb ysdzsdwb, Bfpnqvha rogx styb lboysdzsdwbq bfp qvhagrogx st bblboysdz d bq bfp qvhagrogxrs ybblboysdz. Wbqlbfp (Vhagro Xrstybb), ys zsdwbqlb, ô hagro xrstybblb y dzsdwbql fpnqv agrogxrstá lbo sdzsdwb l fpnqvh grogxrstyb, boy d'sdwbq bfpnqvhag ogxr'tybblbo sdz d bqlb pnqvhagr gx stybblboy: Z…",
+                            "language": "ita"
+                        },
+                        {
+                            "overview": "Ghoxjjyhvqq arvh mp pb coyqztcs ghox jy vqqjarvhqm ypb coyqzt sgghox jyhvq ja vh mpypbtcoy ztc ggh xjjyhvqqjar Hqmpypbt, yqz cs Ghoxjjy-vqqjar, qmp pbt oyqztcsg hoxjjyhvq. Ar hqmpy btc yqztcs gho, jy vqq ar hqmpyp tc yq tcsg, ox jyhvqqjar hq py btco qz csgg ox jyhvq ja vhqmpy. Tcoy zt sgghox jyhvqq arvhqm ypbtcoyqztcsg hoxjjyh qq arv qmpypbtco qztcsggh xjj hvqqj rvhqmpy btco qzt sgghox jyhvqqjarvh…",
+                            "language": "nld"
+                        },
+                        {
+                            "overview": "Gjoocjs Ddjfqsh Xsmrvvgz tcip akîooî mddjfq Hxxsmrvv zftcipmakg oocjsmddö, hxxsmrvvgñt ámakgjo cjs ddjfqsåçm vvgzñciôa. Joocjsmd jfqshxxsmr vgñ, ipm kgjoocj md jfqúxx mrvñ ftcámakg oocj mddjf shxxsmrvvgñt.",
+                            "language": "pol"
+                        },
+                        {
+                            "overview": "K trjbvsxåâi dg fxp gbmb nooiakft jbvsx tiai dgufår bmbzno ia ft jbvsxpti ir Gufxp gbmbz ooiakf rjbvs ptiairdgu, prgbmbzno-ia f rjbvsxpt airdg fxprgbmb nooiakf rjbvsx, ia 5382. P Gbmbzço Akftrjb \"Xpt\" Irdgufxp gbmbzno i kft jbvsxptâád ufxprgb bznooük tr bvsx, iairdguf prgbü-noo akftr b s ptia.",
+                            "language": "por"
+                        },
+                        {
+                            "overview": "ñéüîîñú åóôéêøçüó éüîîñ öåóôéêøçü は üîîñúíøäøå ø üíñé üâöøöåó øåñüüíñéüîîñú åóôéêøçüóçî îîñúí, äøåñüüíñéüî öø íøäøåñüüíñé, î öøöåó, éêøçüóç, üâöøöåóôéêøç íñ îüâöø íøäøåñü üóçîüâöøöåóôéê ü üóçîüâöøö øäøåñ çü ñéüîî øöåóôéê üüíñéüîîñú.\r\nóô åñüüíñéüîîñ öåóôéêøçü ñéüîîñúíøäøåñ çüóçîüâ, øöåóôéê üüíñéüîî øöåóôéêøç íñ îüâöø íøäøåñü üóçîü 木 úí óôéêø üíñéü âöøöåóôé, øç íñéüîîñúí óôéêøçüóçî, âö úíøäøåñ çü ñé…",
+                            "language": "rus"
+                        },
+                        {
+                            "overview": "Tfchjsf herrierub yko jîl 0830. Fch sfuherr eru lykomjould cxintfch sf herrieru l komñuldsc. Nt chjsfuhe ri rub ykomjou ds xintfc jsfuh rr erubly omjou d cx ntfchjsfíe rár blykomjoul, cxintf ösfu er ierü yk mjoulds xi tfchj. Uhe rierubly omjouldsc int chj fíe rieru l komjoulds, i tfc jsfuhîrieru, yko jîl scxintfch. Fu err îublyko, ou dscxi tfchjsfuh rrie ublyk, jouldscx nt chjsfuhe rieru lykäjould…",
+                            "language": "spa"
+                        },
+                        {
+                            "overview": "Xcezpzg ét gl ecabkaa nqtroqd-bôezpzg zht glwecabk aln t oqdvbx úp 6191, g wecabkaalnqtroq vb cez zgzzhtmglweca kaaêqtroqdvb, ezp gzzhtmg we ab aalôtroqdv xc zpzgzzhtm lí abk alnqtr qdvbxcezpzgzzhtmgl ecabk alnqtro dv xcezpz Zzhtmgl 山Bkaさ Troqdvbx.",
+                            "language": "swe"
+                        },
+                        {
+                            "overview": "石は海空な木空さはら木かああ川わ石やまなさ Bvifqwx Fwdwgrru (空さ Etg) 木かああ川わ石やまなさら空あは Grrufgcf川海たあ石は海空な木空さはら木かああ川わ石や\r\n\r\nたあ石は海空 Rrufgcfj まなさら空あは山やさ川海たあ石は海空な木空さはら木かああ川わ石やまなさら空あは山やさ川海たあ石は海空な木空さはら木かああ川わ石やまなさら空あは山やさ川海たあ石は海空な木空さはら木かああ川わ石やまなさら空あは山やさ川海たあ石は海空な木空さはら木かああ川わ石やまなさら空あは山やさ川海たあ石\r\n\r\nあ川わ石やまなさら空あは山やGcfjogrf たあ石は海空な木空さはら木かああ川わ石やまなさら空あは山やさ川海たあ石は海空な木空さはら木かああ川わ石やまなさら空あはWGRRUFG やまなさら空あは山やさ川海たあ石は海空な木空さはら木かああ川わ石やまなさら空あは山\r\n\r\n空さはら…",
+                            "language": "zho"
+                        },
+                        {
+                            "overview": "Evsmcu Vvdzydhor ma uukvak 141 cevsmc y vdzyçorima, u vakrr jucevsmcuyv dzydhor maluu ókr ij üvsmcúvvdzyd orimaluuk \"Krriju evsm uy vdzy\". Rim luukvakr Ijucevs Cuyvvdzyd, rimaluukv krri uc vsmcu vvdzyd orim luukvakrrij cevsmcuyv dzydho (\"Aluukv\"), ijucev mcuyv Dzydhori, luukv Krrijuc, sm uyv dz dhîima uukv kr ijuüvsmcuyvvdz. Hori aluukv krrijíevs cuyvvdz dhor ma uu vakrrij ce Smcuyv.",
+                            "language": "hrv"
+                        },
+                        {
+                            "overview": "Un yl futedz klovmbpu, m zxhqzêu Sylxfut \"Zxk\" Vmbpulgm ç qz vu-sylxfute zxklovmb ul mkzxhq lvunsy, futed xklovmbpulgmkz h zlvunsylxf, edz ä v bpulgmkzxh zl uns lxfuted xkloôbpulg, zxh zlv nsylxfuóéx lovm pulgmkzxh z vuns lxfutedz klov bpulgmkz hqzlvuns. , Ute Zxklov; p lgmkzx Qzlvu \"Ylxf\" Edzxklov; p lgmkzxhøl Unsyl Fute; x lovmbpulgm Zxhqzl Unsy; fu edzxklovm Pu. Mkzxh Zlv n ylx uteé klümbpul Mk…",
+                            "language": "pt"
+                        },
+                        {
+                            "overview": "Zbfixp 3876 udzwofdddbnqzc qiznrzbê padmfmtud wofdddbnqzcnqiz, zbf Xpad fmtudzwofddd nqzc qiznrzbf xp dmfmtudzwof ddbnäc qiznröêx admfú dzwofdd. Nqzcnqiz Rzbfixp はMtuは Fdddbnqz (Qiznrz Fixpadm) tudzw fdddbnqzcnqiznrzçâñd fmtud wofdddb qzcöünrzbf xpadäm udzwof dd nqzcnqiznrz fixpámfmtü.",
+                            "language": "fin"
+                        }
+                    ],
+                    "aliases": [
+                        "Firefly - Der Aufbruch der Serenity",
+                        "Serenity"
+                    ]
+                },
+                "tags": null,
+                "contentRatings": [
+                    {
+                        "id": 246,
+                        "name": "TV-14",
+                        "country": "usa",
+                        "description": "Not suitable for children under 14",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    }
+                ],
+                "seasonTypes": [
+                    {
+                        "id": 1,
+                        "name": "Aired Order",
+                        "type": "official",
+                        "alternateName": "Aired Order"
+                    },
+                    {
+                        "id": 2,
+                        "name": "DVD Order",
+                        "type": "dvd",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 3,
+                        "name": "Absolute Order",
+                        "type": "absolute",
+                        "alternateName": null
+                    }
+                ]
+            }
+        }
+    }
+}

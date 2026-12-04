@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Clean Track Names",
+  "category": "Names",
+  "description": "Names audio by its language, codec, and channels, and subtitles by their language with Forced or SDH. Several tracks can get one name, and a word such as Honorifics or Simplified is lost. Commentary, and tracks with no language, keep their titles.",
+  "keywords": [
+    "titles",
+    "rename",
+    "language",
+    "codec",
+    "release",
+    "group"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "names": {
+        "mode": "template",
+        "template": "{language_name} {codec} {channels}",
+        "exceptions": [
+          {
+            "role": "commentary",
+            "template": "{source_title}"
+          },
+          {
+            "role": "visual_impaired",
+            "template": "{language_name} AD {codec} {channels}"
+          }
+        ]
+      }
+    },
+    "text": {
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      },
+      "names": {
+        "mode": "template",
+        "template": "{language_name}",
+        "exceptions": [
+          {
+            "role": "commentary",
+            "template": "{source_title}"
+          },
+          {
+            "role": "forced",
+            "template": "{language_name} Forced"
+          },
+          {
+            "role": "hearing_impaired",
+            "template": "{language_name} SDH"
+          }
+        ]
+      }
+    },
+    "custom_rules": [
+      {
+        "id": "5f1d0c7e-3b52-4c1e-9a74-2d6f0b8e1c01",
+        "enabled": true,
+        "timing": "before",
+        "match": {
+          "kind": "group",
+          "combinator": "all",
+          "negated": false,
+          "children": [
+            {
+              "kind": "group",
+              "combinator": "all",
+              "negated": false,
+              "children": [
+                {
+                  "kind": "condition",
+                  "field": "stream_kind",
+                  "operator": "equals",
+                  "value": "audio"
+                },
+                {
+                  "kind": "condition",
+                  "field": "language",
+                  "operator": "is_blank"
+                }
+              ]
+            }
+          ]
+        },
+        "edits": {
+          "disposition": "leave",
+          "language": {
+            "operation": "leave"
+          },
+          "base_title": {
+            "operation": "template",
+            "value": "{source_title}"
+          },
+          "title_transforms": [],
+          "flags": {}
+        }
+      },
+      {
+        "id": "5f1d0c7e-3b52-4c1e-9a74-2d6f0b8e1c02",
+        "enabled": true,
+        "timing": "before",
+        "match": {
+          "kind": "group",
+          "combinator": "all",
+          "negated": false,
+          "children": [
+            {
+              "kind": "group",
+              "combinator": "all",
+              "negated": false,
+              "children": [
+                {
+                  "kind": "condition",
+                  "field": "stream_kind",
+                  "operator": "equals",
+                  "value": "text"
+                },
+                {
+                  "kind": "condition",
+                  "field": "language",
+                  "operator": "is_blank"
+                }
+              ]
+            }
+          ]
+        },
+        "edits": {
+          "disposition": "leave",
+          "language": {
+            "operation": "leave"
+          },
+          "base_title": {
+            "operation": "template",
+            "value": "{source_title}"
+          },
+          "title_transforms": [],
+          "flags": {}
+        }
+      }
+    ]
+  }
+}

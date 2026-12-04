@@ -1,0 +1,884 @@
+/* The help pages: the Help page at /help, a page at /help/… on the settings shell, and the same
+   body in the help panel. A body is the markup `tools/build-help.php` writes:
+   sections and numbered steps, the shared `callout`, `data-table`, `code-token`,
+   `option-name` and `reference-link`, and this sheet's names, code block and shots.
+   STYLE_GUIDELINES "Help widgets". */
+
+/* Page */
+
+/* One column of 760px beside the rail, from the column's left edge. A page with no rail keeps
+   its track, so moving to one shifts nothing. The title scrolls away with the text. */
+.help-page {
+    --settings-header-clearance: 0px;
+
+    grid-template-columns: minmax(0, 760px) 200px;
+    column-gap: 56px;
+    justify-content: start;
+    padding-inline-start: var(--space-9);
+}
+
+.help-page-head {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    padding-top: var(--space-11);
+    margin-bottom: var(--space-13);
+}
+
+.help-page-head h1 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.help-page-lede {
+    margin: var(--space-4) 0 0;
+    color: var(--text);
+    font-size: var(--text-md);
+    line-height: 1.5;
+}
+
+/* A narrow window has no room for the help's menu, so this bar holds the list and the search. */
+.help-finder {
+    display: none;
+}
+
+/* Where the page is, above its title, and what it covers, under its description. */
+.help-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.help-crumbs > * + *::before {
+    margin-inline-end: var(--space-3);
+    color: var(--text-muted);
+    content: "/";
+}
+
+.help-crumbs a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.help-crumbs a:hover {
+    color: var(--accent-text);
+}
+
+.help-page-meta {
+    margin: var(--space-7) 0 0;
+    padding-bottom: var(--space-8);
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+/* The text is where the skip link and a page's first scroll land, so it takes the focus and
+   draws none. */
+.help-page .settings-page-main:focus {
+    outline: none;
+}
+
+/* The pages before and after this one. The next page stands on the right, alone or not. */
+.help-pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+    margin-top: 88px;
+}
+
+.help-pager-link {
+    padding: var(--space-7) var(--space-8);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    color: var(--text-emphasis);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.help-pager-link:hover {
+    border-color: var(--accent);
+}
+
+.help-pager-link small {
+    display: block;
+    color: var(--text);
+    font-size: var(--text-caption);
+    font-weight: 400;
+}
+
+.help-pager-link--next {
+    grid-column: 2;
+    text-align: right;
+}
+
+/* The rail starts beside the title and stays in view while the text scrolls. */
+.help-page .help-page-rail {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: var(--space-11);
+    align-self: start;
+    max-height: calc(100vh - var(--topbar-height) - 2 * var(--space-11));
+    overflow-y: auto;
+    margin-top: var(--space-11);
+}
+
+/* Body */
+
+/* The one column's type and its four steps of space: between paragraphs, around a box, above
+   a subsection, and above a section. The website's article has the same four. */
+.help-body {
+    --help-text: 17px;
+    --help-small: 15px;
+    --help-section-size: 24px;
+    --help-sub-size: 19px;
+    --help-code-size: 0.86em;
+    --help-icon-size: 0.8em;
+    --help-gap-text: 20px;
+    --help-gap-box: 32px;
+    --help-gap-sub: 48px;
+    --help-gap-section: 88px;
+
+    color: var(--text);
+    font-size: var(--help-text);
+    line-height: 1.6;
+}
+
+.help-panel-body .help-body {
+    --help-text: 16px;
+    --help-section-size: 22px;
+    --help-sub-size: 18px;
+}
+
+.help-body :is(p, ul, ol, blockquote) {
+    margin: 0 0 var(--help-gap-text);
+}
+
+.help-body :is(ul, ol):not(.help-steps) {
+    padding-left: var(--space-10);
+}
+
+.help-body li + li {
+    margin-top: var(--space-5);
+}
+
+.help-body :is(.callout, .help-code, .help-figure, .help-table-box, .help-tabs, .help-pages) {
+    margin: var(--help-gap-box) 0;
+}
+
+.help-body blockquote {
+    padding-left: var(--space-8);
+    border-left: 3px solid var(--border);
+}
+
+.help-body hr {
+    margin: var(--help-gap-sub) 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+/* The first and the last block of a box leave the gap around it to the box. */
+.help-body :is(.help-section-body, .help-tabs-panel) > :first-child {
+    margin-top: 0;
+}
+
+.help-body :is(.help-section-body, .help-tabs-panel, .help-fold-body, .callout-body, blockquote, li) > :last-child {
+    margin-bottom: 0;
+}
+
+.help-body .callout p + p {
+    margin-top: var(--space-4);
+}
+
+.help-body strong {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* A table's head is small already. */
+.help-body th {
+    --help-code-size: 1em;
+}
+
+/* A code token keeps the size of the words around it. */
+.help-body code {
+    font-size: var(--help-code-size);
+}
+
+/* Sections and steps */
+
+.help-body .help-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.help-body .help-section + .help-section,
+.help-body .help-steps + .help-section,
+.help-body .help-section + .help-steps {
+    margin-top: var(--help-gap-section);
+}
+
+.help-section-head {
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+    margin: 0 0 var(--space-9);
+}
+
+/* A section that is not a step opens with a hairline under its heading and a short teal bar
+   beside its text, as the website's does. */
+section.help-section > .help-section-head {
+    position: relative;
+    padding-bottom: var(--space-5);
+    border-bottom: 1px solid var(--border);
+}
+
+section.help-section > .help-section-head::before {
+    position: absolute;
+    top: 0.5em;
+    bottom: calc(var(--space-5) + 0.5em);
+    left: calc(-1 * var(--space-8));
+    width: 3px;
+    border-radius: var(--radius-xs);
+    background: var(--accent);
+    content: "";
+}
+
+.help-section-head h2 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--help-section-size);
+    font-weight: 600;
+    line-height: 1.25;
+    scroll-margin-top: var(--space-11);
+}
+
+.help-step-number {
+    color: var(--accent-text);
+    font-size: var(--text-label);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.help-body h3 {
+    margin: var(--help-gap-sub) 0 var(--space-4);
+    color: var(--text-emphasis);
+    font-size: var(--help-sub-size);
+    font-weight: 600;
+    line-height: 1.35;
+    scroll-margin-top: var(--space-11);
+}
+
+/* A name the text gives, in semibold, outlined when it names a button. A menu item takes the
+   shared `option-name`. A page or a task carries its icon at its first mention in a section,
+   with a gap on its left wider than a word space, kept on one line with the name's first word. */
+.help-name {
+    color: var(--text-emphasis);
+    font-weight: 500;
+}
+
+.help-name--outlined {
+    padding: 0.05em 0.45em;
+    border: 1px solid var(--ctl-secondary-border);
+    border-radius: var(--radius-md);
+    white-space: nowrap;
+}
+
+.help-name-keep {
+    white-space: nowrap;
+}
+
+/* The icon of a button the app draws as an icon alone, inside the name's outline. */
+.help-name-button-icon {
+    margin-right: 0.4em;
+    font-size: var(--help-icon-size);
+}
+
+.help-name-icon {
+    margin-right: 0.34em;
+    margin-left: 0.25em;
+    color: var(--accent-text);
+    font-size: var(--help-icon-size);
+}
+
+/* A terminal block's title and a table of fields or options carry the app's icon. */
+.help-mark-icon {
+    margin-right: var(--space-3);
+    color: var(--accent-text);
+    font-size: var(--help-icon-size);
+}
+
+.help-mark-icon--gold {
+    color: var(--accent2-icon);
+}
+
+/* Tables. One too wide for its column scrolls in its own box, so the page never does. */
+
+.help-table-box {
+    overflow-x: auto;
+}
+
+/* A first column of short labels stays on one line where the column leaves the rest its room. */
+.help-page .help-table-box--kept:not(.help-table-box--tight) td:first-child {
+    white-space: nowrap;
+}
+
+/* `help-body.js` marks a table too wide for its column, and its labels and code then break
+   between their words before the box scrolls. */
+.help-table-box--tight {
+    --code-token-keep: normal;
+    --code-token-break: inline;
+}
+
+/* The versions of a step, one chip for each system, above the version it shows. */
+
+.help-tabs-bar {
+    --border: var(--border-emphasis);
+
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-bottom: var(--help-gap-text);
+}
+
+/* An explanation a reader opens by clicking its label, a reference disclosure holding prose. A
+   run of them reads as one group. */
+
+.help-body .help-fold {
+    margin: 0 0 var(--help-gap-text);
+}
+
+.help-body .help-fold + .help-fold {
+    margin-top: calc(var(--space-2) - var(--help-gap-text));
+}
+
+.help-fold-body {
+    margin: var(--space-4) 0 var(--space-4) var(--space-2);
+    padding-left: var(--space-7);
+    border-left: 2px solid var(--border);
+    font-size: var(--help-small);
+}
+
+/* The pages under a page or a group, as the Help page's rows with their facts below. */
+
+.help-body .help-pages-summary,
+.help-body .help-pages-note {
+    margin-bottom: var(--space-6);
+    font-size: var(--help-small);
+}
+
+.help-body .help-pages-head {
+    margin: var(--help-gap-sub) 0 var(--space-6);
+    color: var(--text-emphasis);
+    font-size: var(--help-sub-size);
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.help-body .help-pages .help-list {
+    margin: 0 0 var(--help-gap-text);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+}
+
+.help-body .help-pages .help-list > li {
+    margin: 0;
+    border-top-color: var(--border);
+}
+
+.help-body .help-pages .help-list-item {
+    display: block;
+    padding: var(--space-7) var(--space-8);
+}
+
+.help-body .help-pages .help-list-title {
+    display: block;
+    font-size: var(--text-base);
+}
+
+.help-body .help-pages .help-list-desc {
+    display: block;
+    margin-top: var(--space-1);
+    font-size: var(--help-small);
+}
+
+.help-pages-labels {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-left: var(--space-5);
+    vertical-align: 1px;
+}
+
+.help-pages .help-list-icon {
+    width: 1.3em;
+    margin-right: var(--space-3);
+    text-align: center;
+    color: var(--accent-text);
+}
+
+.help-pages-fact {
+    display: inline-block;
+    margin: var(--space-3) var(--space-8) 0 0;
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.help-pages-fact-value {
+    margin-left: var(--space-2);
+    color: var(--text-emphasis);
+    font-weight: 500;
+}
+
+/* Code blocks: the framed well of the log pane, with the title and Copy above it. */
+
+.help-code-head {
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-3);
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.help-code pre {
+    margin: 0;
+    padding: var(--space-7) var(--space-8);
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text-emphasis);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+}
+
+/* A block with no title keeps its Copy beside its first line, clear of the code. */
+.help-code--bare {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+}
+
+.help-code--bare pre {
+    flex: 1;
+    min-width: 0;
+}
+
+.help-code :is(pre, .help-code-key):focus-visible,
+.help-table-box:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.help-code .help-code-key {
+    color: var(--info-text);
+}
+
+.help-code .help-code-string {
+    color: var(--success-text);
+}
+
+.help-code .help-code-number {
+    color: var(--warning-text);
+}
+
+.help-code .help-code-comment,
+.help-code .help-code-prompt {
+    color: var(--text);
+}
+
+/* A placeholder the reader replaces, in the caution tone with a dashed underline, and the
+   note in the head that says to replace it. Neither adds width, so columns stay aligned. */
+.help-code .help-code-placeholder {
+    border-radius: var(--radius-xs);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    text-decoration: underline;
+    text-decoration-style: dashed;
+    text-decoration-color: var(--warning-border);
+    text-underline-offset: 3px;
+}
+
+.help-code-actions {
+    display: flex;
+    gap: var(--space-6);
+    align-items: center;
+}
+
+.help-code-note {
+    color: var(--warning-text);
+}
+
+/* Shots. Each shot carries both themes' files, and the page shows the one the app draws. A
+   shot is a button that opens it at its full size. */
+
+.help-figure--narrow {
+    max-width: 480px;
+}
+
+.help-body .help-figure--narrow {
+    margin-inline: auto;
+}
+
+.help-figure figcaption {
+    margin-top: var(--space-5);
+    color: var(--text);
+    font-size: var(--text-sm);
+    text-align: center;
+}
+
+.help-shot {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: none;
+    overflow: hidden;
+    cursor: zoom-in;
+}
+
+.help-shot:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.help-shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.help-shot .help-shot-light,
+[data-theme="light"] .help-shot .help-shot-dark {
+    display: none;
+}
+
+[data-theme="light"] .help-shot .help-shot-light {
+    display: block;
+}
+
+@media (prefers-color-scheme: light) {
+    [data-theme="auto"] .help-shot .help-shot-dark {
+        display: none;
+    }
+
+    [data-theme="auto"] .help-shot .help-shot-light {
+        display: block;
+    }
+}
+
+/* A shot at its full size, in a viewer. A click closes it. */
+.help-lightbox {
+    width: auto;
+    max-width: 96vw;
+    max-height: 94vh;
+}
+
+.help-lightbox-image {
+    display: block;
+    min-height: 0;
+    max-width: 100%;
+    max-height: calc(94vh - 64px);
+    object-fit: contain;
+    cursor: zoom-out;
+}
+
+/* Paper: the whole page, dark on light, with none of what a click does. layout.css gives a printed help page its height. */
+@media print {
+    .help-page {
+        --text: canvastext;
+        --text-emphasis: canvastext;
+        --text-muted: canvastext;
+        --accent-text: canvastext;
+        --bg-surface: canvas;
+        --bg-elevated: canvas;
+        --info-bg: canvas;
+        --warning-bg: canvas;
+        --accent-bg: canvas;
+        --border: graytext;
+
+        display: block;
+        padding: 0;
+        color-scheme: light;
+    }
+
+    .help-finder,
+    .help-page .settings-rail,
+    .help-page .help-pager,
+    .help-page .help-crumbs,
+    .help-page .btn,
+    .help-code-note {
+        display: none;
+    }
+
+    .help-page-head {
+        padding-top: 0;
+    }
+
+    .help-code pre {
+        white-space: pre-wrap;
+    }
+
+    .help-section-head,
+    .help-body h3 {
+        break-after: avoid;
+    }
+
+    .help-figure,
+    .help-code,
+    .help-body tr {
+        break-inside: avoid;
+    }
+}
+
+/* The Help page, as wide as a page and its rail */
+
+.help-page--index {
+    grid-template-columns: minmax(0, 1016px);
+}
+
+.help-index-top {
+    margin-bottom: var(--space-9);
+}
+
+.help-index-note,
+.help-index-count {
+    margin: 0 0 var(--space-10);
+}
+
+.help-index-count {
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+/* The help button's glyph in a sentence, in the button's color. */
+.help-index-note-glyph {
+    color: var(--ctl-ghost-text);
+}
+
+/* Start here: its pages two to a row, each led by its group's tile. */
+.help-start {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.help-start > li:nth-child(n + 3) {
+    border-top: 1px solid var(--border-muted);
+}
+
+.help-start > li:nth-child(even) {
+    border-left: 1px solid var(--border-muted);
+}
+
+.help-start-item {
+    display: flex;
+    gap: var(--space-5);
+    align-items: flex-start;
+    height: 100%;
+    padding: var(--space-6) var(--space-8);
+    text-decoration: none;
+}
+
+.help-start-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+/* A group's pages: the title in a column of its own and the description after it. */
+.help-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.help-list > li + li {
+    border-top: 1px solid var(--border);
+}
+
+.help-list-item {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: baseline;
+    padding: var(--space-4) var(--space-10);
+    text-decoration: none;
+}
+
+.help-list-item:hover,
+.help-start-item:hover {
+    background: var(--bg-hover);
+}
+
+.help-list-title {
+    color: var(--accent-text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.help-list-desc {
+    color: var(--text);
+    font-size: var(--text-label);
+    line-height: 1.45;
+}
+
+.help-list-item--child .help-list-title {
+    padding-left: var(--space-8);
+}
+
+/* A page a search found: its title, where it is, and the line that holds the words. */
+.help-list-item--hit {
+    display: block;
+}
+
+.help-list-place {
+    margin-left: var(--space-5);
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.help-list-item--hit .help-list-desc {
+    display: block;
+    margin-top: var(--space-1);
+}
+
+.help-list-item strong {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.help-list-overview {
+    display: block;
+    padding: var(--space-3) var(--space-10);
+    border-bottom: 1px solid var(--border-muted);
+    color: var(--text);
+    font-size: var(--text-label);
+    text-decoration: none;
+}
+
+.help-list-overview:hover {
+    background: var(--bg-hover);
+}
+
+.help-list-overview-icon {
+    margin-left: var(--space-2);
+    font-size: var(--text-caption);
+}
+
+.help-list-more {
+    padding: var(--space-3) var(--space-10) var(--space-4);
+    border-top: 1px solid var(--border);
+    font-size: var(--text-sm);
+}
+
+/* In the panel a page list is one column, and a description wraps under its title. */
+.help-panel-body .help-start {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.help-panel-body .help-start > li:nth-child(n + 2) {
+    border-top: 1px solid var(--border-muted);
+    border-left: 0;
+}
+
+.help-panel-body .help-list-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding-inline: var(--space-8);
+}
+
+.help-panel-body .help-list-overview {
+    padding-inline: var(--space-8);
+}
+
+.help-panel-body .help-list-item--child {
+    padding-inline-start: calc(var(--space-8) + var(--space-8));
+}
+
+.help-panel-body .help-list-item--child .help-list-title {
+    padding-left: 0;
+}
+
+.help-panel-body .help-list-more {
+    padding-inline: var(--space-8);
+}
+
+/* The contents rail folds into a strip on a narrow window, as every settings page's does. */
+@media (width < 960px) {
+    .help-finder {
+        position: sticky;
+        top: 0;
+        z-index: var(--z-content-header);
+        display: flex;
+        align-items: center;
+        gap: var(--space-6);
+        padding: var(--space-4) var(--space-8);
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-main);
+    }
+
+    .help-finder-form {
+        flex: 1;
+        min-width: 0;
+        max-width: 360px;
+    }
+
+    .help-page--index .help-index-top {
+        position: sticky;
+        top: 0;
+        z-index: var(--z-content-header);
+        padding-block: var(--space-4);
+        background: var(--bg-main);
+    }
+
+    /* A heading a link leads to stops under the bar. */
+    .help-page .help-body [id] {
+        scroll-margin-top: calc(var(--space-14) + var(--space-8));
+    }
+
+    .help-page {
+        grid-template-columns: minmax(0, 1fr);
+        padding-inline-start: var(--space-8);
+    }
+
+    .help-page .help-page-rail {
+        grid-column: 1;
+        grid-row: 2;
+        position: static;
+        max-height: none;
+        margin-top: 0;
+    }
+
+    .help-start {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .help-start > li:nth-child(n + 2) {
+        border-top: 1px solid var(--border-muted);
+        border-left: 0;
+    }
+
+    .help-list-item {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-1);
+    }
+}

@@ -1,0 +1,430 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Config\Cli\RunOptions;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Library\TitleTags\TitleTagTaskScope;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
+use App\Tasks\Batch\Processors\BatchProcessorFactory;
+use App\Tasks\Cli\BatchTaskFinalizer;
+use App\Tasks\Cli\CliTaskCatalog;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\History\JobSettingsRepository;
+use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Support\BatchRunStages;
+use App\Tasks\Execution\Support\StaleTargetResolver;
+use App\Tasks\Execution\Support\TaskOptionApplier;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\Support\TaskTargetExpander;
+use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
+use App\Tasks\Plans\PlanInterface;
+use App\Tasks\Plans\TaskPlanRegistry;
+use App\Tasks\Scripts\ScriptTaskLoader;
+
+/**
+ * Runs a user or batch task in-process under TaskWorkerService.
+ *
+ * It calls BatchProcessorFactory::create() directly. Live batch signals, covering
+ * discovery, per-file progress and per-row status, are delivered through an explicit
+ * WorkerBatchProgressListener built per run.
+ *
+ * Post-task finalization, covering the mediainfo populate, the Servarr sync and the row
+ * events, is delegated to BatchTaskFinalizer.
+ */
+final class BatchTaskAdapter implements ExecutableTask
+{
+    public function __construct(
+        private readonly CliTaskCatalog                     $cliTaskCatalog,
+        private readonly ScriptTaskLoader                   $scriptTaskLoader,
+        private readonly BatchProcessorFactory              $batchProcessorFactory,
+        private readonly RunOptions                         $runOptions,
+        private readonly BatchTaskFinalizer                 $batchTaskFinalizer,
+        private readonly WorkerBatchProgressListenerFactory $workerProgressListenerFactory,
+        private readonly TaskTargetExpander                 $targetPathResolver,
+        private readonly StaleTargetResolver                $staleTargetResolver,
+        private readonly TaskPlanRegistry                   $taskPlanRegistry,
+        private readonly TaskOptionApplier                  $taskOptionApplier,
+        private readonly JobSettingsRepository              $jobSettingsRepository,
+        private readonly LoggerInterface                    $logger,
+        private readonly ResultHandler                      $resultHandler,
+        private readonly ?TitleTagTaskScope                 $titleTagTaskScope = null,
+        private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
+    ) {}
+
+    /** @return Result<null> */
+    public function validate(TaskExecutionContext $context): Result
+    {
+        $runOptions = $context->getConfig();
+        $hasTargetPaths = isset($runOptions['target_paths'])
+            && is_array($runOptions['target_paths'])
+            && array_values(array_filter(
+                array_map(static fn(mixed $p): string => \App\Core\Utils\Cast::toString($p), $runOptions['target_paths']),
+                static fn(string $p): bool => $p !== '',
+            )) !== [];
+        $runAll = (bool) ($runOptions['run_all'] ?? false);
+
+        if (!$hasTargetPaths && !$runAll) {
+            return Result::invalidArgumentFailure(
+                'This task needs a path. Add one under Target Paths.',
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<\App\Tasks\Execution\Models\TaskRunSummary|null> */
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $taskKey = $context->getTaskKey();
+        $this->logger->debug('execute: task=' . $taskKey . ' jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
+        $runOptions = $context->getConfig();
+        /** @var string[] $targetPaths */
+        $targetPaths = isset($runOptions['target_paths']) && is_array($runOptions['target_paths'])
+            ? array_map(static fn(mixed $p): string => \App\Core\Utils\Cast::toString($p), $runOptions['target_paths'])
+            : [];
+
+        $definition = $this->cliTaskCatalog->userTask($taskKey);
+        if ($definition === null) {
+            return Result::invalidArgumentFailure(
+                'Task not found in user tasks: ' . $taskKey,
+                LogLevel::Error,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var array<string, mixed> $defaults */
+        $defaults = $definition->getDefaultOptions();
+
+        // Apply the task's attribute defaults, then the merged per-run options, which are
+        // the preset plus per-job overrides such as the Run Task panel's fields or an API
+        // call's options. It goes through the same applier the CLI uses, because the
+        // two front doors had already drifted once. Passing the full context config is safe
+        // by construction: setScriptDefaults() ignores keys it does not know, such as
+        // target_paths, sets run_all on the run, and TaskRunOptions is how a task-specific key like
+        // embed-subtitles' subtitle_extensions reaches the task. The options are seeded there rather
+        // than on Config deliberately, because that singleton outlives the job and these
+        // options do not.
+        // The task monitor compares each value the run used with the default it would have
+        // had, which can change after the run, so the defaults are read before the run's own
+        // options land and recorded once they are known to apply. A failed write costs the
+        // monitor its sources and not the run.
+        $defaultsInEffect = $this->taskOptionApplier->defaultsInEffect($defaults);
+
+        $applied = $this->taskOptionApplier->apply($defaults, $runOptions);
+        $this->resultHandler->log($applied, __METHOD__);
+        if ($applied->isFailure()) {
+            return $applied;
+        }
+        // File List Source's Automatic reads who started the run, which the job records, and the
+        // banner says a retry or a real run kept the File List Source of the run it repeats. The
+        // trigger source tells the subtitle file a Bazarr run registers as Bazarr's download.
+        $this->runOptions->setStartedByPersonOrSchedule($context->startedByPersonOrSchedule());
+        $this->runOptions->setStartedBySchedule($context->belongsToASchedule());
+        $this->runOptions->setTriggerSource($context->getTriggerSource());
+        $this->runOptions->setRetriedJobId($context->getRetryOfJobId());
+        $this->runOptions->setReadsDetailedMediaInfoFirst($context->readsDetailedMediaInfoFirst());
+        $this->runOptions->setRealRunOfJobId($context->getRealRunOfJobId());
+
+        if ($context->getJobId() > 0) {
+            $this->jobSettingsRepository->record($context->getJobId(), $defaultsInEffect)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        $built = $this->scriptTaskLoader->instantiate($definition)->log($this->resultHandler, __METHOD__);
+        if ($built->isFailure()) {
+            return $built;
+        }
+        $processorInterface = $built->getValue();
+        if (!($processorInterface instanceof \App\Tasks\Batch\Contracts\ProcessorInterface)) {
+            return Result::logicFailure(
+                'Task class does not implement ProcessorInterface: ' . $definition->getClassName(),
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        if ($processorInterface instanceof \App\Tasks\Batch\Processors\AbstractBatchProcessor) {
+            $prepared = $processorInterface->prepareDiscovery();
+            $this->resultHandler->log($prepared, __METHOD__);
+            if ($prepared->isFailure()) {
+                return $prepared;
+            }
+        }
+
+        $reporter->emit('running', 5, 'Starting batch task: ' . $definition->getLabel(), null, 'info');
+
+        // A plan-driven job carries a validated plan envelope. Hydrate it into the task's
+        // DTO, re-resolve each entry's launch-time path to its current live file with the
+        // same stale-target logic as below, seed the per-worker registry so processItem()
+        // can look its entry up by resolved path, and drive discovery from the plan's
+        // resolved paths. The plan is the discovery here.
+        $rawPlan = $context->getPlan();
+        $planClass = $definition->getPlanClass();
+        $planSeeded = false;
+        if ($rawPlan !== [] && $planClass !== null) {
+            if (!is_a($planClass, PlanInterface::class, true)) {
+                return Result::logicFailure(
+                    'planClass ' . $planClass . ' for task ' . $taskKey . ' does not implement PlanInterface.',
+                )->withCategory(LogCategory::forClass(self::class));
+            }
+            $planResult = $planClass::fromArray($rawPlan)->log($this->resultHandler, __METHOD__);
+            if ($planResult->isFailure()) {
+                return $planResult;
+            }
+            $planDto = $planResult->getValue();
+
+            // Before any path of the plan is asked on disk, because a file that is not at its
+            // path is dropped from the run, and this is where a task puts one back.
+            if ($processorInterface instanceof \App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface) {
+                $processorInterface->restorePlannedSources($planDto);
+            }
+
+            $staleJobId = (int) trim((string) getenv('TASK_JOB_ID'));
+            $launchPaths = $planDto->targetPaths();
+            $resolvedPaths = $launchPaths;
+            if ($definition->resolvesStaleTargets()) {
+                $resolvedPaths = $this->resolveStalePlanPaths($planDto, $processorInterface, $taskKey, $staleJobId);
+            }
+
+            $entriesByResolvedPath = [];
+            foreach ($planDto->entries() as $i => $planEntry) {
+                $resolvedPath = $resolvedPaths[$i] ?? $planEntry->targetPath();
+                $entriesByResolvedPath[$resolvedPath] = $planEntry;
+            }
+            $this->taskPlanRegistry->initialize($planDto, $entriesByResolvedPath);
+            $targetPaths = array_values($resolvedPaths);
+            $planSeeded = true;
+        }
+
+        // Re-resolve any missing file target to its current live file for the same durable
+        // identity, before sidecar and target resolution, so a webhook-chain task whose
+        // file an earlier task already renamed processes the renamed file instead of dying
+        // on "file not found". An existing file or directory is never re-resolved. A task
+        // opts out with #[Task] resolvesStaleTargets=false. A plan-driven job already
+        // re-resolved its entry paths above.
+        if (!$planSeeded && $definition->resolvesStaleTargets()) {
+            $staleJobId = (int) trim((string) getenv('TASK_JOB_ID'));
+            $targetPaths = $this->staleTargetResolver->resolve($targetPaths, $taskKey, $staleJobId);
+        }
+
+        // Expand raw targets into the concrete files this task runs on, with opt-in sidecar
+        // resolution. It reads include_extensions from Config, the same list FileFilter applies
+        // downstream, so the acceptance decision here can never disagree with the actual
+        // filter. The task defaults are already on Config by this point, put there by the
+        // setScriptDefaults call above.
+        $targetPaths = $this->targetPathResolver->resolve(
+            $targetPaths,
+            $definition->resolvesSidecars(),
+            $this->runOptions->getIncludeExtensions(),
+        );
+
+        $requiredTitleTags = is_array($runOptions['required_title_tags'] ?? null)
+            ? $runOptions['required_title_tags']
+            : [];
+        $excludedTitleTags = is_array($runOptions['excluded_title_tags'] ?? null)
+            ? $runOptions['excluded_title_tags']
+            : [];
+        if (($requiredTitleTags !== [] || $excludedTitleTags !== []) && $this->titleTagTaskScope !== null) {
+            // A whole-scope run asks the tags across every library, and the tagged files then
+            // are the run's whole scope. Its run_all is cleared, so a run whose tags match
+            // nothing fails with "No directories or files to process" below.
+            $wholeLibrary = $targetPaths === [] && $this->runOptions->isRunAll();
+            $tagScope = $this->titleTagTaskScope->resolve(
+                array_values($targetPaths),
+                $requiredTitleTags,
+                $excludedTitleTags,
+                Cast::toString($runOptions['required_title_tag_mode'] ?? 'any'),
+                $wholeLibrary,
+            )->log($this->resultHandler, __METHOD__);
+            if ($tagScope->isFailure()) {
+                return $tagScope;
+            }
+            $targetPaths = $tagScope->getValue()['paths'];
+            if ($wholeLibrary) {
+                $this->runOptions->setScriptDefaults(['run_all' => false]);
+            }
+            $reporter->emit(
+                'running',
+                4,
+                $tagScope->getMessage(),
+                null,
+                'info',
+                ['tag_scope_excluded' => $tagScope->getValue()['excluded']],
+            );
+        }
+
+        // Set the target paths on Config so the batch processor processes only the scoped
+        // directories and files rather than every configured library path. They are split
+        // into files and directories so an individual file path is not treated as a
+        // directory, which makes FileSearch skip it as an invalid directory.
+        if ($targetPaths !== []) {
+            $files = [];
+            $dirs = [];
+            foreach ($targetPaths as $p) {
+                if (is_dir(WindowsLongPath::forPhp($p))) {
+                    $dirs[] = $p;
+                } else {
+                    $files[] = $p;
+                }
+            }
+            $this->runOptions->setScriptDefaults([
+                'files' => $files,
+                'directories' => $dirs,
+            ]);
+        }
+
+        // A processor that answers for whole folders does so before discovery, and a run with
+        // nothing left ends here rather than walking every file of a library.
+        $settles = $processorInterface instanceof \App\Tasks\Batch\Contracts\SettlesFoldersInterface ? $processorInterface : null;
+        if ($settles !== null) {
+            $scope = $this->runOptions->getDirectories();
+            $left = $settles->settleFolders(array_values($scope));
+            $sentence = $settles->closingSentence();
+            if ($left === [] && $this->runOptions->getFiles() === [] && $sentence !== null) {
+                $this->logger->info($sentence, LogCategory::forClass(self::class));
+                return Result::successWithObject(new TaskRunSummary(
+                    total          : 0,
+                    evaluated      : 0,
+                    failed         : 0,
+                    skipped        : 0,
+                    changed        : 0,
+                    closingSentence: $sentence,
+                    scopeIncomplete: $settles->leftFoldersUnsettled(),
+                ), $sentence, LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+            }
+            if ($scope !== []) {
+                $this->runOptions->setScriptDefaults(['directories' => $left]);
+            }
+        }
+
+        // A safety guard. With both the directories and the files empty, the batch processor
+        // would run against every configured library path, so this aborts unless the run
+        // asked for that with run_all.
+        $dirs = $this->runOptions->getDirectories();
+        $files = $this->runOptions->getFiles();
+        if ($dirs === [] && $files === [] && !$this->runOptions->isRunAll()) {
+            return Result::invalidArgumentFailure(
+                'The paths of this run name no folder and no file, so nothing is worked on.',
+                LogLevel::Error,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        try {
+            // Bridge live batch signals, covering per-file progress, per-row status and
+            // discovery, to Mercure and the task reporter through an explicit listener.
+            // Nothing survives past this run.
+            $taskJobId = (int) trim((string) getenv('TASK_JOB_ID'));
+            $primaryPath = $targetPaths[0] ?? null;
+
+            // Every batch run reports the engine's stage checklist, which the task monitor
+            // shows beside the files. Each progress write carries its snapshot. A task that
+            // changes no file asks no connection afterwards, so it has no row for it.
+            $stages = new BatchRunStages($definition->mutatesFiles()
+                && ($this->runOptions->isAskConnectionsToRescan() || Cast::toBool($rawPlan['ask_connections_to_rescan'] ?? false)));
+            $reporter->setStageSnapshotProvider(static fn() => $stages->snapshot());
+
+            $progressListener = $this->workerProgressListenerFactory->create(
+                $reporter,
+                $taskJobId,
+                $taskKey,
+                $primaryPath,
+                $stages,
+            );
+
+            $this->libraryChangeBroadcaster?->setUpdateObserver(
+                function (bool $starting, string $path) use ($progressListener): void {
+                    try {
+                        if ($starting) {
+                            $progressListener->onUpdateStarted($path);
+                        } else {
+                            $progressListener->onUpdateFinished();
+                        }
+                    } catch (\Throwable $e) {
+                        $this->logger->warning('Update progress failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+                    }
+                },
+            );
+            try {
+                $this->batchProcessorFactory
+                    ->create($processorInterface, $progressListener)
+                    ->run($taskJobId);
+            } finally {
+                $this->libraryChangeBroadcaster?->setUpdateObserver(null);
+            }
+
+            $stages->processed();
+            $reporter->emit('running', 95, 'Task processing is complete. Finalizing the task.', null, 'info');
+
+            // The finalizer persists the result counts and the row events and returns the
+            // typed run summary. TaskWorkerService, the single lifecycle authority, marks
+            // terminal status and emits the one terminal progress event from this payload.
+            // This adapter never emits 'completed' itself.
+            if ($taskJobId <= 0) {
+                return Result::success('Task is complete. There is no task ID, so there is nothing to finalize.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            }
+
+            $finalizeResult = $this->batchTaskFinalizer->finalize($taskJobId, $taskKey, $context->belongsToASchedule())
+                ->log($this->resultHandler, __METHOD__);
+            // The worker's terminal write reads the snapshot once more, so the finished
+            // checklist is what the monitor shows afterwards.
+            $stages->finished();
+            if ($finalizeResult->isFailure()) {
+                // Counts and row events failing to persist is a real failure rather than
+                // best-effort side work, so it propagates.
+                return $finalizeResult;
+            }
+
+            $summary = $finalizeResult->getValue();
+            $sentence = $settles?->closingSentence();
+            if ($sentence !== null && $summary->failed === 0 && $summary->deferred === 0 && $summary->runTimeLimitReachedSeconds === 0) {
+                $summary = $summary->withClosingSentence($sentence);
+            }
+
+            return Result::successWithObject($summary, 'Task completed.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+
+        } catch (\Throwable $e) {
+            $this->logger->error('Task failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $reporter->emit('failed', 0, 'Task failed: ' . $e->getMessage(), null, 'error');
+            return Result::runtimeFailure('Task failed: ' . $e->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+    }
+
+    /**
+     * The plan's paths with each file that is no longer at its path traded for the live file of the
+     * same identity, as {@see StaleTargetResolver} finds it, except a file the task says it knows
+     * the place of. A split whose stopped install sent the original to the trash leaves the
+     * original's row at a path that holds nothing, and trading that path for another live file of
+     * the same item, such as the original's NFO file, would make Accept finish the split on the
+     * NFO file's row. The registry is seeded with the plan's own paths first, because the task
+     * finds a file's place through its plan entry.
+     *
+     * @return list<string>
+     */
+    private function resolveStalePlanPaths(PlanInterface $plan, object $processor, string $taskKey, int $jobId): array
+    {
+        $launchPaths = array_values($plan->targetPaths());
+        $entries = [];
+        foreach ($plan->entries() as $i => $entry) {
+            $entries[$launchPaths[$i] ?? $entry->targetPath()] = $entry;
+        }
+        $this->taskPlanRegistry->initialize($plan, $entries);
+
+        $resolved = [];
+        foreach ($launchPaths as $path) {
+            $resolved[] = $processor instanceof RelocatesSourcesInterface && $processor->relocatedSource($path) !== null
+                ? $path
+                : ($this->staleTargetResolver->resolve([$path], $taskKey, $jobId)[0] ?? $path);
+        }
+
+        return $resolved;
+    }
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  The polkit action behind the claim page's Enter the Claim Code button in the desktop window.
+
+  The window runs `pkexec /opt/tabularr/desktop/tabularr-claim`, and pkexec finds this action by
+  the helper's path in the exec.path annotation. The helper takes no arguments and prints one
+  file, the code a fresh install waits for, so the action allows reading that file and nothing
+  else. It is an action of its own, apart from starting the Server, so a password given for a
+  start never reads the code.
+
+  Every caller needs an administrator's password, and it is asked every time, because whoever
+  enters the code claims the install.
+
+  The package installs it at /usr/share/polkit-1/actions/, and docs/DESKTOP.md "Linux" covers it.
+-->
+<policyconfig>
+  <vendor>Tabularr</vendor>
+  <vendor_url>https://tabularr.com</vendor_url>
+  <icon_name>com.tabularr.tabularr</icon_name>
+
+  <action id="com.tabularr.tabularr.claim">
+    <description>Enter Tabularr's claim code</description>
+    <message>Authentication is required to read Tabularr's claim code and set up Tabularr.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/tabularr/desktop/tabularr-claim</annotate>
+  </action>
+</policyconfig>

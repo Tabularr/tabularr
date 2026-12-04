@@ -1,0 +1,22 @@
+{
+    "version": "3.54.1",
+    "source_id": "2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6ca76",
+    "url": "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
+    "sha3_256": "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30",
+    "compile_flags": ["/Zi", "/MD", "/guard:cf", "/Zc:inline", "/Ox", "/W3", "/GF", "/GL", "/Gw"],
+    "link_flags": ["/GUARD:CF", "/INCREMENTAL:NO", "/NXCOMPAT", "/DYNAMICBASE", "/LTCG"],
+    "defines": [
+        "SQLITE_THREADSAFE=1",
+        "SQLITE_ENABLE_FTS3=1",
+        "SQLITE_ENABLE_FTS4=1",
+        "SQLITE_ENABLE_FTS5=1",
+        "SQLITE_ENABLE_JSON1=1",
+        "SQLITE_ENABLE_COLUMN_METADATA=1",
+        "SQLITE_ENABLE_DBSTAT_VTAB=1",
+        "SQLITE_ENABLE_MATH_FUNCTIONS=1",
+        "SQLITE_ENABLE_PERCENTILE=1",
+        "SQLITE_ENABLE_RTREE=1",
+        "SQLITE_CORE=1",
+        "SQLITE_API=__declspec(dllexport)"
+    ]
+}

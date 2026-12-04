@@ -1,0 +1,349 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Artwork;
+
+use App\Config\Model\MediaKind;
+use App\Config\Model\MetadataSource;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\FolderListing;
+use App\Core\Files\LongNamePolicy;
+use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\TransferOptions;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\ImageCache\ArtworkFetchDiagnostics;
+use App\ImageCache\ImageBytes;
+use App\Library\Cleanup\TrashFolder;
+use App\Library\Cleanup\TrashPathProvider;
+use App\Library\Extensions\FileTypeService;
+use App\Library\Files\MediaFileRepository;
+use App\Library\Files\TrashCopyRole;
+use App\Library\Files\TrashRecordHint;
+use App\Library\Models\ArtworkKind;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Scanner\FilmFileRole;
+use App\Library\Scanner\FilmFileRoleParser;
+use App\Library\TitleTags\TitleTagPolicyService;
+use App\MediaServer\MediaServerService;
+
+/** Saves one title's original artwork through the library file-transfer boundary. */
+final readonly class ArtworkExporter
+{
+    public function __construct(
+        private TitleArtworkResolver $resolver,
+        private ArtworkSourceRepository $sources,
+        private MediaFileRepository $files,
+        private TitlePathResolver $titlePaths,
+        private FileTransfer $transfer,
+        private TrashPathProvider $trashPaths,
+        private ResultHandler $resultHandler,
+        private ByteFormatter $bytes,
+        private LongNamePolicy $longNamePolicy,
+        private FilmFileRoleParser $filmFileRoles,
+        private TitleTagPolicyService $titleTagPolicies,
+    ) {}
+
+    /** @param array<int, string> $files File paths keyed by media file id. */
+    public function export(string $titlePath, array $files, ArtworkExportOptions $options, bool $dryRun): ArtworkExportResult
+    {
+        $title = $this->sources->resolveTitle($titlePath);
+        if ($title === null) {
+            return new ArtworkExportResult(details: [['text' => 'No library title could be resolved', 'action' => 'kept']]);
+        }
+        $progress = new ArtworkExportProgress();
+        $kind = $title['kind'];
+        $looseFile = is_file(WindowsLongPath::forPhp($titlePath));
+        if ($looseFile && $kind !== MediaKind::Movie) {
+            return new ArtworkExportResult(details: [['text' => 'The title has no folder of its own, so no artwork was saved', 'action' => 'kept']]);
+        }
+        $beside = $kind === MediaKind::Movie && ($options->location === 'beside_file' || $looseFile);
+        if ($looseFile && $options->location !== 'beside_file') {
+            $progress->details[] = ['text' => 'The movie has no title folder of its own; artwork uses the video filename', 'action' => 'fact'];
+        }
+        foreach ($options->kinds as $art) {
+            if ($kind === MediaKind::Music && $art !== ArtworkKind::Poster) {
+                continue;
+            }
+            $name = $kind === MediaKind::Music ? $options->albumCoverName : $options->names[$art->value];
+            $targets = [];
+            if (!$beside) {
+                $targets[] = PathNormalizer::join($titlePath, $name);
+            } else {
+                foreach ($files as $path) {
+                    if (FileTypeService::getCategory(pathinfo($path, PATHINFO_EXTENSION)) !== FileTypeService::CATEGORY_VIDEO) {
+                        continue;
+                    }
+                    // Only the film takes an artwork set. An extra and a disc's own clips do not.
+                    if ($this->filmFileRoles->parse($path, $titlePath) !== FilmFileRole::Feature) {
+                        continue;
+                    }
+                    $base = pathinfo($path, PATHINFO_FILENAME);
+                    $targets[] = PathNormalizer::join(dirname($path), $base . ($art === ArtworkKind::Poster ? '' : '-' . $name));
+                }
+            }
+            $this->exportKind($title['id'], $art, $targets, $options, $dryRun, '', null, $progress, $kind === MediaKind::Music);
+        }
+        if ($kind === MediaKind::Series && $options->seasonPosters) {
+            $seasons = $this->files->findPrimarySeasonsByIds(array_keys($files))->log($this->resultHandler, __METHOD__);
+            if ($seasons->isFailure()) {
+                $progress->details[] = ['text' => 'Season posters: could not read the files\' seasons', 'action' => 'kept'];
+            } else {
+                if ($seasons->getValue() === []) {
+                    $progress->details[] = ['text' => 'Season posters: no primary season could be resolved', 'action' => 'kept'];
+                }
+                /** @var array<int, array{number: int, folders: array<string, string>}> $groups */
+                $groups = [];
+                foreach ($seasons->getValue() as $fileId => $season) {
+                    $volumeId = $season['volume_id'];
+                    $groups[$volumeId] ??= ['number' => $season['season'], 'folders' => []];
+                    $folder = $this->seasonDirectory($files[$fileId], $titlePath);
+                    if ($folder !== null) {
+                        $groups[$volumeId]['folders'][PathNormalizer::onDiskKey($folder)] = $folder;
+                    }
+                }
+                foreach ($groups as $volumeId => $season) {
+                    $prefix = 'Season ' . $season['number'] . ': ';
+                    if ($season['folders'] === []) {
+                        $progress->details[] = ['text' => $prefix . 'skipped because Plex reads season posters only inside a season folder', 'action' => 'kept'];
+                        continue;
+                    }
+                    $targets = array_map(static fn(string $folder): string => PathNormalizer::join($folder, $options->seasonName($season['number'])), array_values($season['folders']));
+                    $this->exportKind($title['id'], ArtworkKind::Poster, $targets, $options, $dryRun, $prefix, $volumeId, $progress);
+                }
+            }
+        }
+        return $progress->build();
+    }
+
+    /** The deepest recognized season directory below this title. */
+    private function seasonDirectory(string $path, string $titlePath): ?string
+    {
+        $token = $this->titlePaths->extractSeasonFolder($path);
+        if ($token === null) {
+            return null;
+        }
+        $parent = dirname($path);
+        while (PathNormalizer::isAncestorOrEqualOnDisk($titlePath, $parent) && !PathNormalizer::equalsOnDisk($titlePath, $parent)) {
+            if (basename($parent) === $token) {
+                return $parent;
+            }
+            $parent = dirname($parent);
+        }
+        return null;
+    }
+
+    /** Fetches one kind once and installs it at every requested basename.
+     * @param list<string> $targets
+     */
+    private function exportKind(int $titleId, ArtworkKind $kind, array $targets, ArtworkExportOptions $options, bool $dryRun, string $prefix, ?int $volumeId, ArtworkExportProgress $progress, bool $album = false): void
+    {
+        if ($targets === []) {
+            return;
+        }
+        $pending = [];
+        foreach ($targets as $target) {
+            $existing = $this->existingFiles($target);
+            if ($existing !== [] && $options->existingFiles === 'skip') {
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . implode(', ', array_map(basename(...), $existing)), 'action' => 'kept'];
+                continue;
+            }
+            $protection = $this->protectionOf($existing);
+            if ($protection !== null) {
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . implode(', ', array_map(basename(...), $existing)) . ', ' . $protection, 'action' => 'kept'];
+                continue;
+            }
+            $pending[$target] = $existing;
+        }
+        if ($pending === []) {
+            return;
+        }
+        if ($volumeId !== null && $options->source === MetadataSource::SERVARR) {
+            $progress->details[] = ['text' => $prefix . 'Media managers hold no season art', 'action' => 'kept'];
+            return;
+        }
+        $diagnostics = new ArtworkFetchDiagnostics();
+        $source = $options->source === 'automatic' ? null : $options->source;
+        $resolved = $volumeId === null
+            ? $this->resolver->resolve($titleId, $kind, true, $source, $diagnostics)
+            : $this->resolver->resolveSeason($volumeId, $source, $diagnostics, $titleId, true);
+        foreach ($diagnostics->errors as $error) {
+            $progress->details[] = ['text' => $prefix . $error, 'action' => 'fact'];
+        }
+        if ($resolved === null) {
+            $label = match ($kind) {
+                ArtworkKind::Poster => $album ? 'album cover' : ($volumeId === null ? 'poster' : 'season poster'), ArtworkKind::Fanart => 'background', ArtworkKind::Banner => 'banner', ArtworkKind::ClearLogo => 'clear logo', ArtworkKind::SquareArt => 'square art',
+            };
+            $message = $source === null ? 'No ' . $label . ' on any source' : ($source === MetadataSource::SERVARR ? 'Media manager' : MediaServerService::tryFrom($source)?->label() ?? $source) . ' has no ' . $label;
+            $progress->details[] = ['text' => $prefix . $message, 'action' => 'kept'];
+            return;
+        }
+        $image = ImageBytes::inspect($resolved->image->body);
+        if ($image->extension === null) {
+            $progress->details[] = ['text' => $prefix . $image->format . ' from ' . $resolved->sourceName . ' was not written because Plex cannot read it', 'action' => 'kept'];
+            return;
+        }
+        foreach ($pending as $base => $existing) {
+            $path = $base . '.' . $image->extension;
+            if ($options->existingFiles === 'different' && count($existing) === 1 && @file_get_contents(WindowsLongPath::forPhp($existing[0])) === $resolved->image->body) {
+                $progress->details[] = ['text' => $prefix . 'Kept the existing ' . basename($existing[0]) . ' because the bytes are identical', 'action' => 'kept'];
+                continue;
+            }
+            // Artwork names must retain their server convention or their pairing with the video.
+            $fits = $this->longNamePolicy->fit($path, pairedSidecar: true)->log($this->resultHandler, __METHOD__);
+            if ($fits->isFailure()) {
+                $progress->failed = true;
+                $progress->details[] = ['text' => $prefix . 'Could not write ' . basename($path) . ': ' . $fits->getMessage(), 'action' => 'fact'];
+                continue;
+            }
+            if ($dryRun) {
+                $progress->wouldWrite = true;
+                $progress->details[] = ['text' => $prefix . ($existing === [] ? 'Would write ' : 'Would replace ') . basename($path) . ' from ' . $resolved->sourceName, 'action' => 'fact'];
+                continue;
+            }
+            if (!$this->install($path, $existing, $resolved->image->body, $prefix, $progress)) {
+                $progress->failed = true;
+                continue;
+            }
+            $progress->written[] = $path;
+            $verb = match (true) {
+                $existing === [] => 'Wrote ',
+                $existing === [$path] => 'Replaced ',
+                default => 'Replaced ' . implode(', ', array_map(basename(...), $existing)) . ' with ',
+            };
+            $progress->details[] = ['text' => $prefix . $verb . basename($path) . ' from ' . $resolved->sourceName . ', ' . $image->width . ' × ' . $image->height . ', ' . $this->bytes->format(strlen($resolved->image->body)), 'action' => $existing === [] ? 'added' : 'changed'];
+        }
+    }
+
+    /**
+     * Why a safety policy keeps these images from being replaced, or null. Policies that cannot
+     * be read keep them too.
+     *
+     * @param list<string> $existing
+     */
+    private function protectionOf(array $existing): ?string
+    {
+        foreach ($existing as $path) {
+            $protection = $this->titleTagPolicies->protectionFromReplacement($path)->log($this->resultHandler, __METHOD__);
+            if ($protection->isFailure()) {
+                return 'because the safety policies could not be read';
+            }
+            $named = $protection->getValue();
+            if ($named !== null) {
+                return 'protected by the safety policy "' . $named->policyName . '"';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Writes the new image beside the folder's images, then trashes the ones it replaces and
+     * moves it into place. A failed write leaves every old image where it was, and a failed
+     * move puts the trashed ones back, so Replace never leaves the name empty.
+     *
+     * @param list<string> $existing
+     */
+    private function install(string $path, array $existing, string $body, string $prefix, ArtworkExportProgress $progress): bool
+    {
+        $tempDir = TempDirectoryNames::outputTempDirectoryFor(dirname($path));
+        $tempImage = $tempDir . '/' . basename($path);
+        $failed = static function (string $text) use ($progress, $prefix): bool {
+            $progress->details[] = ['text' => $prefix . $text, 'action' => 'fact'];
+
+            return false;
+        };
+        if ($this->transfer->createDirectory($tempDir)->log($this->resultHandler, __METHOD__)->isFailure()) {
+            return $failed('Could not write ' . basename($path) . ': the work folder beside it could not be created');
+        }
+        try {
+            $saved = $this->transfer->writeFile($tempImage, $body, TransferOptions::labeled('write-artwork-files'))->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                return $failed('Could not write ' . basename($path) . ': ' . $saved->getMessage());
+            }
+            // Every image the new one replaces goes to the trash, the one of the same name
+            // included, so Restore in the trash brings any of them back.
+            $trashed = [];
+            foreach ($existing as $old) {
+                $moved = $this->trash($old, $path)->log($this->resultHandler, __METHOD__);
+                if ($moved->isFailure()) {
+                    $this->putBack($trashed);
+                    return $failed('Could not trash ' . basename($old) . ': ' . $moved->getMessage());
+                }
+                $trashed[$old] = $moved->getValue();
+            }
+            $installed = $this->transfer->rename($tempImage, $path)->log($this->resultHandler, __METHOD__);
+            if ($installed->isFailure()) {
+                $this->putBack($trashed);
+                return $failed('Could not write ' . basename($path) . ': ' . $installed->getMessage());
+            }
+            array_push($progress->trashed, ...array_keys($trashed));
+
+            return true;
+        } finally {
+            if (is_file(WindowsLongPath::forPhp($tempImage))) {
+                @unlink(WindowsLongPath::forPhp($tempImage));
+            }
+            @rmdir(WindowsLongPath::forPhp($tempDir));
+        }
+    }
+
+    /**
+     * Moves one image to its trash path, set aside for the image that takes `$takenBy`.
+     *
+     * @return Result<string> The trash path it now lies at.
+     */
+    private function trash(string $old, string $takenBy): Result
+    {
+        $setAside = new TrashRecordHint(role: TrashCopyRole::REPLACED, originalPath: $old, takenBy: $takenBy);
+        $target = $this->trashPaths->getTrashFile($old, TrashFolder::ofTheRun(), $setAside)->log($this->resultHandler, __METHOD__);
+        if ($target->isFailure()) {
+            return $target;
+        }
+        $folder = $this->transfer->createDirectory(dirname($target->getValue()))->log($this->resultHandler, __METHOD__);
+        if ($folder->isFailure()) {
+            return Result::fileSystemFailure('the artwork trash folder could not be created')->withCause($folder);
+        }
+        $moved = $this->transfer->move($old, $target->getValue(), TransferOptions::labeled('trash-artwork'))->log($this->resultHandler, __METHOD__);
+
+        return $moved->isFailure() ? $moved : Result::successWithString($target->getValue());
+    }
+
+    /** @param array<string, string> $trashed Trash paths keyed by the place each image came from. */
+    private function putBack(array $trashed): void
+    {
+        foreach ($trashed as $old => $trashPath) {
+            $this->transfer->move($trashPath, $old, TransferOptions::labeled('restore-artwork'))->log($this->resultHandler, __METHOD__);
+        }
+    }
+
+    /**
+     * All accepted image extensions matching this basename under filesystem equality.
+     * @return list<string>
+     */
+    private function existingFiles(string $base): array
+    {
+        $directory = dirname($base);
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp($directory));
+        if ($entries === false) {
+            return [];
+        }
+        $found = [];
+        foreach ($entries as $entry) {
+            $extension = strtolower(pathinfo($entry, PATHINFO_EXTENSION));
+            if (!in_array($extension, ['jpg', 'jpeg', 'png', 'tbn'], true)) {
+                continue;
+            }
+            $path = PathNormalizer::join($directory, $entry);
+            if (PathNormalizer::equalsOnDisk(PathNormalizer::join($directory, pathinfo($entry, PATHINFO_FILENAME)), $base) && is_file(WindowsLongPath::forPhp($path))) {
+                $found[] = $path;
+            }
+        }
+        sort($found);
+        return $found;
+    }
+}

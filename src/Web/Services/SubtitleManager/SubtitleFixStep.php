@@ -1,0 +1,245 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services\SubtitleManager;
+
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Fixing\FixChangeKind;
+use App\MediaProcessing\Subtitles\Fixing\FixPreview;
+use App\MediaProcessing\Subtitles\Fixing\FixPreviewGroup;
+use App\MediaProcessing\Subtitles\Fixing\FixReason;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
+use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
+use App\Realtime\Mercure\MercureSettings;
+use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\SubtitleApply\SubtitleApplyAction;
+use App\Tasks\SubtitleApply\SubtitleApplyGates;
+use App\Tasks\SubtitleApply\SubtitleApplyRequest;
+use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Tasks\User\Subtitles\FixEmbeddedSubtitles;
+use App\Web\Presenters\Diff\CueDiff;
+use App\Web\Presenters\Diff\CueDiffBuilder;
+use App\Web\Presenters\Diff\CueDiffGroup;
+use App\Web\Presenters\Diff\CueDiffNote;
+use App\Web\Services\Subtitles\LocatedSubtitleSource;
+use App\Web\Services\Subtitles\SubtitlePreviewReader;
+use App\Web\Services\Subtitles\SubtitlePreviewState;
+
+/**
+ * Builds the Fix panel from the focused source and the options its tasks apply.
+ *
+ * A request reads one subtitle. Its fingerprint travels with the preview to Apply.
+ *
+ * @phpstan-import-type FixPreviewData from FixPreview
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-import-type StepOptionsView from SubtitleStepOptions
+ * @phpstan-type FixPanel array{focus: string, external: bool, code: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, mercureUrl: string, options: StepOptionsView, videoId: int, diff: CueDiff|null, beforeText: string, afterText: string, warning: string, result: RowResult|null}
+ */
+final readonly class SubtitleFixStep
+{
+    public function __construct(
+        private SubtitleStepOptions $stepOptions,
+        private SubtitlePreviewReader $reader,
+        private SubtitleStepTextReader $textReader,
+        private FixPreview $fixPreview,
+        private TaskRegistry $taskRegistry,
+        private LanguageUtils $languageUtils,
+        private MercureSettings $mercureSettings,
+        private ResultHandler $resultHandler,
+        private LoggerInterface $logger,
+    ) {}
+
+    /**
+     * @param list<string> $excluded
+     * @return array{panel: FixPanel, results: array<string, RowResult>, focus: string}
+     */
+    public function panel(SubtitleApplyRequest $request, SubtitleApplyRouting $routing, SubtitleInventory $inventory, array $excluded, string $focus, string $preset): array
+    {
+        $routed = [];
+        foreach ($routing->routes as $route) {
+            foreach ($route->sourceKeys as $key) {
+                $routed[$key] = true;
+            }
+        }
+        $keys = [];
+        $kinds = [];
+        foreach ($request->selections as $selection) {
+            $source = $inventory->find($selection->key);
+            if ($source === null) {
+                continue;
+            }
+            $kinds[$source->origin->value] = $source->origin;
+            if (isset($routed[$selection->key]) && !in_array($selection->key, $excluded, true)) {
+                $keys[] = $selection->key;
+            }
+        }
+        $tasks = [];
+        foreach ([SubtitleOrigin::External, SubtitleOrigin::Embedded] as $kind) {
+            if (isset($kinds[$kind->value])) {
+                $tasks[SubtitleApplyAction::Fix->taskClass($kind)] = $kind;
+            }
+        }
+        $options = $this->stepOptions->describe($tasks, $request->options, [], $preset);
+        $focus = in_array($focus, $keys, true) ? $focus : ($keys[0] ?? '');
+        $position = array_search($focus, $keys, true);
+        $source = $focus === '' ? null : $inventory->find($focus);
+        $video = null;
+        foreach ($inventory->videos as $candidate) {
+            if ($source !== null && $candidate->videoId === $source->videoId) {
+                $video = $candidate;
+                break;
+            }
+        }
+        $panel = [
+            'focus' => $focus,
+            'external' => $source?->isExternal() ?? false,
+            'code' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
+            'name' => $source === null ? '' : $this->nameOf($source),
+            'position' => $position === false ? 0 : $position + 1,
+            'total' => count($keys),
+            'previous' => $position === false ? '' : ($keys[$position - 1] ?? ''),
+            'next' => $position === false ? '' : ($keys[$position + 1] ?? ''),
+            'state' => 'empty',
+            'reason' => '',
+            'mercureUrl' => '',
+            'options' => $options,
+            'videoId' => $video === null ? 0 : $video->videoId,
+            'diff' => null,
+            'beforeText' => '',
+            'afterText' => '',
+            'warning' => '',
+            'result' => null,
+        ];
+        if ($source === null || $video === null) {
+            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+        }
+
+        $read = $this->read($video, $source);
+        if ($read['state'] !== 'ready') {
+            $panel['state'] = $read['state'];
+            $panel['reason'] = $read['reason'];
+            if ($read['state'] === 'pending') {
+                $panel['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::embeddedText($video->videoId)]);
+            }
+
+            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+        }
+
+        $defaults = [];
+        foreach ($this->taskRegistry->forClass(SubtitleApplyAction::Fix->taskClass($source->origin))?->getDefaultOptions() ?? [] as $key => $value) {
+            $defaults[(string) $key] = $value;
+        }
+        $values = [...$defaults, ...$request->options];
+        $mp4 = !$source->isExternal() && ContainerFormat::fromExtension(pathinfo($video->path, PATHINFO_EXTENSION)) === ContainerFormat::Mp4;
+        $removeOverlaps = Cast::toBool($values[FixEmbeddedSubtitles::MP4_OVERLAP_REMOVAL] ?? FixEmbeddedSubtitles::DEFAULT_MP4_OVERLAP_REMOVAL);
+        $fixed = $this->fixPreview->fromText($read['text'], $read['name'], $values, $mp4 && $removeOverlaps)
+            ->log($this->resultHandler, __METHOD__);
+        if ($fixed->isFailure()) {
+            $this->logger->notice('Edit Subtitles could not preview Fix on ' . $source->key() . ': ' . $fixed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+            $panel['state'] = 'failed';
+            $panel['reason'] = ReaderMessage::of($fixed);
+
+            return ['panel' => $panel, 'results' => [], 'focus' => $focus];
+        }
+        $fix = $fixed->getValue();
+        $panel['state'] = 'ready';
+        $panel['reason'] = $fix['refused'];
+        $panel['beforeText'] = $read['text'];
+        $panel['afterText'] = $fix['afterText'];
+        $panel['warning'] = $mp4 && !$removeOverlaps
+            ? 'An MP4 shows one cue at a time. Apply fails if the fixed track still overlaps.'
+            : ($fix['cleanSkipped'] === '' ? '' : SubtitleCleaningTaskOption::skippedNote());
+        $panel['diff'] = self::diff($fix);
+        $fingerprint = $read['fingerprint'];
+        $count = count(array_filter($fix['groups'], static fn(FixPreviewGroup $group): bool => $group->changed));
+        $chips = match (true) {
+            $fix['refused'] !== '' => [['text' => 'Cannot fix', 'kind' => 'warn']],
+            $count > 0 => [['text' => CountFormatter::withNoun($count, 'change', 'changes'), 'kind' => 'note']],
+            default => [['text' => 'No Change', 'kind' => 'muted']],
+        };
+        if ($count > 0 && !$source->isExternal() && $fix['refused'] === '') {
+            $chips[] = ['text' => 'Extracted, fixed, and put back', 'kind' => 'note'];
+        }
+        $panel['result'] = [
+            'chips' => $chips,
+            'changed' => $count > 0 && $fix['refused'] === '',
+            'fingerprint' => $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime],
+        ];
+
+        return ['panel' => $panel, 'results' => [$focus => $panel['result']], 'focus' => $focus];
+    }
+
+    /** @return array{state: string, reason: string, text: string, name: string, fingerprint: ?SourceFingerprint} */
+    private function read(VideoSubtitles $video, SubtitleSource $source): array
+    {
+        if ($source->isExternal()) {
+            $read = $this->textReader->readExternal($source);
+            if (!$read->isRead()) {
+                return self::unreadable($read->reason);
+            }
+
+            return ['state' => 'ready', 'reason' => '', 'text' => $read->text, 'name' => $source->path, 'fingerprint' => $read->fingerprint];
+        }
+
+        $content = $this->reader->read(new LocatedSubtitleSource($video, $source));
+        if ($content->state === SubtitlePreviewState::Pending) {
+            return ['state' => 'pending', 'reason' => '', 'text' => '', 'name' => '', 'fingerprint' => null];
+        }
+        if ($content->state !== SubtitlePreviewState::Ready || $content->textPath === null) {
+            return self::unreadable($content->reason !== '' ? $content->reason : 'The track has no text to fix.');
+        }
+        // The embedded text cache's own copy of the track, under the data root.
+        $text = @file_get_contents($content->textPath);
+        if ($text === false) {
+            return self::unreadable('The subtitle cannot be read.');
+        }
+
+        return ['state' => 'ready', 'reason' => '', 'text' => $text, 'name' => SubtitleApplyGates::extractedTrackName($source, 'srt'), 'fingerprint' => $source->fingerprint];
+    }
+
+    /** @return array{state: string, reason: string, text: string, name: string, fingerprint: null} */
+    private static function unreadable(string $reason): array
+    {
+        return ['state' => 'failed', 'reason' => $reason, 'text' => '', 'name' => '', 'fingerprint' => null];
+    }
+
+    /**
+     * The diff of a fix: one row per fix group, each reason linking to the option behind it.
+     *
+     * @param FixPreviewData $fix
+     */
+    private static function diff(array $fix): CueDiff
+    {
+        $groups = array_map(static fn(FixPreviewGroup $group): CueDiffGroup => new CueDiffGroup(
+            before: $group->before,
+            after: $group->after,
+            kinds: $group->changed ? ($group->kinds === [] ? [FixChangeKind::Rewritten->value] : array_map(static fn(FixChangeKind $kind): string => $kind->value, $group->kinds)) : [],
+            notes: array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons),
+        ), $fix['groups']);
+
+        return CueDiffBuilder::build($fix['before'], $fix['after'], $groups, SubtitleDiffKinds::fix(), timing: true);
+    }
+
+    private function nameOf(SubtitleSource $source): string
+    {
+        if ($source->isExternal()) {
+            return $source->fileName;
+        }
+        $language = $source->languageCode === '' ? 'No language' : $this->languageUtils->displayName($source->language !== '' ? $source->language : $source->languageCode);
+
+        return implode(' · ', [$source->title !== '' ? $source->title : $language, 'Track ' . ($source->streamOrder ?? '?'), $source->format->label()]);
+    }
+}

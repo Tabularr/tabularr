@@ -1,0 +1,150 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tabularr",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--",
+        "php",
+        "-d",
+        "memory_limit=1G",
+        "-S",
+        "127.0.0.1:8811",
+        "-t",
+        "web",
+        "web/router.php"
+      ],
+      "port": 8811
+    },
+    {
+      "name": "tabularr-verify",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--",
+        "php",
+        "-d",
+        "memory_limit=1G",
+        "-S",
+        "127.0.0.1:8321",
+        "-t",
+        "web",
+        "web/router.php"
+      ],
+      "port": 8321
+    },
+    {
+      "name": "tabularr-worker",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--",
+        "php",
+        "tools/dev-server.php",
+        "--port=8351",
+        "--watch"
+      ],
+      "port": 8351
+    },
+    {
+      "name": "tabularr-desktop",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--",
+        "php",
+        "-d",
+        "memory_limit=1G",
+        "-S",
+        "127.0.0.1:8331",
+        "-t",
+        "web",
+        "web/router.php"
+      ],
+      "env": {
+        "APP_LIFECYCLE_SUPERVISED": "1",
+        "APP_INSTALL_SHAPE": "desktop"
+      },
+      "port": 8331
+    },
+    {
+      "name": "tabularr-master",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--",
+        "php",
+        "-d",
+        "memory_limit=1G",
+        "-S",
+        "127.0.0.1:8481",
+        "-t",
+        "{main}/web",
+        "{main}/web/router.php"
+      ],
+      "port": 8481
+    },
+    {
+      "name": "tabularr-private",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--data-root=var/local/preview-data",
+        "--with-jobs",
+        "--stand-in=127.0.0.1:8372",
+        "--",
+        "php",
+        "-d",
+        "memory_limit=1G",
+        "-S",
+        "127.0.0.1:8371",
+        "-t",
+        "web",
+        "web/router.php"
+      ],
+      "port": 8371
+    },
+    {
+      "name": "stand-in-service",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "-S",
+        "127.0.0.1:8372",
+        "tools/stand-in-service.php"
+      ],
+      "port": 8372
+    },
+    {
+      "name": "site-web",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "-S",
+        "127.0.0.1:8861",
+        "site/bin/dev-router.php"
+      ],
+      "port": 8861
+    },
+    {
+      "name": "presets-web",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "-S",
+        "127.0.0.1:8862",
+        "presets/bin/dev-router.php"
+      ],
+      "port": 8862
+    },
+    {
+      "name": "feedback-web",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "-S",
+        "127.0.0.1:8871",
+        "feedback/bin/dev-router.php"
+      ],
+      "port": 8871
+    }
+  ]
+}

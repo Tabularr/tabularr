@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "BT.2020 Video",
+  "category": "Video",
+  "description": "Finds video with BT.2020 color primaries.",
+  "keywords": [
+    "Rec.2020",
+    "color",
+    "primaries",
+    "gamut"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "colour_primaries",
+        "operator": "eq",
+        "values": [
+          "BT.2020"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

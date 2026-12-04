@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "High Bitrate Outliers",
+  "category": "Field Comparisons",
+  "description": "Finds files whose overall bitrate is at least double the average of their season or disc.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "season",
+    "average",
+    "outlier",
+    "bitrate"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "overall_bit_rate",
+        "operator": "percent_above_gte",
+        "values": [],
+        "compare_to": {
+          "source": "calc_volume",
+          "field": "avg_bit_rate"
+        },
+        "percent": "100"
+      }
+    ],
+    "additional_files": ""
+  }
+}

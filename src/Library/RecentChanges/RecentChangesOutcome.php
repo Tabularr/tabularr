@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\RecentChanges;
+
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\SettingsPath;
+
+/**
+ * What one run of Get Recent Changes from Managers and Servers did, which its closing sentence reports.
+ *
+ * A connection that was not read, or that its limit stopped, keeps the sentence that says why
+ * and what the next run does, because "Not read: Jellyfin." left the user to guess both.
+ */
+final class RecentChangesOutcome
+{
+    public int $connections = 0;
+    public int $changes = 0;
+    public int $titlesRead = 0;
+    public int $scannedFolders = 0;
+    public int $scanJobId = 0;
+    public int $owedReads = 0;
+
+    /** The titles read again because a media server scanned the library their waiting files are in. */
+    public int $serverWaitsRead = 0;
+
+    /** @var array<string, string> the connections whose changes could not be read, by name, each with the sentence that says why */
+    public array $failed = [];
+    /** @var list<string> the names of the media server connections that answer as another server, which nothing reads until a person answers */
+    public array $paused = [];
+    /** @var array<string, string> the connections whose read reached its limit for one run before it finished, by name, each with the sentence that says so */
+    public array $partial = [];
+    /** @var array<string, string> the media servers that saved most of what they hold again and whose libraries were read once, by name, each with the sentence that says so */
+    public array $librariesRead = [];
+    /** Whether the run stopped before it finished, at its time limit or at a Stop. */
+    public bool $stopped = false;
+
+    /** Puts a connection whose changes could not be read in the outcome, with the sentence that says why. */
+    public function notRead(string $connection, string $why): void
+    {
+        $this->failed[$connection] = $why;
+    }
+
+    /** Puts a connection whose read reached its limit in the outcome, with the sentence that says so. */
+    public function readInPart(string $connection, string $sentence): void
+    {
+        $this->partial[$connection] = $sentence;
+    }
+
+    /** Puts a media server whose libraries were read once in place of its changes in the outcome, with the sentence that says so. */
+    public function readLibraries(string $connection, string $sentence): void
+    {
+        $this->librariesRead[$connection] = $sentence;
+    }
+
+    /** Whether the run read, queued or owed anything. */
+    public function didWork(): bool
+    {
+        return $this->changes > 0 || $this->titlesRead > 0 || $this->scannedFolders > 0 || $this->owedReads > 0 || $this->serverWaitsRead > 0 || $this->librariesRead !== [];
+    }
+
+    /** The run's closing sentence. */
+    public function sentence(): string
+    {
+        $parts = [];
+        // A server whose libraries were read once says so in its own sentence, which "No change"
+        // would contradict.
+        if ($this->changes === 0 && $this->librariesRead === []) {
+            $parts[] = $this->connections === 0 ? 'No connection was read.' : sprintf('No change on %s.', CountFormatter::withNoun($this->connections, 'connection', 'connections'));
+        } elseif ($this->changes > 0) {
+            $parts[] = sprintf(
+                '%s on %s: %s read again and %s queued for a scan.',
+                CountFormatter::withNoun($this->changes, 'change', 'changes'),
+                CountFormatter::withNoun($this->connections, 'connection', 'connections'),
+                CountFormatter::withNoun($this->titlesRead, 'title', 'titles'),
+                CountFormatter::withNoun($this->scannedFolders, 'folder', 'folders'),
+            );
+        }
+        if ($this->owedReads > 0) {
+            $parts[] = sprintf('Read %s owed a media manager read.', CountFormatter::withNoun($this->owedReads, 'title', 'titles'));
+        }
+        if ($this->serverWaitsRead > 0) {
+            $parts[] = sprintf(
+                'Read %s again, because a media server that had not listed %s files has scanned the library that holds them.',
+                CountFormatter::withNoun($this->serverWaitsRead, 'title', 'titles'),
+                $this->serverWaitsRead === 1 ? 'its' : 'their',
+            );
+        }
+        array_push($parts, ...array_values($this->librariesRead), ...array_values($this->failed), ...array_values($this->partial));
+        if ($this->paused !== []) {
+            $parts[] = sprintf("Paused until you clear or keep the earlier server's data in " . SettingsPath::Connections->value . ": %s.", implode(', ', $this->paused));
+        }
+
+        if ($this->stopped) {
+            $parts[] = 'It stopped before it finished, so the next run reads again what this one did not finish.';
+        }
+
+        return implode(' ', $parts);
+    }
+}

@@ -1,0 +1,178 @@
+/*
+ * A number a style draws as a bar, stars, or a meter, or colors on a scale.
+ *
+ * A .style-shape span is one element that holds the number as its text. The server sets
+ * these on it:
+ *   data-style-shape          bar, behind, tint, under, under-wide, above, stars, meter,
+ *                             text, or pill
+ *   data-style-number         hidden, when the shape stands alone
+ *   --style-shape-level       how full the shape is, as a percent
+ *   --style-shape-color       the style's color, or the mix of a scale at this value
+ *   --style-deco-text-color   the number's own color, when the style sets one, as a row's text
+ * A preview sets --style-shape-width to the bar its place holds and --style-shape-star-size to
+ * the star.
+ *
+ * The media grid draws its cells on a canvas and reads the sizes, `--style-shape-fill`,
+ * `--style-shape-track`, and `--style-shape-line` from here, through app/grid-probe. So a shape's
+ * size stays on its `::before` box, or on the element itself for a fill behind the number, and a
+ * thin bar's place under or above the number is its `::before` box's `top`.
+ */
+
+.style-shape {
+    --style-shape-level: 0%;
+    --style-shape-color: var(--style-teal);
+    --style-shape-fill: var(--style-shape-color);
+    --style-shape-track: var(--shape-track);
+
+    display: inline-flex;
+    align-items: center;
+    color: var(--style-deco-text-color, inherit);
+    font-weight: 400;
+    line-height: 1;
+    vertical-align: baseline;
+}
+
+.style-shape::before {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    margin-inline-end: var(--space-4);
+}
+
+/* The shape stands alone and its number stays in the text for a copy and a screen reader. */
+.style-shape[data-style-number="hidden"] {
+    font-size: 0;
+}
+
+.style-shape[data-style-number="hidden"]::before {
+    margin-inline-end: 0;
+}
+
+.style-shape[data-style-shape="bar"]::before {
+    width: var(--style-shape-width, 90px);
+    height: 7px;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(90deg, var(--style-shape-fill) var(--style-shape-level), var(--style-shape-track) 0);
+    content: "";
+}
+
+.style-shape[data-style-shape="behind"] {
+    --style-shape-fill: color-mix(in oklab, var(--style-shape-color) 38%, var(--shape-behind-ground));
+    --style-shape-track: var(--shape-track-muted);
+
+    box-sizing: border-box;
+    width: var(--style-shape-width, 110px);
+    height: 20px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    background: linear-gradient(90deg, var(--style-shape-fill) var(--style-shape-level), var(--style-shape-track) 0);
+}
+
+/* A light tint behind the number on a lighter track, closed along its foot by a line of the
+   full color as long as the tint, so the number reads on the tint and the line shows the level. */
+.style-shape[data-style-shape="tint"] {
+    --style-shape-fill: color-mix(in oklab, var(--style-shape-color) 22%, transparent);
+    --style-shape-track: var(--shape-track-faint);
+    --style-shape-line: var(--style-shape-color);
+    --style-shape-line-height: 2px;
+
+    box-sizing: border-box;
+    width: var(--style-shape-width, 110px);
+    height: 20px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    background:
+        linear-gradient(90deg, var(--style-shape-line) var(--style-shape-level), transparent 0) 0 100% / 100% var(--style-shape-line-height) no-repeat,
+        linear-gradient(90deg, var(--style-shape-fill) var(--style-shape-level), var(--style-shape-track) 0);
+}
+
+/* A fill behind a number keeps its size when the number is hidden. */
+.style-shape[data-style-shape="behind"][data-style-number="hidden"],
+.style-shape[data-style-shape="tint"][data-style-number="hidden"] {
+    overflow: hidden;
+}
+
+/* A thin bar in the full color under or above the number. The number keeps its place on the
+   row's line and the row's own text color, as the numbers beside it do, and the bar takes the
+   room under or above that line. Under Number and Above Number are as wide as a short column,
+   and Wide Under Number is as wide as the cell, so a small value still shows a bar. */
+.style-shape[data-style-shape="under"],
+.style-shape[data-style-shape="under-wide"],
+.style-shape[data-style-shape="above"] {
+    position: relative;
+    width: var(--style-shape-width, 110px);
+}
+
+.style-shape[data-style-shape="under-wide"] {
+    width: 100%;
+}
+
+.style-shape[data-style-shape="under"]::before,
+.style-shape[data-style-shape="under-wide"]::before,
+.style-shape[data-style-shape="above"]::before {
+    position: absolute;
+    top: calc(100% + 3px);
+    right: 0;
+    left: 0;
+    height: 3px;
+    margin: 0;
+    border-radius: var(--radius-xs);
+    background: linear-gradient(90deg, var(--style-shape-fill) var(--style-shape-level), var(--style-shape-track) 0);
+    content: "";
+}
+
+.style-shape[data-style-shape="above"]::before {
+    top: -6px;
+}
+
+/* A thin bar with no number sits on the row's line in the number's place. */
+.style-shape[data-style-shape="under"][data-style-number="hidden"],
+.style-shape[data-style-shape="under-wide"][data-style-number="hidden"],
+.style-shape[data-style-shape="above"][data-style-number="hidden"] {
+    height: 3px;
+    vertical-align: middle;
+}
+
+.style-shape[data-style-shape="under"][data-style-number="hidden"]::before,
+.style-shape[data-style-shape="under-wide"][data-style-number="hidden"]::before,
+.style-shape[data-style-shape="above"][data-style-number="hidden"]::before {
+    top: 0;
+}
+
+/* Five stars of 16px. app/grid-shapes draws the same star. */
+.style-shape[data-style-shape="stars"] {
+    --style-shape-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l2.1 4.6 5 .6-3.7 3.4 1 5L8 12.1 3.6 14.6l1-5L.9 6.2l5-.6z'/%3E%3C/svg%3E");
+}
+
+.style-shape[data-style-shape="stars"]::before {
+    width: calc(5 * var(--style-shape-star-size, 16px));
+    height: var(--style-shape-star-size, 16px);
+    background: linear-gradient(90deg, var(--style-shape-fill) var(--style-shape-level), var(--style-shape-track) 0);
+    mask: var(--style-shape-star) 0 0 / var(--style-shape-star-size, 16px) var(--style-shape-star-size, 16px) repeat-x;
+    content: "";
+}
+
+/* Five segments of 8px with 2px between them. A level is a whole number of segments, so the
+   lit layer ends inside a gap. */
+.style-shape[data-style-shape="meter"]::before {
+    width: 54px;
+    height: 16px;
+    padding: 2px;
+    border: 1px solid var(--text-muted);
+    border-radius: var(--radius-sm);
+    background:
+        repeating-linear-gradient(90deg, var(--style-shape-fill) 0 8px, transparent 8px 10px) 0 0 / var(--style-shape-level) 100% no-repeat content-box,
+        repeating-linear-gradient(90deg, var(--style-shape-track) 0 8px, transparent 8px 10px) 0 0 / 100% 100% no-repeat content-box;
+    content: "";
+}
+
+.style-shape[data-style-shape="text"] {
+    color: var(--style-shape-color);
+}
+
+/* A pill on a scale of soft fills, with the theme's ordinary text on it. */
+.style-shape[data-style-shape="pill"] {
+    padding: var(--space-1) var(--space-4);
+    border-radius: var(--radius-pill);
+    background: var(--style-shape-fill);
+    color: var(--style-deco-text-color, var(--text-emphasis));
+}

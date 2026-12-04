@@ -1,0 +1,566 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Library\Libraries\Location;
+
+use App\Config\AppDataRoot;
+use App\Config\AppSettingsRepository;
+use App\Config\Config;
+use App\Config\Loading\ConfigDocumentLoader;
+use App\Config\Loading\ConfigNormalizer;
+use App\Config\Writing\ConfigJsonStore;
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Libraries\Location\MediaLocationFileCheck;
+use App\Library\Libraries\Location\MediaLocationMove;
+use App\Library\Libraries\Location\MediaLocationMoveJournal;
+use App\Library\Libraries\Location\MediaLocationMover;
+use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Libraries\Location\MediaLocationSettingChange;
+use App\Library\Services\LibraryConfigSyncService;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+use Tests\Support\MigrationStates;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/** A media location move against a migrated database, a real config.json and real files. */
+final class MediaLocationMoverTest extends TestCase
+{
+    use AssertsResults;
+    use CreatesTemporaryDirectories;
+
+    private const string OLD = '/srv/library/media';
+
+    private string $tempDir;
+    private string $newRoot;
+    private string $configPath;
+    private SqliteConnection $db;
+    private MainDatabase $main;
+    private LoggerInterface $logger;
+    private VersionedCache $cache;
+
+    protected function setUp(): void
+    {
+        $this->tempDir = $this->createTemporaryDirectory('media-location-move');
+        $this->newRoot = PathNormalizer::normalize($this->tempDir . '/new');
+        $this->configPath = $this->tempDir . '/config.json';
+        $this->logger = self::createStub(LoggerInterface::class);
+        $this->cache = self::createStub(VersionedCache::class);
+        $this->cache->method('bump')->willReturn(Result::success());
+        $this->db = new SqliteConnection($this->tempDir . '/tabularr.db');
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $main->method('getDatabasePath')->willReturn($this->tempDir . '/tabularr.db');
+        $this->main = $main;
+        (new SchemaMigrator(new SystemMonotonicClock(), $main, $this->logger, new RuntimeDatabase($this->logger, $this->tempDir), new CacheSchema($this->logger), MigrationStates::temporary(), MigrationStates::temporaryLock()))->migrate();
+
+        $this->seed();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testMovesEveryStoreAndConfigJsonInPlace(): void
+    {
+        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in step')->withCategory('test'));
+        $sync->expects(self::once())->method('stampConfigSignature')->willReturn(Result::success());
+        $idsBefore = $this->column('SELECT id FROM media_files ORDER BY id');
+
+        $report = self::assertSucceeded($this->mover($sync)->move($this->move(self::OLD, $this->newRoot)));
+
+        $new = $this->newRoot;
+        self::assertSame(3, $report['preview']->sampled);
+        self::assertSame(3, $report['preview']->sampleMatches);
+        self::assertSame(4, $report['rows']['media_files.file_path']);
+        self::assertSame(2, $report['settings']);
+        self::assertSame($idsBefore, $this->column('SELECT id FROM media_files ORDER BY id'));
+        self::assertSame([
+            $new . '/Music/Artist/01.mp3',
+            $new . '/Music/Artist/02.mp3',
+            $new . '/Music/Artist/03.mp3',
+            $new . '/Music/Artist/gone.mp3',
+            '/srv/library/media2/Other/x.mkv',
+        ], $this->column('SELECT file_path FROM media_files ORDER BY id'));
+        self::assertSame([$new . '/Music/Artist', '/srv/library/media2/Other'], $this->column('SELECT title_path FROM media_titles ORDER BY id'));
+        self::assertSame([$new . '/Trash/gone.mp3'], $this->column('SELECT trashed_path FROM media_file_trash_entries'));
+        self::assertSame([
+            [$new . '/Trash/gone.lrc', $new . '/Music/Artist/gone.mp3', $new . '/Music/Artist/gone.lrc', $new . '/Music'],
+            ['/srv/trash/x.srt', '/srv/library/media2/Other/x.mkv', null, null],
+        ], $this->rows('SELECT trash_path, source_path, original_path, library_root FROM task_trash_copies ORDER BY id'));
+        self::assertSame([$new . '/Music', '/srv/library/media2/Other', $new . '/Retired'], $this->column('SELECT path FROM library_paths ORDER BY id'));
+        self::assertSame('["' . $new . '/Music","/elsewhere"]', $this->column("SELECT target_paths_json FROM schedules WHERE schedule_name = 'Nightly'")[0]);
+        self::assertSame('{"output_dir":"' . $new . '/Music/out","count":1}', $this->column("SELECT options_json FROM task_presets WHERE preset_name = 'Out'")[0]);
+        self::assertSame([$new . '/Music/Artist'], $this->column('SELECT folder_path FROM runtime.mediamanager_artist_folders'));
+        self::assertSame([[$new . '/Music/Artist/01.mp3', 'old']], $this->rows('SELECT path, payload_json FROM runtime.cache_mkvmerge_entries'));
+        self::assertSame(['/srv/elsewhere'], $this->column('SELECT path FROM runtime.directory_write_probes'));
+        self::assertSame([
+            ['path_nav_recent_paths', '[{"path":"' . $new . '/Music/Artist","at":1}]'],
+            ['theme', 'dark'],
+            ['track_preset_builder.sample_file', $new . '/Music/Artist/01.mp3'],
+        ], $this->rows("SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('path_nav_recent_paths', 'theme', 'track_preset_builder.sample_file') ORDER BY setting_key"));
+
+        $config = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        self::assertSame($new . '/Music', self::at($config, 'libraries', 0, 'paths', 0, 'path'));
+        self::assertSame([['remote' => self::OLD, 'local' => $new]], self::at($config, 'connections', 'sonarr_main', 'path_mappings'));
+        self::assertSame(['X:' => '/srv/library/downloads'], self::at($config, 'path_mappings', 'client_mounts'));
+    }
+
+    /**
+     * A schedule's options, a tag group's filter and an API token's mappings move too, and a
+     * rewritten JSON value keeps the parts the move does not touch: an empty object, a zero
+     * fraction, and the backslash and trailing slash of a regular expression.
+     */
+    public function testJsonValuesMoveWithTheirOtherPartsKept(): void
+    {
+        $old = self::OLD;
+        $this->insertRow('schedules', ['schedule_name' => 'Extract', 'task_key' => 'bb3ab062', 'next_due_at' => '2026-10-28 00:00:00', 'options_json' => '{"destination_folder":"' . $old . '/Extracted","limits":{}}']);
+        $this->insertRow('task_presets', ['preset_name' => 'Regex', 'task_key' => 'bb3ab062', 'options_json' => '{"include_paths":["' . $old . '/Music/.*\\\\.mp3$","' . $old . '/Music/"],"ratio":1.0,"sort":{}}']);
+        $this->insertRow('tag_groups', ['name' => 'Music', 'name_normalized' => 'music', 'join_filters_json' => '{"rules":[{"field":"file_path","values":["' . $old . '/Music"]}]}', 'created_at' => '2026-10-27', 'updated_at' => '2026-10-27']);
+        $this->insertRow('api_tokens', ['label' => 'Servarr', 'token' => 'a', 'path_mappings_json' => '[{"remote":"/data/music","local":"' . $old . '/Music"}]']);
+        $this->insertRow('api_tokens', ['label' => 'Desktop', 'token' => 'b', 'path_mappings_json' => '[{"remote":"' . $this->newRoot . '","local":"' . $old . '"}]']);
+        $this->insertRow('app_settings', ['setting_key' => 'layout', 'setting_value' => '{"paths":["' . $old . '/Music"],"widths":{}}', 'created_at' => '2026-10-27', 'updated_at' => '2026-10-27']);
+        $new = $this->newRoot;
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move($old, $new)));
+        $sentences = array_map(static fn(MediaLocationSettingChange $change): string => $change->sentence(), $preview->configChanges);
+        self::assertContains('The API token Servarr maps /data/music to ' . $new . '/Music instead of ' . $old . '/Music.', $sentences);
+        self::assertContains('The API token Desktop drops its path mapping from ' . $new . ', which now translates nothing.', $sentences);
+
+        $report = self::assertSucceeded($this->mover()->move($this->move($old, $new)));
+
+        self::assertSame(2, $report['rows']['api_tokens.path_mappings_json']);
+        self::assertSame('{"destination_folder":"' . $new . '/Extracted","limits":{}}', $this->column("SELECT options_json FROM schedules WHERE schedule_name = 'Extract'")[0]);
+        self::assertSame('{"include_paths":["' . $new . '/Music/.*\\\\.mp3$","' . $new . '/Music/"],"ratio":1.0,"sort":{}}', $this->column("SELECT options_json FROM task_presets WHERE preset_name = 'Regex'")[0]);
+        self::assertSame('{"rules":[{"field":"file_path","values":["' . $new . '/Music"]}]}', $this->column("SELECT join_filters_json FROM tag_groups WHERE name = 'Music'")[0]);
+        self::assertSame(['[{"remote":"/data/music","local":"' . $new . '/Music"}]', ''], $this->column('SELECT path_mappings_json FROM api_tokens ORDER BY id'));
+        self::assertSame('{"paths":["' . $new . '/Music"],"widths":{}}', $this->column("SELECT setting_value FROM app_settings WHERE setting_key = 'layout'")[0]);
+    }
+
+    /** A file long gone at the new location leaves its path to the row that moves there. */
+    public function testStoredNfoFilesMoveOverWhatIsStoredAtTheNewLocation(): void
+    {
+        foreach (['1' => self::OLD . '/Music/a.nfo', '2' => $this->newRoot . '/Music/a.nfo', '3' => '/srv/library/media2/a.nfo'] as $id => $path) {
+            $this->insertRow('nfo_files', ['id' => (string) $id, 'file_path' => $path, 'role_kind' => 'movie', 'file_size' => '1', 'file_mtime' => '1', 'created_at' => 'n', 'updated_at' => 'n']);
+            $this->insertRow('nfo_titles', ['nfo_file_id' => (string) $id, 'created_at' => 'n', 'updated_at' => 'n']);
+        }
+        $this->db->exec("UPDATE nfo_files SET deleted_at = 'n' WHERE id = 2");
+
+        self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD, $this->newRoot)));
+
+        self::assertSame([[1, $this->newRoot . '/Music/a.nfo'], [3, '/srv/library/media2/a.nfo']], $this->rows('SELECT id, file_path FROM nfo_files ORDER BY id'));
+        self::assertSame(['1', '3'], $this->column('SELECT nfo_file_id FROM nfo_titles ORDER BY id'));
+    }
+
+    /** A `.plexmatch` the app wrote is known at the new location. */
+    public function testTheFoldersOfPlexmatchFilesMoveAlong(): void
+    {
+        foreach ([self::OLD . '/TV/Show', $this->newRoot . '/TV/Show', '/srv/library/media2/Show'] as $i => $folder) {
+            $this->insertRow('plexmatch_files', ['folder_path' => $folder, 'state_kind' => 'written', 'content_hash' => 'h' . $i, 'lines_json' => '[]', 'episode_order' => '', 'written_at' => 'n']);
+        }
+
+        self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD, $this->newRoot)));
+
+        self::assertSame([['/srv/library/media2/Show', 'h2'], [$this->newRoot . '/TV/Show', 'h0']], $this->rows("SELECT folder_path, content_hash FROM plexmatch_files ORDER BY content_hash DESC"));
+    }
+
+    /** The path dialog asks about moved files only for a real move away from live files. */
+    public function testFilesLeftBehindCountsLiveFilesOnlyForAMove(): void
+    {
+        $mover = $this->mover();
+
+        self::assertSame([3, 0, 0, 0], [
+            self::assertSucceeded($mover->filesLeftBehind(self::OLD . '/Music', $this->newRoot . '/Music')),
+            self::assertSucceeded($mover->filesLeftBehind(self::OLD . '/Music', self::OLD . '/Music/')),
+            self::assertSucceeded($mover->filesLeftBehind(self::OLD . '/Music', self::OLD . '/Music/Artist')),
+            self::assertSucceeded($mover->filesLeftBehind('/srv/nothing', '/srv/else')),
+        ]);
+    }
+
+    /** A move onto the tasks folder would make every library write there. */
+    public function testPreviewRefusesAMoveOntoTheAppsOwnFiles(): void
+    {
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, AppDataRoot::tasksDir())));
+
+        self::assertFalse($preview->canRun());
+        self::assertStringContainsString('A library or an import cannot use', implode(' ', $preview->refusals));
+    }
+
+    public function testPreviewRefusesAMoveThatCoversNoLibraryPath(): void
+    {
+        $preview = self::assertSucceeded($this->mover()->preview($this->move('/srv/nothing', $this->newRoot)));
+
+        self::assertSame(['No library path is at or under /srv/nothing.'], $preview->refusals);
+        self::assertFalse($preview->canRun());
+    }
+
+    public function testPreviewRefusesAMoveThatSplitsALibraryPath(): void
+    {
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD . '/Music/Artist', $this->newRoot)));
+
+        self::assertCount(1, $preview->refusals);
+        self::assertStringContainsString('lies inside the library path ' . self::OLD . '/Music', $preview->refusals[0]);
+    }
+
+    /** A move scoped to one library may not carry another library's path along with it. */
+    public function testAScopedPreviewRefusesAFolderHoldingAnotherLibrarysPath(): void
+    {
+        $this->db->exec("INSERT INTO library_paths (id, library_id, path) VALUES (4, 2, '" . self::OLD . "/Films')");
+
+        $scoped = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot, 1)));
+        $everyLibrary = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot)));
+
+        self::assertSame([self::OLD . ' also holds 1 library path of other libraries, such as ' . self::OLD . "/Films. Change each library's location on its own, or use Change Location for All Libraries."], $scoped->refusals);
+        self::assertSame([], $everyLibrary->refusals);
+    }
+
+    public function testAScopedPreviewOfTheLibrarysOwnPathRuns(): void
+    {
+        $this->db->exec("INSERT INTO library_paths (id, library_id, path) VALUES (4, 2, '" . self::OLD . "/Films')");
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD . '/Music', $this->newRoot . '/Music', 1)));
+
+        self::assertSame([], $preview->refusals);
+        self::assertSame([self::OLD . '/Music'], $preview->libraryPaths);
+    }
+
+    public function testPreviewRefusesANewLocationTheIndexAlreadyHolds(): void
+    {
+        $this->db->exec("INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('{$this->newRoot}/Music/early.mp3', 'early.mp3', 'mp3', 1, 1, '2026-10-27 00:00:00')");
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot)));
+
+        self::assertSame([$this->newRoot . ' already holds 1 file, 0 titles, and 0 library paths in the index, such as ' . $this->newRoot . '/Music/early.mp3, so the move would leave two rows for one file.'], $preview->refusals);
+    }
+
+    /** A refusal names library paths first, then titles, then files, three at most. */
+    public function testARefusalNamesTheFirstRowsInTheWay(): void
+    {
+        $new = $this->newRoot;
+        $this->db->exec("INSERT INTO library_paths (library_id, path, deleted_at) VALUES (1, '{$new}/Old', '2026-10-01 00:00:00')");
+        $this->db->exec("INSERT INTO media_titles (title_path, created_at, updated_at) VALUES ('{$new}/Music/A', '2026-10-27', '2026-10-27'), ('{$new}/Music/B', '2026-10-27', '2026-10-27')");
+        $this->insertFile($new . '/Music/A/01.mp3', 1, 1, false);
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
+
+        self::assertSame([$new . ' already holds 1 file, 2 titles, and 1 library path in the index, such as ' . $new . '/Old, ' . $new . '/Music/A, ' . $new . '/Music/B, so the move would leave two rows for one file.'], $preview->refusals);
+    }
+
+    /** The preview refuses a move whose config.json the run would fail to write. */
+    public function testPreviewRefusesAMoveThatLeavesConfigJsonInvalid(): void
+    {
+        $config = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        self::assertIsArray($config['libraries']);
+        $config['libraries'][] = ['id' => 'staging', 'name' => 'Staging', 'paths' => [['path' => $this->newRoot, 'media_type' => 'movie', 'inotify_enabled' => false]]];
+        file_put_contents($this->configPath, (string) Json::encodeValue($config));
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $this->newRoot)));
+        $result = $this->mover()->move($this->move(self::OLD, $this->newRoot));
+
+        self::assertCount(1, $preview->refusals);
+        self::assertStringStartsWith('config.json would be refused after the move: ', $preview->refusals[0]);
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
+    }
+
+    /** A queued job moves with the location, and a job that ran or a queued second move keeps it. */
+    public function testQueuedJobsMoveAndASecondQueuedMoveKeepsItsLocation(): void
+    {
+        $old = self::OLD;
+        $new = $this->newRoot;
+        $this->insertRow('jobs', ['task_key' => 'f728f9a2', 'status' => 'running', 'options_json' => '{"old_prefix":"' . $old . '","new_prefix":"' . $new . '"}']);
+        $runningId = (int) $this->db->lastInsertRowID();
+        $this->insertRow('jobs', ['task_key' => 'bb3ab062', 'status' => 'queued', 'target_paths_json' => '["' . $old . '/Music"]', 'options_json' => '{"output_dir":"' . $old . '/Music/out","limits":{}}', 'plan_json' => '[{"path":"' . $old . '/Music/Artist/01.mp3"}]']);
+        $this->insertRow('jobs', ['task_key' => 'bb3ab062', 'status' => 'completed', 'target_paths_json' => '["' . $old . '/Music"]']);
+        $this->insertRow('jobs', ['task_key' => 'f728f9a2', 'status' => 'queued', 'options_json' => '{"old_prefix":"' . $old . '","new_prefix":"/srv/other"}']);
+
+        $report = self::assertSucceeded($this->mover()->move($this->move($old, $new), $runningId));
+
+        self::assertSame(1, $report['rows']['jobs.queued']);
+        self::assertSame([
+            ['running', null, '{"old_prefix":"' . $old . '","new_prefix":"' . $new . '"}', null],
+            ['queued', '["' . $new . '/Music"]', '{"output_dir":"' . $new . '/Music/out","limits":{}}', '[{"path":"' . $new . '/Music/Artist/01.mp3"}]'],
+            ['completed', '["' . $old . '/Music"]', '{}', null],
+            ['queued', null, '{"old_prefix":"' . $old . '","new_prefix":"/srv/other"}', null],
+        ], array_map(static fn(array $row): array => array_values($row), $this->rows('SELECT status, target_paths_json, options_json, plan_json FROM jobs ORDER BY id')));
+    }
+
+    /** A saved path pattern that names the old location is listed and left as written. */
+    public function testPathPatternsNamingTheOldLocationAreListedAndKept(): void
+    {
+        $old = self::OLD;
+        $anchored = '#^' . $old . '/Music/Specials#';
+        $escaped = '/^' . str_replace('/', '\\/', $old) . '\\/Music/';
+        $options = ['exclude_paths' => [$anchored, $escaped, '#/srv/library/media2/#']];
+        $this->insertRow('task_presets', ['preset_name' => 'Skip', 'task_key' => 'bb3ab062', 'options_json' => (string) Json::encodeValue($options)]);
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move($old, $this->newRoot)));
+        self::assertSucceeded($this->mover()->move($this->move($old, $this->newRoot)));
+
+        self::assertContains('2 saved path patterns name ' . $old . ' and stay as written, such as ' . $anchored . '. Edit them after the move.', $preview->hazards);
+        self::assertSame($options, Json::decodeObjectOrEmpty($this->column("SELECT options_json FROM task_presets WHERE preset_name = 'Skip'")[0]));
+    }
+
+    /** A move records itself until it commits, and refuses while another move holds the record. */
+    public function testAMoveRefusesWhileAnotherMoveHoldsItsRecord(): void
+    {
+        $journalPath = $this->tempDir . '/media-location-move.json';
+        $running = new MediaLocationMoveJournal($journalPath);
+        self::assertSucceeded($running->begin([]));
+        try {
+            $refused = $this->mover()->move($this->move(self::OLD, $this->newRoot));
+        } finally {
+            $running->end();
+        }
+
+        self::assertTrue($refused->isInvalidArgumentFailure());
+        self::assertSame('Another media location move is running.', $refused->getMessage());
+        self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
+
+        self::assertSucceeded($this->mover()->move($this->move(self::OLD, $this->newRoot)));
+        self::assertFileDoesNotExist($journalPath);
+    }
+
+    public function testPreviewRefusesANewLocationThatDoesNotOpen(): void
+    {
+        $missing = $this->newRoot . '-missing';
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $missing)));
+
+        self::assertCount(1, $preview->refusals);
+        self::assertStringStartsWith($missing . ' does not open as a folder.', $preview->refusals[0]);
+        self::assertSame(0, $preview->sampled);
+    }
+
+    public function testAMoveWhoseSampleMostlyMissesChangesNothing(): void
+    {
+        file_put_contents($this->newRoot . '/Music/Artist/02.mp3', 'resized');
+        touch($this->newRoot . '/Music/Artist/02.mp3', 1_700_000_002);
+
+        $result = $this->mover()->move($this->move(self::OLD, $this->newRoot));
+
+        self::assertTrue($result->isInvalidArgumentFailure(), $result->getMessage());
+        self::assertStringContainsString('2 of 3 sampled files are at the new location', $result->getMessage());
+        self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
+    }
+
+    public function testAFailureAfterConfigJsonWasWrittenPutsBothStoresBack(): void
+    {
+        $before = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        $sync = $this->createMock(LibraryConfigSyncService::class);
+        $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in step')->withCategory('test'));
+        $sync->expects(self::once())->method('stampConfigSignature')->willReturn(Result::databaseFailure('stamp failed'));
+
+        $result = $this->mover($sync)->move($this->move(self::OLD, $this->newRoot));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(self::OLD . '/Music/Artist/01.mp3', $this->column('SELECT file_path FROM media_files ORDER BY id')[0]);
+        self::assertSame([self::OLD . '/Music/Artist'], $this->column('SELECT folder_path FROM runtime.mediamanager_artist_folders'));
+        $after = Json::decodeObjectOrEmpty((string) file_get_contents($this->configPath));
+        self::assertSame($before['libraries'], $after['libraries']);
+        self::assertSame($before['path_mappings'], $after['path_mappings']);
+        self::assertFileDoesNotExist($this->tempDir . '/media-location-move.json');
+    }
+
+    public function testWindowsHazardsCountLongPathsReservedNamesAndCasePairs(): void
+    {
+        $long = self::OLD . '/Music/' . str_repeat('a', 250) . '.mp3';
+        foreach ([$long, self::OLD . '/Music/Thumbs.db:encryptable', self::OLD . '/Music/Artist/Cover.jpg', self::OLD . '/Music/Artist/cover.jpg'] as $path) {
+            $this->insertFile($path, 0, 0, false);
+        }
+
+        $hazards = self::assertSucceeded($this->repository()->windowsHazards($this->move(self::OLD, 'Z:'), true));
+
+        self::assertSame(['long_paths' => 1, 'longest' => mb_strlen($long) - 16, 'reserved_names' => 1, 'case_pairs' => 1], $hazards);
+    }
+
+    /** A hazard counted once reads in the singular, verb included. */
+    public function testOneHazardEachReadsInTheSingular(): void
+    {
+        $long = self::OLD . '/Music/' . str_repeat('a', 250) . '.mp3';
+        $this->insertFile($long, 0, 0, false);
+        $this->insertFile(self::OLD . '/Music/Thumbs.db:encryptable', 0, 0, false);
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, 'Q:/library')));
+
+        self::assertSame([
+            sprintf('1 path reaches 260 characters or more after the move, the longest %d. Windows tools that lack long path support cannot open them.', mb_strlen($long) - mb_strlen(self::OLD) + mb_strlen('Q:/library')),
+            '1 path holds a character Windows does not allow in a name, such as a colon.',
+        ], $preview->hazards);
+    }
+
+    public function testRewriteCountsCharactersInAMultibytePrefix(): void
+    {
+        $this->insertFile('/médiа/库/Show/ep.mkv', 0, 0, false);
+
+        self::assertSucceeded($this->repository()->rewrite($this->move('/médiа/库', '/srv/新')));
+
+        self::assertContains('/srv/新/Show/ep.mkv', $this->column('SELECT file_path FROM media_files'));
+    }
+
+    public function testTheSampleSpreadsThroughTheWholeFolder(): void
+    {
+        for ($index = 10; $index < 40; $index++) {
+            $this->insertFile(self::OLD . '/Videos/' . $index . '.mkv', 1, 1, false);
+        }
+
+        $sample = self::assertSucceeded($this->repository()->sampleLiveFiles(self::OLD . '/Videos', 5));
+
+        self::assertSame(['10', '16', '22', '28', '34'], array_map(static fn(array $file): string => basename($file['path'], '.mkv'), $sample));
+    }
+
+    private function seed(): void
+    {
+        $this->db->exec("INSERT INTO libraries (id, config_key, name) VALUES (1, 'music', 'Music'), (2, 'other', 'Other')");
+        $this->db->exec("INSERT INTO library_paths (id, library_id, path) VALUES (1, 1, '" . self::OLD . "/Music'), (2, 2, '/srv/library/media2/Other')");
+        $this->db->exec("INSERT INTO library_paths (id, library_id, path, deleted_at) VALUES (3, 1, '" . self::OLD . "/Retired', '2026-10-01 00:00:00')");
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (1, '" . self::OLD . "/Music/Artist', '2026-10-27 00:00:00', '2026-10-27 00:00:00'), (2, '/srv/library/media2/Other', '2026-10-27 00:00:00', '2026-10-27 00:00:00')");
+
+        mkdir($this->newRoot . '/Music/Artist', 0777, true);
+        foreach (['01', '02', '03'] as $index => $name) {
+            $file = $this->newRoot . '/Music/Artist/' . $name . '.mp3';
+            file_put_contents($file, str_repeat('x', 10 + $index));
+            touch($file, 1_700_000_000 + $index);
+            $this->insertFile(self::OLD . '/Music/Artist/' . $name . '.mp3', 10 + $index, 1_700_000_000 + $index, false);
+        }
+        $goneId = $this->insertFile(self::OLD . '/Music/Artist/gone.mp3', 5, 5, true);
+        $this->insertFile('/srv/library/media2/Other/x.mkv', 1, 1, false);
+        $this->db->exec("INSERT INTO media_file_trash_entries (media_file_id, trashed_path) VALUES ({$goneId}, '" . self::OLD . "/Trash/gone.mp3')");
+        $this->db->exec("INSERT INTO task_trash_copies (media_file_id, source_path, library_root, job_id, task_key, role, trash_path, original_path, created_at)
+            VALUES ({$goneId}, '" . self::OLD . "/Music/Artist/gone.mp3', '" . self::OLD . "/Music', 1, 'task', 'original_subtitle', '" . self::OLD . "/Trash/gone.lrc', '" . self::OLD . "/Music/Artist/gone.lrc', '2026-10-27 00:00:00'),
+                   ({$goneId}, '/srv/library/media2/Other/x.mkv', NULL, 1, 'task', 'original_subtitle', '/srv/trash/x.srt', NULL, '2026-10-27 00:00:00')");
+
+        $this->db->exec("INSERT INTO schedules (schedule_name, task_key, next_due_at, target_paths_json) VALUES ('Nightly', 'bb3ab062', '2026-10-28 00:00:00', '[\"" . self::OLD . "/Music\",\"/elsewhere\"]')");
+        $this->db->exec("INSERT INTO task_presets (preset_name, task_key, options_json) VALUES ('Out', 'bb3ab062', '{\"output_dir\":\"" . self::OLD . "/Music/out\",\"count\":1}')");
+        $this->db->exec("INSERT INTO runtime.mediamanager_artist_folders (connection_id, folder_path, remote_artist_id, checked_at) VALUES (1, '" . self::OLD . "/Music/Artist', 7, '2026-10-27 00:00:00')");
+        $this->db->exec("INSERT INTO runtime.cache_mkvmerge_entries (path, modified, filesize, payload_json) VALUES ('" . self::OLD . "/Music/Artist/01.mp3', 1, 1, 'old'), ('{$this->newRoot}/Music/Artist/01.mp3', 1, 1, 'stale')");
+        $this->db->exec("INSERT INTO runtime.directory_write_probes (path, kind, status, probed_at, probed_by) VALUES ('" . self::OLD . "/Music', 'library', 'writable', '2026-10-27 00:00:00', 'test'), ('/srv/elsewhere', 'library', 'writable', '2026-10-27 00:00:00', 'test')");
+        $this->db->exec("INSERT INTO app_settings (setting_key, setting_value, created_at, updated_at) VALUES ('path_nav_recent_paths', '[{\"path\":\"" . self::OLD . "/Music/Artist\",\"at\":1}]', '2026-10-27', '2026-10-27'), ('track_preset_builder.sample_file', '" . self::OLD . "/Music/Artist/01.mp3', '2026-10-27', '2026-10-27'), ('theme', 'dark', '2026-10-27', '2026-10-27')");
+
+        file_put_contents($this->configPath, Json::encodeValue([
+            'global_config' => [],
+            'connections' => ['sonarr_main' => ['name' => 'Sonarr Main', 'type' => 'sonarr', 'enabled' => true, 'address' => 'sonarr.invalid', 'port' => 8989]],
+            'libraries' => [['id' => 'music', 'name' => 'Music', 'paths' => [['path' => self::OLD . '/Music', 'media_type' => 'series', 'connection_id' => 'sonarr_main', 'inotify_enabled' => false]]]],
+            // The display mount's client side is the new root, so after the move it reads itself.
+            'path_mappings' => ['client_mounts' => [$this->newRoot => self::OLD, 'X:' => '/srv/library/downloads'], 'client_filesystem' => 'windows'],
+        ]));
+    }
+
+    private function insertFile(string $path, int $size, int $mtime, bool $deleted): int
+    {
+        $statement = $this->db->prepare('INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES (:path, :name, :ext, :size, :mtime, :created, :deleted, :reason)');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':path', $path, SQLITE3_TEXT);
+        $statement->bindValue(':name', basename($path), SQLITE3_TEXT);
+        $statement->bindValue(':ext', pathinfo($path, PATHINFO_EXTENSION), SQLITE3_TEXT);
+        $statement->bindValue(':size', $size, SQLITE3_INTEGER);
+        $statement->bindValue(':mtime', $mtime, SQLITE3_INTEGER);
+        $statement->bindValue(':created', '2026-10-27 00:00:00', SQLITE3_TEXT);
+        $statement->bindValue(':deleted', $deleted ? '2026-10-27 00:00:00' : null, $deleted ? SQLITE3_TEXT : SQLITE3_NULL);
+        $statement->bindValue(':reason', $deleted ? 'missing' : null, $deleted ? SQLITE3_TEXT : SQLITE3_NULL);
+        self::assertNotFalse($statement->execute());
+
+        return (int) $this->db->lastInsertRowID();
+    }
+
+    /** @param array<string, string> $values */
+    private function insertRow(string $table, array $values): void
+    {
+        $statement = $this->db->prepare(sprintf(
+            'INSERT INTO %s (%s) VALUES (%s)',
+            $table,
+            implode(', ', array_keys($values)),
+            implode(', ', array_map(static fn(string $column): string => ':' . $column, array_keys($values))),
+        ));
+        self::assertNotFalse($statement);
+        foreach ($values as $column => $value) {
+            $statement->bindValue(':' . $column, $value, SQLITE3_TEXT);
+        }
+        self::assertNotFalse($statement->execute());
+    }
+
+    /** @return list<string> */
+    private function column(string $sql): array
+    {
+        return array_map(static fn(array $row): string => Cast::toString(reset($row)), $this->rows($sql, SQLITE3_ASSOC));
+    }
+
+    /** @return list<array<int|string, mixed>> */
+    private function rows(string $sql, int $mode = SQLITE3_NUM): array
+    {
+        $result = $this->db->query($sql);
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray($mode)) !== false) {
+            $rows[] = $row;
+        }
+        $result->finalize();
+
+        return $rows;
+    }
+
+    private function move(string $old, string $new, int $libraryId = 0): MediaLocationMove
+    {
+        return self::assertSucceeded(MediaLocationMove::fromInput($old, $new, $libraryId));
+    }
+
+    private function repository(): MediaLocationMoveRepository
+    {
+        return new MediaLocationMoveRepository($this->main, $this->logger, new SqliteRunnerFactory());
+    }
+
+    private function mover(?LibraryConfigSyncService $sync = null): MediaLocationMover
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getConfigJsonPath')->willReturn($this->configPath);
+        $handler = new ResultHandler($this->logger);
+        if ($sync === null) {
+            $sync = self::createStub(LibraryConfigSyncService::class);
+            $sync->method('syncFromConfigIfNeeded')->willReturn(Result::noOp('in step')->withCategory('test'));
+            $sync->method('stampConfigSignature')->willReturn(Result::success('stamped', LogLevel::Debug));
+        }
+
+        return new MediaLocationMover(
+            $this->repository(),
+            new MediaLocationMoveJournal($this->tempDir . '/media-location-move.json'),
+            new MediaLocationFileCheck(),
+            new AppSettingsRepository($this->main, $this->logger, new SqliteRunnerFactory(), $this->cache, $handler),
+            new ConfigJsonStore(new ConfigDocumentLoader(), new ConfigNormalizer(), $this->cache, $handler),
+            $config,
+            $sync,
+            $this->cache,
+            $handler,
+            $this->logger,
+            $this->main,
+            new SqliteRunnerFactory(),
+        );
+    }
+
+    /** The value at a key path, asserting every level on the way is an array that has the key. */
+    private static function at(mixed $value, int|string ...$keys): mixed
+    {
+        foreach ($keys as $key) {
+            self::assertIsArray($value);
+            self::assertArrayHasKey($key, $value);
+            $value = $value[$key];
+        }
+
+        return $value;
+    }
+}

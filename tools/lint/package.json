@@ -1,0 +1,17 @@
+{
+  "name": "tabularr-lint",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The ESLint toolchain for Tabularr, with the TypeScript its type-aware rules read.",
+  "type": "module",
+  "main": "index.mjs",
+  "license": "AGPL-3.0-or-later",
+  "dependencies": {
+    "@mdn/browser-compat-data": "8.1.10",
+    "@stylistic/eslint-plugin": "5.10.0",
+    "eslint": "10.15.0",
+    "globals": "17.13.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0"
+  }
+}

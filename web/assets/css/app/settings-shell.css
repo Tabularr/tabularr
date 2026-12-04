@@ -1,0 +1,1105 @@
+/* The settings shell: the page header, the section rail, the section card and the row
+   grid every settings page is built from.
+
+   The contract is docs/SETTINGS_UI.md. Every page is a `.settings-page`, and this
+   sheet is the one shape. settings.css keeps the page canvas, the sticky header, the
+   control recipe, the directory field and the helpers. A class is styled in one of the
+   two files, never both. */
+
+/* The page: the header and sections share the wide column, and the section rail takes
+   the narrow one. The form is `display: contents` in settings.css, so its children are
+   the grid items. */
+.settings-page {
+    --settings-header-clearance: 96px;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    column-gap: var(--space-11);
+    align-items: start;
+    align-content: start;
+}
+
+.settings-page-main {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    padding-bottom: calc(var(--space-12) + var(--settings-rail-tail-space, 0px));
+}
+
+.settings-page-main > .callout {
+    margin-bottom: var(--space-7);
+}
+
+/* Page header. The action bar, its title, actions and status are settings.css's. */
+
+/* The title and the subtitle sit in areas of their own, and the wrapper the views render
+   around them carries no box. */
+.settings-page .settings-header-text {
+    /*display: contents;*/
+}
+
+/* Two lines, whether the description fills them or not, and then an ellipsis. The
+   reserved second line is what keeps every page's header the same height, and the clamp
+   holds a description that outgrows the reservation to what was reserved. Every page's
+   own description fits in two lines at every width. */
+.settings-header-sub {
+    --settings-header-sub-leading: 1.45;
+
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    grid-area: subtitle;
+    margin: 0;
+    min-height: calc(2 * var(--settings-header-sub-leading) * var(--text-sm));
+    max-width: 90ch;
+    overflow: hidden;
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: var(--settings-header-sub-leading);
+}
+
+/* Section rail */
+
+/* Sticky under the header. `--settings-header-clearance` is the header's measured height,
+   which app/settings-rail writes onto the page, and the fallback above covers the paint
+   before that runs. Its links are `section-nav-item--sm`, which become pills below the
+   Narrow breakpoint. */
+.settings-rail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    grid-column: 2;
+    grid-row: 2;
+    position: sticky;
+    top: var(--settings-header-clearance);
+    align-self: start;
+    max-height: calc(100vh - var(--settings-header-clearance) - var(--space-4));
+    overflow-y: auto;
+    padding: var(--space-2) 0;
+    font-size: var(--text-label);
+}
+
+.settings-rail-title {
+    padding: 0 var(--space-6) var(--space-4);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+/* The heading of a run of links that share a group. */
+.settings-rail-group {
+    padding: var(--space-6) var(--space-6) var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.settings-rail-title + .settings-rail-group {
+    padding-top: 0;
+}
+
+/* The Show advanced switch leads the action bar on every page, left of the page's buttons,
+   with its caption before the track, the bar's own gap and a little air, so that it does not
+   read as another button. */
+.settings-advanced-toggle {
+    margin-right: var(--space-3);
+}
+
+/* Section */
+
+/* Every block of a settings page keeps the same gap to the next: a section, and the master and
+   detail frame of a page such as Libraries, which stands where a section would. */
+.settings-section,
+.settings-master-frame {
+    margin-bottom: var(--space-11);
+}
+
+.settings-section {
+    scroll-margin-top: calc(var(--settings-header-clearance) + var(--space-4));
+}
+
+.settings-section-head {
+    display: flex;
+    gap: var(--space-6);
+    align-items: flex-start;
+    margin: 0 0 var(--space-5) var(--space-1);
+}
+
+/* A zero basis, so a long description shrinks beside the icon tile rather than wrapping
+   under it once the head is allowed to wrap. */
+.settings-section-text {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.settings-section-text h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+    font-size: var(--text-heading);
+    font-weight: 700;
+    color: var(--text-emphasis);
+}
+
+.settings-section-text p {
+    margin: var(--space-1) 0 0;
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+/* The section's buttons and the line that says how its change went. It takes at most half the
+   head, so a long sentence wraps there rather than squeezing the title into a column of single
+   words. */
+.settings-section-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 50%;
+}
+
+/* The line that says how a section's change went, before the section's buttons. */
+.settings-section-actions > .inline-status {
+    align-self: center;
+}
+
+/* The sentence under a `SettingsChoice` that states its effect. The row carries the checked
+   value as `data-choice`, and only the sentence for that value shows. */
+.settings-choice-effects {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-label);
+}
+
+.settings-row[data-choice] .settings-choice-effect {
+    display: none;
+}
+
+.settings-row[data-choice="0"] .settings-choice-effect[data-when="0"],
+.settings-row[data-choice="1"] .settings-choice-effect[data-when="1"] {
+    display: inline;
+}
+
+/* Rows */
+
+/* A row is its text beside its control. Outside a section card, in the dialogs and the
+   loaded islands, it keeps this base grid. */
+.settings-row {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: var(--space-10);
+    align-items: start;
+    padding: var(--space-7) 0;
+}
+
+.settings-row:last-child {
+    border-bottom: none;
+}
+
+.settings-row-key {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.settings-row-key small {
+    display: none;
+}
+
+/* A row's name with the chips that say its state, such as a tool's "Ready, your own copy".
+   The chips follow the name on its line, and when the column is too narrow for both they wrap
+   under it rather than squeeze it. */
+.settings-row-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+}
+
+.settings-row-heading > strong {
+    flex: none;
+    max-width: 100%;
+}
+
+.settings-page .settings-row {
+    grid-template-columns: minmax(200px, 400px) minmax(200px, 1fr);
+}
+
+.settings-page .settings-row-key strong {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.settings-row-desc {
+    font-size: var(--text-xs);
+    color: var(--text);
+    line-height: 1.45;
+}
+
+.settings-row-value {
+    --callout-width: fit-content;
+
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    max-width: var(--settings-path-width, 400px);
+}
+
+/* A stacked value area, such as a textarea over its token reference. */
+.settings-row-value--stack {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    max-width: none;
+}
+
+/* Small items under a line of text, such as a change's badges or a library list's download
+   buttons. They wrap when the space is narrower than the row of them. */
+.settings-item-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+/* A list of rows outside a section card, in the dialogs and the loaded islands. */
+.settings-list {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+/* One grid for every row in a section card: the text takes what is left and the control
+   column is 250px. */
+.settings-page .card .settings-row {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: var(--space-10);
+    align-items: center;
+    padding: var(--space-7) 0;
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.settings-page .card .settings-row:nth-last-child(1 of :where(.settings-row:not([hidden]))) {
+    border-bottom: 0;
+}
+
+/* A disclosure in the label column grows downward without recentering its control. */
+.settings-page .card .settings-row--align-start {
+    align-items: start;
+}
+
+/* A row that is one wide block rather than text and a control, such as the path
+   mapping editor. */
+.settings-page .card .settings-row--block {
+    display: block;
+}
+
+/* A card in a column too narrow for a row's two tracks, such as Status's Updates beside
+   Version and Runtime, stacks each control under its text at every width. */
+.settings-page .settings-stack .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+}
+
+.settings-page .settings-stack .settings-row-value {
+    justify-content: flex-start;
+    text-align: start;
+}
+
+.settings-page .settings-stack .settings-row-value--stack {
+    align-items: flex-start;
+}
+
+.settings-page .settings-row-key {
+    gap: var(--space-1);
+}
+
+.settings-page .settings-row-desc {
+    max-width: 640px;
+    font-size: var(--text-label);
+}
+
+/* A link, a button or a disclosure that belongs to the row sits under its description. */
+.settings-row-extra {
+    margin-top: var(--space-4);
+}
+
+/* Text in the value cell lines up at its right edge, as the controls above and below it do, so
+   a value that wraps, such as a license, a size, or a status, keeps every line against that
+   edge instead of starting each line at the left of its own box. */
+.settings-page .settings-row-value {
+    justify-content: flex-end;
+    gap: var(--space-4);
+    max-width: none;
+    text-align: end;
+}
+
+/* A field fills the cell, so its text reads from the start, and the status line under a path
+   field does the same in settings.css. */
+.settings-page .settings-row-value :where(input, textarea, select) {
+    text-align: start;
+}
+
+.settings-page .settings-row-value--stack {
+    align-items: stretch;
+    justify-content: flex-start;
+    text-align: start;
+}
+
+/* A lone action button keeps its own width at the end of the column, as it does in a row of
+   one control, and never fills the column the way a field does. */
+.settings-page .settings-row-value--stack > .btn {
+    align-self: flex-end;
+    max-width: 100%;
+}
+
+/* Every control fills the control column, so the right edges line up down the page. The
+   old page capped these at 220px inside a 400px column. */
+.settings-page .settings-row-value > :where(
+    [data-combo],
+    .control-affix,
+    .dir-status-wrap,
+    .settings-input-path,
+    input[type="number"],
+    input[type="password"],
+    input[type="text"]:not(.combobox-input),
+    textarea
+) {
+    width: 100%;
+}
+
+/* An unsaved row: a bar in the modified color in the card's gutter. The control itself
+   carries the ring from interaction-states.css, and app/settings-defaults marks its row
+   `has-changed`. */
+.settings-page .settings-row.has-changed::before {
+    content: "";
+    position: absolute;
+    top: var(--space-7);
+    bottom: var(--space-7);
+    left: calc(-1 * var(--space-9));
+    width: 3px;
+    border-radius: var(--radius-xs);
+    background: var(--modified);
+}
+
+/* Controls on the shell */
+
+/* A row that is one wide block puts its value under its text. */
+.settings-page .settings-row--block > .settings-row-value {
+    margin-top: var(--space-4);
+}
+
+/* A checkbox beside a value: the box, its one-word label, and the field it governs. */
+.settings-check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.settings-check > input[type="checkbox"] {
+    margin: 0;
+}
+
+/* A list inside a flush card: the token cards of the Security page and the preview
+   panel of File naming lose their own frame, because the card is the frame. */
+.settings-page .card--flush > .api-token-list > .api-token-item {
+    padding-inline: var(--space-9);
+}
+
+.settings-page .card--flush > .api-token-revoked-toggle {
+    border-top: 1px solid var(--border);
+}
+
+/* The Desktop page. The shell hides the browser tab's note, because the shell's own callouts
+   say what applies on this computer. */
+.is-desktop-shell .desktop-settings-browser-note {
+    display: none;
+}
+
+.settings-page-main > .desktop-settings-note:not(:empty) {
+    margin-bottom: var(--space-7);
+}
+
+/* A section of one computer shows a loading line in the shell until app/desktop-settings.js
+   renders that computer's values, so the defaults in the markup never paint and flip a moment
+   later. */
+.desktop-settings-wait,
+.is-desktop-shell :where([data-desktop-settings-main]:not([data-loaded])) .desktop-settings-card > :not(.desktop-settings-wait) {
+    display: none;
+}
+
+.is-desktop-shell [data-desktop-settings-main]:not([data-loaded]) .desktop-settings-wait {
+    display: block;
+}
+
+/* What a section says of itself in a browser, and in its place in the desktop app. */
+.settings-in-desktop,
+.is-desktop-shell .settings-in-browser {
+    display: none;
+}
+
+.is-desktop-shell .settings-in-desktop {
+    display: inline;
+}
+
+/* A callout between a section's head and its card, such as why the section's controls are
+   disabled. */
+.settings-section > .callout {
+    margin: 0 0 var(--space-5);
+}
+
+/* A block of rows inside a flush card, above a table or a loaded island. It carries the
+   padding the card dropped, so the rows keep their grid and the table beside them keeps
+   its edge-to-edge strip. */
+.settings-section-rows {
+    padding: var(--space-1) var(--space-9);
+}
+
+.settings-section-rows:not(:last-child) {
+    border-bottom: 1px solid var(--border-muted);
+}
+
+/* A pager under a table in a flush card sits on the card's own padding. */
+.settings-page .app-pagination {
+    margin-top: 0;
+}
+
+/* Inside a table card, the caption takes the card gutter the table cells take. */
+.settings-page .card--flush .data-table-caption {
+    margin-inline: var(--space-10);
+}
+
+/* The wide page: a page whose content is a table or a master and detail rather than
+   rows. It renders no rail, so the sections column spans the grid. Libraries and
+   Connections. */
+.settings-page--wide {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* The master and detail: a 300px list on the left and the detail of the chosen entry on
+   the right. `--strip` draws the list as a strip of chips above the detail instead, which
+   is the shape for three entries or fewer at every width, and for every count when the
+   frame around the list and the detail is narrower than 1180px, as the container query
+   below says.
+
+   A master item is a name over a caption of counts, both of which ellipsize, and the
+   caption of All Libraries, such as "21 paths · 1,234,567 files · 243.75 TB", needs the
+   300px to stay on one line once the count of files passes a million. The detail beside
+   it holds a table whose path column takes what the other columns leave. */
+.settings-master-frame {
+    container: settings-master-frame / inline-size;
+}
+
+.settings-master-detail {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: var(--space-9);
+    align-items: start;
+}
+
+.settings-master-detail--strip {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Depth is useful in the strip layout, but the side list leaves the path column short. */
+@container settings-master-frame (width >= 1180px) {
+    .settings-master-detail:not(.settings-master-detail--strip) .settings-col-depth {
+        display: none;
+    }
+}
+
+/* The list is a `card card--sm` that stays in view beside a long detail. */
+.settings-master {
+    position: sticky;
+    top: var(--settings-header-clearance);
+}
+
+.settings-master-head {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-2) var(--space-2) var(--space-6);
+}
+
+/* The master list item is a `section-nav-item`, which becomes a pill in the strip, with a
+   warning dot beside the name when the entry needs a look. */
+.settings-master-item {
+    width: 100%;
+}
+
+.settings-master-item-text {
+    min-width: 0;
+}
+
+.settings-master-item-name {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.settings-master-item-caption {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The muted caption fades on the selected wash, so the selected item's caption takes the body
+   text, a step below its name, which reads at 4.5 to 1 or better on the wash in both themes. */
+.settings-master-item:is(.is-active, [aria-selected="true"]) .settings-master-item-caption {
+    color: var(--text);
+}
+
+/* The strip: the same list drawn as a row of chips over the detail, with the Add button at its
+   far end. It is chrome, so it sits on the page with no card around it. Each item keeps its
+   tile and its name, and the caption is not drawn. */
+.settings-master--strip {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.settings-master--strip .settings-master-head {
+    order: 1;
+    width: auto;
+    margin-inline-start: auto;
+    padding: 0;
+}
+
+.settings-master--strip .settings-master-item {
+    width: auto;
+}
+
+/* The detail: a head with the entry's tile, its name and a caption, the actions on the
+   right, then the tiles and the cards. */
+.settings-detail {
+    min-width: 0;
+}
+
+.settings-detail[hidden] {
+    display: none;
+}
+
+.settings-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    align-items: center;
+    margin-bottom: var(--space-7);
+}
+
+.settings-detail-title {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.settings-detail-title > h2 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+    font-weight: 700;
+}
+
+.settings-detail-caption {
+    margin: var(--space-1) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.settings-detail-actions {
+    display: flex;
+    gap: var(--space-4);
+    align-items: center;
+    flex: none;
+}
+
+/* A card inside the detail is a flush card with a head strip of its own, because the
+   detail has no section headers. */
+.settings-detail .card {
+    margin-bottom: var(--space-7);
+}
+
+.settings-detail .card__head > .settings-detail-caption {
+    flex: 1 1 auto;
+    margin: 0;
+}
+
+.settings-detail-note {
+    margin: var(--space-4) 0 0;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+/* The stat tiles' grid: six `stat-tile`s across, and three across in a window narrower than
+   1200px, where the detail under the strip is narrower than six tiles need. */
+.settings-stat-tiles {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin-bottom: var(--space-7);
+}
+
+/* Four tiles across, for a page whose tiles are facts rather than counts. */
+.settings-stat-tiles--four {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* Tiles inside a flush card, above its table, keep the card's edge clear. */
+.settings-page .card--flush > .settings-stat-tiles {
+    margin: var(--space-6);
+}
+
+/* The fact list: a read-only key and value per row, denser than a settings row because
+   nothing in it is a control. The value is monospace with a caption after it. */
+.settings-facts {
+    margin: 0;
+    padding: var(--space-3) 0;
+}
+
+.settings-facts:not(:last-child) {
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.settings-fact {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: baseline;
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--border-muted);
+    font-size: var(--text-label);
+}
+
+.settings-fact:first-child {
+    border-top: 0;
+}
+
+.settings-fact-key {
+    margin: 0;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.settings-fact-value {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.settings-fact-value > code {
+    font-size: var(--text-label);
+}
+
+.settings-fact-caption {
+    display: inline;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The buttons that act on a card of facts, such as Check Now under the Updates facts on
+   Status, with any note about them under the buttons. The facts list above draws the
+   divider, as it does under any list that something follows. */
+.settings-facts-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) 0 var(--space-2);
+}
+
+.settings-facts-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.settings-facts-actions > .settings-fact-caption {
+    display: block;
+    margin: 0;
+}
+
+/* A description line that carries a warning rather than an explanation, such as the
+   schema mismatch on Status or a failed update check. Color rather than an icon, because
+   it sits under a value where a badge would compete with it. */
+.settings-row-desc--warn {
+    color: var(--warning-text);
+}
+
+/* In a fact the warning starts a line of its own, so the reason a check failed never reads as
+   the end of the sentence before it. */
+.settings-fact-caption.settings-row-desc--warn {
+    display: block;
+    margin-top: var(--space-1);
+}
+
+/* The brand mark: a service's logo at 28px, 20px small, or a letter tile in the service's
+   colors for a service that ships no logo. */
+.settings-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+    font-weight: 700;
+}
+
+/* A source that is no service shows an icon, sized as a logo reads, in the icon's own color. */
+.settings-mark__icon {
+    font-size: var(--text-title);
+}
+
+/* A logo draws a file for the theme's ground, so it needs no frame of its own. */
+.settings-mark__logo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.settings-mark--sm {
+    width: 20px;
+    height: 20px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-micro);
+}
+
+.settings-mark--letter {
+    background: var(--bg-main);
+    border: 1px solid var(--border);
+    color: var(--text);
+}
+
+/* The global settings search: the glyph at the end of the settings sidebar's header and
+   the popover it opens.
+
+   Neither is a child of `.settings-page`, because layout.php renders both once per
+   document outside every settings form, so these rules carry no page scope.
+   `.settings-search-*` is this feature's own namespace and nothing else selects it. The
+   popover is pinned as a fixed layer by app/settings-search, which sets its position and
+   leaves everything below to this sheet. */
+
+/* The trigger: a quiet icon button pushed to the end of the header row it shares with the
+   word Settings, pressed while its popover is open. */
+.settings-search-box {
+    margin-left: auto;
+}
+
+/* Alone in the icon menu's header. */
+@media (width < 960px) {
+    .settings-search-box {
+        margin-inline: auto;
+    }
+}
+
+/* The keyboard hint, in the box and again in the popover's foot. */
+.settings-search-key {
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+    line-height: 1.5;
+}
+
+/* The settings search, a `popover popover--sm` pinned under the sidebar's search box. */
+.settings-search-panel {
+    width: 560px;
+    max-width: calc(100vw - var(--space-8) * 2);
+}
+
+.settings-search-results {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.settings-search-group {
+    padding: var(--space-4) var(--space-2) var(--space-1);
+}
+
+/* The page a group belongs to, drawn with the glyph its sidebar link carries. */
+.settings-search-page {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-4) var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.settings-search-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-3) var(--space-5);
+    border-radius: var(--radius-md);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    text-decoration: none;
+}
+
+.settings-search-row.is-highlighted {
+    background: var(--bg-hover);
+}
+
+.settings-search-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.settings-search-place,
+.settings-search-value {
+    color: var(--text);
+    font-size: var(--text-label);
+    white-space: nowrap;
+}
+
+.settings-search-foot {
+    margin-top: var(--space-3);
+    padding: var(--space-4) var(--space-6) var(--space-1);
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
+/* The arrival wash of a settings search or a link stays inside the row's card. A row has no
+   horizontal padding, so a shadow carries the wash into the card's side gutter, and the clip
+   cuts it off at the row's top and bottom, because a card keeps only 2 px above its first
+   row. Nothing moves. A section has no gutter around it, so its wash is its own box. */
+.settings-page .settings-row.is-search-target {
+    background: var(--accent-bg);
+    border-radius: var(--radius-md);
+    box-shadow: 0 0 0 var(--space-3) var(--accent-bg);
+    clip-path: inset(0 calc(-1 * var(--space-3)) round var(--radius-md));
+    transition: background 0.4s ease-out, box-shadow 0.4s ease-out;
+}
+
+.settings-page .settings-section.is-search-target {
+    background: var(--accent-bg);
+    border-radius: var(--radius-md);
+    transition: background 0.4s ease-out;
+}
+
+.settings-page .sched-row.is-search-target > td {
+    background: var(--accent-bg);
+    transition: background 0.4s ease-out;
+}
+
+/* The responsive tiers. See STYLE_GUIDELINES §12. */
+
+/* The list becomes the strip above the detail when the frame is narrower than 1180px, which
+   is the 300px list, its 20px gap, and six stat tiles of 134px with their five 10px gaps. A
+   tile needs the 134px to show a count of files past a million, such as 1,289,417, without
+   cutting it, and with the sidebar open the frame is 1180px wide in a window of about 1450px.
+   The query reads the frame rather than the window, so a collapsed sidebar gives the list
+   back its room, and it comes after the list's own rules so that it overrides them. */
+@container settings-master-frame (width < 1180px) {
+    .settings-master-detail {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .settings-master {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+    }
+
+    .settings-master-head {
+        width: 100%;
+    }
+
+    .settings-master-item {
+        width: auto;
+    }
+
+    .settings-master-item-caption {
+        display: none;
+    }
+}
+
+/* Compact: the rail narrows. */
+@media (width < 1200px) {
+    .settings-page {
+        grid-template-columns: minmax(0, 1fr) 160px;
+        column-gap: var(--space-9);
+    }
+
+    /* Wide pages have no rail, so the compact tier must keep their single column. */
+    .settings-page--wide {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* A table column marked wide leaves, and the size or the name it sat beside stays. */
+    .settings-page .settings-col-wide {
+        display: none;
+    }
+
+    /* The stat tiles go three across, because the detail under the strip is narrower here
+       than six tiles need. */
+    .settings-stat-tiles {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .settings-stat-tiles--four {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Narrow: one column. The rail becomes a strip of links above the sections, with the Show
+   advanced switch at its end, so nothing the rail carries becomes unreachable, and each row
+   stacks its control under its text. */
+@media (width < 960px) {
+    .settings-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .settings-rail {
+        grid-column: 1;
+        grid-row: 2;
+        position: static;
+        order: -1;
+        display: flex;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: var(--space-2);
+        max-height: none;
+        overflow: visible;
+        padding: 0;
+    }
+
+    .settings-rail-title,
+    .settings-rail .section-nav-sep {
+        display: none;
+    }
+
+    /* In the strip a group's heading leads its pills on a line of their own. */
+    .settings-rail-group {
+        flex-basis: 100%;
+        padding: var(--space-2) 0 0;
+    }
+
+    /* The space above the first section belongs to the sections, so a page with no strip of
+       links leaves the first heading as far below its header as a page with one leaves it
+       below the strip. */
+    .settings-page-main {
+        grid-row: 3;
+        padding-top: var(--space-6);
+    }
+
+    /* Rows stack: the label above the control, and the control free to use the full
+       column. */
+    .settings-page .settings-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+    }
+
+    .settings-page .card .settings-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-4);
+    }
+
+    .settings-page .settings-row-value {
+        justify-content: flex-start;
+    }
+
+    /* Scoped one level deeper than settings.css's own Narrow rule, which sizes a text
+       field and a textarea to 220px, so the cap here is the one that applies. */
+    .settings-page .card .settings-row-value > :where(
+        [data-combo],
+        .control-affix,
+        .dir-status-wrap,
+        .settings-input-path,
+        input[type="number"],
+        input[type="password"],
+        input[type="text"]:not(.combobox-input),
+        textarea
+    ) {
+        width: 100%;
+        max-width: 320px;
+    }
+
+    /* A wide block keeps its editor wide. */
+    .settings-page .card .settings-row--block .settings-row-value > textarea {
+        max-width: none;
+    }
+
+    .settings-section-head {
+        flex-wrap: wrap;
+    }
+
+    .settings-section-actions {
+        flex-basis: 100%;
+        justify-content: flex-start;
+        padding-left: calc(30px + var(--space-6));
+    }
+
+    /* A table column marked standard leaves too, so a row is its name, its number and
+       its action. */
+    .settings-page .settings-col-standard {
+        display: none;
+    }
+
+    .settings-search-panel {
+        width: calc(100vw - var(--space-8) * 2);
+    }
+
+    /* A hit keeps its name and its value, and the section it is in leaves. */
+    .settings-search-place {
+        display: none;
+    }
+
+}
+
+/* The extension groups table on the Scanning page. Its inputs are `.control` fields that
+   fill their cells. */
+.settings-extension-groups .control {
+    width: 100%;
+    min-width: 0;
+}
+
+/* The extensions cell wraps, because the list is the content of that column and clipping
+   it hides the answer. The table's large rows keep a gap to the rules above and below it. */
+.settings-page .settings-extension-groups .settings-extension-groups-exts {
+    overflow-wrap: anywhere;
+}
+
+/* The name input sits in a column that fits its content, so it carries its own width. */
+.settings-extension-groups .settings-extension-groups-name {
+    width: 10rem;
+}
+
+.settings-mediainfo-labels .data-table {
+    max-width: 32rem;
+}
+
+/* `.settings-row` sets an explicit `display`, which beats a bare `hidden` attribute.
+   Without this guard a conditional row stays on screen after a script hides it. */
+.settings-row[hidden] {
+    display: none;
+}

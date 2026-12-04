@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Untouched Files",
+  "category": "Files",
+  "description": "Finds files last modified more than five years ago.",
+  "keywords": ["old", "date", "unchanged"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_mtime",
+        "operator": "lt",
+        "values": [
+          "5 years ago"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

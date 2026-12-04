@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Rating Colors",
+  "category": "Metadata",
+  "description": "Colors each IMDb rating by range.",
+  "keywords": [
+    "scores",
+    "reviews",
+    "movies"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "rt_8",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_imdb"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "8"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "rt_7",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_imdb"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "7"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-lime"
+        },
+        "when": []
+      },
+      {
+        "id": "rt_low",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_imdb"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "5"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      }
+    ]
+  }
+}

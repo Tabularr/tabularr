@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Audio Review",
+  "category": "Audio",
+  "description": "Shows audio codecs, channels, languages, bitrates, and default tracks.",
+  "keywords": ["sound", "surround", "streams"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.kind",
+      "label": "Kind",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.language_normalized",
+      "label": "Language",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.format",
+      "label": "Format",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.format_commercial_if_any",
+      "label": "Commercial name",
+      "width": "220px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.format_additional_features",
+      "label": "Features",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.channels",
+      "label": "Channels",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.channel_layout",
+      "label": "Layout",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.bit_rate",
+      "label": "Bitrate",
+      "width": "110px",
+      "format": "kbps",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.sampling_rate",
+      "label": "Sample rate",
+      "width": "110px",
+      "format": "thousands",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.bit_depth",
+      "label": "Bit depth",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.default",
+      "label": "Default",
+      "width": "90px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.title",
+      "label": "Track title",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_audio.language_count",
+      "label": "Languages",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_audio.max_channels",
+      "label": "Max channels",
+      "width": "110px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

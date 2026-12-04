@@ -1,0 +1,357 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Library\Held;
+
+use App\Backup\ConfigRestoreSection;
+use App\Config\AppSettingsRepository;
+use App\Core\Cache\CacheNamespace;
+use App\Core\Cache\VersionedCache;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\SettingsPath;
+use App\Library\Cleanup\HeldAnswer;
+use App\Library\Cleanup\HeldLibraries;
+use App\Library\Cleanup\HeldRemoval;
+use App\Library\Services\LibraryConfigSyncService;
+use App\Library\Services\LibraryWriteOrigin;
+use App\Web\Controllers\LibraryController;
+use App\Web\Http\Request;
+use App\Web\Presenters\HeldLibrariesPanel;
+use App\Web\Services\HeldLibrariesAnswers;
+
+/** The two answers to a held removal act once, on the state that was shown, and on nothing else. */
+final class HeldRemovalSettlementTest extends HeldLibrariesTestCase
+{
+    public function testRemoveTakesTheHeldLibrariesOutAndUsesConfigJsons(): void
+    {
+        $this->holdTheRemoval();
+        $held = $this->current();
+        self::assertSame([['Small library'], ['Mine', 'Mine Work (work folder)'], 2], [$held->held, $held->replaced, $held->files]);
+
+        $settled = $this->sync()->settleHeldRemoval($held->fingerprint, HeldAnswer::Remove);
+
+        self::assertTrue($settled->isSuccess(), $settled->getMessage());
+        self::assertSame('Removed Small library with 2 files.', $settled->getMessage());
+        self::assertSame(0, $this->liveFiles());
+        self::assertSame(['Mine'], $this->activeLibraries('library'));
+        self::assertSame(['Mine Work'], $this->activeLibraries('work_folder'));
+        self::assertSame(['mine', 'mine-work'], $this->configIds());
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'), 'Titles stay.');
+        self::assertNull($this->held()->assessment());
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp(), 'The next start has nothing to do.');
+        self::assertNull($this->held()->assessment());
+        self::assertSame(50, $this->config->settingInt('library.bulk_delete_guard_percent'));
+    }
+
+    public function testKeepWritesTheHeldLibrariesOverConfigJsons(): void
+    {
+        $this->holdTheRemoval();
+
+        $settled = $this->sync()->settleHeldRemoval($this->current()->fingerprint, HeldAnswer::Keep);
+
+        self::assertTrue($settled->isSuccess(), $settled->getMessage());
+        self::assertSame(
+            'Kept Small library. Monitoring is off and Access is Read Only for 1 folder config.json did not name, '
+            . PathNormalizer::forDisplay($this->libraryPath) . '. Set them in ' . SettingsPath::Libraries->value . '.',
+            $settled->getMessage(),
+        );
+        self::assertSame(['small' => ['read_only' => true, 'inotify_enabled' => false]], $this->pathSettings());
+        self::assertSame(2, $this->liveFiles());
+        self::assertSame(['Small library'], $this->activeLibraries('library'));
+        self::assertSame([], $this->activeLibraries('work_folder'));
+        self::assertSame(['small'], $this->configIds());
+        self::assertNull($this->held()->assessment());
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp());
+        self::assertSame(2, $this->liveFiles());
+    }
+
+    /** A path both stores name keeps what only config.json holds, such as Monitoring, and the files it holds are no loss. */
+    public function testAPathConfigJsonNamesUnderAnotherIdKeepsItsFilesAndItsOwnSettings(): void
+    {
+        $this->db->exec("UPDATE libraries SET config_key = 'small'");
+        $this->insert('libraries', ['id' => 2, 'name' => 'Other', 'config_key' => 'other']);
+        $this->insert('library_paths', ['library_id' => 2, 'path' => $this->folder('Other')]);
+        $this->writeConfig([['id' => 'renamed', 'name' => 'Small library', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'read_only' => false, 'inotify_enabled' => true, 'media_servers' => []]]]]);
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp());
+
+        $held = $this->current();
+        self::assertSame(0, $held->files, 'config.json names the folder, so its files stay whichever answer is chosen.');
+        self::assertSame(['Other', 'Small library (' . $this->libraryPath . ')'], $held->held);
+        self::assertSame(['Small library (' . $this->libraryPath . ')'], $held->replaced);
+
+        self::assertTrue($this->sync()->settleHeldRemoval($held->fingerprint, HeldAnswer::Keep)->isSuccess());
+        self::assertSame([
+            'other' => ['read_only' => true, 'inotify_enabled' => false],
+            'small' => ['read_only' => false, 'inotify_enabled' => true],
+        ], $this->pathSettings());
+        self::assertSame(2, $this->liveFiles());
+    }
+
+    /** A folder above a held path keeps its files, so they are no part of what leaves. */
+    public function testFilesUnderAFolderConfigJsonNamesAboveThemStay(): void
+    {
+        $this->db->exec("UPDATE libraries SET config_key = 'small'");
+        $this->db->exec("UPDATE library_paths SET path = '{$this->libraryPath}/Example'");
+        $this->insert('libraries', ['id' => 2, 'name' => 'Other', 'config_key' => 'other']);
+        $this->insert('library_paths', ['library_id' => 2, 'path' => $this->folder('Other')]);
+        $this->seedFile(91, 1, $this->folder('Other') . '/file.mkv');
+        $this->writeConfig([['id' => 'above', 'name' => 'Above', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'media_servers' => []]]]]);
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp());
+
+        $held = $this->current();
+        self::assertSame(1, $held->files);
+        self::assertTrue($this->sync()->settleHeldRemoval($held->fingerprint, HeldAnswer::Remove)->isSuccess());
+        self::assertSame(2, $this->liveFiles());
+    }
+
+    public function testAnAnswerToAHoldThatChangedIsRefused(): void
+    {
+        foreach ([HeldAnswer::Remove, HeldAnswer::Keep] as $answer) {
+            $this->holdTheRemoval();
+            $shown = $this->current()->fingerprint;
+
+            $this->writeConfig([['id' => 'else', 'name' => 'Else', 'paths' => [['path' => $this->folder('Else'), 'media_type' => 'movie', 'media_servers' => []]]]]);
+            $this->assertRefused($shown, $answer, 'have changed since they were shown');
+
+            $this->writeConfig($this->mine());
+            self::assertSame($shown, $this->current()->fingerprint, 'The same state has the same name.');
+            $this->seedFile(90, 1, $this->libraryPath . '/Example/another-' . $answer->value . '.mkv');
+            $this->assertRefused($shown, $answer, 'have changed since they were shown', 3);
+            $this->db->exec('DELETE FROM media_files WHERE id = 90');
+        }
+    }
+
+    public function testASecondAnswerChangesNothing(): void
+    {
+        $this->holdTheRemoval();
+        $shown = $this->current()->fingerprint;
+        self::assertTrue($this->sync()->settleHeldRemoval($shown, HeldAnswer::Keep)->isSuccess());
+
+        $second = $this->sync()->settleHeldRemoval($shown, HeldAnswer::Remove);
+
+        self::assertTrue($second->isFailure());
+        self::assertStringContainsString('No removal is held any more', $second->getMessage());
+        self::assertSame(2, $this->liveFiles());
+        self::assertSame(['small'], $this->configIds());
+    }
+
+    /** A start reading config.json and an answer never run at once. */
+    public function testAnAnswerWaitsForAStartThatReadsConfigJson(): void
+    {
+        $this->holdTheRemoval();
+        $shown = $this->current()->fingerprint;
+        $settings = $this->service(AppSettingsRepository::class);
+        self::assertTrue($settings->claimUntil('config_sync.claimed_until', 60)->getValue());
+
+        $this->assertRefused($shown, HeldAnswer::Remove, 'reading config.json now');
+        self::assertTrue($settings->releaseClaim('config_sync.claimed_until')->isSuccess());
+        self::assertTrue($this->sync()->settleHeldRemoval($shown, HeldAnswer::Remove)->isSuccess());
+    }
+
+    /** config.json corrected by hand ends the hold, so nothing is refused for a record of it. */
+    public function testAHoldConfigJsonNoLongerMakesRefusesNothing(): void
+    {
+        $this->holdTheRemoval();
+        $this->writeConfig([['id' => 'small', 'name' => 'Small library', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'media_servers' => []]]]]);
+
+        self::assertNull($this->service(HeldLibraries::class)->current()->getValue());
+        self::assertNull($this->sync()->heldRefusal());
+        $panel = $this->service(HeldLibrariesAnswers::class)->panel();
+        self::assertNotNull($panel);
+        self::assertNull($panel->removal);
+        self::assertStringContainsString('the hold ends when Tabularr restarts', $panel->problem);
+
+        // A restart reads the file anew.
+        self::assertTrue($this->service(VersionedCache::class)->bump(CacheNamespace::CONFIG_LIBRARIES)->isSuccess());
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isSuccess());
+        self::assertNull($this->held()->assessment());
+        self::assertNull($this->service(HeldLibrariesAnswers::class)->panel());
+    }
+
+    public function testAnUnreadableConfigJsonOffersNoAnswer(): void
+    {
+        $this->holdTheRemoval();
+        $shown = $this->current()->fingerprint;
+        file_put_contents($this->root . '/config.json', '{"libraries": [');
+
+        $panel = $this->service(HeldLibrariesAnswers::class)->panel();
+
+        self::assertNotNull($panel);
+        self::assertNull($panel->removal);
+        self::assertStringContainsString('could not be read', $panel->problem);
+        self::assertTrue($this->sync()->settleHeldRemoval($shown, HeldAnswer::Remove)->isFailure());
+        self::assertSame(2, $this->liveFiles());
+    }
+
+    /** A config.json replaced while the app runs is held at the write that would make the removal. */
+    public function testAWriteFromConfigJsonHoldsARemovalNoStartHasMet(): void
+    {
+        $this->db->exec("UPDATE libraries SET config_key = 'small'");
+        $this->writeConfig($this->mine());
+        self::assertNull($this->held()->assessment());
+
+        $added = $this->sync()->addWorkFolders([['id' => 'w', 'name' => 'W', 'kind' => 'work_folder', 'paths' => [['path' => $this->folder('W'), 'media_type' => 'unknown']]]]);
+
+        self::assertTrue($added->isFailure());
+        self::assertSame(HeldLibraries::REFUSAL, $added->getMessage());
+        self::assertSame(2, $this->liveFiles());
+        self::assertNotNull($this->held()->assessment(), 'Settings, Status shows it.');
+    }
+
+    /** An edit the guard lets a start apply is applied by a write too, as before. */
+    public function testAnEditBelowTheGuardIsNotHeld(): void
+    {
+        $this->db->exec("UPDATE libraries SET config_key = 'small'");
+        $this->insert('libraries', ['id' => 2, 'name' => 'Empty', 'config_key' => 'empty']);
+        $this->insert('library_paths', ['library_id' => 2, 'path' => $this->folder('Empty')]);
+        $this->writeConfig([['id' => 'small', 'name' => 'Small library', 'paths' => [['path' => $this->libraryPath, 'media_type' => 'series', 'media_servers' => []]]]]);
+
+        self::assertNull($this->sync()->heldRefusal(LibraryWriteOrigin::ConfigFile));
+        self::assertNull($this->held()->assessment());
+    }
+
+    /** A restore that brings libraries answers the hold, whatever the restored tables recorded. */
+    public function testARestoresLibrariesAreNotRefused(): void
+    {
+        $this->holdTheRemoval();
+
+        $saved = $this->sync()->saveLibraries($this->mine(), requirePathsExist: false, keepUnsubmittedWorkFolders: false, origin: LibraryWriteOrigin::Settled);
+
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        self::assertNull($this->held()->assessment());
+    }
+
+    /**
+     * A backup whose settings hold connections and no libraries leaves this machine's libraries in
+     * config.json and the backup's in the tables, which a start decides between.
+     */
+    public function testARestoreOfConnectionsAndNoLibrariesIsDecidedAsAtAnyStart(): void
+    {
+        $this->db->exec("UPDATE libraries SET config_key = 'small'");
+        $this->writeConfig($this->mine());
+        $notes = [];
+
+        $restored = $this->service(ConfigRestoreSection::class)->apply((string) json_encode([
+            'schema_version' => 3,
+            'connections' => ['sonarr' => ['name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true, 'address' => 'http://127.0.0.1:1', 'api_key' => 'key']],
+            'libraries' => [],
+        ], JSON_THROW_ON_ERROR), $notes);
+
+        self::assertTrue($restored->isSuccess(), $restored->getMessage());
+        self::assertSame(1, $restored->getValue()['connections']);
+        self::assertSame(['mine', 'mine-work'], $this->configIds());
+        self::assertSame(2, $this->liveFiles());
+        self::assertSame(['Small library'], $this->activeLibraries('library'));
+        self::assertNotNull($this->held()->assessment(), 'The removal is on hold rather than marked as synced.');
+        self::assertSame(['Small library'], $this->current()->held);
+
+        // Below the guard, as when the backup's libraries hold no file, the tables follow at once.
+        $this->db->exec('DELETE FROM media_files');
+        self::assertTrue($this->service(ConfigRestoreSection::class)->apply('{"schema_version":3,"connections":{"radarr":{"name":"Radarr","type":"radarr","enabled":true,"address":"http://127.0.0.1:1","api_key":"key"}}}', $notes)->isSuccess());
+        self::assertSame(['Mine'], $this->activeLibraries('library'));
+        self::assertNull($this->held()->assessment());
+        self::assertTrue($this->sync()->syncFromConfigIfNeeded()->isNoOp(), 'config.json is synced now.');
+    }
+
+    /** A refused removal on the Libraries page purges nothing first. */
+    public function testTheLibrariesPagePurgesNothingWhileARemovalIsHeld(): void
+    {
+        $this->holdTheRemoval();
+        $controller = $this->service(LibraryController::class);
+
+        $library = $controller->deleteLibrary(new Request('POST', '/', body: ['id' => 'small', '_prev_id' => 'small', 'purge' => '1']));
+        $path = $controller->deletePath(new Request('POST', '/', body: ['library_config_key' => 'small', 'orig_path' => $this->libraryPath, 'purge' => '1']));
+        $renamed = $controller->upsertLibrary(new Request('POST', '/', body: ['id' => 'small', '_prev_id' => 'small', 'name' => 'New name']));
+
+        foreach ([$library, $path, $renamed] as $response) {
+            $this->assertJsonResponse($response, 409, ['ok' => false, 'error' => HeldLibraries::REFUSAL]);
+        }
+        self::assertSame(2, $this->liveFiles());
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_titles'));
+        self::assertSame(['Small library'], $this->activeLibraries('library'));
+    }
+
+    /** Both dialogs name the libraries and the files they are about. */
+    public function testTheDialogsNameTheLibrariesAndTheFiles(): void
+    {
+        $this->holdTheRemoval();
+        $held = $this->current();
+
+        self::assertStringContainsString('Small library', HeldLibrariesPanel::removeQuestion($held));
+        self::assertStringContainsString('2 files', HeldLibrariesPanel::removeQuestion($held));
+        self::assertStringContainsString('2 files', HeldLibrariesPanel::removeAcknowledgment($held));
+        self::assertStringContainsString('Titles, file history, and tags stay', HeldLibrariesPanel::removeDetail($held));
+        self::assertStringContainsString('Mine', HeldLibrariesPanel::removeDetail($held));
+        self::assertStringContainsString('Small library', HeldLibrariesPanel::keepQuestion($held));
+        self::assertStringContainsString('in place of Mine and Mine Work (work folder)', HeldLibrariesPanel::keepQuestion($held));
+        self::assertStringContainsString('The folder config.json does not name starts with Monitoring off, Access at Read Only,', HeldLibrariesPanel::keepDetail($held));
+    }
+
+    /**
+     * The Access and Monitoring of each library's path in config.json.
+     *
+     * @return array<string, array{read_only: mixed, inotify_enabled: mixed}>
+     */
+    private function pathSettings(): array
+    {
+        $document = json_decode((string) file_get_contents($this->root . '/config.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($document);
+        self::assertIsArray($document['libraries']);
+        $settings = [];
+        foreach ($document['libraries'] as $library) {
+            self::assertIsArray($library);
+            self::assertIsArray($library['paths']);
+            foreach ($library['paths'] as $path) {
+                self::assertIsArray($path);
+                $settings[Cast::toString($library['id'])] = ['read_only' => $path['read_only'], 'inotify_enabled' => $path['inotify_enabled']];
+            }
+        }
+        ksort($settings);
+
+        return $settings;
+    }
+
+    private function assertRefused(string $shown, HeldAnswer $answer, string $reason, int $live = 2): void
+    {
+        $config = (string) file_get_contents($this->root . '/config.json');
+
+        $refused = $this->sync()->settleHeldRemoval($shown, $answer);
+
+        self::assertTrue($refused->isFailure());
+        self::assertStringContainsString($reason, $refused->getMessage());
+        self::assertSame($live, $this->liveFiles());
+        self::assertSame(['Small library'], $this->activeLibraries('library'));
+        self::assertSame($config, (string) file_get_contents($this->root . '/config.json'));
+        self::assertNotNull($this->held()->assessment());
+    }
+
+    private function current(): HeldRemoval
+    {
+        $held = $this->service(HeldLibraries::class)->current();
+        self::assertTrue($held->isSuccess(), $held->getMessage());
+        $removal = $held->getValue();
+        self::assertNotNull($removal);
+
+        return $removal;
+    }
+
+    private function sync(): LibraryConfigSyncService
+    {
+        return $this->service(LibraryConfigSyncService::class);
+    }
+
+    /** @return list<string> */
+    private function activeLibraries(string $kind): array
+    {
+        $names = [];
+        $rows = $this->db->query("SELECT name FROM libraries WHERE deleted_at IS NULL AND kind = '{$kind}' ORDER BY name");
+        self::assertNotFalse($rows);
+        while (is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
+            $names[] = Cast::toString($row['name']);
+        }
+
+        return $names;
+    }
+}

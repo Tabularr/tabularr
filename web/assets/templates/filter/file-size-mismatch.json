@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "File Size Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds files whose scanned size differs from the MediaInfo size.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "size",
+    "bytes",
+    "metadata"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_size",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "general",
+          "field": "file_size"
+        }
+      },
+      {
+        "source": "general",
+        "field": "file_size",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Plex Details",
+  "category": "Plex",
+  "description": "Shows the Plex library, title, rating, genres, labels, collections, edition, file availability, markers, and preview thumbnails of each file. File availability fills in once the Get Latest from All Plex Libraries task runs with its Check Files on Disk option on, and markers once it runs with Fetch Episode Details on.",
+  "keywords": ["media server", "thumbnails", "intro", "credits"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.library_title",
+      "label": "Library",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.title",
+      "label": "Plex title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.year",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.content_rating",
+      "label": "Rating",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.studio",
+      "label": "Studio",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.genres",
+      "label": "Genres",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.labels",
+      "label": "Labels",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.collections",
+      "label": "Collections",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.rating_audience",
+      "label": "Audience",
+      "width": "90px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_entry.title",
+      "label": "Episode",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_entry.has_intro_marker",
+      "label": "Intro",
+      "width": "80px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_entry.has_credits_marker",
+      "label": "Credits",
+      "width": "90px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_file.edition_title",
+      "label": "Edition",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_file.file_exists",
+      "label": "File exists",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_file.has_preview_thumbnails",
+      "label": "Thumbnails",
+      "width": "110px",
+      "format": "yes_no",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

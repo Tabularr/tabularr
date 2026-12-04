@@ -1,0 +1,102 @@
+/* The Logs settings page: the viewer modal in the workstation style, which is the
+   toolbar in the header, the frame around the log pane and the legend. The file table is
+   the shell's table and draws nothing of its own. */
+
+/* The toolbar: the file and level choices, the text filter and the legend, as compact
+   controls beside the title. It takes the width between the title and the actions. */
+.logs-viewer-filters {
+    display: flex;
+    flex: 1 1 420px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* Wide enough for the longest log name the picker offers. A task log is named after its
+   task id, such as `jellyfin_scoped_probe.log`, so this is not a short-name column. */
+.logs-viewer-file {
+    flex: none;
+    width: 230px;
+}
+
+.logs-viewer-level {
+    flex: none;
+    width: 120px;
+}
+
+/* The legend names the four colors the pane uses. */
+.logs-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    flex-wrap: wrap;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.logs-legend-swatch {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--space-2);
+    border-radius: var(--radius-xs);
+}
+
+.logs-legend-swatch--debug {
+    background: var(--text-muted);
+}
+
+.logs-legend-swatch--info {
+    background: var(--text);
+}
+
+.logs-legend-swatch--warning {
+    background: var(--warning);
+}
+
+.logs-legend-swatch--error {
+    background: var(--danger);
+}
+
+.logs-viewer-modal-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* The tail pane is the log pane at the body's full height. */
+.logs-viewer-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.logs-jump-bottom {
+    position: absolute;
+    right: var(--space-8);
+    bottom: var(--space-8);
+}
+
+/* The footer says what the tail does. */
+.logs-viewer-note {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+@media (width < 960px) {
+    .logs-viewer-file,
+    .logs-viewer-level,
+    .logs-viewer-filters > .search-field {
+        flex: 1 1 100%;
+        width: 100%;
+        max-width: none;
+    }
+
+    .logs-viewer {
+        min-height: 180px;
+    }
+}

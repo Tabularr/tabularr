@@ -1,0 +1,279 @@
+/* The media panel above the media table: its frame, its three views and the pieces
+   the library view and the detail view share.
+
+   The frame holds one view at a time. `media-panel-view--idle` is the library band,
+   `media-panel-view--details` the loaded title or file, and `media-panel-view--selection` the
+   band of two or more selected files. The library and detail views draw titles in a
+   `media-panel-poster`. */
+
+/* ID selector for the library panel loader */
+:where(#library-stats-panel-loader) {
+    height: 100%;
+}
+
+/* The placeholder the idle view shows while the library summary loads. */
+.media-panel-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 110px;
+    color: var(--text);
+    font-size: var(--text-lg);
+    gap: var(--space-4);
+}
+
+/* Media panel frame, a flush card that lets the library band's peek and the band's menus
+   render outside it.
+
+   Its height follows the view it shows, which app/panel-layout writes as `data-view`. Each
+   view is the band, Full at 122px or Slim at 44px for the detail and selection views as the
+   shell's `data-band` says, and the 220px sheet under it while the shell's `data-sheet` is
+   open: the tabs' panes under the detail and selection bands and the drawer under the library
+   band. The sheet always adds the same height, so the table moves by one amount, and
+   only when the user opens or closes it, whichever band and tab it opens at. */
+/* The frame is a card, and its border sits outside the height, so the band and the sheet get
+   their full heights inside it and nothing at their bottom edge, such as the tabs, overhangs. */
+.media-panel-frame {
+    --media-panel-band: 122px;
+    --media-panel-sheet: 220px;
+    --media-panel-height: var(--media-panel-band);
+    box-sizing: content-box;
+    height: var(--media-panel-height);
+    overflow: visible;
+    transition: height 0.15s ease;
+}
+
+.media-panel-shell[data-sheet="open"] .media-panel-frame {
+    --media-panel-height: calc(var(--media-panel-band) + var(--media-panel-sheet));
+}
+
+/* A page load that reopens the sheet with Keep Open on starts the table where it stays. */
+.media-panel-shell[data-sheet-instant] .media-panel-frame {
+    transition: none;
+}
+
+/* After the open sheet, which a slim band never shows. */
+.media-panel-shell[data-band="slim"] .media-panel-frame:is([data-view="details"], [data-view="selection"]) {
+    --media-panel-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-panel-frame {
+        transition: none;
+    }
+}
+
+/* Media panel shell. It positions the band options menu. */
+.media-panel-shell {
+    position: relative;
+    margin-bottom: var(--space-6);
+}
+
+/* The band options menu hangs under the options button in the band's top right corner. A
+   check or a radio leads each row in a 14px slot, so the labels form one column, and a sub
+   row indents past that slot under the row it belongs to. */
+.media-panel-options {
+    top: 52px;
+    right: var(--space-8);
+    width: 290px;
+}
+
+.media-panel-shell[data-band="slim"] .media-panel-options {
+    top: 40px;
+}
+
+/* The Columns menu hangs under the Columns button of the comparison that opened it, which
+   app/media-panel-sheet pins it to. */
+.media-panel-options--columns {
+    width: 220px;
+}
+
+.media-panel-options__row {
+    gap: var(--space-5);
+    cursor: pointer;
+}
+
+/* Why a narrow view leaves a chosen column out. */
+.media-panel-options__why {
+    display: none;
+}
+
+@media (width < 960px) {
+    .media-panel-options__why {
+        display: block;
+    }
+}
+
+.media-panel-options__row > input {
+    flex: none;
+    width: 14px;
+    margin: 0;
+}
+
+.media-panel-options__row--sub {
+    padding-left: calc(var(--space-6) + 14px + var(--space-5));
+}
+
+.media-panel-shell[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against authored display rules */
+    display: none !important;
+}
+
+/* A view fills the frame, so height:100% on a child resolves. There are no
+   scrollbars, because the frame is a fixed height, and the [hidden] attribute
+   switches between the views. */
+.media-panel-view {
+    display: block;
+    height: 100%;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--bg-surface);
+}
+
+/* The loaded detail owns menus that hang below its band, so the view does not clip. */
+.media-panel-view--details {
+    position: relative;
+    overflow: visible;
+}
+
+.media-panel-view[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against authored display rules */
+    display: none !important;
+}
+
+/* The in-place loading overlay keeps the old content visible while the new content
+   fetches. It dims only a load that runs past 300 ms, so a row click, which answers sooner,
+   swaps the band with no flash between the two. */
+.media-panel-view--details.is-loading {
+    position: relative;
+    pointer-events: none;
+}
+
+.media-panel-view--details.is-loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--overlay-loading);
+    border-radius: inherit;
+    z-index: 10;
+    opacity: 0;
+    animation: media-panel-loading-dim 0.15s ease 0.3s forwards;
+}
+
+@keyframes media-panel-loading-dim {
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .media-panel-view--details.is-loading::after {
+        animation-duration: 0s;
+    }
+}
+
+/* The sheet's tools, Keep Open and Close, float in its top right corner, the same at a band's tabs and at the library's drawer, and the pane
+   or the body under them keeps a gutter clear of them. */
+.media-panel-tools {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-6);
+    z-index: 2;
+    display: flex;
+    gap: var(--space-2);
+}
+
+/* Below the Narrow breakpoint the tools of a sheet under tabs hang over its top edge, at the end
+   of the tabs, so no pane keeps a gutter for them. They keep the sheet's ground there, which
+   their ink reads on over any artwork. */
+@media (width < 960px) {
+    .media-panel-tools--hang {
+        top: -30px;
+        right: var(--space-8);
+        border-radius: var(--radius-md);
+        background: var(--bg-surface);
+    }
+}
+
+/* The idle view lets the library band's peek leave the frame. */
+.media-panel-view--idle {
+    overflow: visible;
+}
+
+/* A poster or a cover: an image in a 2:3 frame on the deep fill, whose width the view sets.
+   `--square` is an album cover, and `--empty` stands in for a title with no artwork, a glyph
+   on the elevated fill. The frame is no stacking context, because an enlarged poster that
+   opens from it must stack against the whole page rather than inside the frame, or the table
+   and its toolbar draw over it. */
+.media-panel-poster {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-deeper);
+}
+
+.media-panel-poster--square {
+    aspect-ratio: 1;
+}
+
+.media-panel-poster--empty {
+    display: grid;
+    place-items: center;
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: var(--text-lg);
+}
+
+/* A frame its holder gives a height, which the poster fills. */
+.media-panel-poster--fill {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+}
+
+/* The glyph behind a poster that is still loading, which the image covers once it is there.
+   The image comes after it in the frame and is positioned too, so it paints over the glyph
+   without a z-index. */
+.media-panel-poster__placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: var(--text-lg);
+}
+
+.media-panel-poster > img {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.media-panel-poster > img[hidden],
+.media-panel-poster__initials[hidden] {
+    display: none;
+}
+
+/* A title with no poster: its initials on a dark tone of the hue drawn from its name, which
+   fills the poster's frame. */
+.media-panel-poster__initials {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: oklch(42% 0.08 var(--poster-hue, 185));
+    color: oklch(96% 0.02 var(--poster-hue, 185));
+    font-size: var(--text-md);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-shadow: none;
+}
+
+.media-panel-poster__initials--large {
+    font-size: var(--text-xl);
+}

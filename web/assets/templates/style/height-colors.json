@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Height Colors",
+  "category": "Video",
+  "description": "Highlights 8K and 4K heights with backgrounds, outlines 5K and 1440p, and colors smaller resolutions.",
+  "keywords": [
+    "resolution",
+    "1080p",
+    "2160p",
+    "UHD",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ht_8k",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "4320"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-purple",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ht_5k",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "2880"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-purple",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_4k",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "2160"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "ht_1440",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1440"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-blue",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_1080",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1080"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_900",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "900"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_720",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "720"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_576",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "576"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_480",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "480"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "ht_sd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "height"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "480"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      }
+    ]
+  }
+}

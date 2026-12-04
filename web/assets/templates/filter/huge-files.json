@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Huge Files",
+  "category": "Files",
+  "description": "Finds files at least 40 GB in size.",
+  "keywords": ["large", "disk", "storage"],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_size",
+        "operator": "gte",
+        "values": [
+          "40GB"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

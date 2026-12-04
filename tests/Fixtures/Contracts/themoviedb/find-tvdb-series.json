@@ -1,0 +1,72 @@
+{
+    "product": "themoviedb",
+    "case": "find-tvdb-series",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "A TVDB id converts to a series under tv_results.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/find/121361?external_source=tvdb_id",
+        "query": {
+            "external_source": "tvdb_id"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Fri, 13 Nov 2026 23:59:21 GMT"
+        },
+        "body": {
+            "movie_results": [],
+            "person_results": [],
+            "tv_results": [
+                {
+                    "adult": false,
+                    "backdrop_path": "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+                    "genre_ids": [
+                        10765,
+                        18,
+                        10759
+                    ],
+                    "id": 1399,
+                    "origin_country": [
+                        "US"
+                    ],
+                    "original_language": "en",
+                    "original_name": "Yphx mt Sahjzwx",
+                    "overview": "Ibfip mqayk aevqfrvl nsagk xfs yibfipw qa kca vqfrvlln agkm fs Yibfipwm. Ykcaevqf vllnsag mxf iyibfi wmqay ca vqfr-llnsa kmx. Iyi fipwm a kcae qfrvlln agkm fsiyibf pw qay caevqfrv lnsag. Xfsiyi fip mqa, c evqfrvlln agkmxfsi ibfip mq ykcaevq, vll Sagkm'f Iyibf, wm ayk aevq rvllns gkmxfsi ibf pwmqay ca vqf vll sag mxfsiyi fipwmq.",
+                    "popularity": 180.2169,
+                    "poster_path": "/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
+                    "first_air_date": "2011-04-17",
+                    "softcore": false,
+                    "name": "Game of Thrones",
+                    "vote_average": 8.475,
+                    "vote_count": 28174,
+                    "media_type": "tv"
+                }
+            ],
+            "tv_episode_results": [
+                {
+                    "id": 356630,
+                    "overview": "X vjxdg iax ecogi tj cgktoxywd bxd jxd piax e ogimtjjcg, ox wdbbx vj dgpi xsecogi tj c ktoxy dbbx vj dgpiax eco imtjjcg tox wdbb.",
+                    "name": "Place of Shadows",
+                    "vote_average": 6.5,
+                    "vote_count": 2,
+                    "media_type": "tv_episode",
+                    "air_date": "1956-02-26",
+                    "episode_number": 22,
+                    "episode_type": "standard",
+                    "production_code": "",
+                    "runtime": 26,
+                    "season_number": 1,
+                    "show_id": 5273,
+                    "still_path": "/iqWyWUTxop2rngPfFnGFQNabZ9R.jpg"
+                }
+            ],
+            "tv_season_results": []
+        }
+    }
+}

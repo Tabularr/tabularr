@@ -1,0 +1,471 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Utils;
+
+use App\Config\SettingsRegistry;
+use App\Core\ScriptTaskApi;
+
+#[ScriptTaskApi('Language codes and names.')]
+class LanguageUtils
+{
+    /**
+     * Canonical language list used across MediaInfo parsing and ARR conversions.
+     *
+     * @var array<string, array{name: string, aliases: array<int, string>}>
+     */
+    private const array LANGUAGE_MAP = [
+        'AF' => ['name' => 'Afrikaans', 'aliases' => ['afrikaans', 'afr']],
+        'AM' => ['name' => 'Amharic', 'aliases' => ['amharic', 'amh']],
+        'AR' => ['name' => 'Arabic', 'aliases' => ['arabic', 'ara']],
+        'AZ' => ['name' => 'Azerbaijani', 'aliases' => ['azerbaijani', 'aze']],
+        'BE' => ['name' => 'Belarusian', 'aliases' => ['belarusian', 'bel']],
+        'BG' => ['name' => 'Bulgarian', 'aliases' => ['bulgarian', 'bul']],
+        'BM' => ['name' => 'Bambara', 'aliases' => ['bambara', 'bam']],
+        'BN' => ['name' => 'Bengali', 'aliases' => ['bengali', 'ben', 'bangla']],
+        'BO' => ['name' => 'Tibetan', 'aliases' => ['tibetan', 'bod', 'tib']],
+        'BR' => ['name' => 'Breton', 'aliases' => ['breton', 'bre']],
+        'BS' => ['name' => 'Bosnian', 'aliases' => ['bosnian', 'bos']],
+        'CA' => ['name' => 'Catalan', 'aliases' => ['catalan', 'cat']],
+        'CS' => ['name' => 'Czech', 'aliases' => ['czech', 'ces', 'cze']],
+        'CY' => ['name' => 'Welsh', 'aliases' => ['welsh', 'cym', 'wel']],
+        'DA' => ['name' => 'Danish', 'aliases' => ['danish', 'dan']],
+        'DE' => ['name' => 'German', 'aliases' => ['german', 'deu', 'ger']],
+        'DZ' => ['name' => 'Dzongkha', 'aliases' => ['dzongkha', 'dzo']],
+        'EL' => ['name' => 'Greek', 'aliases' => ['greek', 'ell', 'gre']],
+        'EN' => ['name' => 'English', 'aliases' => ['english', 'eng']],
+        'EO' => ['name' => 'Esperanto', 'aliases' => ['esperanto', 'epo']],
+        'ES' => ['name' => 'Spanish', 'aliases' => ['spanish', 'spa', 'spanish (latino)', 'latino spanish']],
+        'ET' => ['name' => 'Estonian', 'aliases' => ['estonian', 'est']],
+        'EU' => ['name' => 'Basque', 'aliases' => ['basque', 'eus', 'baq']],
+        'FA' => ['name' => 'Persian', 'aliases' => ['persian', 'farsi', 'fas', 'per']],
+        'FF' => ['name' => 'Fulah', 'aliases' => ['fulah', 'ful', 'fula', 'fulani']],
+        'FI' => ['name' => 'Finnish', 'aliases' => ['finnish', 'fin']],
+        'FR' => ['name' => 'French', 'aliases' => ['french', 'fra', 'fre']],
+        'GA' => ['name' => 'Irish', 'aliases' => ['irish', 'gle']],
+        'GL' => ['name' => 'Galician', 'aliases' => ['galician', 'glg']],
+        'GU' => ['name' => 'Gujarati', 'aliases' => ['gujarati', 'guj']],
+        'HE' => ['name' => 'Hebrew', 'aliases' => ['hebrew', 'heb']],
+        'HI' => ['name' => 'Hindi', 'aliases' => ['hindi', 'hin']],
+        'HR' => ['name' => 'Croatian', 'aliases' => ['croatian', 'hrv']],
+        'HT' => ['name' => 'Haitian Creole', 'aliases' => ['haitian creole', 'haitian', 'hat']],
+        'HU' => ['name' => 'Hungarian', 'aliases' => ['hungarian', 'hun']],
+        'HY' => ['name' => 'Armenian', 'aliases' => ['armenian', 'hye', 'arm']],
+        'ID' => ['name' => 'Indonesian', 'aliases' => ['indonesian', 'ind', 'bahasa indonesia']],
+        'IS' => ['name' => 'Icelandic', 'aliases' => ['icelandic', 'isl']],
+        'IT' => ['name' => 'Italian', 'aliases' => ['italian', 'ita']],
+        'JA' => ['name' => 'Japanese', 'aliases' => ['japanese', 'jpn']],
+        'KA' => ['name' => 'Georgian', 'aliases' => ['georgian', 'kat', 'geo']],
+        'KG' => ['name' => 'Kongo', 'aliases' => ['kongo', 'kon', 'kikongo']],
+        'KK' => ['name' => 'Kazakh', 'aliases' => ['kazakh', 'kaz']],
+        'KM' => ['name' => 'Khmer', 'aliases' => ['khmer', 'khm']],
+        'KN' => ['name' => 'Kannada', 'aliases' => ['kannada', 'kan']],
+        'KO' => ['name' => 'Korean', 'aliases' => ['korean', 'kor']],
+        'KU' => ['name' => 'Kurdish', 'aliases' => ['kurdish', 'kur']],
+        'KY' => ['name' => 'Kyrgyz', 'aliases' => ['kyrgyz', 'kir']],
+        'LA' => ['name' => 'Latin', 'aliases' => ['latin', 'lat']],
+        'LO' => ['name' => 'Lao', 'aliases' => ['lao', 'lao language']],
+        'LT' => ['name' => 'Lithuanian', 'aliases' => ['lithuanian', 'lit']],
+        'LV' => ['name' => 'Latvian', 'aliases' => ['latvian', 'lav']],
+        'MI' => ['name' => 'Maori', 'aliases' => ['maori', 'mri', 'mao', 'te reo maori']],
+        'MK' => ['name' => 'Macedonian', 'aliases' => ['macedonian', 'mkd', 'mac']],
+        'ML' => ['name' => 'Malayalam', 'aliases' => ['malayalam', 'mal']],
+        'MN' => ['name' => 'Mongolian', 'aliases' => ['mongolian', 'mon']],
+        'MR' => ['name' => 'Marathi', 'aliases' => ['marathi', 'mar']],
+        'MS' => ['name' => 'Malay', 'aliases' => ['malay', 'msa', 'may']],
+        'MT' => ['name' => 'Maltese', 'aliases' => ['maltese', 'mlt']],
+        'MY' => ['name' => 'Burmese', 'aliases' => ['burmese', 'myanmar', 'mya', 'bur']],
+        'NB' => ['name' => 'Norwegian Bokmal', 'aliases' => ['norwegian bokmal', 'bokmal', 'nob']],
+        'NE' => ['name' => 'Nepali', 'aliases' => ['nepali', 'nep']],
+        'NL' => ['name' => 'Dutch', 'aliases' => ['dutch', 'nld', 'dut', 'flemish']],
+        'NN' => ['name' => 'Norwegian Nynorsk', 'aliases' => ['norwegian nynorsk', 'nynorsk', 'nno']],
+        'NO' => ['name' => 'Norwegian', 'aliases' => ['norwegian', 'nor']],
+        'OS' => ['name' => 'Ossetian', 'aliases' => ['ossetian', 'ossetic', 'oss']],
+        'PA' => ['name' => 'Punjabi', 'aliases' => ['punjabi', 'pan']],
+        'PL' => ['name' => 'Polish', 'aliases' => ['polish', 'pol']],
+        'PT' => ['name' => 'Portuguese', 'aliases' => ['portuguese', 'por', 'pob', 'pt-br', 'pt_br', 'portuguese (brazil)', 'portuguese-brazil']],
+        'RM' => ['name' => 'Romansh', 'aliases' => ['romansh', 'roh']],
+        'RO' => ['name' => 'Romanian', 'aliases' => ['romanian', 'ron', 'rum']],
+        'RU' => ['name' => 'Russian', 'aliases' => ['russian', 'rus']],
+        'SA' => ['name' => 'Sanskrit', 'aliases' => ['sanskrit', 'san']],
+        'SE' => ['name' => 'Northern Sami', 'aliases' => ['northern sami', 'sme']],
+        'SI' => ['name' => 'Sinhala', 'aliases' => ['sinhala', 'sin', 'sinhalese']],
+        'SK' => ['name' => 'Slovak', 'aliases' => ['slovak', 'slk', 'slo']],
+        'SL' => ['name' => 'Slovenian', 'aliases' => ['slovenian', 'slv']],
+        'SM' => ['name' => 'Samoan', 'aliases' => ['samoan', 'smo']],
+        'SQ' => ['name' => 'Albanian', 'aliases' => ['albanian', 'sqi', 'alb']],
+        'SR' => ['name' => 'Serbian', 'aliases' => ['serbian', 'srp']],
+        'ST' => ['name' => 'Southern Sotho', 'aliases' => ['southern sotho', 'sesotho', 'sotho', 'sot']],
+        'SU' => ['name' => 'Sundanese', 'aliases' => ['sundanese', 'sun']],
+        'SV' => ['name' => 'Swedish', 'aliases' => ['swedish', 'swe']],
+        'SW' => ['name' => 'Swahili', 'aliases' => ['swahili', 'swa']],
+        'TA' => ['name' => 'Tamil', 'aliases' => ['tamil', 'tam']],
+        'TE' => ['name' => 'Telugu', 'aliases' => ['telugu', 'tel']],
+        'TG' => ['name' => 'Tajik', 'aliases' => ['tajik', 'tgk']],
+        'TH' => ['name' => 'Thai', 'aliases' => ['thai', 'tha']],
+        'TL' => ['name' => 'Tagalog', 'aliases' => ['tagalog', 'tgl', 'tl', 'fil']],
+        'TR' => ['name' => 'Turkish', 'aliases' => ['turkish', 'tur']],
+        'UK' => ['name' => 'Ukrainian', 'aliases' => ['ukrainian', 'ukr']],
+        'UR' => ['name' => 'Urdu', 'aliases' => ['urdu', 'urd']],
+        'UZ' => ['name' => 'Uzbek', 'aliases' => ['uzbek', 'uzb']],
+        'VI' => ['name' => 'Vietnamese', 'aliases' => ['vietnamese', 'vie']],
+        'WO' => ['name' => 'Wolof', 'aliases' => ['wolof', 'wol']],
+        'XH' => ['name' => 'Xhosa', 'aliases' => ['xhosa', 'xho']],
+        'YI' => ['name' => 'Yiddish', 'aliases' => ['yiddish', 'yid']],
+        'YO' => ['name' => 'Yoruba', 'aliases' => ['yoruba', 'yor']],
+        'ZH' => ['name' => 'Chinese', 'aliases' => ['chinese', 'zho', 'chi', 'yue', 'zhtw', 'cmn']],
+        'ZU' => ['name' => 'Zulu', 'aliases' => ['zulu', 'zul']],
+    ];
+
+    /**
+     * Common BCP-47 region and variant tags that encoders and uploaders use and that have
+     * no full name in {@see LANGUAGE_MAP}. They are offered verbatim as an addendum in the
+     * Edit Tracks language picker, so a user can select "en-US" without typing it. They are
+     * ordered roughly by prevalence.
+     *
+     * @var list<string>
+     */
+    private const array COMMON_REGIONAL_TAGS = [
+        'en-US', 'en-GB', 'es-ES', 'es-MX', 'es-419', 'pt-BR', 'pt-PT',
+        'fr-FR', 'fr-CA', 'de-DE', 'it-IT', 'nl-NL', 'nl-BE', 'ru-RU',
+        'ja-JP', 'ko-KR', 'zh-CN', 'zh-TW', 'zh-HK', 'sv-SE', 'nb-NO',
+    ];
+
+    /** The tags that name a language or a variety of their own, which {@see normalizeToIso2()} reduces to a wider one. */
+    private const array OWN_TAGS = ['yue' => 'yue', 'cmn' => 'cmn', 'pob' => 'pt-br', 'zhtw' => 'zh-tw'];
+
+    /**
+     * ISO 639-2 codes that name no language, with their names. They are offered by the
+     * language catalog and stay out of {@see LANGUAGE_MAP}, so {@see normalizeToIso2()}
+     * never answers one.
+     *
+     * @var array<string, string>
+     */
+    private const array SPECIAL_CODES = [
+        'und' => 'Undetermined',
+        'mul' => 'Multiple languages',
+        'zxx' => 'No linguistic content',
+    ];
+
+    /**
+     * The metadata providers' original-language codes that the map would read otherwise, with
+     * the name each stands for. TMDB's `cn` and TheTVDB's `yue` are Cantonese, which the map
+     * folds into Chinese, `sh` is the retired Serbo-Croatian code, and `xx` means no language.
+     *
+     * @var array<string, string|null>
+     */
+    private const array PROVIDER_LANGUAGE_CODES = [
+        'cn'  => 'Cantonese',
+        'sh'  => 'Serbo-Croatian',
+        'xx'  => null,
+        'yue' => 'Cantonese',
+    ];
+
+    public function normalizeToIso2(?string $input): ?string
+    {
+        if ($input === null) {
+            return null;
+        }
+
+        $value = trim($input);
+        if ($value === '') {
+            return null;
+        }
+
+        $normalized = strtolower($value);
+        $normalized = str_replace(['_', '.'], '-', $normalized);
+        $normalized = preg_replace('/\s*-\s*/', '-', (string) $normalized);
+        $normalized = preg_replace('/\s+/', ' ', (string) $normalized);
+        $normalized = preg_replace('/-+/', '-', (string) $normalized);
+        if ($normalized === null) {
+            return null;
+        }
+
+        $normalized = trim($normalized, " -");
+        if ($normalized === '') {
+            return null;
+        }
+
+        $directMatch = $this->matchIso2FromMap($normalized);
+        if ($directMatch !== null) {
+            return $directMatch;
+        }
+
+        $primarySubtag = $this->extractPrimaryLanguageSubtag($normalized);
+        if ($primarySubtag !== null) {
+            $primaryMatch = $this->matchIso2FromMap($primarySubtag);
+            if ($primaryMatch !== null) {
+                return $primaryMatch;
+            }
+
+            if (preg_match('/^[a-z]{2}$/', $primarySubtag) === 1) {
+                return strtoupper($primarySubtag);
+            }
+        }
+
+        if (preg_match('/^[a-z]{2}$/', $normalized) === 1) {
+            return strtoupper($normalized);
+        }
+
+        return null;
+    }
+
+    public function getIso2FromName(?string $name): ?string
+    {
+        return $this->normalizeToIso2($name);
+    }
+
+    public function getNameFromIso2(?string $iso2): ?string
+    {
+        $normalized = $this->normalizeToIso2($iso2);
+        if ($normalized === null) {
+            return null;
+        }
+
+        return self::LANGUAGE_MAP[$normalized]['name'] ?? null;
+    }
+
+    /**
+     * The language name a metadata provider's original-language code stands for, or null for
+     * a code that names no language.
+     *
+     * TMDB answers ISO 639-1 and TheTVDB ISO 639-2, such as `tl` and `tgl` for Tagalog. The codes
+     * {@see PROVIDER_LANGUAGE_CODES} holds read from there, and every other through
+     * {@see getNameFromIso2()}, which knows both forms.
+     */
+    public function nameFromProviderCode(?string $code): ?string
+    {
+        $key = strtolower(trim((string) $code));
+        if (array_key_exists($key, self::PROVIDER_LANGUAGE_CODES)) {
+            return self::PROVIDER_LANGUAGE_CODES[$key];
+        }
+
+        return $this->getNameFromIso2($key);
+    }
+
+    /**
+     * The three-letter ISO 639-2 code of a two-letter one, such as `fra` for `fr`, or null
+     * when the map does not know the code. An MP4 stores a track's language only as three
+     * letters, so ffmpeg drops a two-letter one there.
+     */
+    public function iso639Code(?string $iso2): ?string
+    {
+        $language = self::LANGUAGE_MAP[strtoupper(trim((string) $iso2))] ?? null;
+        if ($language === null) {
+            return null;
+        }
+        foreach ($language['aliases'] as $alias) {
+            if (preg_match('/^[a-z]{3}$/', $alias) === 1) {
+                return $alias;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The three letters an MP4 holds for a language, such as `eng` for `en` and `por` for `pt-BR`,
+     * or null when the tag names no known language. A region and a script are lost. A
+     * three-letter code stays as it is, apart from `pob`, which no standard has.
+     */
+    public function mp4Code(string $language): ?string
+    {
+        $primary = preg_split('/[-_]/', strtolower(trim($language)), 2)[0] ?? '';
+        if (preg_match('/^[a-z]{3}$/', $primary) === 1 && $primary !== 'pob') {
+            return $primary;
+        }
+
+        return $this->iso639Code($this->normalizeToIso2($language));
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function getIso2ToNameMap(): array
+    {
+        $result = [];
+
+        foreach (self::LANGUAGE_MAP as $iso2 => $language) {
+            $result[$iso2] = $language['name'];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Every language the map knows, by uppercase ISO 639-1 code, with its name and the
+     * aliases {@see normalizeToIso2()} accepts for it.
+     *
+     * @return array<string, array{name: string, aliases: array<int, string>}>
+     */
+    public function languages(): array
+    {
+        return self::LANGUAGE_MAP;
+    }
+
+    /**
+     * The ISO 639-2 codes that name no language, `und`, `mul` and `zxx`, with their names.
+     *
+     * @return array<string, string>
+     */
+    public function specialCodes(): array
+    {
+        return self::SPECIAL_CODES;
+    }
+
+    /**
+     * Curated BCP-47 regional tags, such as en-US and pt-BR, offered verbatim in the Edit
+     * Tracks language picker, for encoders that specify that detail.
+     *
+     * @return list<string>
+     */
+    public function getCommonRegionalTags(): array
+    {
+        return self::COMMON_REGIONAL_TAGS;
+    }
+
+    /**
+     * The whole tag of a track language in one comparable form, or null when it names no known
+     * language. Its script and region stay, so `pt-BR` and `pt-PT` differ while `jpn`, `ja`, and
+     * `Japanese` are equal. {@see normalizeToIso2()} reduces each to the language alone.
+     */
+    public function wholeTag(?string $value): ?string
+    {
+        $tag = str_replace('_', '-', strtolower(trim((string) $value)));
+        $tag = self::OWN_TAGS[$tag] ?? $tag;
+        $normalized = $this->normalizeToIso2($tag);
+        if ($normalized === null) {
+            return null;
+        }
+        [$language, $rest] = explode('-', $tag, 2) + [1 => ''];
+        $language = in_array($language, self::OWN_TAGS, true) ? $language : strtolower($normalized);
+        if (preg_match('/^[a-z0-9]{2,8}(?:-[a-z0-9]{1,8})*$/', $rest) !== 1) {
+            return $language;
+        }
+
+        return $language . '-' . $rest;
+    }
+
+    /**
+     * The display name for a raw language code, used by the Edit Tracks `{language_name}`
+     * token.
+     *
+     * A regional override in {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} wins, so
+     * `es-419` reads "Spanish (Latin America)". Failing that it is the ISO2 name of the
+     * normalized code, and failing that the raw code verbatim. `und` and a blank code
+     * answer '', and `mul` and `zxx` answer their names, such as "Multiple languages".
+     *
+     * It never truncates with `substr($code, 0, 2)`, because the normalizer preserves
+     * regional identity.
+     */
+    public function displayName(string $code): string
+    {
+        $value = trim($code);
+        if ($value === '' || strtolower($value) === 'und') {
+            return '';
+        }
+
+        $lower = strtolower($value);
+        if (isset(self::SPECIAL_CODES[$lower])) {
+            return self::SPECIAL_CODES[$lower];
+        }
+        foreach (SettingsRegistry::REGIONAL_LANGUAGE_NAMES as $tag => $name) {
+            if (strtolower($tag) === $lower) {
+                return $name;
+            }
+        }
+
+        return $this->getNameFromIso2($value) ?? $value;
+    }
+
+    /**
+     * The names Edit Tracks gives `{language_name}`: the ISO2 map plus `MUL` and `ZXX`, named
+     * as {@see displayName()} names them. `und` keeps the compiler's and the modal's own word.
+     *
+     * @return array<string, string>
+     */
+    public function trackTitleNameMap(): array
+    {
+        $map = $this->getIso2ToNameMap();
+        foreach (self::SPECIAL_CODES as $code => $name) {
+            if ($code !== 'und') {
+                $map[strtoupper($code)] = $name;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * The track title names merged with the regional overrides, so the modal can re-resolve
+     * `{language_name}` client-side as a user edits a language. The keys are the raw lookup
+     * codes: uppercase ISO2, `MUL` and `ZXX`, plus the raw regional tag.
+     *
+     * @return array<string, string>
+     */
+    public function displayNameMap(): array
+    {
+        $map = $this->trackTitleNameMap();
+        foreach (SettingsRegistry::REGIONAL_LANGUAGE_NAMES as $tag => $name) {
+            $map[$tag] = $name;
+        }
+
+        return $map;
+    }
+
+    private function matchIso2FromMap(string $normalized): ?string
+    {
+        foreach (self::LANGUAGE_MAP as $iso2 => $language) {
+            if ($normalized === strtolower($iso2) || $normalized === strtolower($language['name'])) {
+                return $iso2;
+            }
+
+            if (in_array($normalized, $language['aliases'], true)) {
+                return $iso2;
+            }
+        }
+
+        return null;
+    }
+
+    private function extractPrimaryLanguageSubtag(string $normalized): ?string
+    {
+        if (strpos($normalized, '-') === false) {
+            return null;
+        }
+
+        $parts = explode('-', $normalized);
+        if ($parts === [] || $parts[0] === '') {
+            return null;
+        }
+
+        $primary = $parts[0];
+        if (preg_match('/^[a-z]{2,3}$/', $primary) !== 1) {
+            return null;
+        }
+
+        $hasSecondarySubtag = false;
+        $partCount = count($parts);
+        for ($i = 1; $i < $partCount; $i++) {
+            $part = $parts[$i];
+            if ($part === '' || preg_match('/^[a-z0-9]+$/', $part) !== 1) {
+                return null;
+            }
+
+            $length = strlen($part);
+            if ($length === 1) {
+                // BCP-47 extension/private-use marker: allow and stop strict parsing.
+                return $hasSecondarySubtag ? $primary : null;
+            }
+
+            if ($length < 2 || $length > 8) {
+                return null;
+            }
+
+            $hasSecondarySubtag = true;
+        }
+
+        return $hasSecondarySubtag ? $primary : null;
+    }
+}

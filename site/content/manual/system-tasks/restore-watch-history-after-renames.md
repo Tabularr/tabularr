@@ -1,0 +1,86 @@
+---
+title: Restore Watch History After Renames
+description: Restore Watch History After Renames runs after a rename to an episode order or its undo, and after a Set Episode Order in Plex that was cut off, and gives each file the watched marks it had before.
+order: 54
+covers:
+  - task:6f3d725e
+  - src/Tasks/System/WatchPutBackSystemTask.php
+  - src/Tasks/System/WatchPutBackDuty.php
+  - src/MediaServer/WatchHistory/PutBack
+help:
+  - task:6f3d725e
+---
+
+## When to use it
+
+You never start it yourself. It appears on the {page:Tasks} after {task:3b3ffe32}, or after undoing one, whether that run finished, was canceled, or was cut off. After {task:79e7bc1a} it appears only when that run was cut off, or when the server became unreachable before the marks were back.
+
+## What it does
+
+Plex, Jellyfin, and Emby remember what people watched per episode number. When a file gets a different number, it shows the watched marks of the episode that used to have that number. This task gives every file its own marks back, for every account that was saved.
+
+## How it works
+
+<!-- task:summary 6f3d725e -->
+
+1. It asks the media server about the series every five seconds, until the server lists each file under its new name and gives the same answer several times in a row. If the files are still missing after two and a half minutes, it asks the server to scan the series.
+2. It compares each account's marks with the ones saved before the change, file by file.
+3. It writes what differs. A mark on a file that did not have one before is removed, but only in the run's own series.
+4. It reads each change back and names anything the server did not keep.
+5. Two minutes later it compares the server's marks once more, because Jellyfin reads a renamed series a second time and can drop marks then, and puts back anything that went.
+
+An episode played since the save is left alone, as with [Restore Watch History](restore-watch-history.md).
+
+A save belongs to the server it was read from. Where the connection answers as another server, the task asks it nothing and waits for the first one as it waits for a server that is away. When it does not come back, the save stays, and [Restore Watch History](restore-watch-history.md) with *Clear Marks Not in the Save* puts it back once it does. While the connection is paused, as [Connections](../settings/connections.md#a-media-server-that-answers-as-another-server) says, the task writes nothing there and tries again later.
+
+### Undo
+
+There is none, but the save it used stays under *Watch History* on {page:Settings.Backups}. It changes no media file.
+
+## What it needs
+
+<!-- task:needs 6f3d725e -->
+
+It needs *Allow Writing Watch History* turned on in the connection's dialog on {page:Settings.Connections}. Without it, the history is saved but this task does not run.
+
+## Options
+
+<!-- task:options 6f3d725e -->
+
+## What it skips
+
+<!-- task:skips 6f3d725e -->
+
+An account that cannot be read or written is named in the closing line, and the other accounts are put back. That account is tried again when the task is.
+
+## What overrides it
+
+<!-- task:overrides 6f3d725e -->
+
+Canceling it ends it for good, and nothing is tried again. The save is still there for you to restore by hand.
+
+## Pitfalls and quirks
+
+### A server that does not list the files
+
+It waits 30 minutes for a server that does not answer or does not list the files. Then the task ends and is tried again, three times in all. The usual cause is a server whose library does not include the folder, or one that was switched off. Restore the save from {page:Settings.Backups} once the server lists the files.
+
+### A file the server no longer lists
+
+A server that goes by an NFO file with the old number may show two files as the same episode and list only one of them. The task waits ten minutes for such a file, puts the other files' marks back, and counts the rest in the closing line.
+
+### A series in two libraries
+
+Emby, and Jellyfin before version 10.11, keep a single mark for a series that is in two libraries. When the other library was not part of the rename, a mark that would have to be removed or lowered is left as it is, and the closing line counts it.
+
+### Undo while it runs
+
+*Undo Rename* renames nothing while this task runs, and says so. Undo again once it has ended. Undoing before it has started is fine: the undo takes over the saved history and puts it back on the old names.
+
+## Examples
+
+The line names each server once, however many runs left marks for it, and the task monitor shows the whole line.
+
+```text title="Closing line"
+Plex: Restored 34 marks for 2 accounts. 12 marks are already so. Jellyfin: Restored 8 marks for 1 account.
+```

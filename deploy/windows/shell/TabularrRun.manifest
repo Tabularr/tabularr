@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!--
+  Manifest for TabularrRun.exe, the scheduled task's action.
+
+  This process never creates a window, so there is no DPI section here, which the shell's
+  manifest needs and this does not. It needs the two things below.
+
+  1. requestedExecutionLevel asInvoker, stated explicitly.
+
+     An executable with no manifest is subject to Windows' installer detection heuristic,
+     which auto-elevates a process whose name, description or embedded strings look like a
+     setup program. A small unsigned exe that launches another program is the shape that
+     heuristic exists for, and elevation here would be a real bug: the task runs at
+     LeastPrivilege, because an elevated token does not carry the user's drive mappings. See
+     tabularr-task.xml. Saying asInvoker opts out of the heuristic.
+
+  2. The supported-OS list, for the reason the shell's manifest carries one. Without it
+     Windows reports a compatibility version rather than the real one and puts the process on
+     legacy code paths for several APIs.
+-->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="1.0.0.0" name="Tabularr.Run" type="win32" />
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
+    <security>
+      <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <!-- Windows 10 and 11 -->
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+      <!-- Windows 8.1 -->
+      <supportedOS Id="{1f676c76-80e1-4239-95bb-83d0f6d0da78}" />
+    </application>
+  </compatibility>
+</assembly>

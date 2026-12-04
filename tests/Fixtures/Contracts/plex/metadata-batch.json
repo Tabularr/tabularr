@@ -1,0 +1,631 @@
+{
+    "product": "plex",
+    "case": "metadata-batch",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The comma-separated metadata route, and the ONLY source of Producer[], the full Role[], Rating[], Label[] and Collection[] — the listing omits all of them. Verified live: 0 of 100 listing items carried Rating/Label/Collection.",
+    "trimmed": {
+        "/MediaContainer/Metadata/0/Media/0/Part/0/Stream": 5,
+        "/MediaContainer/Metadata/0/Image": 4,
+        "/MediaContainer/Metadata/0/Genre": 5,
+        "/MediaContainer/Metadata/0/Role": 15,
+        "/MediaContainer/Metadata/1/Media/0/Part/0/Stream": 7,
+        "/MediaContainer/Metadata/1/Genre": 8,
+        "/MediaContainer/Metadata/1/Rating": 4,
+        "/MediaContainer/Metadata/1/Role": 22
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/metadata/1252781,270223?includeGuids=1&checkFiles=1&includeMarkers=1",
+        "query": {
+            "includeGuids": "1",
+            "checkFiles": "1",
+            "includeMarkers": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:06 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 2,
+                "allowSync": true,
+                "identifier": "com.plexapp.plugins.library",
+                "librarySectionID": 11,
+                "librarySectionTitle": "Tybxc Ckntro",
+                "librarySectionUUID": "a3d8a69e-c6f3-bdf3-6346-5c2a9c45295a",
+                "mediaTagPrefix": "/system/bundle/media/flags/",
+                "mediaTagVersion": 1786540085,
+                "Metadata": [
+                    {
+                        "ratingKey": "1252781",
+                        "key": "/library/metadata/1252781",
+                        "guid": "plex://tfrsj/0bae439cadba45507c2b7b6b",
+                        "slug": "ttqccjsp-htaehw-nybkhvxf-ietu",
+                        "studio": "Nqntnugs",
+                        "type": "movie",
+                        "title": "Avqazunx Gooprg: Lcjokqdi Afen",
+                        "librarySectionTitle": "Tybxc Ckntro",
+                        "librarySectionID": 11,
+                        "librarySectionKey": "/library/sections/11",
+                        "originalTitle": "あかはわ川木 -Htgqgwbz Jzmq-",
+                        "summary": "Cr iwa fqe Iwzfloeq, Ovsd jak qkcr iwalfqe iwz loeqi ovsdwja gqkc bi alf eiiw floeqi ovsdwjakg.",
+                        "audienceRating": 8.1,
+                        "year": 2003,
+                        "thumb": "/library/metadata/1252781/thumb/1782180336",
+                        "art": "/library/metadata/1252781/art/1782180336",
+                        "duration": 5487650,
+                        "originallyAvailableAt": "2003-06-25",
+                        "addedAt": 1698134452,
+                        "updatedAt": 1782180336,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 2231579,
+                                "duration": 5487650,
+                                "bitrate": 2203,
+                                "width": 1440,
+                                "height": 1080,
+                                "aspectRatio": 1.33,
+                                "audioChannels": 2,
+                                "audioCodec": "flac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "videoProfile": "main",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "accessible": true,
+                                        "exists": true,
+                                        "id": 3350798,
+                                        "key": "/library/parts/3350798/1739345393/file.mkv",
+                                        "duration": 5487650,
+                                        "file": "/fixtures/media/Videos/Rtyuq/Yiqcuuqw Oqmyuz Iaiavoda Fqal (2003) {tmdb-39789}/Ynkbpurb Trdgjr Dlevrtqy Zstu (2003) {tmdb-39789} {imdb-tt9175162} [PUr9][Bluray-1080p][FLAC 2.0][KB+UR][8bit][x265].mkv",
+                                        "size": 1511383575,
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main",
+                                        "Stream": [
+                                            {
+                                                "id": 11408783,
+                                                "streamType": 1,
+                                                "default": true,
+                                                "codec": "hevc",
+                                                "index": 0,
+                                                "bitrate": 2203,
+                                                "language": "日本語",
+                                                "languageTag": "ja",
+                                                "languageCode": "jpn",
+                                                "bitDepth": 8,
+                                                "chromaLocation": "left",
+                                                "chromaSubsampling": "4:2:0",
+                                                "codedHeight": 1080,
+                                                "codedWidth": 1440,
+                                                "colorPrimaries": "bt709",
+                                                "colorRange": "tv",
+                                                "colorSpace": "bt709",
+                                                "colorTrc": "bt709",
+                                                "frameRate": 23.976,
+                                                "height": 1080,
+                                                "level": 120,
+                                                "profile": "main",
+                                                "refFrames": 1,
+                                                "width": 1440,
+                                                "displayTitle": "1080p",
+                                                "extendedDisplayTitle": "1080p (HEVC Main)"
+                                            },
+                                            {
+                                                "id": 11408784,
+                                                "streamType": 2,
+                                                "default": true,
+                                                "codec": "flac",
+                                                "index": 1,
+                                                "channels": 2,
+                                                "bitrate": 547,
+                                                "language": "日本語",
+                                                "languageTag": "ja",
+                                                "languageCode": "jpn",
+                                                "audioChannelLayout": "stereo",
+                                                "bitDepth": 16,
+                                                "samplingRate": 48000,
+                                                "displayTitle": "日本語 (FLAC Stereo)",
+                                                "extendedDisplayTitle": "日本語 (FLAC Stereo)"
+                                            },
+                                            {
+                                                "id": 11408785,
+                                                "streamType": 2,
+                                                "selected": true,
+                                                "codec": "flac",
+                                                "index": 2,
+                                                "channels": 2,
+                                                "bitrate": 546,
+                                                "language": "English",
+                                                "languageTag": "en",
+                                                "languageCode": "eng",
+                                                "audioChannelLayout": "stereo",
+                                                "bitDepth": 16,
+                                                "samplingRate": 48000,
+                                                "title": "Idcfbta Fdi",
+                                                "displayTitle": "English (FLAC Stereo)",
+                                                "extendedDisplayTitle": "English Dub (FLAC Stereo)"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Avqazunx Gooprg: Lcjokqdi Afen",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1252781/thumb/1782180336"
+                            },
+                            {
+                                "alt": "Avqazunx Gooprg: Lcjokqdi Afen",
+                                "type": "background",
+                                "url": "/library/metadata/1252781/art/1782180336"
+                            },
+                            {
+                                "alt": "Avqazunx Gooprg: Lcjokqdi Afen",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1252781/clearLogo/1782180336"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "501a0c",
+                            "topRight": "a32924",
+                            "bottomRight": "98364d",
+                            "bottomLeft": "5f2320"
+                        },
+                        "Genre": [
+                            {
+                                "id": 1909,
+                                "filter": "genre=1909",
+                                "tag": "Animation"
+                            },
+                            {
+                                "id": 927,
+                                "filter": "genre=927",
+                                "tag": "Comedy"
+                            },
+                            {
+                                "id": 847,
+                                "filter": "genre=847",
+                                "tag": "Action"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "id": 18774,
+                                "filter": "country=18774",
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Guid": [
+                            {
+                                "id": "imdb://tt9175162"
+                            },
+                            {
+                                "id": "tmdb://39789"
+                            },
+                            {
+                                "id": "tvdb://95398"
+                            }
+                        ],
+                        "Rating": [
+                            {
+                                "image": "imdb://image.rating",
+                                "value": 8.1,
+                                "type": "audience"
+                            },
+                            {
+                                "image": "themoviedb://image.rating",
+                                "value": 6.9,
+                                "type": "audience"
+                            }
+                        ],
+                        "Collection": [
+                            {
+                                "id": 2755027,
+                                "filter": "collection=2755027",
+                                "tag": "Cwfbqd tk Mfgf Adsuzfknml",
+                                "guid": "plex://collection/9a5bf73b3d0b0f9703ef0d55"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "id": 511282,
+                                "filter": "director=511282",
+                                "tag": "Afrfuvv Fckfrejyv",
+                                "tagKey": "24b2553fea9ff28a3904e79d"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "id": 159218,
+                                "filter": "writer=159218",
+                                "tag": "Dlpyseos Bgtefppi",
+                                "tagKey": "1a12d235b88d831a621c7270"
+                            },
+                            {
+                                "id": 7314533,
+                                "filter": "writer=7314533",
+                                "tag": "Gwqdfw Frczzujh",
+                                "tagKey": "676e082ffbcdf6cfac400b2a"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "id": 435957,
+                                "filter": "actor=435957",
+                                "tag": "Hbhne Dstrov",
+                                "tagKey": "f9a7fd19e1930ac37ecb2f22",
+                                "role": "Soia Uqmevtzxjc (vsekj)",
+                                "thumb": "https://metadata-static.plex.tv/people/f9a7fd19e1930ac37ecb2f22.jpg"
+                            },
+                            {
+                                "id": 894150,
+                                "filter": "actor=894150",
+                                "tag": "Shooxs Yqutvo",
+                                "tagKey": "5ed7ee68520cb7426a99860e",
+                                "role": "Ewwkyf Wtoorjpd (mekyp)",
+                                "thumb": "https://metadata-static.plex.tv/7/people/8ed0909487e1317f7a82fc7fd5766656.jpg"
+                            },
+                            {
+                                "id": 546938,
+                                "filter": "actor=546938",
+                                "tag": "Cfycv Blblzf",
+                                "tagKey": "4ed53dce2f9a09fc39cfbff5",
+                                "role": "Epwjp Meibhifb (tfinx)",
+                                "thumb": "https://metadata-static.plex.tv/people/4ed53dce2f9a09fc39cfbff5.jpg"
+                            }
+                        ],
+                        "Producer": [
+                            {
+                                "id": 5885679,
+                                "filter": "producer=5885679",
+                                "tag": "Nktujml Cqnqzpffp",
+                                "tagKey": "c4a97065c60b07c8251172f7"
+                            }
+                        ],
+                        "Label": [
+                            {
+                                "id": 1014315,
+                                "filter": "label=1014315",
+                                "tag": "Nqntnugs"
+                            }
+                        ],
+                        "Field": [
+                            {
+                                "locked": true,
+                                "name": "thumb"
+                            },
+                            {
+                                "locked": true,
+                                "name": "label"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "270223",
+                        "key": "/library/metadata/270223",
+                        "guid": "plex://tfrsj/9f4e4c7ddab7d5cf6ddcd7fb",
+                        "slug": "yfsxfvieu-2017",
+                        "studio": "IVJAS",
+                        "type": "movie",
+                        "title": "Ilzhqqaoo",
+                        "librarySectionTitle": "Tybxc Ckntro",
+                        "librarySectionID": 11,
+                        "librarySectionKey": "/library/sections/11",
+                        "originalTitle": "海山わな山た山木ま石山空らか海さあわなわわ",
+                        "contentRating": "PG-13",
+                        "contentRatingAge": 12,
+                        "summary": "Iepyixvcbjrrwb Ycomewjib, Dîlkci pyi Vcb'rrwb ycom wj bhqd sl ciepyixvc jrrw cycom wj bhqd slkc epy xvcb. Rwbc come j bhqd sl ciep ixv bjrrwb yc m wjibhqdos kciepyi, cbjrr Bcycom wjibhqd sl cie yixv bjrr Bcycomewj bh Dîlkci, yixvcbj rwbc co ewj bhqd.",
+                        "audienceRating": 5.6,
+                        "year": 2017,
+                        "tagline": "Ez hmfr Q bnbrz exeyfh iq syvh oezvhm.",
+                        "thumb": "/library/metadata/270223/thumb/1784981820",
+                        "art": "/library/metadata/270223/art/1784981820",
+                        "duration": 5404403,
+                        "originallyAvailableAt": "2017-08-18",
+                        "addedAt": 1611232508,
+                        "updatedAt": 1784981820,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "primaryExtraKey": "/library/metadata/167711",
+                        "Media": [
+                            {
+                                "id": 2515455,
+                                "duration": 5404403,
+                                "bitrate": 2342,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 6,
+                                "audioCodec": "aac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "audioProfile": "lc",
+                                "videoProfile": "main 10",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "accessible": true,
+                                        "exists": true,
+                                        "id": 3636930,
+                                        "key": "/library/parts/3636930/1746824139/file.mkv",
+                                        "duration": 5404403,
+                                        "file": "/fixtures/media/Videos/Rtyuq/Buzgqcxyc (2017) {tmdb-209477}/Hgwabtvup (2017) {tmdb-209477} {imdb-tt0990240} [MFq5][WEBDL-1080p][AAC 5.1][XH+LM][10bit][x265].mkv",
+                                        "size": 1582285784,
+                                        "audioProfile": "lc",
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main 10",
+                                        "Stream": [
+                                            {
+                                                "id": 12371784,
+                                                "streamType": 1,
+                                                "default": true,
+                                                "codec": "hevc",
+                                                "index": 0,
+                                                "bitrate": 2342,
+                                                "language": "English",
+                                                "languageTag": "en",
+                                                "languageCode": "eng",
+                                                "bitDepth": 10,
+                                                "chromaLocation": "left",
+                                                "chromaSubsampling": "4:2:0",
+                                                "codedHeight": 1080,
+                                                "codedWidth": 1920,
+                                                "colorRange": "tv",
+                                                "frameRate": 23.976,
+                                                "height": 1080,
+                                                "level": 186,
+                                                "profile": "main 10",
+                                                "refFrames": 1,
+                                                "width": 1920,
+                                                "displayTitle": "1080p",
+                                                "extendedDisplayTitle": "1080p (HEVC Main 10)"
+                                            },
+                                            {
+                                                "id": 12371785,
+                                                "streamType": 2,
+                                                "selected": true,
+                                                "default": true,
+                                                "codec": "aac",
+                                                "index": 1,
+                                                "channels": 6,
+                                                "bitrate": 375,
+                                                "language": "English",
+                                                "languageTag": "en",
+                                                "languageCode": "eng",
+                                                "audioChannelLayout": "5.1",
+                                                "profile": "lc",
+                                                "samplingRate": 48000,
+                                                "displayTitle": "English (AAC 5.1)",
+                                                "extendedDisplayTitle": "English (AAC 5.1)"
+                                            },
+                                            {
+                                                "id": 12371786,
+                                                "streamType": 2,
+                                                "codec": "aac",
+                                                "index": 2,
+                                                "channels": 6,
+                                                "bitrate": 382,
+                                                "language": "日本語",
+                                                "languageTag": "ja",
+                                                "languageCode": "jpn",
+                                                "audioChannelLayout": "5.1",
+                                                "profile": "lc",
+                                                "samplingRate": 48000,
+                                                "displayTitle": "日本語 (AAC 5.1)",
+                                                "extendedDisplayTitle": "日本語 (AAC 5.1)"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Ilzhqqaoo",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/270223/thumb/1784981820"
+                            },
+                            {
+                                "alt": "Ilzhqqaoo",
+                                "type": "background",
+                                "url": "/library/metadata/270223/art/1784981820"
+                            },
+                            {
+                                "alt": "Ilzhqqaoo",
+                                "type": "backgroundSquare",
+                                "url": "/library/metadata/270223/squareArt/1784981820"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "4c1b25",
+                            "topRight": "844e2c",
+                            "bottomRight": "2c1f23",
+                            "bottomLeft": "261235"
+                        },
+                        "Genre": [
+                            {
+                                "id": 1910,
+                                "filter": "genre=1910",
+                                "tag": "Anime"
+                            },
+                            {
+                                "id": 132895,
+                                "filter": "genre=132895",
+                                "tag": "Fantasi"
+                            },
+                            {
+                                "id": 475,
+                                "filter": "genre=475",
+                                "tag": "Drama"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "id": 18774,
+                                "filter": "country=18774",
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Guid": [
+                            {
+                                "id": "imdb://tt0990240"
+                            },
+                            {
+                                "id": "tmdb://209477"
+                            },
+                            {
+                                "id": "tvdb://5088"
+                            }
+                        ],
+                        "Rating": [
+                            {
+                                "image": "imdb://image.rating",
+                                "value": 5.6,
+                                "type": "audience"
+                            },
+                            {
+                                "image": "rottentomatoes://image.rating.rotten",
+                                "value": 4.5,
+                                "type": "critic"
+                            },
+                            {
+                                "image": "rottentomatoes://image.rating.upright",
+                                "value": 6,
+                                "type": "audience"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "id": 204873,
+                                "filter": "director=204873",
+                                "tag": "Ggobyvxj Sdvfvsbw",
+                                "tagKey": "c21e7aee9516ebcff36034d5",
+                                "thumb": "https://metadata-static.plex.tv/3/people/cb9135c6f8ee25052d832c5e334900ac.jpg"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "id": 141223,
+                                "filter": "writer=141223",
+                                "tag": "Ukmnbdq Kfg",
+                                "tagKey": "89cebd25d573eb810ddc8bfc",
+                                "thumb": "https://metadata-static.plex.tv/4/people/91e47057ee9f84c663d89299aea3a874.jpg"
+                            },
+                            {
+                                "id": 628129,
+                                "filter": "writer=628129",
+                                "tag": "Cfoepo Qlcq",
+                                "tagKey": "23d70e94955b6b949fdef382",
+                                "thumb": "https://metadata-static.plex.tv/6/people/eec4a8468cf23ee45c6636624acb3ca4.jpg"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "id": 964301,
+                                "filter": "actor=964301",
+                                "tag": "Ttdx Cnloju",
+                                "tagKey": "0b54bd622f689c9f6fcb3605",
+                                "role": "Amuxje Orqcaw (bzxrv)",
+                                "thumb": "https://metadata-static.plex.tv/a/people/6ca1d9c0c865ed207d3499290f0f91d8.jpg"
+                            },
+                            {
+                                "id": 229411,
+                                "filter": "actor=229411",
+                                "tag": "Phsljm Viyg",
+                                "tagKey": "ce351a61401415cfe1b0d785",
+                                "role": "Ptoldgczb Sdftokh (lzxwr)",
+                                "thumb": "https://metadata-static.plex.tv/6/people/8c6484d8c7736ea2c878af40e1889ba4.jpg"
+                            },
+                            {
+                                "id": 296168,
+                                "filter": "actor=296168",
+                                "tag": "Kddfhq Rphujj",
+                                "tagKey": "4289c7f678a4f565b8a939ee",
+                                "role": "Têdvoi Vdgwd (kvean)",
+                                "thumb": "https://metadata-static.plex.tv/8/people/c9e30858f7f7e291c11088be20491685.jpg"
+                            }
+                        ],
+                        "Producer": [
+                            {
+                                "id": 560812,
+                                "filter": "producer=560812",
+                                "tag": "Mbszkkjod Sdm",
+                                "tagKey": "00f05829fd6c7d1bc7d082c6"
+                            },
+                            {
+                                "id": 715820,
+                                "filter": "producer=715820",
+                                "tag": "Foggn Tkjj",
+                                "tagKey": "818ef63754a2a1a5e0f0d28d",
+                                "thumb": "https://metadata-static.plex.tv/8/people/1c9abbdaac8dd1f350b030a929ae814a.jpg"
+                            },
+                            {
+                                "id": 550388,
+                                "filter": "producer=550388",
+                                "tag": "Prhfd Gqesitvz",
+                                "tagKey": "3e79cebef5f62ab56950921d",
+                                "thumb": "https://metadata-static.plex.tv/f/people/5efdf9800855f2dc44e9cdd55d555f14.jpg"
+                            }
+                        ],
+                        "Label": [
+                            {
+                                "id": 2270605,
+                                "filter": "label=2270605",
+                                "tag": "Gltit"
+                            },
+                            {
+                                "id": 1534751,
+                                "filter": "label=1534751",
+                                "tag": "Ryq-Oo"
+                            },
+                            {
+                                "id": 1534750,
+                                "filter": "label=1534750",
+                                "tag": "Btrgsyf"
+                            }
+                        ],
+                        "CommonSenseMedia": [
+                            {
+                                "id": 2401180,
+                                "oneLiner": "Jrwqg hyws cyuszgv hwt srxkbbw ujrwqgw yws cyusz vmhwtfsrx.",
+                                "AgeRating": [
+                                    {
+                                        "type": "official",
+                                        "rating": 2,
+                                        "age": 12
+                                    }
+                                ]
+                            }
+                        ],
+                        "Field": [
+                            {
+                                "locked": true,
+                                "name": "thumb"
+                            },
+                            {
+                                "locked": true,
+                                "name": "label"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

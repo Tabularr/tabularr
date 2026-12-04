@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<artist version="0">
+    <name>Lanternfish</name>
+    <musicBrainzArtistID>11111111-1111-4111-8111-111111111111</musicBrainzArtistID>
+    <sortname>Lanternfish</sortname>
+    <type>Group</type>
+    <gender></gender>
+    <disambiguation>ambient trio</disambiguation>
+    <genre>Ambient</genre>
+    <style>Dark Ambient</style>
+    <mood>Calm</mood>
+    <yearsactive>1998 - 2010</yearsactive>
+    <instruments>Organ</instruments>
+    <born></born>
+    <formed>1998</formed>
+    <biography>An invented trio.</biography>
+    <died></died>
+    <disbanded>2010</disbanded>
+    <thumb spoof="" cache="" aspect="thumb" preview="http://example.invalid/p.jpg">http://example.invalid/f.jpg</thumb>
+    <path>/music/Lanternfish/</path>
+    <album>
+        <title>First Light</title>
+        <year>2001</year>
+        <musicbrainzreleasegroupid>33333333-3333-4333-8333-333333333333</musicbrainzreleasegroupid>
+    </album>
+    <videourl>
+        <title>One</title>
+        <url>http://example.invalid/v</url>
+    </videourl>
+</artist>

@@ -1,0 +1,64 @@
+/* Transient interaction states intentionally outrank component and feature layers. */
+
+body.is-modal-resizing,
+body.is-modal-resizing * {
+    cursor: var(--modal-resize-cursor, nwse-resize);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+body.is-modal-resizing .modal-content,
+body.is-modal-dragging .modal-content {
+    transition: none;
+}
+
+body.is-modal-dragging,
+body.is-modal-dragging * {
+    cursor: grabbing;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+body.is-column-resizing,
+body.is-column-resizing * {
+    cursor: col-resize;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+body.is-column-moving,
+body.is-column-moving * {
+    cursor: grabbing;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* A settings control whose value the defaults preview in app/settings-defaults
+   changed, an unsaved edit drawn in the modified color. */
+.is-changed {
+    outline: var(--space-1) solid var(--modified);
+    outline-offset: var(--space-1);
+    border-radius: var(--radius-sm);
+}
+
+/* The row whose right-click menu is open, lit as a hovered row. app/row-menus sets it. The
+   light lies over the row's own background, so a card or a striped row keeps its color. */
+.is-menu-row:not(tr),
+tr.is-menu-row > :is(td, th) {
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+/* A picture the server was too busy to send, which app/picture-retry asks for again. It is
+   hidden with its alt text until a try loads, but keeps its place, so its frame looks as it does
+   while a picture loads rather than showing the browser's broken picture icon. */
+img.is-picture-waiting {
+    visibility: hidden;
+}
+
+/* A picture whose load failed with no try or fallback left, which app/picture-failure marks.
+   It is drawn with no opacity, so its frame keeps the look it has while a picture loads and the
+   browser's broken picture icon and alt text never show, but a screen reader still hears a name
+   its alt text gives. The class comes off when another address loads at the image. */
+img.is-picture-failed {
+    opacity: 0;
+}

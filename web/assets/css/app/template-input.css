@@ -1,0 +1,58 @@
+/* The template input: a single-line contenteditable where each {token} is a chip and
+   the text between the chips is editable, with an optional button that drops a menu of
+   tokens to insert. `app/title-template-input` draws it for Edit Tracks' title formats,
+   and `app/filename-template-input` for Bulk Rename's naming template. */
+.template-input {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+}
+
+.template-input:focus-within {
+    border-color: var(--accent);
+}
+
+.template-input-editor {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 5px 8px;
+    white-space: nowrap;
+    overflow-x: auto;
+    color: var(--ctl-text);
+    font-size: var(--ctl-font-size-compact);
+    line-height: 1.6;
+    outline: none;
+}
+
+.template-input-editor:empty::before {
+    content: attr(data-placeholder);
+    color: var(--text-muted);
+}
+
+.template-input-chip {
+    display: inline-block;
+    margin: 0 1px;
+    padding: 0 6px;
+    background: var(--accent-bg);
+    color: var(--accent-text);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.template-input-pick {
+    flex: 0 0 auto;
+    width: var(--ctl-height);
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid var(--ctl-border);
+    color: var(--ctl-text);
+    cursor: pointer;
+}

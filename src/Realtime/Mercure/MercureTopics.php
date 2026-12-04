@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Realtime\Mercure;
+
+/**
+ * Single source of truth for every Mercure topic.
+ *
+ * Every publisher and every subscribe-URL builder calls this registry. A literal topic
+ * string such as '/tasks' or '/mem' belongs nowhere else.
+ *
+ * Every topic is an exact name. The Mercure 1 hub drops an update for a subscriber that
+ * names a URI template, so no topic here holds `{` or `}`.
+ */
+final class MercureTopics
+{
+    /**
+     * Global task life-cycle events, for every job type.
+     */
+    public static function tasks(): string
+    {
+        return '/tasks';
+    }
+
+    /**
+     * Job-scoped task life-cycle events.
+     */
+    public static function task(int $jobId): string
+    {
+        return '/tasks/' . $jobId;
+    }
+
+    /**
+     * Per-file row-level status events for the task monitor.
+     */
+    public static function taskFiles(int $jobId): string
+    {
+        return '/tasks/' . $jobId . '/files';
+    }
+
+    /**
+     * Worker memory summary events.
+     */
+    public static function mem(): string
+    {
+        return '/mem';
+    }
+
+    /**
+     * Event-history table updates (Settings → Events).
+     */
+    public static function events(): string
+    {
+        return '/events';
+    }
+
+    /** Script task state changes, which Settings → Script Tasks subscribes to. */
+    public static function scriptTasks(): string
+    {
+        return '/script-tasks';
+    }
+
+    /**
+     * Media Table row events: the row mutations and the row badges, from a task or a scan.
+     *
+     * A dedicated topic, so the Media Table is its only subscriber. Presence on this topic
+     * therefore says whether a Media Table is open, which lets task-driven row mutations
+     * be suppressed when nobody is looking at the table. The global task-summary and per-job
+     * monitor streams live on {@see self::tasks()}, {@see self::task()} and
+     * {@see self::taskFiles()}.
+     */
+    public static function mediaRows(): string
+    {
+        return '/media/rows';
+    }
+
+    /**
+     * Library statistics computation complete.
+     *
+     * Published when an update-library-statistics task finishes computing and caching per-library
+     * header statistics. A browser subscribed to this topic reloads the library-stats-panel
+     * in response.
+     */
+    public static function libraryStats(): string
+    {
+        return '/library/stats';
+    }
+
+    /** Canonical title-tag catalog and effective title membership changes. */
+    public static function titleTags(): string
+    {
+        return '/media/title-tags';
+    }
+
+    /**
+     * The end of each notification attempt, which Settings → Notifications subscribes to.
+     */
+    public static function notifications(): string
+    {
+        return '/notifications';
+    }
+
+    /**
+     * The end of one video's embedded text extraction.
+     *
+     * A subtitle editor waiting on a pending track subscribes to its video's topic, and
+     * reads the track again when the event arrives.
+     */
+    public static function embeddedText(int $mediaFileId): string
+    {
+        return '/subtitles/embedded/' . $mediaFileId;
+    }
+}

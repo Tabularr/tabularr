@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Audio Count Marks",
+  "category": "Audio",
+  "description": "Marks an audio track count above four with an amber stack icon.",
+  "keywords": [
+    "tracks",
+    "dubs",
+    "languages",
+    "many",
+    "count"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ac_many",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "audio_count"
+          }
+        ],
+        "operator": "gt",
+        "values": [
+          "4"
+        ],
+        "decoration": {
+          "icon": "fa-layer-group",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      }
+    ]
+  }
+}

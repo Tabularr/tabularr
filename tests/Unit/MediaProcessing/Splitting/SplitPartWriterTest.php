@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Splitting;
+
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Splitting\SplitPartWriter;
+use App\MediaProcessing\Splitting\SplitSource;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Mp4StreamCopyFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\TempPathProviderFactory;
+use Tests\Support\ToolPaths;
+
+/** Every part gets the cover, the chapters, and the flags of the file it is cut from. */
+final class SplitPartWriterTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $dir;
+
+    /** @var list<list<string>> */
+    private array $commands = [];
+
+    /** @var list<string> the chapter list of each command that read one */
+    private array $chapterLists = [];
+
+    private string $failOn = '';
+
+    protected function setUp(): void
+    {
+        $this->dir = $this->createTemporaryDirectory('split-parts');
+    }
+
+    /**
+     * @param list<array<string, mixed>> $streams
+     * @param list<array{start: float, title: string}> $chapters
+     */
+    private function writer(array $streams, array $chapters = []): SplitPartWriter
+    {
+        $probe = self::createStub(FfprobeClient::class);
+        $probe->method('streamData')->willReturn(Result::successWithArray($streams));
+        $probe->method('chapters')->willReturn(Result::successWithArray($chapters));
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $argv = $command->argv();
+            $this->commands[] = $argv;
+            $list = array_search('ffmetadata', $argv, true);
+            if ($list !== false) {
+                $this->chapterLists[] = (string) file_get_contents($argv[$list + 2]);
+            }
+            if ($this->failOn !== '' && in_array($this->failOn, $argv, true)) {
+                return Result::commandFailure('ffmpeg exit 1');
+            }
+            file_put_contents((string) end($argv), 'written');
+
+            return Result::successWithInt(0);
+        });
+
+        return new SplitPartWriter(
+            $probe,
+            $runner,
+            ToolPaths::offPath(),
+            TempPathProviderFactory::under($this->dir . '/scratch'),
+            Mp4StreamCopyFactory::unchanged(),
+            new ResultHandler(new SpyLogger()),
+            new SpyLogger(),
+        );
+    }
+
+    /**
+     * @param array<string, string> $tags
+     * @param list<string> $flags
+     * @return array<string, mixed>
+     */
+    private static function stream(int $index, string $type, string $codec = 'h264', array $tags = [], array $flags = []): array
+    {
+        return ['index' => $index, 'codec_type' => $type, 'codec_name' => $codec, 'tags' => $tags, 'disposition' => array_fill_keys($flags, 1)];
+    }
+
+    private function read(SplitPartWriter $writer, string $path): SplitSource
+    {
+        $read = $writer->read($path, 100.0);
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+
+        return $read->getValue();
+    }
+
+    /** @return list<string> */
+    private function cut(SplitPartWriter $writer, SplitSource $source): array
+    {
+        $prepared = $writer->prepareCut(CommandLine::create('ffmpeg')->with('-i', $source->path, '-map', '0', '-f', 'segment', '-c', 'copy', 'part_%03d'), $source);
+        self::assertTrue($prepared->isSuccess(), $prepared->getMessage());
+
+        return array_slice($prepared->getValue()->argv(), 9);
+    }
+
+    public function testAMatroskaCoverIsAttachedToEachPartAsItIsCut(): void
+    {
+        $writer = $this->writer([
+            self::stream(0, 'video', flags: ['default']),
+            self::stream(1, 'audio', 'aac'),
+            self::stream(2, 'attachment', 'ttf', ['filename' => 'font.ttf']),
+            self::stream(3, 'video', 'mjpeg', ['filename' => 'cover.jpg', 'mimetype' => 'image/jpeg', 'title' => 'Front'], ['attached_pic']),
+            self::stream(4, 'video', 'png', [], ['attached_pic']),
+        ]);
+
+        $source = $this->read($writer, '/media/a.mkv');
+        $files = array_map(static fn(array $cover): string => (string) $cover['file'], $source->covers);
+        self::assertSame(['0:3', '0:4'], array_map(static fn(array $argv): string => $argv[5], $this->commands));
+        self::assertFileExists($files[0]);
+        self::assertStringEndsWith('.png', $files[1]);
+
+        self::assertSame([
+            '-map', '-0:3', '-map', '-0:4', '-disposition:0', 'default',
+            '-attach', $files[0], '-metadata:s:t:1', 'filename=cover.jpg', '-metadata:s:t:1', 'mimetype=image/jpeg', '-metadata:s:t:1', 'title=Front',
+            '-attach', $files[1], '-metadata:s:t:2', 'filename=cover2.png', '-metadata:s:t:2', 'mimetype=image/png',
+            'part_%03d',
+        ], $this->cut($writer, $source));
+        $writer->discard($source);
+        self::assertFileDoesNotExist($files[0]);
+        self::assertFileDoesNotExist($files[1]);
+    }
+
+    /** The part is read back with its covers as pictures, so a file with chapters has them attached in the second pass alone. */
+    public function testAMatroskaFileWithChaptersIsAttachedInTheSecondPass(): void
+    {
+        $writer = $this->writer([
+            self::stream(0, 'video'),
+            self::stream(1, 'video', 'mjpeg', ['filename' => 'cover.jpg', 'mimetype' => 'image/jpeg'], ['attached_pic']),
+        ], [['start' => 0.0, 'title' => 'One'], ['start' => 40.0, 'title' => "A=B; #2\nthree\rfour"], ['start' => 60.0, 'title' => '']]);
+        $source = $this->read($writer, '/media/a.mkv');
+        $cover = (string) $source->covers[0]['file'];
+
+        self::assertSame(['-map', '-0:1', '-disposition:0', '0', 'part_%03d'], $this->cut($writer, $source));
+
+        $part = $this->dir . '/part.mkv';
+        $written = $writer->writePart($source, $part, $this->dir . '/out.mkv', 30.0, 100.0);
+
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+        $argv = $this->commands[1];
+        self::assertSame(['ffmpeg', '-y', '-i', $part, '-f', 'ffmetadata', '-i'], array_slice($argv, 0, 7));
+        self::assertSame([
+            '-map', '0', '-map_metadata', '0', '-map_chapters', '1', '-c', 'copy', '-disposition:0', '0',
+            '-attach', $cover, '-metadata:s:t:0', 'filename=cover.jpg', '-metadata:s:t:0', 'mimetype=image/jpeg', $this->dir . '/out.mkv',
+        ], array_slice($argv, 8));
+        self::assertSame(
+            ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=One\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=10000\nEND=30000\ntitle=A\\=B\\; \\#2\\\nthree\\\rfour\n"
+            . "[CHAPTER]\nTIMEBASE=1/1000\nSTART=30000\nEND=70000\n",
+            $this->chapterLists[0],
+        );
+        self::assertFileDoesNotExist($argv[7]);
+    }
+
+    /** FFmpeg keeps an MP4's cover with the first packets of the file, so each part takes it from the file. */
+    public function testEachMp4PartTakesTheCoverFromTheFile(): void
+    {
+        $writer = $this->writer([
+            self::stream(0, 'video', flags: ['default']),
+            self::stream(1, 'audio', 'aac', flags: ['default']),
+            self::stream(2, 'video', 'mjpeg', [], ['attached_pic']),
+        ]);
+        $source = $this->read($writer, '/media/a.m4v');
+
+        self::assertSame(['-map', '-0:2', '-disposition:0', 'default', '-segment_format', 'mp4', 'part_%03d'], $this->cut($writer, $source));
+        self::assertTrue($writer->writePart($source, '/tmp/part.m4v', $this->dir . '/out.m4v', 0.0, 50.0)->isSuccess());
+        self::assertSame(
+            ['-i', '/media/a.m4v', '-map', '0', '-map', '2:2', '-map_metadata', '0', '-map_chapters', '1', '-c', 'copy', '-disposition:0', 'default', '-f', 'mp4', $this->dir . '/out.m4v'],
+            array_slice($this->commands[0], 8),
+        );
+        self::assertCount(1, $this->commands, 'no cover is copied out of an MP4');
+    }
+
+    /** What mkvmerge measured over the whole file is not true of a part. */
+    public function testTheMeasurementsOfTheWholeFileAreClearedOnEachTrack(): void
+    {
+        $writer = $this->writer([
+            self::stream(0, 'video', 'mjpeg', ['filename' => 'cover.jpg'], ['attached_pic']),
+            self::stream(1, 'video', 'h264', ['BPS' => '1', 'title' => 'Picture', '_STATISTICS_TAGS' => 'BPS', 'DURATION' => '1']),
+            self::stream(2, 'audio', 'aac', ['NUMBER_OF_BYTES-eng' => '1', 'language' => 'eng', 'DURATION-eng' => '1']),
+        ]);
+
+        self::assertSame([
+            '-map', '-0:0', '-disposition:0', '0',
+            '-metadata:s:0', 'BPS=', '-metadata:s:0', '_STATISTICS_TAGS=',
+            '-metadata:s:1', 'NUMBER_OF_BYTES-eng=', '-metadata:s:1', 'DURATION-eng=',
+        ], array_slice($this->cut($writer, $this->read($writer, '/media/a.mkv')), 0, 12));
+    }
+
+    /** FFmpeg marks the first of several tracks as default where none is, unless a flag is set by hand. */
+    public function testAFileWithNothingElseStillKeepsItsFlags(): void
+    {
+        $writer = $this->writer([self::stream(0, 'video', flags: ['default', 'original']), self::stream(1, 'audio', 'aac'), self::stream(2, 'audio', 'aac')]);
+
+        self::assertSame(['-disposition:0', 'default+original', 'part_%03d'], $this->cut($writer, $this->read($writer, '/media/a.ts')));
+    }
+
+    public function testACoverThatCannotBeCopiedSplitsNothing(): void
+    {
+        $this->failOn = '0:2';
+        $writer = $this->writer([
+            self::stream(0, 'video'),
+            self::stream(1, 'video', 'mjpeg', [], ['attached_pic']),
+            self::stream(2, 'video', 'mjpeg', [], ['attached_pic']),
+        ]);
+
+        self::assertTrue($writer->read('/media/a.mkv', 100.0)->isFailure());
+        self::assertFileDoesNotExist((string) end($this->commands[0]));
+    }
+
+    public function testAPartThatCannotBeWrittenAgainFails(): void
+    {
+        $this->failOn = 'ffmetadata';
+        $writer = $this->writer([self::stream(0, 'video')], [['start' => 0.0, 'title' => 'One']]);
+        $source = $this->read($writer, '/media/a.mkv');
+
+        self::assertTrue($writer->writePart($source, '/tmp/part.mkv', $this->dir . '/out.mkv', 0.0, 50.0)->isFailure());
+        self::assertFileDoesNotExist($this->commands[0][7]);
+    }
+
+    public function testAFileWhoseTracksCannotBeReadIsNotCut(): void
+    {
+        $probe = self::createStub(FfprobeClient::class);
+        $probe->method('streamData')->willReturn(Result::commandFailure('No tracks'));
+        $runner = $this->createMock(CommandRunner::class);
+        $runner->expects(self::never())->method('run');
+        $writer = new SplitPartWriter($probe, $runner, ToolPaths::offPath(), TempPathProviderFactory::under($this->dir), Mp4StreamCopyFactory::unchanged(), new ResultHandler(new SpyLogger()), new SpyLogger());
+
+        self::assertTrue($writer->read('/media/a.mkv', 100.0)->isFailure());
+    }
+}

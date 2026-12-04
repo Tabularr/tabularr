@@ -1,0 +1,121 @@
+/**
+ * The script that fits the top bar to its window before the first paint.
+ *
+ * It runs the script's own text from the partial in jsdom, which has no layout, so the search
+ * box's width is stubbed as a function of the steps the bar has taken, as a real window's would
+ * be one of the bar's state.
+ *
+ * Mirrors: src/Web/Views/layout.php, whose script follows the bar.
+ */
+
+import {readFileSync} from 'node:fs';
+import {afterEach, describe, expect, it} from 'vitest';
+
+const SOURCE = readFileSync('src/Web/Views/layout.php', 'utf8');
+const START = SOURCE.indexOf('data-topbar-fit>') + 'data-topbar-fit>'.length;
+const SCRIPT = SOURCE.slice(START, SOURCE.indexOf('</script>', START));
+
+/**
+ * Builds a bar whose search box is as wide as `widths` says for the number of steps taken, and
+ * whose width a count may change by `extra`.
+ *
+ * @param {number[]} widths the search box's width after 0, 1, ... 6 steps
+ */
+function bar(widths) {
+    document.body.innerHTML = '<header class="topbar"><div class="top-search-shell"></div>'
+        + '<div class="topbar-actions"><a id="alert" hidden>Matches</a></div></header>';
+    const header = document.querySelector('header');
+    const shell = header.querySelector('.top-search-shell');
+    const state = {extra: 0};
+    Object.defineProperty(shell, 'clientWidth', {
+        get() {
+            const taken = (header.getAttribute('data-fit-steps') || '').split(' ').filter(Boolean).length;
+            return widths[taken] - state.extra;
+        },
+    });
+
+    return {header, state};
+}
+
+function run() {
+    new Function(SCRIPT)();
+}
+
+const steps = (header) => header.getAttribute('data-fit-steps');
+
+describe('the top bar fit', () => {
+    afterEach(() => {
+        document.documentElement.className = '';
+        document.body.innerHTML = '';
+    });
+
+    it('takes no step while the search box has its room', () => {
+        const {header} = bar([568, 600, 620, 640, 660, 680, 700]);
+        run();
+        expect(steps(header)).toBe('');
+    });
+
+    it('takes the steps in order and keeps the first that leaves the search box 340 pixels', () => {
+        const {header} = bar([0, 120, 250, 345, 400, 450, 500]);
+        run();
+        expect(steps(header)).toBe('alert-icons mark-icons alerts-folded');
+    });
+
+    it('needs 280 pixels in the desktop app, whose own buttons take room a browser does not spend', () => {
+        document.documentElement.className = 'is-desktop-shell';
+        const {header} = bar([0, 120, 290, 345, 400, 450, 500]);
+        run();
+        expect(steps(header)).toBe('alert-icons mark-icons');
+    });
+
+    it('takes every step when nothing leaves the search box its room', () => {
+        const {header} = bar([0, 0, 0, 0, 0, 0, 10]);
+        run();
+        expect(steps(header)).toBe('alert-icons mark-icons alerts-folded control-icons brand-mark memory-icon');
+    });
+
+    /** A count that appears takes room, and the bar measures again before the next paint. */
+    it('measures again when an alert appears, and again when it leaves', async () => {
+        const {header, state} = bar([400, 420, 440, 460, 480, 500, 520]);
+        run();
+        expect(steps(header)).toBe('');
+
+        state.extra = 90;
+        header.querySelector('#alert').hidden = false;
+        await Promise.resolve();
+        expect(steps(header)).toBe('alert-icons mark-icons');
+
+        state.extra = 0;
+        header.querySelector('#alert').hidden = true;
+        await Promise.resolve();
+        expect(steps(header), 'the room comes back, so the names do').toBe('');
+    });
+
+    it('measures again when a count is rewritten', async () => {
+        const {header, state} = bar([400, 420, 440, 460, 480, 500, 520]);
+        const alert = header.querySelector('#alert');
+        alert.hidden = false;
+        run();
+        expect(steps(header)).toBe('');
+
+        state.extra = 70;
+        alert.textContent = 'Matches 2,516';
+        await Promise.resolve();
+        expect(steps(header)).toBe('alert-icons');
+    });
+
+    it('measures again when the desktop app marks the page', async () => {
+        const {header} = bar([300, 320, 340, 360, 380, 400, 420]);
+        run();
+        expect(steps(header)).toBe('alert-icons mark-icons');
+
+        document.documentElement.classList.add('is-desktop-shell');
+        await Promise.resolve();
+        expect(steps(header)).toBe('');
+    });
+
+    it('does nothing on a page with no bar', () => {
+        document.body.innerHTML = '<main></main>';
+        expect(() => run()).not.toThrow();
+    });
+});

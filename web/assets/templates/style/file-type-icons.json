@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "File Type Icons",
+  "category": "Files",
+  "description": "Adds the File Name column's icon to every file extension.",
+  "keywords": [
+    "extension",
+    "mkv",
+    "mp4",
+    "srt",
+    "flac",
+    "container",
+    "format"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "fti",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_extension"
+          },
+          {
+            "source": "general",
+            "field": "file_extension"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "auto:file-type",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-user-app"
+description = "Enables the remove_user_app command without any pre-configured scope."
+commands.allow = ["remove_user_app"]
+
+[[permission]]
+identifier = "deny-remove-user-app"
+description = "Denies the remove_user_app command without any pre-configured scope."
+commands.deny = ["remove_user_app"]

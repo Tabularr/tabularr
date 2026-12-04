@@ -1,0 +1,189 @@
+/* Tabs: a strip of names, each showing its own panel under the strip.
+
+   The strip is `.tabs`, drawn on a hairline, and each name is a `.tabs__tab`, which reads as
+   chosen through `is-active` or `aria-selected="true"` and then stands on a 2px accent line.
+   `.tabs__dot` marks a tab whose panel holds a setting. The `role="tablist"` may sit on the
+   strip or on a group inside it. A feature sets a tab's flex share only. */
+
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    border-bottom: 1px solid var(--border);
+}
+
+.tabs[hidden] {
+    display: none;
+}
+
+/* The tab's -1px bottom margin lays its line over the strip's hairline. */
+.tabs__tab {
+    position: relative;
+    flex: none;
+    margin-bottom: -1px;
+    padding: var(--space-3) var(--space-5);
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+/* A tab that opens another page is a link, which takes no underline, so it reads as the other tabs do. */
+a.tabs__tab {
+    text-decoration: none;
+}
+
+.tabs__tab:hover {
+    color: var(--text-emphasis);
+}
+
+.tabs__tab:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: -2px;
+}
+
+.tabs__tab.is-active,
+.tabs__tab[aria-selected="true"] {
+    color: var(--text-emphasis);
+    border-bottom-color: var(--accent);
+}
+
+.tabs__dot {
+    position: absolute;
+    top: var(--space-2);
+    right: 2px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+.tabs__dot[hidden] {
+    display: none;
+}
+
+/* A strip inside a frame whose border it meets, so its names start inside the frame while its
+   hairline runs edge to edge. The names stand on the hairline beside a taller control. */
+.tabs--framed {
+    align-items: flex-end;
+    padding: 0 var(--space-7);
+}
+
+/* A strip that stays on one line and scrolls sideways when its tabs do not fit, as a browser's
+   own strip of tabs does, so a long name never pushes a tab onto a second line alone. The strip's
+   hairline is drawn inside it, because a strip that scrolls clips what hangs below its edge. */
+.tabs--scroll {
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    border-bottom: 0;
+    box-shadow: inset 0 -1px 0 var(--border);
+    scrollbar-width: thin;
+}
+
+.tabs--scroll .tabs__tab {
+    margin-bottom: 0;
+}
+
+/* Tabs along the bottom edge of a header's artwork, such as the media panel's detail band. The
+   strip draws no hairline, and a tab is a rounded top on the header's opaque tab ground in the
+   header text, so the strip reads as one part of the header rather than as a line of the
+   picture. The chosen tab takes `--tabs-ground`, the ground of the panel it opens, so it reads
+   as that panel's top edge, and a gold line along its top marks it as the one shown. A
+   feature sets `--tabs-ground` to its panel's ground. */
+.tabs--header {
+    flex-wrap: nowrap;
+    border-bottom: 0;
+}
+
+/* Below the Narrow breakpoint the strip slides under its end, where `--tabs-end` keeps room for
+   what the feature puts over it. */
+@media (width < 960px) {
+    .tabs--header {
+        padding-inline-end: var(--tabs-end, 0);
+        overflow: auto hidden;
+        scrollbar-width: none;
+    }
+}
+
+.tabs--header .tabs__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: 28px;
+    margin-bottom: 0;
+    padding: 0 var(--space-6);
+    border-bottom: 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--header-tab-bg);
+    color: var(--header-tab-text);
+    font-size: var(--text-label);
+    font-weight: 500;
+    text-shadow: none;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+.tabs--header .tabs__tab:hover {
+    background: var(--header-tab-bg-hover);
+    color: var(--header-text);
+}
+
+.tabs--header .tabs__tab:is(.is-active, [aria-selected="true"]) {
+    background: var(--tabs-ground, var(--bg-surface));
+    box-shadow: inset 0 2px 0 var(--accent2);
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* How many items a tab's panel lists, after its name, such as a season's episodes. */
+/* A page's own views: larger than anything below them, so the page reads from its title to the
+   tab to what the tab holds. */
+.tabs--page {
+    gap: var(--space-3);
+}
+
+.tabs--page .tabs__tab {
+    padding: var(--space-5) var(--space-6);
+    border-bottom-width: 3px;
+    font-size: var(--text-md);
+}
+
+.tabs--page .tabs__count {
+    margin-left: var(--space-2);
+    font-size: var(--text-sm);
+}
+
+.tabs__count {
+    font-size: var(--text-caption);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+}
+
+/* What a tab's panel holds, after its name, such as a file's size and format. */
+.tabs__summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A summary on a tab of a plain strip, and the one that counts what a panel changed. */
+.tabs:not(.tabs--header) .tabs__summary {
+    margin-left: var(--space-3);
+}
+
+.tabs__summary--changed {
+    color: var(--accent-text);
+}
+
+.tabs__summary[hidden] {
+    display: none;
+}

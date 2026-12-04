@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Media Server Matched Another Work",
+  "category": "Metadata",
+  "description": "Finds titles that Plex, Jellyfin, or Emby matched to another work. Their media server data stays out of the title until the match is fixed in the server.",
+  "keywords": ["wrong match", "mismatch", "media server", "Plex", "Jellyfin", "Emby", "cast"],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "another_work"
+        ],
+        "connector": "or"
+      },
+      {
+        "source": "jellyfin_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "another_work"
+        ],
+        "connector": "or"
+      },
+      {
+        "source": "emby_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "another_work"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "WEBRip Releases",
+  "category": "Releases",
+  "description": "Finds releases with a WEBRip source.",
+  "keywords": ["capture", "streaming", "web"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "source",
+        "operator": "eq",
+        "values": [
+          "webrip"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

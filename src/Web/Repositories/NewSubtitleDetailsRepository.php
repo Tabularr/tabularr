@@ -1,0 +1,207 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Repositories;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+use App\Library\Rename\SidecarFiles;
+
+/**
+ * Reads what one page of New Subtitles rows shows beyond the rows themselves: each row's content
+ * hash, and the video each subtitle belongs to with its name, its length, and its frame rate.
+ *
+ * A subtitle file's video is the live video of the same media item that Mark as Checked pairs it
+ * with, and a track's video is the file the track is inside. Two queries serve a whole page however many rows it holds, and
+ * neither reads a file.
+ */
+class NewSubtitleDetailsRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultRead());
+    }
+
+    /**
+     * Each row's content hash and the id of its video, by row id. A subtitle file's video is the
+     * live video of its media item whose name the subtitle's name starts with, in the same
+     * folder, as Mark as Checked pairs them, so Review and the alerts show the video the check is
+     * made on when the item holds two versions of a video. With no such video it is the newest
+     * live video of the item, and with none at all it is null. A track's video is the file the
+     * track is inside. A subtitle file's `path` and `stamp` are its path and the size and modified
+     * time the library holds for it, as `size:mtime`, which the page compares with the file as it
+     * is now, and a track's are empty, as is the stamp of a file the library holds no time for.
+     *
+     * @param list<int> $ids The ids of `media_new_subtitles` rows.
+     * @param list<string> $videoExtensions lower case, without dots
+     * @return Result<array<int, array{hash: string, videoId: int|null, path: string, stamp: string}>>
+     */
+    public function rows(array $ids, array $videoExtensions): Result
+    {
+        $idList = Json::encodeValue(array_values(array_unique($ids)));
+        $extensionList = Json::encodeValue(array_values($videoExtensions));
+        if ($ids === [] || $idList === null || $extensionList === null) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->runner->fetchAll(
+            'SELECT n.id, n.subtitle_hash, n.track_number, n.media_file_id, mf.file_path, mf.file_size, mf.file_mtime, v.id AS video_id, v.file_path AS video_path
+               FROM media_new_subtitles n
+               JOIN media_files mf ON mf.id = n.media_file_id
+               LEFT JOIN media_files v ON n.track_number IS NULL AND v.media_item_id = n.media_item_id AND v.deleted_at IS NULL
+                    AND lower(v.file_extension) IN (SELECT value FROM json_each(:extensions))
+              WHERE n.id IN (SELECT value FROM json_each(:ids))
+              ORDER BY n.id, v.id DESC',
+            [':ids' => [$idList, SQLITE3_TEXT], ':extensions' => [$extensionList, SQLITE3_TEXT]],
+            'Read the hashes and videos of New Subtitles rows',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $byId = [];
+        $named = [];
+        foreach ($rows->getValue() as $row) {
+            $id = RowCast::int($row['id'] ?? null);
+            if (RowCast::nullableInt($row['track_number'] ?? null) !== null) {
+                $byId[$id] = ['hash' => RowCast::string($row['subtitle_hash'] ?? null), 'videoId' => RowCast::int($row['media_file_id'] ?? null), 'path' => '', 'stamp' => ''];
+                continue;
+            }
+            $videoId = RowCast::nullableInt($row['video_id'] ?? null);
+            $path = RowCast::string($row['file_path'] ?? null);
+            $size = RowCast::nullableInt($row['file_size'] ?? null);
+            $mtime = RowCast::nullableInt($row['file_mtime'] ?? null);
+            $byId[$id] ??= ['hash' => RowCast::string($row['subtitle_hash'] ?? null), 'videoId' => $videoId, 'path' => $path, 'stamp' => $size === null || $mtime === null || $mtime <= 0 ? '' : $size . ':' . $mtime];
+            $videoPath = RowCast::string($row['video_path'] ?? null);
+            if ($videoId !== null && !isset($named[$id]) && dirname($videoPath) === dirname($path)
+                && str_starts_with(basename($path), SidecarFiles::stem(basename($videoPath)))) {
+                $byId[$id]['videoId'] = $videoId;
+                $named[$id] = true;
+            }
+        }
+
+        return Result::successWithArray($byId);
+    }
+
+    /**
+     * Each video's file name, its length in milliseconds, and its frame rate, from its stored
+     * MediaInfo, and its size and modified time as the library holds them, by video id. A length
+     * or a frame rate that no scan has read is null.
+     *
+     * @param list<int> $videoIds
+     * @return Result<array<int, array{fileName: string, lengthMs: int|null, fps: float|null, size: int|null, mtime: int|null}>>
+     */
+    public function videos(array $videoIds): Result
+    {
+        $idList = Json::encodeValue(array_values(array_unique($videoIds)));
+        if ($videoIds === [] || $idList === null) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->runner->fetchAll(
+            'SELECT mf.id, mf.filename, mf.file_size, mf.file_mtime, g.duration,
+                    (SELECT t.frame_rate FROM mediainfo_video_tracks t WHERE t.media_file_id = mf.id
+                      ORDER BY t.stream_order, t.id LIMIT 1) AS frame_rate
+               FROM media_files mf
+               LEFT JOIN mediainfo_general_tracks g ON g.media_file_id = mf.id
+              WHERE mf.id IN (SELECT value FROM json_each(:ids))',
+            [':ids' => [$idList, SQLITE3_TEXT]],
+            'Read the videos of New Subtitles rows',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $byId = [];
+        foreach ($rows->getValue() as $row) {
+            $seconds = RowCast::nullableFloat($row['duration'] ?? null);
+            $fps = RowCast::nullableFloat($row['frame_rate'] ?? null);
+            $byId[RowCast::int($row['id'] ?? null)] = [
+                'fileName' => RowCast::string($row['filename'] ?? null),
+                'lengthMs' => $seconds === null || $seconds <= 0 ? null : (int) round($seconds * 1000),
+                'fps' => $fps === null || $fps <= 0 ? null : $fps,
+                'size' => RowCast::nullableInt($row['file_size'] ?? null),
+                'mtime' => RowCast::nullableInt($row['file_mtime'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($byId);
+    }
+
+    /**
+     * What MediaInfo read for each subtitle track of these videos, by video id and the track's
+     * stream order: its length in milliseconds, which runs from its first cue to the end of its
+     * last, and how many cues it holds. Either is null when MediaInfo read none.
+     *
+     * @param list<int> $videoIds
+     * @return Result<array<int, array<int, array{lengthMs: int|null, cues: int|null}>>>
+     */
+    public function trackReadings(array $videoIds): Result
+    {
+        $idList = Json::encodeValue(array_values(array_unique($videoIds)));
+        if ($videoIds === [] || $idList === null) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->runner->fetchAll(
+            'SELECT media_file_id, stream_order, duration, coalesce(element_count, frame_count) AS cues FROM mediainfo_text_tracks
+              WHERE media_file_id IN (SELECT value FROM json_each(:ids)) AND stream_order IS NOT NULL
+              ORDER BY media_file_id, stream_order, id',
+            [':ids' => [$idList, SQLITE3_TEXT]],
+            'Read the lengths of the subtitle tracks of New Subtitles rows',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $readings = [];
+        foreach ($rows->getValue() as $row) {
+            $seconds = RowCast::nullableFloat($row['duration'] ?? null);
+            $readings[RowCast::int($row['media_file_id'] ?? null)][RowCast::int($row['stream_order'] ?? null)] ??= [
+                'lengthMs' => $seconds === null || $seconds <= 0 ? null : (int) round($seconds * 1000),
+                'cues' => RowCast::nullableInt($row['cues'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($readings);
+    }
+
+    /**
+     * The ids of the New Subtitles rows of these subtitle files, which the Delete dialog reads to
+     * warn about a subtitle a subtitle manager such as Bazarr may download again.
+     *
+     * @param list<int> $fileIds `media_files` ids
+     * @return Result<list<int>>
+     */
+    public function rowIdsOfFiles(array $fileIds): Result
+    {
+        $idList = Json::encodeValue(array_values(array_unique($fileIds)));
+        if ($fileIds === [] || $idList === null) {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->runner->fetchAll(
+            'SELECT id FROM media_new_subtitles
+              WHERE media_file_id IN (SELECT value FROM json_each(:ids)) AND track_number IS NULL',
+            [':ids' => [$idList, SQLITE3_TEXT]],
+            'Find the New Subtitles rows of the files to delete',
+            self::category(),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $rows->getValue()));
+    }
+
+    private static function category(): string
+    {
+        return LogCategory::forClass(self::class);
+    }
+}

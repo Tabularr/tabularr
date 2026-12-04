@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "4K Highlight",
+  "category": "Video",
+  "description": "Highlights 4K video width with a gold background, border, and star.",
+  "keywords": [
+    "UHD",
+    "2160p",
+    "resolution",
+    "background"
+  ],
+  "config": {
+    "styles": [
+      {
+        "columns": [
+          {
+            "source": "video",
+            "field": "width"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "3840"
+        ],
+        "decoration": {
+          "icon": "fa-star",
+          "iconColor": "",
+          "borderColor": "#92400e",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": false
+        },
+        "when": []
+      }
+    ],
+    "version": 2
+  }
+}

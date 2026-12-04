@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "High Container Overhead",
+  "category": "Files",
+  "description": "Finds files with more than 100 MB of container overhead.",
+  "keywords": ["waste", "mux", "storage"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_general",
+        "field": "container_overhead_bytes",
+        "operator": "gt",
+        "values": [
+          "100MB"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

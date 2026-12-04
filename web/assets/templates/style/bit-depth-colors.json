@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Bit Depth Colors",
+  "category": "Video",
+  "description": "Colors each video bit depth.",
+  "keywords": [
+    "8-bit",
+    "10-bit",
+    "12-bit"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "bd_12",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "bit_depth"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "12"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "bd_10",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "bit_depth"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "10"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "bd_8",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "bit_depth"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "8"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      }
+    ]
+  }
+}

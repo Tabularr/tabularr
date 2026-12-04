@@ -1,0 +1,409 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MetadataProvider\EpisodeOrders;
+
+use App\Config\SettingsRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
+use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
+use App\MetadataProvider\Support\MetadataProviderWinningRow;
+
+/**
+ * Reads and writes `metadataprovider_episode_orders`, the orders a provider offers for a series and
+ * how the files fit each. See docs/METADATA_PROVIDERS.md "How the files fit an order".
+ */
+class EpisodeOrderRepository
+{
+    private const string COLUMNS = 'o.id, o.media_title_id, o.connection_id, o.service, o.episode_order, o.order_id, o.name, o.seasons_json,
+                    o.at_number, o.at_another, o.needs_review, o.without_match, o.newest_fits, o.failure, o.failures, o.next_try_at';
+
+    /** An order that answered holds a season, and one that only ever failed holds none. */
+    private const string ANSWERED = "o.seasons_json <> '{}'";
+
+    /** A title row whose files do not all stand at their own numbers in the Aired order. */
+    public const string NOT_FITTING = "p.episodes_fetched_at IS NOT NULL AND p.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND p.episodes_fit = 1)
+                AND p.episodes_at_number + p.episodes_at_another + p.episodes_without_match + COALESCE(p.episodes_to_review, 0) > 0";
+
+    /** A title row with an order whose wait after a failure is over. */
+    private const string ORDER_DUE = "EXISTS (SELECT 1 FROM metadataprovider_episode_orders o WHERE o.media_title_id = p.media_title_id AND o.connection_id = p.connection_id
+                    AND o.failure IS NOT NULL AND o.failures < :limit AND (o.next_try_at <= :now OR o.next_try_at > :set_back))";
+
+    private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($db, $logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($db, $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The series among these whose files do not all stand at their own numbers in the provider's
+     * Aired order, which are those whose other orders are worth a request.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function notFittingAired(array $titleIds, int $connectionId): Result
+    {
+        return $this->titles($titleIds, $connectionId, '');
+    }
+
+    /**
+     * Of these series, those that do not fit and whose other orders were never asked for.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function neverFetched(array $titleIds, int $connectionId): Result
+    {
+        return $this->titles($titleIds, $connectionId, ' AND p.episode_lists_fetched_at IS NULL');
+    }
+
+    /**
+     * Of these series, those that do not fit and whose other orders were never asked for or failed
+     * and have waited.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function due(array $titleIds, int $connectionId): Result
+    {
+        return $this->titles($titleIds, $connectionId, ' AND (p.episode_lists_fetched_at IS NULL OR ' . self::ORDER_DUE . ')', self::dueBindings());
+    }
+
+    /**
+     * Every series of a connection that does not fit and has an order whose wait after a failure is
+     * over.
+     *
+     * @return Result<list<int>>
+     */
+    public function retriesDue(int $connectionId): Result
+    {
+        /* sql-identifier: the conditions are literals of this class */
+        $rows = $this->runner->fetchColumnList(
+            /* bulk-read-allow: one int per series with a failed order */
+            'SELECT p.media_title_id FROM metadataprovider_titles p WHERE p.connection_id = :connection_id AND ' . self::NOT_FITTING . ' AND ' . self::ORDER_DUE . ' ORDER BY p.media_title_id',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER]] + self::dueBindings(),
+            'series with an order to ask for again',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series read.', LogLevel::Debug);
+    }
+
+    /**
+     * @param list<int> $titleIds
+     * @param array<string, array{0: mixed, 1: int}> $bindings
+     * @return Result<list<int>>
+     */
+    private function titles(array $titleIds, int $connectionId, string $condition, array $bindings = []): Result
+    {
+        if ($titleIds === []) {
+            return Result::successWithArray([], 'No series given.', LogLevel::Debug);
+        }
+        $in = SqlFragment::inList('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the conditions are literals of this class */
+        $rows = $this->runner->fetchColumnList(
+            'SELECT p.media_title_id FROM metadataprovider_titles p
+              WHERE ' . $in->sql . ' AND p.connection_id = :connection_id AND ' . self::NOT_FITTING . $condition . '
+              ORDER BY p.media_title_id',
+            $in->bindings + [':connection_id' => [$connectionId, SQLITE3_INTEGER]] + $bindings,
+            'series that do not fit the aired order',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(RowCast::int(...), $rows->getValue()), 'Series read.', LogLevel::Debug);
+    }
+
+    /** @return array<string, array{0: mixed, 1: int}> */
+    private static function dueBindings(): array
+    {
+        return [
+            ':limit'    => [SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT, SQLITE3_INTEGER],
+            ':now'      => [DbClock::now(), SQLITE3_TEXT],
+            // A wait farther ahead than the longest a failure sets was set while the clock ran ahead.
+            ':set_back' => [DbClock::fromTimestamp(time() + MetadataProviderOwedFetchRepository::longestWaitSeconds() + 60), SQLITE3_TEXT],
+        ];
+    }
+
+    /**
+     * Keeps what a provider answered for a series' orders, whose scores the caller reads again. An
+     * order that answered replaces what is stored of it, one the provider no longer offers or holds
+     * goes, and one that failed keeps what it has and waits, as an owed fetch does: for
+     * {@see SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS}, four times longer after each
+     * further failure. A recheck, which Deep Scan & Update runs, writes an order only where its
+     * list differs from the stored one or the stored one failed, and moves the time the lists were
+     * fetched only when none is stored, so lists that match leave every row as it was.
+     *
+     * @return Result<null>
+     */
+    public function keep(int $titleId, int $connectionId, string $service, EpisodeOrderAnswers $answers, bool $recheck = false): Result
+    {
+        $failure = null;
+        $done = $this->transactions->runImmediate(function () use ($titleId, $connectionId, $service, $answers, $recheck, &$failure): bool {
+            $pair = [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]];
+            $now = DbClock::now();
+            $of = static fn(MetadataProviderEpisodeOrder $order): string => $order->order->value . ':' . $order->id;
+            $steps = [[
+                "DELETE FROM metadataprovider_episode_orders WHERE media_title_id = :media_title_id AND connection_id = :connection_id
+                    AND (episode_order || ':' || order_id NOT IN (SELECT value FROM json_each(:offered)) OR episode_order || ':' || order_id IN (SELECT value FROM json_each(:gone)))",
+                $pair + [
+                    ':offered' => [Json::encodeValue(array_map($of, $answers->offered)) ?? '[]', SQLITE3_TEXT],
+                    ':gone'    => [Json::encodeValue(array_map($of, $answers->gone)) ?? '[]', SQLITE3_TEXT],
+                ],
+            ]];
+            foreach ($answers->lists as $list) {
+                $members = EpisodeOrderMembers::of($list->order->order, $list->episodes);
+                $steps[] = [
+                    'INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, members_json, seasons_json, fetched_at, created_at, updated_at)
+                     VALUES (:media_title_id, :connection_id, :service, :episode_order, :order_id, :name, :members, :seasons, :now, :now, :now)
+                     ON CONFLICT (media_title_id, connection_id, episode_order, order_id) DO UPDATE SET name = excluded.name, members_json = excluded.members_json,
+                        seasons_json = excluded.seasons_json, at_number = NULL, at_another = NULL, needs_review = NULL, without_match = NULL, newest_fits = NULL, score_key = NULL,
+                        failure = NULL, failures = 0, next_try_at = NULL, fetched_at = excluded.fetched_at, updated_at = excluded.updated_at'
+                        . ($recheck ? ' WHERE name IS NOT excluded.name OR members_json IS NOT excluded.members_json
+                            OR seasons_json IS NOT excluded.seasons_json OR failure IS NOT NULL' : ''),
+                    $pair + self::orderBindings($service, $list->order, $now) + [
+                        ':members' => [$members->toJson($list->order->order === EpisodeOrder::Aired && $list->order->id === ''), SQLITE3_TEXT],
+                        ':seasons' => [Json::encodeValue((object) $members->seasons()) ?? '{}', SQLITE3_TEXT],
+                    ],
+                ];
+            }
+            foreach ($answers->failed as ['order' => $order, 'reason' => $reason]) {
+                $steps[] = [
+                    "INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, members_json, seasons_json, failure, failures, next_try_at, fetched_at, created_at, updated_at)
+                     VALUES (:media_title_id, :connection_id, :service, :episode_order, :order_id, :name, '[]', '{}', :failure, 1, datetime(:now, :retry_hours || :hours), :now, :now, :now)
+                     ON CONFLICT (media_title_id, connection_id, episode_order, order_id) DO UPDATE SET failure = excluded.failure, failures = failures + 1,
+                        next_try_at = datetime(:now, (:retry_hours << (2 * min(failures, 8))) || :hours), updated_at = excluded.updated_at",
+                    $pair + self::orderBindings($service, $order, $now) + [
+                        ':failure'     => [$reason, SQLITE3_TEXT],
+                        ':retry_hours' => [SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_RETRY_HOURS, SQLITE3_INTEGER],
+                        ':hours'       => [' hours', SQLITE3_TEXT],
+                    ],
+                ];
+            }
+            if ($answers->complete) {
+                $steps[] = [
+                    'UPDATE metadataprovider_titles SET episode_lists_fetched_at = :now WHERE media_title_id = :media_title_id AND connection_id = :connection_id'
+                        . ($recheck ? ' AND episode_lists_fetched_at IS NULL' : ''),
+                    $pair + [':now' => [$now, SQLITE3_TEXT]],
+                ];
+            }
+            foreach ($steps as [$sql, $bindings]) {
+                /* sql-identifier: literal SQL of this method */
+                $step = $this->runner->execute($sql, $bindings, 'episode orders write', LogCategory::forClass(self::class));
+                if ($step->isFailure()) {
+                    $failure = $step;
+
+                    return false;
+                }
+            }
+
+            return true;
+        }, 'episode orders');
+        if ($failure instanceof Result) {
+            return Result::databaseFailure($failure->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $done === true
+            ? Result::success('Episode orders stored.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure('The episode orders were not stored.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return array<string, array{0: mixed, 1: int}> */
+    private static function orderBindings(string $service, MetadataProviderEpisodeOrder $order, string $now): array
+    {
+        return [
+            ':service'       => [$service, SQLITE3_TEXT],
+            ':episode_order' => [$order->order->value, SQLITE3_TEXT],
+            ':order_id'      => [$order->id, SQLITE3_TEXT],
+            ':name'          => [$order->name, SQLITE3_TEXT],
+            ':now'           => [$now, SQLITE3_TEXT],
+        ];
+    }
+
+    /**
+     * Every order stored of a series for one connection, those that only ever failed too.
+     *
+     * @return Result<list<StoredEpisodeOrder>>
+     */
+    public function storedFor(int $titleId, int $connectionId): Result
+    {
+        return $this->read(
+            'SELECT ' . self::COLUMNS . ' FROM metadataprovider_episode_orders o WHERE o.media_title_id = :media_title_id AND o.connection_id = :connection_id ORDER BY o.id',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
+        );
+    }
+
+    /**
+     * The orders of these series whose last fetch failed, by title.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<list<StoredEpisodeOrder>>
+     */
+    public function failedOf(array $titleIds, string $service): Result
+    {
+        $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+
+        return $this->read(
+            'SELECT ' . self::COLUMNS . ' FROM metadataprovider_episode_orders o
+              WHERE ' . $in->sql . ' AND o.service = :service AND o.failure IS NOT NULL
+              ORDER BY o.media_title_id, o.id',
+            $in->bindings + [':service' => [$service, SQLITE3_TEXT]],
+        );
+    }
+
+    /**
+     * The orders among these series whose counts were read from another episode map than the one
+     * their title holds now.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<list<StoredEpisodeOrder>> By title.
+     */
+    public function unscored(array $titleIds): Result
+    {
+        $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+
+        return $this->read(
+            'SELECT ' . self::COLUMNS . ', o.members_json, p.episode_map_key
+               FROM metadataprovider_episode_orders o
+               JOIN metadataprovider_titles p ON p.media_title_id = o.media_title_id AND p.connection_id = o.connection_id AND p.episode_map_key IS NOT NULL
+              WHERE ' . $in->sql . ' AND o.score_key IS NOT p.episode_map_key AND ' . self::ANSWERED . '
+              ORDER BY o.media_title_id, o.connection_id, o.id',
+            $in->bindings,
+        );
+    }
+
+    /**
+     * Keeps the counts of several orders.
+     *
+     * @param list<array{order: StoredEpisodeOrder, score: EpisodeOrderScore}> $scores
+     * @return Result<int>
+     */
+    public function saveScores(array $scores): Result
+    {
+        if ($scores === []) {
+            return Result::successWithInt(0, 'No scores to keep.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $failure = null;
+        $written = $this->transactions->runImmediate(function () use ($scores, &$failure): int|false {
+            foreach ($scores as ['order' => $order, 'score' => $score]) {
+                $saved = $this->runner->execute(
+                    'UPDATE metadataprovider_episode_orders SET at_number = :same, at_another = :other, needs_review = :review,
+                            without_match = :missing, newest_fits = :newest_fits, score_key = :score_key WHERE id = :id',
+                    [
+                        ':same'        => [$score->same, SQLITE3_INTEGER],
+                        ':other'       => [$score->other, SQLITE3_INTEGER],
+                        ':review'      => [$score->review, SQLITE3_INTEGER],
+                        ':missing'     => [$score->missing, SQLITE3_INTEGER],
+                        ':newest_fits' => $score->newestFits === null ? [null, SQLITE3_NULL] : [$score->newestFits ? 1 : 0, SQLITE3_INTEGER],
+                        ':score_key'   => [$order->mapKey, SQLITE3_TEXT],
+                        ':id'          => [$order->rowId, SQLITE3_INTEGER],
+                    ],
+                    'episode order score',
+                    LogCategory::forClass(self::class),
+                );
+                if ($saved->isFailure()) {
+                    $failure = $saved;
+
+                    return false;
+                }
+            }
+
+            return count($scores);
+        }, 'episode order scores');
+        if ($failure instanceof Result) {
+            return $failure;
+        }
+
+        return is_int($written)
+            ? Result::successWithInt($written, 'Episode order scores kept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure('The episode order scores were not kept.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The orders of these series for one provider, the best fit first, with their members where
+     * asked for.
+     *
+     * @param non-empty-list<int> $titleIds
+     * @return Result<list<StoredEpisodeOrder>>
+     */
+    public function ordersOf(array $titleIds, string $service, bool $members = false): Result
+    {
+        $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
+
+        return $this->read(
+            'SELECT ' . self::COLUMNS . ($members ? ', o.members_json' : '') . "
+               FROM metadataprovider_episode_orders o
+              WHERE " . $in->sql . ' AND o.service = :service AND ' . self::ANSWERED . "
+                AND o.connection_id = (SELECT MIN(x.connection_id) FROM metadataprovider_episode_orders x WHERE x.media_title_id = o.media_title_id AND x.service = o.service AND x.seasons_json <> '{}'
+                                       AND " . MetadataProviderWinningRow::connectionIsOn('x.connection_id') . ")
+              ORDER BY o.media_title_id, COALESCE(o.at_number, 0) DESC, COALESCE(o.needs_review, 0) + COALESCE(o.without_match, 0),
+                       CASE o.episode_order WHEN 'aired' THEN 0 WHEN 'alternate' THEN 1 WHEN 'dvd' THEN 2 ELSE 3 END, o.id",
+            $in->bindings + [':service' => [$service, SQLITE3_TEXT]],
+        );
+    }
+
+    /**
+     * Deletes the orders fetched before an instant, which the provider's terms do not let it keep,
+     * and forgets that they were fetched.
+     *
+     * @return Result<int>
+     */
+    public function deleteFetchedBefore(string $cutoff): Result
+    {
+        $total = 0;
+        $forgotten = $this->runner->execute(
+            'UPDATE metadataprovider_titles SET episode_lists_fetched_at = NULL WHERE episode_lists_fetched_at < :cutoff',
+            [':cutoff' => [$cutoff, SQLITE3_TEXT]],
+            'expired episode order fetches',
+            LogCategory::forClass(self::class),
+        );
+        if ($forgotten->isFailure()) {
+            return $forgotten;
+        }
+        do {
+            $deleted = $this->runner->execute(
+                'DELETE FROM metadataprovider_episode_orders WHERE id IN (SELECT id FROM metadataprovider_episode_orders WHERE fetched_at < :cutoff LIMIT :limit)',
+                [':cutoff' => [$cutoff, SQLITE3_TEXT], ':limit' => [SettingsRegistry::METADATA_PROVIDER_TITLE_CHUNK, SQLITE3_INTEGER]],
+                'expired episode orders',
+                LogCategory::forClass(self::class),
+            );
+            if ($deleted->isFailure()) {
+                return $deleted;
+            }
+            $total += $deleted->getValue();
+        } while ($deleted->getValue() > 0);
+
+        return Result::successWithInt($total, 'Expired episode orders deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * @param array<string, array{0: mixed, 1: int}> $bindings
+     * @return Result<list<StoredEpisodeOrder>>
+     */
+    private function read(string $sql, array $bindings): Result
+    {
+        /* sql-identifier: each caller builds it of literals and placeholders */
+        $rows = $this->runner->fetchAll($sql, $bindings, 'episode orders read', LogCategory::forClass(self::class));
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(StoredEpisodeOrder::fromRow(...), $rows->getValue()), 'Episode orders read.', LogLevel::Debug);
+    }
+}

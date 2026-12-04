@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "SDH Subtitles First",
+  "category": "Subtitles",
+  "description": "Puts forced subtitles such as Signs first, then English SDH subtitles, which become the default, then the other English subtitles. Commentary comes last.",
+  "keywords": [
+    "sdh",
+    "cc",
+    "hoh",
+    "hearing impaired",
+    "deaf",
+    "captions",
+    "english"
+  ],
+  "config": {
+    "version": 2,
+    "text": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "forced",
+            "direction": "first"
+          },
+          {
+            "by": "language",
+            "values": [
+              "en"
+            ]
+          },
+          {
+            "by": "sdh",
+            "direction": "first"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      },
+      "forced": {
+        "mode": "from_title"
+      },
+      "sdh": {
+        "mode": "from_title"
+      }
+    }
+  }
+}

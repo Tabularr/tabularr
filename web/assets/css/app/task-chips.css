@@ -1,0 +1,185 @@
+/* Task Chips */
+
+/* The strip of chips in the media table's footer bar. It clips, so a chip never covers the
+   render time or the row summary, and widgets.js shows the chips that fit and a count chip for
+   the rest. The padding keeps a chip's focus ring inside the clip, and the negative margin
+   keeps the strip where it was. */
+.task-chips-area {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: 3px;
+    margin: -3px;
+}
+
+.task-chip-wrap,
+.task-chip-more-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+/* The count chip, as in "+3", which lists the tasks that do not fit. */
+.task-chip.task-chip-more {
+    min-width: 0;
+    align-items: center;
+}
+
+/* The list the count chip opens, which hangs above it. */
+.task-chip-more-menu {
+    width: 280px;
+}
+
+.task-chip {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4);
+    height: var(--ctl-height-sm);
+    min-width: 100px;
+    max-width: 180px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    color: var(--text-emphasis);
+    transition: border-color 0.15s, background 0.15s;
+}
+
+/* Teal marks the active chip, whose popup is open. A hovered chip takes the neutral hover
+   edge, as a choice card does, because the dark theme's selected wash is too close to the
+   hover wash to tell the two apart alone. The active chip doubles its teal edge with an
+   inset ring. */
+.task-chip:hover {
+    border-color: var(--border-hover);
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+.task-chip.is-active {
+    border-color: var(--accent);
+    background-image: linear-gradient(var(--bg-selected), var(--bg-selected));
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.task-chip.is-active:hover {
+    background-image: linear-gradient(var(--bg-selected-hover), var(--bg-selected-hover));
+}
+
+/* A dashed edge marks a run that waits its turn, so a waiting Library Scan is told from the
+   running one. The stripe below keeps its solid line. */
+.task-chip.is-waiting {
+    border-style: dashed;
+}
+
+/* The stripe that tells a system task from a user task comes after the states, so it keeps
+   its color under the pointer and while the chip is active. */
+.task-chip.is-system {
+    border-left: 3px solid var(--task-system);
+}
+
+.task-chip.is-user {
+    border-left: 3px solid var(--task-user);
+}
+
+.task-chip-name {
+    font-size: var(--text-micro);
+    font-weight: 500;
+    color: var(--text-emphasis);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+/* Task Chip Popup */
+/* A `popover popover--flush popover--fixed` over the chip. It sits above the task monitor,
+   which it opens. */
+.task-chip-popup {
+    z-index: var(--z-task-chip-popup);
+    width: 320px;
+}
+
+.tcp-header {
+    padding: var(--space-5) var(--space-6) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-elevated);
+}
+
+.tcp-header.is-system {
+    border-left: 3px solid var(--task-system);
+}
+
+.tcp-header.is-user {
+    border-left: 3px solid var(--task-user);
+}
+
+.tcp-name-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-3);
+}
+
+.tcp-name {
+    font-size: var(--text-label);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tcp-percent {
+    font-size: var(--text-label);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    flex-shrink: 0;
+    margin-left: var(--space-4);
+}
+
+.tcp-fields {
+    padding: var(--space-5) var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-elevated);
+}
+
+.tcp-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.tcp-field-label {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.tcp-field-value {
+    font-size: var(--text-caption);
+    color: var(--text);
+    line-height: 1.4;
+    word-break: break-all;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+.tcp-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-6);
+    background: var(--bg-elevated);
+}

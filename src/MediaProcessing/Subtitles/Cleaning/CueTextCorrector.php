@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Cleaning;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\MediaProcessing\Subtitles\SubtitleChangeReason;
+use App\MediaProcessing\Subtitles\SubtitleFile;
+
+/**
+ * Repairs cue text as the enabled {@see CueTextCorrection}s say, after the parser has read it.
+ *
+ * The rules run in a fixed order whichever are enabled, so every correction on gives the
+ * text the parser produced when it made these repairs itself. Each line is corrected once:
+ * a converted subtitle that is then cleaned keeps the converter's pass.
+ */
+final readonly class CueTextCorrector
+{
+    /**
+     * The fixed rules in the order they run. The stray cue number rule runs last and is
+     * built per cue, because it matches numbers near the cue's own.
+     *
+     * @var list<array{string, string, CueTextCorrection}>
+     */
+    private const array RULES = [
+        ['/(�™\?|â™\?|â™ª|â™)/miu', '♪', CueTextCorrection::BrokenCharacters],
+        ['/(¶|<s m\/>)/miu', '♪', CueTextCorrection::MusicNotes],
+        ['/\A#([^#]+)#\Z/m', '♪$1♪', CueTextCorrection::MusicNotes],
+        ['/(â€™)/miu', '\'', CueTextCorrection::BrokenCharacters],
+        ['/(Γ©|Г©)/miu', 'é', CueTextCorrection::BrokenCharacters],
+        // A hard space between two words stays a space, and one beside a space or a line end goes.
+        ['/(?<=\S)(?:\\\\h)++(?=\S)/u', ' ', CueTextCorrection::EscapeCodes],
+        ['/(?:\\\\h)++/u', '', CueTextCorrection::EscapeCodes],
+        ['/(\\\")/miu', '"', CueTextCorrection::EscapeCodes],
+    ];
+
+    /** How far from the cue's own number a trailing number may be and still count as stray. */
+    private const int STRAY_NUMBER_VARIANCE = 2;
+
+    public function __construct(
+        private LoggerInterface $logger,
+    ) {}
+
+    /**
+     * Corrects every line not corrected before, and records what changed on each line's
+     * cleaner data. A changed line marks the file with `CueTextCorrected`.
+     *
+     * An ASS file is recorded as corrected with nothing applied, because `\h` is its hard
+     * space and the corrections repair SRT text.
+     *
+     * @param list<CueTextCorrection> $corrections
+     */
+    public function correctFile(SubtitleFile $file, array $corrections): void
+    {
+        $corrections = in_array($file->getExtension(), ['ass', 'ssa'], true) ? [] : $corrections;
+        $changed = 0;
+        foreach ($file->getLines() as $line) {
+            $data = $line->getCleanerData();
+            if ($data->isCorrected()) {
+                continue;
+            }
+
+            $before = $line->getText();
+            $corrected = $this->correctText($before, $line->getIndex(), $corrections);
+            $data->recordCorrections($before, $corrected['applied']);
+            if ($corrected['applied'] === []) {
+                continue;
+            }
+
+            $line->setText($corrected['text']);
+            $changed++;
+        }
+
+        if ($changed > 0) {
+            $file->markModified(SubtitleChangeReason::CueTextCorrected);
+            $this->logger->debug('correctFile: corrected ' . $changed . ' cue(s) in ' . $file->getBaseName(), LogCategory::forClass(self::class));
+        }
+    }
+
+    /**
+     * The text with the enabled corrections applied, and the corrections that changed it.
+     *
+     * A failed replacement keeps the text, because PCRE refuses a `/u` pattern on text that
+     * is not valid UTF-8, and an empty result would delete the cue's dialogue.
+     *
+     * @param list<CueTextCorrection> $corrections
+     * @return array{text: string, applied: list<CueTextCorrection>}
+     */
+    public function correctText(string $text, int $cueNumber, array $corrections): array
+    {
+        if ($text === '' || $corrections === []) {
+            return ['text' => $text, 'applied' => []];
+        }
+
+        $rules = self::RULES;
+        $rules[] = ['/\n' . self::numbersNear($cueNumber) . '\Z/m', '', CueTextCorrection::StrayCueNumbers];
+
+        $applied = [];
+        foreach ($rules as [$pattern, $replacement, $correction]) {
+            if (!in_array($correction, $corrections, true)) {
+                continue;
+            }
+            $replaced = preg_replace($pattern, $replacement, $text) ?? $text;
+            if ($replaced === $text) {
+                continue;
+            }
+            $text = $replaced;
+            if (!in_array($correction, $applied, true)) {
+                $applied[] = $correction;
+            }
+        }
+
+        return ['text' => $text, 'applied' => $applied];
+    }
+
+    /** An alternation of the whole numbers within the variance of `$number`, never below 0. */
+    private static function numbersNear(int $number): string
+    {
+        $numbers = range(max(0, $number - self::STRAY_NUMBER_VARIANCE), $number + self::STRAY_NUMBER_VARIANCE);
+
+        return '\b(' . implode('|', $numbers) . ')\b';
+    }
+}

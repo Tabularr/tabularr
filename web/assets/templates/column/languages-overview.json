@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Languages Overview",
+  "category": "Tracks",
+  "description": "Shows original languages beside the audio and subtitle languages of each file and their counts.",
+  "keywords": [
+    "audio",
+    "subtitles",
+    "dubs",
+    "original language",
+    "spoken languages"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.original_language",
+      "label": "Original Language",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "audio.language_normalized",
+      "label": "Audio",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "text.language_normalized",
+      "label": "Subtitles",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_audio.language_count",
+      "label": "Audio Languages",
+      "width": "120px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_text.language_count",
+      "label": "Subtitle Languages",
+      "width": "130px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_audio.undefined_language_count",
+      "label": "Undefined Audio",
+      "width": "120px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_file.languages",
+      "label": "Media Manager Languages",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "themoviedb_title.spoken_languages",
+      "label": "TMDB Spoken Languages",
+      "width": "200px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

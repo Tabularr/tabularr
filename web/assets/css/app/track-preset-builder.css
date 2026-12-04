@@ -1,0 +1,770 @@
+/* The Tracks Preset Builder: a header with the preset picker, a body of three columns, which
+   are the menu of track types, the settings and the result, and a footer. Below Compact the
+   menu is a strip above the rest, and below Narrow the result takes the settings' place.
+
+   Each setting is a row of the described dialog form. The controls a mode needs sit under
+   the mode's segmented control and show while the setting's `data-checked` names that mode.
+   The server renders `data-checked` and app/track-preset-builder sets it when a radio
+   changes, so a mode change redraws nothing. */
+
+/* The dialog stops at its height on a 1440p screen, since its settings end well short of a 4K
+   screen's. */
+.tpb-dialog {
+    --modal-tall-max: 1240px;
+}
+
+.tpb {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* The picker and the name narrow before the header runs out of room. */
+.tpb-preset-select {
+    flex: 0 1 16rem;
+    min-width: 0;
+    max-width: 22rem;
+}
+
+/* The name is as wide as the Name field of the Column, Filter, and Style Preset Builders, because
+   a wider field invites a long name. */
+.tpb-name {
+    width: var(--builder-name-width);
+    min-width: 0;
+}
+
+/* The description takes the room the header has left after the name. Its basis and its cap are
+   each 12rem larger than the name's, the room the Name field gave up when it went from 28rem to
+   the builders' width, so a full header takes that room from the description last. */
+.tpb-description {
+    flex: 1 1 30rem;
+    min-width: 0;
+    max-width: 42rem;
+}
+
+/* The name sits at the end of the header's fields, as far from the picker as they reach. */
+.tpb-name-label {
+    margin-inline-start: auto;
+}
+
+.tpb-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: 10rem minmax(0, 1fr) 21rem;
+    min-height: 0;
+}
+
+/* The builder shows one view: the settings, the templates, Export or Import. Each region and
+   footer names its views in data-tpb-view. */
+.tpb[data-view="default"] [data-tpb-view]:not([data-tpb-view~="default"]),
+.tpb[data-view="templates"] [data-tpb-view]:not([data-tpb-view~="templates"]),
+.tpb[data-view="export"] [data-tpb-view]:not([data-tpb-view~="export"]),
+.tpb[data-view="import"] [data-tpb-view]:not([data-tpb-view~="import"]) {
+    display: none;
+}
+
+/* The template list takes the menu's column. */
+.tpb[data-view="templates"] .tpb-body {
+    grid-template-columns: 20rem minmax(0, 1fr) 21rem;
+}
+
+.tpb-removal {
+    flex: none;
+}
+
+/* The Language of the templates, beside its label. */
+.tpb-template-language {
+    flex: 0 1 8.5rem;
+    min-width: 0;
+}
+
+/* The settings of a template in words, per track type. */
+.tpb-template-settings {
+    display: grid;
+    gap: var(--space-8);
+    padding: var(--space-3);
+}
+
+.tpb-template-section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-4);
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+}
+
+.tpb-template-list {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: var(--space-4) var(--space-6);
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.tpb-template-list > dt {
+    color: var(--text-muted);
+}
+
+.tpb-template-list > dd {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+/* Edit tracks sizes its dialog to the content, so the view keeps a height of its own and
+   the JSON box fills it. */
+.tpb-io {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-height: min(60vh, 36rem);
+    padding: var(--space-8);
+}
+
+.tpb-io > .shared-builder-io-region-body {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.tpb-io .shared-builder-io-textarea {
+    flex: 1 1 auto;
+}
+
+/* The menu of track types. Each item is a radio covering its label. */
+.tpb-nav {
+    padding: var(--space-7) var(--space-4);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+}
+
+.tpb-nav-list {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.tpb-nav-icon {
+    width: 1.1rem;
+    text-align: center;
+}
+
+/* A track kind's icon takes the accent, and the custom rules icon keeps the text color. */
+.tpb-nav-icon--track {
+    color: var(--accent-icon);
+}
+
+.tpb-nav-label {
+    flex: 1 1 auto;
+}
+
+/* The settings column shows the section of the checked menu item. */
+.tpb-main {
+    min-width: 0;
+    padding: var(--space-8) var(--space-10) var(--space-10);
+    overflow-y: auto;
+}
+
+.tpb-section {
+    display: none;
+}
+
+.tpb-body:where([data-checked="audio"]) .tpb-section[data-kind="audio"],
+.tpb-body:where([data-checked="text"]) .tpb-section[data-kind="text"],
+.tpb-body:where([data-checked="video"]) .tpb-section[data-kind="video"],
+.tpb-body:where([data-checked="custom"]) .tpb-section[data-kind="custom"] {
+    display: block;
+}
+
+.tpb-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-6);
+    margin-bottom: var(--space-4);
+}
+
+.tpb-section-title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+}
+
+.tpb-section-hint {
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
+/* The labels take a narrower column than a dialog's own form, so the controls keep their
+   width beside the menu and the result panel. */
+.tpb-settings {
+    --modal-form-key-width: 12rem;
+}
+
+/* A setting on Leave as is is one line: its label and its segmented control. */
+.tpb-setting:where([data-checked="leave"]) .modal-form-desc {
+    display: none;
+}
+
+/* What a mode needs shows only while that mode is checked. */
+.tpb-setting:where(:not([data-checked="only"], [data-checked="except"])) .tpb-when[data-when="only except"],
+.tpb-setting:where(:not([data-checked="none"])) .tpb-when[data-when="none"],
+.tpb-setting:where(:not([data-checked="sort"])) .tpb-when[data-when="sort"],
+.tpb-setting:where(:not([data-checked="position"])) .tpb-when[data-when="position"],
+.tpb-setting:where(:not([data-checked="original_language"])) .tpb-when[data-when="original_language"],
+.tpb-setting:where(:not([data-checked="language"])) .tpb-when[data-when="language"],
+.tpb-setting:where(:not([data-checked="leave"])) .tpb-when[data-when="leave"],
+.tpb-setting:where(:not([data-checked="from_title"])) .tpb-when[data-when="from_title"],
+.tpb-setting:where(:not([data-checked="clear"])) .tpb-when[data-when="clear"],
+.tpb-setting:where(:not([data-checked="language_name"])) .tpb-when[data-when="language_name"],
+.tpb-setting:where(:not([data-checked="template"])) .tpb-when[data-when="template"] {
+    display: none;
+}
+
+.tpb-subrow:where(:not([data-checked="keep_all"])) .tpb-choice-hint[data-when="keep_all"],
+.tpb-subrow:where(:not([data-checked="skip_file"])) .tpb-choice-hint[data-when="skip_file"],
+.tpb-subrow:where(:not([data-checked="remove"])) .tpb-choice-hint[data-when="remove"] {
+    display: none;
+}
+
+.tpb-mode-panel {
+    display: grid;
+    gap: var(--space-5);
+    width: 100%;
+}
+
+.tpb-mode-panel > .btn {
+    justify-self: start;
+}
+
+/* What a setting warns about, under it and under the custom rules. */
+.tpb-warnings {
+    display: grid;
+    gap: var(--space-4);
+    width: 100%;
+}
+
+.tpb-warnings[hidden] {
+    display: none;
+}
+
+/* Track Names: the template input with its Exception button, the token buttons under it and
+   the example line, then a shared builder row per exception */
+.tpb-template-main {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.tpb-template-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.tpb-template-line > .btn {
+    flex: none;
+}
+
+.tpb-template-field {
+    width: 100%;
+    min-width: 0;
+}
+
+.tpb-template-tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+}
+
+/* Language and format lists: a token field whose ranked tokens show their rank */
+.tpb-tokens {
+    width: 100%;
+}
+
+.tpb-language-select {
+    width: 16rem;
+}
+
+.tpb-number-input {
+    width: 5rem;
+}
+
+/* The extra removals and If None Match under Tracks to Keep */
+.tpb-checks {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.tpb-check {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    cursor: pointer;
+}
+
+.tpb-subrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+    padding-top: var(--space-5);
+}
+
+.tpb-subrow-label {
+    min-width: 6rem;
+    color: var(--text);
+    font-size: var(--text-label);
+    font-weight: 600;
+}
+
+/* Sort rules: shared builder rows of a handle and number, the criterion, its value and remove */
+.tpb-rules {
+    margin-bottom: 0;
+}
+
+.tpb-rule {
+    --shared-builder-columns: auto 10rem minmax(0, 1fr) auto;
+}
+
+.tpb-rule-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+}
+
+/* Copy kept languages reads the languages Only these languages keeps. Tracks to Keep comes
+   before Order in every section that has both. */
+.tpb-settings :where(.tpb-setting[data-setting="keep"]:not([data-checked="only"]) ~ *) .tpb-copy-languages {
+    display: none;
+}
+
+/* Custom rules: a card per rule, whose rows are shared builder rows holding a condition or
+   an action. An action row spans its action over the source and field columns, and what it
+   needs over the operator and value columns. */
+.tpb-crules {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.tpb-crule {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+}
+
+/* A rule being dragged, and the edge of the rule it lands beside, as a shared builder row
+   marks them. */
+.tpb-crule.is-dragging {
+    opacity: 0.55;
+}
+
+/* When a rule runs sits above its rows at its own width. */
+.tpb-crule-timing {
+    justify-self: start;
+}
+
+/* The source, field and operator columns give up width before the value does, so a rule
+   fits beside the result panel in a 1280 px window. The lead column is as wide as the AND
+   and OR select, which reads "AN" in anything narrower. */
+.tpb-crule-rows {
+    --shared-builder-columns: 4.75rem 4.75rem minmax(0, 7.5rem) minmax(0, 9.5rem) minmax(0, 7.5rem) minmax(5rem, 1fr) auto;
+    margin-bottom: 0;
+}
+
+.tpb-crule-lead {
+    color: var(--accent-text);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-align: center;
+}
+
+.tpb-crule-lead--join {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.tpb-crule-text {
+    grid-column: span 4;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.tpb-crule-action,
+.tpb-crule-values {
+    grid-column: span 2;
+}
+
+.tpb-crule-value,
+.tpb-crule-values {
+    display: flex;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.tpb-crule-value > *,
+.tpb-crule-values > * {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+}
+
+.tpb-crule > .field-help {
+    margin-left: var(--space-3);
+}
+
+.tpb-crules-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    margin-top: var(--space-5);
+}
+
+/* Below Compact the menu is a strip above the settings, which section-nav draws. */
+@media (width < 1200px) {
+    .tpb-body {
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 19rem;
+    }
+
+    .tpb-nav {
+        grid-column: 1 / -1;
+        padding: var(--space-3) var(--space-6);
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        overflow: visible;
+    }
+
+    .tpb-nav-list {
+        display: flex;
+        gap: var(--space-2);
+    }
+
+    .tpb-nav-label {
+        flex: none;
+    }
+
+    .tpb-nav .section-nav-sep {
+        display: none;
+    }
+
+    .tpb-main {
+        padding: var(--space-6) var(--space-8) var(--space-8);
+    }
+
+    .tpb-settings {
+        --modal-form-key-width: 9.5rem;
+    }
+
+    .tpb[data-view="templates"] .tpb-body {
+        grid-template: minmax(0, 1fr) / 17rem minmax(0, 1fr) 17rem;
+    }
+
+    .tpb-template-list {
+        grid-template-columns: 7rem minmax(0, 1fr);
+    }
+}
+
+/* A rule's value takes a second line under its fields. */
+@media (width < 1200px) {
+    .tpb-crule-rows {
+        --shared-builder-columns: 4.25rem 4.75rem minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+
+    .tpb-crule-row > [id$="-operator"] {
+        grid-row: 2;
+        grid-column: 3;
+    }
+
+    .tpb-crule-value {
+        grid-row: 2;
+        grid-column: 4;
+    }
+
+    .tpb-crule-text,
+    .tpb-crule-action {
+        grid-column: 3 / 5;
+    }
+
+    .tpb-crule-values {
+        grid-row: 2;
+        grid-column: 3 / 5;
+    }
+
+    .tpb-crule-row > .shared-builder-row-actions {
+        grid-row: 1;
+        grid-column: 5;
+    }
+}
+
+/* Narrow shows the settings or the result, which the Result button at the strip's end
+   switches. Beside the templates the result takes the place of a template's settings. */
+.tpb-result-toggle {
+    display: none;
+}
+
+@media (width < 960px) {
+    .tpb-body,
+    .tpb[data-view="templates"] .tpb-body {
+        grid-template:
+            "menu toggle" auto
+            "view view" minmax(0, 1fr)
+            / minmax(0, 1fr) auto;
+    }
+
+    .tpb[data-view="templates"] .tpb-body {
+        grid-template:
+            "list toggle" auto
+            "list view" minmax(0, 1fr)
+            / 16rem minmax(0, 1fr);
+    }
+
+    .tpb-nav {
+        grid-area: menu;
+    }
+
+    .tpb-body > .shared-builder-templates-list {
+        grid-area: list;
+    }
+
+    .tpb-result-toggle {
+        display: flex;
+        grid-area: toggle;
+        align-items: center;
+        justify-content: flex-end;
+        padding: var(--space-3) var(--space-6);
+        border-bottom: 1px solid var(--border);
+    }
+
+    .tpb-body > :is(.tpb-main, .tpb-result, .shared-builder-templates-preview) {
+        grid-area: view;
+    }
+
+    .tpb-body:not([data-result]) > .tpb-result,
+    .tpb-body[data-result] > :is(.tpb-main, .shared-builder-templates-preview) {
+        display: none;
+    }
+
+    .tpb-result {
+        padding: var(--space-6);
+        border-left: 0;
+    }
+
+    /* The footer's message keeps a place beside the buttons, which read without their icons. */
+    .tpb-back-note,
+    .tpb > .modal-footer .button-icon {
+        display: none;
+    }
+
+    .tpb-name,
+    .tpb-description {
+        flex: 1 1 8rem;
+    }
+}
+
+/* The result panel */
+.tpb-result {
+    padding: var(--space-8);
+    border-left: 1px solid var(--border);
+    background: var(--bg-main);
+    overflow-y: auto;
+}
+
+.tpb-result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+.tpb-result-title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* After or Before shows one of the two lists the body holds. */
+.tpb-result:where([data-checked="after"]) .tpb-result-list[data-view="before"],
+.tpb-result:where([data-checked="before"]) .tpb-result-list[data-view="after"] {
+    display: none;
+}
+
+.tpb-result-file {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+}
+
+.tpb-sample-select {
+    width: 100%;
+}
+
+.tpb-sample-hit-list {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tpb-sample-hit {
+    display: grid;
+    gap: var(--space-1);
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--text-emphasis);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* A sample is a row of a result list, so hover takes the hovered row's wash. */
+.tpb-sample-hit:hover,
+.tpb-sample-hit:focus-visible {
+    background: var(--bg-hover);
+}
+
+.tpb-sample-hit:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: -2px;
+}
+
+.tpb-sample-hit-title {
+    font-size: var(--text-sm);
+}
+
+.tpb-sample-hit-file {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tpb-result-body {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.tpb-result-list {
+    display: grid;
+    gap: var(--space-6);
+}
+
+.tpb-result-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-label);
+}
+
+.tpb-result-kind {
+    color: var(--accent-icon);
+}
+
+.tpb-result-group-label {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.tpb-result-group-summary {
+    color: var(--text-muted);
+}
+
+.tpb-result-tracks {
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* One track: its position, language, name and flags. */
+.tpb-result-track {
+    display: grid;
+    grid-template-columns: 2rem 2.2rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 1.9rem;
+    padding: var(--space-1) var(--space-4);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+}
+
+/* A track the preset changes takes the modified mark, drawn inside its edge so the list does
+   not move. */
+.tpb-result-track--changed {
+    background: var(--modified-bg);
+    box-shadow: inset 0 0 0 1px var(--modified);
+}
+
+.tpb-result-track--removed .tpb-result-name,
+.tpb-result-track--removed .tpb-result-language {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.tpb-result-track:focus-visible {
+    outline: none;
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+.tpb-result-position {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-micro);
+    text-align: right;
+}
+
+.tpb-result-language {
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.tpb-result-name {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tpb-result-name--untitled {
+    color: var(--text-muted);
+}
+
+.tpb-result-badges {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.tpb-result-foot {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
+.tpb-result-foot p {
+    margin: 0;
+}
+
+.tpb-result-foot p + p {
+    margin-top: var(--space-2);
+}

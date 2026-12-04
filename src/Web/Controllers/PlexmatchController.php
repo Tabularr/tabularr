@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\MediaServer\Plexmatch\PlexmatchDecider;
+use App\MediaServer\Plexmatch\PlexmatchSeries;
+use App\MediaServer\Plexmatch\PlexmatchStatus;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Metadata\RemovePlexmatchFiles;
+use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Web\Config\SettingsDestination;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\AppLink;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\EpisodeOrderWayAction;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\StatusTone;
+use App\Web\Presenters\ViewEscape;
+use App\Web\Services\NfoScheduleOffer;
+use App\Web\Services\TaskLiveNotices;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * What the Order tab says of a series' `.plexmatch`, its two commands, the ways out of Metadata
+ * Matches' Episode Matching area that queue a task for one series, and the live notices of a task's
+ * options.
+ */
+final class PlexmatchController
+{
+    public function __construct(
+        private readonly PlexmatchStatus $status,
+        private readonly PlexmatchDecider $decider,
+        private readonly TaskHandler $taskHandler,
+        private readonly TaskRegistry $taskRegistry,
+        private readonly TaskLiveNotices $liveNotices,
+        private readonly NfoScheduleOffer $nfoSchedule,
+        private readonly ViewRenderer $viewRenderer,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /** GET /partials/title/{id}/plexmatch, nothing where the app wrote no file. */
+    public function block(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+
+        return $titleId === null ? Response::html('', 400) : $this->blockResponse($titleId);
+    }
+
+    /** POST /ui/title/{id}/plexmatch/write, the task for this series alone. */
+    public function write(Request $request): Response
+    {
+        return $this->launch($request, WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.');
+    }
+
+    /** POST /ui/title/{id}/plexmatch/remove, the task for this series alone. */
+    public function remove(Request $request): Response
+    {
+        return $this->launch($request, RemovePlexmatchFiles::class, 'Remove .plexmatch Files is queued for this series.');
+    }
+
+    /**
+     * POST /ui/title/{id}/episode-ways/{way}, a way out on Metadata Matches' Episode Matching area that
+     * queues a task for the series alone, Write .plexmatch Files or Rename to Episode Order. It
+     * answers with the line the way shows beside its buttons.
+     */
+    public function queueWay(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        [$taskClass, $queued] = match (EpisodeOrderWayAction::tryFrom(Cast::toString($request->getRouteParam('way', '')))) {
+            EpisodeOrderWayAction::WritePlexmatch => [WritePlexmatchFiles::class, 'Write .plexmatch Files is queued for this series.'],
+            EpisodeOrderWayAction::Rename => [RenameToEpisodeOrder::class, 'Rename to Episode Order is queued for this series.'],
+            default => ['', ''],
+        };
+        if ($titleId === null || $taskClass === '') {
+            return Response::html(InlineStatus::error('Tabularr does not know this way out.', small: true), 400);
+        }
+        $series = $this->decider->series($titleId)->log($this->resultHandler, __METHOD__);
+        $found = $series->isSuccess() ? $series->getValue() : null;
+        if (!$found instanceof PlexmatchSeries) {
+            return Response::html(InlineStatus::error('The series could not be read.', small: true));
+        }
+        $launched = $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor($taskClass),
+            'target_paths'   => [$found->titlePath],
+            'trigger_source' => 'manual',
+        ])->log($this->resultHandler, __METHOD__);
+        if ($launched->isFailure()) {
+            $this->logger->notice('A way out was not queued title=' . $titleId . ' error=' . $launched->getMessage(), LogCategory::forClass(self::class));
+
+            return Response::html(InlineStatus::error(ReaderMessage::of($launched), small: true));
+        }
+
+        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status']));
+    }
+
+    /** GET /partials/tasks/live-notices?task_key=, what a connected app does to the task's work now. */
+    public function liveNotices(Request $request): Response
+    {
+        $definition = $this->taskRegistry->get($request->getStringQuery('task_key'));
+
+        return Response::html($this->viewRenderer->render('partials/task-live-notices.php', [
+            'notices'     => $definition === null ? [] : $this->liveNotices->of($definition->getClassName()),
+            'nfoSchedule' => $definition !== null && $this->liveNotices->offersNfoSchedule($definition->getClassName()),
+        ]));
+    }
+
+    /** POST /ui/tasks/live-notices/nfo-schedule, the schedule that keeps written NFO files current. */
+    public function addNfoSchedule(Request $request): Response
+    {
+        $added = $this->nfoSchedule->add();
+        if ($added->isFailure()) {
+            $this->logger->warning('The NFO schedule was not added: ' . $added->getMessage(), LogCategory::forClass(self::class));
+        }
+
+        return Response::html(Callout::html(
+            $added->isFailure()
+                ? ViewEscape::escape('The schedule was not added. ' . ReaderMessage::of($added))
+                : ViewEscape::escape(sprintf('%s is added, and it runs %s. ', NfoScheduleOffer::SCHEDULE_NAME, lcfirst(NfoScheduleOffer::cadence()->describe()))) . AppLink::html(SettingsDestination::Schedules) . ' changes it.',
+            $added->isFailure() ? CalloutTone::Danger : CalloutTone::Success,
+            small: true,
+            attributes: ['id' => 'nfo-schedule-offer', 'role' => 'status'],
+        ));
+    }
+
+    /** @param class-string $taskClass */
+    private function launch(Request $request, string $taskClass, string $queued): Response
+    {
+        $titleId = $request->getRouteId();
+        $series = $titleId === null ? null : $this->decider->series($titleId)->log($this->resultHandler, __METHOD__);
+        $found = $series?->isSuccess() === true ? $series->getValue() : null;
+        if ($titleId === null || !$found instanceof PlexmatchSeries) {
+            return $titleId === null ? Response::html('', 400) : $this->blockResponse($titleId, 'The series could not be read.', true);
+        }
+        $launched = $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor($taskClass),
+            'target_paths'   => [$found->titlePath],
+            'trigger_source' => 'manual',
+        ])->log($this->resultHandler, __METHOD__);
+        if ($launched->isFailure()) {
+            $this->logger->notice('A .plexmatch task was not queued title=' . $titleId . ' error=' . $launched->getMessage(), LogCategory::forClass(self::class));
+        }
+
+        return $launched->isFailure()
+            ? $this->blockResponse($titleId, ReaderMessage::of($launched), true)
+            : $this->blockResponse($titleId, $queued);
+    }
+
+    private function blockResponse(int $titleId, string $notice = '', bool $failed = false): Response
+    {
+        $status = $this->status->of($titleId)->log($this->resultHandler, __METHOD__);
+        if ($status->isFailure()) {
+            return Response::html('');
+        }
+        $found = $status->getValue();
+
+        return $found === null ? Response::html('') : Response::html($this->viewRenderer->render('partials/media-detail/plexmatch.php', [
+            'titleId' => $titleId,
+            'record'  => $found['record'],
+            'missing' => $found['missing'],
+            'notice'  => $notice,
+            'failed'  => $failed,
+        ]));
+    }
+}

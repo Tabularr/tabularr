@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution\Models;
+
+/**
+ * What a task hands back to the worker, so the worker, as the single lifecycle authority,
+ * can close the job: the terminal lifecycle status, and the one human sentence describing
+ * the run.
+ *
+ * `TaskWorkerService` writes the message to `jobs.latest_log_line` through the single
+ * terminal progress event, so it is what the task monitor's "Last:" header, the dashboard
+ * activity cards and the media-row snippet show. Write it for a user reading the dashboard
+ * rather than for a log search: no `[ClassName]` prefix, and name what happened, as in
+ * "Library statistics computed for all libraries: 12,400 titles, 138,000 files.", rather
+ * than the fact that it finished.
+ *
+ * There are two implementations, matching the two shapes of task:
+ *  - {@see TaskRunSummary}, for a per-item run, whose message is derived from its counts;
+ *  - {@see SystemTaskOutcome}, for a system task with no per-item accounting, which supplies
+ *    the sentence itself.
+ *
+ * A task that returns a payload-less Result still works, and falls back to the worker's
+ * generic wording.
+ */
+interface TaskOutcome
+{
+    /** The persisted `jobs.status` value for a run that reached normal finalization. */
+    public function terminalStatus(): string;
+
+    /** One user-facing sentence describing what the run did. */
+    public function terminalMessage(): string;
+
+    /**
+     * Whether this run is worth an entry in the event history.
+     *
+     * It filters background runs only, because a run the user started always records: they
+     * are waiting to hear what it did. A scheduled scan that found nothing, and an idle
+     * maintenance tick, did not happen as far as a history page is concerned, and around 240
+     * of them a day fill the feed with noise.
+     */
+    public function notable(): bool;
+}

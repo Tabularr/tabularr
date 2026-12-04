@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution\Support;
+
+use App\Core\Progress\SimpleStageReporter;
+use App\Core\Progress\StageSnapshot;
+use App\Core\Progress\StageState;
+
+/**
+ * Reports file processing and the optional updates between title batches.
+ */
+final class BatchRunStages
+{
+    public const string FIND = 'find';
+    public const string MATCH = 'match';
+    public const string PROCESS = 'process';
+    public const string CONNECTIONS = 'connections';
+    public const string FINISH = 'finish';
+
+    private readonly SimpleStageReporter $stages;
+
+    /** Discovery is announced once per batch, and only the first announcement moves the list. */
+    private bool $discovered = false;
+
+    public function __construct(bool $askConnections = false)
+    {
+        $definitions = [
+            ['id' => self::FIND, 'label' => 'Find files'],
+            ['id' => self::MATCH, 'label' => 'Match input rules'],
+            ['id' => self::PROCESS, 'label' => 'Process files'],
+        ];
+        if ($askConnections) {
+            $definitions[] = ['id' => self::CONNECTIONS, 'label' => 'Ask Connections to Rescan'];
+        }
+        $definitions[] = ['id' => self::FINISH, 'label' => 'Finish'];
+        $this->stages = SimpleStageReporter::declare($definitions);
+        $this->stages->activate(self::FIND);
+    }
+
+    /** Discovery has found the files and applied the input rules. */
+    public function discovered(): void
+    {
+        if ($this->discovered) {
+            return;
+        }
+        $this->discovered = true;
+        $this->stages->complete(self::FIND);
+        $this->stages->activate(self::MATCH);
+        $this->stages->complete(self::MATCH);
+        $this->stages->activate(self::PROCESS);
+    }
+
+    /** One more file of the run has been worked through. */
+    public function progressed(int $current, int $total): void
+    {
+        $this->stages->advance(self::PROCESS, $current, $total);
+    }
+
+    /** The row can run again after the next title finishes processing. */
+    public function updateStarted(string $titlePath): void
+    {
+        $this->stages->activate(self::CONNECTIONS, basename($titlePath));
+    }
+
+    public function updateFinished(): void
+    {
+        $this->stages->complete(self::CONNECTIONS);
+    }
+
+    /** Every file has been worked through, and the run's results are being written. */
+    public function processed(): void
+    {
+        $this->stages->complete(self::PROCESS);
+        foreach ($this->stages->snapshot()->stages as $stage) {
+            if ($stage->key === self::CONNECTIONS && $stage->state === StageState::Pending) {
+                $this->stages->skip(self::CONNECTIONS);
+            }
+        }
+        $this->stages->activate(self::FINISH);
+    }
+
+    /** The run's results are written. */
+    public function finished(): void
+    {
+        $this->stages->complete(self::FINISH);
+    }
+
+    public function snapshot(): StageSnapshot
+    {
+        $snapshot = $this->stages->snapshot();
+        $rows = [];
+        foreach ($snapshot->stages as $stage) {
+            $rows[] = $stage->key === self::CONNECTIONS ? $stage->withElapsedMs(null) : $stage;
+        }
+        return new StageSnapshot($rows, $snapshot->tail);
+    }
+}

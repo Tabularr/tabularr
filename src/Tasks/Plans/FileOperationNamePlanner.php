@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Plans;
+
+use App\Core\Files\FolderListing;
+use App\Core\Files\LongNamePolicy;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Extensions\FileTypeService;
+use App\Library\Rename\SidecarFiles;
+
+/** Fits destination names together so selected sidecars follow their video's fitted stem. */
+final readonly class FileOperationNamePlanner
+{
+    public function __construct(private LongNamePolicy $policy, private ResultHandler $resultHandler) {}
+
+    /**
+     * @param list<string> $destinations The requested destinations in the same operation.
+     * @return Result<string>
+     */
+    public function fit(string $path, array $destinations, ?string $source = null): Result
+    {
+        $folder = dirname($path);
+        $names = [];
+        foreach ($destinations as $destination) {
+            if (PathNormalizer::equalsOnDisk(dirname($destination), $folder)) {
+                $names[] = basename($destination);
+            }
+        }
+        $name = basename($path);
+        if (SidecarFiles::isVideo($name)) {
+            $suffixes = array_map(
+                static fn(string $sidecar): string => substr($sidecar, strlen(SidecarFiles::stem($name))),
+                SidecarFiles::sidecarNames($name, $names),
+            );
+            return $this->policy->fit($path, $suffixes);
+        }
+        foreach (self::videosPairedWith($name, $names) as $video) {
+            $fitted = $this->fit(PathNormalizer::join($folder, $video), $destinations)->log($this->resultHandler, __METHOD__);
+            if ($fitted->isFailure()) {
+                return $fitted;
+            }
+            $paired = PathNormalizer::join($folder, SidecarFiles::targetName($name, $video, basename($fitted->getValue())));
+            // The video reserves this suffix, so the paired check never needs to cut it.
+            return $this->policy->fit($paired, pairedSidecar: true);
+        }
+        if (self::isSubtitle($name)) {
+            return $this->policy->fit($path, pairedSidecar: true);
+        }
+
+        // Pairing matters only for a name the policy would cut, so the source folder is listed
+        // only then.
+        $fitted = $this->policy->fit($path);
+        if ($fitted->isFailure() || $fitted->getValue() === $path) {
+            return $fitted;
+        }
+        $source ??= $path;
+        $neighbors = @FolderListing::scan(WindowsLongPath::forPhp(dirname($source))) ?: [];
+
+        return self::videosPairedWith(basename($source), $neighbors) === []
+            ? $fitted
+            : $this->policy->fit($path, pairedSidecar: true);
+    }
+
+    /**
+     * The videos among `$names` that `$name` is a sidecar of.
+     *
+     * @param list<string> $names
+     * @return list<string>
+     */
+    private static function videosPairedWith(string $name, array $names): array
+    {
+        $videos = [];
+        foreach ($names as $video) {
+            if (SidecarFiles::isVideo($video) && str_starts_with($name, SidecarFiles::stem($video))
+                && in_array($name, SidecarFiles::sidecarNames($video, $names), true)) {
+                $videos[] = $video;
+            }
+        }
+
+        return $videos;
+    }
+
+    /** Whether the name's extension is a subtitle extension in {@see FileTypeService}. */
+    private static function isSubtitle(string $name): bool
+    {
+        $dot = strrpos($name, '.');
+
+        return $dot !== false && $dot > 0
+            && FileTypeService::getCategory(substr($name, $dot + 1)) === FileTypeService::CATEGORY_SUBTITLE;
+    }
+
+    /**
+     * The requested destinations in plan order.
+     * @return list<string>
+     */
+    public static function destinations(MovePlan|CopyPlan|ImportPlan|UploadPlan $plan): array
+    {
+        $paths = [];
+        foreach ($plan->entries() as $entry) {
+            $paths[] = $entry instanceof UploadEntry
+                ? $entry->path
+                : ($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
+        }
+        return $paths;
+    }
+}

@@ -1,0 +1,289 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequest;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestState;
+
+/**
+ * Everything one row of New Subtitles draws: the listing, its status, the episode's title, the
+ * subtitle's language and flags as Edit Subtitles reads them, a track's title, and the alerts.
+ *
+ * The flags are drawn through {@see flags()}, in the order of {@see TrackFlag}, so the row reads
+ * them as Edit Subtitles and a title's Tracks tab do.
+ *
+ * `trackKey` names a track's source as Edit Subtitles does, which Review opens the dialog on, and is
+ * empty for a file. `videoId` is the video the subtitle belongs to, which Review opens on, or
+ * null when no video of its media item is known. `factsWaitUrl` is the subscribe address of the
+ * extraction a track's cues or a timing comparison wait for, on which the page hears that it can
+ * read them, and is empty otherwise. `factsWaitVideo` is the video that extraction reads, whose
+ * id the extraction's end names. `justMarked` is true for a row that a mark or Ignore answers with, which reads "Checked just
+ * now" or "Ignored just now" in place of when it was listed. `download` is what the subtitle manager recorded of the subtitle's
+ * download, and `downloadOwed` says that nothing is stored yet and a subtitle manager connection
+ * can answer, so the row says that the history is not read yet, and the page asks for the row
+ * once after it is drawn, which has the background read it. `request` is the newest request
+ * the page sent a subtitle manager for the row, and `asksManager` says that the row is a subtitle
+ * file that Bazarr's trigger listed or a subtitle manager's history holds, as
+ * {@see SubtitleManagerOffer::offers()} says, and a subtitle manager connection is turned on, so
+ * the row offers Ask Bazarr to Sync, and Delete and Blacklist unless someone uploaded the subtitle
+ * in the subtitle manager. `refusal` is why Library Access turns both requests off, such as Read
+ * Only, or empty. `downloadAgainAt` is when the background asks the subtitle manager again about
+ * a row whose last read no subtitle manager answered, as a UTC datetime, or null.
+ */
+final readonly class NewSubtitlePageRow
+{
+    public function __construct(
+        public NewSubtitleListing $listing,
+        public NewSubtitlesView $status,
+        public string $episodeTitle,
+        public string $languageCode,
+        public string $languageName,
+        public bool $forced,
+        public bool $default,
+        public bool $hearingImpaired,
+        public string $trackTitle,
+        public string $trackKey,
+        public NewSubtitleAlerts $alerts,
+        public ?string $ignoredAt = null,
+        public bool $justMarked = false,
+        public ?int $videoId = null,
+        public bool $commentary = false,
+        public string $factsWaitUrl = '',
+        public ?int $factsWaitVideo = null,
+        public ?SubtitleDownloadRecord $download = null,
+        public bool $downloadOwed = false,
+        public ?SubtitleManagerRequest $request = null,
+        public bool $asksManager = false,
+        public string $refusal = '',
+        public ?string $downloadAgainAt = null,
+    ) {}
+
+    public function withJustMarked(): self
+    {
+        return new self($this->listing, $this->status, $this->episodeTitle, $this->languageCode, $this->languageName, $this->forced, $this->default, $this->hearingImpaired, $this->trackTitle, $this->trackKey, $this->alerts, $this->ignoredAt, true, $this->videoId, $this->commentary, $this->factsWaitUrl, $this->factsWaitVideo, $this->download, $this->downloadOwed, $this->request, $this->asksManager, $this->refusal, $this->downloadAgainAt);
+    }
+
+    /**
+     * The name of the subtitle manager whose history holds the subtitle, such as Bazarr, whatever
+     * listed the row, as {@see SubtitleManagerOffer::managerName()} says.
+     */
+    public function managerName(): string
+    {
+        return SubtitleManagerOffer::managerName($this->download);
+    }
+
+    /**
+     * Whether the row offers Delete and Blacklist: a waiting file the subtitle manager holds, with
+     * no request on its way, that nobody uploaded in the subtitle manager, as
+     * {@see SubtitleManagerOffer::offersReject()} says.
+     */
+    public function offersReject(): bool
+    {
+        return $this->asksNow() && SubtitleManagerOffer::offersReject($this->listing, $this->download);
+    }
+
+    /**
+     * Whether the row offers Ask Bazarr to Sync: a waiting file the subtitle manager holds, an
+     * upload included, with no request on its way, except a forced subtitle, which holds a few
+     * signs and lines of foreign speech that a sync with the whole sound of the video can pull out
+     * of place.
+     */
+    public function offersResync(): bool
+    {
+        return $this->asksNow() && !$this->forced;
+    }
+
+    /** Whether the row may ask its subtitle manager now: it offers the requests, waits, and has no request on its way. */
+    private function asksNow(): bool
+    {
+        return $this->asksManager && $this->isWaiting() && !($this->request?->waits() ?? false);
+    }
+
+    /** Whether a request to the subtitle manager is on its way for the row. */
+    public function waitsForManager(): bool
+    {
+        return $this->request?->waits() ?? false;
+    }
+
+    /**
+     * What the row says of its newest request to the subtitle manager: that it waits, or how it
+     * ended, or '' when the row has no request or the request was a delete that ended, which takes
+     * the row off the page.
+     */
+    public function requestLine(): string
+    {
+        $request = $this->request;
+        if ($request === null) {
+            return '';
+        }
+        $manager = $this->managerName();
+
+        return match (true) {
+            $request->waits() && $request->action === SubtitleManagerRequestAction::Reject => 'Waiting for ' . $manager . ' to delete and blacklist this subtitle and to search for another.',
+            $request->waits() => 'Waiting for ' . $manager . ' to sync this subtitle with the sound of its video.',
+            default => $request->message,
+        };
+    }
+
+    /** Whether the newest request ended without doing what it asked. */
+    public function requestFailed(): bool
+    {
+        return $this->request?->state === SubtitleManagerRequestState::Failed;
+    }
+
+    /**
+     * The short alert of a request that ended without doing what it asked. The row shows it in
+     * the place of the sentence, which a toast said when the request ended and the alert's
+     * tooltip keeps.
+     */
+    public function requestFailedLabel(): string
+    {
+        return $this->request?->action === SubtitleManagerRequestAction::Reject ? 'Not blacklisted' : 'Not synced';
+    }
+
+    /**
+     * The address of the compare of the subtitle before and after the sync the newest request
+     * asked for, or '' when the request is no sync that ended, or kept nothing to compare with.
+     */
+    public function syncCompareUrl(): string
+    {
+        $request = $this->request;
+
+        return $request !== null && $request->action === SubtitleManagerRequestAction::Resync && $request->state === SubtitleManagerRequestState::Done && $request->keptBefore
+            ? '/partials/new-subtitles/requests/' . $request->id . '/compare'
+            : '';
+    }
+
+    /** What the row says of the subtitle's download, or null when it says nothing. */
+    public function downloadText(): ?NewSubtitleDownload
+    {
+        if ($this->download === null) {
+            return null;
+        }
+        $text = new NewSubtitleDownload($this->download, $this->managerName());
+
+        return $text->line() === '' ? null : $text;
+    }
+
+    /**
+     * What the row says while the background has not read the subtitle manager's history for its
+     * subtitle yet, which is the manager's name after an hourglass, or '' once a read is stored. It
+     * is that short because it sits on the line of when the subtitle was listed, which keeps the
+     * row as high as it is after a read that found nothing, so the rows below it do not move when
+     * the read lands, and its tooltip says the whole sentence.
+     */
+    public function downloadWaitLine(): string
+    {
+        return $this->downloadOwed ? $this->managerName() : '';
+    }
+
+    /**
+     * Whether no subtitle manager answered the last read of this row's history, so the row's
+     * short line leads with a warning sign in place of the hourglass, and its tooltip says that and
+     * when Tabularr asks again, because the words do not fit beside the time.
+     */
+    public function downloadFailed(): bool
+    {
+        return $this->downloadOwed && $this->downloadAgainAt !== null;
+    }
+
+    /**
+     * The whole sentence of {@see self::downloadWaitLine()} while {@see self::downloadFailed()},
+     * which its tooltip says, with the time Tabularr asks again as the page shows a time.
+     */
+    public function downloadAgainSentence(string $time): string
+    {
+        return 'Tabularr could not read ' . $this->managerName() . "'s history for this subtitle the last time it asked, so it asks again at " . $time . '. The Events page says why.';
+    }
+
+    /** The whole sentence of {@see self::downloadWaitLine()}, which its tooltip says. */
+    public function downloadWaitSentence(): string
+    {
+        $manager = $this->managerName();
+
+        return 'Tabularr has not read ' . $manager . "'s history for this subtitle yet. It reads it in the background, and this row then names the provider and the score if "
+            . $manager . ' downloaded the subtitle.';
+    }
+
+    /** Whether the page asks for this row again after it is drawn, to read its subtitle or to have the background read its download. */
+    public function readsAfterDrawing(): bool
+    {
+        return !$this->alerts->read || $this->downloadOwed;
+    }
+
+    /**
+     * The flags the Flags column draws, each with whether it is on, in the order of
+     * {@see TrackFlag}: Forced, Default, Hearing impaired, and Commentary. The other flags of
+     * Edit Tracks say nothing a subtitle's name or MediaInfo reads for New Subtitles.
+     *
+     * @return list<array{flag: TrackFlag, on: bool}>
+     */
+    public function flags(): array
+    {
+        $flags = [];
+        foreach (TrackFlag::cases() as $flag) {
+            $on = match ($flag) {
+                TrackFlag::Forced => $this->forced,
+                TrackFlag::Default => $this->default,
+                TrackFlag::HearingImpaired => $this->hearingImpaired,
+                TrackFlag::Commentary => $this->commentary,
+                default => null,
+            };
+            if ($on !== null) {
+                $flags[] = ['flag' => $flag, 'on' => $on];
+            }
+        }
+
+        return $flags;
+    }
+
+    public function isWaiting(): bool
+    {
+        return $this->status === NewSubtitlesView::Waiting;
+    }
+
+    /**
+     * The address Review opens Edit Subtitles at: the subtitle's own video, with the subtitle
+     * checked and the strip of this row, and with a Basic Sync speed and offset when they are
+     * named, which open Basic Sync with them filled in. A subtitle file whose video is not known
+     * opens on its folder.
+     */
+    public function reviewUrl(string $speed = '', ?int $offsetMs = null): string
+    {
+        $row = $this->listing;
+        $pairs = match (true) {
+            $row->isTrack() => [['file_ids[]', (string) $row->mediaFileId], ...($this->trackKey === '' ? [] : [['opened_keys[]', $this->trackKey]])],
+            $this->videoId !== null => [['file_ids[]', (string) $this->videoId], ['opened_ids[]', (string) $row->mediaFileId]],
+            default => [['folder_path', dirname($row->filePath)], ['opened_ids[]', (string) $row->mediaFileId]],
+        };
+        $pairs[] = ['new_subtitle', (string) $row->id];
+        if ($speed !== '' || $offsetMs !== null) {
+            $pairs[] = ['speed', $speed !== '' ? $speed : 'none'];
+        }
+        if ($offsetMs !== null) {
+            $pairs[] = ['offset', (string) $offsetMs];
+        }
+
+        return '/partials/subtitles?' . implode('&', array_map(static fn(array $pair): string => $pair[0] . '=' . rawurlencode($pair[1]), $pairs));
+    }
+
+    /**
+     * The address of the Delete dialog for this row's subtitle, locked to Files, so the dialog
+     * offers no Folders or Titles mode that would also move the video beside the subtitle.
+     */
+    public function trashUrl(): string
+    {
+        return '/partials/ctx-dialog/trash?' . http_build_query([
+            'files' => [$this->listing->mediaFileId],
+            'library_ids' => '__all__',
+            'new_subtitle' => (string) $this->listing->id,
+            'files_locked' => '1',
+        ], '', '&', PHP_QUERY_RFC3986);
+    }
+}

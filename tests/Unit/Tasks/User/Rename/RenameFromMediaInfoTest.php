@@ -1,0 +1,485 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\SidecarFiles;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Metadata\Analyzers\MediaInfoAnalyzer;
+use App\MediaProcessing\Metadata\VersionTagEditor;
+use App\MediaProcessing\Metadata\VersionTagPlacement;
+use App\MediaProcessing\Metadata\VersionTagStyle;
+use App\MediaProcessing\Metadata\VersionTagStyleFactory;
+use App\MediaProcessing\Metadata\VersionTagWrap;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Processors\StoppedSidecarMoves;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Rename\AudioLanguageTag;
+use App\Tasks\User\Rename\RenameFromMediaInfo;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Library\OwedSidecarMovesFactory;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * RenameFromMediaInfo derives a filename from mediainfo and renames the file to it.
+ * RenameFromMediaInfoOptionsTest pins the audio-language-tag branch (holding format and
+ * resolution constant); this mirror pins the video-format and resolution rewrites, the
+ * real no-op when the name already agrees with the data, the runtime failures when the
+ * data is unreadable, the live rename outcome (Move OutputFile), and the report naming the
+ * rule behind each rewrite.
+ */
+final class RenameFromMediaInfoTest extends TestCase
+{
+    use \Tests\Support\Tasks\GuardsTemporaryTransfers;
+
+    use CreatesTemporaryDirectories;
+    use \Tests\Support\Tasks\ProvidesDeniedMutationClaim;
+
+    /** @var list<string> */
+    private array $echoed = [];
+
+    private string $tmp = '';
+
+    public function testDryRunLogsNoFaultAndPreservesTheWouldChangeReport(): void
+    {
+        $directory = $this->createTemporaryDirectory('mediainfo-dry-log');
+        $path = $directory . '/Movie [x264][1080p].mkv';
+        file_put_contents($path, 'video');
+        $logger = new SpyLogger();
+        $result = $this->rename($path, 'hevc', '1080p', logger: $logger);
+        $result->log(new ResultHandler($logger));
+
+        $report = $this->wouldChangeReport($result);
+        self::assertSame('Would rename to match MediaInfo', $report->summary);
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
+        self::assertSame([], $logger->messagesAt(LogLevel::Error));
+        self::assertContains('Dry run: the file would be renamed from MediaInfo.', $logger->messagesAt(LogLevel::Verbose));
+        self::assertSame([
+            'Old Name: ' . $path,
+            'New Name: ' . $directory . '/Movie [x265][1080p].mkv',
+        ], $logger->messagesAt(LogLevel::Echo));
+        self::assertSame('video', file_get_contents($path));
+        $files = glob($directory . '/*');
+        self::assertIsArray($files);
+        self::assertCount(1, $files);
+    }
+
+    /** Transfer refusals preserve the original bytes and an existing destination. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('mediaInfoTransferRefusals')]
+    public function testTransferRefusalPreservesBothNames(string $mode): void
+    {
+        $dir = $this->createTemporaryDirectory('rename-mediainfo-transfer');
+        $source = $dir . '/Movie [x264][1080p].mkv';
+        $destination = $dir . '/Movie [x265][1080p].mkv';
+        file_put_contents($source, 'video');
+        if ($mode === 'collision') {
+            file_put_contents($destination, 'other');
+        }
+        $transfer = match ($mode) {
+            'cross-device' => $this->temporaryTransfer(FileTransferFactory::crossDevice()),
+            'read-only' => $this->temporaryTransfer(FileTransferFactory::readOnlyUnder($dir)),
+            default => $this->temporaryTransfer(FileTransferFactory::sameDevice()),
+        };
+        $result = $this->rename($source, 'hevc', '1080p', false, transfer: $transfer);
+
+        self::assertSame([true, 'video', $mode === 'collision' ? 'other' : null], [
+            $result->isFileSystemFailure(), file_get_contents($source), is_file($destination) ? file_get_contents($destination) : null,
+        ]);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function mediaInfoTransferRefusals(): array
+    {
+        return ['name collision' => ['collision'], 'another device' => ['cross-device'], 'destination refuses writes' => ['read-only']];
+    }
+
+    /** A claim held by another run preserves the original media filename and bytes. */
+    public function testAnotherRunsClaimStopsTheMediaInfoRename(): void
+    {
+        $dir = $this->createTemporaryDirectory('rename-mediainfo-locked');
+        $source = $dir . '/Movie [x264][1080p].mkv';
+        file_put_contents($source, 'video');
+        $result = $this->rename($source, 'hevc', '1080p', false, deniedClaim: true);
+
+        self::assertSame([true, 'video', false], [$result->isRuntimeFailure(), file_get_contents($source), file_exists($dir . '/Movie [x265][1080p].mkv')]);
+    }
+
+    /** An HEVC file whose filename still says [x264] is rewritten to [x265]. */
+    public function testHevcRewritesTheVideoTagInDryRun(): void
+    {
+        $result = $this->rename(
+            '/library/MOVIES/Show/Show - S01E01 [x264][1080p] - Title.mkv',
+            format: 'hevc',
+            resolution: '1080p',
+        );
+
+        $report = $this->wouldChangeReport($result);
+        self::assertStringContainsString('[x265]', $this->proposedName());
+        self::assertStringNotContainsString('[x264]', $this->proposedName());
+        self::assertSame('Would rename to match MediaInfo', $report->summary);
+        self::assertSame('From MediaInfo', $report->details[0]->label);
+        self::assertSame([['text' => 'Video codec x265', 'title' => 'MediaInfo reports HEVC']], $report->details[0]->items);
+        self::assertSame('New name', $report->details[1]->label);
+        self::assertSame('Show - S01E01 [x265][1080p] - Title.mkv', $report->details[1]->items[0]['text']);
+    }
+
+    /** A filename whose resolution tag disagrees with the data is rewritten to match. */
+    public function testResolutionTagIsRewrittenToMatchTheDataInDryRun(): void
+    {
+        $result = $this->rename(
+            '/library/MOVIES/Show/Show - S01E01 [x265][720p] - Title.mkv',
+            format: 'hevc',
+            resolution: '1080p',
+        );
+
+        $report = $this->wouldChangeReport($result);
+        self::assertStringContainsString('1080p', $this->proposedName());
+        self::assertStringNotContainsString('720p', $this->proposedName());
+        self::assertSame(['Resolution 1080p'], array_column($report->details[0]->items, 'text'));
+    }
+
+    /** A filename already agreeing with the mediainfo data is a real no-op. */
+    public function testANameAlreadyMatchingTheDataIsARealNoOp(): void
+    {
+        $result = $this->rename(
+            '/library/MOVIES/Show/Show - S01E01 [x265][1080p] - Title.mkv',
+            format: 'hevc',
+            resolution: '1080p',
+        );
+
+        self::assertTrue($result->isSuccess() && $result->getValue() instanceof ProcessOutcome && $result->getValue()->isEvaluated() && !$result->getValue()->hasEffect());
+        self::assertFalse($result->isDryRunNoOp(), 'a matching name is an actual no-op, never a dry-run one');
+        self::assertSame('', $this->proposedName());
+    }
+
+    /** An unreadable video format is a runtimeFailure, not a silent skip. */
+    public function testUnreadableVideoFormatIsARuntimeFailure(): void
+    {
+        $result = $this->rename(
+            '/library/MOVIES/Show/Show - S01E01 [x265][1080p] - Title.mkv',
+            format: null,
+            resolution: '1080p',
+        );
+
+        self::assertTrue($result->isFailure());
+        self::assertTrue($result->isRuntimeFailure());
+    }
+
+    /** An unreadable video resolution is a runtimeFailure. */
+    public function testUnreadableVideoResolutionIsARuntimeFailure(): void
+    {
+        $result = $this->rename(
+            '/library/MOVIES/Show/Show - S01E01 [x265][1080p] - Title.mkv',
+            format: 'hevc',
+            resolution: null,
+        );
+
+        self::assertTrue($result->isFailure());
+        self::assertTrue($result->isRuntimeFailure());
+    }
+
+    /** A failure fetching mediainfo is propagated as-is. */
+    public function testAMediaInfoFailureIsPropagated(): void
+    {
+        $result = $this->rename(
+            '/library/MOVIES/Show/Show - S01E01 [x264][1080p] - Title.mkv',
+            format: 'hevc',
+            resolution: '1080p',
+            mediainfo: Result::runtimeFailure('mediainfo unavailable'),
+        );
+
+        self::assertTrue($result->isFailure());
+    }
+
+    /** The full live transform: the file is moved to the derived name and a Move OutputFile is produced. */
+    public function testLiveRunRenamesToTheDerivedNameAndDeclaresMoveOutput(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('rfmi');
+        // No ANIME segment, so the language-tag branch stays out and only the format tag moves.
+        $old = $this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E01 [x264][1080p] - Title.mkv';
+        file_put_contents($old, 'x');
+        $sidecar = substr($old, 0, -4) . '.en.srt';
+        file_put_contents($sidecar, 'subtitle');
+        $sidecarFiles = new SidecarFiles($this->temporaryTransfer(FileTransferFactory::sameDevice()), self::createStub(ResultHandler::class), FixedLongNameConfig::policy(), OwedSidecarMovesFactory::repository());
+        // The task always joins the (possibly back-slashed) dir with a forward slash.
+        $new = pathinfo($old, PATHINFO_DIRNAME) . '/' . 'Show - S01E01 [x265][1080p] - Title.mkv';
+
+        $result = $this->rename($old, format: 'hevc', resolution: '1080p', dryRun: false, sidecarFiles: $sidecarFiles);
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate);
+        self::assertSame($new, $outcome->outputs[0]->path);
+        self::assertSame(OutputKind::Move, $outcome->outputs[0]->kind);
+        self::assertSame('subtitle', file_get_contents(substr($new, 0, -4) . '.en.srt'));
+        self::assertFileDoesNotExist($sidecar);
+        self::assertFileExists($new);
+        self::assertFileDoesNotExist($old);
+        self::assertSame('Renamed to match MediaInfo', $outcome->report?->summary);
+        self::assertCount(2, $outcome->report->details, 'a real run leaves the new name to the diff');
+        self::assertSame('Sidecars', $outcome->report->details[1]->label);
+        self::assertSame([['text' => 'Show - S01E01 [x265][1080p] - Title.en.srt', 'title' => 'From Show - S01E01 [x264][1080p] - Title.en.srt']], $outcome->report->details[1]->items);
+    }
+
+    /**
+     * A run that ends after it renamed the video and before its sidecars followed leaves the
+     * sidecars written down, and the next run of a task that writes files brings each one to the
+     * video's new name. Before, the next run reported "Could not read the video resolution" for
+     * each sidecar, which kept the old name for good.
+     */
+    public function testARunStoppedAfterTheVideoLeavesItsSidecarsForTheNextRun(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('rfmi-stopped');
+        $old = $this->tmp . '/Show - S01E01 [x264][1080p] - Title';
+        $new = $this->tmp . '/Show - S01E01 [x265][1080p] - Title';
+        foreach (['.mkv', '-thumb.jpg', '.en.srt', '.nfo'] as $suffix) {
+            file_put_contents($old . $suffix, $suffix);
+        }
+        $owed = new OwedSidecarMovesFactory();
+        // The worker ends as it starts the first sidecar's rename, after the video's.
+        $engine = $this->temporaryTransfer(FileTransferFactory::stoppingAfterMoves(1));
+        $sidecarFiles = new SidecarFiles($engine, self::createStub(ResultHandler::class), FixedLongNameConfig::policy(), $owed->repository);
+
+        $stopped = null;
+        try {
+            $result = $this->rename($old . '.mkv', format: 'hevc', resolution: '1080p', dryRun: false, transfer: $engine, sidecarFiles: $sidecarFiles);
+            self::fail('The run was to stop, and it ended: ' . ($result->isSuccess() ? 'finished' : $result->getMessage()));
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            $stopped = $stop->getMessage();
+        }
+        self::assertStringStartsWith('The run stopped', (string) $stopped);
+        self::assertFileExists($new . '.mkv');
+        self::assertFileExists($old . '.en.srt', 'the stop left the subtitle at the old name');
+        self::assertSame(1, $owed->count());
+
+        // The worker that wrote the row is gone, as one a person ends is.
+        self::assertTrue($owed->db->exec('UPDATE runtime.media_file_owed_sidecar_moves SET worker_pid = 0'));
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
+        $logger = new SpyLogger();
+        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger))->finish();
+
+        self::assertSame(3, $moved);
+        foreach (['-thumb.jpg', '.en.srt', '.nfo'] as $suffix) {
+            self::assertSame($suffix, file_get_contents($new . $suffix), $suffix . ' is beside its video');
+            self::assertFileDoesNotExist($old . $suffix);
+        }
+        self::assertSame(0, $owed->count());
+    }
+
+    /** A dry run names the sidecar the real run renames with the video, and moves nothing. */
+    public function testADryRunNamesTheSidecarsTheRealRunRenames(): void
+    {
+        $this->tmp = $this->createTemporaryDirectory('rfmi-dry-sidecars');
+        $old = $this->tmp . DIRECTORY_SEPARATOR . 'Show - S01E01 [x264][1080p] - Title.mkv';
+        file_put_contents($old, 'x');
+        $sidecar = substr($old, 0, -4) . '.en.srt';
+        file_put_contents($sidecar, 'subtitle');
+        $sidecarFiles = new SidecarFiles($this->temporaryTransfer(FileTransferFactory::sameDevice()), self::createStub(ResultHandler::class), FixedLongNameConfig::policy(), OwedSidecarMovesFactory::repository());
+
+        $result = $this->rename($old, format: 'hevc', resolution: '1080p', dryRun: true, sidecarFiles: $sidecarFiles);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($sidecar);
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertNotNull($outcome->report);
+        $sidecars = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->label === 'Sidecars'));
+        self::assertCount(1, $sidecars);
+        self::assertSame([['text' => 'Show - S01E01 [x265][1080p] - Title.en.srt', 'title' => 'From Show - S01E01 [x264][1080p] - Title.en.srt']], $sidecars[0]->items);
+    }
+
+
+    /** @return iterable<string, array{string, string}> */
+    public static function reportPaths(): iterable
+    {
+        yield 'unchanged' => ['unchanged', 'The name already matches MediaInfo'];
+        yield 'format missing' => ['format', 'Could not read the video format'];
+        yield 'resolution missing' => ['resolution', 'Could not read the video resolution'];
+        yield 'MediaInfo failed' => ['read', 'Could not read the MediaInfo'];
+        yield 'rename failed' => ['rename', 'Could not rename the file'];
+        yield 'dry run' => ['dry', 'Would rename to match MediaInfo'];
+        yield 'renamed' => ['changed', 'Renamed to match MediaInfo'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('reportPaths')]
+    public function testEachResultCarriesItsReport(string $path, string $summary): void
+    {
+        $dir = $this->createTemporaryDirectory('mediainfo-report');
+        $source = $dir . '/Video [x264][720p].mkv';
+        if ($path === 'unchanged') {
+            $source = $dir . '/Video [x265][1080p].mkv';
+        }
+        file_put_contents($source, 'video');
+        if ($path === 'rename') {
+            file_put_contents($dir . '/Video [x265][1080p].mkv', 'taken');
+        }
+        $result = $this->rename(
+            $source,
+            $path === 'format' ? null : 'hevc',
+            $path === 'resolution' ? null : '1080p',
+            $path === 'dry',
+            $path === 'read' ? Result::runtimeFailure('tool output /private/video.mkv') : null,
+        );
+        if (in_array($path, ['format', 'resolution', 'read', 'rename'], true)) {
+            self::assertTrue($result->isFailure());
+            $report = FileReport::failure($result);
+            self::assertSame($summary, $report->summary);
+            self::assertStringNotContainsString($dir, $report->summary);
+            if ($path === 'read') {
+                self::assertSame('tool output /private/video.mkv', $report->details[0]->text);
+            }
+            if ($path === 'rename') {
+                self::assertStringContainsString($dir, $report->details[0]->text);
+            }
+            self::assertFileExists($source);
+            return;
+        }
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([true, $path === 'changed', $path === 'dry', false], [$outcome->isEvaluated(), $outcome->changed, $outcome->wouldChange, $outcome->matched]);
+        self::assertSame($summary, $outcome->report?->summary);
+        $tags = array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags'));
+        self::assertSame($path === 'unchanged' ? [] : ($path === 'dry' ? ['From MediaInfo', 'New name'] : ['From MediaInfo']), array_column($tags, 'label'));
+        foreach ($tags as $tag) {
+            self::assertSame(\App\Tasks\Batch\Results\FileReportTagTone::Changed, $tag->tone);
+        }
+        if ($path !== 'unchanged') {
+            self::assertSame(['Video codec x265', 'Resolution 1080p'], array_column($tags[0]->items, 'text'));
+        }
+    }
+
+    // helpers
+
+    /**
+     * The report of a dry run that would rename the file.
+     *
+     * @param Result<mixed> $result
+     */
+    private function wouldChangeReport(Result $result): FileReport
+    {
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->wouldChange);
+        self::assertInstanceOf(FileReport::class, $outcome->report);
+
+        return $outcome->report;
+    }
+
+    /**
+ * @param Result<mixed>|null $mediainfo overrides the mediainfo fetch result
+ * @return Result<mixed>
+ */
+    private function rename(
+        string $path,
+        ?string $format,
+        ?string $resolution,
+        bool $dryRun = true,
+        ?Result $mediainfo = null,
+        ?\App\Core\Files\FileTransfer $transfer = null,
+        bool $deniedClaim = false,
+        ?SidecarFiles $sidecarFiles = null,
+        ?LoggerInterface $logger = null,
+    ): Result {
+        $this->echoed = [];
+
+        if ($logger === null) {
+            $logger = self::createStub(LoggerInterface::class);
+            $logger->method('echo')->willReturnCallback(
+                function (mixed $message): void {
+                    $this->echoed[] = Cast::toString($message);
+                },
+            );
+        }
+
+        $analyzer = self::createStub(MediaInfoAnalyzer::class);
+        $analyzer->method('getVideoFormat')->willReturn($format);
+        $analyzer->method('getVideoResolution')->willReturn($resolution);
+        $analyzer->method('getAudioLanguages')->willReturn([]);
+
+        $mediainfoService = self::createStub(MediaInfoService::class);
+        $mediainfoService->method('getMediaInfoWithInMemoryFallback')
+            ->willReturn($mediainfo ?? Result::successWithObject(new MediaInfoRecord(), 'ok'));
+
+        $config = self::createStub(Config::class);
+        $masterOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($masterOptions);
+        $masterOptions->method('isDryRun')->willReturn($dryRun);
+
+        // These cases need a change to make, and the HEVC label gives one, so it is set here,
+        // because the task adds no label by default.
+        $runOptions = new TaskRunOptions();
+        $runOptions->initialize(['hevc_label' => 'x265']);
+
+        $task = new RenameFromMediaInfo(
+            $config,
+            $logger,
+            self::createStub(ResultHandler::class),
+            $mediainfoService,
+            $analyzer,
+            $sidecarFiles ?? FileTransferFactory::sidecarFiles(),
+            new LanguageUtils(),
+            $runOptions,
+            new VersionTagEditor(),
+            $this->styleFactory(),
+            $transfer ?? $this->temporaryTransfer(FileTransferFactory::sameDevice()),
+            FileTransferFactory::renamedNameFitter(),
+            new AudioLanguageTag(new LanguageUtils()),
+        );
+
+        $file = new TaskRunFile($path);
+        if ($deniedClaim) {
+            $this->denyMutation($task, $file);
+        }
+        return $task->processItem($file);
+    }
+
+    /** The name the task would have renamed to, as it announced it in the dry run. */
+    private function proposedName(): string
+    {
+        foreach ($this->echoed as $line) {
+            if (str_starts_with($line, 'New Name: ')) {
+                return substr($line, strlen('New Name: '));
+            }
+        }
+
+        return '';
+    }
+
+    private function styleFactory(): VersionTagStyleFactory
+    {
+        $factory = self::createStub(VersionTagStyleFactory::class);
+        $factory->method('fromConfig')->willReturn(new VersionTagStyle(
+            false,
+            'MB',
+            VersionTagWrap::Brackets,
+            VersionTagPlacement::CustomFormats,
+            '',
+            '',
+        ));
+
+        return $factory;
+    }
+}

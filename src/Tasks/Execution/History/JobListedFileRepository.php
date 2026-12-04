@@ -1,0 +1,721 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution\History;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+
+/**
+ * Writes the narrow list of every file in a run, the run's reasons, and the `job_files` row a
+ * file keeps when it has something to say.
+ *
+ * A list row is the file's place and state in the run. A `job_files` row holds what a list row
+ * cannot: a change, a failure, details, a log, a ledger, Finder data, a produced file or a
+ * path with no media_files row. docs/TASK_FILE_REPORTS.md "The run's file list" hold the rules.
+ * Every write runs in a runtime.db write transaction, its own or one the caller holds.
+ */
+class JobListedFileRepository
+{
+    /** The reason a canceled run gives a file it never reached, docs/TASK_FILE_REPORTS.md "The run's file list". */
+    public const string CANCELED_REASON = 'Not reached before the run was canceled';
+
+    private readonly SqliteConnection $db;
+    private readonly SqliteStatementRunner $runner;
+    private readonly SqliteTransactionRunner $transactions;
+
+    public function __construct(
+        MainDatabase                     $mainDatabase,
+        SqliteRunnerFactory              $runnerFactory,
+        private readonly LoggerInterface $logger,
+    ) {
+        $this->db = $mainDatabase->getDb();
+        $this->runner = $runnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $runnerFactory->createTransactionRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * Appends files to a run's list in the order given, which is the order the monitor shows.
+     *
+     * A file already listed keeps its place. A path with no media_files row gets a `job_files`
+     * row holding the path, and a path listed already is skipped.
+     *
+     * @param list<array{mediaFileId: int, path: string}> $files
+     * @return Result<int> How many files were added.
+     */
+    public function seed(int $jobId, array $files): Result
+    {
+        if ($jobId < 1 || $files === []) {
+            return Result::successWithInt(0, 'No files to list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $failure = null;
+        $added = $this->inTransaction(function () use ($jobId, $files, &$failure): int|false {
+            $last = $this->lastSeq($jobId);
+            if ($last->isFailure()) {
+                $failure = $last;
+                return false;
+            }
+            $seq = $last->getValue();
+            $added = 0;
+            foreach ($files as $file) {
+                $inserted = $file['mediaFileId'] > 0
+                    ? $this->insertListRow($jobId, $seq + 1, $file['mediaFileId'], null)
+                    : $this->insertPathRow($jobId, $seq + 1, $file['path']);
+                if ($inserted->isFailure()) {
+                    $failure = $inserted;
+                    return false;
+                }
+                if ($inserted->getValue() > 0) {
+                    $seq++;
+                    $added++;
+                }
+            }
+
+            return $added;
+        }, 'seed');
+
+        if ($added === false) {
+            return $this->failed('Could not list the run\'s files: ', $failure);
+        }
+
+        return Result::successWithInt($added, 'Files listed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records one file's result in its own transaction.
+     *
+     * @return Result<int> The file's `job_files` row id, or 0 when it keeps none.
+     */
+    public function resolve(int $jobId, JobFileResult $result): Result
+    {
+        $all = $this->resolveAll($jobId, [$result]);
+        if ($all->isFailure()) {
+            return $all;
+        }
+
+        return Result::successWithInt($all->getValue()[0] ?? 0, 'File result recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records several files' results in one transaction, which interns each reason once.
+     *
+     * @param list<JobFileResult> $results
+     * @return Result<array<int, int>> Each result's `job_files` row id, or 0, keyed as given.
+     */
+    public function resolveAll(int $jobId, array $results): Result
+    {
+        if ($jobId < 1 || $results === []) {
+            return Result::successWithArray([], 'No file results to record.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $failure = null;
+        $ids = $this->inTransaction(function () use ($jobId, $results, &$failure): array|false {
+            $reasons = [];
+            $ids = [];
+            foreach ($results as $i => $result) {
+                $written = $this->writeResolution($jobId, $result, $reasons);
+                if ($written->isFailure()) {
+                    $failure = $written;
+                    return false;
+                }
+                $ids[$i] = $written->getValue();
+            }
+
+            return $ids;
+        }, 'resolveAll');
+
+        if ($ids === false) {
+            return $this->failed('Could not record the file results: ', $failure);
+        }
+
+        return Result::successWithArray($ids, 'File results recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records one file's result inside a write transaction the caller holds on runtime.db.
+     *
+     * The state and reason go on the list row, which is added at the end of the run when
+     * discovery never listed the file. A `job_files` row is written when the result needs one
+     * or the file has one already. A result that names its file by path takes the row the run
+     * lists that file's id on.
+     *
+     * @param array<string, int> $reasons The run's reasons interned so far in this transaction, by sentence.
+     * @return Result<int> The file's `job_files` row id, or 0 when it keeps none.
+     */
+    public function writeResolution(int $jobId, JobFileResult $result, array &$reasons): Result
+    {
+        $listed = $this->listedRow($jobId, $result->mediaFileId, $result->path);
+        if ($listed->isFailure()) {
+            return $listed;
+        }
+        $row = $listed->getValue();
+        if ($row['seq'] < 1 && $result->mediaFileId < 1) {
+            $known = $this->listedIdOfPath($jobId, $result->path);
+            if ($known->isFailure()) {
+                return $known;
+            }
+            if ($known->getValue() > 0) {
+                return $this->writeResolution($jobId, $result->forMediaFile($known->getValue()), $reasons);
+            }
+        }
+        $detailId = $row['jobFileId'];
+
+        $state = $result->state();
+        $reason = $result->reason();
+        $reasonId = null;
+        if ($reason !== null) {
+            $interned = $this->reasonId($jobId, $reason, $reasons);
+            if ($interned->isFailure()) {
+                return $interned;
+            }
+            $reasonId = $interned->getValue();
+        }
+
+        if ($detailId > 0 || $result->needsDetail()) {
+            $detail = $this->writeDetail($jobId, $detailId, $result, $reason === null ? $result->reportJson : null);
+            if ($detail->isFailure()) {
+                return $detail;
+            }
+            $detailId = $detail->getValue();
+        }
+
+        $written = $row['seq'] > 0
+            ? $this->runner->execute(
+                'UPDATE "runtime"."job_listed_files" SET state = :state, reason_id = :reason_id, job_file_id = :job_file_id
+                 WHERE job_id = :job_id AND seq = :seq',
+                [
+                    ':state'       => [$state->value, SQLITE3_INTEGER],
+                    ':reason_id'   => [$reasonId, $reasonId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                    ':job_file_id' => [$detailId > 0 ? $detailId : null, $detailId > 0 ? SQLITE3_INTEGER : SQLITE3_NULL],
+                    ':job_id'      => [$jobId, SQLITE3_INTEGER],
+                    ':seq'         => [$row['seq'], SQLITE3_INTEGER],
+                ],
+                'writeResolution',
+                LogCategory::forClass(self::class),
+            )
+            : $this->appendResolved($jobId, $result->mediaFileId, $state, $reasonId, $detailId);
+        if ($written->isFailure()) {
+            return $written;
+        }
+
+        return Result::successWithInt($detailId, 'File result written.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The `job_files` row of a listed file, written first when the file has none, so Finder
+     * data, a produced file or a log has a row to land on.
+     *
+     * @return Result<int> The row id, or 0 when the run does not list the file.
+     */
+    public function detailRowId(int $jobId, int $mediaFileId): Result
+    {
+        if ($jobId < 1 || $mediaFileId < 1) {
+            return Result::successWithInt(0, 'No listed file to keep detail for.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $failure = null;
+        $id = $this->inTransaction(function () use ($jobId, $mediaFileId, &$failure): int|false {
+            $listed = $this->listedRow($jobId, $mediaFileId, '');
+            if ($listed->isFailure()) {
+                $failure = $listed;
+                return false;
+            }
+            $row = $listed->getValue();
+            if ($row['jobFileId'] > 0 || $row['seq'] < 1) {
+                return $row['jobFileId'];
+            }
+
+            $inserted = $this->runner->execute(
+                'INSERT INTO "runtime"."job_files" (job_id, media_file_id, status, created_at)
+                 VALUES (:job_id, :media_file_id, :status, :now)',
+                [
+                    ':job_id'        => [$jobId, SQLITE3_INTEGER],
+                    ':media_file_id' => [$mediaFileId, SQLITE3_INTEGER],
+                    ':status'        => [JobFileState::from($row['state'])->statusWord(), SQLITE3_TEXT],
+                    ':now'           => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT],
+                ],
+                'detailRowId insert',
+                LogCategory::forClass(self::class),
+            );
+            if ($inserted->isFailure()) {
+                $failure = $inserted;
+                return false;
+            }
+            $id = (int) $this->db->lastInsertRowID();
+            $linked = $this->runner->execute(
+                'UPDATE "runtime"."job_listed_files" SET job_file_id = :job_file_id WHERE job_id = :job_id AND seq = :seq',
+                [':job_file_id' => [$id, SQLITE3_INTEGER], ':job_id' => [$jobId, SQLITE3_INTEGER], ':seq' => [$row['seq'], SQLITE3_INTEGER]],
+                'detailRowId link',
+                LogCategory::forClass(self::class),
+            );
+            if ($linked->isFailure()) {
+                $failure = $linked;
+                return false;
+            }
+
+            return $id;
+        }, 'detailRowId');
+
+        if ($id === false) {
+            return $this->failed('Could not keep a file\'s detail: ', $failure);
+        }
+
+        return Result::successWithInt($id, 'Detail row ready.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Marks every file a finished run never reached as skipped, with `$reason` when one is
+     * given. A file's `job_files` row, when it has one, says skipped too.
+     *
+     * @return Result<int> How many files were swept.
+     */
+    public function resolveUnreached(int $jobId, ?string $reason): Result
+    {
+        $failure = null;
+        $swept = $this->inTransaction(function () use ($jobId, $reason, &$failure): int|false {
+            $reasonId = null;
+            if ($reason !== null) {
+                $reasons = [];
+                $interned = $this->reasonId($jobId, $reason, $reasons);
+                if ($interned->isFailure()) {
+                    $failure = $interned;
+                    return false;
+                }
+                $reasonId = $interned->getValue();
+            }
+
+            $details = $this->runner->execute(
+                "UPDATE \"runtime\".\"job_files\" SET status = 'skipped', resolved_at = :now
+                 WHERE id IN (
+                     SELECT job_file_id FROM \"runtime\".\"job_listed_files\"
+                     WHERE job_id = :job_id AND state IN (0, 1) AND job_file_id IS NOT NULL
+                 )",
+                [':job_id' => [$jobId, SQLITE3_INTEGER], ':now' => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT]],
+                'resolveUnreached details',
+                LogCategory::forClass(self::class),
+            );
+            if ($details->isFailure()) {
+                $failure = $details;
+                return false;
+            }
+
+            $listed = $this->runner->execute(
+                'UPDATE "runtime"."job_listed_files" SET state = :skipped, reason_id = :reason_id
+                 WHERE job_id = :job_id AND state IN (0, 1)',
+                [
+                    ':skipped'   => [JobFileState::Skipped->value, SQLITE3_INTEGER],
+                    ':reason_id' => [$reasonId, $reasonId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                    ':job_id'    => [$jobId, SQLITE3_INTEGER],
+                ],
+                'resolveUnreached list',
+                LogCategory::forClass(self::class),
+            );
+            if ($listed->isFailure()) {
+                $failure = $listed;
+                return false;
+            }
+
+            return $listed->getValue();
+        }, 'resolveUnreached');
+
+        if ($swept === false) {
+            return $this->failed('Could not sweep the files a run never reached: ', $failure);
+        }
+        if ($swept > 0) {
+            $this->logger->verbose(sprintf('Marked %d unreached files of job %d skipped.', $swept, $jobId), LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithInt($swept, 'Unreached files swept.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Gives a file listed by its path the media_files id it was registered under. A run that
+     * already lists that id keeps its row, and the path row is left for the terminal sweep.
+     *
+     * @return Result<int> How many rows took the id.
+     */
+    public function rebindPath(int $jobId, string $path, int $mediaFileId): Result
+    {
+        if ($jobId < 1 || $mediaFileId < 1 || PathNormalizer::isBlank($path)) {
+            return Result::successWithInt(0, 'Nothing to rebind.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $failure = null;
+        $rebound = $this->inTransaction(function () use ($jobId, $path, $mediaFileId, &$failure): int|false {
+            $listed = $this->listedRow($jobId, 0, $path);
+            if ($listed->isFailure()) {
+                $failure = $listed;
+                return false;
+            }
+            $row = $listed->getValue();
+            if ($row['seq'] < 1) {
+                return 0;
+            }
+            $taken = $this->listedRow($jobId, $mediaFileId, '');
+            if ($taken->isFailure()) {
+                $failure = $taken;
+                return false;
+            }
+            if ($taken->getValue()['seq'] > 0) {
+                return 0;
+            }
+
+            $detail = $this->runner->execute(
+                'UPDATE "runtime"."job_files" SET media_file_id = :media_file_id WHERE id = :job_file_id',
+                [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER], ':job_file_id' => [$row['jobFileId'], SQLITE3_INTEGER]],
+                'rebindPath detail',
+                LogCategory::forClass(self::class),
+            );
+            if ($detail->isFailure()) {
+                $failure = $detail;
+                return false;
+            }
+            $listedId = $this->runner->execute(
+                'UPDATE "runtime"."job_listed_files" SET media_file_id = :media_file_id WHERE job_id = :job_id AND seq = :seq',
+                [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER], ':job_id' => [$jobId, SQLITE3_INTEGER], ':seq' => [$row['seq'], SQLITE3_INTEGER]],
+                'rebindPath list',
+                LogCategory::forClass(self::class),
+            );
+            if ($listedId->isFailure()) {
+                $failure = $listedId;
+                return false;
+            }
+
+            return 1;
+        }, 'rebindPath');
+
+        if ($rebound === false) {
+            return $this->failed('Could not rebind a listed path: ', $failure);
+        }
+
+        return Result::successWithInt($rebound, 'Listed path rebound.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many of a run's files are in each state.
+     *
+     * @return Result<array<int, int>> Keyed by {@see JobFileState} code, every state present.
+     */
+    public function countByState(int $jobId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            'SELECT state, COUNT(*) AS total FROM "runtime"."job_listed_files" WHERE job_id = :job_id GROUP BY state',
+            [':job_id' => [$jobId, SQLITE3_INTEGER]],
+            'countByState',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+
+        $counts = array_fill_keys(array_column(JobFileState::cases(), 'value'), 0);
+        foreach ($rows->getValue() as $row) {
+            $counts[RowCast::int($row['state'])] = RowCast::int($row['total']);
+        }
+
+        return Result::successWithArray($counts, 'File states counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * A failed write named by what it was doing, carrying the statement's own message, or the
+     * connection's when the transaction itself failed.
+     *
+     * @param Result<mixed>|null $failure
+     * @return Result<never>
+     */
+    private function failed(string $what, ?Result $failure): Result
+    {
+        $cause = $failure?->getMessage() ?? $this->db->lastErrorMsg();
+
+        return Result::databaseFailure($what . $cause)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Runs `$operation` under runtime.db's write lock.
+     *
+     * @template T
+     * @param callable(): (T|false) $operation
+     * @return T|false
+     */
+    private function inTransaction(callable $operation, string $context): mixed
+    {
+        return $this->transactions->runImmediateOn(RuntimeDatabase::SCHEMA_ALIAS, 'job_files', $operation, $context);
+    }
+
+    /**
+     * The run's highest list position, 0 for a run with no files listed.
+     *
+     * @return Result<int>
+     */
+    private function lastSeq(int $jobId): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT seq FROM "runtime"."job_listed_files" WHERE job_id = :job_id ORDER BY seq DESC',
+            [':job_id' => [$jobId, SQLITE3_INTEGER]],
+            'lastSeq',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return $row;
+        }
+
+        return Result::successWithInt(RowCast::int($row->getValue()['seq'] ?? 0), '', LogLevel::Debug);
+    }
+
+    /**
+     * Adds a file with a media_files id at `$seq`, unless the run lists it already.
+     *
+     * @return Result<int> 1 when added, 0 when it was listed.
+     */
+    private function insertListRow(int $jobId, int $seq, int $mediaFileId, ?int $jobFileId): Result
+    {
+        return $this->runner->execute(
+            'INSERT OR IGNORE INTO "runtime"."job_listed_files" (job_id, seq, media_file_id, job_file_id)
+             VALUES (:job_id, :seq, :media_file_id, :job_file_id)',
+            [
+                ':job_id'        => [$jobId, SQLITE3_INTEGER],
+                ':seq'           => [$seq, SQLITE3_INTEGER],
+                ':media_file_id' => [$mediaFileId, SQLITE3_INTEGER],
+                ':job_file_id'   => [$jobFileId, $jobFileId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+            ],
+            'insertListRow',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Adds a path with no media_files id at `$seq` and the `job_files` row that holds the
+     * path, unless the run lists the path already.
+     *
+     * @return Result<int> 1 when added, 0 when it was listed.
+     */
+    private function insertPathRow(int $jobId, int $seq, string $path): Result
+    {
+        if (PathNormalizer::isBlank($path)) {
+            return Result::successWithInt(0, '', LogLevel::Debug);
+        }
+
+        // The literal `media_file_id = 0` keeps the conflict on idx_job_files_job_path.
+        $detail = $this->runner->execute(
+            "INSERT OR IGNORE INTO \"runtime\".\"job_files\" (job_id, media_file_id, file_path, status, created_at)
+             VALUES (:job_id, 0, :file_path, 'queued', :now)",
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':file_path' => [$path, SQLITE3_TEXT], ':now' => [gmdate('Y-m-d H:i:s'), SQLITE3_TEXT]],
+            'insertPathRow detail',
+            LogCategory::forClass(self::class),
+        );
+        if ($detail->isFailure() || $detail->getValue() === 0) {
+            return $detail;
+        }
+
+        return $this->insertListRow($jobId, $seq, 0, (int) $this->db->lastInsertRowID());
+    }
+
+    /**
+     * A file's list position, state and `job_files` row id, with a `seq` of 0 when the run
+     * does not list it. A file with no media_files id is found by its path.
+     *
+     * @return Result<array{seq: int, state: int, jobFileId: int}>
+     */
+    private function listedRow(int $jobId, int $mediaFileId, string $path): Result
+    {
+        if ($mediaFileId > 0) {
+            // The literal `media_file_id > 0` lets the planner seek the partial index.
+            $row = $this->runner->fetchOne(
+                'SELECT seq, state, job_file_id FROM "runtime"."job_listed_files"
+                 WHERE media_file_id = :media_file_id AND job_id = :job_id AND media_file_id > 0',
+                [':media_file_id' => [$mediaFileId, SQLITE3_INTEGER], ':job_id' => [$jobId, SQLITE3_INTEGER]],
+                'listedRow',
+                LogCategory::forClass(self::class),
+            );
+        } else {
+            // The path's job_files row is found on idx_job_files_job_path, and its list row on
+            // idx_job_listed_files_path, which a planner with no statistics passes over for the
+            // primary key's walk of the whole run.
+            $row = $this->runner->fetchOne(
+                '/* plan-audit-allow */ SELECT l.seq, l.state, l.job_file_id
+                 FROM "runtime"."job_files" jf
+                 JOIN "runtime"."job_listed_files" l INDEXED BY idx_job_listed_files_path ON l.job_id = jf.job_id AND l.job_file_id = jf.id AND l.media_file_id = 0
+                 WHERE jf.job_id = :job_id AND jf.file_path = :file_path AND jf.media_file_id = 0',
+                [':job_id' => [$jobId, SQLITE3_INTEGER], ':file_path' => [$path, SQLITE3_TEXT]],
+                'listedRow by path',
+                LogCategory::forClass(self::class),
+            );
+        }
+        if ($row->isFailure()) {
+            return $row;
+        }
+        $value = $row->getValue();
+
+        return Result::successWithArray([
+            'seq'       => RowCast::int($value['seq'] ?? 0),
+            'state'     => RowCast::int($value['state'] ?? 0),
+            'jobFileId' => RowCast::int($value['job_file_id'] ?? 0),
+        ], '', LogLevel::Debug);
+    }
+
+    /**
+     * The media_files id the run lists for the file at `$path`, or 0 when it lists none. A run
+     * that constructs nothing for a file, such as one past its time limit, knows its path alone.
+     *
+     * @return Result<int>
+     */
+    private function listedIdOfPath(int $jobId, string $path): Result
+    {
+        return $this->runner->fetchScalarInt(
+            'SELECT COALESCE((SELECT mf.id FROM media_files mf
+                 JOIN "runtime"."job_listed_files" l ON l.media_file_id = mf.id AND l.job_id = :job_id AND l.media_file_id > 0
+                 WHERE mf.file_path = :file_path ORDER BY mf.id DESC LIMIT 1), 0)',
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':file_path' => [PathNormalizer::normalize($path), SQLITE3_TEXT]],
+            'listedIdOfPath',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Adds a resolved file the run's discovery never listed, at the end of the list.
+     *
+     * @return Result<int>
+     */
+    private function appendResolved(int $jobId, int $mediaFileId, JobFileState $state, ?int $reasonId, int $detailId): Result
+    {
+        $last = $this->lastSeq($jobId);
+        if ($last->isFailure()) {
+            return $last;
+        }
+
+        return $this->runner->execute(
+            'INSERT INTO "runtime"."job_listed_files" (job_id, seq, media_file_id, state, reason_id, job_file_id)
+             VALUES (:job_id, :seq, :media_file_id, :state, :reason_id, :job_file_id)',
+            [
+                ':job_id'        => [$jobId, SQLITE3_INTEGER],
+                ':seq'           => [$last->getValue() + 1, SQLITE3_INTEGER],
+                ':media_file_id' => [max(0, $mediaFileId), SQLITE3_INTEGER],
+                ':state'         => [$state->value, SQLITE3_INTEGER],
+                ':reason_id'     => [$reasonId, $reasonId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':job_file_id'   => [$detailId > 0 ? $detailId : null, $detailId > 0 ? SQLITE3_INTEGER : SQLITE3_NULL],
+            ],
+            'appendResolved',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Writes a file's `job_files` row, updating `$detailId` or inserting one when it is 0.
+     * The produced file is kept when the result names none.
+     *
+     * @return Result<int> The row id.
+     */
+    private function writeDetail(int $jobId, int $detailId, JobFileResult $result, ?string $reportJson): Result
+    {
+        $now = gmdate('Y-m-d H:i:s');
+        $bindings = [
+            ':status'            => [$result->status, SQLITE3_TEXT],
+            ':matched'           => [$result->matched === null ? null : (int) $result->matched, $result->matched === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+            ':effect'            => [$result->effect?->value, $result->effect === null ? SQLITE3_NULL : SQLITE3_TEXT],
+            ':report_json'       => [$reportJson, $reportJson === null ? SQLITE3_NULL : SQLITE3_TEXT],
+            ':new_media_file_id' => [$result->newMediaFileId, $result->newMediaFileId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+            ':now'               => [$now, SQLITE3_TEXT],
+        ];
+
+        if ($detailId > 0) {
+            $updated = $this->runner->execute(
+                'UPDATE "runtime"."job_files" SET
+                    status            = :status,
+                    matched           = :matched,
+                    effect            = :effect,
+                    report_json       = :report_json,
+                    new_media_file_id = COALESCE(:new_media_file_id, new_media_file_id),
+                    created_at        = :now,
+                    resolved_at       = :now
+                 WHERE id = :id',
+                $bindings + [':id' => [$detailId, SQLITE3_INTEGER]],
+                'writeDetail update',
+                LogCategory::forClass(self::class),
+            );
+
+            return $updated->isFailure() ? $updated : Result::successWithInt($detailId, '', LogLevel::Debug);
+        }
+
+        $inserted = $this->runner->execute(
+            'INSERT INTO "runtime"."job_files"
+                (job_id, media_file_id, file_path, new_media_file_id, status, matched, effect, report_json, created_at, resolved_at)
+             VALUES
+                (:job_id, :media_file_id, :file_path, :new_media_file_id, :status, :matched, :effect, :report_json, :now, :now)',
+            $bindings + [
+                ':job_id'        => [$jobId, SQLITE3_INTEGER],
+                ':media_file_id' => [max(0, $result->mediaFileId), SQLITE3_INTEGER],
+                ':file_path'     => [$result->path !== '' ? $result->path : null, $result->path !== '' ? SQLITE3_TEXT : SQLITE3_NULL],
+            ],
+            'writeDetail insert',
+            LogCategory::forClass(self::class),
+        );
+        if ($inserted->isFailure()) {
+            return $inserted;
+        }
+
+        return Result::successWithInt((int) $this->db->lastInsertRowID(), '', LogLevel::Debug);
+    }
+
+    /**
+     * The run's id for a reason sentence, stored on first use.
+     *
+     * @param array<string, int> $reasons Sentences already interned in this transaction.
+     * @return Result<int>
+     */
+    private function reasonId(int $jobId, string $summary, array &$reasons): Result
+    {
+        if (isset($reasons[$summary])) {
+            return Result::successWithInt($reasons[$summary], '', LogLevel::Debug);
+        }
+
+        $found = $this->runner->fetchOne(
+            'SELECT reason_id FROM "runtime"."job_file_reasons" WHERE job_id = :job_id AND summary = :summary',
+            [':job_id' => [$jobId, SQLITE3_INTEGER], ':summary' => [$summary, SQLITE3_TEXT]],
+            'reasonId find',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $id = RowCast::int($found->getValue()['reason_id'] ?? 0);
+
+        if ($id < 1) {
+            $next = $this->runner->fetchScalarInt(
+                'SELECT COALESCE(MAX(reason_id), 0) + 1 FROM "runtime"."job_file_reasons" WHERE job_id = :job_id',
+                [':job_id' => [$jobId, SQLITE3_INTEGER]],
+                'reasonId next',
+                LogCategory::forClass(self::class),
+            );
+            if ($next->isFailure()) {
+                return $next;
+            }
+            $id = $next->getValue();
+            $stored = $this->runner->execute(
+                'INSERT INTO "runtime"."job_file_reasons" (job_id, reason_id, summary) VALUES (:job_id, :reason_id, :summary)',
+                [':job_id' => [$jobId, SQLITE3_INTEGER], ':reason_id' => [$id, SQLITE3_INTEGER], ':summary' => [$summary, SQLITE3_TEXT]],
+                'reasonId store',
+                LogCategory::forClass(self::class),
+            );
+            if ($stored->isFailure()) {
+                return $stored;
+            }
+        }
+
+        $reasons[$summary] = $id;
+
+        return Result::successWithInt($id, '', LogLevel::Debug);
+    }
+}

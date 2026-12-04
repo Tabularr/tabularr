@@ -1,0 +1,225 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Connections\Tmdb;
+
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Tmdb\TmdbClient;
+use App\Connections\Tmdb\TmdbCredential;
+use App\Connections\Tmdb\TmdbModule;
+use App\Connections\Tmdb\TmdbTitles;
+use App\Core\Http\HttpClient;
+use App\MetadataProvider\MetadataProviderFailure;
+use App\MetadataProvider\MetadataProviderPass;
+use App\MetadataProvider\MetadataProviderRateLimiter;
+use App\MetadataProvider\MetadataProviderRateLimiters;
+use App\MetadataProvider\MetadataProviderRequests;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\RecordingSleeper;
+
+/**
+ * The batch path of the TMDB client, the stop after a run of rate-limited requests, and the
+ * change feed read one day and every page at a time.
+ *
+ * @phpstan-import-type HttpResponse from HttpClient
+ */
+final class TmdbBatchAndFeedTest extends TestCase
+{
+    private const string V3_KEY = '0123456789abcdef0123456789abcdef';
+
+    private RecordingSleeper $clock;
+
+    protected function setUp(): void
+    {
+        $this->clock = new RecordingSleeper();
+    }
+
+    public function testABatchTakesOneLimiterSlotPerRequestAndKeepsItsKeys(): void
+    {
+        $http = TmdbFixtures::client(array_fill(0, 4, TmdbFixtures::response('authentication')));
+        $client = $this->client($http);
+        $requests = [7 => ['path' => '/a', 'query' => []], 9 => ['path' => '/b', 'query' => []]];
+
+        $first = $client->getMany(TmdbCredential::forConnectionKey(self::V3_KEY), $requests, new MetadataProviderPass());
+        $second = $client->getMany(TmdbCredential::forConnectionKey(self::V3_KEY), $requests, new MetadataProviderPass());
+
+        self::assertSame([7, 9], array_keys($first));
+        self::assertTrue($first[7]->isSuccess() && $second[9]->isSuccess());
+        self::assertSame([2 * intdiv(1_000_000, MetadataProviderRateLimiter::REQUESTS_PER_SECOND)], $this->clock->sleeps, 'The second batch waits out both slots of the first.');
+    }
+
+    public function testThe429sOfABatchWaitTheLongestRetryAfterAndGoAgainTogether(): void
+    {
+        $http = TmdbFixtures::client([
+            TmdbFixtures::response('rate-limited-429', ['retry-after' => '2']),
+            TmdbFixtures::response('rate-limited-429', ['retry-after' => '5']),
+            TmdbFixtures::response('authentication'),
+            TmdbFixtures::response('authentication'),
+        ]);
+
+        $answers = $this->client($http)->getMany(TmdbCredential::forConnectionKey(self::V3_KEY), [['path' => '/a', 'query' => []], ['path' => '/b', 'query' => []]], new MetadataProviderPass());
+
+        self::assertTrue($answers[0]->isSuccess() && $answers[1]->isSuccess());
+        self::assertContains(5_000_000, $this->clock->sleeps);
+        self::assertNotContains(2_000_000, $this->clock->sleeps);
+    }
+
+    public function testThreeRequestsInARowStillRateLimitedEndThePass(): void
+    {
+        $limit = SettingsRegistry::METADATA_PROVIDER_RATE_LIMITED_REQUEST_LIMIT;
+        $perRequest = 1 + SettingsRegistry::METADATA_PROVIDER_RATE_LIMIT_RETRIES;
+        $http = TmdbFixtures::client(array_fill(0, $limit * $perRequest, TmdbFixtures::response('rate-limited-429', ['retry-after' => '1'])));
+        $client = $this->client($http);
+        $pass = new MetadataProviderPass();
+
+        for ($i = 1; $i <= $limit; $i++) {
+            self::assertFalse($pass->isOver(), 'Request ' . $i . ' starts on a running pass.');
+            $result = $client->get(TmdbCredential::forConnectionKey(self::V3_KEY), '/movie/' . $i, [], $pass);
+            self::assertSame(MetadataProviderFailure::RateLimited, $result->getFailureReason());
+        }
+
+        self::assertSame(MetadataProviderFailure::RateLimited, $pass->endedBy());
+        $after = $client->get(TmdbCredential::forConnectionKey(self::V3_KEY), '/movie/9', [], $pass);
+        self::assertSame(MetadataProviderFailure::PassEnded, $after->getFailureReason());
+        self::assertCount($limit * $perRequest, $http->sent);
+    }
+
+    public function testAnAnsweredRequestBreaksARunOfRateLimitedOnes(): void
+    {
+        $pass = new MetadataProviderPass();
+        $pass->recordRateLimited();
+        $pass->recordRateLimited();
+        $pass->recordAnswer(200);
+        $pass->recordRateLimited();
+        $pass->recordRateLimited();
+
+        self::assertFalse($pass->isOver());
+    }
+
+    public function testTheFeedReadsEveryPageOfADayOnce(): void
+    {
+        $http = TmdbFixtures::client([
+            self::page(['1', '2'], 3),
+            self::page(['3'], 3),
+            self::page(['2', '4'], 3),
+        ]);
+
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Series, '2026-11-12', new MetadataProviderPass());
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['1', '2', '3', '4'], $result->getValue());
+        self::assertStringContainsString('/tv/changes?start_date=2026-11-12&end_date=2026-11-13&page=1', $http->sent[0]['url']);
+        self::assertStringContainsString('page=3', $http->sent[2]['url']);
+    }
+
+    public function testTheOldestDayARefreshReadsIsAskedAsOneDay(): void
+    {
+        $day = gmdate('Y-m-d', strtotime('-' . SettingsRegistry::METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS . ' days'));
+        $next = gmdate('Y-m-d', (int) strtotime($day . ' 00:00 UTC') + 86400);
+        $http = TmdbFixtures::client([self::page(['550'], 1)]);
+
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, $day, new MetadataProviderPass());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(['550'], $result->getValue());
+        self::assertStringContainsString('/movie/changes?start_date=' . $day . '&end_date=' . $next . '&page=1', $http->sent[0]['url'], 'TMDB takes a range of 14 days at most, so each day is its own read.');
+    }
+
+    public function testADayPastThePageCapIsRefusedAfterItsFirstPage(): void
+    {
+        $http = TmdbFixtures::client([self::page(['1'], TmdbTitles::CHANGE_FEED_PAGE_CAP + 1)]);
+
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, '2026-11-12', new MetadataProviderPass());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason());
+        self::assertCount(1, $http->sent);
+    }
+
+    public function testAProviderThatAnswersOnlyServerErrorsIsAskedNoMoreAfterTheLimit(): void
+    {
+        $error = ['ok' => false, 'status' => 503, 'error' => null, 'errno' => 0, 'content_type' => 'text/html', 'body' => '<html>Service Unavailable</html>', 'headers' => []];
+        $limit = SettingsRegistry::METADATA_PROVIDER_SERVER_ERROR_LIMIT;
+        $http = TmdbFixtures::client(array_fill(0, 10 * $limit, $error));
+        $requests = [];
+        for ($id = 1; $id <= 10 * $limit; $id++) {
+            $requests[$id] = ['path' => '/movie/' . $id, 'query' => []];
+        }
+        $pass = new MetadataProviderPass();
+
+        $results = $this->client($http)->getMany(TmdbCredential::forConnectionKey(self::V3_KEY), $requests, $pass);
+
+        self::assertSame(MetadataProviderFailure::Unreachable, $pass->endedBy());
+        self::assertLessThan($limit + SettingsRegistry::METADATA_PROVIDER_CONCURRENCY, count($http->sent), 'The batch that reaches the limit is the last one sent.');
+        self::assertSame(MetadataProviderFailure::BadAnswer, $results[1]->getFailureReason());
+        self::assertSame(MetadataProviderFailure::PassEnded, $results[10 * $limit]->getFailureReason(), 'A title asked after the end counts no failure and stays owed.');
+    }
+
+    public function testAFeedPageAnsweredWithAnErrorIsAFailedReadAndNotADayTooLongToList(): void
+    {
+        $error = ['ok' => false, 'status' => 502, 'error' => null, 'errno' => 0, 'content_type' => 'text/html', 'body' => '<html>Bad Gateway</html>', 'headers' => []];
+        $http = TmdbFixtures::client([self::page(['1'], 2), $error]);
+
+        $result = $this->titles($http)->changedIds($this->connection(), MediaKind::Movie, '2026-11-12', new MetadataProviderPass());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(MetadataProviderFailure::BadAnswer, $result->getFailureReason(), 'A refresh reads the day again, and fetches no title again for it.');
+    }
+
+    /** A TMDB title page names its id first in the path, for the kind asked, without a request. */
+    public function testATitlePageAddressNamesItsIdWithoutARequest(): void
+    {
+        $http = new ScriptedHttpClient([]);
+        $titles = $this->titles($http);
+        $pass = new MetadataProviderPass();
+
+        self::assertSame('949', $titles->addressId($this->connection(), MediaKind::Movie, 'https://www.themoviedb.org/movie/949-heat', $pass)->getValue());
+        self::assertSame('2316', $titles->addressId($this->connection(), MediaKind::Series, 'themoviedb.org/tv/2316', $pass)->getValue());
+        self::assertSame('', $titles->addressId($this->connection(), MediaKind::Movie, 'themoviedb.org/tv/2316', $pass)->getValue());
+        self::assertSame('', $titles->addressId($this->connection(), MediaKind::Series, 'https://thetvdb.com/series/the-office', $pass)->getValue());
+        self::assertSame([], $http->sent);
+    }
+
+    public function testTheLimiterSpacesABatchByItsSize(): void
+    {
+        $limiter = (new MetadataProviderRateLimiters($this->clock->now(...), $this->clock->sleep(...)))->for(TmdbModule::TYPE);
+        $gap = intdiv(1_000_000, MetadataProviderRateLimiter::REQUESTS_PER_SECOND);
+
+        $limiter->waitTurns(6);
+        $limiter->waitTurn();
+
+        self::assertSame([6 * $gap], $this->clock->sleeps);
+    }
+
+    /**
+     * @param list<string> $ids
+     * @return HttpResponse
+     */
+    private static function page(array $ids, int $pages): array
+    {
+        return [
+            'ok' => true, 'status' => 200, 'error' => null, 'errno' => 0, 'content_type' => 'application/json',
+            'body' => (string) json_encode(['results' => array_map(static fn(string $id): array => ['id' => (int) $id], $ids), 'page' => 1, 'total_pages' => $pages]),
+            'headers' => ['content-type' => 'application/json'],
+        ];
+    }
+
+    private function client(ScriptedHttpClient $http): TmdbClient
+    {
+        return new TmdbClient($http, new MetadataProviderRequests(new MetadataProviderRateLimiters($this->clock->now(...), $this->clock->sleep(...)), new SpyLogger()));
+    }
+
+    private function titles(ScriptedHttpClient $http): TmdbTitles
+    {
+        return new TmdbTitles($this->client($http));
+    }
+
+    private function connection(): Connection
+    {
+        return new Connection('tmdb', 'TMDB', 'themoviedb', true, '', 443, true, '', self::V3_KEY, '');
+    }
+}

@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Container Colors",
+  "category": "Files",
+  "description": "Colors and outlines container formats without a background fill.",
+  "keywords": [
+    "Matroska",
+    "MKV",
+    "MP4"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ct_mkv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Matroska"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-blue",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ct_mp4",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG-4"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-teal",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "ct_avi",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AVI"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-orange",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "ct_mp3",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG Audio"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-gray",
+          "textColor": "style-gray"
+        },
+        "when": []
+      },
+      {
+        "id": "ct_flac",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "FLAC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-green",
+          "textColor": "style-green"
+        },
+        "when": []
+      }
+    ]
+  }
+}

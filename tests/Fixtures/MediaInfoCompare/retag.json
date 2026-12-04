@@ -1,0 +1,77 @@
+{
+    "creatingLibrary": {
+        "name": "MediaInfoLib",
+        "version": "23.11",
+        "url": "https://mediaarea.net/MediaInfo"
+    },
+    "media": {
+        "@ref": "03 - AI Songwriter.flac",
+        "track": [
+            {
+                "@type": "General",
+                "AudioCount": "1",
+                "FileExtension": "flac",
+                "Format": "FLAC",
+                "FileSize": "20773414",
+                "Duration": "216.258",
+                "OverallBitRate_Mode": "VBR",
+                "OverallBitRate": "768468",
+                "StreamSize": "0",
+                "Title": "AI Songwriter",
+                "Album": "We Live in a Society",
+                "Album_Performer": "Flume and JPEGMAFIA",
+                "Part": "1",
+                "Part_Position_Total": "1",
+                "Track": "AI Songwriter",
+                "Track_Position": "3",
+                "Track_Position_Total": "4",
+                "Performer": "Flume",
+                "Producer": "Flume",
+                "Label": "[no label]",
+                "Genre": "Electronic",
+                "Recorded_Date": "2025",
+                "Encoded_Application": "Lavf63.5.100",
+                "ISRC": "US38Y2516906",
+                "Copyright": "2025 Flume",
+                "Cover": "Yes",
+                "Cover_Type": "Cover (front)",
+                "Cover_Mime": "image/jpeg",
+                "extra": {
+                    "ARTISTS": "Flume;JPEGMAFIA",
+                    "LENGTH": "216000",
+                    "BARCODE": "5034644522784",
+                    "MUSICBRAINZ_RELEASEGROUPID": "c2e32b33-946a-4ba1-aa29-d5df249028e7",
+                    "ORIGINALDATE": "2025-05-02",
+                    "ORIGINALYEAR": "2025",
+                    "RELEASETYPE": "ep",
+                    "RELEASECOUNTRY": "XW",
+                    "RELEASESTATUS": "official",
+                    "ALBUMARTISTSORT": "Flume & JPEGMAFIA",
+                    "SCRIPT": "Latn",
+                    "MEDIA": "Digital Media",
+                    "ARTISTSORT": "Flume & JPEGMAFIA",
+                    "MUSICBRAINZ_RELEASETRACKID": "b7392ad0-6d46-49c0-9c7d-b753d3a08fb4"
+                }
+            },
+            {
+                "@type": "Audio",
+                "Format": "FLAC",
+                "Duration": "216.258",
+                "BitRate_Mode": "VBR",
+                "BitRate": "766955",
+                "Channels": "2",
+                "ChannelPositions": "Front: L R",
+                "ChannelLayout": "L R",
+                "SamplingRate": "44100",
+                "SamplingCount": "9536980",
+                "BitDepth": "16",
+                "Compression_Mode": "Lossless",
+                "StreamSize": "20732530",
+                "Encoded_Library": "Lavf63.5.100",
+                "extra": {
+                    "MD5_Unencoded": "84CCEFEE6257F6E4FE10152DFA3AE0B6"
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Staging;
+
+use App\Core\Files\FileStamp;
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ProcessOutcome;
+
+/**
+ * Holds a staged outcome's outputs for Accept or Reject: records them in `staged_outputs`
+ * with the original's size and modified time, probes each one, and tells open pages. It
+ * also turns an output `FileInstaller` held into that staged outcome.
+ *
+ * An output that cannot be recorded is deleted and the file fails, because an output
+ * nothing points at would wait in `.tmp/` for a decision nobody can make. The archive entry
+ * names the original, which is never deleted.
+ */
+class StagedOutputHolder
+{
+    public function __construct(
+        private readonly StagedOutputRepository $stagedOutputs,
+        private readonly StagedOutputProber     $prober,
+        private readonly StagedOutputNotifier   $notifier,
+        private readonly ResultHandler          $resultHandler,
+        private readonly LoggerInterface        $logger,
+        private readonly OutputTempPathProvider $outputTemps,
+    ) {}
+
+    /**
+     * The staged outcome for an item whose output `FileInstaller` held, or null when it held
+     * none. A successful item becomes a staged replacement carrying the task's report. Any
+     * other outcome deletes the held output, because nothing would ever stage it.
+     */
+    public function settle(TaskRunFile $taskRunFile, ?ProcessOutcome $outcome): ?ProcessOutcome
+    {
+        $held = $taskRunFile->takeHeldOutput();
+        if ($held === null) {
+            return null;
+        }
+
+        $outcome ??= ProcessOutcome::evaluated();
+        if ($outcome->isEvaluated() && !$outcome->isStaged()) {
+            $staged = ProcessOutcome::staged(new StagedFile($held->tempPath, $held->finalPath, StagedFileRole::Replacement))
+                ->withReport($outcome->report);
+
+            return $outcome->reviewReason === null ? $staged : $staged->needingALook($outcome->reviewReason);
+        }
+
+        if (is_file(WindowsLongPath::forPhp($held->tempPath)) && !@unlink(WindowsLongPath::forPhp($held->tempPath))) {
+            $this->logger->warning('Could not remove a held output: ' . $held->tempPath, LogCategory::forClass(self::class));
+        }
+        $this->outputTemps->release($held->tempPath);
+        $this->logger->warning('The held output was deleted, because the file did not finish: ' . basename($held->finalPath), LogCategory::forClass(self::class));
+
+        return null;
+    }
+
+    /** The outcome as staged, or a failed outcome when it could not be recorded. */
+    public function hold(ProcessOutcome $outcome, string $sourcePath, ?int $mediaFileId, int $jobId, string $taskKey): ProcessOutcome
+    {
+        clearstatcache(true, WindowsLongPath::forPhp($sourcePath));
+        $sourceSize = @filesize(WindowsLongPath::forPhp($sourcePath));
+        $sourceMtime = @filemtime(WindowsLongPath::forPhp($sourcePath));
+
+        $bytes = 0;
+        $outputs = 0;
+        $files = [];
+        foreach ($outcome->stagedFiles as $file) {
+            if (!$file->role->holdsTemp()) {
+                $files[] = $file;
+                continue;
+            }
+            $outputs++;
+            clearstatcache(true, WindowsLongPath::forPhp($file->tempPath));
+            $size = @filesize(WindowsLongPath::forPhp($file->tempPath));
+            if ($size === false) {
+                return $this->discard($outcome, 'The staged output ' . $file->tempPath . ' is missing.');
+            }
+            $bytes += $size;
+            // The Changes panel compares this probe with the original's stored MediaInfo.
+            $files[] = in_array($file->role, [StagedFileRole::InPlace, StagedFileRole::JoinedSidecar, StagedFileRole::PartSidecar], true)
+                ? $file
+                : $file->withProbe($this->prober->probe($file->tempPath));
+        }
+
+        if ($mediaFileId === null || $mediaFileId < 1 || $sourceSize === false || $sourceMtime === false) {
+            return $this->discard($outcome, 'The original could not be read to record its staged output.');
+        }
+
+        $stageResult = $this->stagedOutputs->stage(
+            $jobId,
+            $taskKey,
+            $mediaFileId,
+            $sourcePath,
+            $sourceSize,
+            $sourceMtime,
+            self::withOriginalEdges($files, $sourcePath),
+            $outcome->report,
+            $bytes,
+            $outcome->reviewReason,
+        )->log($this->resultHandler, __METHOD__);
+        if ($stageResult->isFailure()) {
+            return $this->discard($outcome, ReaderMessage::of($stageResult));
+        }
+
+        $this->logger->info(sprintf(
+            'Staged %s output file(s) for %s. Accept or reject them in Staged Files.',
+            CountFormatter::format($outputs),
+            basename($sourcePath),
+        ), LogCategory::forClass(self::class));
+        $this->notifier->changed();
+
+        return $outcome;
+    }
+
+    /**
+     * Records the outputs a run installs at once, as Auto-accept Output asks, in `staged_outputs`
+     * before the install moves anything, and returns the row's id. A run that is stopped while it
+     * installs, or whose install fails after it placed part of the output, then leaves this row in
+     * Staged Files, and Accept puts the rest in place, because the installer counts what is
+     * already in place as done. Without the row a split stopped after its first part left that
+     * part beside the original, and every later run refused the file because a file already had
+     * the part's name.
+     *
+     * Open pages are not told, because the row is normally gone again a moment later, and
+     * {@see StagedOutputRepository::idsBeingAccepted()} keeps Accept and Reject off it while its
+     * run is still working. A run without a job, a file without a row, and a row the database did
+     * not take give null, and the run installs without the record, as it did before.
+     *
+     * @param list<StagedFile> $files
+     */
+    public function recordBeforeInstall(array $files, TaskRunFile $original, ?FileReport $report): ?int
+    {
+        $jobId = max(0, (int) getenv('TASK_JOB_ID'));
+        $taskKey = trim((string) getenv('TASK_ID'));
+        $mediaFileId = $original->getMediaFileId();
+        $sourcePath = $original->getRealPath();
+        clearstatcache(true, WindowsLongPath::forPhp($sourcePath));
+        $sourceSize = @filesize(WindowsLongPath::forPhp($sourcePath));
+        $sourceMtime = @filemtime(WindowsLongPath::forPhp($sourcePath));
+        if ($jobId < 1 || $taskKey === '' || $mediaFileId === null || $mediaFileId < 1 || $sourceSize === false || $sourceMtime === false) {
+            return null;
+        }
+
+        $bytes = 0;
+        foreach ($files as $file) {
+            if ($file->role->holdsTemp()) {
+                $bytes += (int) @filesize(WindowsLongPath::forPhp($file->tempPath));
+            }
+        }
+        $staged = $this->stagedOutputs->stage(
+            $jobId,
+            $taskKey,
+            $mediaFileId,
+            $sourcePath,
+            $sourceSize,
+            $sourceMtime,
+            self::withOriginalEdges($files, $sourcePath),
+            $report,
+            $bytes,
+            StagedOutputRepository::INSTALL_UNFINISHED,
+        )->log($this->resultHandler, __METHOD__);
+
+        return $staged->isSuccess() ? $staged->getValue() : null;
+    }
+
+    /**
+     * The entries with the original's edge hash on those that replace it, where the original's
+     * mount numbers no files that last, so Accept tells another file of the same size and time
+     * that took the original's name from the original. Elsewhere the stamp reads no edges and the
+     * entries stay as they are.
+     *
+     * @param list<StagedFile> $files
+     * @return list<StagedFile>
+     */
+    private static function withOriginalEdges(array $files, string $sourcePath): array
+    {
+        $replaces = false;
+        foreach ($files as $file) {
+            $replaces = $replaces || $file->role->replaces();
+        }
+        $edges = $replaces ? StagedFile::edgesOf(FileStamp::of($sourcePath)) : null;
+
+        return $edges === null ? $files : array_map(static fn(StagedFile $file): StagedFile => $file->withOriginalEdges($edges), $files);
+    }
+
+    /** Removes the row {@see recordBeforeInstall()} wrote, once its install finished or placed nothing. */
+    public function forget(int $stagedId): void
+    {
+        $this->stagedOutputs->delete($stagedId)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Keeps the row {@see recordBeforeInstall()} wrote for an install that failed after it placed
+     * part of the output, and tells open pages, so the output waits in Staged Files for Accept.
+     */
+    public function keepUnfinished(int $stagedId): void
+    {
+        $this->logger->warning(sprintf(
+            'The install of staged output %d did not finish, so it waits in Staged Files, where Accept puts the rest in place.',
+            $stagedId,
+        ), LogCategory::forClass(self::class));
+        $this->notifier->changed();
+    }
+
+    private function discard(ProcessOutcome $outcome, string $reason): ProcessOutcome
+    {
+        foreach ($outcome->stagedFiles as $file) {
+            if (!$file->role->holdsTemp()) {
+                continue;
+            }
+            if (is_file(WindowsLongPath::forPhp($file->tempPath)) && !@unlink(WindowsLongPath::forPhp($file->tempPath))) {
+                $this->logger->warning('Could not remove an unrecorded staged output: ' . $file->tempPath, LogCategory::forClass(self::class));
+                continue;
+            }
+            $this->outputTemps->release($file->tempPath);
+        }
+        $this->logger->error('The output was not staged: ' . $reason, LogCategory::forClass(self::class));
+
+        // The reason names a path, so it is output and the summary groups in the failures box.
+        return ProcessOutcome::failed()->withReport(
+            FileReport::summary('The output could not be staged')->withDetail(FileReportDetail::output($reason)),
+        );
+    }
+}

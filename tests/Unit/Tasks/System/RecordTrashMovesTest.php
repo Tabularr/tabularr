@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\OwedTrashRecord;
+use App\Library\Files\OwedTrashRecords;
+use App\Library\Files\OwedTrashRecordSettler;
+use App\Library\Files\OwedTrashSettlement;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedOutputRepository;
+use App\Tasks\System\OwedTrashRecordDuty;
+use App\Tasks\System\OwedTrashRecordOwners;
+use App\Tasks\System\RecordTrashMovesSystemTask;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * An owed trash record is settled once its owner ended, the background runner queues the task
+ * that settles it, and the task says what each ended run left (S3, goal 2).
+ */
+final class RecordTrashMovesTest extends TestCase
+{
+    private const int NOW = 1_800_000_000;
+
+    /** @return iterable<string, array{0: OwedTrashRecord, 1: bool, 2: bool}> */
+    public static function ownerCases(): iterable
+    {
+        yield 'a running run whose worker lives' => [self::record(jobId: 5, status: 'running'), true, false];
+        yield 'a run that was stopped while its worker drains another' => [self::record(jobId: 5, status: 'canceled'), true, true];
+        yield 'a run that failed at its time limit' => [self::record(jobId: 5, status: 'failed'), true, true];
+        yield 'a run whose worker was killed' => [self::record(jobId: 5, status: 'running'), false, true];
+        yield 'a run that no longer exists' => [self::record(jobId: 5, status: null), true, true];
+        yield 'a process id another program took' => [self::record(jobId: 5, status: 'running', start: 'linux:other'), true, true];
+        yield 'a web request a minute ago' => [self::record(createdAt: gmdate('Y-m-d H:i:s', self::NOW - 60)), true, false];
+        yield 'a web request two hours ago' => [self::record(createdAt: gmdate('Y-m-d H:i:s', self::NOW - 7200)), true, true];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('ownerCases')]
+    public function testARecordIsOverOnceItsOwnerEnded(OwedTrashRecord $record, bool $alive, bool $over): void
+    {
+        $owners = new OwedTrashRecordOwners(static fn(int $pid): bool => $alive, static fn(int $pid): string => 'linux:mine');
+
+        self::assertSame($over, $owners->isOver($record, self::NOW));
+    }
+
+    public function testTheDutyQueuesTheTaskOnlyForARecordWhoseOwnerEnded(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')
+            ->with(['task_key' => TaskKeys::of(RecordTrashMovesSystemTask::class), 'trigger_source' => 'auto'])
+            ->willReturn(Result::successWithArray(['job_id' => 9]));
+
+        self::assertTrue($this->duty([self::record(jobId: 5, status: 'running')], self::createStub(TaskHandler::class), 0)->tick()->isNoOp());
+        self::assertTrue($this->duty([self::record(jobId: 5, status: 'canceled')], self::createStub(TaskHandler::class), 1)->tick()->isNoOp());
+        $duty = $this->duty([self::record(1, jobId: 5, status: 'running'), self::record(2, jobId: 6, status: 'canceled')], $handler, 0);
+        self::assertSame('owed-trash-records', $duty->name());
+        self::assertFalse($duty->tick()->isNoOp());
+        self::assertSame(15, $duty->secondsUntilNextTick());
+    }
+
+    public function testTheTaskSaysWhatEachEndedRunLeftAndLeavesARunningOne(): void
+    {
+        $records = [
+            self::record(1, jobId: 5, status: 'canceled', task: 'cb0081ea'),
+            self::record(2, jobId: 5, status: 'canceled', task: 'cb0081ea'),
+            self::record(3, jobId: 6, status: 'canceled', task: 'b03d51b3', held: '/tv/Show (2020)'),
+            self::record(4, jobId: 6, status: 'canceled', task: 'b03d51b3', held: '/tv/Show (2020)'),
+            self::record(5, jobId: 7, status: 'running', task: 'cb0081ea'),
+        ];
+        $settled = [];
+        $settler = self::createStub(OwedTrashRecordSettler::class);
+        $settler->method('settle')->willReturnCallback(static function (OwedTrashRecord $record) use (&$settled): Result {
+            $settled[] = $record->id;
+
+            return Result::successWithObject($record->heldTitlePath !== null ? OwedTrashSettlement::PutBack : OwedTrashSettlement::RecordedFile);
+        });
+        $task = new RecordTrashMovesSystemTask(
+            $this->records($records),
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $settler,
+            new TaskRegistry(),
+            new TaskDeadline(new SettableMonotonicClock()),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::noStagedRows(),
+        );
+
+        $outcome = $task->execute(new TaskExecutionContext(9, TaskKeys::of(RecordTrashMovesSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class))->getValue();
+
+        self::assertSame([1, 2, 3, 4], $settled);
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'Move to Trash #5 ended before it recorded 2 files it had moved to the trash. They are recorded now, so Trash lists them and Restore can put them back. '
+            . 'Delete Title #6 ended before it removed "Show (2020)" from its media manager, so the 2 files it had moved to the trash went back. Nothing of the title was deleted, and no list exclusion was added.',
+            $outcome->message,
+        );
+        self::assertTrue($outcome->notable);
+        self::assertFalse($outcome->withErrors);
+    }
+
+    /**
+     * A Join Video Parts run that stopped while it installed left part 1 in the trash and a Staged
+     * Files row that names the trash path, which Accept finishes from and Reject puts back from. The
+     * task leaves that record to the row, and the duty queues no task for it, so it does not ask
+     * again every 15 seconds while the row waits.
+     */
+    public function testARecordWhoseTrashPathAStagedRowHoldsIsLeftToTheRow(): void
+    {
+        $records = [self::record(1, jobId: 5, status: 'canceled', task: 'cb0081ea'), self::record(2, jobId: 6, status: 'canceled', task: '5819ec84')];
+        $held = self::createStub(StagedOutputRepository::class);
+        $held->method('heldTrashPathKeys')->willReturn(Result::successWithArray([PathNormalizer::onDiskKey('/trash/2') => true]));
+        $settled = [];
+        $settler = self::createStub(OwedTrashRecordSettler::class);
+        $settler->method('settle')->willReturnCallback(static function (OwedTrashRecord $record) use (&$settled): Result {
+            $settled[] = $record->id;
+
+            return Result::successWithObject(OwedTrashSettlement::RecordedFile);
+        });
+        $task = new RecordTrashMovesSystemTask(
+            $this->records($records),
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $settler,
+            new TaskRegistry(),
+            new TaskDeadline(new SettableMonotonicClock()),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            $held,
+        );
+
+        $ran = $task->execute(new TaskExecutionContext(9, TaskKeys::of(RecordTrashMovesSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($ran->isSuccess(), $ran->getMessage());
+        self::assertSame([1], $settled);
+
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('countActiveByTaskKey')->willReturn(Result::successWithInt(0));
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+        $duty = new OwedTrashRecordDuty(
+            $this->records([$records[1]]),
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $handler,
+            new TaskRegistry(),
+            $jobs,
+            new SettableMonotonicClock(),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            $held,
+        );
+        self::assertTrue($duty->tick()->isNoOp());
+    }
+
+    /** A Staged Files table that names no trash path. */
+    private static function noStagedRows(): StagedOutputRepository
+    {
+        $staged = self::createStub(StagedOutputRepository::class);
+        $staged->method('heldTrashPathKeys')->willReturn(Result::successWithArray([]));
+
+        return $staged;
+    }
+
+    /** @param list<OwedTrashRecord> $records */
+    private function duty(array $records, TaskHandler $handler, int $active): OwedTrashRecordDuty
+    {
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('countActiveByTaskKey')->willReturn(Result::successWithInt($active));
+
+        return new OwedTrashRecordDuty(
+            $this->records($records),
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $handler,
+            new TaskRegistry(),
+            $jobs,
+            new SettableMonotonicClock(),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::noStagedRows(),
+        );
+    }
+
+    /** @param list<OwedTrashRecord> $records */
+    private function records(array $records): OwedTrashRecords
+    {
+        $stub = self::createStub(OwedTrashRecords::class);
+        $stub->method('any')->willReturn(Result::successWithInt($records === [] ? 0 : 1));
+        $stub->method('after')->willReturnCallback(static fn(int $after): Result => Result::successWithArray(
+            array_values(array_filter($records, static fn(OwedTrashRecord $record): bool => $record->id > $after)),
+        ));
+
+        return $stub;
+    }
+
+    private static function record(
+        int $id = 1,
+        int $jobId = 0,
+        ?string $status = null,
+        string $task = '',
+        ?string $held = null,
+        string $start = 'linux:mine',
+        string $createdAt = '2026-11-25 10:00:00',
+    ): OwedTrashRecord {
+        return new OwedTrashRecord($id, '/trash/' . $id, '/tv/' . $id, '/tv/' . $id, '', 0, null, $held, $jobId, '', 4242, $start, $createdAt, $status, $task);
+    }
+}

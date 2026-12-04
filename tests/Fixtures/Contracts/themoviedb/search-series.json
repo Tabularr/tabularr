@@ -1,0 +1,56 @@
+{
+    "product": "themoviedb",
+    "case": "search-series",
+    "product_version": "3",
+    "recorded_at": "2026-11-15T01:49:14+00:00",
+    "why": "A series search by name and first air year.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/search/tv?query=Game%20of%20Thrones&language=en-US&include_adult=true&first_air_date_year=2011",
+        "query": {
+            "query": "Game of Thrones",
+            "language": "en-US",
+            "include_adult": "true",
+            "first_air_date_year": "2011"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sun, 15 Nov 2026 01:49:09 GMT"
+        },
+        "body": {
+            "page": 1,
+            "results": [
+                {
+                    "adult": false,
+                    "backdrop_path": "/zZqpAXxVSBtxV9qPBcscfXBcL2w.jpg",
+                    "genre_ids": [
+                        10765,
+                        18,
+                        10759
+                    ],
+                    "id": 1399,
+                    "origin_country": [
+                        "US"
+                    ],
+                    "original_language": "en",
+                    "original_name": "Yphx mt Sahjzwx",
+                    "overview": "Ibfip mqayk aevqfrvl nsagk xfs yibfipw qa kca vqfrvlln agkm fs Yibfipwm. Ykcaevqf vllnsag mxf iyibfi wmqay ca vqfr-llnsa kmx. Iyi fipwm a kcae qfrvlln agkm fsiyibf pw qay caevqfrv lnsag. Xfsiyi fip mqa, c evqfrvlln agkmxfsi ibfip mq ykcaevq, vll Sagkm'f Iyibf, wm ayk aevq rvllns gkmxfsi ibf pwmqay ca vqf vll sag mxfsiyi fipwmq.",
+                    "popularity": 172.498,
+                    "poster_path": "/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
+                    "first_air_date": "2011-04-17",
+                    "softcore": false,
+                    "name": "Game of Thrones",
+                    "vote_average": 8.5,
+                    "vote_count": 28182
+                }
+            ],
+            "total_pages": 1,
+            "total_results": 1
+        }
+    }
+}

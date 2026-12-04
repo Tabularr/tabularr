@@ -1,0 +1,381 @@
+{
+    "product": "emby",
+    "case": "libraries",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "/Library/VirtualFolders. Locations is a flat list of path STRINGS, not objects — the divergence from Plex that a shared reader gets wrong first.",
+    "trimmed": {
+        "/": 8
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Library/VirtualFolders",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:14 GMT"
+        },
+        "body": [
+            {
+                "Name": "Tybxc Ckntro",
+                "Locations": [
+                    "/fixtures/media/Videos/Rtyuq"
+                ],
+                "CollectionType": "movies",
+                "LibraryOptions": {
+                    "EnableArchiveMediaFiles": false,
+                    "EnablePhotos": true,
+                    "EnableRealtimeMonitor": false,
+                    "EnableMarkerDetection": false,
+                    "EnableMarkerDetectionDuringLibraryScan": false,
+                    "IntroDetectionFingerprintLength": 10,
+                    "EnableChapterImageExtraction": false,
+                    "ExtractChapterImagesDuringLibraryScan": false,
+                    "DownloadImagesInAdvance": false,
+                    "CacheImages": false,
+                    "ExcludeFromSearch": false,
+                    "EnablePlexIgnore": false,
+                    "PathInfos": [
+                        {
+                            "Path": "/fixtures/media/Videos/Rtyuq"
+                        }
+                    ],
+                    "IgnoreHiddenFiles": false,
+                    "IgnoreFileExtensions": [],
+                    "SaveLocalMetadata": false,
+                    "SaveMetadataHidden": false,
+                    "SaveLocalThumbnailSets": false,
+                    "ImportPlaylists": true,
+                    "EnableAutomaticSeriesGrouping": true,
+                    "ShareEmbeddedMusicAlbumImages": true,
+                    "EnableEmbeddedTitles": false,
+                    "EnableAudioResume": false,
+                    "AutoGenerateChapters": false,
+                    "MergeTopLevelFolders": false,
+                    "AutoGenerateChapterIntervalMinutes": 5,
+                    "AutomaticRefreshIntervalDays": 0,
+                    "PlaceholderMetadataRefreshIntervalDays": 0,
+                    "PreferredMetadataLanguage": "en",
+                    "PreferredImageLanguage": "en",
+                    "ContentType": "movies",
+                    "MetadataCountryCode": "US",
+                    "MetadataSavers": [],
+                    "DisabledLocalMetadataReaders": [
+                        "Nfo"
+                    ],
+                    "DisabledLyricsFetchers": [],
+                    "SaveLyricsWithMedia": true,
+                    "LyricsDownloadMaxAgeDays": 180,
+                    "LyricsFetcherOrder": [],
+                    "LyricsDownloadLanguages": [],
+                    "DisabledSubtitleFetchers": [
+                        "Open Subtitles"
+                    ],
+                    "SubtitleFetcherOrder": [],
+                    "SkipSubtitlesIfEmbeddedSubtitlesPresent": false,
+                    "SkipSubtitlesIfAudioTrackMatches": false,
+                    "SubtitleDownloadLanguages": [],
+                    "SubtitleDownloadMaxAgeDays": 14,
+                    "RequirePerfectSubtitleMatch": false,
+                    "SaveSubtitlesWithMedia": false,
+                    "ForcedSubtitlesOnly": false,
+                    "HearingImpairedSubtitlesOnly": false,
+                    "TypeOptions": [
+                        {
+                            "Type": "Movie",
+                            "MetadataFetchers": [
+                                "TheMovieDb",
+                                "TheTVDB"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [
+                                "TheMovieDb",
+                                "TheTVDB",
+                                "FanArt"
+                            ],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        }
+                    ],
+                    "CollapseSingleItemFolders": false,
+                    "ForceCollapseSingleItemFolders": false,
+                    "EnableAdultMetadata": false,
+                    "ImportCollections": false,
+                    "EnableMultiVersionByFiles": true,
+                    "EnableMultiVersionByMetadata": true,
+                    "EnableMultiPartItems": true,
+                    "MinCollectionItems": 2,
+                    "MinResumePct": 2,
+                    "MaxResumePct": 90,
+                    "MinResumeDurationSeconds": 120,
+                    "ThumbnailImagesIntervalSeconds": -1,
+                    "SampleIgnoreSize": 0
+                },
+                "ItemId": "77683",
+                "Id": "77683",
+                "Guid": "ad8d92f173beaecf43f36dec1093d7a1",
+                "PrimaryImageItemId": "77683",
+                "PrimaryImageTag": "70a5f852e112b6acd31f6d9dea2bdbfb"
+            },
+            {
+                "Name": "Pkjtt Nfojm",
+                "Locations": [
+                    "/fixtures/media/Hdeues/ANIME",
+                    "/fixtures/media/Hdeues/QOYYW-PZRE"
+                ],
+                "CollectionType": "tvshows",
+                "LibraryOptions": {
+                    "EnableArchiveMediaFiles": false,
+                    "EnablePhotos": true,
+                    "EnableRealtimeMonitor": false,
+                    "EnableMarkerDetection": false,
+                    "EnableMarkerDetectionDuringLibraryScan": false,
+                    "IntroDetectionFingerprintLength": 10,
+                    "EnableChapterImageExtraction": false,
+                    "ExtractChapterImagesDuringLibraryScan": false,
+                    "DownloadImagesInAdvance": false,
+                    "CacheImages": false,
+                    "ExcludeFromSearch": false,
+                    "EnablePlexIgnore": false,
+                    "PathInfos": [
+                        {
+                            "Path": "/fixtures/media/Hdeues/ANIME"
+                        },
+                        {
+                            "Path": "/fixtures/media/Hdeues/QOYYW-PZRE"
+                        }
+                    ],
+                    "IgnoreHiddenFiles": false,
+                    "IgnoreFileExtensions": [],
+                    "SaveLocalMetadata": false,
+                    "SaveMetadataHidden": false,
+                    "SaveLocalThumbnailSets": false,
+                    "ImportPlaylists": true,
+                    "EnableAutomaticSeriesGrouping": true,
+                    "ShareEmbeddedMusicAlbumImages": true,
+                    "EnableEmbeddedTitles": false,
+                    "EnableAudioResume": false,
+                    "AutoGenerateChapters": false,
+                    "MergeTopLevelFolders": false,
+                    "AutoGenerateChapterIntervalMinutes": 5,
+                    "AutomaticRefreshIntervalDays": 0,
+                    "PlaceholderMetadataRefreshIntervalDays": 0,
+                    "PreferredMetadataLanguage": "en",
+                    "PreferredImageLanguage": "en",
+                    "ContentType": "tvshows",
+                    "MetadataCountryCode": "US",
+                    "MetadataSavers": [],
+                    "DisabledLocalMetadataReaders": [
+                        "Nfo"
+                    ],
+                    "DisabledLyricsFetchers": [],
+                    "SaveLyricsWithMedia": true,
+                    "LyricsDownloadMaxAgeDays": 180,
+                    "LyricsFetcherOrder": [],
+                    "LyricsDownloadLanguages": [],
+                    "DisabledSubtitleFetchers": [
+                        "Open Subtitles"
+                    ],
+                    "SubtitleFetcherOrder": [],
+                    "SkipSubtitlesIfEmbeddedSubtitlesPresent": false,
+                    "SkipSubtitlesIfAudioTrackMatches": false,
+                    "SubtitleDownloadLanguages": [],
+                    "SubtitleDownloadMaxAgeDays": 14,
+                    "RequirePerfectSubtitleMatch": false,
+                    "SaveSubtitlesWithMedia": false,
+                    "ForcedSubtitlesOnly": false,
+                    "HearingImpairedSubtitlesOnly": false,
+                    "TypeOptions": [
+                        {
+                            "Type": "Series",
+                            "MetadataFetchers": [
+                                "TheTVDB",
+                                "TheMovieDb"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [
+                                "TheTVDB",
+                                "FanArt"
+                            ],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        },
+                        {
+                            "Type": "Season",
+                            "MetadataFetchers": [
+                                "TheTVDB"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [
+                                "TheTVDB"
+                            ],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        },
+                        {
+                            "Type": "Episode",
+                            "MetadataFetchers": [
+                                "TheTVDB"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        }
+                    ],
+                    "CollapseSingleItemFolders": false,
+                    "ForceCollapseSingleItemFolders": false,
+                    "EnableAdultMetadata": false,
+                    "ImportCollections": false,
+                    "EnableMultiVersionByFiles": true,
+                    "EnableMultiVersionByMetadata": true,
+                    "EnableMultiPartItems": true,
+                    "MinCollectionItems": 2,
+                    "MinResumePct": 2,
+                    "MaxResumePct": 90,
+                    "MinResumeDurationSeconds": 120,
+                    "ThumbnailImagesIntervalSeconds": -1,
+                    "SampleIgnoreSize": 0
+                },
+                "ItemId": "3",
+                "Id": "3",
+                "Guid": "ca1cf1d9f4d86ca7fc52fbf908d8219b",
+                "PrimaryImageItemId": "3",
+                "PrimaryImageTag": "d1c8b78096794ceebadaf5d1fdf3af4f"
+            },
+            {
+                "Name": "Mpqzbeiecfj Tdrnk",
+                "Locations": [
+                    "/fixtures/media/Hdeues/TOOYXQQKGOS",
+                    "/fixtures/media/Hdeues/LWAREKAFFQJ-AV",
+                    "/fixtures/media/Hdeues/ZVLCKXNUAHV-EQ"
+                ],
+                "CollectionType": "tvshows",
+                "LibraryOptions": {
+                    "EnableArchiveMediaFiles": false,
+                    "EnablePhotos": true,
+                    "EnableRealtimeMonitor": false,
+                    "EnableMarkerDetection": false,
+                    "EnableMarkerDetectionDuringLibraryScan": false,
+                    "IntroDetectionFingerprintLength": 10,
+                    "EnableChapterImageExtraction": false,
+                    "ExtractChapterImagesDuringLibraryScan": false,
+                    "DownloadImagesInAdvance": false,
+                    "CacheImages": false,
+                    "ExcludeFromSearch": false,
+                    "EnablePlexIgnore": false,
+                    "PathInfos": [
+                        {
+                            "Path": "/fixtures/media/Hdeues/TOOYXQQKGOS"
+                        },
+                        {
+                            "Path": "/fixtures/media/Hdeues/LWAREKAFFQJ-AV"
+                        },
+                        {
+                            "Path": "/fixtures/media/Hdeues/ZVLCKXNUAHV-EQ"
+                        }
+                    ],
+                    "IgnoreHiddenFiles": false,
+                    "IgnoreFileExtensions": [],
+                    "SaveLocalMetadata": false,
+                    "SaveMetadataHidden": false,
+                    "SaveLocalThumbnailSets": false,
+                    "ImportPlaylists": true,
+                    "EnableAutomaticSeriesGrouping": true,
+                    "ShareEmbeddedMusicAlbumImages": true,
+                    "EnableEmbeddedTitles": false,
+                    "EnableAudioResume": false,
+                    "AutoGenerateChapters": false,
+                    "MergeTopLevelFolders": false,
+                    "AutoGenerateChapterIntervalMinutes": 5,
+                    "AutomaticRefreshIntervalDays": 0,
+                    "PlaceholderMetadataRefreshIntervalDays": 0,
+                    "PreferredMetadataLanguage": "en",
+                    "PreferredImageLanguage": "en",
+                    "ContentType": "tvshows",
+                    "MetadataCountryCode": "US",
+                    "MetadataSavers": [],
+                    "DisabledLocalMetadataReaders": [
+                        "Nfo"
+                    ],
+                    "DisabledLyricsFetchers": [],
+                    "SaveLyricsWithMedia": true,
+                    "LyricsDownloadMaxAgeDays": 180,
+                    "LyricsFetcherOrder": [],
+                    "LyricsDownloadLanguages": [],
+                    "DisabledSubtitleFetchers": [
+                        "Open Subtitles"
+                    ],
+                    "SubtitleFetcherOrder": [],
+                    "SkipSubtitlesIfEmbeddedSubtitlesPresent": false,
+                    "SkipSubtitlesIfAudioTrackMatches": false,
+                    "SubtitleDownloadLanguages": [],
+                    "SubtitleDownloadMaxAgeDays": 180,
+                    "RequirePerfectSubtitleMatch": true,
+                    "SaveSubtitlesWithMedia": false,
+                    "ForcedSubtitlesOnly": false,
+                    "HearingImpairedSubtitlesOnly": false,
+                    "TypeOptions": [
+                        {
+                            "Type": "Series",
+                            "MetadataFetchers": [
+                                "TheTVDB",
+                                "TheMovieDb"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [
+                                "TheTVDB"
+                            ],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        },
+                        {
+                            "Type": "Season",
+                            "MetadataFetchers": [
+                                "TheTVDB"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [
+                                "TheTVDB"
+                            ],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        },
+                        {
+                            "Type": "Episode",
+                            "MetadataFetchers": [
+                                "TheTVDB"
+                            ],
+                            "MetadataFetcherOrder": [],
+                            "ImageFetchers": [],
+                            "ImageFetcherOrder": [],
+                            "ImageOptions": []
+                        }
+                    ],
+                    "CollapseSingleItemFolders": false,
+                    "ForceCollapseSingleItemFolders": false,
+                    "EnableAdultMetadata": false,
+                    "ImportCollections": false,
+                    "EnableMultiVersionByFiles": true,
+                    "EnableMultiVersionByMetadata": true,
+                    "EnableMultiPartItems": true,
+                    "MinCollectionItems": 2,
+                    "MinResumePct": 2,
+                    "MaxResumePct": 90,
+                    "MinResumeDurationSeconds": 120,
+                    "ThumbnailImagesIntervalSeconds": -1,
+                    "SampleIgnoreSize": 314572800
+                },
+                "ItemId": "1036524",
+                "Id": "1036524",
+                "Guid": "5cd33a964bd384b764eb7ef3cef170f1",
+                "PrimaryImageItemId": "1036524",
+                "PrimaryImageTag": "dffa6da1c78936cde22748bcf112f62e"
+            }
+        ]
+    }
+}

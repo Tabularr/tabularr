@@ -1,0 +1,114 @@
+// Infection (https://infection.github.io) — automates the mutation check that
+// docs/CODING_STANDARDS.md § Testing has always required by hand: break the
+// production line a test claims to cover and see whether the suite notices.
+//
+// This file is tuned for CHANGED-FILES use, not whole-tree use. Run it through
+// `composer mutate` (see composer.json), which adds the git-diff scoping and the
+// coverage driver. A whole-tree run is not the intended workflow — src/ is far
+// too large for one. docs/MUTATION_TESTING.md "Running it" gives the workflow.
+{
+    "$schema": "../vendor/infection/infection/resources/schema.json",
+
+    // Infection resolves every path here against this file's folder, tools/, so each one
+    // climbs to the repository root. `tools/mutate.php` passes this file by name.
+
+    // Scoped to src/ and tools/. bin/ and web/ are entry points and server-rendered views:
+    // Infection has no meaningful test mapping for either.
+    //
+    // tools/ is here because some of its files are library halves with real unit tests, such
+    // as mutate-resolve.php (MutateResolveTest) and subcleaner-scoring.php
+    // (SubcleanerScoringTest). Code that a test claims to cover is code this repository
+    // mutation-proves. An entry-point half alongside them, such as mutate.php, has no mirrored
+    // test, so a run pointed at one refuses with "no mirrored test file found" rather than
+    // reporting a clean sweep.
+    //
+    // Note what this does NOT do: it does not narrow the initial run's COVERAGE scope.
+    // With PHPUnit >= 12 Infection preserves phpunit.xml.dist's own <source> verbatim
+    // (InitialConfigBuilder passes an empty filtered-file list, and
+    // XmlConfigurationManipulator::addOrUpdateCoverageNodes() then returns early), so
+    // coverage is computed over src + bin + web whatever is written here. That costs
+    // nothing worth chasing — Infection passes --exclude-source-from-xml-coverage, which
+    // brings the report to 0.7s.
+    "source": {
+        "directories": [
+            "../src",
+            "../tools"
+        ]
+    },
+
+    // `json` is what `tools/mutate.php --capture`/`--compare` read, and it is the only
+    // one of the three that can answer "did this test kill that mutant?". `summary.log` is
+    // counts, and counts move for two unrelated reasons at once: a new test kills mutants
+    // AND reaches lines that had none, so the escape total can rise off a good change.
+    // `escaped.log` is prose in three sections (trap 11). Only the JSON report carries each
+    // mutant's file, line, mutator name and mutated source, which is what a keyed diff needs.
+    "logs": {
+        "text": "../var/local/infection/escaped.log",
+        "summary": "../var/local/infection/summary.log",
+        "json": "../var/local/infection/mutants.json"
+    },
+
+    // Gitignored (var/local/), same as the gate snapshots.
+    "tmpDir": "../var/local/infection/tmp",
+
+    "testFramework": "phpunit",
+
+    // phpunit.xml.dist stays at the repository root.
+    "phpUnit": {
+        "configDir": ".."
+    },
+
+    // phpunit.xml.dist sets executionOrder="depends,defects"; Infection refuses to
+    // run against a non-deterministic order and says so. Do NOT add --configuration
+    // here — Infection generates its own config from phpunit.xml.dist and passes it,
+    // and a second --configuration makes PHPUnit fail with "cannot be used more
+    // than once", which surfaces as an unexplained initial-test-run failure.
+    "testFrameworkOptions": "--order-by=default",
+
+    // Default is 10s, which is fine on an idle box but not on a shared one. A mutant
+    // that times out is scored as KILLED, so an overloaded machine silently reports a
+    // better score than it earned — a contended run of src/Core/Utils timed out 1829
+    // of 2784 mutants and reported 100% MSI. 60s keeps that failure mode out of reach.
+    "timeout": 60,
+
+    "mutators": {
+        "@default": true,
+
+        // A logger line builds its message by concatenation, and each one generates
+        // four-plus Concat/ConcatOperandRemoval mutants that no test can ever kill,
+        // because the suite does not assert log text. Left on, they were 15-29% of all
+        // escapes across three runs.
+        //
+        // Anchored on the logger, not on the method name. A pattern on the method name
+        //   alone also matches lines that are not logging, such as a controller's
+        //   `$this->error('Invalid CSRF token.', 403)`, and leaves them unmutated.
+        //
+        //   The receiver forms in this tree are `$this->logger->` and a local
+        //   `$logger->`. Three more in WebKernel go through
+        //   `resolve($container, LoggerInterface::class)->error(...)` and are NOT matched
+        //   — three lines of log-text noise, which is cheaper than a pattern that has to
+        //   know about the container.
+        //
+        // The option is line-scoped. DiffSourceCodeMatcher wraps each
+        //   pattern as `^-\s*<pattern>$` with the `m` flag and runs it over the diff, so
+        //   only the line carrying the call is ignored — the continuation lines of the
+        //   multi-line logger calls here still produce Concat mutants. No configuration
+        //   removes them, so they are read and dismissed. Hence the `.*` on both ends of
+        //   every pattern below: they must match a whole line to match at all.
+        //
+        // `->resultHandler->log(` is on this list. Nearly every such line is the
+        //   entire statement (`$this->resultHandler->log($result, __METHOD__);`), and
+        //   MethodCallRemoval on one is unkillable by construction: `Result::log()`
+        //   returns `$this`, so removing it changes no value — only the log line and the
+        //   handled-mark, and the mark is enforced by PHPStan (ResultMustBeHandledRule),
+        //   never observed at runtime.
+        //   The chained form, `$x = $this->foo($bar)->log($this->resultHandler, ...)`,
+        //   is deliberately not here: that line also carries the real
+        //   production call, and a line-scoped ignore would blind `foo($bar)` with it.
+        "global-ignoreSourceCodeByRegex": [
+            ".*->logger->(debug|verbose|info|notice|warning|error|echo|log|logThrowable)\\(.*",
+            ".*\\$logger->(debug|verbose|info|notice|warning|error|echo|log|logThrowable)\\(.*",
+            ".*->resultHandler->log\\(.*"
+        ]
+    }
+}

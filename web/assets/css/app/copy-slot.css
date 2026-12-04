@@ -1,0 +1,62 @@
+/* The copy slot: a value with a button after it that copies it. The button is the
+   `clipboard.copy` action, and its `data-copy-text` is what it copies.
+
+   The button shows when the pointer is over the value, and always to the keyboard. It grows
+   into its slot and then fades in, so the value beside it slides over rather than jumps, and a
+   short delay on the way in lets a pointer cross a row of values without opening each slot.
+
+   An ancestor's `data-copy-buttons="1"` shows every button. `--copy-slot-hover` is the
+   button's ground under the pointer, which a feature sets on artwork. */
+
+.copy-slot {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.copy-slot__button {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 0;
+    height: 20px;
+    margin-left: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font-size: var(--text-micro);
+    opacity: 0;
+    cursor: pointer;
+    transition: width 0.15s ease, margin-left 0.15s ease, opacity 0.1s ease;
+}
+
+.copy-slot:hover > .copy-slot__button,
+.copy-slot:focus-within > .copy-slot__button,
+[data-copy-buttons="1"] .copy-slot__button {
+    width: 20px;
+    margin-left: var(--space-2);
+    opacity: 0.75;
+    transition: width 0.15s ease-out 0.08s, margin-left 0.15s ease-out 0.08s, opacity 0.15s ease-out 0.16s;
+}
+
+.copy-slot__button:hover,
+.copy-slot__button:focus-visible {
+    background: var(--copy-slot-hover, var(--bg-hover));
+    opacity: 1;
+}
+
+.copy-slot__button:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .copy-slot__button,
+    .copy-slot:hover > .copy-slot__button,
+    .copy-slot:focus-within > .copy-slot__button {
+        transition: none;
+    }
+}

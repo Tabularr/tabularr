@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Utils\DateFormatter;
+use App\Core\Utils\LanguageFlags;
+use App\Web\Config\Icon;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\FlagIcon;
+use App\Web\Presenters\NewSubtitlePageRow;
+use App\Web\Presenters\NewSubtitleRowText;
+use App\Web\Presenters\NewSubtitlesView;
+use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\TrackFlag;
+use App\Web\Presenters\ViewEscape;
+use App\Web\Services\AutomaticIcon;
+
+/**
+ * One row of New Subtitles: its box, the subtitle as Edit Subtitles draws a track, its episode,
+ * its language with its flag, its flags, where it came from and when, its alerts, and its
+ * buttons.
+ *
+ * A waiting row has Review, Move to Trash for a file, and Checked, or Still Fits the Video
+ * after its video changed from outside Tabularr. A waiting file a subtitle manager such as Bazarr
+ * reported also has Delete and Blacklist, which asks first, and Ask Bazarr to Sync beside a timing
+ * alert, while a subtitle manager connection is turned on. While such a request is on its way the
+ * row says that it waits for the subtitle manager, and once a sync ended it says what the sync
+ * moved, with Compare. A file whose subtitle manager's history the background has not read yet
+ * says so where the provider and the score go. An ignored row has Review and Stop Ignoring,
+ * and a checked row, crossed out, has Review alone. A row just ignored, which the Waiting list
+ * draws in its place after Ignore in Edit Subtitles or in another tab, is crossed out as a
+ * checked row is and wears the Ignored badge where a checked row wears Checked. Review opens Edit Subtitles on the subtitle,
+ * checked and previewed, with the strip that says why it waits. Every cell starts at the row's
+ * top, and below 960 pixels the episode, the language, the flags, and the source fold into a
+ * second line, which `.ns-facts` wraps.
+ *
+ * @param NewSubtitlePageRow $pageRow
+ * @param DateFormatter|null $dateFormatter The per-request template global.
+ * @param bool               $oob           Whether the row replaces itself out of band, as a mark answers.
+ */
+
+/** @var NewSubtitlePageRow $pageRow */
+$row = $pageRow->listing;
+$formatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
+$when = static fn(?string $at): string => $formatter !== null ? $formatter->eventHtml($at) : ViewEscape::escape((string) $at);
+$checked = $pageRow->status === NewSubtitlesView::Checked;
+$ignored = $pageRow->status === NewSubtitlesView::Ignored;
+$waiting = $pageRow->status === NewSubtitlesView::Waiting;
+$justIgnored = $ignored && $pageRow->justMarked;
+$name = NewSubtitleRowText::file($row);
+$episode = NewSubtitleRowText::episode($row);
+$stillInSync = $waiting && NewSubtitleRowText::offersStillInSync($row);
+$reviewUrl = $pageRow->reviewUrl();
+$trashUrl = $pageRow->trashUrl();
+$manager = $pageRow->managerName();
+$askVals = static fn(string $action): string => ViewEscape::jsonAttribute(['ids[]' => (string) $row->id, 'action' => $action]);
+// A request Library Access refuses, as Read Only does, draws as a button that is off, which says
+// why and sends nothing.
+$refused = $pageRow->refusal !== '' ? ' disabled data-tooltip="' . ViewEscape::escape($pageRow->refusal) . '"' : '';
+$askSync = $refused !== ''
+    ? '<button type="button" class="btn btn--xs" data-row-action="ask-sync"' . $refused . '>' . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>'
+    : '<button type="button" class="btn btn--xs" hx-post="/ui/new-subtitles/ask" hx-vals="' . $askVals('resync') . '" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="ask-sync"'
+        . ' data-tooltip="' . ViewEscape::escape('Ask ' . $manager . ' to sync this subtitle with the sound of its video, which takes about a minute') . '">'
+        . Icon::SubtitleAskSync->html() . ' Ask Bazarr to Sync</button>';
+$requestLine = $pageRow->requestLine();
+// A flag's box opens and closes around its icon, which the template writes between them, and
+// says the flag's name only while the flag is on.
+// Every flag that is on lights in the teal, and Forced carries the modifier that lights it in the gold.
+$flagStart = static fn(TrackFlag $flag, bool $on): string => '<span class="sm-flag'
+    . ($flag === TrackFlag::Forced ? ' sm-flag--forced' : '')
+    . ($on ? ' is-on' : '') . '"' . ($on ? ' data-tooltip="' . ViewEscape::escape($flag->title()) . '"' : '') . '>';
+$flagEnd = static fn(bool $on, string $title): string => ($on ? '<span class="sr-only">' . ViewEscape::escape($title) . '</span>' : '') . '</span>';
+$flagSpec = $pageRow->languageCode !== '' ? AutomaticIcon::LanguageFlag->iconSpec($pageRow->languageCode, new LanguageFlags()) : null;
+$markVals = ViewEscape::jsonAttribute(['ids[]' => (string) $row->id, 'kind' => $stillInSync ? 'still_in_sync' : 'marked']);
+$whenHtml = match (true) {
+    $justIgnored => 'Ignored just now',
+    $pageRow->justMarked => 'Checked just now',
+    $ignored => 'Ignored ' . $when($pageRow->ignoredAt),
+    $checked => 'Checked ' . $when($row->checkedAt),
+    default => $when($row->listedAt),
+};
+?>
+<div class="ns-row<?= $checked || $justIgnored ? ' is-checked' : '' ?>" id="new-subtitle-<?= ViewEscape::escape($row->id) ?>" data-new-subtitle-row data-id="<?= ViewEscape::escape($row->id) ?>"<?= $pageRow->justMarked ? ' data-just-marked' : '' ?>
+     data-track="<?= $row->isTrack() ? '1' : '0' ?>" data-group="<?= ViewEscape::escape($row->groupKey()) ?>" data-review-url="<?= ViewEscape::escape($reviewUrl) ?>"<?= $pageRow->readsAfterDrawing() ? ' data-unread' : '' ?><?= $pageRow->factsWaitUrl === '' ? '' : ' data-facts-wait="' . ViewEscape::escape($pageRow->factsWaitUrl) . '" data-facts-video="' . ViewEscape::escape($pageRow->factsWaitVideo ?? $row->mediaFileId) . '"' ?>
+     <?= ($oob ?? false) ? 'hx-swap-oob="outerHTML"' : '' ?><?= RowMenu::row('new-subtitle', $name) ?><?= $row->isTrack() ? '' : RowMenu::paths([['path' => $row->filePath, 'folder' => false]]) ?>>
+    <span class="ns-cell-check">
+        <?php if (!$ignored): ?>
+            <label class="checkbox-hit-area"><input type="checkbox" class="ns-select" name="ids[]" value="<?= ViewEscape::escape($row->id) ?>" data-action-change="new-subtitles.select"
+                   aria-label="Select <?= ViewEscape::escape(($episode !== '' ? $episode . ', ' : '') . $name) ?>"<?= $waiting ? '' : ' disabled' ?>><span class="checkbox-hit-area__ring"></span></label>
+        <?php endif; ?>
+    </span>
+    <span class="sm-nm ns-subtitle">
+        <?php if ($row->isTrack()): ?>
+            <span data-tooltip="A subtitle track inside the video"><?= Icon::SubtitleEmbedded->html('sm-origin sm-origin--embedded') ?><span class="sr-only">Track inside the video,</span></span>
+            <span class="sm-tn" data-tooltip="Track number"><span class="sr-only">track </span><?= ViewEscape::escape((string) $row->trackNumber) ?></span>
+            <?php if ($pageRow->trackTitle !== ''): ?>
+                <span class="sm-t ns-name"><?= ViewEscape::escape($pageRow->trackTitle) ?></span>
+            <?php else: ?>
+                <span class="sm-t ns-name is-none">No title</span>
+            <?php endif; ?>
+        <?php else: ?>
+            <span class="sm-origin" data-tooltip="A subtitle file beside the video"><?= FileIcon::forFile($row->fileName) ?></span>
+            <span class="sm-tn sm-tn--file" data-tooltip="Subtitle file" aria-hidden="true"><?= Icon::SubtitleFile->html() ?></span>
+            <span class="sm-t ns-name">External Subtitle</span>
+            <button type="button" class="ns-copy" data-action="new-subtitles.copy-path" data-path="<?= ViewEscape::escape($row->filePath) ?>"
+                    data-tooltip="Copy the full path: <?= ViewEscape::escape($row->filePath) ?>" aria-label="Copy the full path of this subtitle file, <?= ViewEscape::escape($row->filePath) ?>">
+                <?= Icon::CopyOutline->html() ?>
+            </button>
+        <?php endif; ?>
+    </span>
+    <span class="ns-facts">
+        <span class="ns-episode"><?php if ($episode !== ''): ?><span class="ns-episode-code"><?= ViewEscape::escape($episode) ?></span><?php if ($pageRow->episodeTitle !== ''): ?><span class="ns-episode-title"><?= ViewEscape::escape($pageRow->episodeTitle) ?></span><?php endif; ?><?php endif; ?></span>
+        <span class="ns-lang">
+            <?php if ($pageRow->languageCode === ''): ?>
+                <span class="sm-muted">No language</span>
+            <?php else: ?>
+                <?= $flagSpec === null ? '' : (FlagIcon::renderFlagImg($flagSpec, $pageRow->languageName, nameBeside: true) ?? '') ?><span><?= ViewEscape::escape($pageRow->languageName) ?></span>
+            <?php endif; ?>
+        </span>
+        <span class="sm-ty ns-flags">
+            <?php foreach ($pageRow->flags() as ['flag' => $flag, 'on' => $on]): ?>
+                <?= $flagStart($flag, $on) ?><i class="fa-solid <?= ViewEscape::escape($flag->glyph()) ?>" aria-hidden="true"></i><?= $flagEnd($on, $flag->title()) ?>
+            <?php endforeach; ?>
+        </span>
+        <span class="ns-source">
+            <span class="ns-source-what"><?= Icon::ofSubtitleSource($row->source)->html() ?> <?= ViewEscape::escape(NewSubtitleRowText::sourceLabel($row->source)) ?></span>
+            <?php // The provider and the score the subtitle manager recorded, with what the subtitle matched in its tooltip.?>
+            <?php $download = $pageRow->downloadText(); ?>
+            <?php if ($download !== null): ?>
+                <span class="ns-download" data-tooltip="<?= ViewEscape::escape($download->sentence()) ?>" tabindex="0" aria-label="<?= ViewEscape::escape($download->sentence()) ?>"><?= ViewEscape::escape($download->line()) ?></span>
+                <?php if ($download->syncLine() !== ''): ?>
+                    <span class="ns-download" data-tooltip="<?= ViewEscape::escape($download->syncSentence()) ?>" tabindex="0" aria-label="<?= ViewEscape::escape($download->syncSentence()) ?>"><?= ViewEscape::escape($download->syncLine()) ?></span>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php // While the background reads the subtitle manager's history, a short wait sits on the line of when, so the row keeps the height a read that found nothing gives it, and the row draws again when the read lands.?>
+            <?php // A read no subtitle manager answered says so in place of the hourglass, with when Tabularr asks again in the tooltip.?>
+            <?php
+            $waitLine = $download === null ? $pageRow->downloadWaitLine() : '';
+            $failed = $waitLine !== '' && $pageRow->downloadFailed();
+            $againTime = $formatter?->dateAndTime($pageRow->downloadAgainAt)['time'] ?? (string) $pageRow->downloadAgainAt;
+            $waitSentence = $failed ? $pageRow->downloadAgainSentence($againTime) : $pageRow->downloadWaitSentence();
+            ?>
+            <span class="ns-when<?= $waitLine === '' ? '' : ' ns-when--waiting' ?>"><?= $whenHtml ?><?php if ($waitLine !== ''): ?><span class="ns-download ns-download--waiting<?= $failed ? ' ns-download--failed' : '' ?>" data-download-owed data-tooltip="<?= ViewEscape::escape($waitSentence) ?>" tabindex="0" aria-label="<?= ViewEscape::escape($waitSentence) ?>"><?= $failed ? Icon::StatusWarning->html() : Icon::SubtitleDownloadWaiting->html() ?> <?= ViewEscape::escape($waitLine) ?></span><?php endif; ?></span>
+        </span>
+    </span>
+    <span class="ns-alerts">
+        <?php if ($checked): ?>
+            <?php // A checked row says so as a state, in the badge every state takes, so it does not read as a second Checked button.?>
+            <?= Badge::html('Checked', BadgeTone::Success, small: true) ?>
+        <?php elseif ($justIgnored): ?>
+            <?= Badge::html('Ignored', small: true) ?>
+        <?php else: ?>
+            <?php if ($pageRow->alerts->isQuiet()): ?>
+                <span class="ns-ok" data-tooltip="<?= ViewEscape::escape($pageRow->alerts->measured) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape('Nothing asks for a look. ' . $pageRow->alerts->measured) ?>"><?= Icon::SubtitleNothingToSay->html() ?></span>
+            <?php endif; ?>
+            <?php foreach ($pageRow->alerts->alerts as $alert): ?>
+                <span class="ns-alert" data-tooltip="<?= ViewEscape::escape($alert->sentence) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alert->sentence) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></span>
+                <?php if ($alert->opensBasicSync() && $waiting): ?>
+                    <button type="button" class="btn btn--xs" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs)) ?>"
+                            data-tooltip="<?= ViewEscape::escape($alert->basicSyncTooltip()) ?>">
+                        <?= Icon::SubtitleBasicSync->html() ?> Basic Sync
+                    </button>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <?php if ($pageRow->waitsForManager()): ?>
+                <span class="ns-request ns-request--waiting" role="status"><?= Icon::BusySpinner->html('fa-spin') ?> <?= ViewEscape::escape($requestLine) ?></span>
+            <?php elseif ($pageRow->requestFailed()): ?>
+                <span class="ns-alert" data-tooltip="<?= ViewEscape::escape($requestLine) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape($pageRow->requestFailedLabel() . '. ' . $requestLine) ?>"><?= Badge::html($pageRow->requestFailedLabel(), BadgeTone::Danger, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></span>
+            <?php elseif ($requestLine !== ''): ?>
+                <span class="ns-request"><?= ViewEscape::escape($requestLine) ?></span>
+                <?php if ($pageRow->syncCompareUrl() !== ''): ?>
+                    <button type="button" class="btn btn--xs" hx-get="<?= ViewEscape::escape($pageRow->syncCompareUrl()) ?>" hx-target="#task-log-modal-anchor" hx-swap="innerHTML" data-row-action="compare-sync"
+                            data-tooltip="<?= ViewEscape::escape('Compare the subtitle before and after ' . $manager . "'s sync") ?>"><?= Icon::CompareVersions->html() ?> Compare</button>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php if ($waiting && $pageRow->offersResync() && $pageRow->alerts->opensBasicSync()): ?>
+                <?= $askSync ?>
+            <?php endif; ?>
+        <?php endif; ?>
+    </span>
+    <span class="ns-actions">
+        <button type="button" class="btn btn--sm" data-tooltip="Play this subtitle with its video in Edit Subtitles" aria-label="Review"
+                data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($reviewUrl) ?>" data-row-action="review"><?= Icon::SubtitleReview->html() ?><span class="ns-btn-label">Review</span></button>
+        <?php if ($ignored): ?>
+            <button type="button" class="btn btn--sm" data-tooltip="List this subtitle on Waiting again" aria-label="Stop Ignoring"
+                    hx-post="/ui/new-subtitles/stop-ignoring" hx-vals="<?= ViewEscape::jsonAttribute(['ids[]' => (string) $row->id]) ?>" hx-include="#new-subtitles-filters" hx-target="#new-subtitles" hx-swap="innerHTML" data-row-action="stop-ignoring"><?= Icon::SubtitleStopIgnoring->html() ?><span class="ns-btn-label">Stop Ignoring</span></button>
+        <?php elseif ($waiting): ?>
+            <?php if ($pageRow->offersReject()): ?>
+                <?php if ($refused !== ''): ?>
+                    <button type="button" class="btn btn--sm btn--danger ns-icon-btn" data-row-action="blacklist"<?= $refused ?> aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
+                <?php else: ?>
+                    <button type="button" class="btn btn--sm btn--danger ns-icon-btn" hx-post="/ui/new-subtitles/ask" hx-vals="<?= $askVals('reject') ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML"
+                            hx-confirm="<?= ViewEscape::escape($manager . ' deletes this subtitle file, keeps it on its blacklist so it is never downloaded again, and searches for another subtitle for the video. The subtitle it finds arrives on this page.') ?>"
+                            data-confirm-title="Delete and Blacklist This Subtitle?" data-confirm-variant="danger" data-confirm-ok="Delete and Blacklist"
+                            data-row-action="blacklist" data-tooltip="<?= ViewEscape::escape('Ask ' . $manager . ' to delete this subtitle, blacklist it, and search for another') ?>" aria-label="Delete and Blacklist"><?= Icon::SubtitleBlacklist->html() ?></button>
+                <?php endif; ?>
+            <?php endif; ?>
+            <?php if ($row->isTrack()): ?>
+                <span class="ns-no-trash" aria-hidden="true"></span>
+            <?php else: ?>
+                <button type="button" class="btn btn--sm btn--danger ns-icon-btn" data-action="new-subtitles.open" data-url="<?= ViewEscape::escape($trashUrl) ?>"
+                        data-row-action="trash" data-tooltip="Move this subtitle file to the trash" aria-label="Move to Trash"><?= Icon::DeleteItem->html() ?></button>
+            <?php endif; ?>
+            <?php if ($stillInSync): ?>
+                <button type="button" class="btn btn--sm btn--primary" data-tooltip="Mark this subtitle as still fitting the changed video" aria-label="Still Fits the Video"
+                        hx-post="/ui/new-subtitles/check" hx-vals="<?= $markVals ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="still-in-sync"><?= Icon::SubtitleStillInSync->html() ?><span class="ns-btn-label">Still Fits the Video</span></button>
+            <?php else: ?>
+                <button type="button" class="btn btn--sm btn--primary" data-tooltip="Mark this subtitle as checked, which takes it off Waiting" aria-label="Checked"
+                        hx-post="/ui/new-subtitles/check" hx-vals="<?= $markVals ?>" hx-target="#new-subtitles-sink" hx-swap="innerHTML" data-row-action="mark-checked"><?= Icon::SubtitleMarkChecked->html() ?><span class="ns-btn-label">Checked</span></button>
+            <?php endif; ?>
+        <?php endif; ?>
+    </span>
+</div>

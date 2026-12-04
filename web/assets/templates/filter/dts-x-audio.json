@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "DTS:X Audio",
+  "category": "Audio",
+  "description": "Finds audio with the XLL X extension.",
+  "keywords": ["DTS:X", "immersive", "objects"],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "field": "format_additional_features",
+        "operator": "contains",
+        "values": [
+          "XLL X"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

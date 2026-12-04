@@ -1,0 +1,29 @@
+{
+    "product": "emby",
+    "case": "items-by-ids-albums",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The Emby MusicAlbum trap. `/Items?Ids=…&UserId=…` returns EVERY id for Series/Season/Movie/Audio and ZERO items for MusicAlbum on Emby — HTTP 200, TotalRecordCount 0, no error. Both requests the client makes are recorded: the one with a user context and the retry without.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Items?Ids=967503%2C1014443%2C1007230&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CDateCreated%2CDateModified%2CSortName%2CProductionYear%2CRemoteTrailers%2CTags%2CTagItems%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount&UserId=00000000000000000000000000000001",
+        "query": {
+            "Ids": "967503,1014443,1007230",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:49 GMT"
+        },
+        "body": {
+            "Items": [],
+            "TotalRecordCount": 0
+        }
+    }
+}

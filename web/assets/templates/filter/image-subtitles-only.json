@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Image Subtitles Only",
+  "category": "Subtitles",
+  "description": "Finds video whose subtitle tracks are all PGS, VobSub, or another image format, with no text subtitle to search or restyle.",
+  "keywords": [
+    "bitmap",
+    "PGS",
+    "VobSub",
+    "OCR",
+    "captions"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "text",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "PGS",
+          "VobSub",
+          "DVB Subtitle",
+          "RLE"
+        ]
+      },
+      {
+        "source": "text",
+        "field": "format",
+        "operator": "neq",
+        "values": [
+          "UTF-8",
+          "SubRip",
+          "ASS",
+          "SSA",
+          "S_TEXT/WEBVTT",
+          "Timed Text",
+          "EIA-608",
+          "EIA-708",
+          "TTML"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

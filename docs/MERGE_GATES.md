@@ -1,0 +1,515 @@
+---
+covers:
+  - tools/gate.php
+  - tools/gate
+  - tools/docs-affected.php
+  - deploy/git-hooks
+---
+
+# Merge gates
+
+A branch lands on `master` through one command, `php tools/gate.php land`. It builds the merge
+commit beside `master`, tests that commit, and moves `master` to it when the merge has no failure
+that `master` does not have. A branch that fails leaves `master` and its checkout as they were.
+
+There is no baseline to capture. A failure is compared with `master` when one happens, and only
+that failure is run there.
+
+## The commands
+
+| Command | What it does |
+|---|---|
+| `php tools/gate.php land <branch> --message="..."` | Queues the branch, tests its merge, and moves `master` to it. |
+| `php tools/gate.php status` | Shows the landing at work, the branches that wait, the checks, the last landings, the last failure, each test that failed beside other work and passed alone since 2026-11-24 15:59 UTC, with how often, and how much memory PHPStan used at the last landing. |
+| `php tools/gate.php stop [<branch>]` | Ends the landing of the branch this worktree is on. With a branch it ends that branch's landing, or takes the branch out of the line. |
+| `php tools/gate.php check [--keep-going] [<test file>]...` | Runs the guards, the tests that name what this worktree changed, or the test files named, and the tools on the changed files, to the first failure. `--keep-going` runs them all. |
+
+Every command runs from any worktree of the repository. It runs the gate's code as `master`'s
+commit holds it, unpacked once into `<git dir>/gate/code/`. A branch cut weeks ago therefore lands
+with today's gate, and a landing never changes the code that runs it. `<git dir>` is the shared Git
+directory, which `git rev-parse --git-common-dir` prints. `--here` runs the code of the checkout
+the command was started in, for work on the gate itself. A landing then prints that checkout and its
+commit, and `status` shows them.
+
+A landing that waits runs the gate `master` has on its turn. When a landing ahead of it changed the
+gate, the waiting command starts the new code in a process of its own, which lands the branch from
+the start. The command keeps the branch's place in the line meanwhile, and ends with the new code's
+exit code. So no landing runs parts of two versions. A new gate that takes no waiting landing over
+ends the command with exit 3.
+
+## A landing
+
+Commit the branch and its `CHANGELOG.md` entry, and then run:
+
+```bash
+php tools/gate.php land <branch> --message="Merge branch '<branch>' — <Category>: <what landed>"
+```
+
+| Option | Effect |
+|---|---|
+| `--message="..."` | The merge subject, in the form [COMMIT_GUIDELINES.md](COMMIT_GUIDELINES.md) gives. It is required. |
+| `--no-verify` | Lands a change with no changelog entry to give a user, as [VERSIONING.md](VERSIONING.md) describes. |
+| `--docs-reviewed=<page>` | Records that a page the branch covers and did not edit still reads true. It repeats. |
+| `--fewer-tests=<n>` | Lands a merge whose PHPUnit test count falls by `n`, for a branch that deletes code and its tests. The maintainer approves each one. |
+
+| Exit | Meaning |
+|---|---|
+| 0 | The branch landed. |
+| 1 | The branch is rejected. The message gives the reason. |
+| 2 | The command line is wrong, or the branch does not exist. |
+| 3 | The gate could not do its work or finish a test, so nothing is known about the branch. Submit it again. |
+
+Run `php tools/gate.php check` before you submit the branch, and never the whole suite or PHPStan on
+the whole tree, because the landing runs those.
+
+Keep the command's exit code. `php tools/gate.php land ... 2>&1 | tail -60` reports `tail`'s
+status, so a rejected branch reads as landed. Read the output without a pipe, or recover the
+status the shell keeps for the first command in the pipeline.
+
+The command refuses these before it waits, because each is known at once.
+
+- A page the change covers and the branch did not edit. The command runs the branch's
+  `tools/docs-affected.php`, and each page it lists needs an edit or a `--docs-reviewed=<page>`. A
+  name the list does not hold is refused as a typo. The merge message gains a
+  `Docs-reviewed: <page>` line for each one named. CODING_STANDARDS "Docs that follow the code"
+  states the rule.
+- A conflict with `master`. The message lists the files. Merge `master` into the branch and submit
+  it again.
+- A merge that does not change `CHANGELOG.md`, unless `--no-verify` is passed.
+
+A landing then works in this order.
+
+1. It waits for its turn, as "The queue" describes.
+2. It builds the merge commit with `git merge-tree` and `git commit-tree`, which write objects
+   only. No working tree, index, or hook takes part, so nothing in a checkout can refuse it.
+3. It checks out that commit in the gate worktree and installs what it needs there.
+4. It runs every test and the tools side by side, in 20 processes.
+5. It runs each failure again, as "Failures" describes. The first one that is the branch's ends the
+   landing.
+6. It moves `master` to the commit it tested.
+
+A merge with fewer tests than `master` is rejected within seconds of its turn, because a suite that
+stops collecting a file reports clean. A branch that deletes code takes its tests with it, so it
+ports every test whose behavior still exists and asks the maintainer about the rest. With that
+approval, `--fewer-tests=<n>` lands the branch when the count falls by `n`, and by no other number.
+The merge message gains a `Fewer-tests: <n>` line.
+
+The summary of a landing, `status`, and the `outcome.json` of a run give how many processors the
+landing kept busy, and how many the whole machine did over the same seconds. They are near each other
+when nothing else works.
+
+A branch that moved while it waited exits 3, and so does one that another landing already brought
+to `master`.
+
+A landing and everything it starts run below normal CPU priority, so the desktop stays responsive.
+The check of a session runs idle, so it takes only the cores a landing leaves free, and so does
+every other PHPUnit and PHPStan run on the machine. The gate sets `TABULARR_QUEUED_RUN` for the
+processes it starts, which `tests/bootstrap.php` and `tools/phpstan-bootstrap.php` read.
+[DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) "Tooling notes" covers how the limit is set.
+
+### What starts first
+
+What fails most often and says so soonest starts first, and then the longest.
+
+1. PHPStan, ESLint, Stylelint, the list of tests, the guards, the new and changed classes, and those of
+   the repository-wide list. A guard walks folders, asks Git for the tree, or rejected one of the last
+   landings.
+2. Everything else, the longest first.
+
+What needs the room of several processes waits for it, and what comes after it waits behind it.
+
+### What its programs run in
+
+A landing does not depend on the shell that started it. On Windows its programs get the environment
+Windows gives a new logon of the user, with these differences.
+
+- Git's own programs come first on `PATH`, as in Git Bash, so `sh` is Git's.
+- `GIT_EDITOR`, `GIT_TERMINAL_PROMPT`, and `XDEBUG_MODE` have fixed values.
+- The privileges are those a logon enables. Git Bash also enables the ones to read and write every
+  file, and the app never runs with them.
+- A program that crashes ends, and opens no dialog.
+
+A variable for the gate, such as `GATE_LONG_PATH_PHP`, is set for the user or the machine, because
+one set in a shell is not read. Off Windows the programs get the shell's `PATH`, its locale, its
+proxies, and the variables of the gate and the installers. The PHP that runs the command runs the
+tests.
+
+## A session's check
+
+A session runs `php tools/gate.php check` before it submits a branch. The check finds what rejects
+most branches in a few minutes, and it leaves the rest to the landing. It compares the worktree with
+the merge base of the branch and `master`, and an edit that is not committed counts. A new file that
+Git does not ignore counts too. It then runs these.
+
+- The test files the change adds or edits.
+- The fast guards, as "What starts first" describes, and the repository-wide tests.
+- The test files that name a changed class by its full name, or a changed file by its file name.
+- The test files that read a folder holding a changed file. Such a test names the folder as a path in
+  quotes, such as `src/Web/Views`, at the second level of the tree or below, and walks folders itself or
+  through a class of `tests/Support` it names, as `FormsWithSecretsPostTest` reads every view through
+  `SecretFormScanner`. They run with the guards, so the limit below never leaves them out.
+- The code style check, PHPStan, ESLint, and Stylelint on the changed files, and the Vitest files that
+  reach a changed script, stylesheet, or JSON file. PHPStan also reads the files that name a
+  connection type the change adds, as the paragraph about connection types below describes.
+- The long share path tests among those test files.
+
+With test files named, it runs those in place of the first four. When more than 200 test files name
+what changed, the check says so and runs none of them, because the landing runs every one. It asks PHP
+CS Fixer about the changed files itself, so it leaves `CodeStyleTest` out, unless the change edits the
+fixer's configuration.
+
+PHPStan on some files sees only those, and each run has a cache of its own. A rule that needs the whole program, such as
+`property.constructorOnlyReadonly`, says nothing there, and neither does it find what the change breaks
+in a file it did not touch. The landing finds both.
+
+One such break the check does find. PHPStan's `connections.typeNamed` reports a file under `src/`
+that names a connection type outside its adapter, so a branch that adds a connection type breaks every
+file that already held that type's value, such as a stored source named `bazarr`, though the branch
+never touched it. When a change edits a PHP file under `src/`, the check lists the types that the
+modules in `ConnectionsDefinitions::MODULES` declare, once for the worktree and once for the merge
+base, each in a PHP process of its own that `tools/gate/connection-types.php` runs, and gives PHPStan
+every file under `src/` that holds a new type's value as a quoted text along with the changed files.
+It says which types it found and how many files it added. When either list cannot be read, such as in
+a worktree without `vendor/`, the check says why and gives PHPStan only the changed files.
+
+The check ends at its first failure that fails again alone, as "The first failure" describes, and
+says what had not run. `--keep-going` runs everything and lists every failure.
+
+The check exits 0 when everything passes, 1 when something fails again alone, and 3 when all that
+is left could not finish. It does not ask `master` about a failure, and a landing does. It writes no
+timing. It needs the worktree's own `vendor/` and `node_modules/`. Its output is in
+`var/local/gate-check/`, which the next check replaces.
+
+### How long a check waits
+
+A check runs 4 processes at idle priority, and a test that runs again counts as one of them. At most
+two checks run at once, in the order they were asked for, whatever they have waited. A check waits for
+no landing.
+
+The command says how many checks are before it, and after each 30 minutes how long it has waited and
+how many are left. `status` shows the checks at work with what they do, and how long each one that
+waits has waited. Run the check in the background, because a shell that ends a command after 10
+minutes ends its place in the line too.
+
+`composer test` runs the whole PHPUnit suite in one process, and a session has no need to run it.
+
+## Which tests a landing runs
+
+A landing runs every test, whatever the branch changes.
+
+A class that takes less than 1 s is fast. A class with no measured time counts as slow. "How long a
+class takes" describes the times.
+
+The fast classes of a landing run in about 40 PHPUnit processes.
+
+Each slow class runs in a process of its own. One that takes more than 40 s is split over several,
+unless its tests depend on each other. A class that PHPUnit lists and that ran in no process fails
+the landing, so a class cannot go missing from the run.
+
+### How long a class takes
+
+`<git dir>/gate/quiet-times.json` holds the seconds of each class on a quiet machine. Load makes a
+class longer and never shorter, so a kept time only falls, to the shortest run there was. Only a branch
+that lands changes a time, and only a class that passed and skipped no test lowers its own.
+
+A class that is new, or whose own test file changed, is measured. It takes no more than it took in
+that run, and at least that divided by how slow the run was. How slow a run was is what 19 of 20
+unchanged classes stayed under, which the times they have show. A class that ran in a process of its
+own loaded the source for itself, so 2 s of that come off.
+
+- It is fast when a run took less than 1 s and skipped no test.
+- It is slow when it takes at least 1 s by two landings after another, or by one when it was slow
+  before its change.
+- Between the two it runs with the fast classes, and the next landings measure it until they say
+  which. The file holds both figures until then. A changed class that took 3 s or more before stays
+  slow instead.
+
+So load alone makes no class slow, unless it slows that class more than 19 of 20 others in two
+landings after another. A first landing on a new `<git dir>` has no times to compare with and takes
+its own as they are. A class that becomes slower through a change elsewhere stays fast until its own
+test file changes.
+
+### The repository-wide list
+
+`tools/gate/repository-wide.txt` names the guards that take a second or longer, one path per line.
+Every check runs them, and every landing starts them first. Add a line when a test reads the whole
+tree, or most of it, so that a change can fail it that names nothing the test names. A fast guard
+needs no line, because a check finds it by what it does.
+
+## The tools
+
+| Tool | What a landing runs it on |
+|---|---|
+| PHPStan | The whole tree, in as many processes as `maximumNumberOfProcesses` in `phpstan.neon` names. The gate counts it as half as many, so the tests start beside it. |
+| Vitest | Every test file. They share processes, and a file that `<git dir>/gate/vitest-own-process.json` lists gets one of its own. |
+| ESLint | The whole tree. |
+| Stylelint | The stylesheets of the app and the site. |
+| Long share path tests | The tests of the group, when `GATE_LONG_PATH_PHP` is set, as "Long share path tests" describes. |
+
+A check runs them on the changed files, each in one process but Vitest, which takes two. Of Vitest it
+runs the test files whose imports reach a changed file, those that read files and name a changed one,
+and those that list folders, start programs, or import by a computed name. A change to
+`vitest.config.js`, `package.json`, `package-lock.json`, or `tests/js/setup.js` runs all of them.
+
+Vitest starts jsdom once for each process. All 392 files took 48 s in a process each and 13 s in
+shared ones. 16 of them fail when they share, so they run as `npm test` runs them. A file that fails
+beside others and passes alone joins the list.
+
+ESLint keeps a cache in `var/local/eslint-cache` of the tree it lints.
+
+`composer security` is not among them. Its audits fetch advisory databases, so without a
+network most of them report a clean result while checking nothing.
+
+PHPStan keeps its result cache in the tree it analyzes, in `var/local/phpstan-tmp`. Without that,
+every worktree on the machine would share one cache and rewrite it for the others. PHPStan does not
+notice when a rule reads a class of the app that changes, so the gate drops the cache when a member
+of an imported class that some rule names differs, or one that such a member names.
+
+Every landing starts from the result cache of the last one that landed, which the gate worktree keeps
+in `var/local/phpstan-landed`. So a rejected branch that changed `phpstan.neon` or a rule makes no other
+landing analyze the tree from the start.
+
+PHPStan is given 4 GB, which `PHPSTAN_MEMORY` in `tools/gate/tools.php` sets for its main process and
+for each of its workers. The main process needs the most while it loads the result cache, because PHP
+compiles the whole cache file at once, which takes about six and a half times the file's size. The
+cache holds every analyzed file with what each collector gathered of it, so it grows with the tree and
+with what a collector keeps: the 333 MB cache of 2026-11-30 took 2,174 MB to load, which the 2 GB of
+that day could not hold, and 836 MB of that was the facts `RequestInputFlowCollector` gathers. That
+collector now keeps the facts of each node as one line of text, which PHP compiles as a single value,
+so the cache of the same tree is 243 MB and took 1,448 MB to load. A collector that keeps much should
+do the same. A run that analyzes the tree without a cache uses less, 1,130 MB that day, and a worker
+about 750 MB.
+
+So a landing runs PHPStan on the whole tree with `-v`, which makes it say how much memory it used, and
+the gate keeps that beside the cache in `<git dir>/gate/phpstan-memory.json`. `status` shows it under
+"Memory". When it passes three quarters of the limit, the landing's message and `status` say to raise
+the limit or make the cache smaller, because a landing that runs out of memory while it loads the
+cache is rejected before PHPStan analyzes a file, and so is every landing after it, since each starts
+from that cache.
+
+### Limits
+
+No limit counts how long a process takes as a whole, so a busy machine that is slow everywhere
+meets none.
+
+| What | Ended when |
+|---|---|
+| A process of tests | No test of it has started or ended for 5 minutes. |
+| PHPStan, Vitest, and the linters | It has not ended within 10 minutes, because a tool reports once it is done. |
+| One Vitest test | It has run for 2 minutes. |
+
+The minutes are those the machine gave the gate. The gate's loop turns every 30 ms when the
+processors have room, and a turn counts for 0.1 s at most. A machine that starves or suspends the
+gate's processes slows the count with them. A test that hangs on a machine with room is ended in
+5 minutes.
+
+A process that is ended has not failed. "Failures" describes what follows. A process that the gate
+ends to ask a failure alone, as "The first failure" describes, starts again and counts for nothing.
+
+## Failures
+
+A failure is run again before it counts, and only a test or a tool that fails rejects a branch.
+
+1. What failed runs again with nothing beside it, and once more when it fails again. One that
+   passes then is recorded in `<git dir>/gate/flaky.jsonl` with its output, and it rejects nobody but
+   the branch that brings it, as "The first failure" describes.
+   `status` names it with how often and since when.
+2. What still fails runs on `master`'s commit in the same way. It rejects the branch only when
+   `master` passes it or has no such test.
+3. A problem of PHPStan, ESLint, or Stylelint is compared with what the same tool says of
+   `master`'s commit, without line numbers. A problem `master` does not have rejects the branch, and
+   so does one that occurs more often. What the tool said of that commit when it landed is in
+   `<git dir>/gate/findings.json`, so nothing runs again. Without an entry the tool is asked on
+   `master`. A problem that names no file, such as a worker without memory, is asked again alone first.
+4. A failure `master` has too is recorded in `<git dir>/gate/red.jsonl` and rejects nobody. The
+   command and `status` name it, with how often a landing met it and since when, until a landing
+   passes it.
+5. What met a limit has not failed, so it runs again alone whatever else failed. When it meets the
+   limit there too, and `master` finishes it, the landing exits 3 and names it. One that meets the
+   limit on `master` as well is `master`'s.
+6. The landing also exits 3 for a test that `master` could not finish, and for a tool that answers
+   on neither commit. When a tool ran out of memory, the message says so and that submitting again does
+   not help, because it runs out again.
+
+At the end of a run the gate asks three failures alone, and then `master` about those three. A
+failure `master` has too decides nothing, so a longer round follows, until three failures are the
+branch's, three cannot be finished, or every failure has its answer. The message names the rest,
+which did not run again.
+
+### The first failure
+
+A landing does not run to its end when a failure is the branch's own. It reads what its processes
+report while they run, and asks a failure as soon as it sees one.
+
+1. A test that fails runs again in a process of its own beside the rest, and once more when it fails
+   again. One that passes there decides nothing yet, because load may fail it and may pass it.
+2. A test that failed both times ends the rest for a moment. It then runs with nothing beside it, and
+   on `master` when it fails there too. A problem of PHPStan, ESLint, or Stylelint is the same each
+   time. It decides at once when the entry for `master`'s commit tells, and nothing is ended for it.
+   Else it comes to this step at once.
+3. When it fails alone and `master` passes it, the landing is rejected. The message names the one
+   failure, what had not run to its end, and what else failed and did not run again.
+4. A test that passes alone there also rejects the branch when the branch adds or edits its file and no
+   other branch is on record in `flaky.jsonl` with it. It has then failed three times beside the rest, so
+   it collides with other work, and it comes with the branch.
+5. Else the processes that were ended start again. A failure that passed alone is recorded as one
+   that passed alone, and one `master` has too as `master`'s.
+
+A run is ended like this three times at most, and then goes on to its end. A failure that `master` is
+on record for ends nothing. Neither does one that met a limit, one that no
+test is named for, or one that cannot be asked alone. The end of the run asks those.
+
+A landing that ended early keeps no time, because it did not run every part of a class.
+
+A process that ends before its tests ran is a failure of the test it was in. The tests it had not
+come to run in a process of their own. A landing needs every test that PHPUnit lists for the files
+it runs to have ended, or to be a failure that has its own answer. With one that no process ran, it
+exits 3. So a test that ends its process hides no other one, on `master` or on the branch.
+
+The message gives the first ten failures with their output. The files of a run are under
+`<git dir>/gate/work/`, which keeps the newest 30 runs, and `status` names the folder of the last
+failure. `<git dir>/gate/history.jsonl` holds every landing with its result.
+
+## The queue
+
+Landings take their turns in the order they were submitted, one at a time. `status` shows the line.
+
+Each landing holds a `flock` on its own ticket in `<git dir>/gate/queue/` and waits with a blocking
+`flock` on the ticket just ahead of it. The kernel wakes it when that landing ends. Nothing polls,
+and a waiting landing starts no process. A waiter that is killed loses its lock with its process,
+so the next one moves up, and its ticket is removed. The landing at work holds `turn.lock`, and says
+each second in `run.json` beside it what it does, which `status` shows. Nothing is written each second
+into `<git dir>/gate/` itself, because a program that watches the Git directory would answer each write
+with Git commands of its own.
+
+The command that waits is the one that lands its branch, so closing the session that started it
+takes the branch out of the line. A newer gate that it started ends with it too, through the job
+object the next paragraphs describe. Without one, that gate finishes the landing. It holds `turn.lock`
+itself, so no other landing starts meanwhile.
+
+On Windows a landing puts itself and everything it starts in a job object on its turn, so a
+landing that is killed leaves no process behind. The job needs the FFI extension. Without it, and
+off Windows, a crash can leave what the landing started.
+
+## The move of master
+
+`git update-ref` moves `master` from the commit the merge was built on to the commit that was
+tested. It refuses when `master` is on another commit by then, and the landing exits 3.
+
+The checkout that holds `master` is brought along afterward. Only the paths that differ between the
+two commits are touched, and `.commit-stamp` is written.
+
+- A file that stands in the way is moved to a folder under `<git dir>/gate/stray/`. That is an
+  edit, a file Git does not know, or a file where the merge has a folder. The command names each
+  one, and `<git dir>/gate/stray.jsonl` lists them.
+- A file that cannot be replaced, such as one that another program holds open, stays as it is. The
+  command names it, and the branch has landed all the same. The next landing tries again, and
+  `git status` in the checkout shows what is left.
+- When no worktree holds `master`, there is no checkout to bring along.
+
+## Recovery
+
+A landing that is killed leaves nothing to clean up by hand. The operating system releases its
+place in the line, and the next landing does the rest, as `stop` does.
+
+- It clears `index.lock` and `HEAD.lock` in the gate worktree, and it checks the merge out again
+  with every untracked file removed.
+- It removes a `master.lock` or a `packed-refs.lock` that a killed Git left.
+- It reads `<git dir>/gate/landing.json`, which names the commits a move was between. When `master`
+  is on the second one, it brings the checkout along. When it is on the first, the landing did not
+  happen, and the record is forgotten.
+- An install that stopped part way runs again, because its entry is removed before it starts.
+
+Submit the branch again after a landing was killed. When the move had happened, the command says
+that `master` already holds the branch.
+
+## Ending a landing
+
+`php tools/gate.php stop` ends the landing of the branch that its worktree is on, with every process
+the landing started. It records the landing as stopped and repairs what it left, unless the next
+landing is at work already and has. When the landing at work is another branch's, the command ends
+nothing and exits 2. It names that branch with its worktree, and the caller's own branch when that one
+waits.
+
+`php tools/gate.php stop <branch>` ends the landing of the branch named, from any worktree, or takes
+the branch out of the line when it waits. A landing submitted for a branch that the worktree is not on
+needs its name too, and so does every landing when the main checkout's `tools/gate.php` runs the
+command. Both forms leave the other landings as they are, and the next one takes its turn.
+
+## The worktrees
+
+| Worktree | Use |
+|---|---|
+| `<main>-gate` | Every landing tests there. |
+| `<main>-full` | Nothing. An earlier gate made it. |
+
+`<main>` is the main checkout, and both stand beside it. `git config gate.worktrees <folder>` puts
+them in another folder, for a disk where files open faster. The path is absolute. The gate then
+creates its worktrees there, and the ones beside the main checkout stay until you remove them.
+
+The gate creates each one on first use, locks it against `git worktree prune`, and keeps it. They
+sit on a detached `HEAD`, never on a branch. Do not edit there, and do not unlock, move, or remove
+one the gate uses.
+
+Each has its own `vendor/` from `composer install`, which applies the vendor patches, and its own
+`node_modules/` from `npm ci`. Neither borrows another checkout's. An installer runs again only
+when the commit changes its inputs.
+
+| Installer | Inputs |
+|---|---|
+| `composer install` | `composer.json`, `composer.lock`, `tools/patches/` |
+| `npm ci` | `package.json`, `package-lock.json`, and their copies under `tools/lint/` |
+
+`var/local/gate-dependencies.json` in the worktree records what each install was made for. A commit
+that adds or removes a PHP file regenerates the optimized class map with `composer dump-autoload`.
+An installer that fails, or is not on `PATH`, ends the landing with exit 3 before any test runs.
+
+## Git hooks
+
+The hooks live in `deploy/git-hooks/`, and `git config core.hooksPath deploy/git-hooks` enables
+them once per clone. The gate builds its merge without `git merge` or `git commit`, so no merge or
+commit hook sees a landing.
+
+| Hook | What it refuses or does |
+|---|---|
+| `pre-merge-commit` | A merge into `master` made by hand. `git merge --no-verify` bypasses it. |
+| `pre-commit` | A commit made on `master`, through `trunk-guard.sh`, except a merge finished by hand after a conflict. It runs the changelog guard on such a merge and the CSS ownership guard on staged styles, scripts, and views. `git commit --no-verify` bypasses it. |
+| `pre-push` | A push that reaches a root commit other than the published one, through `push-guard.sh`, and a push of a replace ref. [VERSIONING.md](VERSIONING.md#history-before-the-published-root) says why. `git push --no-verify` bypasses it. |
+| `post-commit`, `post-merge`, `post-checkout`, `post-rewrite` | Write `.commit-stamp`, which an unpackaged install reads as its build number. |
+
+Edits made on `master` are not lost to the `pre-commit` refusal. `git switch -c <branch>` carries
+the working tree and the index to a new branch, where the commit succeeds.
+
+## Long share path tests
+
+A test that reaches a Windows share path past `MAX_PATH` carries
+`#[Group('long-share-path')]`. Some PHP builds open such a path in no spelling at all, and
+they skip the group, so the main run passes whatever the code does there. The non-thread-safe
+Windows PHP 8.5.7 is one of them. The thread-safe PHP the Windows app ships opens the paths
+through the `//./UNC/` spelling.
+
+When `GATE_LONG_PATH_PHP` names a PHP binary, a landing and a check also run
+`vendor/bin/phpunit --group long-share-path` under it, with `-c` and the php.ini that
+`GATE_LONG_PATH_PHP_INI` names when that is set. Only the test files that carry the group are
+loaded, and the run takes a few seconds. A run that skipped every test is a failure, because its
+PHP opened no long path. A binary or ini that does not exist ends the command with exit 3. Without
+`GATE_LONG_PATH_PHP` the group does not run.
+
+Both values belong to the machine, so they live in its environment, never in this repository.
+`ReachesLongSharePaths` fails a test that reaches a long path without the group, before any
+skip, and `LongSharePathTestsAreGroupedTest` fails a test that skips for the long device
+spelling without it, so a new test cannot leave the group unnoticed.
+
+## A stalled worker
+
+No landing uses ParaTest, and a session needs it for nothing. A run of `vendor/bin/paratest` on
+Windows depends on `tools/patches/paratest-wrapper-worker-stdin.patch`, because one worker can
+otherwise wait in `fgets(STDIN)` for its first test forever.
+
+ParaTest holds that test line in Symfony Process's input buffer, because Symfony writes to a
+worker's stdin only once `stream_select` reports the pipe writable. PHP's Windows `select()`
+reports a pipe writable only while its handle is signaled, and in about one run in 190 one fresh
+pipe never is. A run with the parent instrumented logged 196 checks of one pipe over 20 s, each
+finding it not writable. The patch makes ParaTest's `WrapperWorker` write each line straight to the
+pipe. A worker has at most two short lines pending, so the write never blocks. Stress runs stalled
+6 times in 1,120 runs without the patch and never in 2,796 runs with it.

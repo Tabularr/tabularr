@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "IMAX Edition",
+  "category": "Releases",
+  "description": "Finds releases with IMAX in their edition name.",
+  "keywords": ["expanded", "aspect ratio", "cinema"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "edition",
+        "operator": "contains",
+        "values": [
+          "IMAX"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

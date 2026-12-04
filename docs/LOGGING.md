@@ -1,0 +1,272 @@
+---
+covers:
+  - src/Core/Logging
+  - src/Core/Events
+  - src/Core/Net/AddressRedactor.php
+  - src/Tasks/Housekeeping/LogFilePruner.php
+  - src/Tasks/Housekeeping/EventsPruner.php
+  - setting:minimum_log_level
+  - setting:task_log_level
+  - setting:logging.max_log_file_mb
+  - setting:logging.retention_days
+  - setting:events.retention_days
+  - page:Settings.Logs
+  - page:Settings.Events
+---
+
+# Logging and events
+
+The app writes two records of what it does. The log is a developer's record: every line a
+process emits, in files under the log directory and in each task's saved log. The event
+history is the user's record: a short list of things that happened, written as sentences,
+on Settings → Events. A log line is not an event, so the two are fed separately.
+
+CODING_STANDARDS "Logging" holds the rules for code that logs. This document describes
+the machinery behind them.
+
+## The logger
+
+`App\Core\Logging\Logger` is one object per process. Every call builds one immutable
+`LogRecord`, and five channels decide independently whether to write it.
+
+| Channel | Sink | Gate | Set by |
+|---|---|---|---|
+| Console | `ConsoleSink`, stdout | `consoleThreshold` | The `--log-reasoning`, `--debug`, and `--silent` flags, fixed at construction |
+| Files | `FileLogSink` for the script log, and `AppLogSink` around one for `app.log` | `persistedThreshold` | `minimum_log_level`, changeable at runtime from the settings page |
+| Task capture | `TaskLogCapture` | `captureThreshold` | `task_log_level`, changeable at runtime |
+| Events | `EventBuffer` | Warning, fixed | Nothing |
+| Live | `LiveLogSink` | `captureThreshold`, or debug while a viewer asks for detail | `task_log_level` and the task log viewer |
+
+The thresholds live in the logger rather than in the sinks, so a change from the web
+settings page takes effect on the next line. `minimum_log_level` and the CLI flags never
+affect each other. A manual `bin/run.php` run therefore prints a clean console at info while
+the files collect debug.
+
+`task_log_level` is separate from `minimum_log_level`, so debug in the files does not fill
+`runtime.db`, and debug in the saved task log does not fill the files. Both default to
+`info`.
+
+A message below every channel's gate returns after one integer compare, through
+`$fastGateRank`. The logger does no I/O itself and never throws. A sink that fails closes
+its handle, retries once on the next write, and after a second failure suspends itself for
+`SettingsRegistry::LOG_SINK_RETRY_COOLDOWN_SECONDS`.
+
+A file sink holds an exclusive `flock()` for each line, and nothing it calls under the lock
+may raise a PHP diagnostic. A write that fails on a full disk raises a notice. The CLI error
+handler hands it to `BootError`, which appends to `app.log` through a second handle, and that
+handle waits on the first one's lock forever, with every other process that logs behind it.
+`FileLogSink`, `LiveLogSink`, and `JobChildLog` therefore suppress the calls under their locks
+and handle a failure as a return value. `BootError` asks for the lock without blocking, for at
+most `SettingsRegistry::BOOT_ERROR_LOCK_WAIT_SECONDS`, and then appends without it, so a path
+that reaches it under a held lock, a signal handler or a fatal error say, costs two seconds
+rather than every process that logs. Each log handle opens with `LogPaths::APPEND_MODE`, which
+is close-on-exec, so no child process holds it.
+
+A disk that fills part way through a line takes only part of it. Each of the three sinks cuts
+that part off through `LogFileAppend::cutShortWrite()` before it lets go of the lock, so the
+first line written once space comes back starts a line of its own rather than ending a torn
+one. The line itself is lost, as any line written to a full disk is.
+
+Every line passes through `App\Core\Logging\LogText` first. A message holds text from outside,
+such as a file name, a title, and a tool's output, so a newline in it starts a line marked with
+`| `, and a reader can tell it from a record's first line. An Events row holds the whole message
+without the mark. A carriage return, an escape sequence other than a color, every other control
+character, a Unicode line separator, a character that changes text direction, and a byte that is not
+UTF-8 are written as their escapes, so a log is always UTF-8 text. `EventRecorder` and `BootError` use the same class.
+
+Every line then passes through `App\Core\Net\AddressRedactor` before any channel sees it, so no
+sink writes a public address, the user's own host names, a home folder name, or the secret part of
+the Tabularr Metadata Provider's address. SECURITY.md
+"Addresses in logs" describes what it masks, and what a support log masks beyond it.
+
+## A line
+
+A line carries its level, its timestamp in `general.timezone` with a numeric offset, an
+optional category in brackets, and the message. The shared `app.log` adds the source tag
+and the pid, so each line names the process that wrote it. A record inside a job carries the
+job identity, and a record inside a web request carries the request ID that the response
+repeats as `X-Request-Id`.
+
+The origin, `Class::method`, renders by the record's level. Debug, verbose, warning, and
+error lines show it, because those are read by someone tracing or reporting a fault. Info and
+notice lines omit it. The rule depends on the level and not on a threshold, so one record
+renders the same way on every install.
+
+## Files
+
+| File | Holds |
+|---|---|
+| `<log dir>/<script>.log` | One process's lines. A task worker redirects it to `<task id>.log` for the length of one job through `ProcessLogRouter`. |
+| `<log dir>/app.log` | Every process's lines, named by `main_log_filename`. A process filing under a task log sends only its warnings and errors here, through `AppLogSink`, because the task log already holds the rest. |
+| `<log dir>/database_errors.log`, `command_errors.log` | The detail of each `DatabaseException` and `CommandException`, written whatever the thresholds say. |
+| `<runtime dir>/live/job-<id>.log` | A running job's lines for the task log viewer, removed when the job ends. |
+| `<runtime dir>/live/job-<id>.active` | An empty file whose mtime is the job's last log line at any level, which `Logger::log()` touches through `LiveLogSink::markActive()` before any threshold decides, at most every `RUN_WORKER_ACTIVITY_MARK_SECONDS`, so the background runner can tell a working run from a silent one. It is removed when the job ends. |
+| `<runtime dir>/boot-error.log` | `BootError`'s last resort, when the log directory cannot be written. |
+
+`FileLogSink` rotates a file when the next line would take it past `logging.max_log_file_mb`,
+or when its first line is `SettingsRegistry::LOG_ROTATION_AGE_DAYS` old. The age test lets
+retention reach a log that grows slowly, because only an archive expires. The sink also
+notices when an external rotator has moved its file, and reopens.
+
+The size test waits until the process has loaded its database settings, because before that
+`logging.max_log_file_mb` reads as its registry default. A process writes its first lines,
+opening the database among them, before the load. Those lines go to the current file
+whatever its size, and the first line after the load rotates it if it is past the user's cap.
+No line is held back.
+
+Several processes append to one log, such as `library-scan.log` from a scan and its lanes.
+The one whose line crosses the cap renames the file. The others keep writing into the renamed
+file until their own recheck, at most `SettingsRegistry::LOG_SINK_RECHECK_SECONDS` later, so
+the archive a rotation makes stays plain. A rotation gzips the log's archives that are
+`SettingsRegistry::LOG_ARCHIVE_SETTLE_SECONDS` past their stamp instead, and the sweep below
+waits as long. A line written in that window lands in the older archive, after its last line.
+An archive can therefore end with up to a couple of minutes of late lines from other
+processes, timed after the first lines of the next file. A reader that follows a run across
+a rotation merges the archives and the live log by each line's time, not by file order.
+
+`LogArchive` owns the archive name, `<name>.log.<stamp>` with or without `.gz`, and the
+predicate that recognizes it. `LogFilePruner`, a step of [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md), compresses an
+uncompressed archive once it has settled, deletes archives older than `logging.retention_days`, and deletes a
+live log nothing has written to for that long whose first line starts the way this app's
+lines start. Every file it deletes must pass `LogArchive::isArchive()` or that first-line
+test, so a log somebody else dropped in the directory is never deleted.
+
+Settings → Logs lists the directory through `LogDirectoryLister`, which shows every `*.log`
+and every archive. A request names a file by its basename, and `resolve()` accepts it only
+when the name is in the listing and its real path is inside the directory.
+
+## Saved task logs
+
+`TaskLogCapture` buffers a job's lines and a file's lines, and the task engine stores them
+in `runtime.job_logs` and `runtime.job_files`. A batch job's log holds a marker for each
+file instead of the file's lines, and `TaskLogStitcher` expands the markers when the log is
+read, so the text is stored once. TASK_ENGINE.md covers the task side.
+
+A job's buffer keeps its first 5,000 lines, its latest 15,000, and up to 10,000 warnings and
+errors written between them, at most 1,000 of one kind, so one warning repeated for every
+file cannot crowd out the others. The lines it leaves out are counted by what they say, and one
+line in their place names the counts, such as `10,002 "INFO [LibraryScanner] New file added"`.
+A first scan writes a line for every new file before its warnings and its closing lines, so
+those stay in the saved log however large the library is. The task's log file keeps every
+line.
+
+A process the job starts, such as a scan lane or Read Missing MediaInfo's child, inherits `TASK_JOB_ID` and holds no saved log of its own. `LoggerFactory` reads the
+variable at boot, and a process started with it set keeps the lines its capture admits for
+that job in `JobChildLog`, `<runtime dir>/live/job-<id>.children.log`, one JSON entry each
+with the time it was written. The job's own process passes its ID to `flushJobLogBuffer()`,
+which takes those entries and merges them among its own lines by time. The file holds at
+most `SettingsRegistry::JOB_CHILD_LOG_MAX_BYTES`, then one line saying the rest is only in
+the log files. `LiveLogSink::end()` removes it with the live log.
+
+Cancel ends the worker and every process it started, so nothing of the run writes its saved
+log. `StoppedRunLog` copies the run's live log, which every process of the run wrote, into
+`runtime.job_logs`, and the run's closing line names its percent and its last progress line.
+`TaskLifecycleService` records the run's cancel event for the worker it ended, unless the
+worker stored one itself.
+A run whose worker died is kept the same way when the reconciler ends it. The copy holds at
+most `SettingsRegistry::STOPPED_RUN_LOG_MAX_BYTES` of the newest lines, under a line saying
+the start is cut.
+
+A worker started while a run goes, by a task that launches another say, starts with
+`TaskWorkerService::RUN_ENVIRONMENT` blank, so it never counts as a child of that run.
+
+Every PHP child sets `ConsoleOutput::ENV_VAR` itself. `"0"` is for a child whose output the
+parent reads, which is Read Missing MediaInfo's child alone, and `"1"` for every other, because an
+inherited value is wrong both ways: a child whose lines are read writes nothing, or a child
+whose pipe nobody reads fills it and blocks. `PhpChildConsoleContractTest` holds every place
+that starts one to it.
+
+## Events
+
+An event is something the user would want in a history: a task finished, a connection was
+lost, the app was updated. `App\Core\Events\EventType` is the vocabulary, and each type
+belongs to an `EventDomain`, which the Events page filters by.
+
+There are two feeders and no others.
+
+- `EventRecorder::record()` is called at the moment something user-meaningful happens, with
+  a type and a sentence. It redacts addresses the way the logger does.
+- The logger's events channel admits warnings and errors at a fixed floor. Something going
+  wrong is an event, whatever the log thresholds say. Refused input is not something going wrong,
+  and logs at notice, as CODING_STANDARDS "HTMX/API Error Responses Must Be Logged" says. The
+  row's message is the line's own words without the class name the log file puts in brackets
+  before them, and the class and method stay in the row's origin, or the category when the line
+  names no method.
+
+`EventBuffer` holds entries in memory and does no I/O, so recording an event never takes
+down the work being recorded. It caps at `EventBuffer::BUFFER_CAP` entries, and past the cap
+it counts what it drops and writes one warning saying how many on the next drain. A
+coalescing type that repeats before the drain bumps the buffered entry by the rule below, so
+a warning logged for every file holds one entry and a run's closing event still fits. The
+stored row then gains the entry's whole count.
+
+`EventFlusher` drains the buffer into `runtime.events` only where no transaction is open on
+the shared connection: at the end of a web request, after a task worker's job, and on each
+background runner tick. A running task also flushes through `flushDuringRun()` from
+`TaskProgressReporter`, on its first progress write and then at most every
+`SettingsRegistry::EVENTS_RUN_FLUSH_INTERVAL_SECONDS`, so the Events page shows a run's start
+and its warnings while it runs. That flush probes the connection first, skips while a
+transaction is open, and puts the entries of a refused write back in the buffer.
+
+A command-line process also lands a warning or an error as it is logged, so a worker killed
+a moment later keeps it. `cli_boot()` gives the buffer a fault listener, which
+`Logger::log()` calls through `AfterLogCallSink` once the call's lines are in every sink and
+no file lock is held. The listener calls `EventFlusher::flushFault()`, which writes at most
+once every `SettingsRegistry::EVENTS_FAULT_FLUSH_SECONDS`. A repeat inside that second
+waits in the buffer as one entry with a count. A fault held back by that spacing or by an
+open transaction lands on the run's next progress write, the next fault, or the closing
+flush. The web worker installs no listener, because each request already ends in a flush.
+
+`EventRepository::insertBatch()` writes a flush in one transaction that locks `runtime.db`
+alone. `runtime.db` is attached to the main connection, where `BEGIN IMMEDIATE` would also
+lock `tabularr.db` and hold up its writers, such as a scan, for the flush. It begins deferred
+and runs a no-row update on `runtime.events` first, so it holds the write lock before its
+coalescing lookup reads anything.
+
+Each flush first writes the notification outbox through the
+`OutboxFlush` port, so a warning about dropped notifications lands in the same flush. A batch
+task also writes the outbox after each batch through `OutboxFlush::flushDuringRun()`, so its
+`file.changed` notifications leave as the run goes. That write holds what it dropped, and the
+run's next full flush reports one warning per target with the run's total. A flush
+that fails warns once per process and then degrades quietly. The buffer suppresses both feeders during the flush, so a warning from the insert
+or the Mercure publish reaches the log files without feeding the next flush.
+
+A type whose `coalesces()` is true and that repeats within
+`SettingsRegistry::EVENTS_COALESCE_WINDOW_MINUTES` bumps the stored row's `repeat_count` and
+`last_at` instead of adding a row. A repeat is the same type, origin, and message shape in the
+same run, or outside any run, so a warning that repeats in the next run is counted on that
+run's row. A warning's or an error's shape ignores its numbers and its IPv6 addresses, so one
+host rotating through its /64 adds one row. Warnings, errors, rejected webhooks, failed
+sign-ins, lockouts, and application starts coalesce, because each can flap or arrive once per
+worker.
+`last_at` only moves forward, so a late writer can raise the count but never move the row
+back in time.
+
+`EventsPruner`, a step of [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md), deletes rows whose `last_at` is older than
+`events.retention_days`. The Events page updates live through the `MercureTopics::events()`
+topic.
+
+### Event sentences
+
+An event is read by the user on a history page, so its sentence follows rules a log line
+does not.
+
+- One full sentence in sentence case, ending with a period.
+- No class or method names, task slugs, `key=value` tails, brackets, pids, timings, or
+  internal words such as worker, flush, or dispatch.
+- Names the user knows: task labels, library names, connection names, and titles, with
+  counts that carry thousands separators.
+- The outcome first, then the trigger when the user was not it.
+
+A background run that changed nothing records nothing. A run the user started always
+records, because the user wants to know what their action did.
+
+## Invariants
+
+| Invariant | Failure it prevents |
+|---|---|
+| The logger never throws and does no I/O in its constructor | A broken log directory takes down every request or task with it. |
+| Only rotation names are ever deleted from the log directory | Retention deletes a log a person put there. |
+| Events flush only outside a transaction | An event insert joins, or breaks, the transaction of the work it describes. |
+| The events channel's floor is fixed at warning | Info lines turn the history back into a copy of the log. |
+| A job's log redirect closes in a `finally` | The next job's lines are filed under the previous task. |

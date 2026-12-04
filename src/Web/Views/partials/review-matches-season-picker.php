@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Web\Config\Icon;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The comparison picker above a list of season tables: the first dropdown is what every table on
+ * the page compares against, and the second is what gets marked where it differs. The button
+ * between them swaps the two. `app/review-matches-seasons` marks the cells and counts the marks
+ * in the browser, without a request, and remembers the pair in this browser, so a view swapped
+ * in later draws with the same pair. It starts on TheTVDB Aired against the TMDB order that fits
+ * best.
+ */
+
+$pickerOptions = [
+    'disk' => 'On Disk',
+    'tvdb' => 'TVDB Aired',
+    'tmdb' => 'TMDB Aired',
+    'best' => 'TMDB Order That Fits Best',
+];
+$pickerSelect = static function (string $role, string $chosen, string $label) use ($pickerOptions): string {
+    $html = '<select class="control control--sm pm-picker__select" data-season-pick="' . ViewEscape::escape($role) . '" data-action-change="review-matches.season-pick" aria-label="' . ViewEscape::escape($label) . '" title="' . ViewEscape::escape($label) . '">';
+    foreach ($pickerOptions as $key => $name) {
+        $html .= '<option value="' . ViewEscape::escape($key) . '"' . ($key === $chosen ? ' selected' : '') . '>' . ViewEscape::escape($name) . '</option>';
+    }
+
+    return $html . '</select>';
+};
+?>
+<div class="pm-picker" role="group" aria-label="The orders the season tables compare" data-season-picker data-on-mount="review-matches.season-picker-mount">
+    <span class="pm-picker__label">Compare</span>
+    <?= $pickerSelect('base', 'tvdb', 'Compare against') ?>
+    <button type="button" class="btn btn--sm btn--icon" data-action="review-matches.season-swap" aria-label="Swap the two orders" title="Swap the two orders"><?= Icon::SwapOrders->html() ?></button>
+    <?= $pickerSelect('target', 'best', 'Mark where it differs') ?>
+</div>

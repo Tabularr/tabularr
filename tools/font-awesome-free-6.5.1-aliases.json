@@ -1,0 +1,1511 @@
+{
+  "version": "6.5.1",
+  "source": "https://github.com/FortAwesome/Font-Awesome/blob/6.5.1/metadata/icons.json",
+  "aliases": {
+    "fa-address-book": [
+      "fa-contact-book"
+    ],
+    "fa-address-card": [
+      "fa-contact-card",
+      "fa-vcard"
+    ],
+    "fa-angles-down": [
+      "fa-angle-double-down"
+    ],
+    "fa-angles-left": [
+      "fa-angle-double-left"
+    ],
+    "fa-angles-right": [
+      "fa-angle-double-right"
+    ],
+    "fa-angles-up": [
+      "fa-angle-double-up"
+    ],
+    "fa-apple-whole": [
+      "fa-apple-alt"
+    ],
+    "fa-arrow-down-1-9": [
+      "fa-sort-numeric-asc",
+      "fa-sort-numeric-down"
+    ],
+    "fa-arrow-down-9-1": [
+      "fa-sort-numeric-desc",
+      "fa-sort-numeric-down-alt"
+    ],
+    "fa-arrow-down-a-z": [
+      "fa-sort-alpha-asc",
+      "fa-sort-alpha-down"
+    ],
+    "fa-arrow-down-long": [
+      "fa-long-arrow-down"
+    ],
+    "fa-arrow-down-short-wide": [
+      "fa-sort-amount-desc",
+      "fa-sort-amount-down-alt"
+    ],
+    "fa-arrow-down-wide-short": [
+      "fa-sort-amount-asc",
+      "fa-sort-amount-down"
+    ],
+    "fa-arrow-down-z-a": [
+      "fa-sort-alpha-desc",
+      "fa-sort-alpha-down-alt"
+    ],
+    "fa-arrow-left-long": [
+      "fa-long-arrow-left"
+    ],
+    "fa-arrow-pointer": [
+      "fa-mouse-pointer"
+    ],
+    "fa-arrow-right-arrow-left": [
+      "fa-exchange"
+    ],
+    "fa-arrow-right-from-bracket": [
+      "fa-sign-out"
+    ],
+    "fa-arrow-right-long": [
+      "fa-long-arrow-right"
+    ],
+    "fa-arrow-right-to-bracket": [
+      "fa-sign-in"
+    ],
+    "fa-arrow-rotate-left": [
+      "fa-arrow-left-rotate",
+      "fa-arrow-rotate-back",
+      "fa-arrow-rotate-backward",
+      "fa-undo"
+    ],
+    "fa-arrow-rotate-right": [
+      "fa-arrow-right-rotate",
+      "fa-arrow-rotate-forward",
+      "fa-redo"
+    ],
+    "fa-arrow-turn-down": [
+      "fa-level-down"
+    ],
+    "fa-arrow-turn-up": [
+      "fa-level-up"
+    ],
+    "fa-arrow-up-1-9": [
+      "fa-sort-numeric-up"
+    ],
+    "fa-arrow-up-9-1": [
+      "fa-sort-numeric-up-alt"
+    ],
+    "fa-arrow-up-a-z": [
+      "fa-sort-alpha-up"
+    ],
+    "fa-arrow-up-long": [
+      "fa-long-arrow-up"
+    ],
+    "fa-arrow-up-right-from-square": [
+      "fa-external-link"
+    ],
+    "fa-arrow-up-short-wide": [
+      "fa-sort-amount-up-alt"
+    ],
+    "fa-arrow-up-wide-short": [
+      "fa-sort-amount-up"
+    ],
+    "fa-arrow-up-z-a": [
+      "fa-sort-alpha-up-alt"
+    ],
+    "fa-arrows-left-right": [
+      "fa-arrows-h"
+    ],
+    "fa-arrows-rotate": [
+      "fa-refresh",
+      "fa-sync"
+    ],
+    "fa-arrows-up-down": [
+      "fa-arrows-v"
+    ],
+    "fa-arrows-up-down-left-right": [
+      "fa-arrows"
+    ],
+    "fa-baby-carriage": [
+      "fa-carriage-baby"
+    ],
+    "fa-backward-fast": [
+      "fa-fast-backward"
+    ],
+    "fa-backward-step": [
+      "fa-step-backward"
+    ],
+    "fa-bag-shopping": [
+      "fa-shopping-bag"
+    ],
+    "fa-bahai": [
+      "fa-haykal"
+    ],
+    "fa-ban": [
+      "fa-cancel"
+    ],
+    "fa-ban-smoking": [
+      "fa-smoking-ban"
+    ],
+    "fa-bandage": [
+      "fa-band-aid"
+    ],
+    "fa-bars": [
+      "fa-navicon"
+    ],
+    "fa-bars-progress": [
+      "fa-tasks-alt"
+    ],
+    "fa-bars-staggered": [
+      "fa-reorder",
+      "fa-stream"
+    ],
+    "fa-baseball": [
+      "fa-baseball-ball"
+    ],
+    "fa-basket-shopping": [
+      "fa-shopping-basket"
+    ],
+    "fa-basketball": [
+      "fa-basketball-ball"
+    ],
+    "fa-bath": [
+      "fa-bathtub"
+    ],
+    "fa-battery-empty": [
+      "fa-battery-0"
+    ],
+    "fa-battery-full": [
+      "fa-battery",
+      "fa-battery-5"
+    ],
+    "fa-battery-half": [
+      "fa-battery-3"
+    ],
+    "fa-battery-quarter": [
+      "fa-battery-2"
+    ],
+    "fa-battery-three-quarters": [
+      "fa-battery-4"
+    ],
+    "fa-bed-pulse": [
+      "fa-procedures"
+    ],
+    "fa-beer-mug-empty": [
+      "fa-beer"
+    ],
+    "fa-bell-concierge": [
+      "fa-concierge-bell"
+    ],
+    "fa-bolt": [
+      "fa-zap"
+    ],
+    "fa-book-atlas": [
+      "fa-atlas"
+    ],
+    "fa-book-bible": [
+      "fa-bible"
+    ],
+    "fa-book-journal-whills": [
+      "fa-journal-whills"
+    ],
+    "fa-book-open-reader": [
+      "fa-book-reader"
+    ],
+    "fa-book-quran": [
+      "fa-quran"
+    ],
+    "fa-book-skull": [
+      "fa-book-dead"
+    ],
+    "fa-book-tanakh": [
+      "fa-tanakh"
+    ],
+    "fa-border-top-left": [
+      "fa-border-style"
+    ],
+    "fa-box-archive": [
+      "fa-archive"
+    ],
+    "fa-boxes-stacked": [
+      "fa-boxes",
+      "fa-boxes-alt"
+    ],
+    "fa-broom-ball": [
+      "fa-quidditch",
+      "fa-quidditch-broom-ball"
+    ],
+    "fa-building-columns": [
+      "fa-bank",
+      "fa-institution",
+      "fa-museum",
+      "fa-university"
+    ],
+    "fa-burger": [
+      "fa-hamburger"
+    ],
+    "fa-bus-simple": [
+      "fa-bus-alt"
+    ],
+    "fa-business-time": [
+      "fa-briefcase-clock"
+    ],
+    "fa-cable-car": [
+      "fa-tram"
+    ],
+    "fa-cake-candles": [
+      "fa-birthday-cake",
+      "fa-cake"
+    ],
+    "fa-calendar-days": [
+      "fa-calendar-alt"
+    ],
+    "fa-calendar-xmark": [
+      "fa-calendar-times"
+    ],
+    "fa-camera": [
+      "fa-camera-alt"
+    ],
+    "fa-car": [
+      "fa-automobile"
+    ],
+    "fa-car-battery": [
+      "fa-battery-car"
+    ],
+    "fa-car-burst": [
+      "fa-car-crash"
+    ],
+    "fa-car-rear": [
+      "fa-car-alt"
+    ],
+    "fa-cart-flatbed": [
+      "fa-dolly-flatbed"
+    ],
+    "fa-cart-flatbed-suitcase": [
+      "fa-luggage-cart"
+    ],
+    "fa-cart-shopping": [
+      "fa-shopping-cart"
+    ],
+    "fa-chalkboard": [
+      "fa-blackboard"
+    ],
+    "fa-chalkboard-user": [
+      "fa-chalkboard-teacher"
+    ],
+    "fa-champagne-glasses": [
+      "fa-glass-cheers"
+    ],
+    "fa-chart-area": [
+      "fa-area-chart"
+    ],
+    "fa-chart-bar": [
+      "fa-bar-chart"
+    ],
+    "fa-chart-line": [
+      "fa-line-chart"
+    ],
+    "fa-chart-pie": [
+      "fa-pie-chart"
+    ],
+    "fa-check-to-slot": [
+      "fa-vote-yea"
+    ],
+    "fa-child-combatant": [
+      "fa-child-rifle"
+    ],
+    "fa-circle-arrow-down": [
+      "fa-arrow-circle-down"
+    ],
+    "fa-circle-arrow-left": [
+      "fa-arrow-circle-left"
+    ],
+    "fa-circle-arrow-right": [
+      "fa-arrow-circle-right"
+    ],
+    "fa-circle-arrow-up": [
+      "fa-arrow-circle-up"
+    ],
+    "fa-circle-check": [
+      "fa-check-circle"
+    ],
+    "fa-circle-chevron-down": [
+      "fa-chevron-circle-down"
+    ],
+    "fa-circle-chevron-left": [
+      "fa-chevron-circle-left"
+    ],
+    "fa-circle-chevron-right": [
+      "fa-chevron-circle-right"
+    ],
+    "fa-circle-chevron-up": [
+      "fa-chevron-circle-up"
+    ],
+    "fa-circle-dollar-to-slot": [
+      "fa-donate"
+    ],
+    "fa-circle-dot": [
+      "fa-dot-circle"
+    ],
+    "fa-circle-down": [
+      "fa-arrow-alt-circle-down"
+    ],
+    "fa-circle-exclamation": [
+      "fa-exclamation-circle"
+    ],
+    "fa-circle-h": [
+      "fa-hospital-symbol"
+    ],
+    "fa-circle-half-stroke": [
+      "fa-adjust"
+    ],
+    "fa-circle-info": [
+      "fa-info-circle"
+    ],
+    "fa-circle-left": [
+      "fa-arrow-alt-circle-left"
+    ],
+    "fa-circle-minus": [
+      "fa-minus-circle"
+    ],
+    "fa-circle-pause": [
+      "fa-pause-circle"
+    ],
+    "fa-circle-play": [
+      "fa-play-circle"
+    ],
+    "fa-circle-plus": [
+      "fa-plus-circle"
+    ],
+    "fa-circle-question": [
+      "fa-question-circle"
+    ],
+    "fa-circle-radiation": [
+      "fa-radiation-alt"
+    ],
+    "fa-circle-right": [
+      "fa-arrow-alt-circle-right"
+    ],
+    "fa-circle-stop": [
+      "fa-stop-circle"
+    ],
+    "fa-circle-up": [
+      "fa-arrow-alt-circle-up"
+    ],
+    "fa-circle-user": [
+      "fa-user-circle"
+    ],
+    "fa-circle-xmark": [
+      "fa-times-circle",
+      "fa-xmark-circle"
+    ],
+    "fa-clock": [
+      "fa-clock-four"
+    ],
+    "fa-clock-rotate-left": [
+      "fa-history"
+    ],
+    "fa-cloud-arrow-down": [
+      "fa-cloud-download",
+      "fa-cloud-download-alt"
+    ],
+    "fa-cloud-arrow-up": [
+      "fa-cloud-upload",
+      "fa-cloud-upload-alt"
+    ],
+    "fa-cloud-bolt": [
+      "fa-thunderstorm"
+    ],
+    "fa-comment-dots": [
+      "fa-commenting"
+    ],
+    "fa-comment-sms": [
+      "fa-sms"
+    ],
+    "fa-compass-drafting": [
+      "fa-drafting-compass"
+    ],
+    "fa-computer-mouse": [
+      "fa-mouse"
+    ],
+    "fa-credit-card": [
+      "fa-credit-card-alt"
+    ],
+    "fa-crop-simple": [
+      "fa-crop-alt"
+    ],
+    "fa-delete-left": [
+      "fa-backspace"
+    ],
+    "fa-desktop": [
+      "fa-desktop-alt"
+    ],
+    "fa-diagram-project": [
+      "fa-project-diagram"
+    ],
+    "fa-diamond-turn-right": [
+      "fa-directions"
+    ],
+    "fa-dollar-sign": [
+      "fa-dollar",
+      "fa-usd"
+    ],
+    "fa-dolly": [
+      "fa-dolly-box"
+    ],
+    "fa-down-left-and-up-right-to-center": [
+      "fa-compress-alt"
+    ],
+    "fa-down-long": [
+      "fa-long-arrow-alt-down"
+    ],
+    "fa-droplet": [
+      "fa-tint"
+    ],
+    "fa-droplet-slash": [
+      "fa-tint-slash"
+    ],
+    "fa-ear-deaf": [
+      "fa-deaf",
+      "fa-deafness",
+      "fa-hard-of-hearing"
+    ],
+    "fa-ear-listen": [
+      "fa-assistive-listening-systems"
+    ],
+    "fa-earth-africa": [
+      "fa-globe-africa"
+    ],
+    "fa-earth-americas": [
+      "fa-earth",
+      "fa-earth-america",
+      "fa-globe-americas"
+    ],
+    "fa-earth-asia": [
+      "fa-globe-asia"
+    ],
+    "fa-earth-europe": [
+      "fa-globe-europe"
+    ],
+    "fa-earth-oceania": [
+      "fa-globe-oceania"
+    ],
+    "fa-ellipsis": [
+      "fa-ellipsis-h"
+    ],
+    "fa-ellipsis-vertical": [
+      "fa-ellipsis-v"
+    ],
+    "fa-envelopes-bulk": [
+      "fa-mail-bulk"
+    ],
+    "fa-euro-sign": [
+      "fa-eur",
+      "fa-euro"
+    ],
+    "fa-eye-dropper": [
+      "fa-eye-dropper-empty",
+      "fa-eyedropper"
+    ],
+    "fa-eye-low-vision": [
+      "fa-low-vision"
+    ],
+    "fa-face-angry": [
+      "fa-angry"
+    ],
+    "fa-face-dizzy": [
+      "fa-dizzy"
+    ],
+    "fa-face-flushed": [
+      "fa-flushed"
+    ],
+    "fa-face-frown": [
+      "fa-frown"
+    ],
+    "fa-face-frown-open": [
+      "fa-frown-open"
+    ],
+    "fa-face-grimace": [
+      "fa-grimace"
+    ],
+    "fa-face-grin": [
+      "fa-grin"
+    ],
+    "fa-face-grin-beam": [
+      "fa-grin-beam"
+    ],
+    "fa-face-grin-beam-sweat": [
+      "fa-grin-beam-sweat"
+    ],
+    "fa-face-grin-hearts": [
+      "fa-grin-hearts"
+    ],
+    "fa-face-grin-squint": [
+      "fa-grin-squint"
+    ],
+    "fa-face-grin-squint-tears": [
+      "fa-grin-squint-tears"
+    ],
+    "fa-face-grin-stars": [
+      "fa-grin-stars"
+    ],
+    "fa-face-grin-tears": [
+      "fa-grin-tears"
+    ],
+    "fa-face-grin-tongue": [
+      "fa-grin-tongue"
+    ],
+    "fa-face-grin-tongue-squint": [
+      "fa-grin-tongue-squint"
+    ],
+    "fa-face-grin-tongue-wink": [
+      "fa-grin-tongue-wink"
+    ],
+    "fa-face-grin-wide": [
+      "fa-grin-alt"
+    ],
+    "fa-face-grin-wink": [
+      "fa-grin-wink"
+    ],
+    "fa-face-kiss": [
+      "fa-kiss"
+    ],
+    "fa-face-kiss-beam": [
+      "fa-kiss-beam"
+    ],
+    "fa-face-kiss-wink-heart": [
+      "fa-kiss-wink-heart"
+    ],
+    "fa-face-laugh": [
+      "fa-laugh"
+    ],
+    "fa-face-laugh-beam": [
+      "fa-laugh-beam"
+    ],
+    "fa-face-laugh-squint": [
+      "fa-laugh-squint"
+    ],
+    "fa-face-laugh-wink": [
+      "fa-laugh-wink"
+    ],
+    "fa-face-meh": [
+      "fa-meh"
+    ],
+    "fa-face-meh-blank": [
+      "fa-meh-blank"
+    ],
+    "fa-face-rolling-eyes": [
+      "fa-meh-rolling-eyes"
+    ],
+    "fa-face-sad-cry": [
+      "fa-sad-cry"
+    ],
+    "fa-face-sad-tear": [
+      "fa-sad-tear"
+    ],
+    "fa-face-smile": [
+      "fa-smile"
+    ],
+    "fa-face-smile-beam": [
+      "fa-smile-beam"
+    ],
+    "fa-face-smile-wink": [
+      "fa-smile-wink"
+    ],
+    "fa-face-surprise": [
+      "fa-surprise"
+    ],
+    "fa-face-tired": [
+      "fa-tired"
+    ],
+    "fa-feather-pointed": [
+      "fa-feather-alt"
+    ],
+    "fa-file-arrow-down": [
+      "fa-file-download"
+    ],
+    "fa-file-arrow-up": [
+      "fa-file-upload"
+    ],
+    "fa-file-export": [
+      "fa-arrow-right-from-file"
+    ],
+    "fa-file-import": [
+      "fa-arrow-right-to-file"
+    ],
+    "fa-file-lines": [
+      "fa-file-alt",
+      "fa-file-text"
+    ],
+    "fa-file-pen": [
+      "fa-file-edit"
+    ],
+    "fa-file-waveform": [
+      "fa-file-medical-alt"
+    ],
+    "fa-file-zipper": [
+      "fa-file-archive"
+    ],
+    "fa-filter-circle-dollar": [
+      "fa-funnel-dollar"
+    ],
+    "fa-fire-flame-curved": [
+      "fa-fire-alt"
+    ],
+    "fa-fire-flame-simple": [
+      "fa-burn"
+    ],
+    "fa-floppy-disk": [
+      "fa-save"
+    ],
+    "fa-folder": [
+      "fa-folder-blank"
+    ],
+    "fa-font-awesome": [
+      "fa-font-awesome-flag",
+      "fa-font-awesome-logo-full"
+    ],
+    "fa-football": [
+      "fa-football-ball"
+    ],
+    "fa-forward-fast": [
+      "fa-fast-forward"
+    ],
+    "fa-forward-step": [
+      "fa-step-forward"
+    ],
+    "fa-futbol": [
+      "fa-futbol-ball",
+      "fa-soccer-ball"
+    ],
+    "fa-gauge": [
+      "fa-dashboard",
+      "fa-gauge-med",
+      "fa-tachometer-alt-average"
+    ],
+    "fa-gauge-high": [
+      "fa-tachometer-alt",
+      "fa-tachometer-alt-fast"
+    ],
+    "fa-gauge-simple": [
+      "fa-gauge-simple-med",
+      "fa-tachometer-average"
+    ],
+    "fa-gauge-simple-high": [
+      "fa-tachometer",
+      "fa-tachometer-fast"
+    ],
+    "fa-gavel": [
+      "fa-legal"
+    ],
+    "fa-gear": [
+      "fa-cog"
+    ],
+    "fa-gears": [
+      "fa-cogs"
+    ],
+    "fa-golf-ball-tee": [
+      "fa-golf-ball"
+    ],
+    "fa-graduation-cap": [
+      "fa-mortar-board"
+    ],
+    "fa-grip": [
+      "fa-grip-horizontal"
+    ],
+    "fa-hand": [
+      "fa-hand-paper"
+    ],
+    "fa-hand-back-fist": [
+      "fa-hand-rock"
+    ],
+    "fa-hand-dots": [
+      "fa-allergies"
+    ],
+    "fa-hand-fist": [
+      "fa-fist-raised"
+    ],
+    "fa-hand-holding-dollar": [
+      "fa-hand-holding-usd"
+    ],
+    "fa-hand-holding-droplet": [
+      "fa-hand-holding-water"
+    ],
+    "fa-hands": [
+      "fa-sign-language",
+      "fa-signing"
+    ],
+    "fa-hands-asl-interpreting": [
+      "fa-american-sign-language-interpreting",
+      "fa-asl-interpreting",
+      "fa-hands-american-sign-language-interpreting"
+    ],
+    "fa-hands-bubbles": [
+      "fa-hands-wash"
+    ],
+    "fa-hands-praying": [
+      "fa-praying-hands"
+    ],
+    "fa-handshake-angle": [
+      "fa-hands-helping"
+    ],
+    "fa-handshake-simple": [
+      "fa-handshake-alt"
+    ],
+    "fa-handshake-simple-slash": [
+      "fa-handshake-alt-slash"
+    ],
+    "fa-hard-drive": [
+      "fa-hdd"
+    ],
+    "fa-heading": [
+      "fa-header"
+    ],
+    "fa-headphones-simple": [
+      "fa-headphones-alt"
+    ],
+    "fa-heart-crack": [
+      "fa-heart-broken"
+    ],
+    "fa-heart-pulse": [
+      "fa-heartbeat"
+    ],
+    "fa-helmet-safety": [
+      "fa-hard-hat",
+      "fa-hat-hard"
+    ],
+    "fa-hospital": [
+      "fa-hospital-alt",
+      "fa-hospital-wide"
+    ],
+    "fa-hot-tub-person": [
+      "fa-hot-tub"
+    ],
+    "fa-hourglass": [
+      "fa-hourglass-empty"
+    ],
+    "fa-hourglass-end": [
+      "fa-hourglass-3"
+    ],
+    "fa-hourglass-half": [
+      "fa-hourglass-2"
+    ],
+    "fa-hourglass-start": [
+      "fa-hourglass-1"
+    ],
+    "fa-house": [
+      "fa-home",
+      "fa-home-alt",
+      "fa-home-lg-alt"
+    ],
+    "fa-house-chimney": [
+      "fa-home-lg"
+    ],
+    "fa-house-chimney-crack": [
+      "fa-house-damage"
+    ],
+    "fa-house-chimney-medical": [
+      "fa-clinic-medical"
+    ],
+    "fa-house-laptop": [
+      "fa-laptop-house"
+    ],
+    "fa-house-user": [
+      "fa-home-user"
+    ],
+    "fa-hryvnia-sign": [
+      "fa-hryvnia"
+    ],
+    "fa-icons": [
+      "fa-heart-music-camera-bolt"
+    ],
+    "fa-id-card": [
+      "fa-drivers-license"
+    ],
+    "fa-id-card-clip": [
+      "fa-id-card-alt"
+    ],
+    "fa-image-portrait": [
+      "fa-portrait"
+    ],
+    "fa-indian-rupee-sign": [
+      "fa-indian-rupee",
+      "fa-inr"
+    ],
+    "fa-jet-fighter": [
+      "fa-fighter-jet"
+    ],
+    "fa-kit-medical": [
+      "fa-first-aid"
+    ],
+    "fa-landmark-dome": [
+      "fa-landmark-alt"
+    ],
+    "fa-left-long": [
+      "fa-long-arrow-alt-left"
+    ],
+    "fa-left-right": [
+      "fa-arrows-alt-h"
+    ],
+    "fa-link": [
+      "fa-chain"
+    ],
+    "fa-link-slash": [
+      "fa-chain-broken",
+      "fa-chain-slash",
+      "fa-unlink"
+    ],
+    "fa-list": [
+      "fa-list-squares"
+    ],
+    "fa-list-check": [
+      "fa-tasks"
+    ],
+    "fa-list-ol": [
+      "fa-list-1-2",
+      "fa-list-numeric"
+    ],
+    "fa-list-ul": [
+      "fa-list-dots"
+    ],
+    "fa-location-crosshairs": [
+      "fa-location"
+    ],
+    "fa-location-dot": [
+      "fa-map-marker-alt"
+    ],
+    "fa-location-pin": [
+      "fa-map-marker"
+    ],
+    "fa-magnifying-glass": [
+      "fa-search"
+    ],
+    "fa-magnifying-glass-dollar": [
+      "fa-search-dollar"
+    ],
+    "fa-magnifying-glass-location": [
+      "fa-search-location"
+    ],
+    "fa-magnifying-glass-minus": [
+      "fa-search-minus"
+    ],
+    "fa-magnifying-glass-plus": [
+      "fa-search-plus"
+    ],
+    "fa-map-location": [
+      "fa-map-marked"
+    ],
+    "fa-map-location-dot": [
+      "fa-map-marked-alt"
+    ],
+    "fa-mars-stroke-right": [
+      "fa-mars-stroke-h"
+    ],
+    "fa-mars-stroke-up": [
+      "fa-mars-stroke-v"
+    ],
+    "fa-martini-glass": [
+      "fa-glass-martini-alt"
+    ],
+    "fa-martini-glass-citrus": [
+      "fa-cocktail"
+    ],
+    "fa-martini-glass-empty": [
+      "fa-glass-martini"
+    ],
+    "fa-masks-theater": [
+      "fa-theater-masks"
+    ],
+    "fa-maximize": [
+      "fa-expand-arrows-alt"
+    ],
+    "fa-message": [
+      "fa-comment-alt"
+    ],
+    "fa-microphone-lines": [
+      "fa-microphone-alt"
+    ],
+    "fa-microphone-lines-slash": [
+      "fa-microphone-alt-slash"
+    ],
+    "fa-minimize": [
+      "fa-compress-arrows-alt"
+    ],
+    "fa-minus": [
+      "fa-subtract"
+    ],
+    "fa-mobile": [
+      "fa-mobile-android",
+      "fa-mobile-phone"
+    ],
+    "fa-mobile-screen": [
+      "fa-mobile-android-alt"
+    ],
+    "fa-mobile-screen-button": [
+      "fa-mobile-alt"
+    ],
+    "fa-money-bill-1": [
+      "fa-money-bill-alt"
+    ],
+    "fa-money-bill-1-wave": [
+      "fa-money-bill-wave-alt"
+    ],
+    "fa-money-check-dollar": [
+      "fa-money-check-alt"
+    ],
+    "fa-mug-saucer": [
+      "fa-coffee"
+    ],
+    "fa-note-sticky": [
+      "fa-sticky-note"
+    ],
+    "fa-outdent": [
+      "fa-dedent"
+    ],
+    "fa-paintbrush": [
+      "fa-paint-brush"
+    ],
+    "fa-paste": [
+      "fa-file-clipboard"
+    ],
+    "fa-pen-clip": [
+      "fa-pen-alt"
+    ],
+    "fa-pen-ruler": [
+      "fa-pencil-ruler"
+    ],
+    "fa-pen-to-square": [
+      "fa-edit"
+    ],
+    "fa-pencil": [
+      "fa-pencil-alt"
+    ],
+    "fa-people-arrows": [
+      "fa-people-arrows-left-right"
+    ],
+    "fa-people-carry-box": [
+      "fa-people-carry"
+    ],
+    "fa-percent": [
+      "fa-percentage"
+    ],
+    "fa-person": [
+      "fa-male"
+    ],
+    "fa-person-biking": [
+      "fa-biking"
+    ],
+    "fa-person-digging": [
+      "fa-digging"
+    ],
+    "fa-person-dots-from-line": [
+      "fa-diagnoses"
+    ],
+    "fa-person-dress": [
+      "fa-female"
+    ],
+    "fa-person-hiking": [
+      "fa-hiking"
+    ],
+    "fa-person-praying": [
+      "fa-pray"
+    ],
+    "fa-person-running": [
+      "fa-running"
+    ],
+    "fa-person-skating": [
+      "fa-skating"
+    ],
+    "fa-person-skiing": [
+      "fa-skiing"
+    ],
+    "fa-person-skiing-nordic": [
+      "fa-skiing-nordic"
+    ],
+    "fa-person-snowboarding": [
+      "fa-snowboarding"
+    ],
+    "fa-person-swimming": [
+      "fa-swimmer"
+    ],
+    "fa-person-walking": [
+      "fa-walking"
+    ],
+    "fa-person-walking-with-cane": [
+      "fa-blind"
+    ],
+    "fa-phone-flip": [
+      "fa-phone-alt"
+    ],
+    "fa-phone-volume": [
+      "fa-volume-control-phone"
+    ],
+    "fa-photo-film": [
+      "fa-photo-video"
+    ],
+    "fa-plus": [
+      "fa-add"
+    ],
+    "fa-poo-storm": [
+      "fa-poo-bolt"
+    ],
+    "fa-prescription-bottle-medical": [
+      "fa-prescription-bottle-alt"
+    ],
+    "fa-quote-left": [
+      "fa-quote-left-alt"
+    ],
+    "fa-quote-right": [
+      "fa-quote-right-alt"
+    ],
+    "fa-rectangle-ad": [
+      "fa-ad"
+    ],
+    "fa-rectangle-list": [
+      "fa-list-alt"
+    ],
+    "fa-rectangle-xmark": [
+      "fa-rectangle-times",
+      "fa-times-rectangle",
+      "fa-window-close"
+    ],
+    "fa-reply": [
+      "fa-mail-reply"
+    ],
+    "fa-reply-all": [
+      "fa-mail-reply-all"
+    ],
+    "fa-right-from-bracket": [
+      "fa-sign-out-alt"
+    ],
+    "fa-right-left": [
+      "fa-exchange-alt"
+    ],
+    "fa-right-long": [
+      "fa-long-arrow-alt-right"
+    ],
+    "fa-right-to-bracket": [
+      "fa-sign-in-alt"
+    ],
+    "fa-rotate": [
+      "fa-sync-alt"
+    ],
+    "fa-rotate-left": [
+      "fa-rotate-back",
+      "fa-rotate-backward",
+      "fa-undo-alt"
+    ],
+    "fa-rotate-right": [
+      "fa-redo-alt",
+      "fa-rotate-forward"
+    ],
+    "fa-rss": [
+      "fa-feed"
+    ],
+    "fa-ruble-sign": [
+      "fa-rouble",
+      "fa-rub",
+      "fa-ruble"
+    ],
+    "fa-rupee-sign": [
+      "fa-rupee"
+    ],
+    "fa-scale-balanced": [
+      "fa-balance-scale"
+    ],
+    "fa-scale-unbalanced": [
+      "fa-balance-scale-left"
+    ],
+    "fa-scale-unbalanced-flip": [
+      "fa-balance-scale-right"
+    ],
+    "fa-scissors": [
+      "fa-cut"
+    ],
+    "fa-screwdriver-wrench": [
+      "fa-tools"
+    ],
+    "fa-scroll-torah": [
+      "fa-torah"
+    ],
+    "fa-seedling": [
+      "fa-sprout"
+    ],
+    "fa-shapes": [
+      "fa-triangle-circle-square"
+    ],
+    "fa-share": [
+      "fa-mail-forward"
+    ],
+    "fa-share-from-square": [
+      "fa-share-square"
+    ],
+    "fa-share-nodes": [
+      "fa-share-alt"
+    ],
+    "fa-shekel-sign": [
+      "fa-ils",
+      "fa-shekel",
+      "fa-sheqel",
+      "fa-sheqel-sign"
+    ],
+    "fa-shield": [
+      "fa-shield-blank"
+    ],
+    "fa-shield-halved": [
+      "fa-shield-alt"
+    ],
+    "fa-shirt": [
+      "fa-t-shirt",
+      "fa-tshirt"
+    ],
+    "fa-shop": [
+      "fa-store-alt"
+    ],
+    "fa-shop-slash": [
+      "fa-store-alt-slash"
+    ],
+    "fa-shuffle": [
+      "fa-random"
+    ],
+    "fa-shuttle-space": [
+      "fa-space-shuttle"
+    ],
+    "fa-sign-hanging": [
+      "fa-sign"
+    ],
+    "fa-signal": [
+      "fa-signal-5",
+      "fa-signal-perfect"
+    ],
+    "fa-signs-post": [
+      "fa-map-signs"
+    ],
+    "fa-sliders": [
+      "fa-sliders-h"
+    ],
+    "fa-sort": [
+      "fa-unsorted"
+    ],
+    "fa-sort-down": [
+      "fa-sort-desc"
+    ],
+    "fa-sort-up": [
+      "fa-sort-asc"
+    ],
+    "fa-spaghetti-monster-flying": [
+      "fa-pastafarianism"
+    ],
+    "fa-spoon": [
+      "fa-utensil-spoon"
+    ],
+    "fa-spray-can-sparkles": [
+      "fa-air-freshener"
+    ],
+    "fa-square-arrow-up-right": [
+      "fa-external-link-square"
+    ],
+    "fa-square-caret-down": [
+      "fa-caret-square-down"
+    ],
+    "fa-square-caret-left": [
+      "fa-caret-square-left"
+    ],
+    "fa-square-caret-right": [
+      "fa-caret-square-right"
+    ],
+    "fa-square-caret-up": [
+      "fa-caret-square-up"
+    ],
+    "fa-square-check": [
+      "fa-check-square"
+    ],
+    "fa-square-envelope": [
+      "fa-envelope-square"
+    ],
+    "fa-square-h": [
+      "fa-h-square"
+    ],
+    "fa-square-minus": [
+      "fa-minus-square"
+    ],
+    "fa-square-parking": [
+      "fa-parking"
+    ],
+    "fa-square-pen": [
+      "fa-pen-square",
+      "fa-pencil-square"
+    ],
+    "fa-square-phone": [
+      "fa-phone-square"
+    ],
+    "fa-square-phone-flip": [
+      "fa-phone-square-alt"
+    ],
+    "fa-square-plus": [
+      "fa-plus-square"
+    ],
+    "fa-square-poll-horizontal": [
+      "fa-poll-h"
+    ],
+    "fa-square-poll-vertical": [
+      "fa-poll"
+    ],
+    "fa-square-root-variable": [
+      "fa-square-root-alt"
+    ],
+    "fa-square-rss": [
+      "fa-rss-square"
+    ],
+    "fa-square-share-nodes": [
+      "fa-share-alt-square"
+    ],
+    "fa-square-up-right": [
+      "fa-external-link-square-alt"
+    ],
+    "fa-square-xmark": [
+      "fa-times-square",
+      "fa-xmark-square"
+    ],
+    "fa-staff-snake": [
+      "fa-rod-asclepius",
+      "fa-rod-snake",
+      "fa-staff-aesculapius"
+    ],
+    "fa-star-half-stroke": [
+      "fa-star-half-alt"
+    ],
+    "fa-sterling-sign": [
+      "fa-gbp",
+      "fa-pound-sign"
+    ],
+    "fa-suitcase-medical": [
+      "fa-medkit"
+    ],
+    "fa-table-cells": [
+      "fa-th"
+    ],
+    "fa-table-cells-large": [
+      "fa-th-large"
+    ],
+    "fa-table-columns": [
+      "fa-columns"
+    ],
+    "fa-table-list": [
+      "fa-th-list"
+    ],
+    "fa-table-tennis-paddle-ball": [
+      "fa-ping-pong-paddle-ball",
+      "fa-table-tennis"
+    ],
+    "fa-tablet": [
+      "fa-tablet-android"
+    ],
+    "fa-tablet-screen-button": [
+      "fa-tablet-alt"
+    ],
+    "fa-tachograph-digital": [
+      "fa-digital-tachograph"
+    ],
+    "fa-taxi": [
+      "fa-cab"
+    ],
+    "fa-temperature-arrow-down": [
+      "fa-temperature-down"
+    ],
+    "fa-temperature-arrow-up": [
+      "fa-temperature-up"
+    ],
+    "fa-temperature-empty": [
+      "fa-temperature-0",
+      "fa-thermometer-0",
+      "fa-thermometer-empty"
+    ],
+    "fa-temperature-full": [
+      "fa-temperature-4",
+      "fa-thermometer-4",
+      "fa-thermometer-full"
+    ],
+    "fa-temperature-half": [
+      "fa-temperature-2",
+      "fa-thermometer-2",
+      "fa-thermometer-half"
+    ],
+    "fa-temperature-quarter": [
+      "fa-temperature-1",
+      "fa-thermometer-1",
+      "fa-thermometer-quarter"
+    ],
+    "fa-temperature-three-quarters": [
+      "fa-temperature-3",
+      "fa-thermometer-3",
+      "fa-thermometer-three-quarters"
+    ],
+    "fa-tenge-sign": [
+      "fa-tenge"
+    ],
+    "fa-text-slash": [
+      "fa-remove-format"
+    ],
+    "fa-thumbtack": [
+      "fa-thumb-tack"
+    ],
+    "fa-ticket-simple": [
+      "fa-ticket-alt"
+    ],
+    "fa-tower-broadcast": [
+      "fa-broadcast-tower"
+    ],
+    "fa-train-subway": [
+      "fa-subway"
+    ],
+    "fa-transgender": [
+      "fa-transgender-alt"
+    ],
+    "fa-trash-arrow-up": [
+      "fa-trash-restore"
+    ],
+    "fa-trash-can": [
+      "fa-trash-alt"
+    ],
+    "fa-trash-can-arrow-up": [
+      "fa-trash-restore-alt"
+    ],
+    "fa-triangle-exclamation": [
+      "fa-exclamation-triangle",
+      "fa-warning"
+    ],
+    "fa-truck-fast": [
+      "fa-shipping-fast"
+    ],
+    "fa-truck-medical": [
+      "fa-ambulance"
+    ],
+    "fa-truck-ramp-box": [
+      "fa-truck-loading"
+    ],
+    "fa-tty": [
+      "fa-teletype"
+    ],
+    "fa-turkish-lira-sign": [
+      "fa-try",
+      "fa-turkish-lira"
+    ],
+    "fa-turn-down": [
+      "fa-level-down-alt"
+    ],
+    "fa-turn-up": [
+      "fa-level-up-alt"
+    ],
+    "fa-tv": [
+      "fa-television",
+      "fa-tv-alt"
+    ],
+    "fa-unlock-keyhole": [
+      "fa-unlock-alt"
+    ],
+    "fa-up-down": [
+      "fa-arrows-alt-v"
+    ],
+    "fa-up-down-left-right": [
+      "fa-arrows-alt"
+    ],
+    "fa-up-long": [
+      "fa-long-arrow-alt-up"
+    ],
+    "fa-up-right-and-down-left-from-center": [
+      "fa-expand-alt"
+    ],
+    "fa-up-right-from-square": [
+      "fa-external-link-alt"
+    ],
+    "fa-user-doctor": [
+      "fa-user-md"
+    ],
+    "fa-user-gear": [
+      "fa-user-cog"
+    ],
+    "fa-user-group": [
+      "fa-user-friends"
+    ],
+    "fa-user-large": [
+      "fa-user-alt"
+    ],
+    "fa-user-large-slash": [
+      "fa-user-alt-slash"
+    ],
+    "fa-user-pen": [
+      "fa-user-edit"
+    ],
+    "fa-user-xmark": [
+      "fa-user-times"
+    ],
+    "fa-users-gear": [
+      "fa-users-cog"
+    ],
+    "fa-utensils": [
+      "fa-cutlery"
+    ],
+    "fa-van-shuttle": [
+      "fa-shuttle-van"
+    ],
+    "fa-video": [
+      "fa-video-camera"
+    ],
+    "fa-volleyball": [
+      "fa-volleyball-ball"
+    ],
+    "fa-volume-high": [
+      "fa-volume-up"
+    ],
+    "fa-volume-low": [
+      "fa-volume-down"
+    ],
+    "fa-volume-xmark": [
+      "fa-volume-mute",
+      "fa-volume-times"
+    ],
+    "fa-wand-magic": [
+      "fa-magic"
+    ],
+    "fa-wand-magic-sparkles": [
+      "fa-magic-wand-sparkles"
+    ],
+    "fa-water-ladder": [
+      "fa-ladder-water",
+      "fa-swimming-pool"
+    ],
+    "fa-weight-scale": [
+      "fa-weight"
+    ],
+    "fa-wheat-awn": [
+      "fa-wheat-alt"
+    ],
+    "fa-wheelchair-move": [
+      "fa-wheelchair-alt"
+    ],
+    "fa-whiskey-glass": [
+      "fa-glass-whiskey"
+    ],
+    "fa-wifi": [
+      "fa-wifi-3",
+      "fa-wifi-strong"
+    ],
+    "fa-wine-glass-empty": [
+      "fa-wine-glass-alt"
+    ],
+    "fa-won-sign": [
+      "fa-krw",
+      "fa-won"
+    ],
+    "fa-xmark": [
+      "fa-close",
+      "fa-multiply",
+      "fa-remove",
+      "fa-times"
+    ],
+    "fa-yen-sign": [
+      "fa-cny",
+      "fa-jpy",
+      "fa-rmb",
+      "fa-yen"
+    ]
+  }
+}

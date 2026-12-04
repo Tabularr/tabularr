@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
+
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * A row's facts as the approved mockup draws them, plans/mockups/new-subtitles-2026-11-28 in the
+ * private notes, `lib.php`'s `timingFact()` and `cleanFact()`: one short label for each timing
+ * kind and for the cleaner's count, with the whole sentence beside it.
+ */
+final class SubtitleRowFactsTest extends TestCase
+{
+    private const int MINUTE = 60_000;
+
+    private static function facts(int $first, int $last, ?int $removals = 0, string $note = ''): SubtitleContentFacts
+    {
+        return new SubtitleContentFacts(400, $first, $last, $removals, $note, '');
+    }
+
+    /**
+     * Each timing kind with its label, its sentence, whether it warns, whether it is pending, and
+     * the speed its Basic Sync button opens.
+     *
+     * @return iterable<string, array{?SubtitleContentFacts, ?int, ?float, string, string, string, bool, bool, ?string}>
+     */
+    public static function timingKinds(): iterable
+    {
+        yield 'not read yet' => [null, 42 * self::MINUTE, 25.0,
+            'not_read', 'Not read yet', 'Tabularr has not read the cues of this subtitle yet.', false, true, null];
+        yield 'fits' => [self::facts(1_000, 41 * self::MINUTE + 22_000), 42 * self::MINUTE, 25.0,
+            SubtitleTimingKind::Fits->value, 'Ends with video', 'The last cue ends 38 seconds before the video ends.', false, false, null];
+        yield 'ends late' => [self::facts(1_000, 85 * self::MINUTE), 44 * self::MINUTE, 23.976,
+            SubtitleTimingKind::EndsAfterVideo->value, 'Ends 41 min late', 'The last cue ends 41 minutes after the video ends.', true, false, null];
+        yield 'frame rate' => [self::facts(1_000, 43 * self::MINUTE + 30_000), 42 * self::MINUTE, 25.0,
+            SubtitleTimingKind::EndsAfterVideo->value, 'Speed 23.976 to 25',
+            'The last cue ends 1 minute 30 seconds after the video ends, as a subtitle timed for 23.976 frames per second does on a video of 25 frames per second. The speed 23.976 to 25 in Basic Sync changes that.',
+            true, false, '23.976_25'];
+        yield 'starts after' => [self::facts(24 * self::MINUTE, 50 * self::MINUTE), 22 * self::MINUTE, 23.976,
+            SubtitleTimingKind::StartsAfterVideo->value, 'Starts after video', 'The first cue starts 2 minutes after the video ends.', true, false, null];
+        yield 'stops early' => [self::facts(1_000, 38 * self::MINUTE), 122 * self::MINUTE, 23.976,
+            SubtitleTimingKind::EndsEarly->value, 'Stops at 31%',
+            'The last cue ends 84 minutes before the video ends, so the cues reach only the first 31% of the video.', true, false, null];
+        yield 'no cues' => [new SubtitleContentFacts(0, null, null, 0, '', ''), 42 * self::MINUTE, 25.0,
+            SubtitleTimingKind::NoCues->value, 'No cues', 'The subtitle holds no cues.', true, false, null];
+        yield 'video not measured' => [self::facts(1_000, 40 * self::MINUTE), null, null,
+            SubtitleTimingKind::NoVideoLength->value, 'Video not measured',
+            'Tabularr does not know the length of the video yet, so the cues were not measured against it.', false, true, null];
+        yield 'cannot be read' => [new SubtitleContentFacts(0, null, null, null, 'The cleaner could not read this subtitle.', 'The file is not valid UTF-8, UTF-16, or a code page Tabularr knows.'), 42 * self::MINUTE, 25.0,
+            SubtitleTimingKind::Unreadable->value, 'Cues unreadable',
+            'Tabularr could not read the cues of this subtitle. The file is not valid UTF-8, UTF-16, or a code page Tabularr knows.', true, false, null];
+    }
+
+    #[DataProvider('timingKinds')]
+    public function testEachTimingKindHasItsLabelAndSentence(?SubtitleContentFacts $facts, ?int $video, ?float $fps, string $kind, string $label, string $sentence, bool $warns, bool $pending, ?string $speed): void
+    {
+        $first = SubtitleRowFacts::describe($facts, $video, $fps)->facts()[0];
+
+        self::assertSame(['kind' => $kind, 'label' => $label, 'sentence' => $sentence, 'warns' => $warns, 'pending' => $pending, 'speed' => $speed, 'notes' => false, 'offset' => null], $first);
+    }
+
+    /**
+     * The cleaner's fact with its label, its sentence, and whether it warns.
+     *
+     * @return iterable<string, array{?int, string, string, string, bool}>
+     */
+    public static function cleanerCounts(): iterable
+    {
+        yield 'nothing to clean' => [0, '', 'Nothing to clean', 'The cleaner would remove no cues.', false];
+        yield 'one cue' => [1, '', 'Ads found', 'The cleaner would remove 1 cue as an advertisement. Clean in Edit Subtitles removes it.', true];
+        yield 'three cues' => [3, '', 'Ads found', 'The cleaner would remove 3 cues as advertisements. Clean in Edit Subtitles removes them.', true];
+        yield 'thousands' => [1234, '', 'Ads found', 'The cleaner would remove 1,234 cues as advertisements. Clean in Edit Subtitles removes them.', true];
+        yield 'not cleaned' => [null, 'The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.', 'Not cleaned',
+            'The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.', false];
+    }
+
+    #[DataProvider('cleanerCounts')]
+    public function testTheCleanersCountHasItsLabelAndSentence(?int $removals, string $note, string $label, string $sentence, bool $warns): void
+    {
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, $removals, $note), 42 * self::MINUTE, 25.0)->facts();
+
+        self::assertCount(2, $facts);
+        self::assertSame(['kind' => SubtitleRowFacts::CLEAN_KIND, 'label' => $label, 'sentence' => $sentence, 'warns' => $warns, 'pending' => false, 'speed' => null, 'notes' => false, 'offset' => null], $facts[1]);
+    }
+
+    /** A row whose subtitle cannot be read, or has not been read, says so once and has no cleaner fact. */
+    public function testAnUnreadOrUnreadableRowHasOneFact(): void
+    {
+        self::assertCount(1, SubtitleRowFacts::describe(null, 42 * self::MINUTE, 25.0)->facts());
+        self::assertCount(1, SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, null, '', 'It is not text.'), 42 * self::MINUTE, 25.0)->facts());
+    }
+
+    /** A comparison that found an offset is the row's second fact, asks for a look, and carries the Basic Sync change. */
+    public function testAComparisonThatFoundAnOffsetCarriesItsBasicSyncChange(): void
+    {
+        $comparison = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, -1400, SubtitleSpeed::None, 300, 320, 330, 0.9), 'the English subtitle inside the video', 'track:text:order:2', 5);
+
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, 0), 42 * self::MINUTE, 25.0, comparison: $comparison)->facts();
+
+        self::assertSame(SubtitleRowFacts::COMPARE_KIND, $facts[1]['kind']);
+        self::assertSame('Runs 1.4 s late', $facts[1]['label']);
+        self::assertTrue($facts[1]['warns']);
+        self::assertSame('none', $facts[1]['speed']);
+        self::assertSame(-1400, $facts[1]['offset']);
+        self::assertSame(SubtitleRowFacts::CLEAN_KIND, $facts[2]['kind']);
+    }
+
+    /** Once a comparison found its answer, the length's guess at a frame rate pair keeps its words but offers no Basic Sync of its own. */
+    public function testAFoundComparisonTakesTheBasicSyncButtonFromTheLengthsGuess(): void
+    {
+        $long = self::facts(1_000, 43 * self::MINUTE + 30_000, 0);
+        $comparison = SubtitleComparison::of(new SubtitleTimingMatch(true, SubtitleTimingMethod::Text, 0, SubtitleSpeed::FilmToPal, 300, 320, 330, 0.9), 'the English subtitle inside the video', 'k', 5);
+
+        self::assertSame('23.976_25', SubtitleRowFacts::describe($long, 42 * self::MINUTE, 25.0)->facts()[0]['speed']);
+        $facts = SubtitleRowFacts::describe($long, 42 * self::MINUTE, 25.0, comparison: $comparison)->facts();
+
+        self::assertSame('Speed 23.976 to 25', $facts[0]['label']);
+        self::assertNull($facts[0]['speed']);
+        self::assertSame('23.976_25', $facts[1]['speed']);
+    }
+
+    /** A comparison not made yet keeps the row unread, so the page asks for it, and a settled one does not. */
+    public function testAPendingComparisonKeepsTheRowUnread(): void
+    {
+        $facts = self::facts(1_000, 41 * self::MINUTE, 0);
+
+        self::assertFalse(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::pending())->read);
+        self::assertFalse(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::waiting('the English subtitle inside the video'))->read);
+        self::assertTrue(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->read);
+        self::assertTrue(SubtitleRowFacts::describe($facts, 42 * self::MINUTE, 25.0)->read);
+    }
+
+    /** A video with no other subtitle gives the row no timing fact, because no comparison ran. */
+    public function testNothingToCompareWithGivesNoComparisonFact(): void
+    {
+        $facts = SubtitleRowFacts::describe(self::facts(1_000, 41 * self::MINUTE, 0), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->facts();
+
+        self::assertNotContains(SubtitleRowFacts::COMPARE_KIND, array_column($facts, 'kind'));
+        self::assertNotContains('', array_column($facts, 'label'));
+    }
+
+    /** A subtitle with no readable cues has no timing to compare, so it shows no comparison. */
+    public function testASubtitleWithoutCuesShowsNoComparison(): void
+    {
+        $facts = SubtitleRowFacts::describe(new SubtitleContentFacts(0, null, null, 0, '', ''), 42 * self::MINUTE, 25.0, comparison: SubtitleComparison::noReference(5))->facts();
+
+        self::assertNotContains(SubtitleRowFacts::COMPARE_KIND, array_column($facts, 'kind'));
+    }
+}

@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Metadata Compare",
+  "category": "Metadata",
+  "description": "Shows the title, year, and original language that the media manager, TMDB, TheTVDB, and Plex each hold, side by side.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "TMDB",
+    "TheTVDB",
+    "Plex",
+    "mismatch",
+    "compare"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.title",
+      "label": "Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.release_year",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.title",
+      "label": "Media Manager Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.year",
+      "label": "Media Manager Year",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "themoviedb_title.title",
+      "label": "TMDB Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "themoviedb_title.year",
+      "label": "TMDB Year",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "thetvdb_title.title",
+      "label": "TheTVDB Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "thetvdb_title.year",
+      "label": "TheTVDB Year",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.title",
+      "label": "Plex Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.year",
+      "label": "Plex Year",
+      "width": "100px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.original_language",
+      "label": "Media Manager Language",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "themoviedb_title.original_language",
+      "label": "TMDB Language",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "thetvdb_title.original_language",
+      "label": "TheTVDB Language",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+import {afterEach, beforeEach, describe, expect, it} from "vitest";
+import {applyTagSelection, handleTagSelectionClick, initTitleTagSelection, syncTagSelection} from "app/settings-title-tags-selection";
+
+/**
+ * The Title Tags selection. The server renders every row unchecked and posts the checked boxes,
+ * so what the module owns is which boxes are checked, the bulk bar, and the Set group popup.
+ */
+describe("title tag selection", () => {
+    /**
+     * A tag pane reduced to its selection markup, with one row per id.
+     *
+     * @param {string} view
+     * @param {string[]} ids
+     * @param {{clear?: boolean, selectable?: boolean}} [options]
+     */
+    function render(view, ids, options = {}) {
+        const rows = ids.map((id) => `
+            <tr data-tag-id="${id}">
+                <td class="ttag-col-select"><input type="checkbox" data-ttag-select name="tag_ids[]" value="${id}"></td>
+                <td class="ttag-cell-tag"><button class="ttag-tag-open" draggable="true" data-ttag-drag><span class="tag-chip">Tag ${id}</span></button></td>
+                <td class="data-table__num">${id}</td>
+            </tr>`).join("");
+        document.body.innerHTML = `
+            <section id="ttag-pane" data-view="${view}"${options.clear ? " data-selection=\"clear\"" : ""} hx-get="/partials/tags/view">
+                <div data-ttag-bulk>
+                    <span data-ttag-bulk-count></span>
+                    <button type="button" data-ttag-set-group aria-expanded="false" disabled>Set Group</button>
+                    <div id="ttag-set-group" hidden>
+                        <div data-ttag-set-group-title>Set Group</div>
+                        <input type="search" data-ttag-group-filter>
+                        <button type="button" data-ttag-group-name="Release groups">Release groups</button>
+                        <button type="button" data-ttag-group-name="Kometa">Kometa</button>
+                    </div>
+                    <button type="button" data-ttag-clear-selection disabled>Clear</button>
+                    <button type="button" data-ttag-appearance disabled>Set appearance</button>
+                </div>
+                <table data-ttag-selectable="${options.selectable === false ? "0" : "1"}">
+                    <thead><tr><th><input type="checkbox" data-ttag-select-all></th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+                <h2 id="outside">All tags</h2>
+            </section>`;
+        syncTagSelection();
+    }
+
+    it("marks the pane while something is selected, and Clear leaves the focus on the master box", () => {
+        render("all", ["1", "2"]);
+        const pane = /** @type {HTMLElement} */ (document.querySelector("#ttag-pane"));
+        expect(pane.classList.contains("is-selecting")).toBe(false);
+
+        click(/** @type {Element} */ (document.querySelector("input[data-ttag-select]")));
+        expect(pane.classList.contains("is-selecting")).toBe(true);
+
+        const clear = /** @type {HTMLButtonElement} */ (document.querySelector("[data-ttag-clear-selection]"));
+        clear.focus();
+        click(clear);
+        expect(pane.classList.contains("is-selecting")).toBe(false);
+        expect(document.activeElement).toBe(document.querySelector("[data-ttag-select-all]"));
+    });
+
+    /** @returns {string[]} */
+    function checked() {
+        return [...document.querySelectorAll("input[data-ttag-select]")].filter((box) => box instanceof HTMLInputElement && box.checked)
+            .map((box) => box.getAttribute("value") || "");
+    }
+
+    /**
+     * Clicks an element the way a person does: the browser flips a box before the handler runs.
+     *
+     * @param {Element} element
+     * @param {MouseEventInit} [init]
+     */
+    function click(element, init = {}) {
+        if (element instanceof HTMLInputElement && element.type === "checkbox") {
+            element.checked = !element.checked;
+        }
+        const event = new MouseEvent("click", {bubbles: true, cancelable: true, ...init});
+        Object.defineProperty(event, "target", {value: element});
+        handleTagSelectionClick(event);
+    }
+
+    /** @param {string} id */
+    function box(id) {
+        return /** @type {HTMLInputElement} */ (document.querySelector(`input[data-ttag-select][value="${id}"]`));
+    }
+
+    /** @param {string} id */
+    function cell(id) {
+        return /** @type {Element} */ (document.querySelector(`tr[data-tag-id="${id}"] .data-table__num`));
+    }
+
+    function bar() {
+        return /** @type {HTMLElement} */ (document.querySelector("[data-ttag-bulk]"));
+    }
+
+    function popup() {
+        return /** @type {HTMLElement} */ (document.getElementById("ttag-set-group"));
+    }
+
+    beforeEach(() => {
+        // A fresh view name per test starts every test with an empty selection.
+        render("reset", []);
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    it("checks a range with Shift from the last box checked", () => {
+        render("all", ["1", "2", "3", "4", "5"]);
+
+        click(box("2"));
+        click(box("4"), {shiftKey: true});
+
+        expect(checked()).toEqual(["2", "3", "4"]);
+        expect(bar().hidden).toBe(false);
+        expect(document.querySelector("[data-ttag-bulk-count]")?.textContent).toBe("3 selected");
+        expect(document.querySelectorAll("tr.is-selected")).toHaveLength(3);
+    });
+
+    it("enables Set appearance only while tags are selected", () => {
+        render("all", ["1", "2"]);
+        const controls = [...document.querySelectorAll("[data-ttag-appearance]")];
+        expect(controls.every((control) => control.disabled)).toBe(true);
+        click(box("1"));
+        expect(controls.every((control) => !control.disabled)).toBe(true);
+        click(box("1"));
+        expect(controls.every((control) => control.disabled)).toBe(true);
+    });
+
+    it("leaves every non-control row click alone", () => {
+        render("all", ["1", "2", "3", "4"]);
+
+        click(cell("1"), {ctrlKey: true});
+        click(cell("3"), {shiftKey: true});
+        click(cell("2"), {metaKey: true});
+        click(cell("4"));
+
+        expect(checked()).toEqual([]);
+    });
+
+    it("draws the master box as partial, full and empty, and checks or clears the page with it", () => {
+        render("all", ["1", "2", "3"]);
+        const master = /** @type {HTMLInputElement} */ (document.querySelector("input[data-ttag-select-all]"));
+
+        click(box("1"));
+        expect(master.indeterminate).toBe(true);
+        expect(master.checked).toBe(false);
+
+        click(master);
+        expect(checked()).toEqual(["1", "2", "3"]);
+        expect(master.indeterminate).toBe(false);
+
+        click(master);
+        expect(checked()).toEqual([]);
+        expect(bar().hidden).toBe(false);
+        expect(/** @type {HTMLButtonElement} */ (document.querySelector("[data-ttag-set-group]")).disabled).toBe(true);
+    });
+
+    it("keeps the selection across a swap of the same view and drops the rows it no longer shows", () => {
+        render("group:4", ["1", "2", "3"]);
+        click(box("1"));
+        click(box("3"));
+
+        render("group:4", ["3", "4"]);
+
+        expect(checked()).toEqual(["3"]);
+        expect(document.querySelector("[data-ttag-bulk-count]")?.textContent).toBe("1 selected");
+    });
+
+    it("starts empty on another view and after a selection action", () => {
+        render("all", ["1", "2"]);
+        click(box("1"));
+        render("ungrouped", ["1", "2"]);
+        expect(checked()).toEqual([]);
+
+        click(box("2"));
+        render("ungrouped", ["1", "2"], {clear: true});
+        expect(checked()).toEqual([]);
+        expect(document.getElementById("ttag-pane")?.hasAttribute("data-selection")).toBe(false);
+
+        click(box("1"));
+        // The settle of another island reads the pane again and keeps what was checked since.
+        syncTagSelection();
+        expect(checked()).toEqual(["1"]);
+    });
+
+    it("Clear drops the selection and disables the actions", () => {
+        render("all", ["1", "2"]);
+        click(box("1"));
+
+        click(/** @type {Element} */ (document.querySelector("[data-ttag-clear-selection]")));
+
+        expect(checked()).toEqual([]);
+        expect(bar().hidden).toBe(false);
+        expect(/** @type {HTMLButtonElement} */ (document.querySelector("[data-ttag-set-group]")).disabled).toBe(true);
+    });
+
+    it("opens Set Group titled with the count, filters its groups, and closes on a click outside", () => {
+        render("all", ["1", "2"]);
+        click(box("1"));
+        click(box("2"));
+        const button = /** @type {Element} */ (document.querySelector("[data-ttag-set-group]"));
+
+        click(button);
+        expect(popup().hidden).toBe(false);
+        expect(button.getAttribute("aria-expanded")).toBe("true");
+        expect(document.querySelector("[data-ttag-set-group-title]")?.textContent).toBe("Set Group for 2 tags");
+
+        const filter = /** @type {HTMLInputElement} */ (popup().querySelector("[data-ttag-group-filter]"));
+        filter.value = "KOM";
+        click(filter);
+        expect(popup().hidden).toBe(false);
+
+        // The menu controller hears a real click on the window, so this one is dispatched.
+        document.getElementById("outside")?.dispatchEvent(new MouseEvent("click", {bubbles: true}));
+        expect(popup().hidden).toBe(true);
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("checks nothing on a view without a selection column", () => {
+        render("local", ["1", "2"], {selectable: false});
+
+        click(cell("1"), {ctrlKey: true});
+        applyTagSelection();
+
+        expect(checked()).toEqual([]);
+        expect(bar().hidden).toBe(false);
+    });
+
+    it("starts a group drag on the local tag alone", () => {
+        render("all", ["1", "2"]);
+        initTitleTagSelection();
+        click(box("1"));
+        click(box("2"));
+
+        const moved = [];
+        const transfer = {effectAllowed: "", setData: (type, value) => moved.push([type, value])};
+        const start = (element) => {
+            const event = new Event("dragstart", {bubbles: true, cancelable: true});
+            Object.defineProperty(event, "dataTransfer", {value: transfer});
+            element.dispatchEvent(event);
+        };
+
+        start(box("1"));
+        start(cell("1"));
+        expect(moved).toEqual([]);
+
+        start(document.querySelector('tr[data-tag-id="1"] .tag-chip'));
+        expect(moved).toEqual([["text/plain", "1,2"]]);
+        expect(transfer.effectAllowed).toBe("move");
+    });
+});

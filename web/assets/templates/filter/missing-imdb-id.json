@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing IMDb ID",
+  "category": "Metadata",
+  "description": "Finds movies and series with no IMDb ID.",
+  "keywords": [
+    "IMDb",
+    "identifier",
+    "matching",
+    "metadata"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie",
+          "series"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "imdb_id",
+        "operator": "is_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

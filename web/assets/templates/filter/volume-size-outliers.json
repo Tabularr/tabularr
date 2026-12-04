@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Season and Disc Size Outliers",
+  "category": "Field Comparisons",
+  "description": "Finds video and audio files whose size differs from the average of their season or disc by more than 50%.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "season",
+    "average",
+    "outlier",
+    "bytes"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "file",
+        "field": "file_size",
+        "operator": "percent_difference_gt",
+        "values": [],
+        "compare_to": {
+          "source": "calc_volume",
+          "field": "avg_file_size"
+        },
+        "percent": "50",
+        "connector": "or"
+      },
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "file",
+        "field": "file_size",
+        "operator": "percent_difference_gt",
+        "values": [],
+        "compare_to": {
+          "source": "calc_volume",
+          "field": "avg_file_size"
+        },
+        "percent": "50"
+      }
+    ],
+    "additional_files": ""
+  }
+}

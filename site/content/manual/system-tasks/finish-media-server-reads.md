@@ -1,0 +1,71 @@
+---
+title: Finish Media Server Reads
+description: Finish Media Server Reads reads a changed title from a media server again once the server has had time to find the new file.
+order: 19
+covers:
+  - task:aaae34bd
+  - src/Tasks/System/FinishMediaServerReadsSystemTask.php
+  - src/Tasks/System/FinishMediaServerReadsDuty.php
+help:
+  - task:aaae34bd
+---
+
+## When to use it
+
+Tabularr starts it by itself. A scan that runs seconds after a file arrives usually asks the media server before the server has noticed the file, so this task asks again later.
+
+## What it does
+
+A new or renamed file matches nothing on a server that has not rescanned yet, and since nothing else changes, no later scan would think to ask again. Each read ends the wait for the files the server now lists.
+
+## How it works
+
+<!-- task:summary aaae34bd -->
+
+1. The background service starts it when a title's next read is due, up to six reads over about two hours.
+2. It reads those titles from each connection they are due on, without going through the folders on disk.
+3. When that read goes through a whole Jellyfin or Emby library, as it does for a music title, it first counts the library's items. When the count no longer matches the count Tabularr stored, because the server removed items or saved old ones again, it reads the whole library once. When that read saw every item the server counts, it removes what Tabularr kept about the items the server no longer lists in that library and stores the new count, as {task:bb3ab062} does.
+4. A server that holds a title and lists none of its waiting files is asked once to scan the title folder. A server that does not hold the title at all is asked once from the second read on, when the connection's *Scan Requests* would have let a scan ask about that change, because a scan that was stopped before it ended never asked the server about the folders it found. When more than 25 titles wait on one server that way, none of them is asked about, as a scan leaves that many to the server's own scanner.
+5. A file the last read did not list waits on the server's next scans of its library, which {task:bb3ab062} reads.
+
+### Undo
+
+It changes no file, so there is nothing to undo.
+
+## What it needs
+
+<!-- task:needs aaae34bd -->
+
+*Run Task* does not offer it, and you never need to start it. It reads every media server connection that is turned on.
+
+## Options
+
+<!-- task:options aaae34bd -->
+
+Its one option is the time limit.
+
+## What it skips
+
+<!-- task:skips aaae34bd -->
+
+A connection held back by the no-match check records no wait. A title that is not in any library path naming the server ends its wait without a read. A server that neither watches its folders nor gets *Scan Requests* is never read on a timer, because it finds a new file only at its own library scan, and {task:bb3ab062} reads the title after that scan.
+
+## What overrides it
+
+<!-- task:overrides aaae34bd -->
+
+Nothing overrides it. A media server connection turned off on {page:Settings.Connections} records no wait, and its waiting reads are not read while it stays off.
+
+## Pitfalls and quirks
+
+### Plex music reads the artists in scope
+
+For a changed album it reads that album's artists rather than the whole Plex library, unless too many artists are involved.
+
+## Examples
+
+When no read is waiting, the task ends with this line.
+
+```text title="Closing line"
+No media-server reads are due.
+```

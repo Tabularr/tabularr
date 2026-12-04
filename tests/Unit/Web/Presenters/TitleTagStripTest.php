@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Presenters;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\ResultHandler;
+use App\Library\TitleTags\TitleTagAssignmentRepository;
+use App\Library\TitleTags\TitleTagRepository;
+use App\Web\Presenters\TitleTagStrip;
+use App\Web\Security\CsrfService;
+use App\Web\Services\TitleModalArt;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\TestCase;
+
+/** Pins the lane the detail panel renders inline and the tags endpoint's answers. */
+final class TitleTagStripTest extends TestCase
+{
+    private SqliteConnection $db;
+    private TitleTagStrip $strip;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        (new \App\Core\Database\SqliteConnectionFactory())->configure($this->db, self::createStub(\App\Core\Logging\LoggerInterface::class));
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $main->method('getDatabasePath')->willReturn(':memory:');
+        $logger = self::createStub(LoggerInterface::class);
+        (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
+        $factory = new SqliteRunnerFactory();
+        $csrf = self::createStub(CsrfService::class);
+        $csrf->method('ensureSessionToken')->willReturn('strip-token');
+        $config = self::createStub(Config::class);
+        $config->method('settingString')->willReturnMap([
+            ['ui.title_tags_in_detail', 'fit'],
+            ['ui.title_tags_order_in_detail', 'manual_first'],
+        ]);
+        $this->strip = new TitleTagStrip(
+            new TitleTagAssignmentRepository($main, $logger, $factory),
+            new TitleTagRepository($main, $logger, $factory),
+            $csrf,
+            $config,
+            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new ResultHandler($logger),
+            \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory),
+            self::createStub(TitleModalArt::class),
+        );
+        $now = '2026-10-08 00:00:00';
+        self::assertTrue($this->db->exec(
+            "INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at)
+             VALUES (1, 'anime', 'Anime', 'anime', '{$now}', '{$now}')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+             VALUES (7, 1, 'manual', 'manual', '{$now}', '{$now}')",
+        ));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testTheLaneCarriesTheChipsOnTheRootALiveUpdateFinds(): void
+    {
+        $html = $this->strip->laneHtml(7, true);
+
+        self::assertStringContainsString('id="title-tags-7"', $html);
+        self::assertStringContainsString('data-file-view="1"', $html);
+        self::assertStringContainsString('Anime', $html);
+        self::assertStringNotContainsString('strip-token', $html);
+    }
+
+    public function testAFailedLaneReadKeepsTheRootAndSaysSo(): void
+    {
+        self::assertTrue($this->db->exec('DROP TABLE media_title_tags'));
+
+        $html = $this->strip->laneHtml(7, false);
+
+        self::assertStringContainsString('id="title-tags-7"', $html);
+        self::assertStringContainsString('Title tags could not be loaded.', $html);
+        self::assertStringNotContainsString('is-empty', $html);
+    }
+
+    public function testTheEditorOffersTheCatalogAndCarriesTheToken(): void
+    {
+        $response = $this->strip->response(7, false, true);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertStringContainsString('strip-token', $response->getBody());
+        self::assertStringContainsString('data-title-tag-dialog', $response->getBody());
+    }
+
+    /** The lane never reads the catalog, so only the editor fails when the catalog cannot be read. */
+    public function testOnlyTheEditorNeedsTheCatalog(): void
+    {
+        self::assertTrue($this->db->exec('DROP TABLE tags'));
+        self::assertTrue($this->db->exec('CREATE TABLE tags (id INTEGER PRIMARY KEY, sort_order INTEGER, label_normalized TEXT)'));
+        self::assertTrue($this->db->exec('DELETE FROM media_title_tags'));
+
+        self::assertSame(
+            [200, 500],
+            [$this->strip->response(7, false, false)->getStatusCode(), $this->strip->response(7, false, true)->getStatusCode()],
+        );
+    }
+
+    public function testAFailedReadAnswersTheEndpointWith500(): void
+    {
+        self::assertTrue($this->db->exec('DROP TABLE media_title_tags'));
+
+        self::assertSame(500, $this->strip->response(7, false, false)->getStatusCode());
+    }
+
+    public function testWarningReadFailureFailsTheEditorButLeavesTheLaneAvailable(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', 'Sonarr', 'sonarr')"));
+        self::assertTrue($this->db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, remote_id, tags_json, created_at, updated_at, service)
+            VALUES (7, 1, '101', '[33]', '', '', 'sonarr')"));
+        self::assertTrue($this->db->exec('DROP TABLE mediamanager_auto_tag_rules'));
+
+        self::assertSame(500, $this->strip->response(7, false, true)->getStatusCode());
+        self::assertSame(200, $this->strip->response(7, false, false)->getStatusCode());
+    }
+
+    public function testResultTextAndAppNamesCannotCloseTheConfigScriptOrInjectMarkup(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr', '</script><b>App</b>', 'sonarr')"));
+        self::assertTrue($this->db->exec("INSERT INTO tag_mappings (id, connection_id, tag_id, remote_key, direction, created_at, updated_at)
+            VALUES (10, 1, 1, '33', 'bidirectional', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, remote_id, tags_json, created_at, updated_at, service)
+            VALUES (7, 1, '101', '[33]', '', '', 'sonarr')"));
+        $outcome = new \App\Library\TitleTags\Models\TitleAppTagEditOutcome(7, [
+            new \App\Library\TitleTags\Models\AppTagWrite(
+                1,
+                '</script><b>App</b>',
+                '33',
+                '<b>Tag</b>',
+                \App\Library\TitleTags\Remote\RemoteTagOperation::Remove,
+                \App\Library\TitleTags\Models\AppTagWriteStatus::Reverted,
+            ),
+        ], 0);
+        $html = $this->strip->response(7, false, true, $outcome)->getBody();
+
+        self::assertStringContainsString('&lt;b&gt;Tag&lt;/b&gt;', $html);
+        self::assertStringContainsString('data-app-tag-hide="10"', $html);
+        self::assertStringNotContainsString('<b>App</b>', $html);
+        self::assertStringContainsString('\\u003C/script\\u003E', $html);
+        self::assertSame(1, substr_count($html, '</script>'));
+    }
+
+    public function testLaneUsesConfiguredOrderingAndChipSize(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO tags (id, tag_key, label, label_normalized, created_at, updated_at) VALUES (2, 'zulu', 'Zulu', 'zulu', '', '')"));
+        self::assertTrue($this->db->exec("INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at) VALUES (7, 2, 'manual', 'manual', '', '')"));
+        self::assertTrue($this->db->exec("UPDATE media_title_tags SET source_kind = 'rule', source_key = '1' WHERE tag_id = 1"));
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $logger = self::createStub(LoggerInterface::class);
+        $factory = new SqliteRunnerFactory();
+        $config = self::createStub(Config::class);
+        $config->method('settingString')->willReturnMap([['ui.title_tags_in_detail', 'fit'], ['ui.title_tags_order_in_detail', 'alphabetical']]);
+        $config->method('settingBool')->willReturn(false);
+        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
+        $html = $strip->laneHtml(7, false);
+        self::assertMatchesRegularExpression('/title-tag-chip-label">Anime.*title-tag-chip-label">Zulu/s', $html);
+        self::assertStringNotContainsString('title-tag-lane--sm', $html);
+        self::assertTrue($this->db->exec('DROP TABLE media_title_tags'));
+        $failure = $strip->response(7, false, false);
+        self::assertSame(500, $failure->getStatusCode());
+        self::assertStringContainsString('empty-state--error', $failure->getBody());
+    }
+}

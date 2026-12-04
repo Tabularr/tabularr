@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Plex Health Marks",
+  "category": "Plex",
+  "description": "Marks what Plex reports: a missing file with an X on red, an inaccessible one with an X in an amber border, and preview thumbnails, intro markers, and credits markers with a checkmark. File health fills in once the Get Latest from All Plex Libraries task runs with its Check Files on Disk option on, and markers once it runs with Fetch Episode Details on.",
+  "keywords": [
+    "media server",
+    "availability",
+    "broken",
+    "background",
+    "icon only"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "px_missing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_file",
+            "field": "file_exists"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true,
+          "fillColor": "style-red",
+          "fillSoft": false
+        },
+        "when": []
+      },
+      {
+        "id": "px_blocked",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_file",
+            "field": "file_accessible"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "warning-icon",
+          "borderColor": "warning-icon",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "px_thumbs",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_file",
+            "field": "has_preview_thumbnails"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-slate",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "px_intro",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_entry",
+            "field": "has_intro_marker"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "accent",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "px_credits",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "plex_entry",
+            "field": "has_credits_marker"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "info",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Deployment;
+
+use App\Core\Http\SystemCertificateStore;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * deploy\render-php-ini.ps1 writes the authorities Tabularr's PHP trusts on Windows into one file:
+ * the shipped `cacert.pem` and the certificates of the Windows root stores alone, and never those of
+ * the CA stores, where any program of the same account can put a certificate without a question.
+ * The test runs the writer with Windows PowerShell and reads this computer's own stores, so it needs
+ * Windows and changes no store.
+ */
+final class WindowsTrustedRootsTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private const string RENDERER = 'deploy/render-php-ini.ps1';
+
+    /** The stores the writer reads, and only those, are the three root stores Windows trusts as roots. */
+    public function testTheWriterReadsTheRootStoresAlone(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::RENDERER);
+
+        self::assertStringContainsString(
+            '[string[]] $Stores = @(\'Cert:\LocalMachine\Root\', \'Cert:\LocalMachine\AuthRoot\', \'Cert:\CurrentUser\Root\')',
+            $source,
+        );
+        self::assertStringNotContainsString('Cert:\LocalMachine\CA', $source, 'no CA store is read');
+        self::assertStringNotContainsString('Cert:\CurrentUser\CA', $source, 'no CA store is read');
+        self::assertStringContainsString("'" . SystemCertificateStore::TRUSTED_ROOTS_FILE . "'", $source, 'the file the PHP side recognizes');
+        self::assertStringNotContainsString('CURLSSLOPT', $source);
+    }
+
+    /**
+     * The file holds the shipped bundle first, then each root of the machine's store once, and a store
+     * that holds intermediates, which the default list leaves out, adds none of them when it is asked for.
+     */
+    public function testTheFileHoldsTheBundleAndTheRoots(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('The Windows certificate stores exist only on Windows.');
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots');
+        file_put_contents($dir . '\cacert.pem', "## the shipped bundle\n");
+
+        $roots = $this->write($dir, '');
+        $both = $this->write($dir, "'Cert:\LocalMachine\Root', 'Cert:\LocalMachine\Root'");
+
+        self::assertStringStartsWith("## the shipped bundle\n", $roots);
+        self::assertGreaterThan(5, substr_count($roots, '-----BEGIN CERTIFICATE-----'), 'this computer has roots');
+        self::assertSame(substr_count($roots, '-----BEGIN CERTIFICATE-----'), substr_count($roots, '-----END CERTIFICATE-----'));
+        self::assertSame(1, preg_match_all('/^## the shipped bundle$/m', $both), 'a root named twice is written once');
+        foreach (explode("\n", $roots) as $line) {
+            self::assertLessThanOrEqual(64, strlen(rtrim($line, "\r")), 'PEM lines are 64 characters at most');
+        }
+    }
+
+    /**
+     * A certificate is written only when Windows itself trusts it as a root for server
+     * authentication, so one in a store Windows does not take roots from is left out, as is one
+     * whose purposes a person turned off in its properties, which a check of its extended key
+     * usage alone cannot tell from one valid for every purpose. The test puts a self-signed
+     * certificate in a store of its own under the current account, which needs no question and
+     * changes no trust, and removes the store's registry key afterwards, because the certificate
+     * provider deletes no store under the current account.
+     */
+    public function testACertificateWindowsDoesNotTrustAsARootIsLeftOut(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('The Windows certificate stores exist only on Windows.');
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots-untrusted');
+        file_put_contents($dir . '\cacert.pem', "## the shipped bundle\n");
+        $store = 'TabularrTest' . bin2hex(random_bytes(4));
+
+        $written = $this->write($dir, "'Cert:\\CurrentUser\\" . $store . "'", implode("\r\n", [
+            '$key = [System.Security.Cryptography.ECDsa]::Create()',
+            '$request = New-Object System.Security.Cryptography.X509Certificates.CertificateRequest("CN=Tabularr test authority nobody trusts", $key, [System.Security.Cryptography.HashAlgorithmName]::SHA256)',
+            '$certificate = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddDays(-1), [DateTimeOffset]::UtcNow.AddDays(30))',
+            '$untrusted = New-Object System.Security.Cryptography.X509Certificates.X509Store("' . $store . '", "CurrentUser")',
+            '$untrusted.Open("ReadWrite")',
+            '$untrusted.Add((New-Object System.Security.Cryptography.X509Certificates.X509Certificate2(, $certificate.RawData)))',
+            '$untrusted.Close()',
+        ]), 'Remove-Item -Path "HKCU:\Software\Microsoft\SystemCertificates\\' . $store . '" -Recurse -Force');
+
+        self::assertSame("## the shipped bundle\n", $written, 'a certificate Windows does not trust as a root is not written');
+    }
+
+    /**
+     * The ini names the file of trusted roots so that PHP reads back its whole path, also when the
+     * data root sits in a folder whose name starts with `$`, which PHP's ini reader would take as an
+     * escape after a single backslash, so every HTTPS request would fail on a missing file.
+     */
+    public function testTheIniNamesTheFileOfTrustedRootsAsItIs(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            self::markTestSkipped('The Windows certificate stores exist only on Windows.');
+        }
+        $bundled = (string) getenv('USERPROFILE') . '\.frankenphp';
+        if (!is_dir($bundled . '\ext')) {
+            self::markTestSkipped('The FrankenPHP bundle is not in ~/.frankenphp on this machine.');
+        }
+        $dir = $this->createTemporaryDirectory('trusted-roots-ini');
+        // A bundle of its own beside the real extensions, so the renderer finds the shipped bundle.
+        mkdir($dir . '\bundle');
+        touch($dir . '\bundle\frankenphp.exe');
+        file_put_contents($dir . '\bundle\cacert.pem', "## the shipped bundle\n");
+        exec('cmd /c mklink /J ' . escapeshellarg($dir . '\bundle\ext') . ' ' . escapeshellarg($bundled . '\ext'), $ignored, $linked);
+        self::assertSame(0, $linked, 'the extensions folder could not be linked');
+        $data = $dir . '\$data root';
+        mkdir($data);
+
+        try {
+            $script = $dir . '\render.ps1';
+            file_put_contents($script, implode("\r\n", [
+                '$ErrorActionPreference = "Stop"',
+                '. (Join-Path $env:PROBE_APP_ROOT "deploy\render-php-ini.ps1")',
+                'Initialize-TabularrPhpIni -FrankenPhpExe (Join-Path $env:PROBE_DIR "bundle\frankenphp.exe") -DataDir $env:PROBE_DATA -AppRoot $env:PROBE_APP_ROOT | Out-Null',
+                '',
+            ]));
+            $run = new Process(
+                ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script],
+                null,
+                ['PROBE_APP_ROOT' => dirname(__DIR__, 3), 'PROBE_DIR' => $dir, 'PROBE_DATA' => $data],
+            );
+            $run->setTimeout(120);
+            $run->run();
+            self::assertSame(0, $run->getExitCode(), $run->getOutput() . $run->getErrorOutput());
+
+            $ini = (string) file_get_contents($data . '\runtime\php\php.ini');
+            self::assertSame(1, preg_match('/^curl\.cainfo = ("[^\r\n]*")\r?$/m', $ini, $line), 'the ini names a CA file');
+            $read = parse_ini_string('cainfo = ' . ($line[1] ?? ''), false, INI_SCANNER_NORMAL);
+            self::assertIsArray($read);
+            self::assertSame(str_replace('/', '\\', $data) . '\runtime\php\\' . SystemCertificateStore::TRUSTED_ROOTS_FILE, $read['cainfo']);
+            self::assertFileExists($read['cainfo']);
+        } finally {
+            rmdir($dir . '\bundle\ext');
+        }
+    }
+
+    /**
+     * Runs the writer into `$dir\out.pem` with the default stores, or with `$stores`, and returns
+     * the file. `$before` runs first and `$after` runs afterwards, also when the writer fails.
+     */
+    private function write(string $dir, string $stores, string $before = '', string $after = ''): string
+    {
+        $script = $dir . '\write.ps1';
+        file_put_contents($script, implode("\r\n", [
+            '$ErrorActionPreference = "Stop"',
+            '. (Join-Path $env:PROBE_APP_ROOT "deploy\render-php-ini.ps1")',
+            'try {',
+            $before,
+            $stores === ''
+                ? 'Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") | Out-Null'
+                : 'Write-TabularrTrustedRoots -CaBundle (Join-Path $env:PROBE_DIR "cacert.pem") -Target (Join-Path $env:PROBE_DIR "out.pem") -Stores @(' . $stores . ') | Out-Null',
+            '} finally {',
+            $after,
+            '}',
+            '',
+        ]));
+        $run = new Process(
+            ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $script],
+            null,
+            ['PROBE_APP_ROOT' => dirname(__DIR__, 3), 'PROBE_DIR' => $dir],
+        );
+        $run->setTimeout(120);
+        $run->run();
+        self::assertSame(0, $run->getExitCode(), $run->getOutput() . $run->getErrorOutput());
+
+        return (string) file_get_contents($dir . '\out.pem');
+    }
+}

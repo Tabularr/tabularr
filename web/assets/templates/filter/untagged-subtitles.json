@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Untagged Subtitles",
+  "category": "Subtitles",
+  "description": "Finds subtitle tracks lacking a normalized language.",
+  "keywords": ["unknown", "undefined", "metadata"],
+  "config": {
+    "rules": [
+      {
+        "source": "text",
+        "field": "language_normalized",
+        "operator": "is_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

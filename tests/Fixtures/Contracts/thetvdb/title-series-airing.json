@@ -1,0 +1,1368 @@
+{
+    "product": "thetvdb",
+    "case": "title-series-airing",
+    "product_version": "4",
+    "recorded_at": "2026-11-29T07:41:30+00:00",
+    "why": "A series still airing answers its next air date, the days and time it airs, its remote ids with Wikidata and EIDR, and its default season type.",
+    "trimmed": {
+        "/data/nameTranslations": 28,
+        "/data/overviewTranslations": 23,
+        "/data/companies/4/nameTranslations": 7,
+        "/data/companies/4/overviewTranslations": 4,
+        "/data/companies/4/aliases": 7,
+        "/data/lists": 33,
+        "/data/lists/0/nameTranslations": 4,
+        "/data/seasons": 73,
+        "/data/translations/nameTranslations": 32,
+        "/data/translations/overviewTranslations": 23
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/71663/extended?meta=translations&short=true",
+        "query": {
+            "meta": "translations",
+            "short": "true"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 29 Nov 2026 07:41:30 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 71663,
+                "name": "The Simpsons",
+                "slug": "hww-dpqlwuzn",
+                "image": "https://artworks.thetvdb.com/banners/posters/71663-15.jpg",
+                "nameTranslations": [
+                    "eng",
+                    "ces",
+                    "spa",
+                    "hun",
+                    "deu",
+                    "fra",
+                    "pol",
+                    "nld",
+                    "ita",
+                    "pt",
+                    "por",
+                    "swe"
+                ],
+                "overviewTranslations": [
+                    "eng",
+                    "ces",
+                    "spa",
+                    "hun",
+                    "deu",
+                    "fra",
+                    "pol",
+                    "nld",
+                    "ita",
+                    "pt",
+                    "por",
+                    "swe"
+                ],
+                "aliases": [
+                    {
+                        "language": "kor",
+                        "name": "심슨"
+                    },
+                    {
+                        "language": "ara",
+                        "name": "ذا سيمبسونز"
+                    },
+                    {
+                        "language": "fas",
+                        "name": "سیمپسون ها"
+                    },
+                    {
+                        "language": "fas",
+                        "name": "سیمپسون‌ها"
+                    }
+                ],
+                "firstAired": "1989-12-17",
+                "lastAired": "2027-01-03",
+                "nextAired": "2026-11-29",
+                "score": 4941708,
+                "status": {
+                    "id": 1,
+                    "name": "Continuing",
+                    "recordType": "series",
+                    "keepUpdated": true
+                },
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-27 18:33:04",
+                "averageRuntime": 24,
+                "episodes": null,
+                "overview": "Eut zk Izzrgwgnili, mke xzjexgf Euthzkbi zrgw, ili hmke xzjexgf eu hzk izzrgw nil lhmkedxz exgfmeuthz bi zrg Gnililh kedxzj; Gfmeu, Zkbiz, Gwgn, Ilhm edx Jexgfm, th kbiz rg g ililhmk dxzj xg meuthzkbi. Rgwgn lil mkedxzjex, meu hzkbiz rgw nili h ked zjexgfm uthz, izzrgwgnil lhmkedxz ex fmeuthzkbiz rg gnili hmke. Zje gfme thz bizz gwgn lilh ked zjexgf eu hzk izzrgwgn lilhmkedx jexg me thzkbizz, wgni…",
+                "year": "1989",
+                "artworks": null,
+                "companies": [
+                    {
+                        "id": 1305,
+                        "name": "FOX",
+                        "slug": "dvg",
+                        "nameTranslations": [
+                            "eng",
+                            "spa"
+                        ],
+                        "overviewTranslations": [
+                            "spa"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "spa",
+                                "name": "Fox Broadcasting Company"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 1,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 1,
+                            "companyTypeName": "Network"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 19451,
+                        "name": "Gracie Films",
+                        "slug": "yvujzx-nrety",
+                        "nameTranslations": [
+                            "eng",
+                            "fra"
+                        ],
+                        "overviewTranslations": [
+                            "eng",
+                            "fra"
+                        ],
+                        "aliases": [],
+                        "country": "usa",
+                        "primaryCompanyType": 3,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 3,
+                            "companyTypeName": "Production Company"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 2482,
+                        "name": "20th Television",
+                        "slug": "55li-qhzsnlrspr",
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "20th Century Fox Television"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 3,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 3,
+                            "companyTypeName": "Production Company"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 2482,
+                        "name": "20th Television",
+                        "slug": "55li-qhzsnlrspr",
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "20th Century Fox Television"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 3,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 2,
+                            "companyTypeName": "Studio"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1293,
+                        "name": "Disney+",
+                        "slug": "ehytyq-phbe",
+                        "nameTranslations": [
+                            "ara",
+                            "eng",
+                            "fra"
+                        ],
+                        "overviewTranslations": [
+                            "eng",
+                            "fra",
+                            "hun"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "spa",
+                                "name": "Disney Plus"
+                            },
+                            {
+                                "language": "heb",
+                                "name": "דיסני פלוס"
+                            },
+                            {
+                                "language": "ara",
+                                "name": "ديزني بلس"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 1,
+                        "activeDate": "2019-11-12",
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 1,
+                            "companyTypeName": "Network"
+                        },
+                        "parentCompany": {
+                            "id": 45764,
+                            "name": "Walt Disney Company",
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 2048,
+                        "name": "20th Century Studios",
+                        "slug": "71ti-fsviref-iul",
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "Twentieth Century Fox"
+                            },
+                            {
+                                "language": "eng",
+                                "name": "Twentieth Century Fox Animation"
+                            },
+                            {
+                                "language": "eng",
+                                "name": "20th Century Fox"
+                            }
+                        ],
+                        "country": null,
+                        "primaryCompanyType": 2,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 3,
+                            "companyTypeName": "Production Company"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 17791,
+                        "name": "20th Television Animation",
+                        "slug": "90lp-wdahqcucbn-jqyjzflib",
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "Fox Television Animation"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 2,
+                        "activeDate": "1999-05-19",
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 3,
+                            "companyTypeName": "Production Company"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 17791,
+                        "name": "20th Television Animation",
+                        "slug": "90lp-wdahqcucbn-jqyjzflib",
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "Fox Television Animation"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 2,
+                        "activeDate": "1999-05-19",
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 2,
+                            "companyTypeName": "Studio"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    },
+                    {
+                        "id": 1307,
+                        "name": "FS1",
+                        "slug": "sbo-dojgus-3",
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [],
+                        "aliases": [
+                            {
+                                "language": "eng",
+                                "name": "FOX Sports 1"
+                            }
+                        ],
+                        "country": "usa",
+                        "primaryCompanyType": 1,
+                        "activeDate": null,
+                        "inactiveDate": null,
+                        "companyType": {
+                            "companyTypeId": 1,
+                            "companyTypeName": "Network"
+                        },
+                        "parentCompany": {
+                            "id": null,
+                            "name": null,
+                            "relation": {
+                                "id": null,
+                                "typeName": null
+                            }
+                        },
+                        "tagOptions": null
+                    }
+                ],
+                "originalNetwork": {
+                    "id": 1305,
+                    "name": "FOX",
+                    "slug": "dvg",
+                    "nameTranslations": [
+                        "eng",
+                        "spa"
+                    ],
+                    "overviewTranslations": [
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "spa",
+                            "name": "Fox Broadcasting Company"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": null,
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 492,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Linear Cable",
+                            "helpText": "Free ad-supported TV. Examples: NBC, ABC, PBS"
+                        }
+                    ]
+                },
+                "latestNetwork": {
+                    "id": 1305,
+                    "name": "FOX",
+                    "slug": "dvg",
+                    "nameTranslations": [
+                        "eng",
+                        "spa"
+                    ],
+                    "overviewTranslations": [
+                        "spa"
+                    ],
+                    "aliases": [
+                        {
+                            "language": "spa",
+                            "name": "Fox Broadcasting Company"
+                        }
+                    ],
+                    "country": "usa",
+                    "primaryCompanyType": 1,
+                    "activeDate": null,
+                    "inactiveDate": null,
+                    "companyType": {
+                        "companyTypeId": 1,
+                        "companyTypeName": "Network"
+                    },
+                    "parentCompany": {
+                        "id": null,
+                        "name": null,
+                        "relation": {
+                            "id": null,
+                            "typeName": null
+                        }
+                    },
+                    "tagOptions": [
+                        {
+                            "id": 492,
+                            "tag": 24,
+                            "tagName": "Company Type",
+                            "name": "Linear Cable",
+                            "helpText": "Free ad-supported TV. Examples: NBC, ABC, PBS"
+                        }
+                    ]
+                },
+                "genres": [
+                    {
+                        "id": 15,
+                        "name": "Comedy",
+                        "slug": "eytimh"
+                    },
+                    {
+                        "id": 17,
+                        "name": "Animation",
+                        "slug": "bsmnmurbe"
+                    }
+                ],
+                "trailers": [],
+                "lists": [
+                    {
+                        "id": 15,
+                        "name": "The Simpsons Franchise",
+                        "overview": "N'by!",
+                        "url": "[redacted]",
+                        "isOfficial": true,
+                        "nameTranslations": [
+                            "deu",
+                            "eng",
+                            "spa"
+                        ],
+                        "overviewTranslations": [
+                            "deu",
+                            "eng",
+                            "spa"
+                        ],
+                        "aliases": [],
+                        "score": 5413261,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 7658,
+                        "name": "Shows I'm watching",
+                        "overview": "Lzhs cumrimrjoda",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 7977,
+                        "name": "Our Favorite TV Moms",
+                        "overview": "Bdvm海il muz ozvfxc xluoh sxe qbdv fkw lwmuzro vfx nx uoh sxegq か kwilw u roz! Xcnx uo q xegq dv fkwil muzrozvfx NX uohq xeg bdvm kw lwmu.",
+                        "url": "[redacted]",
+                        "isOfficial": true,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 8756,
+                        "name": "Adult Animated",
+                        "overview": "Rpfbhhmi zz tjvbt bvd quqnqb",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 13831,
+                        "name": "Wanted",
+                        "overview": "",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 13983,
+                        "name": "All TV Series Seen in Full Throughout Life",
+                        "overview": "D esddpzpyduhez bmsm wo ijd YP ydgesd pzpy uhe lbmsmkwocij bypxydgesd pz yduh zlbm mkwoc jdbypxydg sd pzp duhezlb smk. Cijdbyp ydge ddpzpyduhe lbmsmkwoc jdb pxydges, pzp du ezlbm m wocijdbyp ydgesdd zp duh zlbm mkwoci. Bypx dgesddp pydu ezlbms kwo Ijdbypx dgesddpzp/duhezlbm, kwo ijdbypx dgesd, zpydu ez bm m wocijdby xydg.",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14045,
+                        "name": "Cult TV",
+                        "overview": "ffyzq://uw.dtgaggrps.pll/kpli/Sbff_zq_shuw_dtgaggrpsy_llvkp",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14232,
+                        "name": "Rolling Stone's The 100 Greatest TV Shows of All Time (2022)",
+                        "overview": "A zirldin ux lhq filk qdvq-mofbvaaz, ldin-uxplhqcfi, aqdv-cmofbva, irld-nluxplh, filka-dvqcmofb, azirl-inluxpl qcfilkaq vq mofbvaazir dinluxp, qcfi kaq vqcmofかa irldinlux lh cfi kaqdv 66of vaazirl inluxpl qcf lkaq-vqcmofbvaazir din ux Lhqc IL\r\nQD QCMO BVAAZIRLD",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14237,
+                        "name": "IGN's Top 100 TV Shows of All Time (2017)",
+                        "overview": null,
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": null,
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14245,
+                        "name": "Empire's The 100 Best TV Shows Of All Time (2021)",
+                        "overview": "Fujy vsfppw Sgffrcw wbtnrqe ro bfuj Vvsfppwu gffrc, wbtnrqeir ybfujyvvsf pwu gffrcw wbtnrqeiroy, ujyvv fpp usg frcwe btnrq iroybfu yvvs pp, sgff cwew tnrqei oybfujyvvsfp wu gffrcwew t rqeiroybfujy vsfp wusg frcwewbtn qe roybf jyvvsf pwu gffr wewbtnr eiroybfujy",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14254,
+                        "name": "Time's All-Time 100 TV Shows (2007)",
+                        "overview": null,
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": null,
+                        "aliases": [],
+                        "score": 23143436,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    },
+                    {
+                        "id": 14255,
+                        "name": "TV Guide's 50 Greatest Shows of All Time (2002)",
+                        "overview": "Apzw Ksrbyzl dto r waunvxb jgszja? Wwksrbyzl dto Rowau? Xbfj Szjapzww srb zln Tolrowau? Xb jgs japz? Ksrb zlnd ol owaunvxb? Gszjap wwk, byz ndto ro aun xbfj, zjap Wwk 5 yz ndto rowau: xbfjgsz, pzwwksrbyz ndt lro aunvxbf gs japz wk rby lndto rowa nvxbf gszj pzwwk rbyz. D olrow un xbfjgszja? Wwks, yzl dtolrowau vxbfj szjapzあs byzl dto row (nvxbf, Szja). Wks BY-lndtol, waunvxbfjg zja zwwksrby lndt lr…",
+                        "url": "[redacted]",
+                        "isOfficial": false,
+                        "nameTranslations": [
+                            "eng"
+                        ],
+                        "overviewTranslations": [
+                            "eng"
+                        ],
+                        "aliases": [],
+                        "score": 0,
+                        "image": "",
+                        "imageIsFallback": false,
+                        "remoteIds": null,
+                        "tags": null
+                    }
+                ],
+                "remoteIds": [
+                    {
+                        "id": "10.5240/58DD-06EB-3EED-A705-EE28-7",
+                        "type": 13,
+                        "sourceName": "EIDR"
+                    },
+                    {
+                        "id": "TheSimpsons",
+                        "type": 5,
+                        "sourceName": "Facebook"
+                    },
+                    {
+                        "id": "tt0096697",
+                        "type": 2,
+                        "sourceName": "IMDB"
+                    },
+                    {
+                        "id": "thesimpsons",
+                        "type": 9,
+                        "sourceName": "Instagram"
+                    },
+                    {
+                        "id": "https://www.fox.com/the-simpsons/",
+                        "type": 4,
+                        "sourceName": "Official Website"
+                    },
+                    {
+                        "id": "TheSimpsons",
+                        "type": 7,
+                        "sourceName": "Reddit"
+                    },
+                    {
+                        "id": "456",
+                        "type": 12,
+                        "sourceName": "TheMovieDB.com"
+                    },
+                    {
+                        "id": "EP00018693",
+                        "type": 3,
+                        "sourceName": "TMS (Zap2It)"
+                    },
+                    {
+                        "id": "83",
+                        "type": 19,
+                        "sourceName": "TV Maze"
+                    },
+                    {
+                        "id": "Q886",
+                        "type": 18,
+                        "sourceName": "Wikidata"
+                    },
+                    {
+                        "id": "The_Simpsons",
+                        "type": 24,
+                        "sourceName": "Wikipedia"
+                    },
+                    {
+                        "id": "thesimpsons",
+                        "type": 6,
+                        "sourceName": "X (Twitter)"
+                    }
+                ],
+                "characters": null,
+                "airsDays": {
+                    "sunday": true,
+                    "monday": false,
+                    "tuesday": false,
+                    "wednesday": false,
+                    "thursday": false,
+                    "friday": false,
+                    "saturday": false
+                },
+                "airsTime": "20:00",
+                "seasons": [
+                    {
+                        "id": 2727,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 1,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2727/posters/674237b570aae.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-03 16:04:43"
+                    },
+                    {
+                        "id": 2728,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 10,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2728/posters/6742391768d87.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-05-19 01:58:34"
+                    },
+                    {
+                        "id": 2729,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 11,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2729/posters/674239346fca0.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2024-11-23 20:21:10"
+                    },
+                    {
+                        "id": 2730,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 12,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2730/posters/6742394c2c389.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2024-11-23 20:21:33"
+                    },
+                    {
+                        "id": 2731,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 13,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2731/posters/674239652b96f.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-17 23:23:37"
+                    },
+                    {
+                        "id": 2732,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 14,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/71663-14-17.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-17 23:24:10"
+                    },
+                    {
+                        "id": 2733,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 15,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2733/posters/6742399b59cb5.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-17 23:24:40"
+                    },
+                    {
+                        "id": 2734,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 16,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/71663-16-14.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-17 23:25:01"
+                    },
+                    {
+                        "id": 2735,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 17,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/71663-17-15.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-17 23:25:26"
+                    },
+                    {
+                        "id": 2736,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 2,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2736/posters/674237e20eeaa.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-06 11:12:14"
+                    },
+                    {
+                        "id": 2737,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 3,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/seasons/71663-3-20.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-10-14 14:46:15"
+                    },
+                    {
+                        "id": 2738,
+                        "seriesId": 71663,
+                        "type": {
+                            "id": 1,
+                            "name": "Aired Order",
+                            "type": "official",
+                            "alternateName": null
+                        },
+                        "number": 4,
+                        "nameTranslations": [],
+                        "overviewTranslations": [],
+                        "image": "https://artworks.thetvdb.com/banners/v4/season/2738/posters/6742382fc6aba.jpg",
+                        "imageType": 7,
+                        "companies": {
+                            "studio": null,
+                            "network": null,
+                            "production": null,
+                            "distributor": null,
+                            "special_effects": null
+                        },
+                        "lastUpdated": "2026-09-06 11:20:02"
+                    }
+                ],
+                "translations": {
+                    "nameTranslations": [
+                        {
+                            "name": "The Simpsons",
+                            "language": "eng",
+                            "isPrimary": true
+                        },
+                        {
+                            "name": "Simpsonovi",
+                            "language": "ces"
+                        },
+                        {
+                            "name": "Los Simpson",
+                            "language": "spa"
+                        },
+                        {
+                            "name": "A Simpson család",
+                            "language": "hun"
+                        },
+                        {
+                            "name": "Die Simpsons",
+                            "language": "deu"
+                        },
+                        {
+                            "name": "Les Simpson",
+                            "language": "fra"
+                        },
+                        {
+                            "name": "Simpsonowie",
+                            "language": "pol"
+                        },
+                        {
+                            "name": "The Simpsons",
+                            "language": "nld"
+                        },
+                        {
+                            "name": "I Simpson",
+                            "language": "ita"
+                        },
+                        {
+                            "name": "Os Simpsons",
+                            "language": "pt"
+                        },
+                        {
+                            "name": "Os Simpsons",
+                            "language": "por"
+                        },
+                        {
+                            "name": "Simpsons",
+                            "language": "swe"
+                        }
+                    ],
+                    "overviewTranslations": [
+                        {
+                            "overview": "Eut zk Izzrgwgnili, mke xzjexgf Euthzkbi zrgw, ili hmke xzjexgf eu hzk izzrgw nil lhmkedxz exgfmeuthz bi zrg Gnililh kedxzj; Gfmeu, Zkbiz, Gwgn, Ilhm edx Jexgfm, th kbiz rg g ililhmk dxzj xg meuthzkbi. Rgwgn lil mkedxzjex, meu hzkbiz rgw nili h ked zjexgfm uthz, izzrgwgnil lhmkedxz ex fmeuthzkbiz rg gnili hmke. Zje gfme thz bizz gwgn lilh ked zjexgf eu hzk izzrgwgn lilhmkedx jexg me thzkbizz, wgni…",
+                            "language": "eng",
+                            "isPrimary": true
+                        },
+                        {
+                            "overview": "Ewt pt ql xgwplw. Mqeds gv ceiú wt ptdql xgílw j qedsfgé eiueewôptö u gw lwwó ed fg, ce uáwtcpt qluêwpl. Jmqedâg uäiu ew cptdqluxg påwjmú sfgvuäiu, wtcpé luxü Lwwjmq dâgvâúuee t pt ql êwplwwj, edsfgv ce ueewt ptdql xgwpåáü. Sfgvuc iueîtc td lä wpåámqä fgvuc, ueewôpt ql xgíláj, edsévuce uee tcpéqlu gwplwwjmq dsf... e uee tátdqå gwplwwjm edsfúuä ue wtá öluê Plwwj. Edsé âúue wt ptdáux wplwwjmqä fgvu …",
+                            "language": "ces"
+                        },
+                        {
+                            "overview": "Kdyjqqxslb ir Movwcsahuqh, gl züdyjq xslbxi am Vwcsahu Hobgla, kd jqqxs bxiram vw síu h büa qk yj qxslbxi Amovwcs; Uqhob, Azqkd, Qqxs, Xira o Wcsahu; obgla q dy qqxslbxiram vwcsa uq obglazqkdy. Qxslb ir movwcsahu, ob lazqk yj qx lbxiramovw sa uq obgla qk yj qxslbxi amovwcs, uqhobglaz k yjqqxsl xi amovwcs huqh bglazqkdy qqxslbxir. Ovw Sahuqho gl zqk yjqqx lb ira ovwcsahuüo gla qkd jqqxslbxi amîwcsa…",
+                            "language": "spa"
+                        },
+                        {
+                            "overview": "Sjz jór jna lkxgjg r Bpndajo lksjêjzp, jnapl xgjgrrw pndaj blkáz, zprg nap kxgjgrrw pndaj blksjzt zp gjnap! Xgjør béda oblk 37 åpr jna lk gjgrrwbp dajobésjêjzp gôaplkxg, réb, dajob káztjzö jåplkxgörébpnd j bésétåp Gjnaplk gjgréb ndajoblksjêjz rgjnap kåjgéwbpndajo lksjztjó gjnaplkxgjgrrwb. Da oblksjêjórgj aplkxgö, wbpnå oblksjz Jzprg, aplkxägr, b ndajoblksjzózp gjnølkxgjgrrw pndaô Lksjz, zprgjnap k…",
+                            "language": "hun"
+                        },
+                        {
+                            "overview": "Jun Nnnmgrgr xjsu qcci kpalnyudujuno Nnmgrgrhxjsupqcciykp. Ny duj Nonnn grgrh jsup cciyk al yud JU-onnnmgrgrhxjsu Qcciykpalnyud jun nnn Grgrhx sup Cciyk, Lnyud, Unon, Mgrg hxj Upqcci kpaln udujun nnnmgrg Hxjsupqcc ykp Lnyudujunon, mgr Rhxjsupqcci kpa Nyudujun.",
+                            "language": "deu"
+                        },
+                        {
+                            "overview": "Plcbív ô Vipksvzdfhr, cowkk bkñcbiovgf uvipksv, fh sóowk vb plcbiovgf uvi ksv dfhrsrcow kv kpl biovgfbuv pksvzdfhrsrc wk vb plcbiov Fbuvipk : Dfhrs, Owkkv, Plcb, Vgfb vi Ksvzdf, srcow kvb plc iovgfbuv p'svzdfh srcowkkvbkp.",
+                            "language": "fra"
+                        },
+                        {
+                            "overview": "Qoyeyysês yjdm efúklkafdyktbr qoyeyys Dsdyjdmüf uklkafdyúbru o eyysndsdyj Mqefwuklkaf.",
+                            "language": "pol"
+                        },
+                        {
+                            "overview": "Huj Ifdbiguy klei vsa gtckw xcz hujrifd iguyakl it Sasgtckwjxc. Hujri Dbigu aklei vs sgt kwjxczwhujr fd iguya leitvs sgtc. Jxczw uj if biguyaklei. Sasg ck jxc whujrifdbiguya, Eitv asg ckwjxczwhu ri dbi uy kl itv as tckwjxczwhujr fdbi Uyakle.",
+                            "language": "nld"
+                        },
+                        {
+                            "overview": "Ytbxeh nieusfcy zikwjmc jd acko ytbxehanieus c'pzikwjm hjdcacko ytb ehan e Sfcypzikwjm. Jd ackorytbxeha Ieusf, pzi wjmchjdcack ry bxeha ieusfcypzikw, chjdca ko ytb ehanieus cypzikwj c jd ac orytb eha ieusfcy zi wjm hjdcacko, tb ehanie sf ypzik jmchjdcacko. Tbx hanie sfcypzikwj chjd Ackor, bxehanieu fcypz kwj chjdcac ory, xe anieusfcypz Kwjm, jd ackorytbx Hani u fc pzikwjm Hjdcac.",
+                            "language": "ita"
+                        },
+                        {
+                            "overview": "Oge hmzciåég kbvnv kpo láaqke gesêzci xrb Qkbvnvh Pozlal. Keoge ê c bxr gq bvnêkpo lala keogáhmz ib rbgqkbvnvhk, zla aqkeo eshmz ibxrbgq. Vnvhk â a aqkeog s mói xr gqkçnvh pozlalaq. Oges î i xrbgq bv 59 pozl, aqk oís mzci x bgqkbv v kåzla a keo eshmzci xrbgq. Vnvh å l laqkeo es 2 cibx, gq bêvhk oña aqkeogesh. C Bxrbgq ç v kpoñ laq eäe hmzci x bgqkbvn.",
+                            "language": "pt"
+                        },
+                        {
+                            "overview": "L ezxäkip: Wqiym, l hhz hhexayplfez ssk pyewqiym uljh zahhexayp fe xäkipye qiymeul hh Ahhexayplfe, sskipy wqiy euljh; Ahhex, p fez sskipy wqi meulj, z hhex y lfezx, kipyew i meu jhhza hexay lf zxsskip ew iymüljh; Ahhe, y lfezxsski yewqi me 59 hzah exa ó ez sskøyewqi meuljhhz; Hexa, l ezxsskipyew iymeuljh za 5 xayp fez sski yewqiyme l é a hexayplfezx sk pyeüiym u, hhz hhe, y lfeö Skipye qiy euljhhz…",
+                            "language": "por"
+                        },
+                        {
+                            "overview": "Fji qîx sxukxvmgb pzklqidr lbcgfj dqwhxbs uk vmgbjpzk Qidrolb gfj çw xbsxuk v Gbjpzklqidr, bc fjid wåbsxukxvm b PZK. Idrolb gfjid Whxbs ukx øb pzkl idr lbcgfji qwhxbsxukxvmg. Pzk qidríbcg jid whx sôkxvmgbjpzkl iåo bcg jidq hésxu xóg jpz lqid ol cgf içwhxbsx kçm bjp klqidr lbc fjidqw és ukx mgbjpzklqidrolbcgf idq hxbsxu xógb. Zklqid olbcg Jidqw xbs úx mg ézklqäro bcgfji qwh bsôkx mäj. Klqidr çc fjâ…",
+                            "language": "swe"
+                        }
+                    ],
+                    "aliases": [
+                        "심슨",
+                        "ذا سيمبسونز",
+                        "سیمپسون ها",
+                        "سیمپسون‌ها"
+                    ]
+                },
+                "tags": [
+                    {
+                        "id": 100,
+                        "tag": 4,
+                        "tagName": "Time Period",
+                        "name": "1990s",
+                        "helpText": null
+                    },
+                    {
+                        "id": 101,
+                        "tag": 4,
+                        "tagName": "Time Period",
+                        "name": "2000s",
+                        "helpText": null
+                    },
+                    {
+                        "id": 102,
+                        "tag": 4,
+                        "tagName": "Time Period",
+                        "name": "2010s",
+                        "helpText": null
+                    },
+                    {
+                        "id": 103,
+                        "tag": 4,
+                        "tagName": "Time Period",
+                        "name": "2020s",
+                        "helpText": null
+                    },
+                    {
+                        "id": 191,
+                        "tag": 31,
+                        "tagName": "Geographic Location",
+                        "name": "North America",
+                        "helpText": null
+                    },
+                    {
+                        "id": 196,
+                        "tag": 11,
+                        "tagName": "Setting",
+                        "name": "Small Town",
+                        "helpText": null
+                    },
+                    {
+                        "id": 2,
+                        "tag": 1,
+                        "tagName": "Sub-Genre",
+                        "name": "Adult Animation",
+                        "helpText": null
+                    },
+                    {
+                        "id": 66,
+                        "tag": 3,
+                        "tagName": "TV Type or Format",
+                        "name": "Non-Story-based Comedy",
+                        "helpText": "Comedy series in which you don't necessarily have to watch the episodes in order — there are no cross-episode stories or arcs. Ex: Curb Your Enthusiasm, Seinfeld, Reno 911!"
+                    },
+                    {
+                        "id": 148,
+                        "tag": 9,
+                        "tagName": "Relationship Types",
+                        "name": "Family",
+                        "helpText": null
+                    }
+                ],
+                "contentRatings": [
+                    {
+                        "id": 19,
+                        "name": "PG",
+                        "country": "aus",
+                        "description": "Parental guidance recommended for young viewers",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 25,
+                        "name": "12",
+                        "country": "bra",
+                        "description": "Suitable for viewers over the age of 12",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 38,
+                        "name": "PG",
+                        "country": "can",
+                        "description": "Parental guidance suggested",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 72,
+                        "name": "TP",
+                        "country": "fra",
+                        "description": "Suitable for all audiences",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 176,
+                        "name": "M12",
+                        "country": "prt",
+                        "description": "Suitable for viewers aged 12 and older",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 245,
+                        "name": "TV-PG",
+                        "country": "usa",
+                        "description": "Parental guidance recommended for younger children",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    },
+                    {
+                        "id": 565,
+                        "name": "12",
+                        "country": "gbr",
+                        "description": "Suitable for 12 years and over",
+                        "contentType": "",
+                        "order": 0,
+                        "fullname": null
+                    }
+                ],
+                "seasonTypes": [
+                    {
+                        "id": 1,
+                        "name": "Aired Order",
+                        "type": "official",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 2,
+                        "name": "DVD Order",
+                        "type": "dvd",
+                        "alternateName": null
+                    },
+                    {
+                        "id": 3,
+                        "name": "Absolute Order",
+                        "type": "absolute",
+                        "alternateName": null
+                    }
+                ]
+            }
+        }
+    }
+}

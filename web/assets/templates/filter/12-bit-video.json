@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "12-Bit Video",
+  "category": "Video",
+  "description": "Finds video with a bit depth of 12 bits.",
+  "keywords": ["color", "precision", "HDR"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "bit_depth",
+        "operator": "eq",
+        "values": [
+          "12"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ListWords;
+use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
+use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
+use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+
+/**
+ * What a subtitle conversion did to a video, for the task monitor: "Converted 2 ASS
+ * subtitles to SRT", then one tag per converted track, per track only cleaned, and per
+ * track left as it was under the reason.
+ *
+ * A dry run words the same report as what a real run would do. A task words a video the
+ * workflow left as it was from {@see firstLeft()} and {@see leftDetails()}.
+ */
+final class SubtitleConversionReport
+{
+    /** The order in which a reason wins the summary of a video left as it was. */
+    private const array REASON_PRIORITY = [
+        TrackLeftReason::ConversionFailed,
+        TrackLeftReason::Styled,
+        TrackLeftReason::EveryCueIsAnAd,
+        TrackLeftReason::Empty,
+        TrackLeftReason::SameAsVideo,
+        TrackLeftReason::OutsideCleaningLanguages,
+        TrackLeftReason::AlreadyClean,
+    ];
+
+    public static function of(SubtitleConversionOutcome $outcome, string $convertFrom, string $convertTo): FileReport
+    {
+        $dryRun = $outcome->isDryRun();
+        $convertVerb = $dryRun ? 'Would convert' : 'Converted';
+        $cleanVerb = $dryRun ? 'Would clean' : 'Cleaned';
+        $converted = count($outcome->converted);
+        $cleaned = count($outcome->cleaned);
+
+        $summary = $converted > 0
+            ? sprintf(
+                '%s %s to %s',
+                $convertVerb,
+                CountFormatter::withNoun($converted, strtoupper($convertFrom) . ' subtitle', strtoupper($convertFrom) . ' subtitles'),
+                strtoupper($convertTo),
+            )
+            : sprintf('%s %s', $cleanVerb, CountFormatter::withNoun($cleaned, 'subtitle', 'subtitles'));
+
+        $report = FileReport::summary($summary);
+        if ($converted > 0) {
+            $report = $report->withDetail(FileReportDetail::tags($convertVerb, self::tags($outcome->converted), FileReportTagTone::Changed));
+        }
+        if ($cleaned > 0) {
+            $report = $report->withDetail(FileReportDetail::tags($cleanVerb, self::tags($outcome->cleaned), FileReportTagTone::Changed));
+        }
+
+        return self::withLeftTags($report, $outcome);
+    }
+
+    /**
+     * The task's languages as a reader names them, such as "English" or "English or
+     * French", for "No English ASS subtitle".
+     *
+     * @param list<string> $codes
+     */
+    public static function languageNames(LanguageUtils $languages, array $codes): string
+    {
+        $names = array_values(array_unique(array_filter(array_map(
+            static fn(string $code): string => $languages->displayName($code),
+            $codes,
+        ), static fn(string $name): bool => $name !== '')));
+
+        return ListWords::joined($names, 'or');
+    }
+
+    /**
+     * The tracks a run looks at, named by language and format, such as "English SRT or
+     * ASS", for "No English SRT or ASS subtitle".
+     *
+     * @param list<string> $codes
+     * @param list<string> $formats
+     */
+    public static function scope(LanguageUtils $languages, array $codes, array $formats): string
+    {
+        return trim(self::languageNames($languages, $codes) . ' ' . implode(' or ', array_map(strtoupper(...), $formats)));
+    }
+
+    /**
+     * The reason that wins the summary of a video left as it was, with the number of tracks
+     * it holds, or null when the workflow left no track.
+     *
+     * @return array{reason: TrackLeftReason, count: int}|null
+     */
+    public static function firstLeft(SubtitleConversionOutcome $outcome): ?array
+    {
+        $groups = self::leftByReason($outcome);
+        $reason = array_key_first($groups);
+
+        return $reason === null ? null : ['reason' => TrackLeftReason::from($reason), 'count' => count($groups[$reason])];
+    }
+
+    /**
+     * The tags of the tracks left as they were, one row per reason.
+     *
+     * @return list<FileReportDetail>
+     */
+    public static function leftDetails(SubtitleConversionOutcome $outcome): array
+    {
+        $details = [];
+        foreach (self::leftByReason($outcome) as $reason => $tracks) {
+            $details[] = FileReportDetail::tags(self::reasonLabel(TrackLeftReason::from($reason)), self::tags($tracks), FileReportTagTone::Kept);
+        }
+
+        return $details;
+    }
+
+    private static function withLeftTags(FileReport $report, SubtitleConversionOutcome $outcome): FileReport
+    {
+        foreach (self::leftDetails($outcome) as $detail) {
+            $report = $report->withDetail($detail);
+        }
+
+        return $report;
+    }
+
+    /**
+     * The tracks left as they were, grouped by reason in priority order.
+     *
+     * @return array<string, list<SubtitleTrackSummary>>
+     */
+    private static function leftByReason(SubtitleConversionOutcome $outcome): array
+    {
+        $groups = [];
+        foreach (self::REASON_PRIORITY as $reason) {
+            foreach ($outcome->left as $left) {
+                if ($left['reason'] === $reason) {
+                    $groups[$reason->value][] = $left['track'];
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    private static function reasonLabel(TrackLeftReason $reason): string
+    {
+        return match ($reason) {
+            TrackLeftReason::ConversionFailed => 'Could not convert',
+            TrackLeftReason::Styled           => 'Styled',
+            TrackLeftReason::EveryCueIsAnAd   => 'Every cue scores as an ad',
+            TrackLeftReason::Empty            => 'Empty',
+            TrackLeftReason::SameAsVideo      => 'Same as in the video',
+            TrackLeftReason::OutsideCleaningLanguages => 'Outside Subtitle Languages to Clean',
+            TrackLeftReason::AlreadyClean     => 'Already clean',
+        };
+    }
+
+    /**
+     * One tag per track, named by its number, language and format, with its title on hover.
+     *
+     * @param list<SubtitleTrackSummary> $tracks
+     * @return list<array{text: string, title: string}>
+     */
+    public static function tags(array $tracks): array
+    {
+        $items = [];
+        foreach ($tracks as $track) {
+            $items[] = [
+                'text'  => implode(' · ', array_filter([
+                    'Track ' . $track->trackId,
+                    $track->language,
+                    strtoupper($track->format),
+                ], static fn(string $part): bool => $part !== '')),
+                'title' => $track->title,
+            ];
+        }
+
+        return $items;
+    }
+}

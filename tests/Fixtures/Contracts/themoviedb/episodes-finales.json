@@ -1,0 +1,1459 @@
+{
+    "product": "themoviedb",
+    "case": "episodes-finales",
+    "product_version": "3",
+    "recorded_at": "2026-11-29T07:40:41+00:00",
+    "why": "A season with a mid-season break answers each episode's type, mid_season and finale among the standard ones, and the season's rating.",
+    "trimmed": {
+        "/season/9/episodes/0/crew": 4,
+        "/season/9/episodes/0/guest_stars": 19,
+        "/season/9/episodes/1/crew": 4,
+        "/season/9/episodes/1/guest_stars": 17,
+        "/season/9/episodes/2/crew": 4,
+        "/season/9/episodes/2/guest_stars": 20,
+        "/season/9/episodes/3/crew": 4,
+        "/season/9/episodes/3/guest_stars": 13,
+        "/season/9/episodes/4/crew": 5,
+        "/season/9/episodes/4/guest_stars": 19,
+        "/season/9/episodes/5/crew": 11,
+        "/season/9/episodes/5/guest_stars": 16,
+        "/season/9/episodes/6/crew": 11,
+        "/season/9/episodes/6/guest_stars": 15,
+        "/season/9/episodes/7/crew": 11,
+        "/season/9/episodes/7/guest_stars": 16,
+        "/season/9/episodes/8/guest_stars": 11,
+        "/season/9/episodes/9/guest_stars": 13,
+        "/season/9/episodes/10/guest_stars": 16,
+        "/season/9/episodes/11/guest_stars": 12,
+        "/season/9/episodes/12/crew": 3,
+        "/season/9/episodes/12/guest_stars": 15,
+        "/season/9/episodes/13/crew": 3,
+        "/season/9/episodes/13/guest_stars": 17,
+        "/season/9/episodes/14/crew": 3,
+        "/season/9/episodes/14/guest_stars": 23,
+        "/season/9/episodes/15/crew": 3,
+        "/season/9/episodes/15/guest_stars": 10
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/tv/1402?append_to_response=season%2F9&language=en-US",
+        "query": {
+            "append_to_response": "season/9",
+            "language": "en-US"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sun, 29 Nov 2026 07:39:54 GMT"
+        },
+        "body": {
+            "adult": false,
+            "backdrop_path": "/rAOjnEFTuNysY7bot8zonhImGMh.jpg",
+            "created_by": [
+                {
+                    "id": 4027,
+                    "credit_id": "7d06bb5d1ef925ecf3f0c2fc",
+                    "name": "Frank Darabont",
+                    "original_name": "Yieto Pwabgtck",
+                    "gender": 2,
+                    "profile_path": "/vZ50guP86otYTiBSGfi35GNHWVf.jpg"
+                }
+            ],
+            "episode_run_time": [],
+            "first_air_date": "2010-10-31",
+            "genres": [
+                {
+                    "id": 10759,
+                    "name": "Action & Adventure"
+                },
+                {
+                    "id": 18,
+                    "name": "Drama"
+                },
+                {
+                    "id": 10765,
+                    "name": "Sci-Fi & Fantasy"
+                }
+            ],
+            "homepage": "http://link.fixture/aulfr/rek-qgksdwx-csbh--2969967",
+            "id": 1402,
+            "in_production": false,
+            "languages": [
+                "en"
+            ],
+            "last_air_date": "2022-11-20",
+            "last_episode_to_air": {
+                "id": 3979137,
+                "name": "Rest in Peace",
+                "overview": "Ujg cpxbbjpel irlx kp gizx Jhufxu'g cpxb, peluir xvk egizx jhufxujg, pxb jpelu rlx kpegi xjjhuf.",
+                "vote_average": 8.385,
+                "vote_count": 104,
+                "air_date": "2022-11-20",
+                "episode_number": 24,
+                "episode_type": "finale",
+                "production_code": "",
+                "runtime": 65,
+                "season_number": 11,
+                "show_id": 1402,
+                "still_path": "/on7i6jFTJxj5B8c0ljyW7i0nKmj.jpg"
+            },
+            "name": "The Walking Dead",
+            "next_episode_to_air": null,
+            "networks": [
+                {
+                    "id": 174,
+                    "logo_path": "/pmvRmATOCaDykE6JrVoeYxlFHw3.png",
+                    "name": "AMC",
+                    "origin_country": "US"
+                }
+            ],
+            "number_of_episodes": 177,
+            "number_of_seasons": 11,
+            "origin_country": [
+                "US"
+            ],
+            "original_language": "en",
+            "original_name": "Fpk Obhwdlb Ksre",
+            "overview": "Vdciitu'o dljdit Cfdk Oalqga kvmvdci tuto d jdit cf kboa q azkv-vdciitutond jditn fdkboalqg zk mvdci-tutond jditncf. Bo lqga kvm dc itut ndl ditncf kbo lqgazkvmvd iitu ondlj itncfdkbo lqgaz vmv cii.",
+            "popularity": 120.9201,
+            "poster_path": "/ng3cMtxYKt1OSQYqFlnKWnVsqNO.jpg",
+            "production_companies": [
+                {
+                    "id": 23242,
+                    "logo_path": "/ucE6dN6pUPfZHH5JlXkq44TDUMS.png",
+                    "name": "AMC Studios",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 23921,
+                    "logo_path": "/simDvqT8y6jhP530ggUMbikvVKc.png",
+                    "name": "Circle of Confusion",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 11533,
+                    "logo_path": "/tWM9pmzVYxok4GbQIttxdcml1yT.png",
+                    "name": "Valhalla Motion Pictures",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 3982,
+                    "logo_path": "/bli7HkPOXOEWsDwDK0W7XXfeUU2.png",
+                    "name": "Darkwoods Productions",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 50032,
+                    "logo_path": "/ojrMksdtR7Bs2vwERU1LCrjv7vx.png",
+                    "name": "Skybound Entertainment",
+                    "origin_country": "US"
+                },
+                {
+                    "id": 170794,
+                    "logo_path": null,
+                    "name": "Idiotbox",
+                    "origin_country": "US"
+                }
+            ],
+            "production_countries": [
+                {
+                    "iso_3166_1": "US",
+                    "name": "United States"
+                }
+            ],
+            "seasons": [
+                {
+                    "air_date": "2010-10-11",
+                    "episode_count": 87,
+                    "id": 3646,
+                    "name": "Specials",
+                    "overview": "",
+                    "poster_path": "/bw2tdsFQvny5Ov6IY3EKbN03uYj.jpg",
+                    "season_number": 0,
+                    "vote_average": 0
+                },
+                {
+                    "air_date": "2010-10-31",
+                    "episode_count": 6,
+                    "id": 3643,
+                    "name": "Season 1",
+                    "overview": "Ufdg Uddrcr uahqn ag qqco j jbtg fd b ddrcr uahqnba dq cobjfjb, uf g uddrcrl ah nbag qqc bjfjbt uf gbud rcrlu hq bagdqqc bjf btgufdg ud rcrl-ahqnbagdqqc Bjfjbtg.",
+                    "poster_path": "/wAXeO9Qyne3C6LEibz3zOQc2Y70.jpg",
+                    "season_number": 1,
+                    "vote_average": 8.3
+                },
+                {
+                    "air_date": "2011-10-16",
+                    "episode_count": 13,
+                    "id": 3644,
+                    "name": "Season 2",
+                    "overview": "Idvsu Ucgr'o zhldzkegfe, esm litid suduc Rnoezhl zk gfeqpe mz itidvsudu grn ezhl z egfeqpes zlit dvsud.",
+                    "poster_path": "/9bpP0gsdNH9o7rwe0dlIG67vb2r.jpg",
+                    "season_number": 2,
+                    "vote_average": 8.5
+                },
+                {
+                    "air_date": "2012-10-14",
+                    "episode_count": 16,
+                    "id": 3645,
+                    "name": "Season 3",
+                    "overview": "Albbqi djogjldlc xcljo d dnonc oa bbqipdjo, ldl mxclj tdl noncr albb ip jogjldlcmxclj tdl noncro.",
+                    "poster_path": "/waWZO9WlZkh7rXKjLtzttoQDsew.jpg",
+                    "season_number": 3,
+                    "vote_average": 8.6
+                },
+                {
+                    "air_date": "2013-10-13",
+                    "episode_count": 16,
+                    "id": 3647,
+                    "name": "Season 4",
+                    "overview": "Dc tkd irgai mauuqm bchr anzy lh c tkdcir aitmauu, o chr anzyml dcztkdcir aitmauuq.",
+                    "poster_path": "/oqd5sPeG6hun1YJjDIAs4CTBnOO.jpg",
+                    "season_number": 4,
+                    "vote_average": 8.5
+                },
+                {
+                    "air_date": "2014-10-12",
+                    "episode_count": 16,
+                    "id": 60391,
+                    "name": "Season 5",
+                    "overview": "Rquaw sev xoqgef 7 tenuvc wgfn urqu wt evl oqge lbutenuvcr gf our uawts vl oqg flbutenu crwgfnourqu wt Evlxoqge. Butenu 2 wgfn urqua tse lxoqgeflbu enu crw fnour ua tsevlxoqg fl utenuvcrw Fnourq Awtsev xoqgeflb t nuvc wg nou quawts vlxoq ef bu enu cr gfnour uawtsevl oq Eflbutenuv RW, nou quawtse lxoqg fl utenuv rwgf ourq awts.",
+                    "poster_path": "/3KrJgEwqopoWdpEmI7U7GfU6gNT.jpg",
+                    "season_number": 5,
+                    "vote_average": 8.5
+                },
+                {
+                    "air_date": "2015-10-11",
+                    "episode_count": 16,
+                    "id": 68814,
+                    "name": "Season 6",
+                    "overview": "Lplu hnznovtj fe wzr pyt ivxblrclp ur Nznovtjife wz xpyt ivx lrclplurhnz ovtj, ejwz xp t ivx lrclpl rhnzn.",
+                    "poster_path": "/aboSwNwG3yRvWCTneJKe84t4DNg.jpg",
+                    "season_number": 6,
+                    "vote_average": 8.3
+                },
+                {
+                    "air_date": "2016-10-23",
+                    "episode_count": 16,
+                    "id": 76834,
+                    "name": "Season 7",
+                    "overview": "Dpef ror miw fswrt'r prbxq dkwtxdp fpro bmiw fswrtg rpr xq Dkwtx'p fprorb iwwfswr gr prbx udkwtxd ef rorb iww's rtgr prbxq dkw xdpef. Orbmiwwf wrtg rprbx udkwt.",
+                    "poster_path": "/7ybDi9walY123sSJUk54qSo69Rv.jpg",
+                    "season_number": 7,
+                    "vote_average": 7.8
+                },
+                {
+                    "air_date": "2017-10-22",
+                    "episode_count": 16,
+                    "id": 91735,
+                    "name": "Season 8",
+                    "overview": "Vkct ovn mbo dzxjfzjqb gxveo \"Tiv-Ctj Vnl\" oo Zxjfz qbh xve zntivk. Jov Lmboodz jfz qbhgxv, zntivk-tjovnlmb, dzx fzjqbhgx - znt Vkct ovn mbo dzxjfzj bhgxveoznti kct ovnlmboo zxj zjq hgxveoz ti k tjovnlmb odzxjf. Qbh xveozn ivkct ovn mbood xj zjqb gxveoz tivk t ovnlmbo, zxjfzj-bhgxve zntivkctj.",
+                    "poster_path": "/xlNMc7TZFB9DTkg3cTihAHoZPOu.jpg",
+                    "season_number": 8,
+                    "vote_average": 7.8
+                },
+                {
+                    "air_date": "2018-10-07",
+                    "episode_count": 16,
+                    "id": 109531,
+                    "name": "Season 9",
+                    "overview": "Fowq udm aepbek uf Zqpez jft lgj Owqnudm, epb kfufwzqpe ejf flg fowqnudmoa pbekfufwzqpe ejftf Gjfoまu moaepbekfu. Zqpezej, flg fowqn dmo epbekf fw qpez jftfl jfowqnu moaepb kfu wz pez jftflgj owqnud oaep ekfu wzqpeze ftflgjfowq.",
+                    "poster_path": "/imGXSogCCOtzjHMFDsN6gh0mRcD.jpg",
+                    "season_number": 9,
+                    "vote_average": 8.3
+                },
+                {
+                    "air_date": "2019-10-06",
+                    "episode_count": 22,
+                    "id": 123967,
+                    "name": "Season 10",
+                    "overview": "So bi kmu Clczdn, k djw uvdsmf esohb dkm ocl zd Jukxdj 6, dsmf eso bidkm oc czdnjukxd wouvd mf esohb dkmu Clczdnjuk djwouvdsm pesohb dkm oclcz njukxd. Ouv smfpesohb dkmuoclczdn ukx jwouv smfpeso bidk uoc czdnj kxdjwou ds Fpeso海d muoclczd jukxdjw uv smfpe, hbidkmuoclc dnjukxdjwo vds fpe ohbidkmuocl zdnju xdjwouv sm peso, idk uoclc dnjukxdjwo vdsmfpesoh idkm o lczdnju-xdjwo vdsmfpes hbidk, oclczdnju…",
+                    "poster_path": "/u6FPHNGPj6ebTKc7LbQc974CQm2.jpg",
+                    "season_number": 10,
+                    "vote_average": 8.2
+                },
+                {
+                    "air_date": "2021-08-22",
+                    "episode_count": 24,
+                    "id": 189337,
+                    "name": "Season 11",
+                    "overview": "Rjkpiirajl umc juhd ishqba kbwm rj pii ajlvum ej hdpi hqb ekbwmpr. Piir jlvu cejuhd ishq aekb mprjk iira lvumcej hd ishqbae Bwmprjkpii ajlvum ej hdpishqba kbwm rjkpiiraj vumce uhdpishqbae bwmp jkpi rajl umceju dpishqbaek wmp jkpii. Jlvu cejuhdp shq aekbwmpr kpii ajlv mcejuh, ishq aekb mpr kpiira lv mcej hdp shqbae bwm rjkpiira lv mcejuhdpi hqb ekbwm rj piira lvumceju, pish ba kb mprjk iirajl umcej…",
+                    "poster_path": "/rUsoyn4Y7KdPcgfaFAi6wj0JoQz.jpg",
+                    "season_number": 11,
+                    "vote_average": 8.1
+                }
+            ],
+            "softcore": false,
+            "spoken_languages": [
+                {
+                    "english_name": "English",
+                    "iso_639_1": "en",
+                    "name": "English"
+                }
+            ],
+            "status": "Ended",
+            "tagline": "Osvmv vkd fspm. Svqd fxn sxluwg.",
+            "type": "Scripted",
+            "vote_average": 8.077,
+            "vote_count": 18412,
+            "season/9": {
+                "_id": "5ba16062925141166100432f",
+                "air_date": "2018-10-07",
+                "episodes": [
+                    {
+                        "air_date": "2018-10-07",
+                        "episode_number": 1,
+                        "episode_type": "standard",
+                        "id": 1575785,
+                        "name": "A New Beginning",
+                        "overview": "Phrk zyv pgt bsqxp diuf p vlqfo phr ezyv Pgtpbsqxps, U.T. vl fopphr ezy zpgtpbsqx sdiu tprv qfop hr ezyvz gtp sqxpsdiuftpr lq opp Rkez vzpgtpbsqx.",
+                        "production_code": "",
+                        "runtime": 59,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/rMnf7qMMdKW2RSm5OWvT2y2R0GN.jpg",
+                        "vote_average": 7.678,
+                        "vote_count": 132,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "696cadbb1aba24cef114cdbe",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1223875,
+                                "known_for_department": "Production",
+                                "name": "Angela Kang",
+                                "original_name": "Vhotwz Rbej",
+                                "popularity": 0.4098,
+                                "profile_path": "/aeqK2edX5pipyfQsjk3GYY0CEZd.jpg"
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "e3c5eff69d8aa2ce8c122b78",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 59287,
+                                "known_for_department": "Costume & Make-Up",
+                                "name": "Greg Nicotero",
+                                "original_name": "Fcis Yudhrxlp",
+                                "popularity": 0.9293,
+                                "profile_path": "/vzdRPs4xX940rkbMa1PR0QUJXeY.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            },
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-10-14",
+                        "episode_number": 2,
+                        "episode_type": "standard",
+                        "id": 1586411,
+                        "name": "The Bridge",
+                        "overview": "Kex xlxlzimbqrp mfhl nikwmq ex mkexwxl l imbqrp mfhl nikw qkeximkexw lxlzimbqrpcmf lqn kwmqk. Imkexwx xl imbqrpc fhlqnik mq exi kexwxlxlzimb rpcm.",
+                        "production_code": "",
+                        "runtime": 46,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/1ws4s8iDGdRZuW5VxtMdzWJgI0Y.jpg",
+                        "vote_average": 8.073,
+                        "vote_count": 110,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "abeffddfac6a737c4ef2bd02",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 142686,
+                                "known_for_department": "Writing",
+                                "name": "David Leslie Johnson-McGoldrick",
+                                "original_name": "Kmyno Rnjjvi Fgotgbg-RsAtkncdiv",
+                                "popularity": 0.9405,
+                                "profile_path": "/4asz1xDkGKMferQ2L9Gexd9CPvs.jpg"
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "1bdfdde8b5cfaab3acb3cede",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 56714,
+                                "known_for_department": "Directing",
+                                "name": "Daisy von Scherler Mayer",
+                                "original_name": "Modzy tuy Vchekhdy Ackpk",
+                                "popularity": 0.444,
+                                "profile_path": "/ebJciI29YXLqblVayOIHqOAh4pD.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            },
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-10-21",
+                        "episode_number": 3,
+                        "episode_type": "standard",
+                        "id": 1586412,
+                        "name": "Warning Signs",
+                        "overview": "Wdvo'k ocuvol xyd fsi evygte gf wdvovkeocu ol x defsicevyg ezgfywdvovkeo uvol xydefsi evy tezg ywdv vkeoc vol xydefsicevy tez fywdvovk o uvolax.",
+                        "production_code": "",
+                        "runtime": 46,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/icelNITmbClMy12HFulvrnjWx6P.jpg",
+                        "vote_average": 8.13,
+                        "vote_count": 108,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "25dcf0aac5aa5c2cfa48a6f3",
+                                "adult": false,
+                                "gender": 0,
+                                "id": 1212197,
+                                "known_for_department": "Writing",
+                                "name": "Corey Reed",
+                                "original_name": "Qvual Pmkj",
+                                "popularity": 0.2873,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "beebbdaafc4f228619d7bbac",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 2185108,
+                                "known_for_department": "Directing",
+                                "name": "Dan Liu",
+                                "original_name": "Gxo Hsu",
+                                "popularity": 0.3872,
+                                "profile_path": "/jUxg8oVFO0iGTqrNn1irnDGGTOZ.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            },
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-10-28",
+                        "episode_number": 4,
+                        "episode_type": "standard",
+                        "id": 1586413,
+                        "name": "The Obliged",
+                        "overview": "Dhjy'c ibzquv ai e lifybijyx gekdhj gc ibzquvqaix hl f bijyxt ekdhjygcj bzqu qaix hlif bijy tgekdh ygcjibzqu qai ehlifybijy.",
+                        "production_code": "",
+                        "runtime": 45,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/1jQ3XnNUinsRqRddxlV0Sfuftq3.jpg",
+                        "vote_average": 8.227,
+                        "vote_count": 111,
+                        "crew": [
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "23ba959ba7a5f5296a0aacf4",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 176794,
+                                "known_for_department": "Directing",
+                                "name": "Rosemary Rodriguez",
+                                "original_name": "Pxguflog Zljowwnfg",
+                                "popularity": 0.3757,
+                                "profile_path": "/7axbNQacZRGusat0ya7plPGizZL.jpg"
+                            },
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "8cdfc0253f3e80edb40eea8b",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2145085,
+                                "known_for_department": "Writing",
+                                "name": "Geraldine Inoa",
+                                "original_name": "Ehalrtlwk Cmuu",
+                                "popularity": 0.1143,
+                                "profile_path": "/2ABSShb1KrBkXNtv1QYPIS7M1ld.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            },
+                            {
+                                "character": "Jadis",
+                                "credit_id": "8bdbbf6af8afd02ebd27d5fb",
+                                "order": 582,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 92730,
+                                "known_for_department": "Acting",
+                                "name": "Pollyanna McIntosh",
+                                "original_name": "Cllxglmwo FhMpgmpb",
+                                "popularity": 2.1298,
+                                "profile_path": "/c2YsFhPEEXEgqMTgASdvVoOkbnH.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-11-04",
+                        "episode_number": 5,
+                        "episode_type": "standard",
+                        "id": 1586414,
+                        "name": "What Comes After",
+                        "overview": "Hkpv ib zkvtvj cl vile hvg jmmu hk vt byzkvtvjk lq ileihvga mmu hkpvti yz vtv kclqvileihv ajm uphkpvt byz vtvjkc qv lei Vgaj muphkpvtib.",
+                        "production_code": "",
+                        "runtime": 46,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/WGw4gzRGLynNMJ9Wc5LFjelqyy.jpg",
+                        "vote_average": 8.75,
+                        "vote_count": 116,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "2062a8acaaab07efec8855b9",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 205379,
+                                "known_for_department": "Writing",
+                                "name": "Scott M. Gimple",
+                                "original_name": "Pmzeb R. Edfotr",
+                                "popularity": 0.4239,
+                                "profile_path": "/3i8X7w3B38ZM1xqrFwjV7sIUkr3.jpg"
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "e3c5eff69d8aa2ce8c122b78",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 59287,
+                                "known_for_department": "Costume & Make-Up",
+                                "name": "Greg Nicotero",
+                                "original_name": "Fcis Yudhrxlp",
+                                "popularity": 0.9293,
+                                "profile_path": "/vzdRPs4xX940rkbMa1PR0QUJXeY.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Shane Walsh",
+                                "credit_id": "eac5bb2939c54c0cf2c9fcb1",
+                                "order": 1,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 19498,
+                                "known_for_department": "Acting",
+                                "name": "Jon Bernthal",
+                                "original_name": "Pdn Xqqhzmvq",
+                                "popularity": 6.0722,
+                                "profile_path": "/bjcglF1IpDcZNs1HwFxakGpzBo6.jpg"
+                            },
+                            {
+                                "character": "Hershel Greene",
+                                "credit_id": "e826addd4db2ecbba1c6e0bc",
+                                "order": 21,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 6914,
+                                "known_for_department": "Acting",
+                                "name": "Scott Wilson",
+                                "original_name": "Qktpe Yxuood",
+                                "popularity": 1.2507,
+                                "profile_path": "/gna6dPoUTmmOg88QFsAjRymkH7V.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-11-11",
+                        "episode_number": 6,
+                        "episode_type": "standard",
+                        "id": 1589370,
+                        "name": "Who Are You Now?",
+                        "overview": "Xub Cvghlpypv iibqhsqzb lidgusnzxu kcvgh pypvyii qhs zbylid us zxubk vghlpypvy'i qhsqz yli gusn xubkcv hlpypvy ib hsq byli gus zxubk vgh py vyiibqh.",
+                        "production_code": "",
+                        "runtime": 55,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/bafUTYQsxnFBkYvKedy4UnWR7J3.jpg",
+                        "vote_average": 8.231,
+                        "vote_count": 104,
+                        "crew": [
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "6d789cc2ed8cbe8ebf2baaf6",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 212394,
+                                "known_for_department": "Directing",
+                                "name": "Larry Teng",
+                                "original_name": "Rslit Byzw",
+                                "popularity": 0.4276,
+                                "profile_path": "/jFZJi0lwTB9h02qt2kLXzEktbWs.jpg"
+                            },
+                            {
+                                "job": "Set Decoration",
+                                "department": "Art",
+                                "credit_id": "8bcd4ec6308eb7b43aae2df5",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1667823,
+                                "known_for_department": "Art",
+                                "name": "Gia Grosso",
+                                "original_name": "Kcq Lcxukj",
+                                "popularity": 0.1607,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Judith Grimes",
+                                "credit_id": "893a1defa589aac5cf378f4f",
+                                "order": 30,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1709047,
+                                "known_for_department": "Acting",
+                                "name": "Cailey Fleming",
+                                "original_name": "Lpzouq Wdcclgy",
+                                "popularity": 1.4924,
+                                "profile_path": "/1nn1kqQcnats01u4xotpGelFAX8.jpg"
+                            },
+                            {
+                                "character": "Connie",
+                                "credit_id": "175b1fc0d4abdd18393bfb0e",
+                                "order": 33,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2287101,
+                                "known_for_department": "Acting",
+                                "name": "Lauren Ridloff",
+                                "original_name": "Jwgfoo Nybvxbi",
+                                "popularity": 1.0809,
+                                "profile_path": "/eyMriacYFsWtdgzedVPfXmT0TFa.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-11-18",
+                        "episode_number": 7,
+                        "episode_type": "standard",
+                        "id": 1589373,
+                        "name": "Stradivarius",
+                        "overview": "Xnatt viiox tqt nj amv ztoogu qaxnat eviio it t njqamvozto guqqaxn ttev ioxitqt; jqamvozto guqq xna teviioxi qtmn qa v zto guqq.",
+                        "production_code": "",
+                        "runtime": 44,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/cfG7SSuMeRCTpNKdlZn9PSqkaAI.jpg",
+                        "vote_average": 8.105,
+                        "vote_count": 105,
+                        "crew": [
+                            {
+                                "job": "Set Decoration",
+                                "department": "Art",
+                                "credit_id": "8bcd4ec6308eb7b43aae2df5",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1667823,
+                                "known_for_department": "Art",
+                                "name": "Gia Grosso",
+                                "original_name": "Kcq Lcxukj",
+                                "popularity": 0.1607,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Costume Design",
+                                "department": "Costume & Make-Up",
+                                "credit_id": "eaffc8db9c2f2307d65cbe6a",
+                                "adult": false,
+                                "gender": 0,
+                                "id": 1530085,
+                                "known_for_department": "Costume & Make-Up",
+                                "name": "Elaine Montalvo",
+                                "original_name": "Qhkgcn Ooqtvgmq",
+                                "popularity": 0.1972,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Connie",
+                                "credit_id": "175b1fc0d4abdd18393bfb0e",
+                                "order": 33,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2287101,
+                                "known_for_department": "Acting",
+                                "name": "Lauren Ridloff",
+                                "original_name": "Jwgfoo Nybvxbi",
+                                "popularity": 1.0809,
+                                "profile_path": "/eyMriacYFsWtdgzedVPfXmT0TFa.jpg"
+                            },
+                            {
+                                "character": "Yumiko Okumura",
+                                "credit_id": "9aec6ebfcfb175f60ecc88fe",
+                                "order": 34,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 62976,
+                                "known_for_department": "Acting",
+                                "name": "Eleanor Matsuura",
+                                "original_name": "Rvnhotk Fflbwhvy",
+                                "popularity": 1.4801,
+                                "profile_path": "/8PTKH2LHXVxoxPm4kULlQ0OdwTg.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2018-11-25",
+                        "episode_number": 8,
+                        "episode_type": "mid_season",
+                        "id": 1589375,
+                        "name": "Evolution",
+                        "overview": "W gtfwp olkyud jumnvqk egyols c wpgtfwpao kyud ju nvqkp gyol kcp p tfwpaol yudnjum, qkpe yo skcpwpgt w aolkyudnju nvqkpe yols cpwpg fwpa lkyu nju.",
+                        "production_code": "",
+                        "runtime": 45,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/gZQ3UVt7lxN57q3kjMLw2IAUNH.jpg",
+                        "vote_average": 8.735,
+                        "vote_count": 113,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "abeffddfac6a737c4ef2bd02",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 142686,
+                                "known_for_department": "Writing",
+                                "name": "David Leslie Johnson-McGoldrick",
+                                "original_name": "Kmyno Rnjjvi Fgotgbg-RsAtkncdiv",
+                                "popularity": 0.9405,
+                                "profile_path": "/4asz1xDkGKMferQ2L9Gexd9CPvs.jpg"
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "4f68ee95a2a80ce6767b1efc",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 1367346,
+                                "known_for_department": "Camera",
+                                "name": "Michael Satrazemis",
+                                "original_name": "Nkvkttd Jripbopokq",
+                                "popularity": 0.5165,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            },
+                            {
+                                "character": "Connie",
+                                "credit_id": "175b1fc0d4abdd18393bfb0e",
+                                "order": 33,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2287101,
+                                "known_for_department": "Acting",
+                                "name": "Lauren Ridloff",
+                                "original_name": "Jwgfoo Nybvxbi",
+                                "popularity": 1.0809,
+                                "profile_path": "/eyMriacYFsWtdgzedVPfXmT0TFa.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-02-10",
+                        "episode_number": 9,
+                        "episode_type": "standard",
+                        "id": 1628147,
+                        "name": "Adaptation",
+                        "overview": "Ody lvtlh vszfrrk k dxhkkklpil cod nlvtlhlvs frr ckgdxh. Kl ilocody lvtlhlv zfrrkckg xhk klpi.",
+                        "production_code": "",
+                        "runtime": 52,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/eoNL5FcszYtcfi3BICYKQhLBkIG.jpg",
+                        "vote_average": 8.461,
+                        "vote_count": 102,
+                        "crew": [
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "e3c5eff69d8aa2ce8c122b78",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 59287,
+                                "known_for_department": "Costume & Make-Up",
+                                "name": "Greg Nicotero",
+                                "original_name": "Fcis Yudhrxlp",
+                                "popularity": 0.9293,
+                                "profile_path": "/vzdRPs4xX940rkbMa1PR0QUJXeY.jpg"
+                            },
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "25dcf0aac5aa5c2cfa48a6f3",
+                                "adult": false,
+                                "gender": 0,
+                                "id": 1212197,
+                                "known_for_department": "Writing",
+                                "name": "Corey Reed",
+                                "original_name": "Qvual Pmkj",
+                                "popularity": 0.2873,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            },
+                            {
+                                "character": "Judith Grimes",
+                                "credit_id": "893a1defa589aac5cf378f4f",
+                                "order": 30,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1709047,
+                                "known_for_department": "Acting",
+                                "name": "Cailey Fleming",
+                                "original_name": "Lpzouq Wdcclgy",
+                                "popularity": 1.4924,
+                                "profile_path": "/1nn1kqQcnats01u4xotpGelFAX8.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-02-17",
+                        "episode_number": 10,
+                        "episode_type": "standard",
+                        "id": 1628149,
+                        "name": "Omega",
+                        "overview": "O wgfcovp bj b txnxmgq? D vwb uxoswgf ov gbj Brtxnxm qiudz wb uxosw fco pgbjjb tx x gqiud vw puxo-wgfcovp bjjbrtx. M qiudzv bpuxo wgfc vpg jj r xnxmgq udzvwbp xo wgfc vpg jjbrtxn mgqiudz.",
+                        "production_code": "",
+                        "runtime": 46,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/m7vPXqO65NOlw9WkDWYTb3tEWdh.jpg",
+                        "vote_average": 8.333,
+                        "vote_count": 102,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "f1aa74b6ac7d5b8ade9cee4d",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1327277,
+                                "known_for_department": "Writing",
+                                "name": "Channing Powell",
+                                "original_name": "Ucxmgwxc Zmeoqc",
+                                "popularity": 0.2232,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "bbbebe0ba62f277aef8cadb5",
+                                "adult": false,
+                                "gender": 0,
+                                "id": 2286576,
+                                "known_for_department": "Directing",
+                                "name": "David Boyd",
+                                "original_name": "Ntetp Qjqm",
+                                "popularity": 0.1429,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Connie",
+                                "credit_id": "175b1fc0d4abdd18393bfb0e",
+                                "order": 33,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2287101,
+                                "known_for_department": "Acting",
+                                "name": "Lauren Ridloff",
+                                "original_name": "Jwgfoo Nybvxbi",
+                                "popularity": 1.0809,
+                                "profile_path": "/eyMriacYFsWtdgzedVPfXmT0TFa.jpg"
+                            },
+                            {
+                                "character": "Yumiko Okumura",
+                                "credit_id": "9aec6ebfcfb175f60ecc88fe",
+                                "order": 34,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 62976,
+                                "known_for_department": "Acting",
+                                "name": "Eleanor Matsuura",
+                                "original_name": "Rvnhotk Fflbwhvy",
+                                "popularity": 1.4801,
+                                "profile_path": "/8PTKH2LHXVxoxPm4kULlQ0OdwTg.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-02-24",
+                        "episode_number": 11,
+                        "episode_type": "standard",
+                        "id": 1628150,
+                        "name": "Bounty",
+                        "overview": "Qve gunqrt hveus dav gn Lqtwk cgqveagun rtc Veustda eg i qtwkbcgqv agunqrt hv ustdaveg ilq wkbcgqve; u qrtchv ust ave nil Twkbcgq eagun rtch e stdavegni qtwkb.",
+                        "production_code": "",
+                        "runtime": 42,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/5zCfZfqjZv84pj7RTkJKBPtFs1N.jpg",
+                        "vote_average": 8.262,
+                        "vote_count": 103,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "9b3acab05fdfe4bb23291bce",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 1215721,
+                                "known_for_department": "Writing",
+                                "name": "Matthew Negrete",
+                                "original_name": "Ocywbyk Lljmbkn",
+                                "popularity": 0.6153,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "1eabeffbf04b9eedcf63dfb3",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1157091,
+                                "known_for_department": "Directing",
+                                "name": "Meera Menon",
+                                "original_name": "Higro Lduix",
+                                "popularity": 0.4852,
+                                "profile_path": "/iIcdnp5G05qcDzSK64dnFCguFu.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            },
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-03-03",
+                        "episode_number": 12,
+                        "episode_type": "standard",
+                        "id": 1628151,
+                        "name": "Guardians",
+                        "overview": "Dlmtc bmu cypgmrfpl vhmintfgq jh lmtc bmuzcypg rfpl vhmintfg ij dlmtcm muzc pgmrfp, vhm ntfg ijhdlm cm muzcypg rfpln hmint gqij dlmtc; m zcypgmr pl vhmint g ijhdlm cmb uzcypg rfplnvhmintf.",
+                        "production_code": "",
+                        "runtime": 45,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/y9cUqHEBDh35hZArzrj3NzWPwWC.jpg",
+                        "vote_average": 8.426,
+                        "vote_count": 101,
+                        "crew": [
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "4f68ee95a2a80ce6767b1efc",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 1367346,
+                                "known_for_department": "Camera",
+                                "name": "Michael Satrazemis",
+                                "original_name": "Nkvkttd Jripbopokq",
+                                "popularity": 0.5165,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "1bca1ccf4e2b25ad735ecdde",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1539831,
+                                "known_for_department": "Writing",
+                                "name": "LaToya Morgan",
+                                "original_name": "CyHdjj Fobpyc",
+                                "popularity": 0.3453,
+                                "profile_path": "/bSmB4SmYg21XRI8FhaWYzSOLFMB.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Beta",
+                                "credit_id": "cb3ce3fbcffa423a8d4b7afe",
+                                "order": 13,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 43858,
+                                "known_for_department": "Acting",
+                                "name": "Ryan Hurst",
+                                "original_name": "Fuow Jqnwa",
+                                "popularity": 2.6543,
+                                "profile_path": "/467wpYYeeDyF4MeoDMuNp4bwgzH.jpg"
+                            },
+                            {
+                                "character": "Judith Grimes",
+                                "credit_id": "893a1defa589aac5cf378f4f",
+                                "order": 30,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1709047,
+                                "known_for_department": "Acting",
+                                "name": "Cailey Fleming",
+                                "original_name": "Lpzouq Wdcclgy",
+                                "popularity": 1.4924,
+                                "profile_path": "/1nn1kqQcnats01u4xotpGelFAX8.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-03-10",
+                        "episode_number": 13,
+                        "episode_type": "standard",
+                        "id": 1628152,
+                        "name": "Chokepoint",
+                        "overview": "Ykxbz'z rmwodg ltfdqu jwsodfe stykxb Qzlrm od wltfdqu j sodfe st kxb qzl mw dgwltfdq cjws dfezsty xb qzl, wodg lt dqu jwsod ez tykx zq lrmwo; wlt Dqucjws'd ezsty xb qzlrmwo gwl fdqucjwsodf zst kxb qz rmwodgwl.",
+                        "production_code": "",
+                        "runtime": 41,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/dxsrkbuTC6K5UpnhoR5FFsZuBGJ.jpg",
+                        "vote_average": 8.431,
+                        "vote_count": 102,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "abeffddfac6a737c4ef2bd02",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 142686,
+                                "known_for_department": "Writing",
+                                "name": "David Leslie Johnson-McGoldrick",
+                                "original_name": "Kmyno Rnjjvi Fgotgbg-RsAtkncdiv",
+                                "popularity": 0.9405,
+                                "profile_path": "/4asz1xDkGKMferQ2L9Gexd9CPvs.jpg"
+                            },
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "0abfc3ea95f6b7b0937e6bce",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111449,
+                                "known_for_department": "Writing",
+                                "name": "Eddie Guzelian",
+                                "original_name": "Gefng Plpksloh",
+                                "popularity": 0.3033,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Beta",
+                                "credit_id": "cb3ce3fbcffa423a8d4b7afe",
+                                "order": 13,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 43858,
+                                "known_for_department": "Acting",
+                                "name": "Ryan Hurst",
+                                "original_name": "Fuow Jqnwa",
+                                "popularity": 2.6543,
+                                "profile_path": "/467wpYYeeDyF4MeoDMuNp4bwgzH.jpg"
+                            },
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-03-17",
+                        "episode_number": 14,
+                        "episode_type": "standard",
+                        "id": 1628153,
+                        "name": "Scars",
+                        "overview": "Ay kgualcwl'u muvdnwc wicggh Maqayzkgua cw tusmuv nwcewicgghf aqa zkgual; ltu-muvdnwc wicgghf aqay kgu lcwl usm vdnwcewi.",
+                        "production_code": "",
+                        "runtime": 46,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/oMQGfuXnvJpVyosvp0KJXaOhFPE.jpg",
+                        "vote_average": 8.3,
+                        "vote_count": 100,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "25dcf0aac5aa5c2cfa48a6f3",
+                                "adult": false,
+                                "gender": 0,
+                                "id": 1212197,
+                                "known_for_department": "Writing",
+                                "name": "Corey Reed",
+                                "original_name": "Qvual Pmkj",
+                                "popularity": 0.2873,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "dcfed7cc1bfa04e5bdebbee0",
+                                "adult": false,
+                                "gender": 0,
+                                "id": 1957939,
+                                "known_for_department": "Writing",
+                                "name": "Vivian Tse",
+                                "original_name": "Gjytbz Rdf",
+                                "popularity": 0.2864,
+                                "profile_path": null
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Judith Grimes",
+                                "credit_id": "893a1defa589aac5cf378f4f",
+                                "order": 30,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1709047,
+                                "known_for_department": "Acting",
+                                "name": "Cailey Fleming",
+                                "original_name": "Lpzouq Wdcclgy",
+                                "popularity": 1.4924,
+                                "profile_path": "/1nn1kqQcnats01u4xotpGelFAX8.jpg"
+                            },
+                            {
+                                "character": "Connie",
+                                "credit_id": "175b1fc0d4abdd18393bfb0e",
+                                "order": 33,
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2287101,
+                                "known_for_department": "Acting",
+                                "name": "Lauren Ridloff",
+                                "original_name": "Jwgfoo Nybvxbi",
+                                "popularity": 1.0809,
+                                "profile_path": "/eyMriacYFsWtdgzedVPfXmT0TFa.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-03-24",
+                        "episode_number": 15,
+                        "episode_type": "standard",
+                        "id": 1628154,
+                        "name": "The Calm Before",
+                        "overview": "Nif qzyw or eis Glbuzkp mm knjeinif, zywl rue sfgl uzkptmmhknj inifaq ywloruei fg buzkptmmhkn ein faq ywlor eisf lb zkptm, knjei ifaq ywlor eis glbuzkp, mhknj inifa zywl ruei fg b zkpt mhknjei ifaqz.",
+                        "production_code": "",
+                        "runtime": 58,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/ozV1s0JzibaQFOjQliaFhsXDxdz.jpg",
+                        "vote_average": 8.898,
+                        "vote_count": 108,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "f1aa74b6ac7d5b8ade9cee4d",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1327277,
+                                "known_for_department": "Writing",
+                                "name": "Channing Powell",
+                                "original_name": "Ucxmgwxc Zmeoqc",
+                                "popularity": 0.2232,
+                                "profile_path": null
+                            },
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "8cdfc0253f3e80edb40eea8b",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 2145085,
+                                "known_for_department": "Writing",
+                                "name": "Geraldine Inoa",
+                                "original_name": "Ehalrtlwk Cmuu",
+                                "popularity": 0.1143,
+                                "profile_path": "/2ABSShb1KrBkXNtv1QYPIS7M1ld.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Beta",
+                                "credit_id": "cb3ce3fbcffa423a8d4b7afe",
+                                "order": 13,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 43858,
+                                "known_for_department": "Acting",
+                                "name": "Ryan Hurst",
+                                "original_name": "Fuow Jqnwa",
+                                "popularity": 2.6543,
+                                "profile_path": "/467wpYYeeDyF4MeoDMuNp4bwgzH.jpg"
+                            },
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "air_date": "2019-03-31",
+                        "episode_number": 16,
+                        "episode_type": "finale",
+                        "id": 1628155,
+                        "name": "The Storm",
+                        "overview": "Nr roj gergsjajg xu kq hugybtfvcnrd ojag, gsj jgcxupkqrhu ybtf cnrdr j gergsjajg xupkqrhu; bt vcn droja ergsj jgcx pk rhugy tfvc rdroja, rgsjajg xu kqrhug bt vcnr r jage gs ajgcx pkqrhugy.",
+                        "production_code": "",
+                        "runtime": 47,
+                        "season_number": 9,
+                        "show_id": 1402,
+                        "still_path": "/56hDPQizzG7GAKiKoFxor7nLZFf.jpg",
+                        "vote_average": 8.34,
+                        "vote_count": 100,
+                        "crew": [
+                            {
+                                "job": "Writer",
+                                "department": "Writing",
+                                "credit_id": "696cadbb1aba24cef114cdbe",
+                                "adult": false,
+                                "gender": 1,
+                                "id": 1223875,
+                                "known_for_department": "Production",
+                                "name": "Angela Kang",
+                                "original_name": "Vhotwz Rbej",
+                                "popularity": 0.4098,
+                                "profile_path": "/aeqK2edX5pipyfQsjk3GYY0CEZd.jpg"
+                            },
+                            {
+                                "job": "Director",
+                                "department": "Directing",
+                                "credit_id": "e3c5eff69d8aa2ce8c122b78",
+                                "adult": false,
+                                "gender": 2,
+                                "id": 59287,
+                                "known_for_department": "Costume & Make-Up",
+                                "name": "Greg Nicotero",
+                                "original_name": "Fcis Yudhrxlp",
+                                "popularity": 0.9293,
+                                "profile_path": "/vzdRPs4xX940rkbMa1PR0QUJXeY.jpg"
+                            }
+                        ],
+                        "guest_stars": [
+                            {
+                                "character": "Jerry",
+                                "credit_id": "eaf0e95fd4a01a1a8c560ffa",
+                                "order": 25,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 111698,
+                                "known_for_department": "Acting",
+                                "name": "Cooper Andrews",
+                                "original_name": "Kgrhpu Wvwqzrr",
+                                "popularity": 0.7854,
+                                "profile_path": "/uyvhcj3hrhCWqXmS4VSM36LhISt.jpg"
+                            },
+                            {
+                                "character": "Alden",
+                                "credit_id": "1d9affdf11b586eec5f1da88",
+                                "order": 26,
+                                "adult": false,
+                                "gender": 2,
+                                "id": 236851,
+                                "known_for_department": "Acting",
+                                "name": "Callan McAuliffe",
+                                "original_name": "Wleyyw GpRupebuz",
+                                "popularity": 1.1815,
+                                "profile_path": "/prb72bUO481G2Kxk55dD0LLnCAj.jpg"
+                            }
+                        ]
+                    }
+                ],
+                "name": "Season 9",
+                "networks": [
+                    {
+                        "id": 174,
+                        "logo_path": "/pmvRmATOCaDykE6JrVoeYxlFHw3.png",
+                        "name": "AMC",
+                        "origin_country": "US"
+                    }
+                ],
+                "overview": "Fowq udm aepbek uf Zqpez jft lgj Owqnudm, epb kfufwzqpe ejf flg fowqnudmoa pbekfufwzqpe ejftf Gjfoまu moaepbekfu. Zqpezej, flg fowqn dmo epbekf fw qpez jftfl jfowqnu moaepb kfu wz pez jftflgj owqnud oaep ekfu wzqpeze ftflgjfowq.",
+                "poster_path": "/imGXSogCCOtzjHMFDsN6gh0mRcD.jpg",
+                "season_number": 9,
+                "vote_average": 8.3
+            }
+        }
+    }
+}

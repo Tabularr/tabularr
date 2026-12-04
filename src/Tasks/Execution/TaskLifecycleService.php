@@ -1,0 +1,771 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
+use App\Core\Process\SessionMembers;
+use App\Core\Process\WindowsProcessTree;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ProcessUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Scanner\Parallel\ProviderLaneStateRepository;
+use App\Realtime\Mercure\Events\TaskJobsMutatedEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Models\FileSource;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Support\StoppedRunEvent;
+use App\Tasks\Jobs\ReviewSource;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Logging\StoppedRunLog;
+use App\Tasks\Plans\PlanInterface;
+use App\Tasks\Plans\PlanValidation;
+use App\Tasks\User\Convert\EditTracks;
+
+/**
+ * Single source of truth for the run/stop/retry lifecycle of a task job.
+ *
+ * The web UI, in {@see \App\Web\Controllers\TasksController}, the public API, in
+ * {@see \App\Web\Api\V1\Controllers\JobsController}, and the hooks, in
+ * {@see \App\Web\Controllers\TriggerHookController}, all delegate here, so the entry
+ * points cannot drift. Launch orchestration lives in {@see TaskHandler}, and this facade
+ * delegates to it and owns the cancel and retry orchestration, including worker-process
+ * termination.
+ */
+class TaskLifecycleService
+{
+    /** The origin of a run a person starts in the app, as a Retry or a Run for Real is. */
+    public const string PERSON = 'manual';
+
+    /**
+     * The origin of a Read Detailed MediaInfo and Run Again, a person's run that reads the
+     * Detailed MediaInfo of each file that waits for it before it acts on the file.
+     */
+    public const string READ_DETAILED_AND_RETRY = 'read-detailed-retry';
+
+    public function __construct(
+        private readonly TaskHandler                $taskHandler,
+        private readonly TaskJobRepository          $taskJobRepository,
+        private readonly TaskJobLifecycleRepository $taskJobLifecycleRepository,
+        private readonly MercurePublisher           $mercurePublisher,
+        private readonly ResultHandler     $resultHandler,
+        private readonly LoggerInterface   $logger,
+        private readonly TaskFileHistoryRepository $taskFileHistoryRepository,
+        private readonly SessionMembers    $sessionMembers,
+        private readonly TaskRegistry $taskRegistry,
+        private readonly StoppedRunLog $stoppedRunLog,
+        private readonly StoppedRunEvent $stoppedRunEvent,
+        private readonly ProviderLaneStateRepository $providerLaneStates,
+    ) {}
+
+    /**
+     * Launch a task, delegating to {@see TaskHandler::launch()}. It is kept on the facade so
+     * a caller has one lifecycle collaborator to inject.
+     *
+     * @param array<string, mixed> $input
+     * @return Result<mixed>
+     */
+    public function launch(array $input): Result
+    {
+        return $this->taskHandler->launch($input);
+    }
+
+    /**
+     * Launch a task that may not start until `$delaySeconds` have passed, delegating to
+     * {@see TaskHandler::launchDelayed()}. A directory webhook is the caller.
+     *
+     * @param array<string, mixed> $input
+     * @return Result<mixed>
+     */
+    public function launchDelayed(array $input, int $delaySeconds): Result
+    {
+        return $this->taskHandler->launchDelayed($input, $delaySeconds);
+    }
+
+    /**
+     * Re-run a finished or failed job with the same task, preset and target paths.
+     *
+     * The new run records the one it retries and `$origin`, where the retry came from: `manual`
+     * for a person in the app, `external` for an API call. A successful launch marks the
+     * retried run reviewed, see {@see reviewRetriedRun()}.
+     *
+     * @return Result<mixed> The launch payload (job_id, status, …) on success.
+     */
+    public function retry(int $jobId, string $origin = self::PERSON): Result
+    {
+        if ($jobId < 1) {
+            return Result::invalidArgumentFailure('Invalid task run ID.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $jobResult = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        if ($jobResult->isFailure()) {
+            return Result::fileNotFoundFailure('Task not found: #' . $jobId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var TaskJob $job */
+        $job = $jobResult->getValue();
+
+        $launch = $this->taskHandler->launch([
+            'preset_ids'      => [],
+            'task_key'         => $job->taskKey,
+            'target_paths'    => $job->targetPaths,
+            'run_all'         => $job->runsWholeScope(),
+            'scan_gates'      => $job->scanGates(),
+            'trigger_source'  => $origin,
+            'origin'          => $origin,
+            // Preserve the per-run overrides, such as an API call's options, so a retried
+            // job behaves the same way. The launch whitelist re-sanitizes them.
+            'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
+            'plan'            => $job->plan,
+            'retry_of_job_id' => $jobId,
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        $this->reviewRetriedRun($jobId, $launch);
+
+        return $launch;
+    }
+
+    /**
+     * Launches a completed dry run's scope and options with dry run disabled. The new run
+     * names the dry run it carries out, and its banner says which File List Source it kept. A
+     * launch that folded into a job already queued names the dry run on that job, as a
+     * retry does.
+     *
+     * @return Result<mixed>
+     */
+    public function runForReal(int $jobId): Result
+    {
+        if ($jobId < 1) {
+            return Result::invalidArgumentFailure('Invalid task run ID.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $jobResult = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        if ($jobResult->isFailure()) {
+            return $jobResult;
+        }
+        $job = $jobResult->getValue();
+        if (!$job->isDryRun() || !in_array($job->status, ['completed', 'completed_with_errors'], true)) {
+            return Result::invalidArgumentFailure('Only a completed dry run can run for real.', LogLevel::Notice)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $launch = $this->taskHandler->launch([
+            'preset_ids' => [],
+            'task_key' => $job->taskKey,
+            'target_paths' => $job->targetPaths,
+            'run_all' => $job->runsWholeScope(),
+            'scan_gates' => $job->scanGates(),
+            'trigger_source' => self::PERSON,
+            'origin' => self::PERSON,
+            'options' => $this->sameFileSource($job, self::PERSON, array_replace($this->relaunchOptions($job), ['dry_run' => false])),
+            'plan' => $job->plan,
+            'real_run_of_job_id' => $jobId,
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            return $launch;
+        }
+        $payload = $launch->getValue();
+        $payload = is_array($payload) ? $payload : [];
+        $realJobId = Cast::toInt($payload['job_id'] ?? 0);
+        if ($realJobId > 0 && Cast::toBool($payload['deduplicated'] ?? false)) {
+            $this->taskJobLifecycleRepository->recordRealRunOrigin($realJobId, $jobId)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        return $launch;
+    }
+
+    /**
+     * Run a job's task again over only the files it failed, all of them or the given ones,
+     * with the same options.
+     *
+     * The task monitor's Retry buttons call it. Running the whole scope again would redo
+     * every file that already succeeded, which is what the plain {@see retry()} does.
+     *
+     * @param list<int> $mediaFileIds Empty for every failed file of the job.
+     * @return Result<mixed> The launch payload with `retried_files` added, or a no-op when
+     *         nothing failed.
+     */
+    public function retryFailedFiles(int $jobId, array $mediaFileIds = []): Result
+    {
+        return $this->retryFileSubset($jobId, $mediaFileIds, 'failed');
+    }
+
+    /**
+     * Relaunches only files withheld by a file-use check with their saved plan and options.
+     * @param list<int> $mediaFileIds
+     * @return Result<mixed>
+     */
+    public function retryDeferredFiles(int $jobId, array $mediaFileIds = []): Result
+    {
+        return $this->retryFileSubset($jobId, $mediaFileIds, 'deferred');
+    }
+
+    /**
+     * Read Detailed MediaInfo and Run Again: runs a job's task again over the files it left out
+     * because they wait for their Detailed MediaInfo, all of them or the given ones, with the
+     * same options. The new run reads each file's Detailed MediaInfo before it acts on the file,
+     * as a run a trigger starts does, so no file joins a batch before its MediaInfo is read.
+     *
+     * @param list<int> $mediaFileIds Empty for every file of the job that waits.
+     * @return Result<mixed> The launch payload with `retried_files` and `reads_detailed_mediainfo`
+     *         added, or a no-op when no file waits.
+     */
+    public function readDetailedMediaInfoAndRetry(int $jobId, array $mediaFileIds = []): Result
+    {
+        return $this->retryFileSubset($jobId, $mediaFileIds, 'detailed');
+    }
+
+    /**
+     * Launches a retry over one recorded result subset: the `failed` files, the `deferred` ones,
+     * or the deferred ones that wait for their `detailed` MediaInfo.
+     *
+     * @param list<int> $mediaFileIds
+     * @param 'failed'|'deferred'|'detailed' $kind
+     * @return Result<mixed>
+     */
+    private function retryFileSubset(int $jobId, array $mediaFileIds, string $kind): Result
+    {
+        if ($jobId < 1) {
+            return Result::invalidArgumentFailure('Invalid task run ID.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $jobResult = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        if ($jobResult->isFailure()) {
+            return Result::fileNotFoundFailure('Task not found: #' . $jobId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+        /** @var TaskJob $job */
+        $job = $jobResult->getValue();
+
+        $pathsResult = (match ($kind) {
+            'deferred' => $this->taskFileHistoryRepository->getDeferredFilePathsForJob($jobId, $mediaFileIds),
+            'detailed' => $this->taskFileHistoryRepository->getDetailedMediaInfoWaitPathsForJob($jobId, $mediaFileIds),
+            'failed' => $this->taskFileHistoryRepository->getFailedFilePathsForJob($jobId, $mediaFileIds),
+        })->log($this->resultHandler, __METHOD__);
+        if ($pathsResult->isFailure()) {
+            return $pathsResult;
+        }
+        $paths = $pathsResult->getValue();
+        if ($paths === []) {
+            return Result::noOp($kind === 'detailed'
+                ? 'Task #' . $jobId . ' has no files that wait for their Detailed MediaInfo.'
+                : 'Task #' . $jobId . ' has no ' . $kind . ' files to retry.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $origin = $kind === 'detailed' ? self::READ_DETAILED_AND_RETRY : self::PERSON;
+
+        $planResult = $this->planForPaths($job, $paths)->log($this->resultHandler, __METHOD__);
+        if ($planResult->isFailure()) {
+            return $planResult;
+        }
+        $plan = $planResult->getValue();
+
+        $launch = $this->taskHandler->launch([
+            'preset_ids'      => [],
+            'task_key'         => $job->taskKey,
+            'target_paths'    => $paths,
+            'scan_gates'      => $job->scanGates(),
+            'trigger_source'  => $origin,
+            'origin'          => $origin,
+            'options'         => $this->relaunchOptions($job),
+            'plan'            => $plan,
+            'retry_of_job_id' => $jobId,
+        ])->asAnswer()->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailureOrNoOp()) {
+            return $launch;
+        }
+        $this->reviewRetriedRun($jobId, $launch);
+
+        $payload = $launch->getValue();
+        $payload = is_array($payload) ? $payload : [];
+        $payload['retried_files'] = count($paths);
+        $payload['reads_detailed_mediainfo'] = $kind === 'detailed';
+        $payload['task_key'] = $job->taskKey;
+        $payload['target_paths'] = $paths;
+
+        return Result::successWithArray($payload, $kind === 'detailed'
+            ? 'Reading the Detailed MediaInfo of ' . count($paths) . ' files of task #' . $jobId . ' and running the task on them again.'
+            : 'Retrying ' . count($paths) . ' ' . $kind . ' files of task #' . $jobId . '.')
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Marks the retried run reviewed once its retry launched, with the source `retry`.
+     *
+     * A run reviewed earlier keeps its first source, and a run that is not an error is left
+     * as it is, both by {@see TaskJobRepository::setReviewed()}. A retry that folded into a
+     * job already queued names its origin on that job. The mark is side work, so a failed
+     * write is logged and the launch still stands.
+     *
+     * @param Result<mixed> $launch
+     */
+    private function reviewRetriedRun(int $sourceJobId, Result $launch): void
+    {
+        if ($launch->isFailureOrNoOp()) {
+            return;
+        }
+        $payload = $launch->getValue();
+        $payload = is_array($payload) ? $payload : [];
+        $retryJobId = Cast::toInt($payload['job_id'] ?? 0);
+        if ($retryJobId > 0 && Cast::toBool($payload['deduplicated'] ?? false)) {
+            $this->taskJobLifecycleRepository->recordRetryOrigin($retryJobId, $sourceJobId)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        $reviewed = $this->taskJobRepository->setReviewed([$sourceJobId], true, ReviewSource::Retry)
+            ->log($this->resultHandler, __METHOD__);
+        if ($reviewed->isFailure() || $reviewed->getValue() === 0) {
+            return;
+        }
+        $this->mercurePublisher->publishJobsMutated(TaskJobsMutatedEvent::reviewed($reviewed->getValue(), true))
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * The options a whole-run retry launches with. A finder checks every file again,
+     * because it changes nothing, and skipping the files it already checked would leave the
+     * new run reporting nothing about them.
+     *
+     * @return array<string, mixed>
+     */
+    private function wholeRunRetryOptions(TaskJob $job): array
+    {
+        $options = $this->relaunchOptions($job);
+        if ($this->taskRegistry->get($job->taskKey)?->getResultProfile() === TaskResultProfile::Finder) {
+            $options['skip_processed'] = false;
+        }
+        return $options;
+    }
+
+    /**
+     * `$options` for a run from `$origin` that repeats `$job` over its folders, so the new run
+     * finds its files where `$job` did. Automatic reads the library for a person's run and
+     * walks the disk for any other, so a person's repeat of a `$job` that a trigger, an API
+     * call, a script or the app started on Automatic passes Disk on. A File List Source the options
+     * name already wins, and a repeat that starts the way `$job` did reads Automatic alike.
+     *
+     * An API call's repeat of a person's run on Automatic walks the disk, as every API run
+     * does, which finds every file the library lists and any no scan has read yet.
+     *
+     * The job's origin answers, and V191 gave every earlier run one from its trigger source.
+     * A run that repeats this one copies Disk on with the other options.
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    private function sameFileSource(TaskJob $job, string $origin, array $options): array
+    {
+        $definition = $this->taskRegistry->get($job->taskKey);
+        if ($definition === null || !array_key_exists('file_source', LaunchOptionSanitizer::fieldsByKey($definition))) {
+            return $options;
+        }
+        $chosen = FileSource::normalize(Cast::toString($options['file_source'] ?? '')) ?? FileSource::AUTOMATIC;
+        if ($chosen !== FileSource::AUTOMATIC
+            || TaskExecutionContext::isPersonOrScheduleSource($job->origin)
+            || !TaskExecutionContext::isPersonOrScheduleSource($origin)) {
+            return $options;
+        }
+        $options['file_source'] = FileSource::DISK;
+
+        return $options;
+    }
+
+    /** @return array<string, mixed> */
+    private function relaunchOptions(TaskJob $job): array
+    {
+        // A whole-scope run carries `run_all` and a scan carries `scan_gates` as launch keys,
+        // which the launch writes back onto the job, so the option sanitizer never sees them.
+        $options = $job->taskOptions();
+        if ($job->taskKey === $this->taskRegistry->keyFor(EditTracks::class)) {
+            // The saved plan holds the executable edits. Recipes are launch-time metadata.
+            unset($options['track_recipes']);
+        }
+        return $options;
+    }
+
+    /**
+     * The job's saved plan with the entries of these paths alone, in plan order, or an empty
+     * plan for a task that runs without one. A path the plan has no entry for fails the retry.
+     *
+     * @param list<string> $paths
+     * @return Result<array<string, mixed>>
+     */
+    private function planForPaths(TaskJob $job, array $paths): Result
+    {
+        $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
+        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || ($job->plan === [] && !$this->isEditTracks($job))) {
+            return Result::successWithArray([], 'The task runs without a plan.', LogLevel::Debug);
+        }
+
+        $plan = $job->plan;
+        $validated = $planClass::fromArray($plan)->log($this->resultHandler, __METHOD__);
+        if ($validated->isFailure()) {
+            return $validated;
+        }
+        $entriesResult = PlanValidation::requireEntries($plan)->log($this->resultHandler, __METHOD__);
+        if ($entriesResult->isFailure()) {
+            return $entriesResult;
+        }
+        $targets = $validated->getValue()->targetPaths();
+        $requested = array_fill_keys(array_map(PathNormalizer::onDiskKey(...), $paths), true);
+        $missing = $requested;
+        $entries = [];
+        foreach (array_values($entriesResult->getValue()) as $position => $entry) {
+            $key = PathNormalizer::onDiskKey($targets[$position] ?? '');
+            if (!isset($requested[$key])) {
+                continue;
+            }
+            $entries[] = $entry;
+            unset($missing[$key]);
+        }
+        if ($missing !== []) {
+            return Result::invalidArgumentFailure(
+                $this->isEditTracks($job)
+                    ? 'Requested files no longer match the saved track-edit plan. Open Edit Tracks to create a new plan.'
+                    : 'The files no longer match the plan of task #' . $job->id . ', so they cannot be retried.',
+                LogLevel::Notice,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        $plan['entries'] = $entries;
+        return Result::successWithArray($plan);
+    }
+
+    private function isEditTracks(TaskJob $job): bool
+    {
+        return $job->taskKey === $this->taskRegistry->keyFor(EditTracks::class);
+    }
+
+    /**
+     * Request cancellation of a job, terminating its worker process when one is alive and
+     * force-finalizing the states that cannot self-cancel: a queued job, and a ghost job
+     * whose worker already died.
+     *
+     * @return Result<array<string, mixed>> Structured status the callers shape into JSON.
+     */
+    public function cancel(int $jobId): Result
+    {
+        if ($jobId < 1) {
+            return Result::invalidArgumentFailure('Invalid task run ID.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $jobResult = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        if ($jobResult->isFailure()) {
+            return Result::fileNotFoundFailure('Task not found: #' . $jobId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var TaskJob $job */
+        $job = $jobResult->getValue();
+        $currentStatus = $job->status;
+        $worker = $job->worker();
+        $workerPid = $worker->pid;
+        $this->logger->debug(sprintf('cancel: jobId=%d currentStatus=%s workerPid=%d workerStart=%s', $jobId, $currentStatus, $workerPid, $worker->startMark), LogCategory::forClass(self::class));
+
+        if (JobLifecycle::tryFrom($currentStatus)?->isTerminal()) {
+            return Result::successWithArray([
+                'status'           => $currentStatus,
+                'already_terminal' => true,
+                'message'          => 'Task is already ' . $currentStatus . '.',
+            ], 'Job already terminal.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // An earlier cancel went unheeded, so this force-finalizes immediately.
+        if ($job->cancelRequestedAt !== null) {
+            $this->logger->verbose('Force-canceling job #' . $jobId . ' because its earlier cancellation request was not completed.', LogCategory::forClass(self::class));
+            $forced = $this->taskJobLifecycleRepository->forceCancelFinalize($jobId, 'Force-canceled after unheeded cancel request.')
+                ->log($this->resultHandler, __METHOD__);
+            // A worker that is gone kept its lines in memory, so its live log is what is kept. A
+            // worker still alive saves its own log when it ends.
+            if (self::endedTheJob($forced) && self::presenceOf($worker) === ProcessPresence::Gone) {
+                $this->forgetLaneStatesOfEndedScans();
+                $this->stoppedRunLog->keep($jobId);
+                if (in_array($currentStatus, ['starting', 'running'], true)) {
+                    $this->recordStoppedRun($job);
+                }
+            }
+            $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, 'canceled', $this->storedPercent($jobId, $job))
+                ->log($this->resultHandler, __METHOD__);
+            return Result::successWithArray([
+                'status' => 'canceled',
+            ], 'Force-canceled job #' . $jobId . '.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $cancelResult = $this->taskJobLifecycleRepository->requestCancel($jobId)->log($this->resultHandler, __METHOD__);
+        if ($cancelResult->isFailure()) {
+            return $cancelResult;
+        }
+        // The run ended between the read above and the request. Its worker drains the queue
+        // on one process, so it may already be running the next run, and nothing is signaled.
+        // A run the request reached is the last run its worker takes, as
+        // TaskWorkerService::runJob() says, so the signal below ends no other run.
+        if ($cancelResult->getValue() === 0) {
+            $ended = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+            $endedStatus = $ended->isSuccess() ? $ended->getValue()->status : $currentStatus;
+
+            return Result::successWithArray([
+                'status'           => $endedStatus,
+                'already_terminal' => true,
+                'message'          => 'Task is already ' . $endedStatus . '.',
+            ], 'Job already terminal.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // Only the worker the run recorded is signaled. A pid whose start cannot be confirmed
+        // may be another program's, so it is left alone: the request above stops a worker
+        // that is the run's own, and a second Cancel ends the run.
+        $presence = self::presenceOf($worker);
+        if ($presence === ProcessPresence::Running) {
+            $terminated = $this->terminateProcess($worker);
+            $this->logger->debug('cancel: jobId=' . $jobId . ' terminated=' . ($terminated ? '1' : '0'), LogCategory::forClass(self::class));
+            $presence = $worker->presence();
+        } elseif ($presence === ProcessPresence::Gone && in_array($currentStatus, ['starting', 'running'], true)) {
+            $this->forgetLaneStatesOfEndedScans();
+        } elseif ($presence === ProcessPresence::Unconfirmed) {
+            $this->logger->notice(sprintf(
+                'Did not stop process %d for task run #%d, because Tabularr could not confirm that it is the task\'s worker. The run stops when its worker sees the cancellation, or when Cancel is pressed again.',
+                $workerPid,
+                $jobId,
+            ), LogCategory::forClass(self::class));
+        }
+        $workerIsAlive = $presence !== ProcessPresence::Gone;
+
+        $cancelStatus = 'cancel_requested';
+        $isGhostLikeState = in_array($currentStatus, ['starting', 'running'], true) && !$workerIsAlive;
+        if ($isGhostLikeState || $currentStatus === 'queued') {
+            $reason = $isGhostLikeState ? $this->terminatedReason($jobId, $job) : 'Canceled before execution.';
+            $this->logger->verbose('Finalizing the cancellation of job #' . $jobId . '. ' . $reason, LogCategory::forClass(self::class));
+            $finalized = $this->taskJobLifecycleRepository->forceCancelFinalize($jobId, $reason)
+                ->log($this->resultHandler, __METHOD__);
+            if ($isGhostLikeState && self::endedTheJob($finalized)) {
+                // The worker died holding its log in memory, so the live log is what is kept,
+                // once, by the write that ended the job rather than a sweep racing it.
+                $this->stoppedRunLog->keep($jobId);
+            }
+            if ($isGhostLikeState) {
+                $this->recordStoppedRun($job);
+            } else {
+                // requestCancel() already ended the waiting run, so the finalize above changes
+                // nothing. A run that never started has a cancel row and no start row.
+                $this->recordStoppedRun($job, "Canceled '%s' before it started.", true);
+            }
+            $cancelStatus = 'canceled';
+        }
+
+        $this->mercurePublisher->publishJobQueued($jobId, $job->taskKey, $cancelStatus, $this->storedPercent($jobId, $job))
+            ->log($this->resultHandler, __METHOD__);
+
+        return Result::successWithArray([
+            'status'       => $cancelStatus,
+            'worker_pid'   => $workerPid,
+            'worker_alive' => $workerIsAlive,
+        ], ($cancelStatus === 'canceled' ? 'Canceled job #' : 'Requested cancellation of job #') . $jobId . '.')->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records the cancel of a run whose worker the stop ended, or that never started, as the
+     * worker would have.
+     *
+     * A worker killed mid-run records nothing, and one that caught the stop signal ends the
+     * job without an event. A worker that saw the request and ended the run itself has
+     * stored its own row, so this adds none. The sentence takes the task's label. A run
+     * meant to have never started records nothing when a worker claimed it first.
+     */
+    private function recordStoppedRun(TaskJob $job, string $sentence = "Canceled '%s'.", bool $neverStarted = false): void
+    {
+        $this->stoppedRunEvent->record($job->id, JobLifecycle::Canceled, $sentence, neverStarted: $neverStarted);
+    }
+
+    /** @param Result<int> $finalized */
+    private static function endedTheJob(Result $finalized): bool
+    {
+        return $finalized->isSuccess() && $finalized->getValue() > 0;
+    }
+
+    /** The percent the job's row holds now, or the one it held before the cancel when it cannot be read. */
+    private function storedPercent(int $jobId, TaskJob $before): int
+    {
+        return $this->taskJobLifecycleRepository->storedPercent($jobId) ?? max(0, min(100, $before->percent));
+    }
+
+    /**
+     * The closing message of a run whose worker Stop ended, which says how far it got: its
+     * percent and the last progress line it wrote, read after the worker is gone.
+     */
+    private function terminatedReason(int $jobId, TaskJob $before): string
+    {
+        $after = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+        $job = $after->isSuccess() ? $after->getValue() : $before;
+        $reason = sprintf('Canceled (worker process terminated) at %d%%.', $job->percent);
+        $lastLine = trim((string) $job->latestLogLine);
+
+        return $lastLine === '' ? $reason : $reason . ' Last progress: ' . $lastLine;
+    }
+
+    /**
+     * The presence of a run's worker, read with every probe, and gone for a run that recorded
+     * none or recorded one of the version before an update.
+     */
+    private static function presenceOf(ProcessIdentity $worker): ProcessPresence
+    {
+        if (!$worker->isSet() || $worker->startMark === ProcessIdentity::EARLIER_VERSION_MARK) {
+            return ProcessPresence::Gone;
+        }
+
+        return $worker->presenceBySpawning();
+    }
+
+    /**
+     * Kill a worker process. It returns true when the process was terminated or was already
+     * gone, and false when termination failed or the process could not be confirmed.
+     *
+     * Only the recorded process is signaled: a pid that runs with another start mark is gone
+     * already, and one whose mark cannot be read is never signaled, because it may be another
+     * program's. A worker that leads its own session has every process it started ended too,
+     * including those in a process group of their own, as {@see SessionMembers} describes.
+     *
+     * A worker that is ended runs no cleanup of its own, so once it is gone the saved rounds of
+     * every scan whose process is gone are deleted here, as {@see forgetLaneStatesOfEndedScans()}
+     * says. Cancel and a run's time limit both end a worker through this method.
+     */
+    public function terminateProcess(ProcessIdentity $worker): bool
+    {
+        $ended = $this->signalWorker($worker);
+        if ($ended) {
+            $this->forgetLaneStatesOfEndedScans();
+        }
+
+        return $ended;
+    }
+
+    /**
+     * Deletes the saved rounds that the metadata provider lanes of a scan keep in runtime.db
+     * while they wait, for every scan whose process is gone.
+     *
+     * A scan deletes its own rows when it ends, and the next scan deletes those of a scan that
+     * was killed, but a scan that was stopped or ran past its time limit ran neither, so the
+     * process that ended it deletes them now rather than leave them until the next scan. Only
+     * the rows of a process that is gone are deleted, so a scan that still runs keeps its own.
+     */
+    private function forgetLaneStatesOfEndedScans(): void
+    {
+        $this->providerLaneStates->forgetRunsOfEndedScans('')->log($this->resultHandler, __METHOD__);
+    }
+
+    /** Signals the worker and its processes, which {@see terminateProcess()} describes. */
+    private function signalWorker(ProcessIdentity $worker): bool
+    {
+        $pid = $worker->pid;
+        if ($pid < 1 || $pid === getmypid()) {
+            return false;
+        }
+        $presence = self::presenceOf($worker);
+        if ($presence !== ProcessPresence::Running) {
+            $this->logger->debug('terminateProcess: pid=' . $pid . ' is ' . $presence->name . ', so nothing is signaled', LogCategory::forClass(self::class));
+
+            return $presence === ProcessPresence::Gone;
+        }
+
+        $this->logger->debug('terminateProcess: sending kill signal to pid=' . $pid, LogCategory::forClass(self::class));
+
+        if (function_exists('posix_kill')) {
+            // Read before the signal, because the session of a process that is gone cannot be asked.
+            $leadsSession = function_exists('posix_getsid') && posix_getsid($pid) === $pid;
+            $terminated = $this->terminatePosix($pid);
+            if ($leadsSession) {
+                $this->endSessionMembers($pid);
+            }
+
+            return $terminated;
+        }
+
+        if (HostPlatform::current()->isWindows()) {
+            $ended = WindowsProcessTree::terminate($pid);
+            $this->logger->debug('terminateProcess: Windows process tree pid=' . $pid . ($ended ? ' ended' : ' did not end'), LogCategory::forClass(self::class));
+            if (!$ended) {
+                usleep(SettingsRegistry::TASK_TERMINATE_SIGTERM_GRACE_MICROS);
+            }
+
+            return $ended || $worker->presence() === ProcessPresence::Gone;
+        }
+
+        $output = shell_exec('kill -15 ' . $pid . ' 2>&1');
+        $this->logger->debug('terminateProcess: kill fallback pid=' . $pid . ' output=' . trim((string) $output), LogCategory::forClass(self::class));
+        usleep(SettingsRegistry::TASK_TERMINATE_SIGTERM_GRACE_MICROS);
+        return $worker->presence() === ProcessPresence::Gone;
+    }
+
+    /**
+     * Ends every process still in the session `$sessionId` leads: SIGTERM, the grace, then
+     * SIGKILL for any that remain.
+     */
+    private function endSessionMembers(int $sessionId): void
+    {
+        $members = $this->sessionMembers->of($sessionId);
+        if ($members === []) {
+            return;
+        }
+        foreach ($members as $member) {
+            @posix_kill($member, 15);
+        }
+        usleep(SettingsRegistry::TASK_TERMINATE_SIGTERM_GRACE_MICROS);
+        $remaining = $this->sessionMembers->of($sessionId);
+        foreach ($remaining as $member) {
+            @posix_kill($member, 9);
+        }
+        $this->logger->debug(sprintf(
+            'terminateProcess: ended %s process(es) the worker pid=%d started outside its process group, %s of them with SIGKILL.',
+            CountFormatter::format(count($members)),
+            $sessionId,
+            CountFormatter::format(count($remaining)),
+        ), LogCategory::forClass(self::class));
+    }
+
+    /** The POSIX half of {@see terminateProcess()}, which signals the worker and its process group. */
+    private function terminatePosix(int $pid): bool
+    {
+        $group = function_exists('posix_getpgid') && posix_getpgid($pid) === $pid
+            && $pid !== posix_getpgrp();
+        $target = $group ? -$pid : $pid;
+        // SIGTERM, signal 15, is a graceful shutdown the worker can catch and clean up
+        // after.
+        if (@posix_kill($target, 15)) {
+            $this->logger->debug('terminateProcess: SIGTERM sent to pid=' . $pid, LogCategory::forClass(self::class));
+            usleep(SettingsRegistry::TASK_TERMINATE_SIGTERM_GRACE_MICROS); // SIGTERM grace
+            $stillAlive = ProcessUtils::isAlive($pid);
+            if ($group) {
+                // Children can outlive the worker or ignore SIGTERM.
+                @posix_kill($target, 9);
+            }
+            if (!$stillAlive) {
+                $this->logger->debug('terminateProcess: pid=' . $pid . ' exited after SIGTERM', LogCategory::forClass(self::class));
+                return true;
+            }
+            // SIGKILL, signal 9, force kills a worker that is still alive.
+            $this->logger->warning('terminateProcess: pid=' . $pid . ' still alive after SIGTERM, sending SIGKILL', LogCategory::forClass(self::class));
+            @posix_kill($target, 9);
+            usleep(SettingsRegistry::TASK_TERMINATE_SIGKILL_GRACE_MICROS); // SIGKILL grace
+            $stillAlive = ProcessUtils::isAlive($pid);
+            $this->logger->debug('terminateProcess: pid=' . $pid . ' aliveAfterKill=' . ($stillAlive ? '1' : '0'), LogCategory::forClass(self::class));
+            return !$stillAlive;
+        }
+
+        // EPERM means the signal was refused and the process exists.
+        if (function_exists('posix_get_last_error') && posix_get_last_error() === 1) {
+            $this->logger->warning('terminateProcess: no permission to signal pid=' . $pid, LogCategory::forClass(self::class));
+            return false;
+        }
+
+        return !ProcessUtils::isAlive($pid);
+    }
+}

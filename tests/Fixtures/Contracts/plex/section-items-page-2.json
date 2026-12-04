@@ -1,0 +1,416 @@
+{
+    "product": "plex",
+    "case": "section-items-page-2",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Page two of the same walk, offset by one page. Recorded so a replayed walk has somewhere to go and cannot pass by re-reading page one.",
+    "trimmed": {
+        "/MediaContainer/Metadata": 300,
+        "/MediaContainer/Metadata/1/Image": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/sections/11/all?type=1&includeGuids=1&X-Plex-Container-Start=300&X-Plex-Container-Size=300",
+        "query": {
+            "type": "1",
+            "includeGuids": "1",
+            "X-Plex-Container-Start": "300",
+            "X-Plex-Container-Size": "300"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:05 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 300,
+                "totalSize": 938,
+                "offset": 300,
+                "allowSync": true,
+                "art": "/:/resources/movie-fanart.jpg",
+                "identifier": "com.plexapp.plugins.library",
+                "librarySectionID": 11,
+                "librarySectionTitle": "Tybxc Ckntro",
+                "librarySectionUUID": "a3d8a69e-c6f3-bdf3-6346-5c2a9c45295a",
+                "mediaTagPrefix": "/system/bundle/media/flags/",
+                "mediaTagVersion": 1786540085,
+                "thumb": "/:/resources/movie.png",
+                "title1": "Tybxc Ckntro",
+                "title2": "Ucs Cifyv Blrsyu",
+                "viewGroup": "movie",
+                "viewMode": 65592,
+                "Metadata": [
+                    {
+                        "ratingKey": "1386768",
+                        "key": "/library/metadata/1386768",
+                        "guid": "plex://tfrsj/8c697213190bd6238af3bcb9",
+                        "slug": "yggzkovh-kohckt-tclwpby-tf-orviyy",
+                        "studio": "Nqntnugs",
+                        "type": "movie",
+                        "title": "Otrlfilh Hpxvrb - Ikyzzfs np. Cpotrl",
+                        "originalTitle": "や木わ木た川 空はdvか海 あま海山",
+                        "summary": "Vd ZCM vlbusenpo plp pubzx vnerovd zcm vlbusenp Mplpypu zxt ner vdlzcmbvlb Senpom. P pubz tvnerovd zc bvl Usenpo pl Ypub xtvnerovd.",
+                        "audienceRating": 8.1,
+                        "year": 2003,
+                        "tagline": "Otrlfilh Hpxvrb - Ikyzzfs np. Cpotrl",
+                        "thumb": "/library/metadata/1386768/thumb/1784981896",
+                        "art": "/library/metadata/1386768/art/1784981896",
+                        "duration": 3668298,
+                        "originallyAvailableAt": "2003-09-05",
+                        "addedAt": 1715616406,
+                        "updatedAt": 1784981896,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 2231578,
+                                "duration": 3668298,
+                                "bitrate": 2537,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 6,
+                                "audioCodec": "ac3",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "NTSC",
+                                "videoProfile": "main",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 3350797,
+                                        "key": "/library/parts/3350797/1739345396/file.mkv",
+                                        "duration": 3668298,
+                                        "file": "/fixtures/media/Videos/Rtyuq/Rncumivl Wpgeph Fvtewsi kz. Ttwarn (2003) {tmdb-35471}/Iqphpfid Euvjgn Afqetat uy. Meudiq (2003) {tmdb-35471} {imdb-tt6189398} [EUv9][Remux-1080p][AC3 5.1][JA][8bit][x265] -TRU.mkv",
+                                        "size": 1163316482,
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Otrlfilh Hpxvrb - Ikyzzfs np. Cpotrl",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1386768/thumb/1784981896"
+                            },
+                            {
+                                "alt": "Otrlfilh Hpxvrb - Ikyzzfs np. Cpotrl",
+                                "type": "background",
+                                "url": "/library/metadata/1386768/art/1784981896"
+                            },
+                            {
+                                "alt": "Otrlfilh Hpxvrb - Ikyzzfs np. Cpotrl",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1386768/clearLogo/1784981896"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "5b040b",
+                            "topRight": "ab1b29",
+                            "bottomRight": "4a1c1b",
+                            "bottomLeft": "1a336b"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt6189398"
+                            },
+                            {
+                                "id": "tmdb://35471"
+                            },
+                            {
+                                "id": "tvdb://14754"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Drama"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Vsbgfje Jdgtk"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Xaupzdffo Rgrfkyc"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Ptqff Kwtjisfa"
+                            },
+                            {
+                                "tag": "Ahwyqi Cebtbe"
+                            },
+                            {
+                                "tag": "Ykxrsweg Iorvka"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "1252781",
+                        "key": "/library/metadata/1252781",
+                        "guid": "plex://tfrsj/0bae439cadba45507c2b7b6b",
+                        "slug": "ttqccjsp-htaehw-nybkhvxf-ietu",
+                        "studio": "Nqntnugs",
+                        "type": "movie",
+                        "title": "Avqazunx Gooprg: Lcjokqdi Afen",
+                        "originalTitle": "あかはわ川木 -Htgqgwbz Jzmq-",
+                        "summary": "Cr iwa fqe Iwzfloeq, Ovsd jak qkcr iwalfqe iwz loeqi ovsdwja gqkc bi alf eiiw floeqi ovsdwjakg.",
+                        "audienceRating": 8.1,
+                        "year": 2003,
+                        "thumb": "/library/metadata/1252781/thumb/1782180336",
+                        "art": "/library/metadata/1252781/art/1782180336",
+                        "duration": 5487650,
+                        "originallyAvailableAt": "2003-06-25",
+                        "addedAt": 1698134452,
+                        "updatedAt": 1782180336,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 2231579,
+                                "duration": 5487650,
+                                "bitrate": 2203,
+                                "width": 1440,
+                                "height": 1080,
+                                "aspectRatio": 1.33,
+                                "audioChannels": 2,
+                                "audioCodec": "flac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "videoProfile": "main",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 3350798,
+                                        "key": "/library/parts/3350798/1739345393/file.mkv",
+                                        "duration": 5487650,
+                                        "file": "/fixtures/media/Videos/Rtyuq/Yiqcuuqw Oqmyuz Iaiavoda Fqal (2003) {tmdb-39789}/Ynkbpurb Trdgjr Dlevrtqy Zstu (2003) {tmdb-39789} {imdb-tt9175162} [PUr9][Bluray-1080p][FLAC 2.0][KB+UR][8bit][x265].mkv",
+                                        "size": 1511383575,
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Avqazunx Gooprg: Lcjokqdi Afen",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1252781/thumb/1782180336"
+                            },
+                            {
+                                "alt": "Avqazunx Gooprg: Lcjokqdi Afen",
+                                "type": "background",
+                                "url": "/library/metadata/1252781/art/1782180336"
+                            },
+                            {
+                                "alt": "Avqazunx Gooprg: Lcjokqdi Afen",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1252781/clearLogo/1782180336"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "501a0c",
+                            "topRight": "a32924",
+                            "bottomRight": "98364d",
+                            "bottomLeft": "5f2320"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt9175162"
+                            },
+                            {
+                                "id": "tmdb://39789"
+                            },
+                            {
+                                "id": "tvdb://95398"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Comedy"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Afrfuvv Fckfrejyv"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Dlpyseos Bgtefppi"
+                            },
+                            {
+                                "tag": "Gwqdfw Frczzujh"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Hbhne Dstrov"
+                            },
+                            {
+                                "tag": "Shooxs Yqutvo"
+                            },
+                            {
+                                "tag": "Cfycv Blblzf"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "1347062",
+                        "key": "/library/metadata/1347062",
+                        "guid": "plex://tfrsj/8bc2279dce0e48753eaecda9",
+                        "slug": "hk-dnt-voc-tj-q-vnskn-pbftmig-aohkzd-tjvoc-tjcqxvn-kno",
+                        "studio": "Uttoqy Vsbm",
+                        "type": "movie",
+                        "title": "Whpjk Ndaqose PAZ: Qd djl Phd jx h Jkpnd - Segpazr Qdydjl",
+                        "originalTitle": "わ石空はかわあわは空ま木山らら石木あ",
+                        "contentRating": "PG-13",
+                        "summary": "Bc'b ilhi lwmm oikfm nicvm Fhflob abmi hi Lwmmfo. Fmnnic mgfhf Obcab il iv wmmfoikfm nicvmg hflo cabmi hivlwmm oik Mnnic Mgfhflobc Bmilhivlwmmf. Kfmn icv gfhflob Abmilh vlwmm Oikfm nicvm fhfl bca milh vlw mfoi fmnni vm fhf Obcabm lhivlwmm.",
+                        "audienceRating": 6.6,
+                        "year": 2009,
+                        "thumb": "/library/metadata/1347062/thumb/1784981887",
+                        "art": "/library/metadata/1347062/art/1784981887",
+                        "duration": 1686208,
+                        "originallyAvailableAt": "2009-04-16",
+                        "addedAt": 1711008473,
+                        "updatedAt": 1784981887,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 1860306,
+                                "duration": 1686208,
+                                "bitrate": 1242,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 2,
+                                "audioCodec": "ac3",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "videoProfile": "main",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 2858502,
+                                        "key": "/library/parts/2858502/1711334343/file.mkv",
+                                        "duration": 1686208,
+                                        "file": "/fixtures/media/Videos/Rtyuq/Czosx Ktxdcxy WTH Hm dqz Mjq mv c Osxjk Xdcxykw Hrhmfd (2009) {tmdb-97710}/Emsvp Iqrixob QHS Oh nxi Cqo jr e Svpqi Rixobz... (2009) {tmdb-97710} {imdb-tt6174093} [Bluray-1080p][AC3 2.0][JA][8bit][x265] -Emsv.mkv",
+                                        "size": 261683006,
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Whpjk Ndaqose PAZ: Qd djl Phd jx h Jkpnd - Segpazr Qdydjl",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1347062/thumb/1784981887"
+                            },
+                            {
+                                "alt": "Whpjk Ndaqose PAZ: Qd djl Phd jx h Jkpnd - Segpazr Qdydjl",
+                                "type": "background",
+                                "url": "/library/metadata/1347062/art/1784981887"
+                            },
+                            {
+                                "alt": "Whpjk Ndaqose PAZ: Qd djl Phd jx h Jkpnd - Segpazr Qdydjl",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1347062/clearLogo/1784981887"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "162e4f",
+                            "topRight": "2f628b",
+                            "bottomRight": "22242b",
+                            "bottomLeft": "1b1c23"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt6174093"
+                            },
+                            {
+                                "id": "tmdb://97710"
+                            },
+                            {
+                                "id": "tvdb://29323"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Fantasy"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Npirgf Eeqvuvhg"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Ebyd Vjyjn"
+                            },
+                            {
+                                "tag": "Arjtzywfb Vkknpt"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Ezlcik Cipvc"
+                            },
+                            {
+                                "tag": "Hpaln Ptkre"
+                            },
+                            {
+                                "tag": "Cygxnsdl Jbwd"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

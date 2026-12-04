@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Presenters;
+
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\Web\Presenters\EpisodeOrderLine;
+use PHPUnit\Framework\TestCase;
+
+/** What an order's line says of how the files fit it, on the Order tab, Metadata Matches, and Compare Episodes. */
+final class EpisodeOrderLineTest extends TestCase
+{
+    public function testEveryFileAtItsNumberAndSureFits(): void
+    {
+        self::assertSame('All 12 episodes fit', self::line(new EpisodeOrderScore(12, 0, 0, 0, true))->sentence());
+        self::assertSame('The episode fits', self::line(new EpisodeOrderScore(1, 0, 0, 0, true))->sentence());
+    }
+
+    /** A review at its own number is not said to fit, so the sentence agrees with the rows that say Review. */
+    public function testAReviewAtItsNumberIsNotCountedAsFitting(): void
+    {
+        $line = self::line(new EpisodeOrderScore(12, 0, 0, 0, true, 2));
+
+        self::assertSame('10 of 12 episodes fit', $line->sentence());
+        self::assertSame(
+            [[EpisodeOrderFit::Same, 10, '10 same'], [EpisodeOrderFit::Review, 2, '2 to review']],
+            array_map(static fn(array $part): array => [$part['fit'], $part['files'], $part['text']], $line->parts()),
+        );
+    }
+
+    public function testAnOrderThatDoesNotFitCountsItsReviewsAtTheirNumberApart(): void
+    {
+        $line = self::line(new EpisodeOrderScore(8, 2, 1, 1, false, 1));
+
+        self::assertSame('7 of 12 episodes fit', $line->sentence());
+        self::assertSame([7, 2, 2, 1], array_column($line->parts(), 'files'));
+    }
+
+    private static function line(EpisodeOrderScore $score): EpisodeOrderLine
+    {
+        return new EpisodeOrderLine('themoviedb', 'TMDB', 'Aired', 'aired:', [1 => 12], $score, true);
+    }
+
+    /**
+     * The order a comparison row opens Set Episode Order in Plex with, as Plex names it: TMDB's own
+     * seasons, a TMDB episode group by its id, or one of TheTVDB's three orders. An order Plex has
+     * no name for opens nothing.
+     */
+    public function testEachOrderNamesThePlexOrderThatSetsIt(): void
+    {
+        $wish = static fn(string $value, ExternalIdScheme $scheme): string => (new EpisodeOrderLine('x', 'X', 'Label', $value, [], null, false))->plexWish($scheme);
+
+        self::assertSame('order:tmdbAiring', $wish('aired:', ExternalIdScheme::Tmdb));
+        self::assertSame('order:tmdbGroup-5eb730', $wish('alternate:5eb730', ExternalIdScheme::Tmdb));
+        self::assertSame('order:tmdbGroup-61c0f2', $wish('dvd:61c0f2', ExternalIdScheme::Tmdb), 'An episode group of any kind is set by its id.');
+        self::assertSame('', $wish('dvd:', ExternalIdScheme::Tmdb), 'TMDB has no DVD order of its own.');
+        self::assertSame('order:tvdbAiring', $wish('aired:', ExternalIdScheme::Tvdb));
+        self::assertSame('order:tvdbDvd', $wish('dvd:', ExternalIdScheme::Tvdb));
+        self::assertSame('order:tvdbAbsolute', $wish('absolute:', ExternalIdScheme::Tvdb));
+        self::assertSame('', $wish('alternate:Netflix', ExternalIdScheme::Tvdb), 'Plex names no alternate of TheTVDB.');
+        self::assertSame('', $wish('aired:', ExternalIdScheme::Imdb));
+    }
+}

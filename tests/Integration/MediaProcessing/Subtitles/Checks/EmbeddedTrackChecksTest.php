@@ -1,0 +1,798 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\MediaProcessing\Subtitles\Checks;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\SubtitleLanguageFromName;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Files\DeleteReason;
+use App\Library\Scanner\EdgeHashProcessor;
+use App\MediaInfo\Models\MediaInfoText;
+use App\MediaProcessing\Subtitles\Checks\EmbeddedTrackChecks;
+use App\MediaProcessing\Subtitles\Checks\ExistingSubtitlesListed;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleFilter;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSelection;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
+use App\MediaProcessing\Subtitles\Checks\OwedTrackListingRepository;
+use App\MediaProcessing\Subtitles\Checks\SubtitleArrival;
+use App\MediaProcessing\Subtitles\Checks\SubtitleCheckKind;
+use App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
+use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
+use App\MediaProcessing\Subtitles\Inventory\VideoChange;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\MigrationStates;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The subtitle tracks inside videos on the New Subtitles page, run through
+ * {@see EmbeddedTrackChecks} and {@see SubtitleChecks} on a migrated database and real files: a
+ * new video lists each track, a remux of Tabularr's keeps each track's check or its place on the
+ * list, an embedded file brings its check into its track, a retime, a cut, or a video from
+ * outside puts a checked track back, and a removed track leaves the list with its video.
+ */
+final class EmbeddedTrackChecksTest extends TestCase
+{
+    use \Tests\Support\AssertsResults;
+    use CreatesTemporaryDirectories;
+
+    private const string NOW = '2026-11-28 10:00:00';
+
+    /** List New Subtitles. */
+    private bool $listing = true;
+
+    /** List Embedded Subtitles, which most tests turn on, because it lists the tracks inside videos. */
+    private bool $listEmbedded = true;
+
+    /** Languages to List, which holds every language of the tests' videos unless a test narrows it. */
+    private string $languages = 'en,fr,es,de';
+
+    /** List Subtitles with No Language. */
+    private bool $noLanguage = true;
+
+    private string $tempDir = '';
+    private ?MainDatabase $mainDatabase = null;
+    private int $itemId = 0;
+    private int $libraryId = 0;
+
+    protected function setUp(): void
+    {
+        $this->tempDir = $this->createTemporaryDirectory('embedded-track-checks');
+        $this->runMigration();
+        $this->itemId = $this->item();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->mainDatabase = null;
+    }
+
+    public function testANewVideoListsEachTrackByItsNumberWithOrWithoutALanguage(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        self::assertSame(3, self::assertSucceeded($this->tracks()->videoFound($video, self::pilot())));
+
+        self::assertSame([[$video, 2, 'embedded', 'new', null], [$video, 3, 'embedded', 'new', null], [$video, 4, 'embedded', 'new', null]], $this->rows());
+        self::assertSame(0, self::assertSucceeded($this->tracks()->videoFound($video, self::pilot())), 'A second read of the same video lists nothing again.');
+    }
+
+    public function testARemuxThatKeepsTheTimingKeepsEachTracksCheckAndPlace(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+
+        $remuxed = $this->replaceAtPath($video, 'video one remuxed');
+        $arrived = self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
+
+        self::assertSame(3, $arrived);
+        self::assertSame([[$remuxed, 2, 'embedded', 'new', null], [$remuxed, 3, 'embedded', 'new', 'checked'], [$remuxed, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame(2, $this->waiting());
+    }
+
+    public function testARemuxOfAVideoWhoseTracksTheListNeverHeldListsNothing(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        $remuxed = $this->replaceAtPath($video, 'video one remuxed');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
+
+        self::assertSame([], $this->rows(), 'An existing library starts with only the subtitles that arrive from now on.');
+    }
+
+    public function testAnEmbeddedCheckedFileBringsItsCheckIntoItsTrack(): void
+    {
+        $video = $this->video('Show - S01E02.mkv', 'video two');
+        self::assertSucceeded($this->tracks()->videoFound($video, [self::text(2, 'en', 'English', null, '79')]));
+        $german = $this->file('Show - S01E02.de.srt', "1\n00:00:01,000 --> 00:00:02,000\nEins\n");
+        $arrival = self::assertSucceeded($this->checks()->subtitleArrived($german, NewSubtitleSource::Scan));
+        self::assertInstanceOf(SubtitleArrival::class, $arrival);
+        self::assertNotNull($arrival->newSubtitleId);
+        self::assertSucceeded($this->checks()->markChecked([$arrival->newSubtitleId], SubtitleCheckKind::Marked));
+        $hash = SubtitleContentHash::ofBytes("1\n00:00:01,000 --> 00:00:02,000\nEins\n");
+
+        $muxed = $this->replaceAtPath($video, 'video two with German inside');
+        $this->softDelete($german, DeleteReason::TRASHED);
+        $facts = (new EmbeddedTrackFacts())->withSidecar(new EmbeddedSidecar($this->tempDir . '/Show - S01E02.de.srt', 'de', null, $hash));
+        self::assertSucceeded($this->tracks()->videoRewritten(
+            $video,
+            $muxed,
+            VideoChange::KeptTiming,
+            [self::text(2, 'en', 'English', null, '79')],
+            [self::text(2, 'en', 'English', 10, '79'), self::text(3, 'de', 'German', 1, '17')],
+            $facts,
+        ));
+
+        self::assertSame([[$muxed, 2, 'embedded', 'new', null], [$muxed, 3, 'scan', 'new', 'checked']], $this->liveRows());
+        self::assertSame('embedded', $this->lastCheckKind());
+    }
+
+    public function testARetimeOutsideEditSubtitlesPutsACheckedTrackBackAndOneSavedThereChecksIt(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 2);
+        $this->markTrack($video, 3);
+
+        $synced = $this->replaceAtPath($video, 'video one synced');
+        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001', planned: false)->withRetimed('uid:1002', planned: true);
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), self::pilot(), $facts));
+
+        self::assertSame([[$synced, 2, 'embedded', 'timing_changed', null], [$synced, 3, 'embedded', 'new', 'checked'], [$synced, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame('timing_saved', $this->lastCheckKind());
+    }
+
+    public function testACutPutsEveryCheckedTrackBack(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 2);
+
+        $cut = $this->replaceAtPath($video, 'video one, the intro cut');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $cut, VideoChange::Cut, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
+
+        self::assertSame([[$cut, 2, 'embedded', 'video_cut', null], [$cut, 3, 'embedded', 'new', null], [$cut, 4, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    public function testARemovedTrackLeavesTheListWithItsVideo(): void
+    {
+        $video = $this->video('Show - S01E03.mkv', 'video three');
+        self::assertSucceeded($this->tracks()->videoFound($video, [self::text(2, 'en', 'English', null, '31'), self::text(3, 'fr', 'Francais', null, '32')]));
+
+        $edited = $this->replaceAtPath($video, 'video three without French');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $edited, VideoChange::KeptTiming, [self::text(2, 'en', 'English', null, '31'), self::text(3, 'fr', 'Francais', null, '32')], [self::text(2, 'en', 'English', 10, '31')], new EmbeddedTrackFacts()));
+
+        self::assertSame([[$edited, 2, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame(1, $this->waiting());
+    }
+
+    public function testAVideoFromOutsidePutsTheTrackItsEarlierVideoHadCheckedBack(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 2);
+
+        $upgrade = $this->replaceAtPath($video, 'another release of episode one');
+        self::assertSucceeded($this->tracks()->videoFound($upgrade, [self::text(2, 'en', 'English', 612, '7'), self::text(3, 'es', 'Spanish', 600, '8')]));
+
+        self::assertSame([[$upgrade, 2, 'embedded', 'video_changed', null], [$upgrade, 3, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    public function testWhileEmbeddedSubtitlesAreNotListedANewVideoListsNoTrack(): void
+    {
+        $this->listEmbedded = false;
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        self::assertSame(0, self::assertSucceeded($this->tracks()->videoFound($video, self::pilot())));
+
+        self::assertSame([], $this->rows());
+    }
+
+    public function testWhileEmbeddedSubtitlesAreNotListedARemuxListsNothingAndANewTrackStaysOff(): void
+    {
+        $this->listEmbedded = false;
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        $remuxed = $this->replaceAtPath($video, 'video one remuxed');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, self::pilot(), [...self::remuxedPilot(), self::text(5, 'de', 'German', 7, '9')], new EmbeddedTrackFacts()));
+
+        self::assertSame([], $this->rows());
+    }
+
+    public function testWhileEmbeddedSubtitlesAreNotListedARetimedTrackWaitsBecauseItsTimingChanged(): void
+    {
+        $this->listEmbedded = false;
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        $synced = $this->replaceAtPath($video, 'video one synced');
+        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001', planned: false);
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), self::pilot(), $facts));
+
+        self::assertSame([[$synced, 2, 'task', 'timing_changed', null]], $this->liveRows());
+    }
+
+    public function testWhileEmbeddedSubtitlesAreListedARetimedTrackThePageNeverHeldJoinsAsANewSubtitle(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        $synced = $this->replaceAtPath($video, 'video one synced');
+        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1001', planned: false)->withRetimed('uid:1002', planned: true);
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), self::pilot(), $facts));
+
+        self::assertSame([[$synced, 2, 'task', 'new', null], [$synced, 3, 'checked', 'new', 'checked']], $this->liveRows());
+        self::assertSame('timing_saved', $this->lastCheckKind());
+    }
+
+    public function testWhileEmbeddedSubtitlesAreNotListedACutPutsEveryTrackOnTheList(): void
+    {
+        $this->listEmbedded = false;
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        $cut = $this->replaceAtPath($video, 'video one, the intro cut');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $cut, VideoChange::Cut, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
+
+        self::assertSame([[$cut, 2, 'task', 'video_cut', null], [$cut, 3, 'task', 'video_cut', null], [$cut, 4, 'task', 'video_cut', null]], $this->liveRows());
+    }
+
+    public function testWhileEmbeddedSubtitlesAreNotListedAnEmbeddedFileThatWaitsKeepsWaitingInItsTrack(): void
+    {
+        $this->listEmbedded = false;
+        $video = $this->video('Show - S01E02.mkv', 'video two');
+        $bytes = "1\n00:00:01,000 --> 00:00:02,000\nEins\n";
+        $german = $this->file('Show - S01E02.de.srt', $bytes);
+        self::assertSucceeded($this->checks()->subtitleArrived($german, NewSubtitleSource::Bazarr));
+
+        $muxed = $this->replaceAtPath($video, 'video two with German inside');
+        $this->softDelete($german, DeleteReason::TRASHED);
+        $facts = (new EmbeddedTrackFacts())->withSidecar(new EmbeddedSidecar($this->tempDir . '/Show - S01E02.de.srt', 'de', null, SubtitleContentHash::ofBytes($bytes)));
+        self::assertSucceeded($this->tracks()->videoRewritten(
+            $video,
+            $muxed,
+            VideoChange::KeptTiming,
+            [self::text(2, 'en', 'English', null, '79')],
+            [self::text(2, 'en', 'English', 10, '79'), self::text(3, 'de', 'German', 1, '17')],
+            $facts,
+        ));
+
+        self::assertSame([[$muxed, 3, 'bazarr', 'new', null]], $this->liveRows());
+        self::assertSame(1, $this->waiting());
+    }
+
+    public function testARenamedVideoKeepsTheRowsOfItsTracks(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 2);
+        $this->softDelete($video, DeleteReason::RENAMED);
+        $renamed = $this->row($this->tempDir . '/Show - S01E01.mkv', strlen('video one'));
+
+        self::assertSame(3, self::assertSucceeded($this->tracks()->videoMoved($video, $renamed)));
+
+        self::assertSame([[$renamed, 2, 'embedded', 'new', 'checked'], [$renamed, 3, 'embedded', 'new', null], [$renamed, 4, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    public function testWhileNewSubtitlesAreNotListedTheTracksOnThePageKeepTheirRowsAndNoneJoins(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+        $this->listing = false;
+        $other = $this->video('Show - S01E02.mkv', 'video two');
+
+        $synced = $this->replaceAtPath($video, 'video one synced');
+        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1002', planned: false);
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $synced, VideoChange::KeptTiming, self::pilot(), [...self::pilot(), self::text(5, 'de', 'German', 7, '9')], $facts));
+        self::assertSame(0, self::assertSucceeded($this->tracks()->videoFound($other, [self::text(2, 'en', 'English', null, '5')])));
+
+        self::assertSame([[$synced, 2, 'embedded', 'new', null], [$synced, 3, 'embedded', 'timing_changed', null], [$synced, 4, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    public function testListingALibraryListsItsTracksOnlyWhileEmbeddedSubtitlesAreListed(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->storeTracks($video, "2, '1001', 'UTF-8', 'English', 'en', 'EN', NULL, 1, 0", "3, NULL, 'UTF-8', NULL, 'und', NULL, NULL, 0, 0");
+        $this->listEmbedded = false;
+
+        self::assertSame(0, $this->listLibrary()->listed());
+        self::assertSame([], $this->rows());
+
+        $this->listEmbedded = true;
+        self::assertSame(2, $this->listLibrary()->listedTracks);
+        self::assertSame(0, $this->listLibrary()->listed());
+        self::assertSame([[$video, 2, 'library', 'new', null], [$video, 3, 'library', 'new', null]], $this->rows());
+        self::assertSame(['track:' . $video . ':uid:1001', 'track:' . $video . ':order:3'], $this->keys());
+    }
+
+    public function testListingALibraryListsTheTracksInTheLanguagesToListAndSaysWhatItLeftOut(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->storeTracks($video, "2, '1001', 'UTF-8', 'English', 'en', 'en', NULL, 1, 0", "3, '1002', 'UTF-8', 'Francais', 'fr', 'fr', NULL, 0, 0", "4, NULL, 'UTF-8', NULL, 'und', NULL, NULL, 0, 0");
+        $this->languages = 'en';
+        $this->noLanguage = false;
+
+        $listed = $this->listLibrary();
+
+        self::assertEquals(new ExistingSubtitlesListed('Series', 0, 1, 1, 1, 0), $listed);
+        self::assertSame('1 embedded subtitle of Series is listed on the New Subtitles page. 1 subtitle in another language and 1 subtitle that names no language were left out.', $listed->sentence());
+        self::assertSame([[$video, 2, 'EN']], $this->languagesOfRows());
+    }
+
+    public function testATrackInALanguageTheSettingsLeaveOutGetsNoRowAndEachRowHoldsItsLanguage(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->languages = 'en';
+
+        self::assertSame(2, self::assertSucceeded($this->tracks()->videoFound($video, self::pilot())));
+
+        self::assertSame([[$video, 2, 'EN'], [$video, 4, null]], $this->languagesOfRows(), 'The French track is left out, and the track with no language is listed.');
+    }
+
+    public function testAnIgnoredTrackStaysIgnoredWhenAVideoFromOutsideReplacesIt(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $id = RowCast::int($this->db()->querySingle('SELECT id FROM media_new_subtitles WHERE media_file_id = ' . $video . ' AND track_number = 2'));
+        self::assertSame(1, self::assertSucceeded($this->checks()->ignore(NewSubtitleSelection::ids([$id]))));
+
+        $upgrade = $this->replaceAtPath($video, 'another release of episode one');
+        self::assertSucceeded($this->tracks()->videoFound($upgrade, [self::text(2, 'en', 'English', 612, '7')]));
+
+        self::assertSame([[$upgrade, 2, 'embedded', 'new', null]], $this->liveRows());
+        self::assertNotNull($this->db()->querySingle('SELECT ignored_at FROM media_new_subtitles WHERE id = ' . $id), 'The track moved to the new video and is still ignored.');
+        self::assertSame(0, $this->waiting());
+    }
+
+    public function testAListedTrackKeepsTheKeyAScanGivesIt(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->storeTracks($video, "2, '1001', 'UTF-8', 'English', 'en', 'EN', NULL, 1, 0");
+        self::assertSucceeded($this->checks()->listLibrary($this->libraryId));
+
+        self::assertSame(0, self::assertSucceeded($this->tracks()->videoFound($video, [self::text(2, 'en', 'English', null, '1001')])));
+        self::assertSame(['track:' . $video . ':uid:1001'], $this->keys());
+    }
+
+    public function testAListingNamesEachTracksNumberTitleLanguageAndFlags(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        $this->storeTracks($video, "2, '1001', 'UTF-8', 'English SDH', 'en', 'EN', 'HI', 1, 0", "3, NULL, 'PGS', NULL, NULL, NULL, NULL, 0, 1");
+        $subtitle = $this->file('Show - S01E01.en.srt', "1
+00:00:01,000 --> 00:00:02,000
+Hello
+");
+        self::assertSucceeded($this->checks()->listLibrary($this->libraryId));
+
+        $listings = self::assertSucceeded($this->checks()->listings(NewSubtitleFilter::default(), 10, 0));
+        $byFile = [];
+        foreach ($listings as $listing) {
+            $byFile[] = [$listing->mediaFileId, $listing->trackNumber, $listing->trackTitle, $listing->trackLanguage, $listing->trackServiceKind, $listing->trackDefault, $listing->trackForced];
+        }
+
+        self::assertSame([
+            [$subtitle, null, null, null, null, false, false],
+            [$video, 2, 'English SDH', 'EN', 'HI', true, false],
+            [$video, 3, null, null, null, false, true],
+        ], $byFile, 'The page orders a title\'s rows by file name, and a video\'s tracks by number.');
+        $ids = array_map(static fn($listing): int => $listing->id, $listings);
+        $again = self::assertSucceeded($this->checks()->listingsByIds($ids));
+        self::assertSame([null, 'English SDH', null], array_map(static fn($listing): ?string => $listing->trackTitle, $again));
+        self::assertSame(
+            [null, 'embedded:' . $video . ':uid:1001', 'embedded:' . $video . ':order:3'],
+            array_map(static fn($listing): ?string => $listing->sourceKey(), $listings),
+            'Review opens Edit Subtitles on the track by the key Edit Subtitles gives it.',
+        );
+    }
+
+    public function testWhileEmbeddedSubtitlesAreListedACutListsATrackThePageNeverHeld(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+
+        $cut = $this->replaceAtPath($video, 'video one, the intro cut');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $cut, VideoChange::Cut, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts()));
+
+        self::assertSame([[$cut, 2, 'task', 'video_cut', null], [$cut, 3, 'task', 'video_cut', null], [$cut, 4, 'task', 'video_cut', null]], $this->liveRows(), 'Tabularr changed the timing of every track, so each needs a check.');
+    }
+
+    public function testWithoutTheOldTracksATrackAtTheSameNumberKeepsItsPlaceAndNothingNewIsListed(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+
+        $remuxed = $this->replaceAtPath($video, 'video one remuxed');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, null, [...self::remuxedPilot(), self::text(5, 'de', 'German', 7, '9')], new EmbeddedTrackFacts()));
+
+        self::assertSame([[$remuxed, 2, 'embedded', 'new', null], [$remuxed, 3, 'embedded', 'new', 'checked'], [$remuxed, 4, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    /**
+     * A scan gives a video a new row when only its modification time changed, as a media manager
+     * that sets each file's date does, and the bytes a person checked the track on are the same.
+     */
+    public function testAVideoWhoseBytesDidNotChangeKeepsEachTracksCheckAndKey(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+        $keys = $this->keys();
+
+        $touched = $this->replaceAtPath($video, 'video one');
+        self::assertTrue(self::assertSucceeded($this->tracks()->videoUnchanged($video, $touched)));
+
+        self::assertSame([[$touched, 2, 'embedded', 'new', null], [$touched, 3, 'embedded', 'new', 'checked'], [$touched, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame($keys, $this->keys());
+    }
+
+    /** Other bytes of the same size are another video, whose tracks the scan reads once MediaInfo has. */
+    public function testAVideoWithOtherBytesOfTheSameSizeIsNotUnchanged(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+
+        $replaced = $this->replaceAtPath($video, 'video 0ne');
+
+        self::assertFalse(self::assertSucceeded($this->tracks()->videoUnchanged($video, $replaced)));
+        self::assertSame([], $this->liveRows());
+    }
+
+    /** A video moved to another library or title folder gets another media item, and its tracks follow it there. */
+    public function testAVideoMovedToAnotherTitleKeepsTheRowsOfItsTracks(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+
+        $this->softDelete($video, DeleteReason::MOVED);
+        $this->db()->exec("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES ('Show', '" . $this->tempDir . "/other', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->db()->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES (" . $this->db()->lastInsertRowID() . ", 'dedicated', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->itemId = $this->db()->lastInsertRowID();
+        mkdir($this->tempDir . '/other');
+        $moved = $this->video('other/Show - S01E01.mkv', 'video one');
+
+        self::assertSame(3, self::assertSucceeded($this->tracks()->videoMoved($video, $moved)));
+        self::assertSame([[$moved, 2, 'embedded', 'new', null], [$moved, 3, 'embedded', 'new', 'checked'], [$moved, 4, 'embedded', 'new', null]], $this->liveRows());
+        self::assertSame(3, RowCast::int($this->db()->querySingle('SELECT count(*) FROM media_new_subtitles WHERE media_item_id = ' . $this->itemId)));
+
+        $remuxed = $this->replaceAtPath($moved, 'video one remuxed');
+        self::assertTrue($this->db()->exec('UPDATE media_new_subtitles SET media_item_id = 1'));
+        self::assertSame(3, self::assertSucceeded($this->tracks()->videoRewritten($moved, $remuxed, VideoChange::KeptTiming, self::pilot(), self::remuxedPilot(), new EmbeddedTrackFacts())), 'A row that names an earlier media item is found by its video.');
+    }
+
+    /**
+     * A split has no record of the old video's tracks, because the original goes to the trash
+     * with no later version, so the cut is told from the task alone: the track the page held
+     * waits again in the first part, and the same track of the second part is listed too.
+     */
+    public function testACutWithoutTheOldTracksPutsACheckedTrackBackAndListsTheSecondPart(): void
+    {
+        $video = $this->video('Show - S01E01-E02.mkv', 'two episodes');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+
+        $this->softDelete($video, DeleteReason::TRASHED);
+        $first = $this->video('Show - S01E01.mkv', 'episode one');
+        $second = $this->video('Show - S01E02.mkv', 'episode two');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $first, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts()));
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $second, VideoChange::Cut, null, self::remuxedPilot(), new EmbeddedTrackFacts()));
+
+        self::assertSame([
+            [$first, 2, 'embedded', 'new', null], [$first, 3, 'embedded', 'video_cut', null], [$first, 4, 'embedded', 'new', null],
+            [$second, 2, 'task', 'video_cut', null], [$second, 3, 'task', 'video_cut', null], [$second, 4, 'task', 'video_cut', null],
+        ], $this->liveRows());
+        self::assertSame(6, $this->waiting());
+    }
+
+    /** While MediaInfo history keeps nothing, a retime is still told from what the task recorded. */
+    public function testARetimeWithoutTheOldTracksPutsTheCheckedTrackBack(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+
+        $retimed = $this->replaceAtPath($video, 'video one, French a second later');
+        $facts = (new EmbeddedTrackFacts())->withRetimed('uid:1002', false);
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $retimed, VideoChange::KeptTiming, null, self::remuxedPilot(), $facts));
+
+        self::assertSame([[$retimed, 2, 'embedded', 'new', null], [$retimed, 3, 'embedded', 'timing_changed', null], [$retimed, 4, 'embedded', 'new', null]], $this->liveRows());
+    }
+
+    /**
+     * Without the old tracks, a row follows the track that holds its UID, so the check of a
+     * removed track never passes to the track that took its number.
+     */
+    public function testWithoutTheOldTracksARemovedTracksCheckNeverPassesToTheTrackThatTookItsNumber(): void
+    {
+        $video = $this->video('Show - S01E01.mkv', 'video one');
+        self::assertSucceeded($this->tracks()->videoFound($video, self::pilot()));
+        $this->markTrack($video, 3);
+
+        $without = $this->replaceAtPath($video, 'video one without French');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $without, VideoChange::KeptTiming, null, [self::text(2, 'en', 'English', 10, '1001'), self::text(3, null, '', 8, '1003')], new EmbeddedTrackFacts()));
+
+        self::assertSame([[$without, 2, 'embedded', 'new', null], [$without, 3, 'embedded', 'new', null]], $this->liveRows(), 'The track with no language, now number 3, keeps waiting, and the French check left with its track.');
+    }
+
+    /** A track with no UID, as in an MP4, follows by its number when the old tracks are unknown. */
+    public function testWithoutTheOldTracksATrackWithNoUidFollowsByItsNumber(): void
+    {
+        $video = $this->video('Show - S01E01.mp4', 'video one');
+        $tracks = [self::text(2, 'en', 'English', null, ''), self::text(3, 'fr', 'Francais', null, '')];
+        self::assertSucceeded($this->tracks()->videoFound($video, $tracks));
+        $this->markTrack($video, 3);
+
+        $remuxed = $this->replaceAtPath($video, 'video one remuxed');
+        self::assertSucceeded($this->tracks()->videoRewritten($video, $remuxed, VideoChange::KeptTiming, null, $tracks, new EmbeddedTrackFacts()));
+
+        self::assertSame([[$remuxed, 2, 'embedded', 'new', null], [$remuxed, 3, 'embedded', 'new', 'checked']], $this->liveRows());
+    }
+
+    /** Stores the text tracks MediaInfo read in a video, as a scan stores them. */
+    private function storeTracks(int $video, string ...$rows): void
+    {
+        foreach ($rows as $values) {
+            self::assertTrue($this->db()->exec('INSERT INTO mediainfo_text_tracks (media_file_id, stream_order, unique_id, format, title, language, language_normalized, service_kind, "default", "forced") VALUES (' . $video . ', ' . $values . ')'));
+        }
+    }
+
+    /** @return list<MediaInfoText> The pilot as ffmpeg made it on lab guest 569: two languages and a track with none. */
+    private static function pilot(): array
+    {
+        return [self::text(2, 'en', 'English', null, '1001'), self::text(3, 'fr', 'Francais', null, '1002'), self::text(4, null, '', null, '1003')];
+    }
+
+    /** @return list<MediaInfoText> The pilot after Tabularr's Remux, which kept the UIDs and wrote line counts. */
+    private static function remuxedPilot(): array
+    {
+        return [self::text(2, 'en', 'English', 10, '1001'), self::text(3, 'fr', 'Francais', 9, '1002'), self::text(4, null, '', 8, '1003')];
+    }
+
+    private static function text(int $streamOrder, ?string $language, string $title, ?int $elements, string $uid): MediaInfoText
+    {
+        return new MediaInfoText(
+            streamOrder : $streamOrder,
+            uniqueId    : $uid,
+            format      : 'UTF-8',
+            duration    : $elements === null ? 10.0 : 9.8,
+            elementCount: $elements,
+            title       : $title === '' ? null : $title,
+            language    : $language,
+            languageNormalized: $language,
+        );
+    }
+
+    private function markTrack(int $video, int $trackNumber): void
+    {
+        $statement = $this->db()->prepare('SELECT id FROM media_new_subtitles WHERE media_file_id = :file AND track_number = :track');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':file', $video, SQLITE3_INTEGER);
+        $statement->bindValue(':track', $trackNumber, SQLITE3_INTEGER);
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $row = $result->fetchArray(SQLITE3_ASSOC);
+        self::assertIsArray($row);
+        self::assertSame(1, self::assertSucceeded($this->checks()->markChecked([RowCast::int($row['id'] ?? null)], SubtitleCheckKind::Marked)));
+    }
+
+    private function waiting(): int
+    {
+        return RowCast::int(self::assertSucceeded($this->checks()->waitingCount()));
+    }
+
+    /** @return list<array{0: int, 1: int|null, 2: string, 3: string, 4: string|null}> Each row's file, track, source, reason, and whether it is checked. */
+    private function rows(string $where = '1'): array
+    {
+        $rows = [];
+        $result = $this->db()->query('SELECT n.media_file_id, n.track_number, n.source_kind, n.reason_kind, n.checked_at FROM media_new_subtitles n JOIN media_files f ON f.id = n.media_file_id WHERE ' . $where . ' ORDER BY n.media_file_id, n.track_number');
+        self::assertNotFalse($result);
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = [
+                RowCast::int($row['media_file_id'] ?? null),
+                RowCast::nullableInt($row['track_number'] ?? null),
+                RowCast::string($row['source_kind'] ?? null),
+                RowCast::string($row['reason_kind'] ?? null),
+                RowCast::nullableString($row['checked_at'] ?? null) === null ? null : 'checked',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array{0: int, 1: int|null, 2: string, 3: string, 4: string|null}> The rows that name a live file. */
+    private function liveRows(): array
+    {
+        return $this->rows('f.deleted_at IS NULL');
+    }
+
+    private function listLibrary(): ExistingSubtitlesListed
+    {
+        $listed = self::assertSucceeded($this->checks()->listLibrary($this->libraryId));
+        self::assertInstanceOf(ExistingSubtitlesListed::class, $listed);
+
+        return $listed;
+    }
+
+    /** @return list<array{int, int|null, string|null}> Each row's video, track number, and language. */
+    private function languagesOfRows(): array
+    {
+        $rows = [];
+        $result = $this->db()->query('SELECT media_file_id, track_number, language FROM media_new_subtitles ORDER BY media_file_id, track_number');
+        self::assertNotFalse($result);
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = [RowCast::int($row['media_file_id']), RowCast::nullableInt($row['track_number']), RowCast::nullableString($row['language'])];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<string> Each track row's key, by its track number. */
+    private function keys(): array
+    {
+        $keys = [];
+        $result = $this->db()->query('SELECT subtitle_hash FROM media_new_subtitles WHERE track_number IS NOT NULL ORDER BY media_file_id, track_number');
+        self::assertNotFalse($result);
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $keys[] = RowCast::string($row['subtitle_hash'] ?? null);
+        }
+
+        return $keys;
+    }
+
+    private function lastCheckKind(): string
+    {
+        $result = $this->db()->querySingle('SELECT check_kind FROM media_subtitle_checks ORDER BY checked_at DESC, id DESC LIMIT 1');
+
+        return RowCast::string($result);
+    }
+
+    private function tracks(): EmbeddedTrackChecks
+    {
+        return new EmbeddedTrackChecks($this->checks(), self::createStub(OwedTrackListingRepository::class));
+    }
+
+    private function checks(): SubtitleChecks
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new SubtitleChecks(
+            new SubtitleCheckRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
+            new SubtitleContentHash(),
+            new EdgeHashProcessor($logger),
+            $this->settings(),
+            new ResultHandler($logger),
+            new SubtitleLanguageFromName(new LanguageUtils(), new LanguageMatcher(new LanguageUtils())),
+            new LanguageUtils(),
+        );
+    }
+
+    private function settings(): Config
+    {
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => match ($key) {
+            SubtitleChecks::ENABLED_SETTING => $this->listing,
+            SubtitleChecks::LIST_EMBEDDED_SETTING => $this->listEmbedded,
+            SubtitleChecks::LIST_NO_LANGUAGE_SETTING => $this->noLanguage,
+            default => false,
+        });
+        $config->method('settingString')->willReturnCallback(fn(string $key): string => $key === SubtitleChecks::LANGUAGES_SETTING ? $this->languages : '');
+
+        return $config;
+    }
+
+    private function item(): int
+    {
+        $this->db()->exec("INSERT INTO media_titles (title, title_path, kind, created_at, updated_at) VALUES ('Show', '" . $this->tempDir . "', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $title = $this->db()->lastInsertRowID();
+        $this->db()->exec("INSERT INTO libraries (name, kind) VALUES ('Series', 'library')");
+        $this->libraryId = $this->db()->lastInsertRowID();
+        $this->db()->exec("INSERT INTO media_items (media_title_id, kind, created_at, updated_at) VALUES ($title, 'dedicated', '" . self::NOW . "', '" . self::NOW . "')");
+
+        return $this->db()->lastInsertRowID();
+    }
+
+    private function video(string $name, string $bytes): int
+    {
+        return $this->file($name, $bytes);
+    }
+
+    /** Writes the file and its live `media_files` row, with its edge hash as a scan reads it. */
+    private function file(string $name, string $bytes): int
+    {
+        $path = $this->tempDir . '/' . $name;
+        self::assertNotFalse(file_put_contents($path, $bytes));
+
+        return $this->row($path, strlen($bytes));
+    }
+
+    private function row(string $path, int $size): int
+    {
+        $edge = self::assertSucceeded((new EdgeHashProcessor(self::createStub(LoggerInterface::class)))->calculate($path));
+        $statement = $this->db()->prepare(
+            'INSERT INTO media_files (media_item_id, library_id, file_path, filename, file_extension, file_size, edge_hash, file_mtime, created_at)
+             VALUES (:item, :library, :path, :name, :ext, :size, :edge, 1, :now)',
+        );
+        self::assertNotFalse($statement);
+        $statement->bindValue(':item', $this->itemId, SQLITE3_INTEGER);
+        $statement->bindValue(':library', $this->libraryId, SQLITE3_INTEGER);
+        $statement->bindValue(':path', $path, SQLITE3_TEXT);
+        $statement->bindValue(':name', basename($path), SQLITE3_TEXT);
+        $statement->bindValue(':ext', pathinfo($path, PATHINFO_EXTENSION), SQLITE3_TEXT);
+        $statement->bindValue(':size', $size, SQLITE3_INTEGER);
+        $statement->bindValue(':edge', $edge, SQLITE3_BLOB);
+        $statement->bindValue(':now', self::NOW, SQLITE3_TEXT);
+        self::assertNotFalse($statement->execute());
+
+        return $this->db()->lastInsertRowID();
+    }
+
+    /** Writes new bytes at the file's path, and records the change as a task's install does. */
+    private function replaceAtPath(int $mediaFileId, string $bytes): int
+    {
+        $path = RowCast::string($this->db()->querySingle('SELECT file_path FROM media_files WHERE id = ' . $mediaFileId));
+        self::assertNotFalse(file_put_contents($path, $bytes));
+        $this->softDelete($mediaFileId, DeleteReason::CHANGED);
+
+        return $this->row($path, strlen($bytes));
+    }
+
+    private function softDelete(int $mediaFileId, string $reason): void
+    {
+        $statement = $this->db()->prepare('UPDATE media_files SET deleted_at = :now, deleted_reason = :reason WHERE id = :id');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':now', self::NOW, SQLITE3_TEXT);
+        $statement->bindValue(':reason', $reason, SQLITE3_TEXT);
+        $statement->bindValue(':id', $mediaFileId, SQLITE3_INTEGER);
+        self::assertNotFalse($statement->execute());
+    }
+
+    private function db(): SqliteConnection
+    {
+        return $this->mainDatabase()->getDb();
+    }
+
+    private function mainDatabase(): MainDatabase
+    {
+        if ($this->mainDatabase === null) {
+            $config = self::createStub(Config::class);
+            $config->method('getDbDir')->willReturn($this->tempDir);
+            $this->mainDatabase = new MainDatabase(new SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
+        }
+
+        return $this->mainDatabase;
+    }
+
+    private function runMigration(): void
+    {
+        $taskDb = self::createStub(RuntimeDatabase::class);
+        $taskDb->method('ensureAttached')->willReturn(Result::success('attached.', LogLevel::Debug)->withCategory('RuntimeDatabase'));
+        $cacheDb = self::createStub(CacheSchema::class);
+        $cacheDb->method('ensure')->willReturn(Result::success('ensured.', LogLevel::Debug)->withCategory('CacheSchema'));
+
+        (new SchemaMigrator(
+            new SystemMonotonicClock(),
+            $this->mainDatabase(),
+            self::createStub(LoggerInterface::class),
+            $taskDb,
+            $cacheDb,
+            MigrationStates::temporary(),
+            MigrationStates::temporaryLock(),
+        ))->migrate();
+    }
+}

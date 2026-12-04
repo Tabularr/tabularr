@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Premium Audio Marks",
+  "category": "Audio",
+  "description": "Highlights Atmos and DTS:X with filled badges, outlines TrueHD, and marks other premium audio formats with icons.",
+  "keywords": [
+    "Atmos",
+    "TrueHD",
+    "DTS-HD",
+    "DTS-X",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "pa_atmos",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format_commercial_if_any"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "Atmos"
+        ],
+        "decoration": {
+          "icon": "fa-certificate",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-indigo",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "pa_truehd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format_commercial_if_any"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "TrueHD"
+        ],
+        "decoration": {
+          "icon": "fa-gem",
+          "iconColor": "style-purple",
+          "borderColor": "style-purple",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "pa_dtsx",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format_additional_features"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "XLL X"
+        ],
+        "decoration": {
+          "icon": "fa-certificate",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-purple",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "pa_dtshd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format_additional_features"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "XLL"
+        ],
+        "decoration": {
+          "icon": "fa-gem",
+          "iconColor": "style-blue",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "pa_joc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format_additional_features"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "JOC"
+        ],
+        "decoration": {
+          "icon": "fa-certificate",
+          "iconColor": "style-indigo",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "pa_16",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format_additional_features"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "16-ch"
+        ],
+        "decoration": {
+          "icon": "fa-gem",
+          "iconColor": "style-purple",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      }
+    ]
+  }
+}

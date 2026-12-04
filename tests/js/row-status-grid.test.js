@@ -1,0 +1,237 @@
+/**
+ * Tests for row-status.js on the canvas grid, where a row is the grid's row store rather than
+ * a `<tr>`: the lane state each event writes there, the task label, the task log a chip opens,
+ * the state a new grid takes back, and the rows a launch queues.
+ *
+ * Mirrors: web/assets/js/app/row-status.js
+ */
+
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {GridStore} from "../../web/assets/js/app/grid-store.js";
+
+/** @type {any} */
+let grid = null;
+/** @type {Array<(grid: any) => void>} */
+const binders = [];
+
+vi.mock("app/media-grid", () => ({
+    getMediaGrid: () => grid,
+    onMediaGrid: (/** @type {(grid: any) => void} */ bind) => {
+        binders.push(bind);
+        return () => {};
+    },
+}));
+
+const {
+    applyRowStatus,
+    initRowLaneActions,
+    laneRowForFile,
+    laneRowsForJob,
+    laneStateByFileId,
+    laneTooltipText,
+    pendingJobStatusMap,
+    queueAffectedRowsForTask,
+    transferRowLane,
+} = await import("app/row-status");
+
+/**
+ * A grid holding these rows in order, with a real row store and the surface row-status uses.
+ *
+ * @param {Array<{id: number | string, kind?: string, attrs?: Record<string, unknown>}>} rows
+ */
+function fakeGrid(rows) {
+    const held = rows.map((row) => ({kind: "file", attrs: {}, cells: [], ...row}));
+    /** @type {Map<string, Set<(event: any) => void>>} */
+    const handlers = new Map();
+    /** @type {Set<(hover: any) => void>} */
+    const hoverHandlers = new Set();
+    return {
+        store: new GridStore(() => {}),
+        handlers,
+        hoverHandlers,
+        onHover(/** @type {(hover: any) => void} */ handler) {
+            hoverHandlers.add(handler);
+            return () => hoverHandlers.delete(handler);
+        },
+        indexOfId: (/** @type {number | string} */ id) => held.findIndex((row) => String(row.id) === String(id)),
+        rowAt: (/** @type {number} */ index) => held[index] ?? null,
+        *heldRows() {
+            yield* held;
+        },
+        on(/** @type {string} */ type, /** @type {(event: any) => void} */ handler) {
+            const set = handlers.get(type) ?? new Set();
+            set.add(handler);
+            handlers.set(type, set);
+            return () => set.delete(handler);
+        },
+    };
+}
+
+beforeEach(() => {
+    laneStateByFileId.clear();
+    pendingJobStatusMap.clear();
+    document.body.innerHTML = "<div id=\"task-log-modal-anchor\"></div>";
+});
+
+afterEach(() => {
+    grid = null;
+    vi.unstubAllGlobals();
+});
+
+describe("a grid row's lane", () => {
+    it("moves forward through the store and never back from a final state", () => {
+        grid = fakeGrid([{id: 7}]);
+        const row = /** @type {any} */ (laneRowForFile(7));
+        expect(applyRowStatus(row, "41", "scanning")).toBe(true);
+        expect(grid.store.get(7).lane).toBe("scanning");
+        expect(applyRowStatus(row, "41", "updated")).toBe(true);
+        expect(applyRowStatus(row, "41", "scanning")).toBe(false);
+        expect(grid.store.get(7).lane).toBe("updated");
+        expect(laneStateByFileId.get("7")?.status).toBe("updated");
+    });
+
+    it("takes state for a file the grid does not hold yet", () => {
+        grid = fakeGrid([]);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(99)), "41", "failed");
+        expect(grid.store.get(99).lane).toBe("failed");
+    });
+
+    it("names the task, keeps the name the label shows, and opens the label", async () => {
+        grid = fakeGrid([{id: 7}]);
+        const row = /** @type {any} */ (laneRowForFile(7));
+        applyRowStatus(row, "41", "queued", {label: "Edit Tracks"});
+        expect(grid.store.get(7)).toMatchObject({taskJobId: "41", taskLabel: "Edit Tracks", laneLabel: "Edit Tracks"});
+
+        applyRowStatus(row, "41", "failed");
+        await Promise.resolve();
+        expect(grid.store.get(7).laneLabelAt).toBeGreaterThan(0);
+        // The second change finds the label open from the first and keeps it open from now.
+        expect(grid.store.get(7).laneLabelMs).toBeCloseTo(1500, 0);
+    });
+
+    it("reads the server's facts from the held row for the hover text", () => {
+        grid = fakeGrid([{id: 7, attrs: {missing: true}}]);
+        const row = /** @type {any} */ (laneRowForFile(7));
+        applyRowStatus(row, "41", "failed", {label: "Edit Tracks"});
+        expect(laneTooltipText(row)).toBe("Edit Tracks failed on this file. Select to open the task log.\nMissing from disk. The file is not at its path.");
+    });
+
+    it("names an awaiting scan placeholder in the hover text", () => {
+        grid = fakeGrid([{id: 7, attrs: {placeholder: true}}]);
+        expect(laneTooltipText(/** @type {any} */ (laneRowForFile(7)))).toBe("Awaiting scan. The file is on disk and not in the library yet.");
+    });
+
+    it("lists a run's rows in table order", () => {
+        grid = fakeGrid([{id: 1}, {id: 2}, {id: 3}]);
+        for (const id of [3, 1, 2]) {
+            applyRowStatus(/** @type {any} */ (laneRowForFile(id)), id === 2 ? "8" : "9", "scanning");
+        }
+        expect(laneRowsForJob("9").map((row) => row.getAttribute("data-row-id"))).toEqual(["1", "3"]);
+    });
+});
+
+describe("a new grid", () => {
+    it("takes back the task state its files had and opens a task log from a chip", () => {
+        grid = fakeGrid([{id: 5}]);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated", {label: "Fix Subtitles"});
+
+        grid = fakeGrid([{id: 5}]);
+        const ajax = vi.fn();
+        vi.stubGlobal("htmx", {ajax});
+        initRowLaneActions();
+        binders.forEach((bind) => bind(grid));
+        expect(grid.store.get(5)).toMatchObject({lane: "updated", taskJobId: "12", laneLabel: "Fix Subtitles"});
+
+        let prevented = 0;
+        const click = (/** @type {string} */ part) => grid.handlers.get("click")?.forEach((handler) => handler({
+            part, row: grid.rowAt(0), preventDefault: () => {
+                prevented += 1;
+            },
+        }));
+        click("checkbox");
+        expect(ajax).not.toHaveBeenCalled();
+        click("lane");
+        expect(prevented).toBe(1);
+        expect(ajax).toHaveBeenCalledWith("GET", expect.stringContaining("12"), expect.objectContaining({target: "#task-log-modal-anchor"}));
+    });
+
+    it("gives a replacement file the lane of the file it replaced", () => {
+        grid = fakeGrid([{id: 5}, {id: 6}]);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated");
+        transferRowLane(5, [6]);
+        expect(grid.store.get(6).lane).toBe("updated");
+    });
+});
+
+describe("the task label on hover", () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    // Each test binds the lanes once more, so a hover can reach two handlers; the second one
+    // finds the label the first opened and keeps it open from its own now.
+    /** @param {any} hover */
+    const rest = (hover) => grid.hoverHandlers.forEach((/** @type {(hover: any) => void} */ handler) => handler(hover));
+
+    it("opens when the pointer comes to rest on a chip, and not on the checkbox or another column", async () => {
+        grid = fakeGrid([{id: 5}]);
+        initRowLaneActions();
+        binders.forEach((bind) => bind(grid));
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated", {label: "Fix Subtitles"});
+        await settle();
+        grid.store.set(5, {laneLabelAt: undefined, laneLabelMs: undefined});
+        const row = grid.rowAt(0);
+
+        rest({index: 0, row, columnKey: "__select", part: "checkbox", act: null, tip: null});
+        rest({index: 0, row, columnKey: "file.filename", part: null, act: null, tip: null});
+        rest(null);
+        await Promise.resolve();
+        expect(grid.store.get(5).laneLabelAt).toBeUndefined();
+
+        rest({index: 0, row, columnKey: "__select", part: "lane", act: null, tip: null});
+        await Promise.resolve();
+        expect(grid.store.get(5).laneLabelAt).toBeGreaterThan(0);
+        expect(grid.store.get(5).laneLabelMs).toBeCloseTo(1500, 0);
+    });
+
+    it("keeps an open label open from now rather than growing it again, and opens a closed one", async () => {
+        grid = fakeGrid([{id: 5}]);
+        initRowLaneActions();
+        binders.forEach((bind) => bind(grid));
+        applyRowStatus(/** @type {any} */ (laneRowForFile(5)), "12", "updated", {label: "Fix Subtitles"});
+        await settle();
+        const now = performance.now();
+        grid.store.set(5, {laneLabelAt: now - 1000, laneLabelMs: 1500});
+        const row = grid.rowAt(0);
+        rest({index: 0, row, columnKey: "__select", part: "lane", act: null, tip: null});
+        await Promise.resolve();
+        expect(grid.store.get(5).laneLabelAt).toBe(now - 1000);
+        expect(grid.store.get(5).laneLabelMs).toBeGreaterThanOrEqual(2500);
+
+        grid.store.set(5, {laneLabelAt: now - 5000, laneLabelMs: 1500});
+        rest(null);
+        rest({index: 0, row, columnKey: "__select", part: "lane", act: null, tip: null});
+        await Promise.resolve();
+        expect(grid.store.get(5).laneLabelAt).toBeGreaterThanOrEqual(now);
+        expect(grid.store.get(5).laneLabelMs).toBeCloseTo(1500, 0);
+    });
+
+    it("leaves a row with no task label alone", async () => {
+        grid = fakeGrid([{id: 5}]);
+        initRowLaneActions();
+        binders.forEach((bind) => bind(grid));
+        rest({index: 0, row: grid.rowAt(0), columnKey: "__select", part: "lane", act: null, tip: null});
+        await Promise.resolve();
+        expect(grid.store.get(5).laneLabelAt).toBeUndefined();
+    });
+});
+
+describe("a launch on the grid", () => {
+    it("queues the held rows it names or holds under its folders, and no other", () => {
+        grid = fakeGrid([
+            {id: 1, attrs: {file_path: "/tv/a/1.mkv"}},
+            {id: 2, attrs: {file_path: "/tv/b/2.mkv"}},
+            {id: 3, attrs: {file_path: "/tv/a/sub/3.mkv"}},
+        ]);
+        queueAffectedRowsForTask("edit_tracks", [2, 500], ["/tv/a"], "77");
+        expect([1, 2, 3, 500].map((id) => grid.store.get(id).lane ?? null)).toEqual(["queued", "queued", "queued", null]);
+        expect(grid.store.get(2).taskJobId).toBe("77");
+    });
+});

@@ -1,0 +1,605 @@
+/* The diff: what a change did, Before on the left and After on the right.
+
+   `.diff-view` is the frame every diff shares: the sticky head, one `__row` per change with
+   a `__cell` per side, the `__gone` placeholder of a side with nothing, the `__note` line
+   under a changed row, and the `__fold` over a run of unchanged rows. `.cue-diff__cue` draws
+   one subtitle cue inside a cell, `.nfo-diff__tag` one tag of an NFO file, and
+   `.track-diff__track` one MediaInfo track, whose row opens a `.field-diff` table of its fields
+   under the note line. `.diff-kinds` is the strip
+   of kind chips that filters it.
+
+   A row takes its color from its tone, `diff-view__row--danger`, `--success`, `--warning`,
+   `--info`, `--accent` or `--none`: the tint of every side that holds content, one edge at the
+   start of the row's content, the note line's icon, and the note line's tint under each tinted
+   side. A track row's note is a callout of its own under the row. A kind chip takes the
+   same tone for its state dot. `diff-view--pick` makes a row clickable and draws the picked one,
+   and `diff-view--inline-timing` puts a cue's timing on one line when the diff is wide. */
+
+.diff-view {
+    font-size: var(--text-sm);
+}
+
+/* The head's inset and doubled gap put each name over its column's text, 10px into it. The wrapper is
+   named because the list head, a later sheet, sets `display` too. It sticks at the top edge of the
+   box that scrolls it, which takes back its own top padding through `--sticky-top`. */
+.diff-view .diff-view__head {
+    --list-head-inset: var(--space-5);
+
+    position: sticky;
+    top: var(--sticky-top, 0);
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: calc(2 * var(--space-5));
+}
+
+.diff-view__row {
+    --diff-view-tint-before: var(--diff-view-tint, transparent);
+    --diff-view-tint-after: var(--diff-view-tint, transparent);
+
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.diff-view__row.has-gone-before {
+    --diff-view-tint-before: transparent;
+}
+
+.diff-view__row.has-gone-after {
+    --diff-view-tint-after: transparent;
+}
+
+.diff-view__row[hidden],
+.diff-view__fold[hidden],
+.diff-view__fold-btn[hidden] {
+    display: none;
+}
+
+.diff-view__cell {
+    min-width: 0;
+    padding: var(--space-3) var(--space-5);
+    border-left: 3px solid var(--diff-view-edge, transparent);
+    background: var(--diff-view-tint, none);
+}
+
+/* The edge marks where a row's content starts, as a callout's does, so it is drawn once. Between
+   two sides it is the plain divider, and a row whose Before is gone draws it at its After. */
+.diff-view__cell + .diff-view__cell {
+    border-left-color: var(--border-muted);
+}
+
+.diff-view__row.has-gone-before > .diff-view__cell + .diff-view__cell {
+    border-left-color: var(--diff-view-edge, var(--border-muted));
+}
+
+.diff-view__row--dashed > .diff-view__cell:first-child:not(.is-gone),
+.diff-view__row--dashed.has-gone-before > .diff-view__cell + .diff-view__cell {
+    border-left-style: dashed;
+}
+
+.diff-view__cell.is-gone {
+    display: flex;
+    align-items: center;
+    border-left-color: transparent;
+    background: repeating-linear-gradient(135deg, transparent 0 6px, var(--border-muted) 6px 7px);
+}
+
+.diff-view__cell + .diff-view__cell.is-gone {
+    border-left-color: var(--border-muted);
+}
+
+.diff-view__gone {
+    color: var(--danger-text);
+    font-size: var(--text-micro);
+    font-style: italic;
+}
+
+.diff-view__gone--added {
+    color: var(--success-text);
+}
+
+/* The note line spans both columns, so every diff puts a row's reason in the same place.
+   It starts under the cue times, and its buttons and option links sit at its right end. */
+.diff-view__note {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    padding: 0 var(--space-5) var(--space-3) calc(var(--space-5) + 3px + 38px + var(--space-3));
+    background: linear-gradient(90deg, var(--diff-view-tint-before) 50%, var(--diff-view-tint-after) 50%);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.diff-view__note > i {
+    color: var(--diff-view-icon, var(--text-muted));
+}
+
+.diff-view__note-text {
+    color: var(--text);
+}
+
+.diff-view__note-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    margin-left: auto;
+}
+
+.diff-view__note-actions > span {
+    color: var(--text);
+}
+
+.diff-view__fold {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) 24px;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-1);
+    border-bottom: 1px solid var(--border-muted);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.diff-view__fold-mid {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: center;
+}
+
+.diff-view__fold-btn[data-edge="first"] {
+    grid-column: 1;
+    grid-row: 1;
+}
+
+.diff-view__fold-btn[data-edge="last"] {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+/* Tones */
+
+.diff-view__row--danger {
+    --diff-view-edge: var(--danger);
+    --diff-view-tint: var(--danger-bg);
+    --diff-view-icon: var(--danger-icon);
+}
+
+.diff-view__row--success {
+    --diff-view-edge: var(--success);
+    --diff-view-tint: var(--success-bg);
+    --diff-view-icon: var(--success-icon);
+}
+
+.diff-view__row--warning {
+    --diff-view-edge: var(--warning);
+    --diff-view-tint: var(--warning-bg);
+    --diff-view-icon: var(--warning-icon);
+}
+
+.diff-view__row--info {
+    --diff-view-edge: var(--info);
+    --diff-view-icon: var(--info-icon);
+}
+
+.diff-view__row--accent {
+    --diff-view-edge: var(--accent);
+    --diff-view-tint: var(--accent-bg);
+    --diff-view-icon: var(--accent-icon);
+}
+
+/* A clickable row, and the one picked */
+
+.diff-view--pick .diff-view__row {
+    cursor: pointer;
+}
+
+.diff-view__row.is-picked > .diff-view__cell {
+    background: var(--table-bg-selected);
+}
+
+.diff-view__row.is-picked > .diff-view__cell:first-child {
+    border-left-color: var(--accent);
+}
+
+/* One cue in a cell */
+
+.cue-diff__cue {
+    display: grid;
+    grid-template-columns: 38px 92px minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.cue-diff__cue + .cue-diff__cue {
+    margin-top: var(--space-2);
+}
+
+.cue-diff__n,
+.cue-diff__t {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+}
+
+.cue-diff__n {
+    text-align: right;
+}
+
+.cue-diff__x {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.cue-diff__x.is-italic {
+    font-style: italic;
+}
+
+/* The words only one side of a row has */
+.cue-diff__x del {
+    padding: 0 1px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    text-decoration: line-through;
+}
+
+.cue-diff__x ins {
+    padding: 0 1px;
+    border-radius: var(--radius-sm);
+    background: var(--success-bg);
+    color: var(--success-text);
+    text-decoration: none;
+}
+
+.cue-diff__x.is-sound,
+.diff-view__row.is-same .cue-diff__x {
+    color: var(--text);
+}
+
+.diff-view__row.is-timing-only .cue-diff__x {
+    color: var(--text-muted);
+}
+
+/* The change to an After cue's start and end, under its time */
+.cue-diff__timing {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    margin-top: var(--space-1);
+    font-size: var(--text-micro);
+    white-space: nowrap;
+}
+
+.cue-diff__timing > span {
+    color: var(--info-text);
+}
+
+.cue-diff__mark {
+    font-weight: 600;
+}
+
+.cue-diff__top {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--accent-bg);
+    color: var(--accent-text);
+    font-size: var(--text-micro);
+    vertical-align: middle;
+}
+
+/* A tag in a markup cue, set apart from the words */
+.cue-diff__tag {
+    padding: 0 2px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-micro);
+}
+
+/* A wide diff gives a cue's timing one line under its time, so each row stays two lines
+   high. A narrow one keeps the timing in a column and lets it wrap. */
+.diff-view--inline-timing {
+    container: diff-view / inline-size;
+}
+
+.diff-view--inline-timing .cue-diff__timing {
+    flex-flow: row wrap;
+    column-gap: var(--space-3);
+}
+
+@container diff-view (width > 900px) {
+    .diff-view--inline-timing .cue-diff__cue {
+        grid-template-columns: 38px 168px minmax(0, 1fr);
+    }
+}
+
+/* One track in a cell. The note under a track is a callout as wide as what it says, which
+   starts under the track's label and leaves the row's tint to the cells above it. */
+
+.diff-view__note--tracks {
+    padding-left: calc(var(--space-5) + 3px + 30px + var(--space-3));
+    background: none;
+}
+
+.diff-view__note-box {
+    --callout-width: fit-content;
+
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding-block: var(--space-2);
+}
+
+.track-diff__row > .diff-view__cell {
+    cursor: pointer;
+}
+
+/* A tinted cell keeps its tone, so only an unchanged track shows the hover. */
+.track-diff__row.is-same > .diff-view__cell:hover {
+    background: var(--bg-hover);
+}
+
+.track-diff__track {
+    display: grid;
+    grid-template-columns: 30px 66px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.track-diff__n {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.track-diff__kind {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.track-diff__label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-emphasis);
+}
+
+.track-diff__sub {
+    color: var(--text-muted);
+}
+
+.track-diff__flags {
+    display: inline-flex;
+    gap: var(--space-1);
+}
+
+.track-diff__toggle {
+    margin-left: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    vertical-align: baseline;
+}
+
+.track-diff__toggle > i,
+i.track-diff__toggle {
+    transition: transform 0.12s;
+}
+
+.track-diff__row.is-open .track-diff__toggle > i,
+.track-diff__row.is-open i.track-diff__toggle {
+    transform: rotate(90deg);
+}
+
+.track-diff__change {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.track-diff__change b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.track-diff__change > i {
+    color: var(--text-muted);
+}
+
+.track-diff__from {
+    color: var(--danger-text);
+    text-decoration: line-through;
+    text-decoration-color: var(--danger-border);
+}
+
+.track-diff__to {
+    color: var(--success-text);
+}
+
+/* A track's fields, Before and After, opened under its row a small gap below the note line */
+
+.field-diff {
+    grid-column: 1 / -1;
+    margin: var(--space-2) var(--space-5) var(--space-4) calc(var(--space-5) + 3px);
+    overflow: hidden;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    cursor: auto;
+}
+
+.field-diff[hidden],
+.field-diff__extra[hidden] {
+    display: none;
+}
+
+.field-diff__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border-muted);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.field-diff__all {
+    margin-left: auto;
+}
+
+.field-diff table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-caption);
+}
+
+.field-diff th,
+.field-diff td {
+    padding: 3px var(--space-4);
+    border-bottom: 1px solid var(--border-muted);
+    text-align: left;
+    vertical-align: baseline;
+}
+
+.field-diff tr:last-child > * {
+    border-bottom: 0;
+}
+
+.field-diff th {
+    width: 26%;
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.field-diff td {
+    width: 37%;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+.field-diff thead th {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.field-diff__changed > th {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.field-diff__changed > td:nth-of-type(1) {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.field-diff__changed > td:nth-of-type(2) {
+    background: var(--success-bg);
+    color: var(--success-text);
+}
+
+/* One tag of an NFO file in a cell: its name, its value, and under the value what is said of it */
+
+.nfo-diff__tag {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--space-3);
+}
+
+.nfo-diff__name {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.nfo-diff__value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.nfo-diff__note {
+    grid-column: 2;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.nfo-diff__value del {
+    padding: 0 1px;
+    border-radius: var(--radius-sm);
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    text-decoration: line-through;
+}
+
+.nfo-diff__value ins {
+    padding: 0 1px;
+    border-radius: var(--radius-sm);
+    background: var(--success-bg);
+    color: var(--success-text);
+    text-decoration: none;
+}
+
+/* The kind chips, each dot in its rows' tone */
+
+.diff-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-6);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+/* One line that scrolls, where the rows under it need the height. */
+.diff-kinds--line {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+
+.diff-kinds--line > * {
+    flex: none;
+}
+
+.diff-kinds--bare {
+    padding: 0;
+    border-bottom: 0;
+}
+
+.diff-kinds__spacer {
+    flex: 1;
+}
+
+.diff-kind--danger {
+    --state-dot-color: var(--danger-icon);
+}
+
+.diff-kind--success {
+    --state-dot-color: var(--success-icon);
+}
+
+.diff-kind--warning {
+    --state-dot-color: var(--warning-icon);
+}
+
+.diff-kind--info {
+    --state-dot-color: var(--info-icon);
+}
+
+.diff-kind--accent {
+    --state-dot-color: var(--accent-icon);
+}

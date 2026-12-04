@@ -1,0 +1,312 @@
+{
+    "product": "lidarr",
+    "case": "item-detail",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The targeted item record. Its key set is what the title mappers read; the bulk projection is a subset of it.",
+    "trimmed": {
+        "/links": 104,
+        "/lastAlbum/releases": 60,
+        "/lastAlbum/genres": 6,
+        "/lastAlbum/artist/links": 104,
+        "/lastAlbum/artist/images": 4,
+        "/lastAlbum/artist/genres": 17,
+        "/lastAlbum/links": 15,
+        "/images": 4,
+        "/genres": 17
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/artist/1",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:01 GMT"
+        },
+        "body": {
+            "status": "continuing",
+            "ended": false,
+            "artistName": "Rzbdnm Eezgh",
+            "foreignArtistId": "d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+            "tadbId": 0,
+            "discogsId": 0,
+            "artistType": "Person",
+            "disambiguation": "",
+            "links": [
+                {
+                    "url": "https://link.fixture/",
+                    "name": "jwiwludhwcr"
+                },
+                {
+                    "url": "https://link.fixture/zwiwdbqtqmg",
+                    "name": "gshvktt"
+                },
+                {
+                    "url": "https://link.fixture/xecic/abinxam/d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                    "name": "icq"
+                }
+            ],
+            "nextAlbum": null,
+            "lastAlbum": {
+                "title": "Pkd Vzeu ut y Kgeaqbvi",
+                "disambiguation": "",
+                "overview": "",
+                "artistId": 1,
+                "foreignAlbumId": "ebe2ebfa-fb89-034e-cef5-b88d9fabc582",
+                "monitored": true,
+                "anyReleaseOk": true,
+                "profileId": 1,
+                "duration": 3004000,
+                "albumType": "Album",
+                "secondaryTypes": [],
+                "ratings": {
+                    "votes": 12,
+                    "value": 6.3
+                },
+                "releaseDate": "2025-10-03T00:00:00Z",
+                "releases": [
+                    {
+                        "id": 204105,
+                        "albumId": 76153,
+                        "foreignReleaseId": "7edd88de-dc1b-284f-caba-03be03ac76fd",
+                        "title": "Pkd Vzeu ut y Kgeaqbvi",
+                        "status": "Official",
+                        "duration": 2506000,
+                        "trackCount": 12,
+                        "mediumCount": 1,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "12\" Vinyl"
+                            }
+                        ],
+                        "disambiguation": "Ykchn jyl Tuvavxa Gvpuqnh cxktmmy",
+                        "country": [
+                            "Canada",
+                            "United States"
+                        ],
+                        "label": [
+                            "Ctfdwuhu Bmjsvyp"
+                        ],
+                        "format": "12\" Vinyl",
+                        "monitored": false
+                    },
+                    {
+                        "id": 204106,
+                        "albumId": 76153,
+                        "foreignReleaseId": "f240f3c6-4eed-a0ed-1f1b-cafe1094fca0",
+                        "title": "Pkd Vzeu ut y Kgeaqbvi",
+                        "status": "Official",
+                        "duration": 2505784,
+                        "trackCount": 12,
+                        "mediumCount": 1,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            }
+                        ],
+                        "disambiguation": "Ykchn jyl Tuvavxa Gvpuqnh cxktmmy",
+                        "country": [
+                            "Canada",
+                            "United States"
+                        ],
+                        "label": [
+                            "Ctfdwuhu Bmjsvyp"
+                        ],
+                        "format": "CD",
+                        "monitored": false
+                    },
+                    {
+                        "id": 204107,
+                        "albumId": 76153,
+                        "foreignReleaseId": "3dfac60a-a5fa-fac4-5b40-d220aa7f3ffc",
+                        "title": "Pkd Vzeu ut y Kgeaqbvi",
+                        "status": "Official",
+                        "duration": 2505784,
+                        "trackCount": 12,
+                        "mediumCount": 1,
+                        "media": [
+                            {
+                                "mediumNumber": 1,
+                                "mediumName": "",
+                                "mediumFormat": "CD"
+                            }
+                        ],
+                        "disambiguation": "Kxgwq kbr Ejptler Raeapfw jxqynl",
+                        "country": [
+                            "Canada",
+                            "United States"
+                        ],
+                        "label": [
+                            "Ctfdwuhu Bmjsvyp"
+                        ],
+                        "format": "CD",
+                        "monitored": false
+                    }
+                ],
+                "genres": [
+                    "Pop",
+                    "Alternative Pop",
+                    "Contemporary R&B"
+                ],
+                "mediumCount": 1,
+                "media": [
+                    {
+                        "mediumNumber": 1,
+                        "mediumName": "",
+                        "mediumFormat": "Digital Media"
+                    }
+                ],
+                "artist": {
+                    "status": "continuing",
+                    "ended": false,
+                    "artistName": "Rzbdnm Eezgh",
+                    "foreignArtistId": "d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                    "tadbId": 0,
+                    "discogsId": 0,
+                    "artistType": "Person",
+                    "disambiguation": "",
+                    "links": [
+                        {
+                            "url": "https://link.fixture/",
+                            "name": "jwiwludhwcr"
+                        },
+                        {
+                            "url": "https://link.fixture/zwiwdbqtqmg",
+                            "name": "gshvktt"
+                        },
+                        {
+                            "url": "https://link.fixture/xecic/abinxam/d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+                            "name": "icq"
+                        }
+                    ],
+                    "nextAlbum": null,
+                    "lastAlbum": null,
+                    "images": [
+                        {
+                            "coverType": "fanart",
+                            "remoteUrl": "https://link.fixture/ulnnb/bymja://rdbzoe.rfordv.wj/gulnnb/bymja-mhrdbz-4b718553zw3yg.jpg",
+                            "extension": ".jpg"
+                        },
+                        {
+                            "coverType": "banner",
+                            "remoteUrl": "https://link.fixture/vffzu/zbrvt://sxijxb.aalmrv.on/tvffzu/zbrvt-fasxij-38649mrv3o7ut.jpg",
+                            "extension": ".jpg"
+                        },
+                        {
+                            "coverType": "poster",
+                            "remoteUrl": "https://link.fixture/dnkwb/lovrq://ekoxdd.wcvfun.cc/ldnkwb/lovrq-cnekox-5nw2vfu50c87l.jpg",
+                            "extension": ".jpg"
+                        }
+                    ],
+                    "path": "/fixtures/media/Todip/Rzbdnm Eezgh",
+                    "qualityProfileId": 1,
+                    "metadataProfileId": 1,
+                    "monitored": true,
+                    "monitorNewItems": "all",
+                    "genres": [
+                        "Pop",
+                        "Country",
+                        "Country Pop"
+                    ],
+                    "cleanName": "jwiwludhwcr",
+                    "sortName": "fknlvi vgbek",
+                    "tags": [
+                        2
+                    ],
+                    "added": "2023-07-15T19:12:27Z",
+                    "ratings": {
+                        "votes": 39,
+                        "value": 8.3
+                    },
+                    "id": 1
+                },
+                "images": [
+                    {
+                        "coverType": "cover",
+                        "remoteUrl": "https://link.fixture/xvmvq/zsnem://snbkqegfpvltwpg.gsx/mvqizsn/bdde4dba-7bbf-be4c-effc-e570caf635de/33482631155-7620.jpg",
+                        "extension": ".jpg"
+                    },
+                    {
+                        "coverType": "disc",
+                        "remoteUrl": "https://link.fixture/zawmc/jplvf://ukvpgdxnqggapfa.wmz/wmctjpl/b7fcdb4d-cccd-12f9-b26b-edd449ceb7fc/01369386946-7098.jpg",
+                        "extension": ".jpg"
+                    }
+                ],
+                "links": [
+                    {
+                        "url": "https://link.fixture/cpbn/U418075089",
+                        "name": "wkekuumr"
+                    },
+                    {
+                        "url": "https://link.fixture/hvdey/jp9643033921",
+                        "name": "mdtaptur"
+                    },
+                    {
+                        "url": "https://link.fixture/xgexclq/dhdgc/cdzyop-ntkwb/icj-pxge-cl-j-hdgcycdz/",
+                        "name": "khcqddpxujoym"
+                    }
+                ],
+                "lastSearchTime": "2026-03-08T00:49:44Z",
+                "id": 76153
+            },
+            "images": [
+                {
+                    "coverType": "fanart",
+                    "url": "/MediaCover/1/fanart.jpg?lastWrite=639212164676378771",
+                    "remoteUrl": "https://link.fixture/ulnnb/bymja://rdbzoe.rfordv.wj/gulnnb/bymja-mhrdbz-4b718553zw3yg.jpg",
+                    "extension": ".jpg"
+                },
+                {
+                    "coverType": "banner",
+                    "url": "/MediaCover/1/banner.jpg?lastWrite=639154156279765588",
+                    "remoteUrl": "https://link.fixture/vffzu/zbrvt://sxijxb.aalmrv.on/tvffzu/zbrvt-fasxij-38649mrv3o7ut.jpg",
+                    "extension": ".jpg"
+                },
+                {
+                    "coverType": "poster",
+                    "url": "/MediaCover/1/poster.jpg?lastWrite=639212164677696748",
+                    "remoteUrl": "https://link.fixture/dnkwb/lovrq://ekoxdd.wcvfun.cc/ldnkwb/lovrq-cnekox-5nw2vfu50c87l.jpg",
+                    "extension": ".jpg"
+                }
+            ],
+            "path": "/fixtures/media/Todip/Rzbdnm Eezgh",
+            "qualityProfileId": 1,
+            "metadataProfileId": 1,
+            "monitored": true,
+            "monitorNewItems": "all",
+            "rootFolderPath": "/fixtures/media/Todip/",
+            "genres": [
+                "Pop",
+                "Country",
+                "Country Pop"
+            ],
+            "cleanName": "jwiwludhwcr",
+            "sortName": "fknlvi vgbek",
+            "tags": [
+                2
+            ],
+            "added": "2023-07-15T19:12:27Z",
+            "ratings": {
+                "votes": 39,
+                "value": 8.3
+            },
+            "statistics": {
+                "albumCount": 17,
+                "trackFileCount": 262,
+                "trackCount": 291,
+                "totalTrackCount": 326,
+                "sizeOnDisk": 2168161821,
+                "percentOfTracks": 90.03436426116839
+            },
+            "id": 1
+        }
+    }
+}

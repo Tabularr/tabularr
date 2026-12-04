@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+
+/**
+ * One alert in the Alerts column of New Subtitles: a short label in its tone, with its whole
+ * sentence in the label's tooltip. A frame rate alert carries the Basic Sync speed that its
+ * button opens Edit Subtitles with, and a timing comparison's alert the offset as well.
+ */
+final readonly class NewSubtitleAlert
+{
+    /**
+     * @param int|null $offsetMs the Basic Sync offset the button fills in, in milliseconds, or null
+     */
+    public function __construct(
+        public string $label,
+        public string $sentence,
+        public BadgeTone $tone,
+        public ?SubtitleSpeed $speed = null,
+        public ?int $offsetMs = null,
+    ) {}
+
+    /** Whether the alert asks for a look, which every alert but a plain note in the neutral color does. */
+    public function asksForALook(): bool
+    {
+        return $this->tone !== BadgeTone::Neutral;
+    }
+
+    /** Whether the alert has a Basic Sync button, which a speed or an offset gives it. */
+    public function opensBasicSync(): bool
+    {
+        return $this->speed !== null || $this->offsetMs !== null;
+    }
+
+    /** What the alert's Basic Sync button says it does, a whole sentence for its tooltip. */
+    public function basicSyncTooltip(): string
+    {
+        if ($this->offsetMs === null && $this->speed !== null) {
+            return 'Open Edit Subtitles on Basic Sync with the speed ' . $this->speed->label() . ' chosen';
+        }
+        $offset = $this->offsetMs === null || $this->offsetMs === 0 ? '' : 'the lines moved ' . SubtitleComparison::seconds($this->offsetMs) . ($this->offsetMs < 0 ? ' earlier' : ' later');
+        $speed = $this->speed === null || $this->speed === SubtitleSpeed::None ? '' : 'the speed ' . $this->speed->label();
+        $filled = implode(' and ', array_filter([$speed, $offset], static fn(string $part): bool => $part !== ''));
+
+        return 'Open Edit Subtitles on Basic Sync with ' . ($filled === '' ? 'no change' : $filled) . ' filled in';
+    }
+}

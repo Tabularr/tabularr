@@ -1,0 +1,5 @@
+#!/bin/sh
+#
+# Runs the push guard, which refuses a push that carries history from before the published
+# repository's first commit. Git gives the refs on standard input, and `exec` hands it on.
+exec sh "$(dirname "$0")/push-guard.sh"

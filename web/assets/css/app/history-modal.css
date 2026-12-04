@@ -1,0 +1,624 @@
+/* History Modal */
+.history-modal-dialog {
+    max-height: 88vh;
+}
+
+.history-modal-subtitle {
+    color: var(--text);
+    font-size: var(--text-label);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 48vw;
+}
+
+/* The body scrolls, so each row keeps its content's height rather than sharing a short
+   body, which squeezed the folder chart's period control to its border. */
+.history-modal-body {
+    overflow-y: auto;
+    flex: 0 1 auto;
+    display: grid;
+    grid-auto-rows: max-content;
+    gap: var(--space-6);
+}
+
+/* The folder table spreads its columns across the modal by their content. The shared
+   numeric and fit columns shrink to 1%, which packed every figure against the right edge
+   behind one wide Period column. */
+.history-folder-table :is(th, td) {
+    width: auto;
+}
+
+/* The file and folder history's shared header bar. */
+.history-file-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-5);
+    flex-wrap: wrap;
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--border);
+}
+
+.history-file-crumb {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.history-file-crumb > i {
+    color: var(--text);
+    flex-shrink: 0;
+}
+
+.history-crumb-part {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.history-crumb-part--current {
+    color: var(--text-emphasis);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.history-crumb-sep {
+    color: var(--text-muted);
+    opacity: 0.5;
+}
+
+.history-file-head-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
+.history-file-head-meta > span > i {
+    margin-right: var(--space-2);
+}
+
+/* The file history's version timeline. */
+.history-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+}
+
+.history-v {
+    /* The version's tone, which each status below sets: the node's solid fill, readable
+       text, and the status badge's wash and border. */
+    --v-color: var(--neutral);
+    --v-color-text: var(--text);
+    --v-color-bg: var(--neutral-bg);
+    --v-color-border: var(--neutral-border);
+    --v-contrast: var(--white);
+    --badge-tone-bg: var(--v-color-bg);
+    --badge-tone-border: var(--v-color-border);
+    --badge-tone-text: var(--v-color-text);
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: var(--space-5);
+    /* Uniform, roomy gap between every timeline entry (versions and tasks alike)
+       so the list breathes instead of reading as one dense block. */
+    padding-bottom: var(--space-13);
+    position: relative;
+    /* Top-align the node with the body so the node centers on the first line
+       (the status pill), not on the middle of a multi-line card. */
+    align-items: start;
+}
+
+/* The connecting spine, drawn between node centers. */
+.history-v:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 13px;
+    top: 30px;
+    bottom: 0;
+    width: 2px;
+    background: var(--border);
+}
+
+.history-v--live {
+    --v-color: var(--success);
+    --v-color-text: var(--success-text);
+    --v-color-icon: var(--success-icon);
+    --v-color-bg: var(--success-bg);
+    --v-color-border: var(--success-border);
+}
+
+.history-v--replaced {
+    --v-color: var(--info);
+    --v-color-text: var(--info-text);
+    --v-color-bg: var(--info-bg);
+    --v-color-border: var(--info-border);
+}
+
+.history-v--moved {
+    --v-color: var(--warning);
+    --v-color-text: var(--warning-text);
+    --v-color-icon: var(--warning-icon);
+    --v-color-bg: var(--warning-bg);
+    --v-color-border: var(--warning-border);
+    --v-contrast: var(--warning-content);
+}
+
+.history-v--missing {
+    --v-color: var(--neutral);
+    --v-color-text: var(--neutral-text);
+    --v-color-bg: var(--neutral-bg);
+    --v-color-border: var(--neutral-border);
+}
+
+.history-v--removed {
+    --v-color: var(--danger);
+    --v-color-text: var(--danger-text);
+    --v-color-icon: var(--danger-icon);
+    --v-color-bg: var(--danger-bg);
+    --v-color-border: var(--danger-border);
+}
+
+/* Task nodes: their own dots on the spine, colored by result status. The dot, the
+   label badge and the result word read the --v-color family, so each status sets it. */
+.history-v--task {
+    --v-color: var(--accent);
+    --v-color-text: var(--accent-text);
+    --v-color-bg: var(--accent-bg);
+    --v-color-border: var(--accent-border);
+    --v-contrast: var(--white);
+}
+
+/* A task that ran without changing the file, whether skipped or reporting no
+   change, is hidden on load. The header's Skipped toggle reveals it, dimmed, by
+   adding .history-show-noimpact to the modal body. */
+.history-v--task.history-noimpact {
+    display: none;
+}
+
+.history-show-noimpact .history-v--task.history-noimpact {
+    display: grid;
+    opacity: 0.55;
+}
+
+/* It is keyed on the disposition that
+   MediaHistoryPresenter::resolveTaskDisposition returns rather than on the raw
+   job_files.status. The disposition is a closed nine-word vocabulary shared with the
+   task monitor's badges. `evaluated` is absent, because it says only that the task
+   ran, so it resolves to `changed` or `unchanged` before it reaches here. */
+.history-v--task.history-task-row--changed {
+    --v-color: var(--success);
+    --v-color-text: var(--success-text);
+    --v-color-icon: var(--success-icon);
+    --v-color-bg: var(--success-bg);
+    --v-color-border: var(--success-border);
+}
+
+.history-v--task.history-task-row--failed {
+    --v-color: var(--danger);
+    --v-color-text: var(--danger-text);
+    --v-color-icon: var(--danger-icon);
+    --v-color-bg: var(--danger-bg);
+    --v-color-border: var(--danger-border);
+}
+
+.history-v--task.history-task-row--running {
+    --v-color: var(--running);
+    --v-color-text: var(--running-text);
+    --v-color-bg: var(--running-bg);
+    --v-color-border: var(--running-border);
+}
+
+.history-v--task.history-task-row--found {
+    --v-color: var(--info);
+    --v-color-text: var(--info-text);
+    --v-color-bg: var(--info-bg);
+    --v-color-border: var(--info-border);
+}
+
+.history-v--task.history-task-row--skipped,
+.history-v--task.history-task-row--unchanged,
+.history-v--task.history-task-row--queued,
+.history-v--task.history-task-row--completed,
+.history-v--task.history-task-row--unknown {
+    --v-color: var(--neutral);
+    --v-color-text: var(--neutral-text);
+    --v-color-bg: var(--neutral-bg);
+    --v-color-border: var(--neutral-border);
+}
+
+/* The result word beside a task's name, which reads in the node's status color. */
+.history-v-result {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--v-color-text);
+    white-space: nowrap;
+}
+
+.history-v--task .history-v-node {
+    font-size: var(--text-micro);
+}
+
+
+/* What the run did to the file, the task monitor's result line, under the task's name. */
+.history-v-summary {
+    margin-top: var(--space-2);
+    font-size: var(--text-caption);
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Secondary description line under a task, mirroring the version filename row. */
+.history-v-task-desc {
+    margin-top: var(--space-2);
+    font-size: var(--text-micro);
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-v-node {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--text-caption);
+    background: var(--v-color);
+    color: var(--v-contrast);
+    box-shadow: 0 0 0 4px var(--bg-surface);
+    z-index: 1;
+}
+
+.history-v-body {
+    min-width: 0;
+}
+
+.history-v-top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    /* Matches the node height so the two line up center-to-center. */
+    min-height: 28px;
+}
+
+/* The extras are the database id, the job id, the task descriptions and the release
+   tags. They are quiet detail, hidden until the header's Details toggle adds
+   .history-show-extra to the modal body. An inline pill reveals as inline-flex, and
+   the block-level extras, the task description line and the tag row, get their own
+   display below, so that they do not collapse into an inline strip. */
+.history-extra {
+    display: none;
+}
+
+.history-show-extra .history-extra {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* Block-level extras carry their own display (flex/block) elsewhere in this
+   file, so the generic `.history-extra { display: none }` above is too weak to
+   hide them (equal specificity, later rule wins). These two-class rules win, so
+   they stay hidden until Details is toggled and then reveal at the right
+   display type. */
+.history-v-task-desc.history-extra,
+.history-v-tags.history-extra {
+    display: none;
+}
+
+.history-show-extra .history-v-task-desc.history-extra {
+    display: block;
+}
+
+.history-show-extra .history-v-tags.history-extra {
+    display: flex;
+}
+
+.history-v-id {
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.history-v-num {
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.history-v-time {
+    margin-left: auto;
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.history-v-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    min-width: 0;
+}
+
+.history-v-title {
+    font-weight: 600;
+    color: var(--text-emphasis);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.history-v-title--gone {
+    color: var(--text-muted);
+}
+
+.history-v-filename {
+    font-size: var(--text-micro);
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: var(--space-8);
+}
+
+.history-v-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.history-v-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    margin-bottom: var(--space-4);
+}
+
+/* The glyph before a fact. The row actions are buttons and draw their own glyphs. */
+.history-v-meta > span > i {
+    margin-right: var(--space-2);
+    color: var(--text-muted);
+}
+
+.history-v-reason {
+    color: var(--v-color-text);
+}
+
+.history-v-reason i {
+    color: var(--v-color-icon, var(--v-color-text));
+}
+
+/* The file history's per-version actions, preview and restore, as quiet extra-small
+   buttons at the end of the version's facts. */
+.history-v-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+.history-task-name {
+    color: var(--text-emphasis);
+    font-weight: 500;
+}
+
+.history-task-created {
+    margin-left: auto;
+}
+
+/* The task sub-table is still emitted by the /partials/history/file/{id}/tasks
+   endpoint (renderHistoryTaskRow), so its row wrapper styles are retained. */
+.history-tasks-body > td {
+    padding: 0;
+    border-bottom: 0;
+}
+
+.history-tasks-cell {
+    padding: 0 0 var(--space-5);
+}
+
+/* A compact content-sized sub-table indented under its parent row, in a flush card. It is not
+   stretched to the full modal width, because its task, status, job and date content is
+   short. */
+.history-tasks {
+    display: inline-block;
+    max-width: calc(100% - var(--space-8));
+    margin: var(--space-4) 0 var(--space-2) var(--space-8);
+}
+
+.history-tasks .history-task-name {
+    min-width: 160px;
+    overflow-wrap: anywhere;
+}
+
+/* Status text colors. The class is history-task-row--<key>, where the key is one of the
+   dispositions MediaHistoryPresenter::resolveTaskDisposition() returns. */
+.history-task-row--changed {
+    color: var(--success-text);
+}
+
+.history-task-row--failed {
+    color: var(--danger-text);
+}
+
+.history-task-row--running {
+    color: var(--running-text);
+}
+
+.history-task-row--completed,
+.history-task-row--skipped,
+.history-task-row--queued,
+.history-task-row--unknown {
+    color: var(--text);
+}
+
+/* The folder history's chart and its table, spaced as the body's own rows are. */
+.history-chart-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+}
+
+.history-chart-panel[hidden],
+.history-events[hidden],
+.history-file-head-meta[hidden] {
+    display: none;
+}
+
+/* The folder history's events: a heading per day over rows of a node, what happened, and when. */
+.history-events {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.history-events-day {
+    margin: var(--space-5) 0 var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.history-events-day:first-child {
+    margin-top: 0;
+}
+
+/* A row takes its tone from the status class the file history's versions read. */
+.history-event {
+    border-top: 1px solid var(--border-muted);
+}
+
+:where(.history-event) {
+    --v-contrast: var(--white);
+}
+
+.history-event-head {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) max-content;
+    gap: var(--space-5);
+    align-items: start;
+    padding: var(--space-4) 0;
+    list-style: none;
+}
+
+summary.history-event-head {
+    cursor: pointer;
+}
+
+summary.history-event-head::-webkit-details-marker {
+    display: none;
+}
+
+summary.history-event-head:hover {
+    background: var(--bg-hover);
+}
+
+.history-event .history-v-node {
+    width: 24px;
+    height: 24px;
+    margin: 1px 2px;
+    box-shadow: none;
+    font-size: var(--text-micro);
+}
+
+.history-event-body {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.history-event-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 26px;
+    font-size: var(--text-label);
+}
+
+.history-event-task--lead {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.history-event-line {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    font-size: var(--text-caption);
+}
+
+.history-event-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.history-event-name > i {
+    margin-right: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.history-event-name--old {
+    color: var(--text-muted);
+}
+
+.history-event-side {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: 26px;
+}
+
+.history-event-time {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.history-event-chevron {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.history-event[open] .history-event-chevron {
+    transform: rotate(180deg);
+}
+
+.history-event-files {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-4) 40px;
+    padding: 0;
+    list-style: none;
+}
+
+.history-events-foot {
+    display: flex;
+    justify-content: center;
+    padding-top: var(--space-6);
+}
+
+/* The notice that Library Access turned Restore off. */
+.history-access-notice {
+    margin-bottom: var(--space-5);
+}

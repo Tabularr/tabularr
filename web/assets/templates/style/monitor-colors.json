@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Monitor Status",
+  "category": "Library",
+  "description": "Replaces media manager monitoring values with green checkmarks and red Xs.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "Lidarr",
+    "unmonitored",
+    "checkmark",
+    "yes",
+    "no",
+    "icon only"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "mon_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_season_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_volume",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_season_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_volume",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_ep_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_entry",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_ep_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_entry",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

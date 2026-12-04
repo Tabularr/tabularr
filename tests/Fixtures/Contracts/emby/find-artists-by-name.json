@@ -1,0 +1,96 @@
+{
+    "product": "emby",
+    "case": "find-artists-by-name",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Two lookups, because neither alone is correct: NameStartsWith matches the server's SORT name, which drops a leading article, so an invented band filed as \"Quarry Lights, The\" is not found under \"The Quarry Lights\"; searchTerm finds it and buries an exact match under hundreds of near misses on Emby. Whichever the live name needed, the request(s) the client actually made are here.",
+    "trimmed": {
+        "/Items": 23
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Items?ParentId=632967&Recursive=true&IncludeItemTypes=MusicArtist&NameStartsWith=HK&Limit=50&Fields=Path&UserId=00000000000000000000000000000001",
+        "query": {
+            "ParentId": "632967",
+            "Recursive": "true",
+            "IncludeItemTypes": "MusicArtist",
+            "NameStartsWith": "HK",
+            "Limit": "50",
+            "Fields": "Path",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:49 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "HK",
+                    "ServerId": "[redacted]",
+                    "Id": "957566",
+                    "RunTimeTicks": 2577383332070,
+                    "IsFolder": true,
+                    "Type": "MusicArtist",
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "ImageTags": {
+                        "Primary": "43efa20802d996b11a4047b15cab0920"
+                    },
+                    "BackdropImageTags": [
+                        "850486b941a9181e300700ecb2b651c2"
+                    ]
+                },
+                {
+                    "Name": "ID & Emvpxq Ziooq",
+                    "ServerId": "[redacted]",
+                    "Id": "970709",
+                    "RunTimeTicks": 56760424490,
+                    "IsFolder": true,
+                    "Type": "MusicArtist",
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "ImageTags": {
+                        "Primary": "3899c2d2e2382f6d061d2b8f852db94a"
+                    },
+                    "BackdropImageTags": [
+                        "a1c476ed6f23e35cf466ad58e7b3c94b"
+                    ]
+                },
+                {
+                    "Name": "WN & Ubqzoaxh",
+                    "ServerId": "[redacted]",
+                    "Id": "1017342",
+                    "RunTimeTicks": 32993959180,
+                    "IsFolder": true,
+                    "Type": "MusicArtist",
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "ImageTags": {
+                        "Primary": "9b67f80a185d049fdb83161bfaa1da37"
+                    },
+                    "BackdropImageTags": [
+                        "586861ff8370e5988c3e6867fb08d6ad"
+                    ]
+                }
+            ],
+            "TotalRecordCount": 23
+        }
+    }
+}

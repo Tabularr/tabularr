@@ -1,0 +1,167 @@
+/* The help panel on the right edge of the window, and the round question-mark button that
+   opens it from a dialog's header or a page's header. The panel's body is a help page, whose
+   sections are help-page.css's. STYLE_GUIDELINES "Help panel". */
+
+/* Help button */
+
+/* A 34px ghost icon button like .modal-close, with its glyph in the text color as the top bar's
+   help button has. In a dialog header it stands left of the close button, and the free space
+   goes before it. */
+.help-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--ctl-height);
+    height: var(--ctl-height);
+    margin-inline-start: auto;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--ctl-ghost-text);
+    font-size: var(--text-base);
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+}
+
+.help-button:hover {
+    color: var(--ctl-ghost-text-hover);
+    border-color: var(--ctl-ghost-border-hover);
+}
+
+.help-button:focus-visible {
+    outline: none;
+    color: var(--ctl-ghost-text-hover);
+    border-color: var(--ctl-focus-border);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+/* Panel */
+
+/* It covers the window's right edge rather than pushing the page, above an open dialog. It takes
+   45% of the window between two widths, until the reader drags its edge, which sets
+   `--help-panel-width`. */
+.help-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--z-overlay);
+    display: flex;
+    flex-direction: column;
+    width: min(var(--help-panel-width, clamp(480px, 45vw, 720px)), 100vw);
+    border-left: 1px solid var(--border);
+    background: var(--bg-surface);
+    box-shadow: 0 0 32px var(--shadow);
+    animation: help-panel-in 0.18s ease;
+}
+
+/* In the desktop app whose page is the title bar, the panel opens under that bar, as a desktop
+   app's side panels do, so Minimize, Maximize and Close stay in reach. */
+.has-app-title-bar .help-panel {
+    top: var(--topbar-height);
+}
+
+/* Opened from a confirm dialog, the panel sits on that confirm, which outranks it otherwise. */
+.help-panel--over-confirm {
+    z-index: var(--z-over-confirm);
+}
+
+.help-panel[hidden] {
+    display: none;
+}
+
+.help-panel:focus {
+    outline: none;
+}
+
+@keyframes help-panel-in {
+    from {
+        opacity: 0;
+        transform: translateX(24px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* The edge to drag, wider than the line it draws. */
+.help-panel-grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -5px;
+    z-index: 1;
+    width: 10px;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.help-panel-grip::after {
+    position: absolute;
+    top: 50%;
+    left: 4px;
+    width: 3px;
+    height: 44px;
+    margin-top: -22px;
+    border-radius: var(--radius-xs);
+    background: var(--border-emphasis);
+    content: "";
+}
+
+.help-panel-grip:is(:hover, :focus-visible, .is-dragging)::after {
+    background: var(--accent);
+}
+
+.help-panel-grip:focus-visible {
+    outline: none;
+}
+
+/* The content is a container, so the header's buttons drop their names where the panel is narrow. */
+.help-panel-content {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    container: help-panel / inline-size;
+}
+
+.help-panel-header {
+    flex-shrink: 0;
+}
+
+@container help-panel (width < 600px) {
+    .help-panel-label {
+        display: none;
+    }
+}
+
+/* The one-line title cuts with an ellipsis, so it is a block and its icon keeps its own gap. Its
+   question mark takes the title's text color, as every help mark does. */
+.help-panel-header .modal-title > i {
+    margin-inline-end: var(--space-3);
+    color: inherit;
+}
+
+.help-panel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-10) var(--space-12) var(--space-13);
+}
+
+.help-panel-lede {
+    margin: 0 0 var(--space-13);
+    color: var(--text);
+    font-size: var(--text-md);
+    line-height: 1.5;
+}
+
+/* A heading the panel opens at clears the top of the body. */
+.help-panel-body :is(h2, h3)[id] {
+    scroll-margin-top: var(--space-6);
+}

@@ -1,0 +1,32 @@
+<?php
+/**
+ * Fixture for HoverOverlapTest. Each line marked `overlap` puts a title and a tooltip on one
+ * hover and must be reported at that line. Every unmarked line is a shape that must pass.
+ */
+use App\Web\Presenters\HelpIcon;
+use App\Web\Presenters\StateDot;
+use App\Web\Presenters\StateDotTone;
+
+$rowTitle = static fn(string $reason): string => ' title="' . $reason . '"';
+$helpAttributes = ' data-tooltip="Help"';
+?>
+<label title="Why"><span>Name</span><button data-tooltip="Help"></button></label> <!-- overlap -->
+<button data-tooltip="Help"><span title="Value">x</span></button> <!-- overlap -->
+<span title="Value" data-tooltip="Help"></span> <!-- overlap -->
+<label title="Why"><?= HelpIcon::popover('Help', 'Help') ?></label> <!-- overlap -->
+<label<?= $rowTitle('Why') ?>><button data-tooltip="Help"></button></label> <!-- overlap -->
+<div title="Why"><?php require __DIR__ . '/help-partial.phtml'; ?></div> <!-- overlap -->
+<label title="Why"><button data-help>i</button></label> <!-- overlap -->
+<label title="Why">
+    <span>Name</span>
+    <button data-tooltip="Help"></button> <!-- overlap -->
+</label>
+<?= '<span title="Value">' . HelpIcon::popover('Help', 'Help') . '</span>' ?> <!-- overlap -->
+<span title="Value"><b<?= $helpAttributes ?>>x</b></span> <!-- overlap -->
+<button data-tooltip="Help"><?= StateDot::html(StateDotTone::Live, 'Live') ?></button> <!-- overlap -->
+
+<span title="Value">x</span><button data-tooltip="Help"></button>
+<button data-tooltip="Help"><?= StateDot::html(attributes: ['hidden' => true]) ?></button>
+<span title="Value"></span><button data-help data-help-title="Heading">i</button>
+<label><span title="Value">x</span><img src="a.png" alt=""><input type="checkbox"><?= HelpIcon::popover('Help', 'Help') ?></label>
+<script>const markup = '<span title="a"><b data-tooltip="b"></b></span>';</script>

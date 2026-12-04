@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "4K Episodes",
+  "category": "Series",
+  "description": "Finds series episodes with a recorded resolution of 4K, leaving out cover images stored as video tracks.",
+  "keywords": ["UHD", "2160p", "TV"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "video",
+        "field": "resolution",
+        "operator": "eq",
+        "values": [
+          "4K"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "video",
+        "field": "format",
+        "operator": "neq",
+        "values": [
+          "PNG",
+          "V_MJPEG",
+          "JPEG"
+        ],
+        "track": "same"
+      }
+    ],
+    "additional_files": ""
+  }
+}

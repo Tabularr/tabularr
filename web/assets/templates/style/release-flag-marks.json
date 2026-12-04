@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Release Flag Marks",
+  "category": "Releases",
+  "description": "Replaces enabled proper, repack, and unmet quality cutoff values with icons.",
+  "keywords": [
+    "reissue",
+    "correction",
+    "IMAX",
+    "icon only"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "rf_proper",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "proper"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-rotate",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "rf_repack",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "release",
+            "field": "repack"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-box-open",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "rf_cutoff",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "quality_cutoff_not_met"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-triangle-exclamation",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

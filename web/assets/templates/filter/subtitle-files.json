@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Subtitle Files",
+  "category": "Files",
+  "description": "Finds the separate subtitle files, which are the files whose extension is in the Subtitle group of the Extension Groups section on the Scanning settings page.",
+  "keywords": [
+    "sidecar",
+    "external",
+    "SRT",
+    "ASS"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "@subtitle"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

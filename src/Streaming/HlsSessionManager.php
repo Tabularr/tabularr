@@ -1,0 +1,346 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Streaming;
+
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Platform\HostPlatform;
+use App\Core\Process\CommandRedactor;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+
+/**
+ * Orchestrates background ffmpeg HLS streaming sessions.
+ *
+ * It owns session identity, meaning the directory key and query suffix that scope a
+ * session and the query-param parsing that produces them, plus the start sequence that
+ * ties the collaborators together. Each collaborator has one concern:
+ *
+ * - HlsPlaylistBuilder says what the m3u8 text contains.
+ * - HlsFfmpegCommandBuilder says what the encode command is.
+ * - HlsProcessSupervisor owns the detached process and its lock file.
+ * - KeyframeProber reads ground truth from the media itself.
+ *
+ * Those four are injected into FileStreamController directly as well, which uses most
+ * of them without going through this class. The manager is not a facade over them and
+ * does not grow into one. MatroskaKeyframeIndex, which lists a Matroska file's keyframes
+ * for {@see planSegmentLayout()}, is not injected into FileStreamController. Two check tasks
+ * read it too.
+ */
+final class HlsSessionManager
+{
+    /** The session file holding the {@see HlsSegmentLayout} its playlist was built from. */
+    public const string LAYOUT_FILE = '.segment_layout';
+
+    /**
+     * The session file holding the source's length in seconds, written when the session
+     * starts, so a later playlist merge does not ask for it again. A trash copy's length comes
+     * from running MediaInfo on it, which a merge on every segment request would repeat.
+     */
+    public const string DURATION_FILE = '.duration';
+
+    /**
+     * The session file whose time says when a player last asked for the session. Every playlist
+     * and segment request touches it, and so does the "still here" request an open player sends
+     * every minute while it is paused, so {@see HlsIdleSessionDuty} ends a session whose player
+     * went away without saying so.
+     */
+    public const string ALIVE_FILE = '.hls.alive';
+
+    /** Cues that average closer together than this are not a list of keyframes. */
+    private const float MIN_AVERAGE_CUE_SPACING_SECONDS = 1.0;
+
+    public function __construct(
+        private readonly LoggerInterface         $logger,
+        private readonly ResultHandler           $resultHandler,
+        private readonly HlsPlaylistBuilder      $playlistBuilder,
+        private readonly HlsFfmpegCommandBuilder $ffmpegCommandBuilder,
+        private readonly HlsProcessSupervisor    $processSupervisor,
+        private readonly MatroskaKeyframeIndex   $keyframeIndex,
+    ) {}
+
+    /**
+     * Writes the session's VOD playlist and launches ffmpeg in the background. Both
+     * hlsAsset(), for a first start, and hlsProbe(), for a warm-up, call it. Returns
+     * true when the playlist was written.
+     *
+     * The playlist follows a {@see HlsSegmentLayout} when {@see planSegmentLayout()}
+     * finds one, and is the guessed skeleton otherwise. The subject's length is asked only
+     * once the session is known to start, and is kept in {@see DURATION_FILE}.
+     */
+    public function prepareHlsSession(
+        HlsSubject $subject,
+        int    $audioTrackIndex,
+        string $sessionId,
+        string $hlsDir,
+        string $playlistPath,
+        string $lockPath,
+        ?int   $subtitleTrackIndex,
+        string $subtitleBurnProfile,
+        HlsVideoMode $videoMode = HlsVideoMode::Copy,
+    ): bool {
+        $realFilePath = $subject->path;
+        $lockHandle = $this->processSupervisor->acquireSessionLock($lockPath);
+        if (!is_resource($lockHandle)) {
+            return false;
+        }
+
+        try {
+            if ($this->processSupervisor->isSessionCanceled($hlsDir) || is_file($playlistPath)) {
+                return false;
+            }
+            $pid = $this->processSupervisor->readPidFromLock($lockPath);
+            if ($pid !== null && $this->processSupervisor->isPidRunning($pid)) {
+                return false;
+            }
+            @ftruncate($lockHandle, 0);
+            @rewind($lockHandle);
+            @fwrite($lockHandle, 'ts:' . time());
+            @fflush($lockHandle);
+
+            // Clean any leftover files from a prior session.
+            foreach ((array) glob($hlsDir . DIRECTORY_SEPARATOR . '*') as $oldFile) {
+                if ($oldFile !== false
+                    && is_file($oldFile)
+                    && basename($oldFile) !== HlsProcessSupervisor::CANCELLATION_FILE
+                    && basename($oldFile) !== '.hls.lock'
+                ) {
+                    @unlink($oldFile);
+                }
+            }
+
+            // The playlist covers the full duration so the player shows the complete
+            // seekable range immediately. The glob above skips dot files, so a layout and a
+            // length from an earlier session go here.
+            $layoutPath = $hlsDir . DIRECTORY_SEPARATOR . self::LAYOUT_FILE;
+            $durationPath = $hlsDir . DIRECTORY_SEPARATOR . self::DURATION_FILE;
+            @unlink($layoutPath);
+            @unlink($durationPath);
+            @file_put_contents(
+                $hlsDir . DIRECTORY_SEPARATOR . HlsOutputDuty::LIMIT_FILE,
+                (string) HlsOutputDuty::limitFor((int) @filesize(WindowsLongPath::forPhp($realFilePath))),
+            );
+            $layout = null;
+            $skeletonWritten = false;
+            $totalDuration = $subject->duration();
+            if ($totalDuration !== null) {
+                @file_put_contents($durationPath, number_format($totalDuration, 6, '.', ''));
+                $sidParam = $this->buildHlsQuerySuffix($sessionId, $subtitleTrackIndex, $subtitleBurnProfile, $videoMode);
+                $layout = $this->planSegmentLayout($realFilePath, $totalDuration, $subtitleTrackIndex, $videoMode);
+                if ($layout !== null && @file_put_contents($layoutPath, $layout->serialize()) === false) {
+                    $layout = null;
+                }
+                $playlist = $layout !== null
+                    ? $this->playlistBuilder->buildLayoutPlaylist($layout, $sidParam)
+                    : $this->playlistBuilder->buildSkeletonPlaylist($totalDuration, $sidParam);
+                $skeletonWritten = (bool) @file_put_contents($playlistPath, $playlist);
+            }
+
+            // Launch ffmpeg in the background.
+            $ffmpegSidecar = $hlsDir . DIRECTORY_SEPARATOR . '.ffmpeg_out.m3u8';
+            $ffmpegCmd = $this->ffmpegCommandBuilder->build(
+                $realFilePath,
+                $audioTrackIndex,
+                $hlsDir,
+                $ffmpegSidecar,
+                $subtitleTrackIndex,
+                $subtitleBurnProfile,
+                0,
+                null,
+                $videoMode,
+                $layout !== null,
+            );
+
+            $this->logger->debug('prepareHlsSession() launching ffmpeg'
+                . ' subject=' . $subject->key . ' track=' . $audioTrackIndex . ' sid=' . $sessionId
+                . ' sub=' . ($subtitleTrackIndex ?? 'none')
+                . ' burn=' . $subtitleBurnProfile
+                . ' video=' . $videoMode->value
+                . ' skeleton=' . ($skeletonWritten ? 'y' : 'n')
+                . ' layout_segments=' . ($layout?->count() ?? 'none')
+                . ' cmd=' . CommandRedactor::redact($ffmpegCmd->render()), LogChannel::HLS);
+
+            $this->processSupervisor->launchDetached($ffmpegCmd, $lockPath, $lockHandle);
+            if (HostPlatform::current()->isPosix()) {
+                $writtenPid = $this->processSupervisor->readPidFromLock($lockPath);
+                $this->logger->debug('prepareHlsSession() ffmpeg pid=' . ($writtenPid ?? 'unknown (lock not yet updated)'), LogChannel::HLS);
+            }
+
+            return $skeletonWritten;
+        } finally {
+            $this->processSupervisor->releaseSessionLock($lockHandle);
+        }
+    }
+
+    /**
+     * Decides where every segment of a new session starts, or null when that is unknown.
+     *
+     * A re-encode forces its keyframes onto the grid. A stream copy cuts at the source's
+     * keyframes, which only a Matroska index lists without reading the whole file. An index
+     * that cannot be read, or whose cues sit on most frames, leaves the layout unknown.
+     */
+    public function planSegmentLayout(string $realFilePath, float $totalDuration, ?int $subtitleTrackIndex, HlsVideoMode $videoMode): ?HlsSegmentLayout
+    {
+        if ($subtitleTrackIndex !== null || $videoMode->reencodes()) {
+            return HlsSegmentLayout::grid($totalDuration);
+        }
+        $read = $this->keyframeIndex->videoIndex($realFilePath)->log($this->resultHandler, __METHOD__);
+        $index = $read->isSuccess() ? $read->getValue() : null;
+
+        if ($index === null) {
+            return null;
+        }
+        $cues = $index->cueSeconds();
+        if ($this->cuesAreDenserThanKeyframes($cues)) {
+            $this->logger->debug('planSegmentLayout() ignores an index of ' . count($cues) . ' cues as not a keyframe list', LogChannel::HLS);
+
+            return null;
+        }
+
+        return HlsSegmentLayout::fromKeyframes($cues, $totalDuration);
+    }
+
+    /**
+     * Says whether a file's cues average under a second apart, as `--cues 0:all` writes.
+     *
+     * ffmpeg writes one segment per real keyframe. A layout with one segment per frame
+     * numbers segments ffmpeg never reaches, so a seek waits on one until the player gives up.
+     *
+     * @param list<float> $cues ascending cue times in seconds
+     */
+    private function cuesAreDenserThanKeyframes(array $cues): bool
+    {
+        $gaps = count($cues) - 1;
+
+        return $gaps > 0 && ($cues[$gaps] - $cues[0]) / $gaps < self::MIN_AVERAGE_CUE_SPACING_SECONDS;
+    }
+
+    /** The layout the session in $hlsDir was started with, or null for a skeleton session. */
+    public function loadSegmentLayout(string $hlsDir): ?HlsSegmentLayout
+    {
+        $text = @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::LAYOUT_FILE);
+
+        return $text === false ? null : HlsSegmentLayout::parse($text);
+    }
+
+    /**
+     * Returns a stable HLS directory key scoped by media/audio/session, the optional
+     * subtitle burn track, and what the session does with video.
+     *
+     * The video part appends nothing for {@see HlsVideoMode::Copy}, so only a
+     * re-encoding session gets its own directory. It needs one, because its segments
+     * differ.
+     */
+    public function buildHlsSessionKey(
+        string $subjectKey,
+        int    $audioTrackIndex,
+        string $sessionId,
+        ?int   $subtitleTrackIndex,
+        string $subtitleBurnProfile,
+        HlsVideoMode $videoMode = HlsVideoMode::Copy,
+    ): string {
+        $subKey = $subtitleTrackIndex === null ? 'snone' : ('s' . $subtitleTrackIndex);
+        $videoKey = $videoMode->reencodes() ? ('_v' . $videoMode->value) : '';
+
+        return $subjectKey . '_' . $audioTrackIndex . '_' . $sessionId . '_' . $subKey
+            . '_b' . $subtitleBurnProfile . $videoKey;
+    }
+
+    /** Whether a folder's name is one {@see buildHlsSessionKey()} gives. */
+    public static function isSessionName(string $name): bool
+    {
+        return preg_match('/^' . HlsSubject::KEY_PATTERN . '_\d+_[A-Za-z0-9_-]+_s(?:none|\d+)_b[a-z]+(?:_v.+)?$/', $name) === 1;
+    }
+
+    /**
+     * The length a session saved when it started, or null when it saved none, so a playlist
+     * merge asks the subject only for a session that started without one.
+     */
+    public function savedDuration(string $hlsDir): ?float
+    {
+        $text = @file_get_contents($hlsDir . DIRECTORY_SEPARATOR . self::DURATION_FILE);
+        if ($text === false || !is_numeric(trim($text))) {
+            return null;
+        }
+        $seconds = (float) trim($text);
+
+        return $seconds > 0 ? $seconds : null;
+    }
+
+    /** Parses optional subtitle burn-in track index from query param. */
+    public function parseSubtitleTrackParam(mixed $raw): ?int
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (!is_numeric($raw)) {
+            return null;
+        }
+        $idx = (int) $raw;
+        return $idx >= 0 ? $idx : null;
+    }
+
+    /** Parses optional subtitle burn profile from query param. */
+    public function parseSubtitleBurnProfile(mixed $raw): string
+    {
+        $mode = strtolower(trim(Cast::toString($raw ?? '')));
+        return $mode === HlsFfmpegCommandBuilder::BITMAP_BURN_PREVIEW
+            ? HlsFfmpegCommandBuilder::BITMAP_BURN_PREVIEW
+            : HlsFfmpegCommandBuilder::BITMAP_BURN_FULL;
+    }
+
+    /**
+     * Builds the query suffix used in HLS playlist segment URIs.
+     *
+     * Every parameter that scopes a session directory appears here, or the segment
+     * requests the playlist generates land in a different directory than the playlist
+     * itself came from. `vcodec` is omitted for the default {@see HlsVideoMode::Copy},
+     * so a copy session's playlist carries no video parameter.
+     */
+    public function buildHlsQuerySuffix(
+        string $sessionId,
+        ?int $subtitleTrackIndex,
+        string $subtitleBurnProfile,
+        HlsVideoMode $videoMode = HlsVideoMode::Copy,
+    ): string {
+        $parts = ['sid=' . rawurlencode($sessionId)];
+        if ($subtitleTrackIndex !== null) {
+            $parts[] = 'sub=' . rawurlencode((string) $subtitleTrackIndex);
+            $parts[] = 'burn=' . rawurlencode($subtitleBurnProfile);
+        }
+        if ($videoMode->reencodes()) {
+            $parts[] = 'vcodec=' . rawurlencode($videoMode->value);
+        }
+
+        return '?' . implode('&', $parts);
+    }
+
+    /**
+     * Parses the optional video-mode query parameters the client sends.
+     *
+     * Two shapes reach this, and both mean the same thing:
+     *
+     *  - `vcodec=h264` with `vres=720p` is what the player sends. It knows only the
+     *    preference string in {@see \App\Config\SettingsRegistry}
+     *    `ui.player_transcode_resolution`, and holds no copy of the mapping to a mode.
+     *  - `vcodec=h264_720` is what this app's own playlist URIs carry, because
+     *    {@see buildHlsQuerySuffix()} writes the resolved mode as one value.
+     *
+     * A `vcodec` that already names a size is therefore authoritative and `vres` is
+     * ignored. Without that guard every segment URI in a downscaled playlist parses back
+     * as full-size, which names a different session directory than the playlist that
+     * generated it and answers 404 per segment.
+     */
+    public function parseVideoModeParam(mixed $raw, mixed $resolution = null): HlsVideoMode
+    {
+        $mode = HlsVideoMode::fromRequestValue($raw);
+        if ($mode !== HlsVideoMode::H264) {
+            return $mode;
+        }
+
+        return HlsVideoMode::h264For($resolution);
+    }
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Family Ratings",
+  "category": "Metadata",
+  "description": "Finds titles certified for all ages or for children with parental guidance, such as G, PG, TV-Y, and TV-PG.",
+  "keywords": [
+    "kids",
+    "children",
+    "family",
+    "certification",
+    "content rating"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "certification",
+        "operator": "eq",
+        "values": [
+          "G",
+          "TV-Y",
+          "TV-G",
+          "U",
+          "L",
+          "0+",
+          "PG",
+          "TV-PG",
+          "TV-Y7",
+          "TV-Y7-FV",
+          "6+",
+          "7",
+          "10"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

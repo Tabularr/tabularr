@@ -1,0 +1,664 @@
+/* The New Subtitles page.
+   Every row of every group takes the same columns at the same widths, so the columns line up
+   down the whole list. A row keeps the Task Dashboard's padding and box column, and the cells
+   of a subtitle use Edit Subtitles' own sm- classes. A checked row keeps its place, crossed out,
+   until the list is drawn again. */
+
+/* The page padding, the gap, and the title match Staged Files'. */
+.ns-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-11);
+    max-width: var(--page-body-width);
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--space-11) var(--space-12) var(--space-13);
+}
+
+/* The title and its description at the start, New Subtitles Settings at the end. */
+.ns-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-6);
+}
+
+.ns-title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--text-emphasis);
+}
+
+.ns-sub {
+    max-width: 110ch;
+    margin: var(--space-2) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The toolbar is the list toolbar, with the filter groups at the start and the search at the end.
+   The groups stay on one line at a wide window, and below 1280 pixels they wrap while the
+   search keeps the end. */
+.ns-filters {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+.ns-filter {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.ns-filter-label {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.ns-more-count {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.ns-menu-anchor {
+    position: relative;
+    display: inline-flex;
+}
+
+.ns-menu {
+    min-width: 220px;
+}
+
+/* A language the More menu's search does not match is hidden. */
+.ns-menu .menu-item[hidden] {
+    display: none;
+}
+
+.ns-search {
+    flex: none;
+}
+
+.ns-search .search-field {
+    width: 340px;
+}
+
+.ns-notice:empty {
+    display: none;
+}
+
+/* Every row and the heading strip take the same columns at the same width, and every card is as
+   wide as the list, so the columns line up from group to group. The Source column is as wide as
+   its longest label, Checked in Edit Subtitles with its icon, because the label stays on one
+   line. The Episode column is as wide as a code and a short title, and the Alerts column takes the
+   width it left and the larger share of the spare width, so two alerts fit on one line and the
+   rest wrap under them inside the column. */
+.ns-list {
+    --ns-cols: 28px minmax(200px, 1fr) 100px 104px 80px 184px minmax(250px, 1.5fr) 270px;
+    --ns-gap: var(--space-8);
+    --ns-inset: var(--space-10);
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-9);
+}
+
+.ns-colheads,
+.ns-row {
+    display: grid;
+    grid-template-columns: var(--ns-cols);
+    column-gap: var(--ns-gap);
+}
+
+/* The strip of column names is framed like a card, so it reads as the head of every card under
+   it, and sits closer to the first card than the cards sit to each other. */
+.ns-colheads-frame {
+    margin-bottom: calc(var(--space-9) * -1 + var(--space-3));
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.ns-colheads {
+    --list-head-inset: var(--ns-inset);
+
+    align-items: center;
+}
+
+/* The heading strip's box centers in the box column, as each row's does. */
+.ns-colheads > :first-child {
+    display: flex;
+    justify-content: center;
+}
+
+/* The words Select All Shown take the place of the column names only below 960 pixels. */
+@media (width >= 960px) {
+    .ns-colheads-select {
+        display: none;
+    }
+}
+
+/* The heading is a row of its own across the card. Its box sits in the rows' box column, at the
+   same place as theirs, and the title follows it. */
+.ns-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--ns-gap);
+    padding: var(--space-5) var(--ns-inset);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.ns-group-check {
+    display: flex;
+    flex: none;
+    justify-content: center;
+    width: 28px;
+}
+
+.ns-group-text {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.ns-group-title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-lg);
+    font-weight: 700;
+}
+
+.ns-group-sub {
+    color: var(--text);
+    font-size: var(--text-md);
+}
+
+.ns-group-count {
+    flex: none;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* Every cell is pinned to the row's top, as on the Task Dashboard, and holds one fact on the
+   first line with at most one small detail under it, so the first lines and the box share a
+   line in a show's row and a movie's alike. */
+.ns-row {
+    --ns-line: 22px;
+
+    align-items: start;
+    padding: var(--space-6) var(--ns-inset);
+    border-top: 1px solid var(--border-muted);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: var(--ns-line);
+    transition: background 0.12s;
+}
+
+.ns-group-head + .ns-row {
+    border-top: 0;
+}
+
+.ns-row:hover {
+    background: var(--bg-hover);
+}
+
+.ns-row.is-selected {
+    background: var(--bg-selected);
+}
+
+/* On a selected row's wash the flags that are on take the deeper shades a selected row's icons
+   take, as Edit Subtitles' flags do, so they keep 3 to 1. */
+.ns-row.is-selected .sm-flag.is-on {
+    color: var(--accent-icon-selected);
+}
+
+.ns-row.is-selected .sm-flag--forced.is-on {
+    color: var(--accent2-icon-selected);
+}
+
+.ns-row.is-checked .ns-subtitle,
+.ns-row.is-checked .ns-episode,
+.ns-row.is-checked .ns-lang {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.ns-row.is-checked .ns-name,
+.ns-row.is-checked .ns-episode-code {
+    color: var(--text-muted);
+}
+
+.ns-cell-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--ns-line);
+}
+
+.ns-subtitle {
+    height: var(--ns-line);
+    min-width: 0;
+}
+
+/* The subtitle's title takes the Task Dashboard's task name. */
+.ns-name {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.ns-name.is-none {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.ns-copy {
+    flex: none;
+    padding: 0 var(--space-1);
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    cursor: pointer;
+}
+
+.ns-copy:hover {
+    color: var(--text);
+}
+
+.ns-episode {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ns-episode-code {
+    color: var(--text-emphasis);
+    font-variant-numeric: tabular-nums;
+}
+
+.ns-episode-title {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ns-lang {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: var(--ns-line);
+    color: var(--text);
+}
+
+.ns-flags {
+    align-items: center;
+    gap: var(--space-4);
+    height: var(--ns-line);
+    font-size: var(--text-sm);
+}
+
+.ns-source {
+    display: flex;
+    flex-direction: column;
+    color: var(--text);
+}
+
+/* Where the subtitle came from and when stay on one line each, so a row never grows a third line
+   for a label such as Already in the library. The column is sized for the longest of them. */
+.ns-source-what,
+.ns-when {
+    white-space: nowrap;
+}
+
+.ns-source-what i {
+    width: 1.25em;
+    margin-right: var(--space-2);
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.ns-when {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+}
+
+/* The provider and the score a subtitle manager recorded, under where the subtitle came from. */
+.ns-download {
+    color: var(--text);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+/* The short wait while the background has not read the subtitle manager's history yet, which sits
+   after a dot on the line of when the subtitle was listed, so the row is as high as after a read
+   that found nothing. The time stays whole, and a long date format cuts the wait short with an
+   ellipsis rather than wrap the line, because its tooltip says the whole sentence. */
+.ns-when--waiting {
+    display: flex;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ns-when--waiting > time {
+    flex: none;
+}
+
+.ns-download--waiting {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ns-download--waiting::before {
+    content: "· ";
+}
+
+/* A read no subtitle manager answered is drawn in the warning colors, so it does not read as a wait. */
+.ns-download--failed {
+    color: var(--warning-text);
+}
+
+.ns-download--failed > i {
+    color: var(--warning-icon);
+}
+
+.ns-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    min-height: var(--ns-line);
+}
+
+/* An alert is never wider than its column, so a label wider than the column wraps inside its
+   badge and never runs over the buttons. */
+.ns-alert {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.ns-ok {
+    color: var(--success-icon);
+}
+
+/* What a request to the subtitle manager is doing, or what it did, in the words of the alerts
+   column, so it wraps there beside the alerts as a note does. A request that did not end as
+   asked is one of the alerts, and a toast says why. */
+.ns-request {
+    flex: 1 1 12rem;
+    color: var(--text);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+}
+
+.ns-request--waiting {
+    color: var(--text-muted);
+}
+
+/* The buttons are taller than a line, so they center on the first line rather than start on it. */
+.ns-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-block: calc((var(--ns-line) - 28px) / 2);
+}
+
+/* Move to Trash and Delete and Blacklist show an icon alone, with the padding the buttons beside
+   them have, so they read as buttons of the same size. The icon takes a fixed width, so both are
+   as wide whatever their glyph. */
+.ns-icon-btn > i {
+    width: 1.25em;
+}
+
+/* A track's row keeps an empty space as wide as a file's Move to Trash: the button's padding, its
+   icon, and its border, at the button's font size, so Checked stays in line. */
+.ns-no-trash {
+    flex: none;
+    width: calc(2 * var(--space-5) + 1.25 * var(--text-sm) + 2px);
+}
+
+.ns-empty-action {
+    margin-top: var(--space-4);
+}
+
+/* The episode, the language, the flags, and the source share one wrapper. At a wide window it
+   takes no box, so its cells are the row's columns, and below 960 pixels it is the second line. */
+.ns-facts {
+    display: contents;
+}
+
+/* The strip in the footer of Edit Subtitles opened from a row, below both panes, so that at a
+   narrow window, where the preview slides over the tree, its buttons stay in reach. Its callout
+   runs the dialog's width above the buttons, and is absent when nothing asks for a look. */
+.ns-strip {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+/* Why the row waits again, then the alerts as the row labels them, which wrap as the column's do. */
+.ns-strip-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-width: 0;
+}
+
+/* The buttons take a row of their own below the callout: Back to New Subtitles at the far left,
+   and the rest in a group at the far right, where Checked is last. In a narrow dialog the group
+   wraps under Back to New Subtitles and stays at the right. */
+.ns-strip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.ns-strip-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+/* How many subtitles of the walk still wait, beside Checked, so the person knows whether Checked
+   moves on or closes the dialog. It is drawn in the theme's text color, because the muted color
+   reads at 4.1 to 1 on the dialog in the dark theme and 3.4 to 1 in the light one. */
+.ns-strip-left {
+    color: var(--text);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+/* The warning in the Delete dialog for a subtitle that Bazarr downloaded. */
+.ns-bazarr-note {
+    margin: 0 0 var(--space-6);
+}
+
+/* Below 1440 pixels the full columns are wider than the list, and the card would cut the Checked
+   button off at its right edge, so the columns narrow and where a subtitle came from takes the
+   size of when, so its longest label still fits its column on one line. The buttons keep their
+   names, which a window of 1366 pixels has the room for, and the subtitle's column stays wide
+   enough for External Subtitle. */
+@media (width < 1440px) {
+    .ns-list {
+        --ns-cols: 28px minmax(200px, 1fr) 76px 84px 76px 160px minmax(120px, 1.5fr) 270px;
+        --ns-gap: var(--space-6);
+        --ns-inset: var(--space-8);
+    }
+
+    .ns-source-what {
+        font-size: var(--text-caption);
+    }
+}
+
+/* Compact, below 1280 pixels: the toolbar wraps and the buttons show their icons alone, so
+   their column narrows to four icon buttons, which a subtitle that Bazarr can blacklist shows. */
+@media (width < 1280px) {
+    .ns-filters {
+        flex-wrap: wrap;
+        row-gap: var(--space-3);
+    }
+
+    .ns-list {
+        --ns-cols: 28px minmax(0, 1fr) 76px 84px 76px 160px minmax(120px, 1.5fr) 170px;
+    }
+
+    .ns-btn-label {
+        display: none;
+    }
+
+    .ns-search .search-field {
+        width: 280px;
+    }
+}
+
+/* Narrow, 720 to 959 pixels, as the Task Dashboard reorganizes its rows: the column names go,
+   and a row takes two lines. The first holds the box, the subtitle, its alerts, and the
+   buttons, which show their icons alone. The second holds the episode, the language, the
+   flags, and the source, in the order the columns had. */
+@media (width < 960px) {
+    .ns-head {
+        flex-direction: column;
+        gap: var(--space-4);
+    }
+
+    .ns-search {
+        flex-basis: 100%;
+    }
+
+    .ns-search .search-field {
+        width: 100%;
+    }
+
+    .ns-colheads {
+        grid-template-columns: 28px minmax(0, 1fr);
+    }
+
+    .ns-colheads > .list-head__name {
+        display: none;
+    }
+
+    /* A list nobody selects from, such as Ignored, has nothing left in the strip, so it goes. */
+    .ns-colheads-frame--plain {
+        display: none;
+    }
+
+    .ns-group-head {
+        gap: var(--space-6);
+    }
+
+    .ns-group-title {
+        font-size: var(--text-md);
+    }
+
+    .ns-group-sub {
+        font-size: var(--text-sm);
+    }
+
+    .ns-row {
+        grid-template-areas:
+            "check sub   alerts actions"
+            "check facts facts  facts";
+        grid-template-columns: 28px minmax(0, max-content) minmax(0, 1fr) auto;
+        gap: var(--space-2) var(--space-6);
+    }
+
+    .ns-cell-check {
+        grid-area: check;
+    }
+
+    .ns-subtitle {
+        grid-area: sub;
+    }
+
+    .ns-alerts {
+        grid-area: alerts;
+        justify-content: flex-end;
+    }
+
+    .ns-actions {
+        grid-area: actions;
+    }
+
+    .ns-btn-label {
+        display: none;
+    }
+
+    .ns-facts {
+        display: flex;
+        flex-wrap: wrap;
+        grid-area: facts;
+        align-items: center;
+        gap: var(--space-1) var(--space-8);
+        min-width: 0;
+        color: var(--text-muted);
+        font-size: var(--text-caption);
+        line-height: 1.5;
+    }
+
+    .ns-facts > * {
+        height: auto;
+    }
+
+    .ns-episode,
+    .ns-source {
+        flex-direction: row;
+        align-items: baseline;
+        gap: var(--space-3);
+    }
+
+    .ns-episode:empty {
+        display: none;
+    }
+
+    .ns-episode-code {
+        font-weight: 600;
+    }
+
+    .ns-episode-title,
+    .ns-when,
+    .ns-download {
+        font-size: inherit;
+        line-height: inherit;
+    }
+
+    .ns-lang,
+    .ns-source {
+        color: var(--text);
+    }
+
+    .ns-flags {
+        gap: var(--space-3);
+        font-size: var(--text-caption);
+    }
+
+    .ns-source-what i {
+        width: auto;
+        margin-right: var(--space-2);
+    }
+}

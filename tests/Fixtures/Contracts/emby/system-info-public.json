@@ -1,0 +1,28 @@
+{
+    "product": "emby",
+    "case": "system-info-public",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The one route both servers answer identically and without a credential — identity discovery cannot fail on the auth-header divergence JellyfinFamilyAuth papers over.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/System/Info/Public",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:14 GMT"
+        },
+        "body": {
+            "LocalAddresses": [],
+            "RemoteAddresses": [],
+            "ServerName": "[redacted]",
+            "Version": "4.9.5.0",
+            "Id": "[redacted]"
+        }
+    }
+}

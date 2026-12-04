@@ -1,0 +1,175 @@
+/* The app's help tooltip and its pinned sibling, the help popover, both placed by
+   app/tooltip.js through app/popover-anchor. One element of each serves the whole
+   page, so these rules are written once and never per feature.
+
+   Positioning is the script's: it sets position, left, top or bottom and z-index as
+   a fixed layer, which is what lets a tooltip on a control inside a scrolling modal
+   body escape that body's overflow clip. --arrow-x is the trigger's midpoint in this
+   element's own pixels, so the arrow keeps pointing at the icon after the viewport
+   clamp has moved the panel sideways. */
+
+.tooltip {
+    /* Fixed positioning shrinks the box to fit whatever room is left to the right of where
+       it currently sits, so a tooltip measured near the right edge is narrower than its
+       max-width, wraps further than it should, and is then centered at that wrapped width.
+       `max-content` makes the measurement the text's own. */
+    width: max-content;
+    max-width: 280px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-6);
+    background: var(--bg-elevated);
+    box-shadow: 0 var(--space-4) 16px var(--shadow);
+    color: var(--text);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+
+    /* A path or a long name has no space to wrap at, and would run past max-width. */
+    overflow-wrap: anywhere;
+
+    /* A line break in `data-tooltip` starts a new line, so one tooltip can list several
+       states, as the row status lane's does. */
+    white-space: pre-line;
+
+    /* It never traps the cursor. A tooltip that takes the pointer flickers, because
+       the mouseout that would hide it fires the moment the panel slides under the
+       cursor. */
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+}
+
+.tooltip.is-visible {
+    opacity: 1;
+}
+
+/* Over an option of an open menu the tooltip is a popover, so it is drawn in the top layer
+   above the menu. The browser's own popover rules center it in the window, clip its arrow,
+   and size its height, and the script's position replaces all three. */
+.tooltip[popover] {
+    inset: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+}
+
+/* The arrow, a rotated corner of the panel so its two visible edges carry the same
+   border and background as the panel itself. `is-below` is the tooltip sitting under
+   its trigger, which is the default side; without it the panel flipped above and the
+   arrow moves to the bottom edge. */
+.tooltip::after,
+.help-popover::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--arrow-x, 50%) - var(--space-3));
+    width: calc(2 * var(--space-3));
+    height: calc(2 * var(--space-3));
+    background: var(--bg-elevated);
+    transform: rotate(45deg);
+}
+
+.tooltip.is-below::after,
+.help-popover.is-below::after {
+    top: calc(-1 * var(--space-3));
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+}
+
+.tooltip:not(.is-below)::after,
+.help-popover:not(.is-below)::after {
+    bottom: calc(-1 * var(--space-3));
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+
+/* The pinned form, for help that runs longer than a hover. It reads as opened rather
+   than hovered through the accent border, the shape the library panel chips already
+   use, and it takes the pointer because it may carry a link. */
+.help-popover {
+    width: 300px;
+    max-width: calc(100vw - 2 * var(--space-9));
+    border: 1px solid var(--accent-border-muted);
+    border-radius: var(--radius-lg);
+    padding: var(--space-6) var(--space-7);
+    background: var(--bg-elevated);
+    box-shadow: 0 var(--space-4) 16px var(--shadow);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.help-popover::after {
+    border-color: var(--accent-border-muted);
+}
+
+.help-popover__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-5);
+    margin-bottom: var(--space-4);
+}
+
+.help-popover__title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.help-popover__close {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    padding: var(--space-1);
+    font-size: var(--text-md);
+    line-height: 1;
+}
+
+.help-popover__close:hover {
+    color: var(--text-emphasis);
+}
+
+.help-popover__close:focus-visible {
+    outline: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+/* One entry of a list inside a popover body. The body is phrasing content, because
+   half of these icons sit inside a <label>, so a line is a span that behaves like a
+   block rather than a <li>. */
+.help-popover-line {
+    display: block;
+}
+
+.help-popover-line + .help-popover-line {
+    margin-top: var(--space-3);
+}
+
+/* The thin ring beside a control whose help is longer than a hover holds. It is a button, because
+   it may sit inside a `<label>` and a click on anything else there activates the label's own
+   control. STYLE_GUIDELINES "Help widgets" sets which help it carries. */
+.help-icon {
+    display: inline-flex;
+    align-items: center;
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: var(--text-muted);
+    cursor: help;
+    font-size: var(--text-xs);
+    vertical-align: middle;
+}
+
+.help-icon:hover,
+.help-icon[aria-expanded="true"],
+.help-icon:focus-visible {
+    color: var(--text-emphasis);
+}
+
+.help-icon:focus-visible {
+    outline: none;
+    border-radius: var(--radius-md);
+    box-shadow: var(--ctl-focus-shadow);
+}

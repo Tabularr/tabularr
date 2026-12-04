@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Files\MediaFileRepository;
+use App\Library\FileUse\WriterHandoverRegistry;
+use App\Library\Services\WorkFolderService;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\LaunchOptionSanitizer;
+use App\Tasks\Execution\QueuedJobGate;
+use App\Tasks\Execution\Support\StoppedRunEvent;
+use App\Tasks\Execution\Support\TaskEndNotifier;
+use App\Tasks\Execution\TaskConnectionPreflight;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskPresetRepository;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskToolPreflight;
+use App\Tasks\Execution\TaskWorkerLauncher;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\Library\TaskFirstScanGateFactory;
+use Tests\Support\LibraryPathGuardFactory;
+use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\StoppedRunLogs;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\ToolAvailabilityFactory;
+
+/**
+ * Which waiting job a launch joins, over real `jobs` rows.
+ *
+ * A launch that joins a job is never run itself, so the job must do all the launch asked for:
+ * wait until the launch's files settle, and know the file its caller has finished writing.
+ */
+#[AllowMockObjectsWithoutExpectations]
+final class TaskHandlerJoinTest extends TestCase
+{
+    use AssertsResults;
+
+    private const string FOLDER = '/media/Movies/Mother (2009)';
+    private const string FILE = self::FOLDER . '/Mother (2009).en.srt';
+
+    private SqliteConnection $db;
+    private TaskHandler $handler;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $logger = self::createStub(LoggerInterface::class);
+        (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
+        (new RuntimeSchema())->ensure($this->db);
+        $factory = new SqliteRunnerFactory();
+        $results = new ResultHandler($logger);
+        $registry = new TaskRegistry();
+        $queue = new TaskQueueRepository($main, $factory, $logger, $registry, $results, sameFile: new \App\Core\Files\SameFileOnDisk(null));
+        $lifecycle = new TaskJobLifecycleRepository(new SystemMonotonicClock(), $main, $factory, $logger, $queue, new JobListedFileRepository($main, $factory, $logger), self::createStub(TaskEndNotifier::class), StoppedRunLogs::inDirectory(), self::createStub(StoppedRunEvent::class), self::createStub(\App\Tasks\Execution\Support\ClosingRunUpdate::class), self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class));
+        $gate = self::createStub(QueuedJobGate::class);
+        $gate->method('claimNextEligible')->willReturn(null);
+        $config = self::createStub(Config::class);
+        $config->method('settingInt')->willReturn(4);
+        $publisher = self::createStub(MercurePublisher::class);
+        $publisher->method('publishJobQueued')->willReturn(Result::success());
+
+        $this->handler = new TaskHandler(
+            $registry,
+            new TaskJobRepository(new SystemMonotonicClock(), $main, $factory, $logger, $results, $registry),
+            $lifecycle,
+            $queue,
+            self::createStub(TaskPresetRepository::class),
+            self::createStub(TaskWorkerLauncher::class),
+            self::createStub(MediaFileRepository::class),
+            $results,
+            $logger,
+            $publisher,
+            $config,
+            $gate,
+            new TaskToolPreflight(ToolAvailabilityFactory::configured()),
+            new TaskConnectionPreflight(StubConnectionRegistry::allScanProviders()->providers()),
+            TaskFirstScanGateFactory::none(),
+            LibraryPathGuardFactory::withRoots(['/media']),
+            FixedWritePolicy::readAndWrite(),
+            new LaunchOptionSanitizer($logger),
+            self::createStub(WorkFolderService::class),
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    /**
+     * @param list<string> $paths
+     * @return array<string, mixed>
+     */
+    private static function input(array $paths, bool $handover): array
+    {
+        return [
+            'task_key' => TaskKeys::of(CleanSubtitleFiles::class),
+            'target_paths' => $paths,
+            'trigger_source' => 'bazarr',
+            'writer_handover' => $handover,
+            'options' => [],
+        ];
+    }
+
+    /** @param Result<mixed> $launched */
+    private static function jobIdOf(Result $launched): int
+    {
+        return Cast::toInt(Cast::toStringKeyedArray(self::assertSucceeded($launched))['job_id'] ?? 0);
+    }
+
+    /** @param list<string> $paths */
+    private function launchNow(array $paths, bool $handover = false): int
+    {
+        return self::jobIdOf($this->handler->launch(self::input($paths, $handover)));
+    }
+
+    private function launchAfterTheWait(): int
+    {
+        return self::jobIdOf($this->handler->launchDelayed(self::input([self::FOLDER], false), SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_SECONDS));
+    }
+
+    private function queuedSecondsAgo(int $jobId, int $seconds): void
+    {
+        self::assertTrue($this->db->exec(sprintf("UPDATE jobs SET queued_at = '%s' WHERE id = %d", DbClock::fromTimestamp(time() - $seconds), $jobId)));
+    }
+
+    /** A job that may start now would reach the file too early, so the folder's launch waits on its own. */
+    public function testAFolderThatWaitsNeverJoinsAJobNobodyDelayed(): void
+    {
+        $now = $this->launchNow([self::FOLDER]);
+
+        $waiting = $this->launchAfterTheWait();
+
+        self::assertNotSame($now, $waiting);
+        self::assertNotNull($this->db->querySingle('SELECT not_before FROM jobs WHERE id = ' . $waiting));
+    }
+
+    /** The second of two waiting folders joins the first, whatever else waits for the folder. */
+    public function testARepeatJoinsTheFolderThatWaits(): void
+    {
+        $this->launchNow([self::FOLDER]);
+        $waiting = $this->launchAfterTheWait();
+
+        self::assertSame($waiting, $this->launchAfterTheWait());
+        self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+    }
+
+    /**
+     * The cap starts a job before a late call's files settle, so that call is a job of its own,
+     * and the calls after it join that one.
+     */
+    public function testACallPastTheCapIsAJobOfItsOwn(): void
+    {
+        $first = $this->launchAfterTheWait();
+        $this->queuedSecondsAgo($first, SettingsRegistry::WEBHOOK_DIRECTORY_SETTLE_CAP_SECONDS - 30);
+        self::assertTrue($this->db->exec(sprintf("UPDATE jobs SET not_before = '%s' WHERE id = %d", DbClock::fromTimestamp(time() + 30), $first)));
+
+        $late = $this->launchAfterTheWait();
+
+        self::assertNotSame($first, $late);
+        self::assertSame($late, $this->launchAfterTheWait());
+        self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+    }
+
+    /** A caller that wrote the file again vouches for what it wrote, so the job it joins does too. */
+    public function testAJoinedJobVouchesForTheFileAsTheNewestCallLeftIt(): void
+    {
+        $first = $this->launchNow([self::FILE], handover: true);
+        $this->queuedSecondsAgo($first, 600);
+
+        self::assertSame($first, $this->launchNow([self::FILE], handover: true));
+
+        self::assertTrue($this->vouches($first, self::FILE, time()));
+    }
+
+    /** A job its caller vouched for nothing on takes the declaration of the launch that joins it. */
+    public function testAJoinedJobTakesTheDeclaration(): void
+    {
+        $first = $this->launchNow([self::FILE]);
+
+        self::assertSame($first, $this->launchNow([self::FILE], handover: true));
+
+        self::assertTrue($this->vouches($first, self::FILE, time()));
+    }
+
+    /** A declaration names one file, and a job on several would spread it, so the launch queues its own. */
+    public function testALaunchThatVouchesForOneFileJoinsNoJobOnSeveral(): void
+    {
+        $several = $this->launchNow([self::FILE, self::FOLDER . '/Other.srt'], handover: true);
+        $this->queuedSecondsAgo($several, 600);
+
+        $own = $this->launchNow([self::FILE], handover: true);
+
+        self::assertNotSame($several, $own);
+        self::assertTrue($this->vouches($own, self::FILE, time()));
+        self::assertFalse($this->vouches($several, self::FOLDER . '/Other.srt', time()));
+    }
+
+    /** A launch that vouches for nothing leaves the job's own declaration as it was. */
+    public function testALaunchThatVouchesForNothingRenewsNothing(): void
+    {
+        $first = $this->launchNow([self::FILE], handover: true);
+        $this->queuedSecondsAgo($first, 600);
+
+        self::assertSame($first, $this->launchNow([self::FILE]));
+
+        self::assertFalse($this->vouches($first, self::FILE, time()));
+        self::assertTrue($this->vouches($first, self::FILE, time() - 600));
+    }
+
+    /** Whether the job's run takes a file changed at `$mtime` for one its caller finished. */
+    private function vouches(int $jobId, string $path, int $mtime): bool
+    {
+        $row = $this->db->querySingle('SELECT writer_handover, target_paths_json, queued_at FROM jobs WHERE id = ' . $jobId, true);
+        self::assertIsArray($row);
+        $registry = new WriterHandoverRegistry();
+        $registry->initializeFromJob(
+            Cast::toBool($row['writer_handover']),
+            Cast::toStringList(json_decode(Cast::toString($row['target_paths_json']), true)),
+            Cast::toString($row['queued_at']),
+        );
+
+        return $registry->isHandedOver($path, $mtime);
+    }
+}

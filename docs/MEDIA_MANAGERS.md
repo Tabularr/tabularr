@@ -1,0 +1,537 @@
+---
+covers:
+  - src/MediaManager
+  - src/Connections/Servarr
+  - src/Tasks/User/Manage/AskConnectionsToRescan.php
+  - src/Tasks/User/Rename/AbstractMediaManagerRename.php
+  - src/Tasks/User/Rename/RenameFilesInMediaManager.php
+  - src/Tasks/User/Rename/MediaManagerRenameLauncher.php
+  - task:eb7dd9e5
+  - task:cff71ed8
+  - task:0a44d5f0
+  - setting:tasks.default_rename_in_media_manager
+---
+
+# Media managers
+
+A media manager is an app that owns a library's wanted state: it monitors titles, imports
+files, and renames them. Sonarr, Radarr, and Lidarr are the media managers the app connects to,
+all three through the Servarr adapter in `App\Connections\Servarr`. The app reads their data
+into satellite rows beside its own titles, asks them to rescan what it changed, and lets them
+rename files. [CONNECTIONS.md](CONNECTIONS.md) has the ports, and "How Sonarr and Radarr find a
+title" there has the matching.
+
+## The role and the adapter
+
+An identifier names the role when it would still be true for a media manager that does not
+speak the Servarr API. Otherwise it names the adapter.
+
+| Names the role | Names the adapter |
+|---|---|
+| The `mediamanager_*` tables and `App\MediaManager` | The Servarr API clients and `ServarrTypeMeta` |
+| The update a file operation sends to the owning manager | The sync that maps API payloads to rows |
+| Coverage and statistics of manager rows | Custom formats, which only the Servarr API has |
+| `ConnectionRole::MediaManager` | `ServarrWebhookReader`, which reads the bodies Sonarr and Radarr post to a trigger |
+| The task option `rename_in_media_manager` | The scan gate `force-populate-servarr` and the precedence source `servarr` |
+
+Text a person reads follows the same split. An action aimed at one title's owner names the
+service, as "Remove from Radarr". Text about the role says "media manager", as "Rename in Media
+Managers". The precedence source reads "Sonarr, Radarr, Lidarr". "*arr" and "Servarr" never
+appear in the UI.
+
+A media manager bound to its first library path queues Get Latest from Media Managers over the
+libraries it then serves. A library a manager has not been asked about is owed a read of each of
+its titles the manager holds no row for at the next plain scan of that library, see LIBRARY_SCAN_CONTRACT.md
+[A connection added after a library's first scan](LIBRARY_SCAN_CONTRACT.md#a-connection-added-after-a-librarys-first-scan).
+
+An answer read into memory may be 128 MB, `SERVARR_RESPONSE_MAX_BYTES`, because a list such as
+Lidarr's albums covers a whole library. The bulk catalog streams to a temporary file, under the
+4 GB every streamed answer has. A longer answer fails the read with a sentence that names the
+limit, and the worker goes on. The scan's history lookup reads pages of 5,000 records and has
+its own smaller limit of 32 MB a page, `SERVARR_HISTORY_LOOKUP_MAX_BYTES`, past which it leaves
+the page's titles to the catalog without an error, as step 3 of CONNECTIONS.md "How Sonarr and
+Radarr find a title" describes. After the first lookup by the ID in a folder name that a manager
+does not answer, as a Radarr that cannot reach TMDB does after about five seconds, the pass asks
+that manager no more such lookups and finds its other titles in the history and the catalog, as
+the same section says.
+
+A pass that could not read some titles names them in one info line after its closing counts,
+the first `MediaManagerSyncStats::FAILURES_NAMED` with the reason for each, such as that the
+manager lists no title in the folder or did not answer, and then counts the rest.
+
+A scan of some folders asks only the managers a library path over them is assigned to, so Lidarr
+takes no part in a scan of a movie folder. The decision reads the assignments and sends no
+request. See LIBRARY_SCAN_CONTRACT.md
+[A scan asks only the media managers its folders are assigned to](LIBRARY_SCAN_CONTRACT.md#a-scan-asks-only-the-media-managers-its-folders-are-assigned-to).
+
+A scan over selected paths downloads no catalog and no Lidarr artist list for a title outside
+the libraries it holds whole, because both list every title the service holds. A title there that
+neither its stored ID, the ID in its folder name, nor the history finds is left unanswered, so
+nothing records that the service does not hold it, and its owed read stays due for the next run
+that covers its library. A library whose every path the scan holds is read as a scan of every
+library reads it, catalog included. `processTitles()` takes the titles the catalog may answer as
+`$catalogFence`, which `syncChangedTitlesForScan()`, `syncForceForScan()`, and `syncOwedTitles()`
+set to the part of the scan's fence that holds whole libraries, and which `syncQuick()` sets to
+hold nothing for one folder. See LIBRARY_SCAN_CONTRACT.md
+[A scan over selected paths stays inside them](LIBRARY_SCAN_CONTRACT.md#a-scan-over-selected-paths-stays-inside-them)
+and [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-library).
+
+## The satellite tables
+
+| Table | One row per | Holds |
+|---|---|---|
+| `mediamanager_titles` | Title and connection, `UNIQUE(media_title_id, connection_id)` | The item's remote ID, names, IDs, monitored state, quality profile, ratings and, for Sonarr 5, `episode_order`, `episode_order_name`, and `metadata_language` |
+| `mediamanager_volumes` | Volume and connection | The season's or disc's monitored state, its `volume_number` as the media manager numbers it, and for Sonarr the season's `episode_file_count`, `total_episode_count`, and `size_on_disk` |
+| `mediamanager_entries` | Entry and connection | The episode's or track's remote ID, title, dates, monitored state, and MusicBrainz IDs, and its `volume_number` and `entry_number` as the media manager numbers them. A Lidarr track number that is not a number, such as a vinyl side's `A1`, leaves `entry_number` null |
+| `mediamanager_files` | File, a unique index on `media_file_id` | The file record's remote ID, release group, languages, quality, custom format score, and edition |
+| `mediamanager_tags` | Remote tag and connection | The connection's tag catalog, with the settings each tag is used by |
+| `mediamanager_auto_tag_rules` | Rule and connection | The connection's auto tagging rules, as the tag refresh last read them. The app never edits a rule. |
+| `mediamanager_title_absences` | Title | That the title was offered to its media manager and came back unmatched, or that the item it would hold is held at the title `held_by_media_title_id` names. A pass that gets the same answer again writes nothing, so `probed_at` says since when the answer has held |
+| `mediamanager_owed_paths` | Title and connection | The new folder of a title that moved while Sonarr or Radarr did not answer, with the folder the service held it at, until the folder is sent |
+| `media_title_folder_choices` | Title | A folder name the user keeps on purpose, with the ID the media manager held then, which Find Renamed Title Folders then lists only when the ID changes. It is user data, so no sync or connection purge touches it |
+| `mediamanager_custom_formats`, `mediamanager_file_custom_formats` | Format and connection, file and format | Custom formats and each file's formats in order |
+| `runtime.mediamanager_artist_folders` | Folder, artist, and connection | Lidarr's artist folder index, a cache |
+| `runtime.mediamanager_owed_reads` | Title folder | A read a scan owes the title after it changed a file of it, until a read answers for every live media file the service can list, with the reads counted and the rescan asked and finished. [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) states the backoff |
+| `runtime.mediamanager_rescan_holds` | Title folder and connections asked | When a title's rescan was first held back for a file in use. `runtime.mediamanager_rescan_hold_runs` has the runs that hold it or are queued to look again |
+
+- The tables are one family named by the role, told apart by `service`, the type of the
+  connection that wrote the row. A table per service would repeat the media table's joins,
+  filter groups, column groups, merge joins, and statistics for every service, and filling
+  `servarr_*` tables with another manager's rows would make every query name the wrong thing.
+- A table whose rows are one adapter's own concept keeps that adapter's name. Custom formats
+  exist only in the Servarr API, and the artist folder index exists only for Lidarr.
+- Every remote ID is `TEXT`, because other media managers issue string IDs. A site that orders
+  or compares remote IDs casts them to `INTEGER`, and the Servarr adapter reads an ID back as an
+  int before it builds an API path.
+- A column that means the same thing as a `mediaserver_*` column carries the same name, so the
+  precedence merge maps one vocabulary. Lidarr's `foreign*` IDs take the MusicBrainz names
+  `media_titles` uses.
+- A file has one manager row. Two managers holding one file would need a winning-row rule for
+  files.
+- The merge, the Media Table, a rename, the statistics, and matching read a title's, a season's,
+  and an episode's manager row through `MediaManagerWinningRow`, which reads only a connection in
+  use, so the row of a connection that is off or deleted gives the title nothing while it stays
+  stored, and a toggle owes a merge of every title the connection holds. A read of a connection's
+  own rows, as the Sources tab makes, passes `everyConnection`. METADATA_SOURCES.md
+  [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) has the whole rule.
+- The rows mirror the manager and a sync refills them. A deleted key that is added again as another
+  type loses them through `MediaManagerConnectionPurge`, and a connection that is deleted or cleared
+  through `MediaManagerDataPurge`, see CONNECTIONS.md [Deleting a connection's data](CONNECTIONS.md#deleting-a-connections-data).
+- Sonarr's season figures come from each season's `statistics` in the series listing, which the
+  sync already reads, so they cost no request. `totalEpisodeCount` counts every episode Sonarr
+  lists for the season and changes only when that list changes, and `episodeFileCount` counts the
+  episodes with a file. Measured on all 227 seasons of lab guest 687 with Sonarr 4.0.20 on 2026-12-01.
+  `episodeCount` is not stored, because it counts the episodes with a file or monitored and aired
+  by now, so it moves with the clock while no row changes.
+- A sync writes an existing `mediamanager_entries` or `mediamanager_volumes` row only when a value
+  differs from the stored one, through `UpsertChangeGuard`, so a repeat read keeps its stamps. A
+  `mediamanager_titles` row is stamped on every read, because `remote_updated_at` there records
+  when a sync last finished the title.
+- A title whose files are all gone keeps its rows as a record of what it was, whether or not its
+  manager still holds the item. A title whose folder moved to another library takes its rows with
+  it, see MEDIA_IDENTITY.md
+  [A title folder moved outside the app keeps its title](MEDIA_IDENTITY.md#a-title-folder-moved-outside-the-app-keeps-its-title).
+- Sonarr's episode sync writes each episode's absolute number onto its entry, and then joins the
+  title's videos named in absolute numbers, as `Show - 076 - Title.mkv`, that a scan left on an item of
+  their own, see MEDIA_IDENTITY.md
+  [A video named in absolute numbers joins Sonarr's episodes](MEDIA_IDENTITY.md#a-video-named-in-absolute-numbers-joins-sonarrs-episodes).
+- Sonarr puts a file on the episode of its number in its own order, so where the file's own name names
+  another episode, the episode map reads the file's name and the merge leaves Sonarr's name, date, and
+  plot out of that episode, as METADATA_PROVIDERS.md [The episode map](METADATA_PROVIDERS.md#the-episode-map) says.
+- `mediamanager_owed_paths` is the one table here that holds a write to the manager rather than a
+  copy of it, and a sync sends its rows rather than refilling them.
+  [CONNECTIONS.md](CONNECTIONS.md) says when a row is sent and when it is dropped.
+
+### The collection
+
+`mediamanager_titles.collection` is the name of the collection Radarr puts a movie in, `collection.title`
+of a movie's answer, which the app reads anyway. Radarr leaves the title out of some answers, and those
+movies hold none. The bulk catalog keeps the name alone. Sonarr and Lidarr have no collections.
+
+### The dates
+
+Each date holds what its label says, read from the field below.
+
+| Column | Sonarr | Radarr | Lidarr |
+|---|---|---|---|
+| `mediamanager_titles.release_date` | `firstAired` | `inCinemas`, the premiere | The album's `releaseDate` |
+| `mediamanager_titles.home_release_date` | | `releaseDate`, the first of the digital and physical releases | |
+| `mediamanager_titles.remote_added_at` | The series' `added` | The movie's `added` | The earliest `dateAdded` of the album's track files |
+| `mediamanager_titles.status` | The series' `status` | The movie's `status` | Empty |
+| `mediamanager_entries.release_date` | `airDate` | | |
+
+- An episode's date is `airDate`, the day it aired in the network's own calendar, which TheTVDB
+  and the media servers show. `airDateUtc` is an instant, and its UTC day is a day off for an
+  evening broadcast in the Americas or a morning one in Asia, so it is not stored.
+- A movie Radarr holds no premiere for has no release date of Radarr's, and the merge takes a
+  media server's or a metadata provider's. Radarr's home release never stands in for it.
+- Lidarr's album resource has no added date or status of its own. The artist's would date every
+  album to the day the artist was added.
+- Lidarr sends `0001-01-01T00:00:00Z` for an album with no release date, so a date whose year is
+  below 1000 is stored as no date and no year. The merge then takes the year of a media server or
+  a metadata provider, and otherwise keeps the year the scan read from the folder name.
+
+## API versions
+
+The app speaks `/api/v3` to Sonarr and Radarr, and `/api/v1` to Lidarr, from
+`ServarrTypeMeta::$apiVersion`. Sonarr 5 still serves every v3 route the app calls, with the
+same fields Sonarr 4 gives plus fields it adds. A `PUT` sends back the record it read, so the
+added fields survive a write. The one v5 route the app calls is an episode order change, which
+[MEDIA_MANAGER_TITLE_EDIT.md](MEDIA_MANAGER_TITLE_EDIT.md) describes.
+
+Radarr 6 and Radarr 7 both serve `/api/v3`. Measured in the lab on 7.0.3, Radarr 7 answers every
+read and write the app makes and sends the same webhook payloads. It answers a create with 201
+and an update with 202, and the app takes any status below 400 as success. Its added fields
+are `mediaInfo.audioStreams`, `mediaInfo.subtitleStreams`, and `statistics.movieFileQualities`,
+and the app reads none of them.
+
+Each type and version numbers its own languages. Radarr's 26 is Hindi and Sonarr's is Arabic,
+Sonarr 5 adds Irish as 53 and Radarr 7 as 58, and Sonarr 4 lists nothing above 46. A file
+language is read by its name, and a language edit sends only IDs from the instance's own
+`GET /language`, read once per title. An ID the instance does not list breaks it. Measured on
+Radarr 6.3, the edit answered 500 and stored the ID anyway, and every movie read answered 500
+afterwards. `tests/Fixtures/Servarr/*-languages.json` holds each version's list as measured.
+
+Three languages have a regional variant on both types: Portuguese (Brazil), Spanish (Latino)
+and Flemish beside Portuguese, Spanish, and Dutch. The app reads a variant as its language's
+ISO 639-1 code. An edit keeps the IDs the file's record already holds for a language, so a
+variant stays itself, and a language new to the record takes the ID listed under its own name.
+Neither type lists Norwegian Bokmål or Nynorsk, so a track tagged `nb` or `nn` is sent and
+compared as Norwegian.
+
+### Answers the app does not take
+
+- A stored ID is read again before a write that names only the ID. The apps number their items
+  from one upward, so a restored or rebuilt database can hold another title under an ID a
+  satellite row or a trash record stores, and a URL that now points at another instance does the
+  same. A tag push holds each item against the row's provider ID, as
+  [TITLE_TAG_SYNC.md](TITLE_TAG_SYNC.md) says. A restore monitors an episode, a movie, or an album
+  again only when `ServarrMonitorClient::folderOf()` answers a folder that holds the restored
+  path, and otherwise leaves it unmonitored and says so in the restore's log. Delete Title removes
+  a Lidarr album only when `LidarrAlbumClient::findAlbum()` answers the stored ID with the
+  `foreignAlbumId` the row stores, and fails before any file moves when it answers another album.
+  Sonarr and Radarr removals hold the item against the title's folder instead.
+- A 404 for one title or album is a title already gone only when the same address answers
+  `GET /system/status` with the app's own `appName` in that run. A URL base that no longer
+  matches, and a proxy in front, answer 404 for what they do not know.
+  `AbstractServarrClient::answersAsItself()` asks once per `ServarrContext`, and every read of
+  one title, Delete Title's delete, and Lidarr's album delete take a 404 through it. Otherwise
+  the 404 is a failure like a request that went unanswered.
+- A list read that comes back 200 with a JSON object is a failed read, not an empty list, because
+  a proxy or an error page answers so and an empty tag catalog, track file list, or history would
+  empty what the app holds. `getJsonList()` and the `$lists` batch read hold every list the app
+  reads to a JSON list, and the webhook lookup before Add Webhook does the same, so no second
+  webhook is added.
+- A save of a webhook that runs out `SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS` is a test the app
+  could not finish, because Sonarr and Radarr send a test message to the webhook's URL before
+  they save it. `ServarrWebhookSetup` gives that failure the reason
+  `MediaManagerWebhookSaveFailure::TestUnanswered` and names the URL's port, which a firewall on
+  the computer that runs Tabularr most often holds. `SetupTriggers::moveToPort()` lists those apps
+  as held, apart from the ones that refused or did not answer, so the Status note can name the
+  firewall once for all of them. It lists the connections it asked whose webhook calls no former
+  port now as reached, and `PortChangeNotice` keeps them until every app answered, so the Status
+  item names only the apps that are left and the next move asks only those.
+- A save whose test reached nothing at the webhook's address, or reached a server that refused it,
+  gets the reason `MediaManagerWebhookSaveFailure::TestFailed`, so the trigger wizard can tell an
+  app that cannot reach Tabularr at that address from one that refused the save for a reason of its
+  own. Every message about a save names only the scheme, host, and port of the webhook's URL, which
+  `UrlRedactor::origin()` gives, because the rest of a trigger's URL names the trigger.
+- `MediaManagerWebhookSetup::webhooks()` lists an app's Webhook connections with their URLs, and
+  `remove()` deletes one. The trigger wizard counts a webhook as one Tabularr added for a trigger
+  when its name is one the wizard or Setup gives and its URL carries the trigger's own segment, so
+  Add to Sonarr finds the webhook it added before, and deleting the trigger removes it. A webhook
+  under another name whose URL carries the segment, and each turned-off connection of the app,
+  which is not asked, get an error line in the delete's answer that says where to remove it.
+- The app's test of a webhook sends the webhook's password, which is the trigger's token, to its
+  address, so Add to Sonarr, `SetupTriggers` and the port move first call `AppReachCheck::reach()`,
+  which sends a test with a check code to `/hooks/check`, and write the webhook only when that test
+  reached this install. `MediaManagerWebhookCheck::$waitedOut` marks a check that got no answer
+  within the wait, which the port move lists as held by a firewall, as it lists a save that waited out.
+
+`ServarrConnectionTester` reads `GET /api` only after the status route fails with an HTTP error
+that is not a refused key. A healthy service costs no second request. When `/api` lists the
+app's version as neither current nor deprecated, the test and the monitor say the service no
+longer serves the API version the app speaks. An answer without both lists gives no verdict.
+
+A title's other names live in `media_title_names`, one row per name, with the connection that
+gave it and its kind: `original`, `alternate`, or `translation`. A source replaces only its own
+rows, and the main title is never a row there. `fts5_search_title_names` indexes the names, so
+the general search finds a title by any of them.
+
+## A Sonarr that serves another source's data
+
+Some installs put a proxy in front of Sonarr that stands in for Sonarr's metadata server, or run a
+fork of Sonarr, so that Sonarr reads some series or all of them from TMDB, TVmaze, or an anime site
+rather than from TheTVDB. Sonarr's API answers such a series in its usual shape, and nothing in
+`/api/v3/series` names the source, so the app reads it as it reads any series. A fork may name the
+source in `/api/v5/series`, which the app does not read. Read from three such projects' sources on
+2026-11-27, the answer differs from TheTVDB's in these ways.
+
+| Field | What such a Sonarr answers |
+|---|---|
+| `tvdbId` | TheTVDB's ID where the source links one, else a stand-in: 1,000,000,000 plus the TMDB ID, 2,000,000,000 plus the TVmaze ID, or 2,147,000,000 plus the AniDB ID from the proxy, and a negative number from the fork |
+| `tmdbId`, `imdbId` | TMDB's ID and TMDB's link to IMDb |
+| `tvMazeId` | 0 |
+| Season and episode numbers | The source's own order, or the TMDB episode group chosen for the series, and one season 1 for an anime source |
+| Episode `tvdbId` | Stand-ins from 180,000,000 upward from the proxy, and 0 from the fork |
+| Titles, plots, and air dates | The source's |
+| Sonarr 5's `seasonType` | `official`, or the ID of the TMDB episode group, which is none of Sonarr's words |
+
+- `App\MetadataProvider\Models\TvdbId` is the one rule for what can be a TheTVDB ID: a whole number
+  from 1 up to 99,999,999. TheTVDB's largest IDs are its episodes', near twelve million in 2026, so a
+  stand-in is never a TheTVDB ID, and the sync stores none as one. Sonarr's own NFO files and its folder
+  names carry the same stand-ins, so `FolderIdParser`, `NfoIdCollector`, and the Plex, Jellyfin, and Emby
+  mappers apply the rule too, and no NFO file, folder token, list export, or provider anchor of the app
+  takes a stand-in.
+- A Sonarr series with no TheTVDB ID is a series such a Sonarr serves from another source, because
+  Sonarr holds every series it reads from TheTVDB under its TheTVDB ID. The detail panel's Sonarr
+  section then reads None in its TVDB ID row and says why in a line under its facts, which
+  `MediaDetailTitlePanel::managerTvdbNote()` words. The series anchors on
+  TMDB by Sonarr's TMDB ID, which is the manager's own ID, as METADATA_PROVIDERS.md
+  [Which ID wins](METADATA_PROVIDERS.md#which-id-wins) describes for any manager ID.
+- A series the source links to TheTVDB keeps TheTVDB's ID, and its files follow the source's numbers.
+  The episode map joins them to TheTVDB's episodes by name and date and never by number, as
+  METADATA_PROVIDERS.md [The episode map](METADATA_PROVIDERS.md#the-episode-map) says, so a file the
+  source numbers S01E13 finds TheTVDB's S02E01, and TheTVDB's order fits only where the two orders agree.
+  Metadata Matches therefore offers Ended, Shows Right, and with it Set Episode Order in Plex's pin, only where
+  TheTVDB's own episodes fit the files.
+- A `seasonType` that is a TMDB group's ID names no order `EpisodeOrder::fromMediaManager()` knows, so
+  the media manager's step of the episode order chain does not answer, and the steps after it do.
+- Rename Title Folders to Match Media Manager takes Sonarr's own suggestion, which Sonarr's lookup by the item's ID gives, so
+  a stand-in in the folder name is Sonarr's spelling, and the app reads none back as TheTVDB's.
+- A row a sync stored before the rule keeps its stand-in until a read replaces it: Scan & Update for
+  Sonarr and the media servers, and Get Latest from NFO Files for NFO files.
+- A proxy that only translates names and plots leaves the IDs and the numbers TheTVDB's, and the
+  episode map treats the translated names as it treats Sonarr 5's metadata language.
+
+## How a Lidarr album finds its artist
+
+Lidarr's `artist.path` is where Organize would put the files, not where they are. A library
+organized by Picard, beets, or by hand disagrees with it, and not only in spelling: Picard
+writes a folder per credit, so one artist owns files in `A$AP Ferg`, `FERG`, and
+`A$AP Ferg feat. Future`, and one folder can hold albums by several artists.
+
+`LidarrArtistResolver` therefore nominates every plausible artist for each album title, and the
+sync joins albums to titles by exact path equality on `trackfile.path`. A wrong nomination
+matches nothing, so widening nomination can only add matches or waste one request.
+
+| Tier | Key | Cost |
+|---|---|---|
+| T1, the path | `dirname(title_path)` to `artist.path` | None, from the artist list in hand |
+| T2, the MusicBrainz artist ID | The files' `mediainfo_music_tags.musicbrainz_album_artist_id` and `media_titles.musicbrainz_artist_id`, each split at `/` and `;`, to `artist.foreignArtistId` | One read of the titles' tags |
+| The release group | `media_titles.musicbrainz_release_group_id` to the artist of the album `GET /album?foreignAlbumId=` returns | One request per album, only when every unplaced title carries an ID and it costs fewer requests than T3 |
+| T3, the track file folders | The folders `GET /trackfile?artistId=` reports for each candidate artist | One request per artist, cached in `runtime.mediamanager_artist_folders` |
+
+- The tiers are a union, not a ranking. Ranking T2 above T1 would let one wrong tag move a
+  title off an artist that matches by path.
+- T3 runs only for folders T1 and T2 left without a candidate, and a library Lidarr organized
+  never reaches it. Artists whose path is not a local folder are probed first.
+- The cache is read for every folder, placed or not. A folder holding albums of two artists is
+  placed under the first by path and reaches the second through its cached row.
+- The artist walk sends the same `GET /trackfile?artistId=` request, so it records each walked
+  artist's folders in the cache, and T3 probes only the artists the walk does not read.
+- A library scan probes every artist with files that holds no probe within the TTL, so the scan
+  that finds an album places it. With every artist probed it answers from the rows alone.
+- A Scan & Update probes again rather than trusting the rows, at most
+  `SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_PROBE_MAX` artists, 500, the least recently probed
+  first. Each probed artist leaves rows keyed by its ID, which is how the next run knows where to
+  continue.
+- A folder gets a negative row, artist ID 0, only once every artist with files holds a probe
+  within the TTL or was walked in the same pass. A negative after a partial probe would brand a
+  folder absent when its owner was simply not reached yet.
+- An album no tier placed and no probe ruled out is unplaced. It holds no
+  `mediamanager_title_absences` row, so its owed read stays and a later scan asks about it again
+  once the read is due. The scan's closing
+  sentence and the Status page count it. The Status page leaves out an album whose owed read no
+  scan has made yet, which is every album of a first scan still running.
+- Rows expire after `SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_TTL_DAYS`, 14, and a forced sync
+  bypasses them, which is how an artist added to Lidarr later is found.
+- In a folder holding two artists' albums, the first artist whose files match a title writes
+  its row, because a title has one row per connection.
+- A placed album no walk reached gets a second round over the other artists its folder's cache
+  rows name. It is recorded as not in Lidarr only when every artist with files was walked or
+  probed within the TTL.
+- One album in two folders goes to the title that already holds it, else the one holding most of
+  its track files. The other title's absence row names the holder, and its detail panel shows the
+  holder's folder as the Lidarr folder.
+
+### An album whose artist is already known
+
+The tiers need Lidarr's whole artist list, which a pass downloads for any album title it reads,
+and on a production server that listing took 28 seconds for 3,177 artists. A plain or watch
+scan, its owed reads, and a Scan & Update of some libraries therefore walk an album first under
+an artist already known for it, which they learn in two ways that cost no list.
+
+- An album an earlier read found holds that artist's ID in `mediamanager_titles.artist_remote_id`,
+  the row its own connection wrote. This is how a changed file of an album the app knows finds its
+  artist, which is the owed read that cost production's job 15 the 28 seconds.
+- A new album is named in the record of the import that wrote its track files. The pass reads
+  Lidarr's history of the last `SettingsRegistry::SERVARR_HISTORY_LOOKUP_SECONDS`, a day, a page
+  of 5,000 records at a time, newest first, while an album of the pass that has no stored artist
+  is not named yet, and only when some album of the pass has no stored artist. Step 3 of
+  CONNECTIONS.md "How Sonarr and Radarr find a title" describes the paging.
+
+`ServarrSyncService::syncLidarrAlbumsUnderKnownArtists()` is the one step that walks these
+artists, each read by its ID with `GET /artist/{id}`, with the same walk and the same exact join
+on `trackfile.path` as the full walk, so the album gets the same rows. The two ways nominate as a
+union, as the tiers do, so an album the history names under another artist than its stored one is
+walked under both, and the join decides.
+
+- An artist Lidarr no longer holds, an artist that cannot be read, a folder the history names under
+  two artists, and a history that cannot be read leave the album to the full walk, and so does an
+  album the walk of its known artists did not write, as when Lidarr now holds the album under
+  another artist or a misfiled import named the wrong one.
+- The walk of the known artists records nothing about an album it did not write, no absence row
+  and no negative cache row, because only the full walk's resolution is complete enough to say
+  Lidarr does not hold it.
+- A pass whose albums the known artists all place downloads no artist list, and a pass that reads
+  every library downloads it as before, because it walks every artist.
+
+## Files a media manager cannot list
+
+A file the service holds no record for keeps its title's owed read open until a rescan lists it.
+Some files no rescan lists, and `MediaManagerUnlistedFileReason` names them, in one SQL fragment
+that the owed reads, the scan's unlisted file check, the rescan requests, and the detail panel
+share:
+
+| Reason | The file |
+|---|---|
+| `no_entry` | sits at an episode or track the service lists nothing for |
+| `slot_held` | repeats an episode or track another listed file holds, or for a movie, the movie |
+| `held_here` | belongs to an album another folder of which holds the track files Lidarr lists |
+| `unplaced` | sits at no episode or track, such as an episode 0 inside a regular season |
+
+A read whose every unlisted file has a reason retires the title at once and logs it at info with
+the reasons. A changed file with a reason owes its title no read either. A file with no reason
+keeps the waits of an hour and then a day, the rescan request, and the read limit. A change the
+media manager reports for the title later, in its history or through a trigger, reopens it for one
+read. The detail panel's Library table shows
+each unlisted count with its reason. A file with no reason reads as one the media manager has not
+listed yet while the title is owed a read, and as one it does not list once the reads end, which
+only a fix in the media manager changes.
+
+## How a Lidarr track finds its song
+
+Lidarr's track list numbers the release Lidarr picked, which can differ from the files' own
+numbering. A track therefore joins the entry of the file Lidarr links to it by `trackFileId`,
+and that file is matched by exact path, so the join is exact.
+
+- The artist's track file rows are written before its albums' tracks, because the track join
+  reads them.
+- A track with no file writes nothing, so a track's data comes only from the file Lidarr links
+  to it. Its number can name another song's entry, as when Lidarr's release orders the songs
+  differently from the files.
+- A track whose file sits in another folder, or one the app does not track, writes nothing,
+  for the same reason.
+- A complete pass drops the connection's rows on the album's entries it did not write.
+
+## Adding a title back
+
+[Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) adds a title a manager lost through the `MediaManagerTitleAdder`
+port, which `ServarrTitleAdder` serves for Sonarr, Radarr, and Lidarr. The title's
+`mediamanager_titles` row names the connection, quality profile, monitoring, and genres, because
+a removed library has no path binding left to route by. The root folder is the parent of the
+title's folder, mapped through the connection's path mappings, and the add refuses one the
+manager does not have rather than choosing another.
+
+The app keeps neither a movie's minimum availability nor an artist's metadata profile. A movie
+is added with Released, and an artist with its root folder's default metadata profile. Lidarr
+unmonitors the artist when `addOptions.monitor` is `none`, and a non-empty `albumsToMonitor`
+replaces `monitor` for the albums, so the add sends `all` beside a list of albums and `none`
+without one. An album the metadata profile leaves out is never listed, so it stays unmonitored.
+
+## Rescan and rename
+
+The wording keeps the direction plain. "Ask … to Rescan" has another app look at the disk, and
+"Get Latest" reads another app's data into this one. "Scan" is this app's own walk, and "Update"
+appears only in [Scan & Update](../site/content/manual/system-tasks/scan-update.md) and
+[Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md).
+`ScanActionNamesTest` holds user-facing text to this.
+
+[Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md)
+asks every connection that covers a title folder, the manager through `MediaManagerTitles` and
+the media servers through `MediaServerNotifier::rescanOnRequest()`. `RescanConnections` answers
+which connections cover a folder after path mapping, for the menus, the dialogs, and the run. The
+task waits on the manager's rescan through `MediaManagerTitleRescan`, for Sonarr, Radarr, and
+Lidarr, and never on a media server. When the run ends one
+[Get Latest from Media Managers](../site/content/manual/system-tasks/get-latest-from-media-managers.md)
+run over the rescanned titles reads what the managers now know. Its options Ask Media Managers and
+Ask Media Servers narrow whom it asks.
+
+- A whole library path, or every library, sends one request per connection and waits for none.
+  `SettlesFoldersInterface` lets the task settle those folders before discovery, so no file is
+  walked. A manager moving titles is skipped and named, because the rescan would record the files
+  the move is still copying.
+- A run with file filters goes title by title, because the filters take part of a path.
+- The closing sentence and each file's details name the connections asked. A dialog's line, a toast,
+  and a result line say connections, because one request reaches every one that covers the folder.
+- The connections table's library rescan sends one command for the whole library too. Both are a
+  person's request, so they ignore the connection's Scan Requests choice.
+
+Ask Connections to Rescan is also the run option `ask_connections_to_rescan` of a task that
+changes files. `LibraryChangeBroadcaster` then asks the connections that cover the files the run
+touched, as each connection's Scan Requests choice allows. Delete Title and Rename Title Folders to Match Media Manager
+ask the media servers alone, because the media manager did the work and knows of it. Sync Title
+Folder Name first waits for the `MoveSeries` or `MoveMovie` command that its path update queued,
+through `ServarrCommandProcessor::awaitMove()`, because a server asked before the move ends reads a
+folder that is going. It waits only when a media server takes this app's changes, and asks none
+when the move failed or did not finish in `SERVARR_COMMAND_WAIT_SECONDS`. Sonarr and Radarr also
+finish a move that could not touch the files and put the old path back, so the folder has to be at
+its new path on this host too, as `RemoteRenameWait` sees it.
+
+A run a scan queues for a file the manager has not listed has Skip Files in Use on, as
+`tasks.default_check_file_use` says, and so does the run a trigger queues for a file the manager
+reported missing while it is on disk. A run with it on rescans no title whose files or folders on
+disk are in use and hands it to `MediaManagerRescanLauncher::queueHeld()`, which queues it again
+once they settle. A title held for 12 hours is rescanned whatever is in use.
+[FILE_USE.md](FILE_USE.md#where-the-check-runs) has the rule.
+
+`ServarrCommandWaiter` waits on one command by reading its status in the task worker. This is
+work inside a running task, not front-end polling. The gap between reads doubles from
+`SERVARR_COMMAND_FIRST_POLL_SECONDS`, 1 s, to `SERVARR_COMMAND_MAX_POLL_SECONDS`, 10 s, within
+`SERVARR_COMMAND_WAIT_SECONDS`, 600 s, because a busy Sonarr queues a rescan behind its own
+work. A command that ends in any state but `completed` fails that title's step. A command still
+running at the deadline is a warning, and the files keep their names. Three failed reads in a
+row end the wait the same way.
+
+[Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) gives each file the name Sonarr or Radarr suggests.
+
+- With Rescan Titles First, on by default, the title is rescanned and waited on first. The file record
+  must then match the file on disk in size, and its audio and subtitle languages must match the
+  app's MediaInfo. Sonarr and Radarr re-read a file only when its size changes, so an edit that
+  kept the size leaves them with stale languages, and such a file is skipped with a warning
+  naming what they still list.
+- A suggestion that is not a path inside the title folder, such as one with `..`, a leading slash,
+  or a drive, is skipped and the file keeps its name. `ServarrRenamePath::insideTitleFolder()`
+  decides it, and a title folder rename takes only one plain folder name.
+- A media manager on Windows lists paths in backslashes. `ServarrRenamePath::pathMatchesFilter()`
+  finds the file of such a path on Linux and macOS too.
+- Each file is renamed by its own `RenameFiles` command under its mutation claim, and recorded
+  as an `OutputKind::Move` outcome, so the file keeps its identity here.
+- [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md), Remove Repeated Year, and the Long Name Handling option adjust the suggested
+  name. `RenameFiles` takes no name, so with any of them on the app renames the file through
+  `FileTransfer` and then rescans the title.
+- Sidecar files the manager does not track follow the new name after the move is confirmed,
+  and the report of the video lists the ones Tabularr moved under `RenameReport::SIDECARS`. A
+  dry run lists every sidecar `SidecarFiles::wouldRenameWith()` finds for the old and the new
+  name, those the manager renames itself too, because each ends under the new name either way.
+  A rename the manager did not answer about, or reported complete before this host sees the new
+  name, hands its written-down sidecar moves to the next run of a task that writes files, which
+  waits while the video has its old name and moves the sidecars once it has the new one, see
+  [TASK_ENGINE.md](TASK_ENGINE.md).
+- Lidarr has no rename suggestion here.
+
+Rename in Media Managers, `rename_in_media_manager`, is a run option that depends on Ask
+Connections to Rescan, with `tasks.default_rename_in_media_manager` off. When a title finishes in a run
+with it on, `GroupCompletionTracker` hands the title's changed files to
+`MediaManagerRenameLauncher`, which queues one [Rename Files](../site/content/manual/manage-tasks/rename-files.md) in Media Manager run with Rescan
+Titles First on. The edit's own run finishes without waiting, and skips its own rescans for that title,
+because the rename run rescans first and tells the media servers after the rename, so they scan
+the new name. A rename run never queues another one. An in-place language edit is skipped by the
+Rescan Titles First check, because remuxing a whole file to change its size was rejected as too costly
+for a relabel.
+
+Release Info offers Rename in Sonarr or Radarr after a save. It queues the rename with Rescan
+Titles First off, because the release fields are the manager's own data and its suggestion already
+reflects them. When only some files update there, those are renamed, and Retry Update takes the
+files that failed.

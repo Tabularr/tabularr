@@ -1,0 +1,1213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Web\Setup;
+
+use App\Auth\ApiTokenRepository;
+use App\Auth\ApiTokenService;
+use App\Config\AppSettingsRepository;
+use App\Config\Config;
+use App\Config\Deployment\PortChangeNotice;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Core\AppAddress;
+use App\Core\Events\EventBuffer;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Net\UrlRedactor;
+use App\Core\Platform\HostPlatform;
+use App\Core\Utils\Cast;
+use App\MediaManager\MediaManagerWebhookSetup;
+use App\MediaManager\MediaManagerWebhookSetups;
+use App\MediaManager\Models\MediaManagerWebhook;
+use App\MediaManager\Models\MediaManagerWebhookCheck;
+use App\MediaManager\Models\MediaManagerWebhookReach;
+use App\MediaManager\Models\MediaManagerWebhookSaveFailure;
+use App\Scheduling\ScheduleRepository;
+use App\Scheduling\ScheduleSeeder;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Triggers\Trigger;
+use App\Tasks\Triggers\TriggerRepository;
+use App\Web\Controllers\SetupController;
+use App\Web\Http\Request;
+use App\Web\Http\RequestTimeLimit;
+use App\Web\Setup\AppReachCheck;
+use App\Web\Setup\SetupSchedules;
+use App\Web\Setup\SetupTriggers;
+use App\Web\Setup\SetupWebhookPortHealthCheck;
+use App\Web\Setup\SetupWebhookPortMove;
+use App\Web\Setup\WebhookPortMoveLock;
+use Tests\Support\AssertsResults;
+use Tests\Support\Web\SettingsControllerFixture;
+
+/**
+ * Setup's Automation step on a disposable install: the schedules it writes, and the token,
+ * trigger, and webhook it sets up for each checked app. A fake stands in for Sonarr, so nothing
+ * leaves the test.
+ */
+final class SetupAutomationTest extends SettingsControllerFixture
+{
+    use AssertsResults;
+
+    /** @var list<array{kind: string, connection: string, webhook: MediaManagerWebhook}> */
+    private array $calls = [];
+
+    /** @var list<string> the restarts of the time limit and the installs, in order, as `restart` and `install <connection>` */
+    private array $order = [];
+
+    /** Whether the fake Sonarr answers when asked for its webhook. */
+    private bool $answers = true;
+
+    /** What the fake Sonarr's test with the check code found at the address. */
+    public MediaManagerWebhookReach $checkReach = MediaManagerWebhookReach::Reached;
+
+    /** What the fake Sonarr answers to an install, success or a refusal. */
+    private bool $installSucceeds = true;
+
+    /** Whether the fake Sonarr's install waits past its test of the new address, as a firewall that drops the port makes it. */
+    private bool $installTimesOut = false;
+
+    /** Whether the fake Sonarr saves the webhook anyway after an install that timed out, as a slow app does. */
+    private bool $savesLate = false;
+
+    /** The webhook URL the fake Sonarr holds, as its last successful install wrote it. */
+    private string $installedUrl = '';
+
+    /**
+     * The connections whose webhook the fake app was asked for, in order.
+     *
+     * @var list<string>
+     */
+    private array $asked = [];
+
+    /**
+     * The webhook URL the fake app holds for the connection radarr, which one test adds beside Sonarr.
+     *
+     * @var array<string, string>
+     */
+    private array $otherUrls = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertSucceeded($this->service(ScheduleSeeder::class)->ensureSystemSchedules());
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [
+                ['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+            ];
+
+            return $document;
+        });
+        $this->replace(MediaManagerWebhookSetups::class, new MediaManagerWebhookSetups(['sonarr' => $this->fakeSonarr()]));
+    }
+
+    public function testTheStepShowsTheSeededSchedulesAndTheAppsItCanSetUp(): void
+    {
+        $response = $this->service(SetupController::class)->show(new Request('GET', '/setup/automation', ['run' => 'first'], ['host' => '192.168.1.10:7676'], [], ['step' => 'automation']));
+        self::assertSame(200, $response->getStatusCode());
+        $page = $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+
+        self::assertStringContainsString('data-save-url="/setup/automation/save" data-setup-baseline=""', $page, 'an address taken from the browser is not saved yet');
+        self::assertStringContainsString('value="http://192.168.1.10:7676"', $page);
+        foreach (['Library Scan', 'Watch Library Folders', 'Get Recent Changes from Managers and Servers', 'Back Up Database', 'Check for Updates'] as $row) {
+            self::assertStringContainsString($row, $page);
+        }
+        self::assertStringContainsString('name="trigger[]" value="sonarr" checked', $page);
+        // Leaving the step by any way but Save leaves each proposal out of what it posts.
+        self::assertMatchesRegularExpression('~name="app_address" value="http://192\.168\.1\.10:7676"[^>]* data-setup-proposal>~', $page);
+        self::assertMatchesRegularExpression('~name="app_address_for\[sonarr\]"[^>]* data-setup-proposal>~', $page);
+        self::assertMatchesRegularExpression('~name="trigger\[\]" value="sonarr" checked[^>]* data-setup-proposal>~', $page);
+        self::assertStringContainsString('On Episode File Delete, and every other event', $page);
+        self::assertStringContainsString('Save and Continue</button>', $page);
+        self::assertSame([], $this->calls, 'showing the step asks the app nothing');
+    }
+
+    /**
+     * With no connection there is nothing a trigger could come from, so the step leaves out its
+     * Triggers section and Tabularr Address, and a save without the address keeps the stored one.
+     */
+    public function testTheStepHidesItsTriggersWhenNoConnectionIsSetUp(): void
+    {
+        self::assertStringContainsString('<h3 class="setup-section__title">Triggers</h3>', $this->automationPage());
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [];
+
+            return $document;
+        });
+
+        $page = $this->automationPage();
+
+        self::assertStringNotContainsString('<h3 class="setup-section__title">Triggers</h3>', $page);
+        self::assertStringNotContainsString('name="app_address"', $page);
+        self::assertStringContainsString('<h3 class="setup-section__title">Schedules</h3>', $page);
+    }
+
+    public function testSaveWritesOnlyTheSchedulesThatChanged(): void
+    {
+        $saved = $this->service(SetupSchedules::class)->save([
+            'library_scan' => SetupSchedules::DAILY,
+            'library_scan_time' => '03:30',
+            'recent_changes' => '15-minutes',
+            'backups' => '7-days',
+            'update_check' => '0',
+            'watch_folders' => '0',
+        ]);
+
+        self::assertSucceeded($saved);
+        $scan = $this->schedule(SetupSchedules::LIBRARY_SCAN);
+        self::assertTrue($scan['enabled']);
+        self::assertSame('03:30', $scan['anchor']);
+        $backup = $this->schedule(SetupSchedules::DATABASE_BACKUP);
+        self::assertSame([7, 'days', '01:00'], [$backup['interval'], $backup['unit'], $backup['anchor']], 'the backup keeps its time');
+        self::assertFalse($this->schedule(SetupSchedules::UPDATE_CHECK)['enabled']);
+        self::assertSame(15, $this->schedule(ScheduleSeeder::RECENT_CHANGES)['interval']);
+        self::assertCount(3, $saved->isSuccess() ? Cast::toList($saved->getValue()) : []);
+    }
+
+    public function testSaveRefusesAnIntervalTheStepDoesNotOfferAndWritesNothing(): void
+    {
+        $refused = $this->service(SetupSchedules::class)->save(['recent_changes' => '1-minutes', 'library_scan' => SetupSchedules::OFF]);
+
+        self::assertTrue($refused->isFailure());
+        self::assertTrue($this->schedule(SetupSchedules::LIBRARY_SCAN)['enabled'], 'a refused save writes no row');
+    }
+
+    public function testAScheduleThatCannotBeWrittenPutsBackTheOnesWrittenBeforeIt(): void
+    {
+        $before = [];
+        foreach ([SetupSchedules::LIBRARY_SCAN, ScheduleSeeder::RECENT_CHANGES, SetupSchedules::DATABASE_BACKUP] as $key) {
+            $before[$key] = [...$this->schedule($key), 'due' => $this->service(ScheduleRepository::class)->getBySystemKey($key)->getValue()->nextDueAt];
+        }
+        $this->db->exec("CREATE TEMP TRIGGER no_backup_write BEFORE UPDATE ON schedules WHEN NEW.system_key = 'database-backup' BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        $refused = $this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::OFF, 'recent_changes' => '6-hours', 'backups' => '7-days', 'update_check' => '1']);
+
+        self::assertTrue($refused->isFailure());
+        foreach ($before as $key => $row) {
+            self::assertSame($row, [...$this->schedule($key), 'due' => $this->service(ScheduleRepository::class)->getBySystemKey($key)->getValue()->nextDueAt], $key);
+        }
+    }
+
+    public function testALibraryScanThatRunsByTheHourStillShowsTheTimeDailyWouldTake(): void
+    {
+        $this->db->exec("UPDATE schedules SET interval_value = 6, interval_unit = 'hours', anchor_time = '00:30' WHERE system_key = 'library-scan'");
+
+        $page = $this->automationPage();
+
+        self::assertStringContainsString('name="library_scan" value="keep" checked data-setup-untimed>', $page);
+        self::assertStringContainsString('name="library_scan" value="daily">', $page);
+        self::assertStringContainsString('name="library_scan_time" value="00:30" aria-label="Library Scan time" disabled data-setup-scan-time>', $page);
+        self::assertTrue($this->service(SetupSchedules::class)->save(['library_scan' => SetupSchedules::DAILY, 'library_scan_time' => 'soon', 'update_check' => '1'])->isFailure());
+        self::assertSame('hours', $this->schedule(SetupSchedules::LIBRARY_SCAN)['unit']);
+    }
+
+    public function testTheStepNamesTheTimezoneSettingTheTimesFollow(): void
+    {
+        self::assertSucceeded($this->service(AppSettingsRepository::class)->upsertRaw('general.timezone', 'Pacific/Chatham'));
+        $this->changeConfig(static fn(array $document): array => $document);
+
+        self::assertStringContainsString('Times follow Pacific/Chatham, the Timezone setting on', strip_tags($this->automationPage()));
+    }
+
+    public function testAnAddressTheSaveRefusesWritesNoSchedule(): void
+    {
+        foreach ([['ftp://host', ''], ['', ''], ['http://192.168.1.10:7676', 'sonarr.example']] as [$shared, $own]) {
+            [$status, $body] = $this->jsonResponse($this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+                'library_scan' => SetupSchedules::OFF, 'app_address' => $shared, 'split_addresses' => $own === '' ? '0' : '1',
+                'app_address_for' => ['sonarr' => $own], 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',
+            ])));
+
+            self::assertSame(422, $status);
+            self::assertNotSame('', $this->arrayValue($body)['error']);
+            self::assertTrue($this->schedule(SetupSchedules::LIBRARY_SCAN)['enabled'], 'nothing is written before the address is taken');
+            self::assertSame('', $this->storedAppAddress());
+        }
+        self::assertSame([], $this->calls);
+    }
+
+    /** The trigger wizard gives a Sonarr trigger of Library Scan the name Setup gives its own. */
+    public function testATriggerTheUserMadeUnderSetupsNameIsLeftAloneUntilItIsChecked(): void
+    {
+        $token = $this->service(ApiTokenService::class)->mint('Mine', [ApiTokenService::SCOPE_TRIGGERS_FIRE])->getValue()['model'];
+        self::assertSucceeded($this->service(TriggerRepository::class)->create('Sonarr: Library Scan', 'sonarr', $this->service(TaskRegistry::class)->scanKeyFor('scan'), [], $token->id, true));
+
+        $page = $this->automationPage();
+
+        self::assertStringContainsString('name="trigger[]" value="sonarr" data-setup-trigger>', $page, 'it is not checked');
+        self::assertStringContainsString('holds no webhook named Tabularr that calls the trigger Sonarr: Library Scan. Checked, Save gives that trigger a new token', $page);
+        self::assertStringNotContainsString('name="trigger_set[]"', $page);
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], [], []));
+        self::assertSame($token->id, $this->triggerTokenId());
+        self::assertTrue($this->service(ApiTokenRepository::class)->findById($token->id)->getValue()?->isUsable());
+        self::assertSame([], $this->calls);
+    }
+
+    /**
+     * Setup keeps the task of a trigger that exists, so What Setup Adds names that task, and names
+     * Library Scan only for an app whose trigger Setup has yet to make.
+     */
+    public function testWhatSetupAddsNamesTheTaskOfTheTriggerThatExists(): void
+    {
+        self::assertStringContainsString('<dt>Task</dt>' . "\n" . '                            <dd><span class="option-name">Library Scan</span> on each file it hands over</dd>', $this->automationPage());
+
+        $token = $this->service(ApiTokenService::class)->mint('Mine', [ApiTokenService::SCOPE_TRIGGERS_FIRE])->getValue()['model'];
+        self::assertSucceeded($this->service(TriggerRepository::class)->create('Sonarr: Library Scan', 'sonarr', $this->service(TaskRegistry::class)->scanKeyFor('scan-and-update'), [], $token->id, true));
+
+        $page = $this->automationPage();
+
+        self::assertStringContainsString('<span class="option-name">Scan &amp; Update</span> on each file it hands over', $page);
+        self::assertStringNotContainsString('<span class="option-name">Library Scan</span> on each file it hands over', $page);
+    }
+
+    /** A webhook a user named Tabularr, or another install's, is never rewritten. */
+    public function testAWebhookOfSetupsNameThatCallsSomethingElseIsRefused(): void
+    {
+        $mineId = $this->service(TriggerRepository::class)->create('Sonarr: Clean Subtitle Files', 'sonarr', $this->service(TaskRegistry::class)->scanKeyFor('scan'), [], null, true)->getValue();
+        $mine = $this->service(TriggerRepository::class)->getById($mineId)->getValue()->uid;
+        foreach (['http://192.168.1.10:7676/hooks/triggers/' . $mine . '/sonarr-clean-subtitle-files', 'http://192.168.1.77:7676/hooks/triggers/900/sonarr-library-scan', 'http://example.invalid/other'] as $url) {
+            $this->installedUrl = $url;
+
+            $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+
+            self::assertTrue($refused->isFailure(), $url);
+            self::assertStringContainsString('Sonarr holds a webhook named "Tabularr" that calls ' . $url, $refused->getMessage());
+            self::assertSame([], $this->calls);
+            self::assertSame(0, $this->service(TriggerRepository::class)->findIdByName('Sonarr: Library Scan')->getValue());
+            self::assertSame([], $this->service(ApiTokenRepository::class)->listAll()->getValue(), 'no token is minted');
+        }
+
+        // A hook at this install's own address for a trigger it no longer holds is a dead one, and
+        // so is one at a trigger's number, which named triggers before their uid.
+        $this->installedUrl = 'http://192.168.1.10:7676/hooks/triggers/900/sonarr-library-scan';
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertCount(1, $this->installs());
+    }
+
+    public function testUncheckingASetUpAppTurnsItsTriggerOffAndCheckingItTurnsItOn(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $token = $this->triggerTokenId();
+        self::assertStringContainsString('name="trigger[]" value="sonarr" checked data-setup-trigger>', $this->automationPage());
+        self::assertStringContainsString('name="trigger_set[]" value="sonarr"', $this->automationPage());
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('', [], [], ['sonarr']));
+        self::assertTrue($this->trigger()->isEnabled, 'a card disabled by a blank address is not an uncheck');
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], [], ['sonarr']));
+        self::assertFalse($this->trigger()->isEnabled);
+        self::assertSame($token, $this->triggerTokenId());
+        $page = $this->automationPage();
+        self::assertStringContainsString('name="trigger[]" value="sonarr" data-setup-trigger>', $page, 'the step shows what the save wrote');
+        self::assertStringContainsString('Its trigger is off, and Save turns it on.', $page);
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertTrue($this->trigger()->isEnabled);
+        self::assertSame($token, $this->triggerTokenId(), 'the app still holds the same token');
+        self::assertCount(1, $this->installs(), 'the webhook was written once');
+    }
+
+    /**
+     * A person may have given Setup's trigger a task that a trigger can no longer start. Such a
+     * trigger stays off whatever its stored switch says, so the step's save says why it cannot
+     * turn it on, and never answers that the app already calls its trigger.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('storedSwitches')]
+    public function testATriggerWhoseTaskATriggerCannotStartIsRefusedWithTheReason(int $storedSwitch): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $watchHistory = $this->service(TaskRegistry::class)->keyFor(\App\Tasks\System\WatchHistorySaveSystemTask::class);
+        $this->db->exec("UPDATE triggers SET task_key = '" . $watchHistory . "', is_enabled = " . $storedSwitch);
+
+        $saved = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+
+        self::assertTrue($saved->isFailure());
+        self::assertStringStartsWith(
+            'The trigger "Sonarr: Library Scan" cannot be turned on. A trigger cannot start Save Watch History, because it works on the media servers and not on the files that just changed, so every call from another app would do all of its work again. The trigger stays off, and you can change its task or delete it.',
+            \App\Core\Models\ReaderMessage::of($saved),
+        );
+        self::assertCount(1, $this->installs(), 'the webhook was not written again');
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function storedSwitches(): iterable
+    {
+        yield 'still on in the database, as before the update' => [1];
+        yield 'turned off by its first request' => [0];
+    }
+
+    public function testAnAppThatDoesNotAnswerIsDrawnAsItIsAndNotWritten(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
+        $token = $this->triggerTokenId();
+        $this->answers = false;
+
+        $page = $this->automationPage();
+
+        self::assertStringContainsString('name="trigger[]" value="sonarr" disabled>', $page);
+        self::assertStringContainsString('Sonarr did not answer, so Save leaves its trigger and webhook alone.', $page);
+        self::assertTrue($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr'])->isFailure());
+        self::assertSame($token, $this->triggerTokenId());
+        self::assertCount(1, $this->service(ApiTokenRepository::class)->listAll()->getValue(), 'no token is minted for an app that does not answer');
+    }
+
+    public function testTheTokenShowsNowhere(): void
+    {
+        [$status, $body] = $this->jsonResponse($this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+            'app_address' => 'http://192.168.1.10:7676', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',
+        ])));
+
+        self::assertSame(200, $status);
+        $token = $this->installs()[0]['webhook']->token;
+        $events = var_export($this->service(EventBuffer::class)->drain(), true);
+        self::assertStringContainsString('Setup added the webhook', $events);
+        foreach (['answer' => json_encode($body), 'page' => $this->automationPage(), 'log' => $this->logs(), 'events' => $events] as $place => $text) {
+            self::assertStringNotContainsString($token, (string) $text, $place);
+        }
+    }
+
+    public function testSaveCreatesTheTokenTheTriggerAndTheWebhookOnce(): void
+    {
+        $saved = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+
+        self::assertSucceeded($saved);
+        self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress());
+        $triggerId = $this->service(TriggerRepository::class)->findIdByName('Sonarr: Library Scan')->getValue();
+        self::assertGreaterThan(0, $triggerId);
+        $trigger = $this->service(TriggerRepository::class)->getById($triggerId)->getValue();
+        self::assertSame('sonarr', $trigger->source);
+        $installs = array_values(array_filter($this->calls, static fn(array $call): bool => $call['kind'] === 'install'));
+        self::assertCount(1, $installs);
+        $webhook = $installs[0]['webhook'];
+        self::assertSame('Tabularr', $webhook->name);
+        self::assertSame('http://192.168.1.10:7676/hooks/triggers/' . $trigger->uid . '/sonarr-library-scan', $webhook->url);
+        self::assertStringNotContainsString($webhook->token, $webhook->url);
+        $token = $this->service(ApiTokenService::class)->verify($webhook->token);
+        $model = $token->isSuccess() ? $token->getValue() : self::fail('The token the app was given does not verify: ' . $token->getMessage());
+        self::assertSame($trigger->tokenId, $model->id);
+        self::assertSame([ApiTokenService::SCOPE_TRIGGERS_FIRE], $model->scopes);
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertCount(1, array_filter($this->calls, static fn(array $call): bool => $call['kind'] === 'install'), 'an app already calling its trigger is left alone');
+    }
+
+    public function testANewAddressRewritesTheWebhookAndRevokesTheOldToken(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $first = $this->triggerTokenId();
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
+
+        $second = $this->triggerTokenId();
+        self::assertNotSame($first, $second);
+        self::assertStringStartsWith('http://172.17.0.1:7676/hooks/triggers/', $this->installedUrl);
+        self::assertTrue($this->service(ApiTokenRepository::class)->findById($first)->getValue()?->isRevoked());
+        self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress(), 'Tabularr Address stays the one default');
+    }
+
+    /**
+     * An app Setup wrote the URL into, which still calls the trigger's number from before trigger
+     * URLs named a uid, gets the new URL and a new token, and the trigger stops asking for it to
+     * be copied. An app that answers nothing keeps the note for the next pass, and a trigger whose
+     * app calls anything else is left for a person.
+     */
+    public function testTheBackgroundPassWritesTheNewUrlIntoAnAppThatCallsTheOldOne(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $before = $this->trigger();
+        $old = '/hooks/triggers/' . $before->id;
+        self::assertSucceeded($this->service(TriggerRepository::class)->retireHookPath($before->id, $old));
+        $this->calls = [];
+        $this->installedUrl = 'http://192.168.1.10:7676' . $old . '/sonarr-library-scan';
+        self::assertTrue($this->service(SetupTriggers::class)->hasRetiredUrls());
+
+        $written = self::assertSucceeded($this->service(SetupTriggers::class)->rewriteRetiredUrls());
+
+        self::assertSame(['Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7676.'], $written);
+        self::assertSame('http://192.168.1.10:7676/hooks/triggers/' . $before->uid . '/sonarr-library-scan', $this->installedUrl);
+        self::assertNull($this->trigger()->retiredHookPath);
+        self::assertNotSame($before->tokenId, $this->trigger()->tokenId);
+        self::assertTrue($this->service(ApiTokenRepository::class)->findById((int) $before->tokenId)->getValue()?->isRevoked());
+        self::assertFalse($this->service(SetupTriggers::class)->hasRetiredUrls());
+
+        self::assertSucceeded($this->service(TriggerRepository::class)->retireHookPath($before->id, $old));
+        $this->installedUrl = 'http://192.168.1.10:7676/hooks/triggers/' . str_repeat('d', 32) . '/sonarr-library-scan';
+        $this->calls = [];
+        self::assertSame([], self::assertSucceeded($this->service(SetupTriggers::class)->rewriteRetiredUrls()));
+        self::assertSame([], array_values(array_filter($this->calls, static fn(array $call): bool => $call['kind'] === 'install')));
+        self::assertSame($old, $this->trigger()->retiredHookPath, 'a person copies it');
+    }
+
+    /**
+     * After a port change, the webhook Setup added moves to the new port on the same host, with a new
+     * token, and the old token is revoked. A second move finds nothing on a former port.
+     */
+    public function testAPortChangeMovesTheWebhookSetupAddedToTheNewPort(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $before = $this->trigger();
+        $this->calls = [];
+
+        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+
+        self::assertSame(['moved' => ['Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7677.'], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], $outcome);
+        self::assertSame('http://192.168.1.10:7677/hooks/triggers/' . $before->uid . '/sonarr-library-scan', $this->installedUrl);
+        self::assertNotSame($before->tokenId, $this->trigger()->tokenId);
+        self::assertTrue($this->service(ApiTokenRepository::class)->findById((int) $before->tokenId)->getValue()?->isRevoked());
+
+        $this->calls = [];
+        self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677)));
+        self::assertSame([], $this->calls, 'A webhook already on the new port is not written again.');
+        $this->asked = [];
+        self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => []], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677, ['sonarr'])));
+        self::assertSame([], $this->asked, 'An app an earlier move reached is not asked again.');
+    }
+
+    /**
+     * A webhook that does not call the trigger Setup made, and one on a port Tabularr never served,
+     * stay as they are, and an app that does not answer is named so the offer stays.
+     */
+    public function testAPortChangeMovesNoWebhookSetupDidNotAddAndNamesAnAppThatDidNotAnswer(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $this->calls = [];
+        foreach (['http://192.168.1.10:7676/hooks/triggers/' . str_repeat('d', 32) . '/sonarr-library-scan', 'http://192.168.1.10:8080/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan'] as $url) {
+            $this->installedUrl = $url;
+
+            self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677)));
+            self::assertSame($url, $this->installedUrl);
+        }
+        self::assertSame([], $this->calls);
+
+        $this->answers = false;
+        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+        self::assertSame([], $outcome['moved']);
+        self::assertCount(1, $outcome['left']);
+        self::assertStringStartsWith('The webhook in Sonarr was not moved. ', $outcome['left'][0]);
+        self::assertSame([], $outcome['reached']);
+    }
+
+    /**
+     * Settings, Status offers the move while a port change waits and an app has a webhook Setup added,
+     * and the move clears the offer once every app answered.
+     */
+    public function testTheStatusPageOffersTheMoveAndTheMoveEndsTheOffer(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $move = $this->portMove($notice, HostPlatform::Linux);
+        $check = $this->portCheck($notice);
+
+        $issues = $check->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame(SetupWebhookPortHealthCheck::KEY, $issues[0]->key);
+        self::assertStringContainsString('Sonarr', $issues[0]->message);
+        self::assertStringContainsString('port 7676', $issues[0]->message);
+        self::assertSame(SetupWebhookPortMove::URL, $issues[0]->button?->url);
+        self::assertSame('Update Webhooks', $issues[0]->button->label);
+
+        $this->answers = false;
+        self::assertTrue($move->move()->isFailure(), 'An app that does not answer keeps the offer.');
+        self::assertCount(1, $check->issues());
+
+        $this->answers = true;
+        $moved = $move->move();
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl);
+        self::assertSame([], $check->issues());
+        self::assertNull($notice->read());
+    }
+
+    /**
+     * A move that reaches one app and not another keeps the reached app in the record, so the offer
+     * names only the app that is left, and the next click asks only that app and then ends the offer.
+     */
+    public function testAfterAMoveReachedSomeAppsTheOfferNamesOnlyTheAppsThatAreLeft(): void
+    {
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [
+                ['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+                ['id' => 'radarr', 'name' => 'Radarr', 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'radarr.invalid', 'port' => 7878, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+            ];
+
+            return $document;
+        });
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $move = $this->portMove($notice, HostPlatform::Linux);
+        $check = $this->portCheck($notice);
+        self::assertStringContainsString('added to Radarr and Sonarr may still call port 7676', $check->issues()[0]->message);
+
+        $this->answers = false;
+        $first = $move->move();
+
+        self::assertTrue($first->isFailure(), 'Sonarr did not answer, so the offer stays.');
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->otherUrls['radarr']);
+        self::assertSame(['radarr'], $notice->read()['reached'] ?? null);
+        $this->asked = [];
+        $issues = $check->issues();
+        self::assertCount(1, $issues);
+        self::assertStringContainsString("the webhook that Setup's Automation step added to Sonarr may still call port 7676", $issues[0]->message);
+        self::assertStringNotContainsString('Radarr', $issues[0]->message . $issues[0]->button?->detail . $issues[0]->button?->workingNote);
+        self::assertSame([], $this->asked, 'the item reads the record and asks no app');
+
+        $this->answers = true;
+        $second = $move->move();
+
+        self::assertTrue($second->isSuccess(), $second->getMessage());
+        self::assertSame(['sonarr'], array_values(array_unique($this->asked)), 'the app the first click reached is not asked again');
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl);
+        self::assertSame([], $check->issues());
+        self::assertNull($notice->read());
+    }
+
+    /**
+     * Each app can take up to 40 seconds to test an address before it saves, so a save or a move that asks
+     * many apps runs each app as a step of its own, which starts with the whole time limit, or with as long
+     * as one app's waits can take when the limit is shorter. Without it, apps that answered slowly used up
+     * the limit, or one app outlasted a limit under 40 seconds, and the request ended with an empty error
+     * page partway through an app, and that app's trigger was left on a token no app held.
+     */
+    public function testEachAppOfASaveAndOfAMoveStartsWithTheWholeTimeLimit(): void
+    {
+        $this->changeConfig(static function (array $document): array {
+            $document['connections'] = [
+                ['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+                ['id' => 'radarr', 'name' => 'Radarr', 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'radarr.invalid', 'port' => 7878, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+            ];
+
+            return $document;
+        });
+        $test = $this;
+        $this->replace(RequestTimeLimit::class, new class ($test) extends RequestTimeLimit {
+            public function __construct(private readonly SetupAutomationTest $test) {}
+
+            public function step(int $stepSeconds, \Closure $step): mixed
+            {
+                $this->test->recordRestart($stepSeconds);
+
+                return $step();
+            }
+        });
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+
+        self::assertSame(['restart', 'install sonarr', 'restart', 'install radarr'], $this->order);
+
+        $this->order = [];
+        self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+
+        // The move walks the triggers in their own order, so only the pairs are compared.
+        $pairs = array_chunk($this->order, 2);
+        sort($pairs);
+        self::assertSame([['restart', 'install radarr'], ['restart', 'install sonarr']], $pairs);
+    }
+
+    /**
+     * An app whose own test of the new port gets no answer saves nothing, and the move names it apart
+     * from an app that could not be asked, because a firewall holds it rather than the app.
+     */
+    public function testAnAppWhoseTestOfTheNewPortGoesUnansweredIsHeld(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $before = $this->trigger();
+        $this->installTimesOut = true;
+
+        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+
+        self::assertSame(['moved' => [], 'left' => [], 'held' => ['Sonarr'], 'off' => [], 'reached' => []], $outcome);
+        self::assertSame($before->tokenId, $this->trigger()->tokenId, 'the trigger keeps the token the app still sends');
+        self::assertStringStartsWith('http://192.168.1.10:7676/', $this->installedUrl);
+    }
+
+    /**
+     * An app that saved the moved webhook after Tabularr stopped waiting holds the new token, which
+     * Tabularr took back, so its imports are refused. Its webhook already names the new port, and the
+     * next click writes it again with a token the trigger accepts, and the click after that writes nothing.
+     */
+    public function testAWebhookAnAppSavedAfterTheWaitIsWrittenAgainByTheNextMove(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $this->installTimesOut = true;
+        $this->savesLate = true;
+
+        self::assertSame(['Sonarr'], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677))['held']);
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl, 'the app saved the webhook after the wait');
+
+        $this->installTimesOut = false;
+        $this->savesLate = false;
+        $this->calls = [];
+        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+
+        self::assertSame(['Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7677.'], $outcome['moved']);
+        self::assertSame(['sonarr'], $outcome['reached']);
+        self::assertCount(1, $this->installs());
+        self::assertTrue($this->service(ApiTokenRepository::class)->findById($this->triggerTokenId())->getValue()?->isUsable());
+
+        $this->calls = [];
+        self::assertSame([], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677))['moved']);
+        self::assertSame([], $this->calls, 'a webhook written again is left alone afterwards');
+    }
+
+    /** The same holds for a save of the Automation step that ran out the wait: the next save writes the webhook again. */
+    public function testAWebhookAnAppSavedAfterTheWaitIsWrittenAgainByTheNextSave(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $this->installTimesOut = true;
+        $this->savesLate = true;
+
+        self::assertTrue($this->service(SetupTriggers::class)->save('http://192.168.1.10:7677', [], ['sonarr'])->isFailure());
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl);
+
+        $this->installTimesOut = false;
+        $this->savesLate = false;
+        $this->calls = [];
+        $lines = self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7677', [], ['sonarr']));
+
+        self::assertContains('Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7677.', $lines);
+        self::assertCount(1, $this->installs());
+
+        $this->calls = [];
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7677', [], ['sonarr']));
+        self::assertSame([], $this->calls, 'a webhook written again is left alone afterwards');
+    }
+
+    /**
+     * A connection that is turned off keeps the offer: the move does not ask it and says why, and the
+     * offer stays, without a button while it is the only app left, until the connection is on again
+     * and its webhook moved.
+     */
+    /**
+     * The note says to try again right after the app that did not answer, so "that app" names it
+     * rather than the app whose connection is turned off.
+     */
+    public function testTheNoteAsksToTryAgainBeforeItNamesATurnedOffApp(): void
+    {
+        $this->setRadarrEnabled(true);
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        $this->setRadarrEnabled(false);
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $this->answers = false;
+
+        $said = $this->portMove($notice, HostPlatform::Linux)->move()->getMessage();
+
+        $tryAgain = strpos($said, 'Try again once that app answers.');
+        $off = strpos($said, 'The webhook in Radarr was not moved, because the connection to Radarr is turned off');
+        self::assertNotFalse($tryAgain, $said);
+        self::assertNotFalse($off, $said);
+        self::assertLessThan($off, $tryAgain, $said);
+    }
+
+    public function testATurnedOffAppKeepsTheOfferUntilItIsOnAndMoved(): void
+    {
+        $this->setRadarrEnabled(true);
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        $this->setRadarrEnabled(false);
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $move = $this->portMove($notice, HostPlatform::Linux);
+        $check = $this->portCheck($notice);
+        $connections = \App\Core\Utils\SettingsPath::Connections->value;
+
+        $before = $check->issues();
+        self::assertCount(1, $before);
+        self::assertStringContainsString("the webhooks that Setup's Automation step added to Radarr and Sonarr may still call port 7676", $before[0]->message);
+        self::assertStringContainsString('Update Webhooks asks Sonarr and moves only the webhook Setup added to port 7677.', $before[0]->message);
+        self::assertStringContainsString("The connection to Radarr is turned off on {$connections}, so Update Webhooks does not ask Radarr until the connection is turned on again.", $before[0]->message);
+        self::assertNotNull($before[0]->button);
+
+        $first = $move->move();
+
+        self::assertTrue($first->isFailure(), 'the offer stays for Radarr');
+        self::assertStringContainsString("The webhook in Radarr was not moved, because the connection to Radarr is turned off on {$connections}. Turn it on there, and Update Webhooks moves it.", $first->getMessage());
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl);
+        self::assertStringStartsWith('http://192.168.1.10:7676/', $this->otherUrls['radarr'] ?? '');
+        self::assertSame(['sonarr'], $notice->read()['reached'] ?? null);
+        $left = $check->issues();
+        self::assertCount(1, $left);
+        self::assertStringContainsString("the webhook that Setup's Automation step added to Radarr may still call port 7676", $left[0]->message);
+        self::assertStringContainsString('Once the connection is turned on again, this item offers Update Webhooks, which moves the webhook to port 7677.', $left[0]->message);
+        self::assertNull($left[0]->button, 'nothing to ask while the only app left is off');
+
+        $this->setRadarrEnabled(true);
+        self::assertNotNull($check->issues()[0]->button);
+        $second = $move->move();
+
+        self::assertTrue($second->isSuccess(), $second->getMessage());
+        self::assertStringStartsWith('http://192.168.1.10:7677/', $this->otherUrls['radarr']);
+        self::assertSame([], $check->issues());
+        self::assertNull($notice->read());
+    }
+
+    private function setRadarrEnabled(bool $enabled): void
+    {
+        $this->changeConfig(static function (array $document) use ($enabled): array {
+            $document['connections'] = [
+                ['id' => 'sonarr', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true,
+                    'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+                ['id' => 'radarr', 'name' => 'Radarr', 'type' => 'sonarr', 'enabled' => $enabled,
+                    'address' => 'radarr.invalid', 'port' => 7878, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+            ];
+
+            return $document;
+        });
+    }
+
+    /**
+     * The note of a held move names the app and the port and says that the app tests the port before
+     * it saves, and on Windows it says that the installer moves the firewall rule and gives the command.
+     */
+    public function testTheNoteOfAHeldMoveNamesTheAppThePortAndOnWindowsTheInstaller(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $this->installTimesOut = true;
+        $held = 'The webhook in Sonarr was not moved, because Sonarr did not save it within 40 seconds. '
+            . "Sonarr sends a test message to Tabularr's new port 7677 before it saves a webhook, and that message got no answer, "
+            . 'which is what happens when a firewall on the computer that runs Tabularr does not allow port 7677.';
+
+        $linux = $this->portMove($notice, HostPlatform::Linux)->move();
+
+        self::assertTrue($linux->isFailure());
+        self::assertSame($held . ' Click Update Webhooks again once port 7677 is allowed.', $linux->getMessage());
+
+        $windows = $this->portMove($notice, HostPlatform::Windows)->move();
+
+        self::assertTrue($windows->isFailure());
+        self::assertSame(
+            $held . ' The Windows Firewall rule named Tabularr may still allow only the old port. Running the Tabularr installer again '
+            . 'moves the rule to port 7677, or an administrator runs this command in PowerShell: Set-NetFirewallRule -DisplayName Tabularr -LocalPort 7677. '
+            . 'Click Update Webhooks again once port 7677 is allowed.',
+            $windows->getMessage(),
+        );
+        self::assertNotNull($notice->read(), 'the offer stays');
+    }
+
+    /**
+     * A second click, or a click after a reload, while a move runs asks no app and moves nothing, and
+     * the offer drawn meanwhile shows the move at work with its button disabled.
+     */
+    public function testAMoveWhileAnotherRunsMovesNothingAndTheOfferShowsItAtWork(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+        $this->calls = [];
+        $check = $this->portCheck($notice);
+        self::assertFalse($check->issues()[0]->button?->running);
+
+        $inside = $this->portLock()->whileHeld(fn(): array => ['second' => $this->portMove($notice, HostPlatform::Linux)->move(), 'drawn' => $check->issues()]);
+
+        self::assertNotNull($inside);
+        $second = $inside['second'];
+        $drawn = $inside['drawn'];
+        self::assertFalse($second->isSuccess());
+        self::assertSame('Tabularr is already moving these webhooks for an earlier click, so this click moved nothing. Reload this page in a minute to see whether they moved.', $second->getMessage());
+        self::assertSame([], $this->calls, 'no app was asked');
+        self::assertNotNull($notice->read());
+        self::assertTrue($drawn[0]->button?->running);
+        self::assertSame('Updating Webhooks…', $drawn[0]->button->workingLabel);
+        self::assertStringContainsString('Tabularr is asking Sonarr to move its webhook now.', $drawn[0]->button->workingNote);
+    }
+
+    /** The move of the test's own record, as a host of `$platform` makes it. */
+    private function portMove(PortChangeNotice $notice, HostPlatform $platform): SetupWebhookPortMove
+    {
+        return new SetupWebhookPortMove($notice, $this->service(SetupTriggers::class), $this->service(\App\Core\Utils\ResultHandler::class), $this->portLock(), $platform);
+    }
+
+    /** The lock a move holds, in the test's own runtime folder. */
+    private function portLock(): WebhookPortMoveLock
+    {
+        return WebhookPortMoveLock::in($this->root . '/runtime');
+    }
+
+    /** With no webhook Setup added, a port change offers nothing, because there is nothing to move. */
+    public function testAPortChangeOffersNothingWithoutAWebhookSetupAdded(): void
+    {
+        $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
+        self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
+
+        self::assertSame([], $this->portCheck($notice)->issues());
+    }
+
+    /** The offer on Settings, Status, built on the test's own record of the port change. */
+    private function portCheck(PortChangeNotice $notice): SetupWebhookPortHealthCheck
+    {
+        return new SetupWebhookPortHealthCheck(
+            $notice,
+            $this->service(TriggerRepository::class),
+            $this->service(\App\Connections\Registry\ConnectionRegistry::class),
+            $this->service(\App\Core\Utils\ResultHandler::class),
+            $this->portLock(),
+        );
+    }
+
+    /** Nothing Setup made is named by the connection's name, so a rename loses none of it. */
+    public function testARenamedConnectionKeepsItsTriggerAndWebhook(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $token = $this->triggerTokenId();
+        $this->renameConnection('sonarr', 'Shows');
+
+        $page = $this->automationPage();
+
+        self::assertStringContainsString('name="trigger[]" value="sonarr" checked data-setup-trigger>', $page);
+        self::assertStringContainsString('name="trigger_set[]" value="sonarr"', $page);
+        self::assertStringContainsString('/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan</code>', $page, 'the card shows the URL the app holds');
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertCount(1, $this->installs(), 'the app already calls its trigger');
+        self::assertSame($token, $this->triggerTokenId());
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
+        self::assertSame('http://172.17.0.1:7676/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan', $this->installedUrl, 'a new address rewrites the same webhook');
+        self::assertCount(1, $this->service(TriggerRepository::class)->listAll()->getValue());
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], [], ['sonarr']));
+        self::assertFalse($this->trigger()->isEnabled, 'an uncheck turns the same trigger off');
+    }
+
+    public function testARenamedTriggerStaysSetups(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $trigger = $this->trigger();
+        self::assertSucceeded($this->service(TriggerRepository::class)->update($trigger->id, 'Shows as they land', $trigger->source, $trigger->taskKey, [], $trigger->tokenId));
+
+        self::assertStringContainsString('name="trigger[]" value="sonarr" checked data-setup-trigger>', $this->automationPage());
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertCount(1, $this->installs());
+        self::assertSame('Shows as they land', $this->service(TriggerRepository::class)->getById($trigger->id)->getValue()->name);
+    }
+
+    /** A second Sonarr that takes the first one's old name gets a trigger of its own. */
+    public function testAConnectionThatTakesARenamedOnesNameGetsItsOwnTrigger(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $first = $this->trigger();
+        $this->renameConnection('sonarr', 'Shows');
+        $this->changeConfig(static function (array $document): array {
+            $connections = is_array($document['connections'] ?? null) ? $document['connections'] : [];
+            $connections[] = ['id' => 'sonarr_two', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true,
+                'address' => 'sonarr-two.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'];
+
+            return [...$document, 'connections' => $connections];
+        });
+        $this->installedUrl = '';
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr_two']));
+
+        $all = [];
+        foreach ($this->service(TriggerRepository::class)->listAll()->getValue() as $trigger) {
+            $all[$trigger->name] = $trigger->connectionKey;
+        }
+        self::assertSame(['Sonarr: Library Scan' => 'sonarr', 'Sonarr: Library Scan 2' => 'sonarr_two'], $all);
+        self::assertSame($first->tokenId, $this->triggerTokenId(), "the first one's token is untouched");
+        self::assertStringEndsWith('/sonarr-library-scan-2', $this->installedUrl);
+    }
+
+    /** A connection removed and added again holds nothing, so the trigger goes with its name. */
+    public function testATriggerOfARemovedConnectionGoesToTheOneAddedUnderItsName(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $trigger = $this->trigger();
+        $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => [
+            ['id' => 'sonarr_again', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true, 'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
+        ]]);
+
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr_again']));
+
+        self::assertCount(1, $this->installs());
+        $kept = $this->service(TriggerRepository::class)->getById($trigger->id)->getValue();
+        self::assertSame(['sonarr_again', $trigger->tokenId], [$kept->connectionKey, $kept->tokenId]);
+    }
+
+    /** A trigger that cannot be read is not a missing one, so the save makes no second. */
+    public function testATriggerThatCannotBeReadIsNotMadeAgain(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        $this->installedUrl = '';
+        $this->db->exec('ALTER TABLE triggers RENAME COLUMN connection_config_key TO hidden_key');
+
+        foreach ([[['sonarr'], []], [[], ['sonarr']]] as [$checked, $set]) {
+            $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], $checked, $set);
+
+            self::assertTrue($refused->isFailure());
+            self::assertStringContainsString('The trigger for Sonarr could not be read', $refused->getMessage());
+        }
+        $this->db->exec('ALTER TABLE triggers RENAME COLUMN hidden_key TO connection_config_key');
+        self::assertCount(1, $this->service(TriggerRepository::class)->listAll()->getValue());
+        self::assertTrue($this->trigger()->isEnabled);
+        self::assertCount(1, $this->installs());
+    }
+
+    /**
+     * The app's test of the webhook carries the token, so Setup proves the address with the check
+     * code first: an address where another server answers, or nothing does, gets no token, and
+     * Setup makes no trigger and writes nothing to the app.
+     */
+    public function testSaveSendsATokenOnlyToAnAddressTheCheckCodeProved(): void
+    {
+        foreach ([MediaManagerWebhookReach::Refused, MediaManagerWebhookReach::NoAnswer] as $reach) {
+            $this->calls = [];
+            $this->checkReach = $reach;
+
+            $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+
+            self::assertTrue($refused->isFailure(), $reach->value);
+            self::assertSame(['check'], array_column($this->calls, 'kind'), 'only the check, with its code, reached the app');
+            self::assertStringContainsString('Sonarr tried http://192.168.1.10:7676 and ' . AppReachCheck::reachLabel($reach->value) . ', so Setup sent Sonarr no token', $refused->getMessage());
+            self::assertSame([], $this->service(TriggerRepository::class)->listAll()->getValue());
+        }
+        foreach ($this->service(ApiTokenRepository::class)->listAll()->getValue() as $token) {
+            self::assertTrue($token->isInternal(), 'no token was made for the app');
+        }
+
+        $this->checkReach = MediaManagerWebhookReach::Reached;
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSame(['check', 'check', 'install'], array_column($this->calls, 'kind'));
+    }
+
+    public function testAWebhookTheAppRefusesLeavesNoTriggerAndNoUsableToken(): void
+    {
+        $this->installSucceeds = false;
+
+        $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+
+        self::assertTrue($refused->isFailure());
+        self::assertStringContainsString('Sonarr saved no webhook', $refused->getMessage());
+        self::assertSame(0, $this->service(TriggerRepository::class)->findIdByName('Sonarr: Library Scan')->getValue());
+        foreach ($this->service(ApiTokenRepository::class)->listAll()->getValue() as $token) {
+            self::assertFalse($token->isUsable() && !$token->isInternal(), 'the token minted for the refused webhook is revoked');
+        }
+    }
+
+    public function testASaveThatPostsNoTabularrAddressKeepsTheOneStoredSinceTheStepOpened(): void
+    {
+        // The step opened while no address was stored, so it only proposed the browser's. The
+        // address was then saved somewhere else, and the step is left with a schedule changed.
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], []));
+        // The next request reads the settings again, as every request does.
+        self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress());
+
+        [$status] = $this->jsonResponse($this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+            'library_scan' => SetupSchedules::OFF, 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'update_check' => '1',
+        ])));
+
+        self::assertSame(200, $status);
+        self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress(), 'an address the step did not post is not cleared');
+        self::assertFalse($this->schedule(SetupSchedules::LIBRARY_SCAN)['enabled'], 'what the person changed is saved');
+    }
+
+    public function testASaveThatPostsAnEmptyTabularrAddressClearsIt(): void
+    {
+        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], []));
+        self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress());
+
+        [$status] = $this->jsonResponse($this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+            'app_address' => '', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'update_check' => '1',
+        ])));
+
+        self::assertSame(200, $status);
+        self::assertSame('', $this->storedAppAddress(), 'a person who emptied the field cleared the address');
+    }
+
+    public function testATriggerNeedsAppAddress(): void
+    {
+        $refused = $this->service(SetupTriggers::class)->save('', [], ['sonarr']);
+
+        self::assertTrue($refused->isFailure());
+        self::assertSame([], $this->calls);
+    }
+
+    public function testTheCheckSendsTheAppsTestToTheCheckHookWithACodeNotAToken(): void
+    {
+        $results = $this->service(SetupTriggers::class)->check(['sonarr' => 'http://192.168.1.10:7676/']);
+
+        self::assertSame([['name' => 'Sonarr', 'logo' => 'sonarr', 'address' => 'http://192.168.1.10:7676', 'reach' => 'reached', 'detail' => '']], $results);
+        self::assertSame('check', $this->calls[0]['kind']);
+        self::assertSame('http://192.168.1.10:7676/hooks/check', $this->calls[0]['webhook']->url);
+        self::assertSame(0, count($this->service(ApiTokenRepository::class)->listAll()->getValue()), 'the check mints no token');
+    }
+
+    /** Tabularr Address as config.json holds it, read again the way the next request reads it. */
+    private function storedAppAddress(): string
+    {
+        $this->changeConfig(static fn(array $document): array => $document);
+
+        return $this->service(Config::class)->fileSettingString(AppAddress::KEY);
+    }
+
+    private function triggerTokenId(): int
+    {
+        return (int) $this->trigger()->tokenId;
+    }
+
+    private function trigger(): Trigger
+    {
+        $id = $this->service(TriggerRepository::class)->findIdByName('Sonarr: Library Scan')->getValue();
+
+        return $this->service(TriggerRepository::class)->getById($id)->getValue();
+    }
+
+    private function renameConnection(string $id, string $name): void
+    {
+        $this->changeConfig(static function (array $document) use ($id, $name): array {
+            $connections = [];
+            foreach (is_array($document['connections'] ?? null) ? $document['connections'] : [] as $key => $connection) {
+                $connection = Cast::toStringKeyedArray($connection);
+                $connections[$key] = ($connection['id'] ?? $key) === $id ? [...$connection, 'name' => $name] : $connection;
+            }
+
+            return [...$document, 'connections' => $connections];
+        });
+    }
+
+    /** The Automation step opened again, as the visitor reads it. */
+    private function automationPage(): string
+    {
+        $response = $this->service(SetupController::class)->show(new Request('GET', '/setup/automation', [], ['host' => '192.168.1.10:7676'], [], ['step' => 'automation']));
+        self::assertSame(200, $response->getStatusCode());
+
+        return $this->realRenderer->render('pages/setup/page.php', Cast::toStringKeyedArray($this->rendered['pages/setup/page.php']));
+    }
+
+    /** @return array{enabled: bool, interval: int, unit: string, anchor: ?string} */
+    private function schedule(string $systemKey): array
+    {
+        $schedule = $this->service(ScheduleRepository::class)->getBySystemKey($systemKey)->getValue();
+
+        return ['enabled' => $schedule->enabled, 'interval' => $schedule->intervalValue, 'unit' => $schedule->intervalUnit, 'anchor' => $schedule->anchorTime];
+    }
+
+    private function fakeSonarr(): MediaManagerWebhookSetup
+    {
+        return new class ($this) implements MediaManagerWebhookSetup {
+            public function __construct(private readonly SetupAutomationTest $test) {}
+
+            public function types(): array
+            {
+                return ['sonarr'];
+            }
+
+            public function checkedEvents(string $type): array
+            {
+                return ['On File Import', 'On File Upgrade', 'On Rename'];
+            }
+
+            public function check(Connection $connection, MediaManagerWebhook $webhook): Result
+            {
+                $this->test->record('check', $connection, $webhook);
+
+                return Result::successWithObject(new MediaManagerWebhookCheck($this->test->checkReach));
+            }
+
+            public function install(Connection $connection, MediaManagerWebhook $webhook): Result
+            {
+                $this->test->record('install', $connection, $webhook);
+
+                return $this->test->installAnswer($webhook, $connection);
+            }
+
+            public function installedUrl(Connection $connection, string $name): Result
+            {
+                return $this->test->answersInstalled($connection);
+            }
+
+            public function webhooks(Connection $connection): Result
+            {
+                return Result::successWithArray([], 'Setup lists no webhooks.', LogLevel::Debug);
+            }
+
+            public function remove(Connection $connection, int $id, string $name): Result
+            {
+                return Result::success('Setup removes no webhook.');
+            }
+        };
+    }
+
+    /**
+     * The installs among the calls to the fake apps, which carry the token, without the checks
+     * before them, which carry the check code.
+     *
+     * @return list<array{kind: string, connection: string, webhook: MediaManagerWebhook}>
+     */
+    private function installs(): array
+    {
+        return array_values(array_filter($this->calls, static fn(array $call): bool => $call['kind'] === 'install'));
+    }
+
+    /** Records a call to the fake Sonarr. */
+    public function record(string $kind, Connection $connection, MediaManagerWebhook $webhook): void
+    {
+        $this->calls[] = ['kind' => $kind, 'connection' => $connection->id, 'webhook' => $webhook];
+        if ($kind === 'install') {
+            $this->order[] = 'install ' . $connection->id;
+        }
+    }
+
+    /** Records a restart of the request's time limit among the calls to the fake apps. */
+    public function recordRestart(int $stepSeconds): void
+    {
+        self::assertGreaterThanOrEqual(
+            3 * SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS,
+            $stepSeconds,
+            'a step lasts at least as long as the reads and the write of one app can wait',
+        );
+        self::assertGreaterThanOrEqual(2 * SettingsRegistry::BAZARR_API_TIMEOUT_SECONDS, $stepSeconds, 'and as long as the read and the write of Bazarr');
+        $this->order[] = 'restart';
+    }
+
+    /**
+     * The fake Sonarr's answer to an install, as the test set it up.
+     *
+     * @return Result<null>
+     */
+    public function installAnswer(MediaManagerWebhook $webhook, ?Connection $connection = null): Result
+    {
+        if ($this->installTimesOut) {
+            if ($this->savesLate) {
+                $this->installedUrl = $webhook->url;
+            }
+
+            return Result::dependencyFailure('Sonarr did not save the webhook within 40 seconds.')->withFailureReason(MediaManagerWebhookSaveFailure::TestUnanswered);
+        }
+        if (!$this->installSucceeds) {
+            return Result::invalidArgumentFailure('Sonarr saved no webhook, because its test got no answer from ' . UrlRedactor::redact($webhook->url) . '.');
+        }
+        if ($connection?->id !== 'radarr') {
+            $this->installedUrl = $webhook->url;
+        } else {
+            $this->otherUrls[$connection->id] = $webhook->url;
+        }
+
+        return Result::success();
+    }
+
+    /**
+     * The webhook URL the fake Sonarr holds, or no answer.
+     *
+     * @return Result<string>
+     */
+    public function answersInstalled(?Connection $connection = null): Result
+    {
+        $id = $connection === null ? 'sonarr' : $connection->id;
+        $this->asked[] = $id;
+        if ($id === 'radarr') {
+            return Result::successWithString($this->otherUrls[$id] ?? '');
+        }
+
+        return $this->answers ? Result::successWithString($this->installedUrl) : Result::dependencyFailure('Tabularr could not ask Sonarr to list its connections, because it did not answer.');
+    }
+}

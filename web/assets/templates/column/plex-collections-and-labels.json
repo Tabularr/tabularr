@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Plex Collections and Labels",
+  "category": "Plex",
+  "description": "Shows the Plex collections and labels of each title beside its library, media manager tags, and Tabularr's title tags.",
+  "keywords": [
+    "media server",
+    "tags",
+    "sets",
+    "franchise",
+    "sharing"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.library_title",
+      "label": "Library",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.collections",
+      "label": "Collections",
+      "width": "220px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.labels",
+      "label": "Labels",
+      "width": "220px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.tags",
+      "label": "Media manager tags",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.title_tags",
+      "label": "Tags",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

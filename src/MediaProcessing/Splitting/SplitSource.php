@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Splitting;
+
+/**
+ * What a file to split holds besides the streams FFmpeg's segment muxer copies into every part.
+ *
+ * A cover is a picture stream. `file` is the copy of it that a Matroska part attaches, and null for
+ * an MP4, whose parts take the stream from the file itself.
+ *
+ * @phpstan-type SplitCover array{index: int, file: ?string, name: string, mime: string, description: string}
+ * @phpstan-type SplitChapter array{start: float, title: string}
+ */
+final readonly class SplitSource
+{
+    /** The shortest piece of a chapter a part holds, in seconds. */
+    private const float SHORTEST_PIECE = 0.5;
+
+    /**
+     * @param list<SplitCover> $covers
+     * @param list<SplitChapter> $chapters in order
+     * @param array<int, list<string>> $statistics the tags of each stream that measure the whole file
+     * @param int $attachments the attachments that are no picture, which the muxer copies
+     * @param string $disposition the flags of the first stream that is copied, as FFmpeg names them
+     */
+    public function __construct(
+        public string $path,
+        public float $durationSeconds,
+        public array $covers,
+        public array $chapters,
+        public array $statistics,
+        public int $attachments,
+        public string $disposition,
+        public bool $isMp4,
+    ) {}
+
+    /** Whether each part is written a second time, because the segment muxer cannot give it all. */
+    public function needsASecondPass(): bool
+    {
+        return $this->chapters !== [] || ($this->isMp4 && $this->covers !== []);
+    }
+
+    /**
+     * The chapters a part holds, from its own start. A remainder of less than half a second beside
+     * a cut belongs to the other part.
+     *
+     * @return list<array{start: float, end: float, title: string}>
+     */
+    public function chaptersBetween(float $from, float $to): array
+    {
+        $within = [];
+        foreach ($this->chapters as $position => $chapter) {
+            $start = max($from, $chapter['start']);
+            $end = min($to, $this->chapters[$position + 1]['start'] ?? max($to, $this->durationSeconds));
+            if ($end - $start >= self::SHORTEST_PIECE) {
+                $within[] = ['start' => $start - $from, 'end' => $end - $from, 'title' => $chapter['title']];
+            }
+        }
+        if ($within !== []) {
+            // A remainder left out of the front would leave the part's first moment in no chapter.
+            $within[0]['start'] = $within[0]['start'] < self::SHORTEST_PIECE ? 0.0 : $within[0]['start'];
+        }
+
+        return $within;
+    }
+}

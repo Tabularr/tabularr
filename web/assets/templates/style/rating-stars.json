@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Rating Stars",
+  "category": "Metadata",
+  "description": "Shows every rating as five gold stars filled to the value, with the number on hover.",
+  "keywords": [
+    "scores",
+    "reviews",
+    "IMDb",
+    "TMDB",
+    "Rotten Tomatoes",
+    "Metacritic",
+    "gold",
+    "five stars"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "rs_10",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_community"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_critic"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_audience"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "plex_entry",
+            "field": "rating_audience"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_critic"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_audience"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "jellyfin_entry",
+            "field": "rating_audience"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_critic"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_audience"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "emby_entry",
+            "field": "rating_audience"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "themoviedb_volume",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "themoviedb_entry",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_tmdb"
+          },
+          {
+            "source": "nfo_entry",
+            "field": "rating_imdb"
+          },
+          {
+            "source": "nfo_entry",
+            "field": "rating_tmdb"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "stars",
+            "number": false,
+            "from": "0",
+            "to": "10",
+            "color": "accent2-icon"
+          }
+        }
+      },
+      {
+        "id": "rs_100",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "title",
+            "field": "rating_metacritic"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_metacritic"
+          },
+          {
+            "source": "mediamanager_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "plex_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "emby_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_rt_critic"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_rt_audience"
+          },
+          {
+            "source": "nfo_title",
+            "field": "rating_metacritic"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "stars",
+            "number": false,
+            "from": "0",
+            "to": "100",
+            "color": "accent2-icon"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,336 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\EpisodeGuard;
+
+use App\Core\Database\TitleSearch;
+use App\Core\Utils\RowCast;
+use App\Library\EpisodeGuard\EpisodeGuard;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeRepository;
+use App\MetadataProvider\MetadataProviderTitles;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use Tests\Support\LibraryMutationDatabaseTest;
+
+/**
+ * The guard against the real schema: which rows it marks, when a mark goes, and what hiding and
+ * announcing keep.
+ *
+ * Plex shows S01E01 right, S01E02 as another episode, and S01E03 with no match.
+ */
+final class EpisodeGuardTest extends LibraryMutationDatabaseTest
+{
+    private const string NOW = '2026-11-24 12:00:00';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'plex-2', 'Plex', 'plex'), (3, 'tmdb-3', 'TMDB', 'themoviedb')");
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (11, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, guid, tmdb_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', '70', 'plex://show/1', 10, '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([1 => ['The Amber Gate', '2024-01-01'], 2 => ['Salt and Copper', '2024-01-08'], 3 => ['A Quiet Harbor', '2024-01-15'], 4 => ['Landfall', '2024-01-22']] as $number => [$name, $date]) {
+            $id = 100 + $number;
+            $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$id}, 11, 1, {$number}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES ({$id}, 1, 'sonarr', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES (1, 3, 'themoviedb', 1, {$number}, '{$number}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, joined, created_at, updated_at) VALUES ({$id}, 'themoviedb', 'sure', '{$number}', 1, '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->server(101, "'plex://episode/1'", 'The Amber Gate', "'2024-01-01'", '1');
+        $this->server(102, "'plex://episode/4'", 'Landfall', "'2024-01-22'", '4');
+        $this->server(103, "'local://9'", 'Episode 3', 'NULL', 'NULL');
+    }
+
+    public function testAnotherEpisodeAndNoMatchAreMarkedOnceAndTheRightOneIsNot(): void
+    {
+        self::assertSame(2, $this->check());
+        self::assertSame(0, $this->check(), 'A mark that stands is not written again.');
+        self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
+        self::assertSame(['another' => 1, 'unmatched' => 1], $this->repository()->counts()->getValue());
+
+        $row = $this->repository()->page([ShownEpisodeKind::Another], -1, 0)->getValue()[0];
+        self::assertSame(['Some Show', 'S01E02', 'Salt and Copper', 'Landfall', 'Plex'], [$row->title, $row->numberLabel(), $row->holds, $row->shows, $row->connectionName]);
+    }
+
+    public function testAMarkGoesWhenTheServerAgrees(): void
+    {
+        $this->check();
+        $this->exec("UPDATE mediaserver_entries SET title = 'Salt and Copper', originally_available_at = '2024-01-08', tmdb_id = 2 WHERE media_entry_id = 102");
+
+        self::assertSame(1, $this->check());
+        self::assertSame([101 => null, 102 => null, 103 => 'unmatched'], $this->marks());
+    }
+
+    public function testAMarkGoesWhenTheEpisodeBecomesASpecialOrTheItemAnotherWork(): void
+    {
+        $this->check();
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (10, 1, 0, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('UPDATE media_entries SET media_volume_id = 10 WHERE id = 102');
+        self::assertSame(1, $this->check());
+        self::assertNull($this->marks()[102]);
+
+        $this->exec('UPDATE mediaserver_titles SET matched_another_work = 1');
+        self::assertSame(1, $this->check());
+        self::assertNull($this->marks()[103]);
+    }
+
+    public function testAShowHeldTwiceInOneLibraryIsJudgedByBothItems(): void
+    {
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, guid, created_at, updated_at) VALUES (1, 2, 'plex', '7', '71', 'local://5', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->check();
+
+        self::assertNull($this->marks()[103], 'Which of the two items the file is under is not known.');
+    }
+
+    public function testAMarkAnotherMergeChangedSinceItWasReadIsLeft(): void
+    {
+        $this->check();
+
+        self::assertSame(0, $this->repository()->mark([1 => ['from' => ShownEpisodeKind::Unmatched, 'to' => ShownEpisodeKind::Another]])->getValue());
+        self::assertSame([101 => null, 102 => 'another', 103 => 'unmatched'], $this->marks());
+    }
+
+    public function testAFileNoMapIsSureOfIsNotMarked(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
+
+        self::assertSame(0, $this->check());
+    }
+
+    public function testAnItemThatMatchedAnotherWorkOrAnUnmatchedShowIsNotMarked(): void
+    {
+        $this->exec('UPDATE mediaserver_titles SET matched_another_work = 1');
+        self::assertSame(0, $this->check());
+
+        $this->exec("UPDATE mediaserver_titles SET matched_another_work = 0, guid = 'local://1', tmdb_id = NULL");
+        $this->check();
+        self::assertNull($this->marks()[103], 'A library of personal files matches no episode.');
+    }
+
+    public function testARowOfBeforeTheServersIdsWereKeptIsNoUnmatchedFile(): void
+    {
+        $this->exec("UPDATE mediaserver_entries SET guid = 'plex://episode/3', title = 'Episode 3', tmdb_id = NULL");
+        self::assertSame(0, $this->check());
+
+        $this->exec('UPDATE mediaserver_entries SET guid = NULL');
+        self::assertSame(0, $this->check(), 'The server gives no id to any episode, so one with none says nothing.');
+
+        $this->exec('UPDATE mediaserver_entries SET tmdb_id = 1 WHERE media_entry_id = 101');
+        $this->check();
+        self::assertSame('unmatched', $this->marks()[103]);
+    }
+
+    public function testAHiddenFileIsLeftOutUntilTheMarkChangesAndAnAnnouncedOneIsNotNamedAgain(): void
+    {
+        $this->check();
+        $repository = $this->repository();
+        $kinds = ShownEpisodeKind::cases();
+        $id = static fn(string $id): \Closure => static fn(): string => $id;
+        self::assertSame(0, $repository->assignEvents($kinds, '2020-01-01 00:00:00', $id('A'))->getValue(), 'A file marked since waits.');
+        $later = '2199-01-01 00:00:00';
+        self::assertSame([], $repository->unannounced($kinds)->getValue(), 'No event names them.');
+        self::assertSame(2, $repository->assignEvents($kinds, $later, $id('A'))->getValue());
+        self::assertSame(0, $repository->assignEvents($kinds, $later, $id('B'))->getValue(), 'Another process gave them an event.');
+        self::assertSame([['eventId' => 'A', 'server' => 'Plex', 'another' => 1, 'unmatched' => 1, 'titles' => 1]], $repository->unannounced($kinds)->getValue(), 'A process that ended raises the same event.');
+        self::assertCount(2, $repository->page($kinds, -1, 0, eventId: 'A')->getValue());
+        self::assertSame(2, $repository->announced([ShownEpisodeKind::Another], 'A')->getValue());
+        self::assertSame(0, $repository->announced([ShownEpisodeKind::Another], 'A')->getValue(), 'Another process named it.');
+        self::assertSame([], $repository->unannounced($kinds)->getValue());
+        self::assertSame(1, $repository->assignEvents($kinds, $later, $id('B'))->getValue(), 'The kind that was off is for a later event.');
+        self::assertSame([['eventId' => 'B', 'server' => 'Plex', 'another' => 0, 'unmatched' => 1, 'titles' => 1]], $repository->unannounced($kinds)->getValue());
+
+        self::assertSame(0, $repository->hide([], null, 1)->getValue(), 'A kind that is off is not hidden.');
+        self::assertSame(2, $repository->hide($kinds, null, 1)->getValue());
+        self::assertSame([], $repository->counts()->getValue());
+
+        $this->exec("UPDATE mediaserver_entries SET guid = 'plex://episode/1', title = 'The Amber Gate', originally_available_at = '2024-01-01', tmdb_id = 1 WHERE media_entry_id = 103");
+        $this->check();
+        self::assertSame(['another' => 1], $repository->counts()->getValue(), 'It shows something else now.');
+        self::assertSame([], $repository->unannounced($kinds)->getValue(), 'What it showed before is in no event any longer.');
+        self::assertSame(1, $repository->assignEvents($kinds, $later, $id('C'))->getValue());
+    }
+
+    /**
+     * Hidden on Metadata Matches lists the files a person hid, which no other view lists, with the
+     * name of the file each media server row plays, and Unhide lists a file under its kind again.
+     */
+    public function testAHiddenFileIsListedUnderHiddenWithItsNameUntilItIsUnhidden(): void
+    {
+        $this->check();
+        $repository = $this->repository();
+        $kinds = ShownEpisodeKind::cases();
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (503, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (603, 503, '/tv/Some Show/Season 01/Some Show - S01E03 - A Quiet Harbor [WEBDL-1080p].mkv', 'Some Show - S01E03 - A Quiet Harbor [WEBDL-1080p].mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_id, remote_file_id, created_at, updated_at) VALUES (603, 2, 'plex', '103', '9003', '" . self::NOW . "', '" . self::NOW . "')");
+        $rowId = RowCast::int($this->rows('SELECT id FROM mediaserver_entries WHERE media_entry_id = 103')[0]['id'] ?? null);
+
+        self::assertCount(0, $repository->page($kinds, -1, 0, hidden: true)->getValue(), 'Nothing is hidden yet.');
+        self::assertSame(1, $repository->hide($kinds, $rowId, null)->getValue());
+
+        self::assertSame(['another' => 1], $repository->counts()->getValue());
+        self::assertSame(['unmatched' => 1], $repository->counts(hidden: true)->getValue());
+        $hidden = $repository->page($kinds, -1, 0, hidden: true)->getValue();
+        self::assertCount(1, $hidden);
+        self::assertSame([$rowId, 'S01E03', 'Some Show - S01E03 - A Quiet Harbor [WEBDL-1080p].mkv'], [$hidden[0]->rowId, $hidden[0]->numberLabel(), $hidden[0]->fileName]);
+        self::assertSame('', $repository->page([ShownEpisodeKind::Another], -1, 0)->getValue()[0]->fileName, 'A row no file of the server names has no file name.');
+        self::assertSame([], $repository->page([ShownEpisodeKind::Another], -1, 0, hidden: true)->getValue(), 'A kind that is off is not listed.');
+        self::assertSame([], $repository->counts(search: self::search('Other'), hidden: true)->getValue(), 'A search keeps the files of the series that hold its text.');
+
+        self::assertSame(1, $repository->unhide($rowId)->getValue());
+        self::assertSame(0, $repository->unhide($rowId)->getValue(), 'A file that is not hidden is left.');
+        self::assertSame([], $repository->counts(hidden: true)->getValue());
+        self::assertSame(['another' => 1, 'unmatched' => 1], $repository->counts()->getValue(), 'It is listed under its kind again.');
+    }
+
+    /** A server that is off, gone, or turned on and not read since is in no count, and its marks stand. */
+    public function testAServerThatIsOffCountsNowhereAndKeepsItsMarks(): void
+    {
+        $this->check();
+        $repository = $this->repository();
+        $kinds = ShownEpisodeKind::cases();
+        $later = '2199-01-01 00:00:00';
+        self::assertSame(2, $repository->assignEvents($kinds, $later, static fn(): string => 'A')->getValue());
+        self::assertSame(2, $repository->announced($kinds, 'A')->getValue());
+        $marks = $this->rows('SELECT media_entry_id, shown_episode, shown_episode_since, shown_episode_notified_at FROM mediaserver_entries ORDER BY media_entry_id');
+
+        foreach (['enabled = 0', "enabled = 1, deleted_at = '2026-11-24 12:00:00'", "deleted_at = NULL, episodes_unread_since = '2026-11-24 13:00:00'"] as $state) {
+            $this->exec('UPDATE connections SET ' . $state . ' WHERE id = 2');
+            self::assertSame([], $repository->counts()->getValue(), $state);
+            self::assertSame([], $repository->counts(1)->getValue(), $state);
+            self::assertSame([], $repository->page($kinds, -1, 0)->getValue(), $state);
+            self::assertSame([], $repository->unannounced($kinds)->getValue(), $state);
+            self::assertSame(0, $repository->hide($kinds, null, 1)->getValue(), $state);
+            $this->exec("UPDATE mediaserver_entries SET title = 'A Quiet Harbor', tmdb_id = 3 WHERE media_entry_id = 103");
+            self::assertSame(0, $this->check(), 'What it showed before it was off is not judged: ' . $state);
+            $this->exec("UPDATE mediaserver_entries SET title = 'Episode 3', tmdb_id = NULL WHERE media_entry_id = 103");
+        }
+        self::assertSame($marks, $this->rows('SELECT media_entry_id, shown_episode, shown_episode_since, shown_episode_notified_at FROM mediaserver_entries ORDER BY media_entry_id'));
+        $this->exec('UPDATE mediaserver_entries SET shown_episode_notified_at = NULL');
+        self::assertSame(0, $repository->assignEvents($kinds, $later, static fn(): string => 'B')->getValue(), 'Nothing of it is for an event.');
+    }
+
+    /**
+     * The overview of Metadata Matches names each media server that is judged with the episodes of
+     * series it shows, from its own count of each series' episodes, and the files it shows wrong
+     * of the kinds given, a hidden file and a movie library left out.
+     */
+    public function testEachServerCountsTheEpisodesItShowsAndTheFilesItShowsWrong(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin'), (6, 'emby-6', 'Emby', 'emby')");
+        $this->exec("UPDATE mediaserver_titles SET library_type = 'series', leaf_count = 4 WHERE connection_id = 2");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, library_type, leaf_count, created_at, updated_at) VALUES
+            (1, 5, 'jellyfin', 'tv', 'j1', 'series', 3, '{$now}', '{$now}'),
+            (1, 5, 'jellyfin', 'films', 'j2', 'movie', 1, '{$now}', '{$now}'),
+            (1, 6, 'emby', 'tv', 'e1', 'series', 9, '{$now}', '{$now}')");
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 6');
+        $repository = $this->repository();
+
+        self::assertSame([
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'shown' => 3, 'wrong' => 0],
+            ['connectionId' => 2, 'name' => 'Plex', 'shown' => 4, 'wrong' => 2],
+        ], $repository->servers(ShownEpisodeKind::cases())->getValue(), 'Emby is off, so it counts nowhere.');
+        self::assertSame(1, $repository->servers([ShownEpisodeKind::Another])->getValue()[1]['wrong']);
+
+        self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
+        self::assertSame(1, $repository->servers(ShownEpisodeKind::cases())->getValue()[1]['wrong'], 'A hidden file is left out.');
+    }
+
+    /**
+     * Each server that shows a series counts its files of that series and the ones it shows wrong
+     * by kind, for the line under each series of Episodes: only the kinds given, a hidden file
+     * left out of the wrong ones but not of the files, an episode a server holds in two libraries
+     * once, and a server that is off nowhere.
+     */
+    public function testEachServerOfASeriesCountsItsFilesAndTheOnesItShowsWrong(): void
+    {
+        $this->check();
+        $now = self::NOW;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (5, 'jellyfin-5', 'Jellyfin', 'jellyfin'), (6, 'emby-6', 'Emby', 'emby')");
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES
+            (101, 5, 'jellyfin', 'tv', 'j101', NULL, '{$now}', '{$now}'),
+            (102, 5, 'jellyfin', 'tv', 'j102', 'another', '{$now}', '{$now}'),
+            (101, 6, 'emby', 'tv', 'e101', NULL, '{$now}', '{$now}'),
+            (102, 2, 'plex', '8', 'p102', 'another', '{$now}', '{$now}')");
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 6');
+        $repository = $this->repository();
+
+        self::assertSame([1 => [
+            ['connectionId' => 5, 'name' => 'Jellyfin', 'service' => 'jellyfin', 'files' => 2, 'another' => 1, 'unmatched' => 0],
+            ['connectionId' => 2, 'name' => 'Plex', 'service' => 'plex', 'files' => 3, 'another' => 1, 'unmatched' => 1],
+        ]], $repository->seriesOnServers([1, 2], ShownEpisodeKind::cases())->getValue(), 'Emby is off, and series 2 no server holds.');
+        self::assertSame(0, $repository->seriesOnServers([1], [ShownEpisodeKind::Another])->getValue()[1][1]['unmatched'], 'A kind that is off counts no file.');
+
+        self::assertSame(1, $repository->hide([ShownEpisodeKind::Unmatched], null, 1)->getValue());
+        self::assertSame(['files' => 3, 'another' => 1, 'unmatched' => 0], array_intersect_key(
+            $repository->seriesOnServers([1], ShownEpisodeKind::cases())->getValue()[1][1],
+            ['files' => 0, 'another' => 0, 'unmatched' => 0],
+        ), 'A hidden file is still shown by the server, but not counted wrong.');
+        self::assertSame([], $repository->seriesOnServers([], ShownEpisodeKind::cases())->getValue());
+    }
+
+    /** A search keeps and counts the files of the series whose name, year, or folder name holds its text. */
+    public function testASearchKeepsTheFilesOfTheSeriesThatHoldItsText(): void
+    {
+        $this->check();
+        $this->exec("UPDATE media_titles SET release_year = 2019 WHERE id = 1");
+        $repository = $this->repository();
+        $kinds = ShownEpisodeKind::cases();
+        $search = self::search(...);
+
+        foreach (['some', 'SHOW', '2019', 'some show'] as $text) {
+            self::assertCount(2, $repository->page($kinds, -1, 0, search: $search($text))->getValue(), $text);
+            self::assertSame(['another' => 1, 'unmatched' => 1], $repository->counts(search: $search($text))->getValue(), $text);
+            self::assertSame(['another' => 1, 'unmatched' => 1], $repository->counts(1, $search($text))->getValue(), $text . ', of the one series');
+        }
+        foreach (['tv', 'landfall', '%', 'other show'] as $text) {
+            self::assertSame([], $repository->page($kinds, -1, 0, search: $search($text))->getValue(), $text . ': the episode, the server path, and a wildcard are not the series.');
+            self::assertSame([], $repository->counts(search: $search($text))->getValue(), $text);
+        }
+    }
+
+    private static function search(string $text): TitleSearch
+    {
+        $search = TitleSearch::of($text);
+        self::assertNotNull($search);
+
+        return $search;
+    }
+
+    private function server(int $entryId, string $guid, string $title, string $date, string $tmdbId): void
+    {
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, guid, title, originally_available_at, tmdb_id, created_at, updated_at)
+            VALUES ({$entryId}, 2, 'plex', '7', '{$entryId}', {$guid}, '{$title}', {$date}, {$tmdbId}, '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    private function check(): int
+    {
+        $checked = (new EpisodeGuard($this->repository()))->check([1]);
+        self::assertTrue($checked->isSuccess(), $checked->getMessage());
+
+        return $checked->getValue();
+    }
+
+    /** @return array<int, string|null> */
+    private function marks(): array
+    {
+        $marks = [];
+        foreach ($this->rows('SELECT media_entry_id, shown_episode FROM mediaserver_entries ORDER BY media_entry_id') as $row) {
+            $marks[RowCast::int($row['media_entry_id'] ?? null)] = RowCast::nullableString($row['shown_episode'] ?? null);
+        }
+
+        return $marks;
+    }
+
+    private function repository(): ShownEpisodeRepository
+    {
+        $titles = self::createStub(MetadataProviderTitles::class);
+        $titles->method('idScheme')->willReturn(ExternalIdScheme::Tmdb);
+
+        return new ShownEpisodeRepository($this->main, $this->logger, $this->factory, new MetadataProviderTitlesRegistry(['themoviedb' => $titles]));
+    }
+}

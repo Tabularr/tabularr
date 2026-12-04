@@ -1,0 +1,619 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use App\Config\Model\MediaKind;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeRow;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
+use App\MetadataProvider\Matching\MatchCandidate;
+use App\MetadataProvider\Matching\MatchCandidateFacts;
+use App\MetadataProvider\Matching\MatchEvidence;
+use App\MetadataProvider\Matching\MatchSignal;
+use App\MetadataProvider\Models\ProviderRecordFacts;
+use App\Web\Config\Icon;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Metadata Matches as drawn: each view names and describes itself over its rows, each title's status
+ * stands with its name, and each candidate's Signal table compares this title with the provider
+ * row by row.
+ */
+final class ReviewMatchesContentViewTest extends TestCase
+{
+    private const array PROVIDERS = ['themoviedb', 'thetvdb'];
+
+    /**
+     * Each view of Title Matching and of Media Server Episodes names itself with its count and describes
+     * itself over its toolbar, because the Matches list holds the views. Episodes draws its own
+     * heading.
+     */
+    public function testEveryViewNamesAndDescribesItselfOverItsToolbar(): void
+    {
+        $views = [
+            ReviewMatchesQuery::NEEDS_REVIEW => ['To Decide', 'Each title here has more than one candidate'],
+            ReviewMatchesQuery::NOT_FOUND => ['Not Found', 'Each title listed here was searched for by its folder name'],
+            ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => ['Missing TMDB', 'Each title listed here has no TMDB match'],
+            ReviewMatchesQuery::MISSING_PREFIX . 'thetvdb' => ['Missing TVDB', 'Each title listed here has no TVDB match'],
+            ReviewMatchesQuery::MOVED => ['Moved Titles', 'Each pair listed here'],
+            ReviewMatchesQuery::WRONG => ['Wrong Episodes', 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that does not wait'],
+            ReviewMatchesQuery::WRONG_WAITING => ['Waiting for Episode Matching', 'Each file listed here is one a media server shows as the wrong episode, or matches to no episode, in a series that waits'],
+            ReviewMatchesQuery::HIDDEN => ['Hidden Titles', 'Each title listed here is one you hid'],
+        ];
+        foreach ($views as $view => [$label, $opening]) {
+            // A view of Media Server Episodes counts its kinds, which its page model always holds.
+            $html = $this->render(new ReviewMatchesQuery($view, providers: self::PROVIDERS), [], 3, $label, groups: str_starts_with($view, ReviewMatchesQuery::WRONG) ? ['another' => 2, 'unmatched' => 1] : []);
+            $head = strpos($html, '<div class="pm-view-head" id="review-matches-head"');
+            self::assertNotFalse($head, $view);
+            $icon = $view === ReviewMatchesQuery::NEEDS_REVIEW ? '<i class="fa-solid fa-user-check pm-view-icon" aria-hidden="true"></i> ' : '';
+            self::assertStringContainsString('<h2 class="pm-view-name">' . $icon . $label . ' <span class="pm-view-count" id="review-matches-total">3</span></h2>', $html, $view);
+            $description = strpos($html, '<p class="pm-view-sub" id="review-matches-view-sub">' . $opening);
+            self::assertNotFalse($description, $view . ' describes itself as "' . $opening . '".');
+            self::assertLessThan((int) strpos($html, 'class="list-toolbar pm-toolbar"'), $description, $view . "'s description sits over the toolbar.");
+            self::assertStringNotContainsString('tabs__count', $html, $view . ': the views are the Matches list\'s, never tabs over the rows.');
+        }
+    }
+
+    /**
+     * A group of Episode Matching names itself with its count and description, with the button that acts
+     * on the whole group beside them, over the toolbar, which holds the comparison picker on the
+     * left with its swap button and the search and Export Table as CSV on the right.
+     */
+    public function testAnEpisodesGroupNamesItselfOverThePickerAndItsButtons(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', '', false, true, null);
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS, search: 'star & co'), [$row], ['switch' => 133]);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Ready to Switch <span class="pm-view-count" id="review-matches-total">133</span></h2>', $html);
+        self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">' . EpisodeOrderGroup::Switch->description(), $html);
+        $toolbar = (int) strpos($html, 'class="list-toolbar pm-toolbar"');
+        self::assertGreaterThan($toolbar, (int) strpos($html, 'data-season-picker'), 'The picker is in the toolbar.');
+        self::assertLessThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'data-season-picker'), 'The picker is on the left of the search.');
+        self::assertStringContainsString('data-action="review-matches.season-swap"', $html);
+        self::assertStringContainsString('fa-right-left', $html);
+        self::assertStringContainsString('<option value="tvdb" selected>TVDB Aired</option>', $html);
+        self::assertStringContainsString('<option value="best" selected>TMDB Order That Fits Best</option>', $html);
+        self::assertLessThan($toolbar, (int) strpos($html, 'data-set-order-group="switch"'), 'The button that acts on the group is beside its name.');
+        self::assertGreaterThan((int) strpos($html, 'id="review-matches-search"'), (int) strpos($html, 'episode-orders.csv'), 'Export Table as CSV is on the right.');
+        self::assertStringContainsString('href="/ui/metadata-matches/episode-orders.csv?group=switch&amp;q=star%20%26%20co" download', $html, 'The CSV keeps the search.');
+    }
+
+    /**
+     * A media server that shows files of a series wrong links to the view of Media Server Episodes
+     * that lists them, which is Waiting for Episode Matching for a series of a group that waits and Shown
+     * Wrong for any other.
+     */
+    public function testAServerThatShowsFilesWrongLinksToTheViewThatListsThem(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex');
+        $row = static fn(int $id, EpisodeOrderGroup $group): EpisodeOrderReviewRow => new EpisodeOrderReviewRow($id, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', $group, [1 => 2], [$line], '', '', '', false, true, null, servers: [$plex]);
+
+        $needs = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS), [$row(5, EpisodeOrderGroup::Needs)], ['needs' => 1]);
+        $fits = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Fits->value, providers: self::PROVIDERS), [$row(6, EpisodeOrderGroup::Fits)], ['fits' => 1]);
+
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" title="List these files under Waiting for Episode Matching"', $needs);
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" title="List these files under Wrong Episodes"', $fits);
+    }
+
+    /**
+     * A row of Episode Matching (F331 item 6): each order of its comparison that Plex can set
+     * opens Set Episode Order in Plex with that order chosen, its fit chips stand on the line of the
+     * comparison's marks, each way out leads with its own icon rather than a number, its Use button
+     * says in full words where the order is used, and a server that shows every file right has the
+     * check of a good result.
+     */
+    public function testAnEpisodeMatchingRowOpensTheDialogInAnOrderOfTheComparison(): void
+    {
+        $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $tvdb = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
+        $plex = new EpisodeServerShows(4, 'Plex Main', 'plex', 2, 0, 0, true, 'Plex');
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons, $tvdb], 'Plex: the library\'s default order', '', '', false, true, null, servers: [$plex], tmdbService: 'themoviedb', tmdbId: '7');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertMatchesRegularExpression('#<button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="5" data-set-order-wish="order:tmdbGroup-g1"[^>]*>TMDB Seasons</button>#', $html);
+        self::assertStringContainsString('data-set-order-wish="order:tvdbAiring"', $html);
+        self::assertStringContainsString('<span class="pm-seasons__label">On Disk</span>', $html, 'On Disk is no order to set.');
+        $marks = (int) strpos($html, 'class="pm-season-marks"');
+        self::assertGreaterThan($marks, (int) strpos($html, 'All 2 episodes fit TMDB Seasons'), 'The fit chips lead the line of the marks.');
+        self::assertLessThan((int) strpos($html, 'pm-seasons-box'), (int) strpos($html, 'All 2 episodes fit TMDB Seasons'));
+        self::assertStringNotContainsString('class="pm-badges"', $html);
+        self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayUseOrder->html() . '</span>', $html);
+        self::assertStringContainsString('<span class="pm-way__mark">' . Icon::EpisodeWayRename->html() . '</span>', $html);
+        self::assertStringContainsString('>Use TMDB Seasons in Tabularr</button>', $html);
+        self::assertStringContainsString('<p class="pm-way__name">Use TMDB Seasons in Tabularr and in Plex', $html);
+        self::assertStringContainsString('<span class="pm-shows__right">' . Icon::StatusCompleted->html('pm-shows__check') . ' ', $html);
+    }
+
+    /** The TMDB and TVDB links of an Episode Matching row name their IDs to a screen reader. */
+    public function testAnEpisodeMatchingRowsSiteLinksNameTheirIds(): void
+    {
+        $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], null, true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$line], '', '', 'https://www.themoviedb.org/tv/7', false, true, null, tmdbService: 'themoviedb', tmdbId: '7', tvdbUrl: 'https://thetvdb.com/dereferrer/series/312964', tvdbId: '312964');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/7" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 7" title="Opens TMDB 7 in a new tab">TMDB</a>', $html);
+        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" title="Opens TVDB 312964 in a new tab">TVDB</a>', $html);
+    }
+
+    /**
+     * The count beside a view's name is the whole view's, whatever kind or search narrows the
+     * rows, and the empty state of Media Server Episodes names the page that turns its kinds on.
+     */
+    public function testEpisodesOnServersCountsItsWholeViewAndNamesWhereItsKindsAreTurnedOn(): void
+    {
+        $view = static fn(ReviewMatchesQuery $query, array $groups, int $total): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
+            'query' => $query,
+        ]);
+
+        $narrowed = $view(new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, group: 'unmatched', providers: self::PROVIDERS, search: 'star'), ['another' => 346, 'unmatched' => 254], 3);
+        $off = $view(new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS), [], 0);
+
+        self::assertStringContainsString('Wrong Episodes <span class="pm-view-count" id="review-matches-total">600</span>', $narrowed);
+        self::assertStringContainsString("Turn one on in the Title Matching section of Settings\u{00A0}→\u{00A0}Metadata to list its files here.", $off);
+        self::assertStringNotContainsString("Settings\u{00A0}→\u{00A0}Connections", $off);
+    }
+
+    /**
+     * Hidden lists the files a person hid on Media Server Episodes under its Files switch, each
+     * with Unhide, and names the list it shows, Hidden Files or Hidden Titles, with that list's own
+     * count. Each file's row names the
+     * file on one line, cut in the middle so its end shows, with its whole name in the tooltip, and the kind stands in a
+     * Status column of its own, so It Shows holds only what the server shows.
+     */
+    public function testHiddenListsTheHiddenFilesWithUnhideAndCountsThemWithTheTitles(): void
+    {
+        $name = 'Star Harbor - S01E02 - Salt and Copper [WEBDL-1080p][EAC3 5.1][x264]-GROUP.mkv';
+        $file = new ShownEpisodeRow(41, 5, 'Star Harbor', 2024, 'plex', 'Plex Main', 4, '7', '702', ShownEpisodeKind::Unmatched, 1, 2, 'Salt and Copper', '', null, '2026-11-24 12:00:00', $name);
+        $view = static fn(ReviewMatchesQuery $query, array $wrong): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => $wrong, 'groups' => ['titles' => 0, 'files' => 3], 'whole' => 3, 'series' => '', 'total' => count($wrong), 'page' => 1, 'pages' => 1, 'label' => 'Hidden', 'error' => ''],
+            'query' => $query,
+        ]);
+
+        $files = $view(new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN, group: ReviewMatchesQuery::HIDDEN_FILES, providers: self::PROVIDERS), [['row' => $file, 'link' => '']]);
+        $titles = $view(new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN, group: ReviewMatchesQuery::HIDDEN_TITLES, providers: self::PROVIDERS), []);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Hidden Files <span class="pm-view-count" id="review-matches-total">3</span></h2>', $files);
+        self::assertStringContainsString('<h2 class="pm-view-name">Hidden Titles <span class="pm-view-count" id="review-matches-total">0</span></h2>', $titles);
+        self::assertStringContainsString('hx-post="/ui/wrong-episodes/41/unhide"', $files);
+        self::assertStringNotContainsString('/ui/wrong-episodes/41/hide"', $files);
+        self::assertStringContainsString('<td class="pm-wrong-file" title="' . htmlspecialchars($name, ENT_QUOTES) . '">', $files);
+        self::assertMatchesRegularExpression('~<td class="pm-wrong-file"[^>]*><span class="data-table__cut"><span class="data-table__cut-head">Star Harbor[^<]*</span><span class="data-table__cut-tail">[^<]*\]-GROUP\.mkv</span>~', $files, 'Two files of one episode differ near the end, as a release group does, so the name is cut in the middle and its end shows.');
+        self::assertStringContainsString('<th class="pm-wrong-col--status">Status</th>', $files);
+        self::assertMatchesRegularExpression('~<td><span class="badge[^"]*"[^>]*title="Tabularr found this [^"]+\.">Not Matched</span></td>~', $files, 'The kind has a column of its own, with the time Tabularr found it in the badge\'s tooltip, so the row stays one line.');
+        self::assertStringNotContainsString('pm-wrong-since', $files);
+        self::assertStringContainsString('<table class="data-table data-table--inset data-table--fixed data-table--roomy pm-wrong-table">', $files, 'A row of two or three lines keeps 12px above and below its text.');
+        self::assertStringContainsString('<span class="data-table__muted">No episode</span>', $files);
+        self::assertStringNotContainsString('sure match', $files, 'The sentence over the table names no state.');
+        self::assertStringNotContainsString('id="review-matches-kinds"', $files, 'Files have no kind of title.');
+        self::assertMatchesRegularExpression('~aria-pressed="true"[^>]*>Files <span class="segmented-control__count">3</span>~', $files);
+        self::assertStringContainsString('3 files are hidden. Choose Files above to list them.', $titles);
+    }
+
+    /**
+     * Emby names an episode it could not match after its file, so It Shows would print the file's
+     * whole name. When the name the server shows is the file's own name, the cell says No episode,
+     * muted, with the server and the whole name in its tooltip, and a name the server gave of its own, such as
+     * Plex's "Episode 43", stays as it is.
+     */
+    public function testItShowsSaysWhenTheServerShowsTheFilesOwnName(): void
+    {
+        $name = 'Pokemon (1997) - S25E43 - [HDTV-1080p][8bit][x265][AAC 2.0] - The Road Most Traveled';
+        $emby = new ShownEpisodeRow(41, 5, 'Pokemon', 1997, 'emby', 'Emby Main', 4, '7', '702', ShownEpisodeKind::Unmatched, 25, 43, 'The Road Most Traveled', $name, null, '2026-11-24 12:00:00', $name . '.mkv');
+        $plex = new ShownEpisodeRow(42, 5, 'Pokemon', 1997, 'plex', 'Plex Main', 3, '7', '703', ShownEpisodeKind::Unmatched, 25, 43, 'The Road Most Traveled', 'Episode 43', null, '2026-11-24 12:00:00', $name . '.mkv');
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [['row' => $emby, 'link' => ''], ['row' => $plex, 'link' => '']], 'groups' => ['another' => 0, 'unmatched' => 2], 'series' => '', 'total' => 2, 'page' => 1, 'pages' => 1, 'label' => 'Wrong Episodes', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('<td><span class="data-table__muted" title="' . htmlspecialchars('Emby shows the file name, ' . $name . ', rather than an episode.', ENT_QUOTES) . '">No episode</span></td>', $html, 'The Media Server column names the server, so the cell says No episode alone.');
+        self::assertStringContainsString('<td>Episode 43</td>', $html);
+    }
+
+    /**
+     * A view of Title Matching counts the whole view in its heading and each kind on its toggle, so a
+     * Missing view that starts on the kind that needs its provider still says how many it holds,
+     * and its empty state says where they are.
+     */
+    public function testATitlesViewCountsEachKindAndSaysWhereItsTitlesAre(): void
+    {
+        $query = new ReviewMatchesQuery('missing-thetvdb', providers: self::PROVIDERS, startTypes: ['missing-thetvdb' => 'series']);
+        $html = $this->render($query, [], 0, 'Missing TVDB', ['movie' => 2738, 'series' => 0]);
+
+        self::assertStringContainsString('<h2 class="pm-view-name">Missing TVDB <span class="pm-view-count" id="review-matches-total">2,738</span></h2>', $html);
+        self::assertMatchesRegularExpression('~aria-pressed="false"\s+hx-get="[^"]*type=all"[^>]*>All <span class="segmented-control__count">2,738</span></button>~', $html);
+        self::assertMatchesRegularExpression('~aria-pressed="false"\s+hx-get="[^"]*type=movie"[^>]*>Movies <span class="segmented-control__count">2,738</span></button>~', $html);
+        self::assertMatchesRegularExpression('~aria-pressed="true"\s+hx-get="[^"]*"[^>]*>Series <span class="segmented-control__count">0</span></button>~', $html);
+        self::assertStringContainsString('Every series has its TVDB match.', $html);
+        self::assertStringContainsString('2,738 movies have no TVDB match. Choose Movies to list them.', $html);
+    }
+
+    /**
+     * A Matched view draws each title as matched, with a check on the view's heading and on each
+     * title's bar. Its titles are matched already, so the kept candidates with their Confirm,
+     * Search Match, and Mark as Not on the provider wait behind Rematch, which opens them, and
+     * Clear Decision stands beside Rematch wherever a person's decision stands. Hide, which is about
+     * what is missing, is not offered.
+     */
+    public function testAMatchedViewDrawsEachMatchWithTheMatchTools(): void
+    {
+        $query = new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', providers: self::PROVIDERS);
+        $html = $this->render($query, [self::row('matched'), self::row('confirmed', title: 'Alien', year: 1979)], 2, 'Matched TMDB', ['movie' => 2, 'series' => 0]);
+        $check = '<i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> ';
+
+        self::assertStringContainsString('<h2 class="pm-view-name"><i class="fa-solid fa-check pm-view-icon" aria-hidden="true"></i> Matched TMDB <span class="pm-view-count" id="review-matches-total">2</span></h2>', $html);
+        self::assertStringContainsString('<p class="pm-view-sub" id="review-matches-view-sub">Each title listed here has a TMDB match.', $html);
+        self::assertStringNotContainsString('Needs a match', $html, 'A matched title needs nothing.');
+        self::assertSame(1, substr_count($html, '<p class="pm-row-bar">' . $check . 'Matched</p>'), 'The bar over the title says what it holds.');
+        self::assertSame(1, substr_count($html, '<p class="pm-row-bar">' . $check . 'Confirmed</p>'));
+        self::assertStringNotContainsString('pm-row-status', $html, 'No badge repeats the bar.');
+        self::assertSame(2, preg_match_all('~<button type="button" class="btn btn--sm" aria-expanded="false" aria-controls="pm-rematch-panel-7-themoviedb" data-row-action="rematch" data-action="review-matches.rematch"~', $html), 'Each title has its Rematch.');
+        self::assertSame(2, preg_match_all('~<div class="pm-rematch-panel" id="pm-rematch-panel-7-themoviedb" hidden>.*?class="pm-candidates".*?hx-post="/ui/title/7/provider-match".*?<form class="pm-rematch"~s', $html), 'The kept candidates with their Confirm and Search Match wait behind Rematch.');
+        self::assertSame(1, preg_match_all('~<div class="pm-rematch-panel"[^>]*hidden>\s*<div class="pm-rematch-panel__head">\s*<h3 class="pm-label">Possible Matches</h3>\s*<button type="button" class="btn btn--sm" data-row-action="not-on-provider"~', $html), 'The automatic match can be marked as not on TMDB from behind Rematch.');
+        self::assertSame(1, preg_match_all('~data-row-action="rematch"[^>]*>.*?Rematch</button>\s*<button type="button" class="btn btn--sm" data-row-action="clear-decision"~s', $html), 'The confirmed one can be cleared, beside Rematch.');
+        self::assertSame(1, substr_count($html, 'data-row-action="not-on-provider"'), 'A decided title is not marked again.');
+        self::assertStringNotContainsString('data-row-action="hide"', $html);
+        self::assertStringNotContainsString('Search Missing', $html);
+
+        $empty = $this->render($query, [], 0, 'Matched TMDB', ['movie' => 0, 'series' => 3]);
+        self::assertStringContainsString('No title of this type has a TMDB match yet.', $empty);
+        self::assertStringNotContainsString('Every ', $empty, 'The Missing view\'s line about the other kind is not this view\'s.');
+    }
+
+    /**
+     * A Matched TVDB title's comparison has a column for each provider, TheTVDB's and then TMDB's,
+     * and the candidates behind Rematch are still TheTVDB's, so their table is headed with
+     * TheTVDB's mark, whatever provider the comparison names last.
+     */
+    public function testTheCandidatesBehindRematchKeepTheirOwnProviderAfterTheComparison(): void
+    {
+        $query = new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'thetvdb', providers: self::PROVIDERS);
+        $base = self::row('matched');
+        $row = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(), [], [], 'matched', true, $base->candidates, ['tvdb_id' => 'TheTVDB'], 'tvdb_id', '/movies/Heat (1995)', ['thetvdb' => null, 'themoviedb' => null]);
+        $html = $this->render($query, [$row], 1, 'Matched TVDB', ['movie' => 1, 'series' => 0]);
+
+        self::assertSame(1, preg_match('~<div class="pm-rematch-panel" id="pm-rematch-panel-7-thetvdb" hidden>(.*?)<form class="pm-rematch"~s', $html, $panel), 'The row has its Rematch panel.');
+        self::assertSame(1, preg_match('~<table class="pm-details pm-details--signals pm-details-only">.*?<thead>(.*?)</thead>~s', $panel[1] ?? '', $head), 'The candidate has its table.');
+        self::assertStringContainsString('data-logo="tvdb"', $head[1] ?? '', 'The candidates are TheTVDB\'s.');
+        self::assertStringNotContainsString('tmdb-attribution', $head[1] ?? '');
+    }
+
+    public function testTheStatusPillStandsWithTheTitleAndNotAmongTheButtons(): void
+    {
+        $html = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('review')], 1);
+
+        self::assertSame(1, preg_match('~<div class="pm-row-actions">(.*?)</div>~s', $html, $actions));
+        self::assertStringNotContainsString('badge', $actions[1] ?? 'badge', 'No pill sits between the buttons.');
+        self::assertSame(1, preg_match('~<p class="pm-row-status">(.*?)</p>\s*<h2 class="pm-row-title">~s', $html, $status));
+        self::assertStringContainsString('To Decide', $status[1] ?? '', 'The badge of a title waiting for a decision says the name of the view that lists it.');
+        self::assertStringNotContainsString('Needs Review', $html);
+    }
+
+    /**
+     * An address that names a view that is not there opens To Decide, and one line above its
+     * heading says which view the address named and why it is not there.
+     */
+    public function testToDecideSaysWhenTheAddressNamedAViewThatIsNotThere(): void
+    {
+        $line = 'The address names the Missing TVDB view, which is not there while TVDB is turned off, so To Decide is shown in its place.';
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'To Decide', 'absent' => $line, 'error' => ''],
+            'query' => new ReviewMatchesQuery('missing-thetvdb', providers: ['themoviedb']),
+        ]);
+        $plain = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [], 0);
+
+        $at = strpos($html, 'id="review-matches-absent"');
+        self::assertNotFalse($at);
+        self::assertStringContainsString($line, $html);
+        self::assertLessThan((int) strpos($html, 'id="review-matches-head"'), $at, 'The line stands above the view\'s heading.');
+        self::assertStringNotContainsString('review-matches-absent', $plain, 'A view the address names says nothing more.');
+    }
+
+    /**
+     * The line under a group of Episode Matching counts series, because every row of it is a series, and
+     * the views of Title Matching and of Media Server Episodes count titles and files.
+     */
+    public function testThePagerOfEpisodesCountsSeries(): void
+    {
+        $line = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', false, true, null);
+        $orders = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [$row], 'changes' => [], 'wrong' => [], 'groups' => ['needs' => 318], 'series' => '', 'total' => 318, 'page' => 1, 'pages' => 13, 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS),
+        ]);
+        $titles = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [], 318);
+
+        self::assertMatchesRegularExpression('~1–25 of 318 series\s*</span>~', $orders);
+        self::assertMatchesRegularExpression('~1–25 of 318 titles\s*</span>~', $titles);
+    }
+
+    /**
+     * A view of Media Server Episodes narrowed to one series counts the whole view beside its name,
+     * as the Matches list does, and its kind buttons count the files of that series.
+     */
+    public function testAViewNarrowedToOneSeriesCountsTheWholeViewBesideItsNameAndTheSeriesOnItsKinds(): void
+    {
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => ['another' => 20, 'unmatched' => 0], 'whole' => 7631, 'series' => '2 Broke Girls (2011)', 'total' => 20, 'page' => 1, 'pages' => 1, 'label' => 'Waiting for Episode Matching', 'error' => ''],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::WRONG_WAITING, providers: self::PROVIDERS, titleId: 5),
+        ]);
+
+        self::assertStringContainsString('Waiting for Episode Matching <span class="pm-view-count" id="review-matches-total">7,631</span>', $html);
+        self::assertMatchesRegularExpression('~>All <span class="segmented-control__count">20</span></button>~', $html);
+    }
+
+    public function testSearchMatchNamesTheSearchWherePeopleMeetIt(): void
+    {
+        $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review')], 1);
+
+        self::assertStringContainsString('Search Match</button>', $html);
+        self::assertStringNotContainsString('Rematch', $html);
+    }
+
+    public function testSeveralOtherNamesAreQuotedAndSoIsOneThatHoldsAComma(): void
+    {
+        $several = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review', ['Covenant, Prologue', 'Covenant'])], 1);
+        $comma = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review', ['Covenant, Prologue'])], 1);
+        $one = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review', ['Covenant'])], 1);
+
+        self::assertStringContainsString('Also known as “Covenant, Prologue”, “Covenant”</p>', $several);
+        self::assertStringContainsString('Also known as “Covenant, Prologue”</p>', $comma, 'One name that holds a comma does not read as two.');
+        self::assertStringContainsString('Also known as Covenant</p>', $one);
+    }
+
+    public function testATitleWhoseNameEndsWithItsYearShowsTheYearOnce(): void
+    {
+        $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review', [], 'Mommy Dearest (2025)', 2025)], 1);
+
+        self::assertStringContainsString('<h2 class="pm-row-title">Mommy Dearest (2025)</h2>', $html);
+        self::assertStringNotContainsString('(2025) (2025)', $html, 'Neither the heading nor the row menu repeats the year.');
+    }
+
+    public function testTheSignalTableComparesEachRowAndMarksWhatDiffers(): void
+    {
+        $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review')], 1);
+
+        self::assertSame(1, preg_match('~<table class="pm-details pm-details--signals pm-details-only">(.*?)</table>~s', $html, $matched));
+        $table = $matched[1] ?? '';
+        self::assertSame(1, preg_match('~<thead>(.*?)</thead>~s', $table, $headMatch));
+        $head = $headMatch[1] ?? '';
+        self::assertStringContainsString('<th scope="col"><img class="pm-details-logo" src="/assets/img/tmdb-attribution.svg" alt="TMDB"></th>', $head, 'The logo names the provider, so no word stands beside it.');
+        self::assertSame(6, substr_count($head, '<th'), 'Signal, This Title, the arrow, the provider, the sign, and Match.');
+        self::assertStringNotContainsString('fa-', $head, 'The heading carries no arrow or sign.');
+        $bodyRows = substr_count($table, '<tr', (int) strpos($table, '<tbody>'));
+        self::assertSame($bodyRows, substr_count($table, 'pm-details-arrow'), 'Every row reads left to right.');
+        self::assertSame($bodyRows, substr_count($table, 'pm-details-sign'));
+        self::assertStringContainsString('<tr class="is-same"><th scope="row">Title</th>', $table);
+        self::assertStringContainsString('<tr class="is-differs"><th scope="row">Year</th>', $table);
+        self::assertStringNotContainsString('“', $table);
+    }
+
+    /**
+     * Every view draws the search field with its text, and the fields it sends beside it name
+     * the view shown, so a search asks about the view on screen and keeps its type and group.
+     */
+    public function testEveryViewDrawsTheSearchFieldWithTheViewItAsksAbout(): void
+    {
+        foreach ([ReviewMatchesQuery::NEEDS_REVIEW, ReviewMatchesQuery::MOVED, 'missing-themoviedb', 'missing-thetvdb', ReviewMatchesQuery::ORDERS, ReviewMatchesQuery::WRONG, ReviewMatchesQuery::HIDDEN] as $view) {
+            $html = $this->render(new ReviewMatchesQuery($view, 'all', 1, 50, self::PROVIDERS, search: 'Alien & "Co"'), [], 0);
+
+            self::assertSame(1, preg_match('~<input type="search" id="review-matches-search"[^>]*>~', $html, $field), $view);
+            self::assertStringContainsString('name="q" value="Alien &amp; &quot;Co&quot;"', $field[0] ?? '', $view);
+            self::assertStringContainsString('hx-include="#review-matches-params"', $field[0] ?? '', $view);
+            self::assertStringContainsString('hx-preserve', $field[0] ?? '', $view);
+            self::assertStringContainsString('<input type="hidden" name="view" value="' . $view . '">', $html, $view);
+            self::assertStringContainsString('<input type="hidden" name="page_size" value="50">', $html, $view);
+            if ($view !== ReviewMatchesQuery::ORDERS) {
+                self::assertStringContainsString('q=Alien%20%26%20%22Co%22', $html, $view . ': the refresh of the heading keeps the search.');
+            }
+        }
+    }
+
+    public function testTheLineAboveTheRowsSaysHowManyTheSearchFinds(): void
+    {
+        $found = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS, search: 'heat'), [self::row('review')], 1);
+        $many = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS, search: 'heat'), [self::row('review')], 1284);
+        $none = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN, providers: self::PROVIDERS, search: 'zz'), [], 0);
+        $whole = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review')], 1);
+
+        self::assertStringContainsString('<p class="pm-found" id="review-matches-found" role="status">1 title matches “heat”.</p>', $found);
+        self::assertStringContainsString('1,284 titles match “heat”.</p>', $many);
+        self::assertStringContainsString('<p class="pm-found pm-found--unseen" id="review-matches-found" role="status">No title matches “zz”.</p>', $none, 'The empty state says it on screen, so the line is read aloud alone.');
+        self::assertStringContainsString('No title in this view matches “zz”.', $none, 'The empty view says the search found nothing, not that nothing is hidden.');
+        self::assertStringNotContainsString('No titles are hidden.', $none);
+        self::assertStringNotContainsString('pm-found', $whole);
+
+        $series = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS, search: 'star'), [], 5);
+        $oneSeries = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS, search: 'star'), [], 1);
+        self::assertStringContainsString('5 series match “star”.</p>', $series, 'Episode Orders lists series, so its line counts series.');
+        self::assertStringContainsString('1 series matches “star”.</p>', $oneSeries);
+    }
+
+    /** The Export Table View as CSV button of Episode Orders takes the page's search, so the file holds the series on screen. */
+    /** A series whose matches TheTVDB's randomized mark sent to review says so on its row, and another says nothing of it. */
+    public function testARowSaysWhenTheTvdbMarksTheOrderAsRandomized(): void
+    {
+        $line = new EpisodeOrderLine('thetvdb', 'TVDB', 'Aired', 'aired:', [1 => 2], new EpisodeOrderScore(0, 0, 2, 0, null), true);
+        $render = static fn(bool $randomized): string => (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-orders.php', [
+            'review' => ['orders' => [new EpisodeOrderReviewRow(1, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Needs, [1 => 2], [$line], '', '', '', false, true, orderRandomized: $randomized)], 'changes' => [], 'groups' => ['needs' => 1]],
+            'query' => new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, providers: self::PROVIDERS),
+        ]);
+
+        self::assertStringContainsString('TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.', $render(true));
+        self::assertStringNotContainsString('randomized', $render(false));
+    }
+
+    /**
+     * To Decide opens with the settings that choose what it lists, linked, and says no more of
+     * its buttons, which a person sees under each title. A series it lists for Episodes says that
+     * its TVDB match is not enough there.
+     */
+    public function testToDecideLeadsWithTheSettingsThatChooseWhatItLists(): void
+    {
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => [], 'series' => '', 'total' => 0, 'page' => 1, 'pages' => 1, 'label' => 'To Decide', 'episodes' => true, 'error' => ''],
+            'query' => new ReviewMatchesQuery(providers: self::PROVIDERS),
+        ]);
+
+        self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub">(.*?)</p>~s', $html, $lead));
+        $text = trim((string) preg_replace('~\s+~u', ' ', strip_tags($lead[1] ?? '')));
+        self::assertSame('Each title here has more than one candidate on a provider it needs, and Tabularr could not decide between them. A series matched on TVDB is among them while it has no TMDB match, because it needs one under Episode Matching. Movie Matching and Series Matching, under Settings → Metadata, choose the providers each movie and each series must be matched on.', $text);
+        self::assertSame(1, substr_count($text, 'here'), 'The description says "here" once.');
+        self::assertStringNotContainsString('listed here', $text);
+        self::assertStringContainsString('under <a class="reference-link" href="/metadata-matches/episodes">Episode Matching</a>', $lead[1] ?? '', 'The area named as a place is a link to it.');
+        self::assertStringContainsString('href="/settings/metadata?setting=metadata.required_movie_providers#title-matching"', $lead[1] ?? '');
+        self::assertStringNotContainsString('Confirm the right candidate', $text);
+        self::assertSame(1, substr_count($text, 'Movie Matching'), 'The settings are named once.');
+    }
+
+    /** No view of Title Matching lists in its lead the buttons that each title shows. */
+    public function testNoTitlesViewListsItsButtonsInItsLead(): void
+    {
+        foreach ([ReviewMatchesQuery::NOT_FOUND => 'Not Found', ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb' => 'Missing TMDB', ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb' => 'Matched TMDB'] as $view => $label) {
+            $html = $this->render(new ReviewMatchesQuery($view, providers: self::PROVIDERS), [], 0, $label);
+
+            self::assertSame(1, preg_match('~<p class="pm-view-sub" id="review-matches-view-sub">(.*?)</p>~s', $html, $lead), $view);
+            foreach (['Search again', 'Confirm another', 'mark the title as not on the provider', 'or hide it'] as $words) {
+                self::assertStringNotContainsString($words, $lead[1] ?? '', $view);
+            }
+        }
+    }
+
+    /**
+     * The comparison of a Matched title puts its columns where a possible match's signal table puts
+     * them: a gap as wide as the arrow's column between the sides, so each record's column stands
+     * under the provider's column of the table above it. A title, an other name, or an ID wraps, and
+     * any other value is cut with its whole text in the tooltip.
+     */
+    public function testTheComparisonSharesTheColumnsOfTheSignalTable(): void
+    {
+        $record = new ProviderRecordFacts('949', 'Heat', 1995, 6000.0, 'en', [], []);
+        $row = new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), [], [], 'matched', true, [], records: ['thetvdb' => $record, 'themoviedb' => $record]);
+        $comparison = [
+            ['what' => 'Title', 'cells' => [['text' => 'Heat', 'links' => [], 'state' => ''], ['text' => 'Heat', 'links' => [], 'state' => 'same'], ['text' => 'Heat', 'links' => [], 'state' => 'same']]],
+            ['what' => 'Runtime', 'cells' => [['text' => '1h 40m', 'links' => [], 'state' => ''], ['text' => '1h 40m, the median of its episodes', 'links' => [], 'state' => 'same'], ['text' => 'Unknown', 'links' => [], 'state' => '']]],
+        ];
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $comparison]);
+
+        self::assertStringContainsString('<table class="pm-details pm-comparison pm-comparison--three pm-details-only">', $html);
+        self::assertSame(2, substr_count($html, '<col class="pm-details-col--mark">'), 'A gap stands between each two sides.');
+        self::assertMatchesRegularExpression('~<tr><th scope="row">Title</th>\s*<td class="pm-details-side">\s*Heat\s*</td>\s*<td class="pm-details-gap" aria-hidden="true"></td>~', $html);
+        self::assertStringContainsString('<td class="pm-details-side is-same pm-details-cut" title="1h 40m, the median of its episodes">', $html);
+    }
+
+    /**
+     * A title that only one provider's record covers is compared with that record alone: the
+     * table draws one record column, at the place of a possible match's provider column, and a
+     * line under it says which provider Tabularr holds no record from, rather than a column of
+     * Not matched. A title with both records draws both and no line.
+     */
+    public function testAComparisonDrawsOnlyTheRecordsTabularrHolds(): void
+    {
+        $record = new ProviderRecordFacts('251622', 'Towa no Quon', 2011, 2700.0, 'ja', [], [1 => 6]);
+        $render = self::renderComparisonOf(...);
+
+        $onlyTvdb = $render(['thetvdb' => $record, 'themoviedb' => null]);
+        self::assertStringContainsString('<table class="pm-details pm-comparison pm-comparison--two pm-details-only">', $onlyTvdb);
+        self::assertSame(1, substr_count($onlyTvdb, '<col class="pm-details-col--mark">'), 'One record column, with its gap.');
+        self::assertStringContainsString('aria-label="TVDB"', $onlyTvdb);
+        self::assertStringNotContainsString('alt="TMDB"', $onlyTvdb, 'The provider with no record has no column.');
+        self::assertStringNotContainsString('Not matched', $onlyTvdb);
+        self::assertSame(1, preg_match('~<tfoot>\s*<tr><td class="pm-comparison-note" colspan="4">(.*?)</td></tr>\s*</tfoot>~s', $onlyTvdb, $note));
+        self::assertSame('Tabularr holds no TMDB record of this title.', trim($note[1] ?? ''));
+
+        $onlyTmdb = $render(['thetvdb' => null, 'themoviedb' => $record]);
+        self::assertStringContainsString('alt="TMDB"', $onlyTmdb);
+        self::assertStringNotContainsString('aria-label="TVDB"', $onlyTmdb);
+        self::assertStringContainsString('Tabularr holds no TVDB record of this title.', $onlyTmdb);
+
+        $both = $render(['thetvdb' => $record, 'themoviedb' => $record]);
+        self::assertStringContainsString('pm-comparison--three', $both);
+        self::assertStringNotContainsString('<tfoot>', $both);
+
+        $neither = $render(['thetvdb' => null, 'themoviedb' => null]);
+        self::assertStringContainsString('pm-comparison--one', $neither);
+        self::assertSame(0, substr_count($neither, '<col class="pm-details-col--mark">'));
+        self::assertStringContainsString('<td class="pm-comparison-note" colspan="2">Tabularr holds no TVDB or TMDB record of this title.</td>', $neither);
+    }
+
+    /**
+     * Renders the comparison of a Matched series that holds the records given, keyed by service.
+     *
+     * @param array<string, ProviderRecordFacts|null> $records
+     */
+    private static function renderComparisonOf(array $records): string
+    {
+        $row = new ReviewMatchRow(7, 'thetvdb', 'TVDB', 'Towa no Quon', 'Towa no Quon (2011)', MediaKind::Series, 2011, '', new MatchEvidence(runtimeSeconds: 2940.0), [], [], 'matched', true, [], records: $records);
+
+        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-comparison.php', ['row' => $row, 'comparison' => $row->comparison()]);
+    }
+
+    /** A link among a row's facts takes its own text only, and the dot before it stays outside it. */
+    public function testALinkAmongARowsFactsTakesOnlyItsText(): void
+    {
+        $row = new ReviewMatchRow(7, 'themoviedb', 'TMDB', 'Heat', 'Heat (1995)', MediaKind::Movie, 1995, '', new MatchEvidence(runtimeSeconds: 6000.0), ['tvdb_id' => '415849', 'imdb_id' => 'tt0113277'], [], 'review', true, [], ['tvdb_id' => 'TVDB'], 'tmdb_id');
+        $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$row], 1);
+
+        self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
+        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" title="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
+        self::assertSame(0, preg_match('~(?<!<span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
+    }
+
+    /** Each title's box opens with a bar that says it needs a match, and a matched title's bar says what it holds. */
+    public function testEachTitleBoxOpensWithABarThatSaysWhatItWaitsFor(): void
+    {
+        $toDecide = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [self::row('review'), self::row('review', title: 'Alien')], 2);
+        $matched = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('matched')], 1, 'Matched TMDB');
+
+        self::assertSame(2, preg_match_all('~<article class="card card--sm pm-row" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-user-check pm-row-bar__icon" aria-hidden="true"></i> Needs a match</p>~', $toDecide), 'A title to decide shows a person with a check mark, because a person decides it, not the magnifying glass of Search Match.');
+        self::assertStringNotContainsString('pm-label--needs', $toDecide, 'The bar says it once, not the label over the name too.');
+        self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
+    }
+
+    /** @param list<string> $names */
+    private static function row(string $state, array $names = [], string $title = 'Heat', int $year = 1995): ReviewMatchRow
+    {
+        $facts = new MatchCandidateFacts('Heat', 1995, ['Heat'], false);
+        $candidate = new MatchCandidate('949', 'Heat', 1994, 'en', 0, [MatchSignal::Title->value => 1.0, MatchSignal::Year->value => 0.5], 0.8, true, facts: $facts);
+
+        return new ReviewMatchRow(7, 'themoviedb', 'TMDB', $title, 'Heat (1995)', MediaKind::Movie, $year, '', new MatchEvidence(), [], $names, $state, true, [$candidate], ['tmdb_id' => 'TMDB'], 'tmdb_id', '/movies/Heat (1995)');
+    }
+
+    /**
+     * @param list<EpisodeOrderReviewRow> $orders
+     * @param array<string, int> $groups
+     */
+    private function renderOrders(ReviewMatchesQuery $query, array $orders, array $groups): string
+    {
+        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => [], 'pairs' => [], 'orders' => $orders, 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => count($orders), 'page' => 1, 'pages' => 1, 'error' => ''],
+            'query' => $query,
+        ]);
+    }
+
+    /**
+     * @param list<ReviewMatchRow> $rows
+     * @param array<string, int> $kinds
+     * @param array<string, int> $groups The kinds of wrong episode of a view of Media Server Episodes.
+     */
+    private function render(ReviewMatchesQuery $query, array $rows, int $total, string $label = 'To Decide', array $kinds = [], array $groups = []): string
+    {
+        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/review-matches-content.php', [
+            'review' => ['rows' => $rows, 'pairs' => [], 'orders' => [], 'changes' => [], 'wrong' => [], 'groups' => $groups, 'series' => '', 'total' => $total, 'page' => 1, 'pages' => 1, 'label' => $label, 'kinds' => $kinds, 'error' => ''],
+            'query' => $query,
+        ]);
+    }
+}

@@ -1,0 +1,1256 @@
+---
+covers:
+  - src/MediaProcessing/Subtitles/Inventory
+  - src/MediaProcessing/Subtitles/Extraction/EmbeddedText
+  - src/MediaProcessing/Subtitles/Analysis
+  - src/MediaProcessing/Subtitles/Cleaning
+  - src/MediaProcessing/Subtitles/Fixing
+  - src/MediaProcessing/Subtitles/Conversion
+  - src/MediaProcessing/Subtitles/Cover
+  - src/MediaProcessing/Subtitles/Naming
+  - src/MediaProcessing/Subtitles/Timing
+  - src/MediaProcessing/Subtitles/Parsing
+  - src/MediaProcessing/Subtitles/Embedding
+  - src/MediaProcessing/Subtitles/Received
+  - src/MediaProcessing/Subtitles/Checks
+  - src/Tasks/Execution/Models/SubtitleCleaningTaskOption.php
+  - src/Tasks/SubtitleApply
+  - src/Tasks/User/Subtitles
+  - src/Web/Services/SubtitleManager
+  - src/Web/Controllers/SubtitleManagerController.php
+  - src/Web/Controllers/SubtitlePreviewController.php
+  - src/Web/Controllers/SubtitleApplyController.php
+  - src/Web/Controllers/ReceivedSubtitleController.php
+  - src/Web/Routing/SubtitleManagerRoutes.php
+  - src/Web/Routing/SubtitlePreviewRoutes.php
+  - src/Web/Views/partials/subtitle-manager.php
+  - src/Web/Views/partials/subtitle-manager-tree.php
+  - src/Web/Views/partials/subtitle-step.php
+  - src/Web/Views/partials/_cue-diff.php
+  - src/Web/Views/partials/_diff-kinds.php
+  - src/Web/Presenters/Diff
+  - web/assets/js/app/subtitle-manager.js
+  - web/assets/js/app/subtitle-tree.js
+  - web/assets/js/app/subtitle-filters.js
+  - web/assets/js/app/received-subtitles.js
+  - web/assets/js/app/subtitle-preview.js
+  - web/assets/js/app/subtitle-step-table.js
+  - web/assets/js/app/subtitle-diff.js
+  - web/assets/js/app/diff-view.js
+  - web/assets/css/app/diff-view.css
+  - web/assets/js/app/subtitle-step-options.js
+  - web/assets/js/app/subtitle-step-layout.js
+  - web/assets/js/app/subtitle-step-player.js
+  - web/assets/js/app/subtitle-audio.js
+  - web/assets/js/app/subtitle-step-sync.js
+  - web/assets/js/app/subtitle-step-convert.js
+  - web/assets/js/app/subtitle-step-cover.js
+  - web/assets/js/app/subtitle-fonts.js
+---
+
+# Edit Subtitles
+
+Edit Subtitles is one modal for every subtitle a video has, external or embedded. It opens on
+one video, a selection of videos, a title folder, or a subtitle file. A mixed selection of
+files and title folders resolves to their videos without repeats. A subtitle file opens
+its containing folder so the matching video and sidecar appear together, with its row checked,
+previewed, and in view. Step 1 selects
+subtitles and spot checks them against the video. Step 2 configures one action, previews its
+result, and launches it as a task. Nothing is written before Apply.
+
+This document is the contract the code keeps.
+
+## Contents
+
+- [Sources and identity](#sources-and-identity)
+- [The inventory](#the-inventory)
+- [The embedded text cache](#the-embedded-text-cache)
+- [Edit Tracks analysis](#edit-tracks-analysis)
+- [The preview contract](#the-preview-contract)
+- [The SRT readers](#the-srt-readers)
+- [Cleaning options](#cleaning-options)
+- [Plans and the apply router](#plans-and-the-apply-router)
+- [Tasks](#tasks)
+- [ASS tags in SRT](#ass-tags-in-srt)
+- [Label](#label)
+- [Basic Sync](#basic-sync)
+- [Subtitle checks](#subtitle-checks)
+- [Routes](#routes)
+- [Front end](#front-end)
+- [Measurements](#measurements)
+- [Limits](#limits)
+
+## Sources and identity
+
+A subtitle source is one of two kinds, and every layer names it by one key,
+`SubtitleSource::key()`.
+
+| Kind | Key | Staleness check |
+|---|---|---|
+| External | `external:<video id>:<subtitle path>` | Size and mtime of the subtitle file |
+| Embedded | `embedded:<video id>:uid:<unique id>`, or `embedded:<video id>:order:<stream order>` for a track with no UID | Size and mtime of the video |
+
+- A preview and a plan entry carry the key and the fingerprint the preview read. The task
+  refuses an entry whose fingerprint changed since with "Changed after its preview" in the
+  file's report, because the user approved a result that no longer applies. The fingerprint
+  is checked first, so a changed file gets that reason even when its entry also carries
+  Keep or Remove choices a task other than Clean Subtitle Files refuses.
+- An embedded track is numbered by its stream order, as mkvmerge and MKVToolNix number it,
+  in the tree, the preview, and the task reports.
+- An Apply that remuxes a video gives it a new `media_files` ID. The tree follows
+  `media_file_events` forward from the ID it was opened on, and the router refuses a key
+  whose video no longer lists it with "This subtitle is no longer listed for its video."
+
+## The inventory
+
+`SubtitleInventoryService` answers which subtitles each video in a scope has, without
+probing a file.
+
+- Embedded tracks come from `mediainfo_text_tracks`, the stored MediaInfo record.
+- External files come from one directory listing per folder in the scope, read once through
+  `SubtitleFolderLister` and matched to the folder's videos by `VideoMatcher`.
+- A file whose stem matches no video is matched by episode evidence such as `S01E04` or
+  `1x03` in its name, and the tree shows that evidence. Runtime is never evidence, because
+  the episodes of a season share a runtime. A file that still has no match is listed as
+  needing a video.
+- A folder the listing cannot reach falls back to the subtitle files the library indexed
+  there, by stem only, and is named in `unlistedFolders`.
+- `VideoSubtitles::videoListed` says whether the listing holds the video itself. The preview
+  mounts no player for a video that left its folder.
+- A scope over 1,000 videos is cut and marked `truncated`. A selection of more than 1,000 files, as
+  a select all of the Media table is, opens on its first 1,000 videos, which
+  `SubtitleTreeService::firstVideos()` finds by extension in the selection's order, so a selection
+  whose first files are music still opens on its videos. A mixed selection of files and folders
+  is refused before the dialog opens when it holds more than 1,000 video files, and only video
+  files count toward that, through `EditFileLimit::videoFiles()`, so the subtitle files in a
+  show's folders do not refuse a show whose videos fit.
+- `ExternalSubtitleReader::describe()` reads one external file's fingerprint and cue count,
+  for the rows a person opens, one file at a time.
+- `SubtitleSourceDetailsReader` reads the cue count and language each external text row shows.
+  It asks the file's stat and `PlayableFileLocator::questionsFor()` in one guard call, so a share
+  costs one child a file, then reads at most 16 MB from the real path the locator allows. A link
+  to a file outside every library is not read, and its row says so.
+
+The inventory never stats a file per row, because a stat on a dead share blocks the request.
+
+## The embedded text cache
+
+Reading an embedded track demuxes the whole video, because subtitle packets are interleaved
+through the file.
+
+- `EmbeddedTextCache::lookup()` answers pending, ready, or failed for a video without waiting.
+- One extraction per video reads every text track in one pass and stores them under the data root.
+  A shared filesystem queue admits at most two detached workers across requests.
+  Workers drain queued videos while holding operating-system slot locks.
+  Failed starts release reservations, and expired requests permit an explicit retry.
+  Completion on `MercureTopics::embeddedText($id)` includes the source `cache_key`.
+- A PGS track keeps its timing and its `.sup` stream up to 64 MiB, so the preview can draw
+  it. VobSub and DVB give no cues.
+- An extraction past `EMBEDDED_TEXT_EXTRACTION_MAX_BYTES`, 4 GB, is stopped and fails, because a
+  small video can hold far more once it is unpacked.
+- `EmbeddedTextCachePruner` deletes entries unread for 7 days, then the least recently read
+  until the cache is under 256 MiB, and never an entry whose lock is held.
+
+## Edit Tracks analysis
+
+[Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) consumes completed extraction manifests and compact analysis results without starting extraction.
+Check Subtitle Content explicitly admits the selected file or selection to the shared worker queue.
+Per-track statuses are Ready, Not analyzed, Pending, Unavailable, and Failed.
+Bitmap tracks may have timing analysis without dialogue or language analysis.
+A missing analysis does not imply empty, duplicate, or incorrectly labeled content.
+
+`EmbeddedSubtitleAnalysisService` parses each eligible cached track once and stores its derived facts
+in `runtime.cache_embedded_subtitle_analyses`. A row carries the file ID, source track identity, and
+video size/mtime fingerprint. A changed fingerprint invalidates its results.
+Compact analysis results survive eviction of the extracted files from the 256 MiB cache.
+The analysis parser reads tracks up to 16 MiB and leaves larger tracks unavailable.
+The worker persists analysis results before cache pruning and completion publication.
+
+Content checks cover identical parsed events, cue ends beyond the video, reliable language
+mismatches, and forced tracks containing at least 90% of a likely full reference's dialogue.
+Dialogue matches are one-to-one text matches within 500 ms of both cue endpoints.
+Ambiguous ASS/SSA segmentation remains unavailable. Styled duplicate signatures preserve
+rendering differences. Only byte-verified app-generated blank subtitles establish placeholder identity.
+Pending language edits change the verdict without changing the cached detection.
+
+The editor subscribes while analysis is pending and accepts completion only for the current
+file and source fingerprint. Closing or replacing the modal removes its listeners and topics.
+Check Again refreshes completed results without extraction or polling.
+
+## The preview contract
+
+A preview runs the engine its task runs, on text in memory, with the task's gates and
+options, so it never shows a change the Apply will not make. The preview's After text and
+the applied file are equal for the same source, options, and cue choices. A track a gate
+refuses is listed under "Can't be processed" with the gate's reason.
+
+| Action | Engine | Change kinds |
+|---|---|---|
+| Clean | `Cleaning\CleanPreview::fromText()` | Removed, trimmed, warning, always warn, protected, corrected |
+| Fix | `Fixing\FixPreview::fromText()`, SubFixer with provenance | Merged, split, wrapped, moved, retimed, rewritten, cleaned, removed |
+| Basic Sync | `Timing\SubtitleRetimer::retime()` | Moved, removed |
+| Convert | `Conversion\ConvertPreview::fromText()` | Tags converted, effects dropped, position kept, corrected |
+| Cover | `Cover\CoverPreview::fromText()`, Fix Subtitles First through the Fix preview | Fix kinds, bridged |
+| Label | `Naming\NameAndLanguagePreview`, `Naming\SubtitleFileNamer` | Renamed, language set, role set, flag set, title set, name taken, left out |
+
+- The step route previews the focused subtitle only, one read per request.
+- Every action draws its diff through one component. The action only pairs its Before cues
+  with its After cues and names what changed, as `CueDiffGroup`s, and `CueDiffBuilder`
+  turns those into the rows `partials/_cue-diff.php` draws. A changed row's reason sits on
+  one note line under both columns, with Keep, Remove, Undo, and Fix's option links at its
+  right end. `CueDiffMarkupOwnershipTest` fails on a view that draws a diff row itself.
+- The subtitle compare draws the same component read only, from File History, the task
+  monitor, and Staged Files. With no change list after the fact, `CueAligner` pairs the cues:
+  the same text near the same start, the same text anywhere as a longest common subsequence,
+  then the same start, then splits and merges. `SubtitleCompareDiff` names each pair Text
+  changed, Retimed, or Restyled, and a text change marks its words with `markWords`. The
+  compare's scope is its own, so its filters never reach step 2's.
+- Clean takes Keep and Remove choices per line, keyed by `CleanCueIdentity`. The identity is
+  the parsed text, so a choice still names a cue after a correction.
+- The parser reads each cue's own text, and every Before list and the cue table show it.
+  A cue only a text correction changed has the kind corrected in Clean and Convert.
+- Fix takes no per-line choice, and its options tune the result instead. A group whose
+  After cues equal SubFixer's parse of its source cues is no change, even when a merge was
+  undone by a later split.
+- Fix runs SubFixer on the cleaned text. A Before cue the clean corrected is matched by its
+  corrected text, and its group names Subtitle Cleaning and is rewritten. A Before cue the
+  clean removed is its own group, cleaned.
+- Cover previews the script the task writes, and the video draws it live as the Position
+  strip or a drag on the box changes the margin, font size, or padding. The option is set,
+  and the preview reruns, when the change ends.
+- A Cover row is a fix group with Fix Subtitles First on, else one source cue. A row whose only
+  change is the cover timing folds as timing only, and a row whose gap closed is bridged.
+- Fix refuses a result with no cue, as `FixPreview::REFUSED_EMPTY`, and one that keeps less
+  than half the cues of an input of more than 10. `CueLossGuard` owns that bound, and the
+  preview and Fix Subtitle Files read it. The task refuses before it
+  writes anything, and a result of one cue from one is written like any other.
+- An embedded track is compared cue by cue, because mkvextract's bytes never match
+  SubFixer's layout. An external file is compared byte by byte, and a result that differs
+  only in its layout, such as its line endings or a byte order mark, while
+  `FixProvenance::changesNoCue()` finds every cue's times and text unchanged, needs no fix
+  and is not written.
+
+## Legacy code pages
+
+`LegacyEncoding` reads a subtitle that is not UTF-8. Every reader and writer goes through it, SubFixer included.
+
+- Each code page it tries reads the bytes, and the one whose words outside ASCII hold the most
+  `LanguageVocabulary` words wins, with at least two. Windows-1252 wins a tie and keeps valid UTF-8
+  beside invalid bytes.
+- When no reading wins, a language tag in the file name picks its code page, such as Windows-1253 for `el`.
+  Greek, Hebrew, Thai, Japanese, Chinese, and Korean have no word list, so their name decides.
+- A Windows-1252 reading whose words are mostly letters outside ASCII is a guess. The reader then fails
+  with `LegacyEncoding::UNSURE`, and Clean, Fix, Join Video Parts, and their previews leave the file as it is.
+
+## The SRT readers
+
+The cleaner reads SRT through `Parsing\SrtParsingRule`, and WebVTT through it after
+`Parsing\VttParsingRule` keeps the cue blocks alone, numbered. SubFixer reads through
+`SrtFile::CUE_PATTERN`. The two stay separate classes and read the same cues, which
+`Tests\Support\Subtitles\SrtReaderEdgeCases` holds for both. A shared model would slow the
+cleaner, because `SrtLine` carries far more state per cue than `SubtitleLine`.
+
+- A time may have an hour of one to four digits or none, and a fraction of one to three digits is
+  decimal, so `00:03,50` is 3,500 ms.
+- The arrow needs no spaces around it. The rest of the timing line, such as coordinates, is
+  read apart from the times, and a rewrite keeps SubRip's `X1:… X2:… Y1:… Y2:…` there. Fix
+  Subtitle Files drops it, because its splits and merges make new cues.
+- A cue ends at the next timing line, with or without its cue number. A time inside a line
+  of text ends nothing unless an arrow follows it.
+- A last cue with no line feed, a cue with no text, and a UTF-16 or UTF-32 file with a byte
+  order mark all read. UTF-16 with no mark reads too, told by the zero bytes of its ASCII.
+- A row of an ASS file's `[Events]` that is no event, such as a `; note`, is written back before
+  the event that followed it, and a blank line stays between `[Events]` and the next section.
+
+## Cleaning options
+
+The Clean tasks, [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) and [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) take the same cleaning options, and
+`SubtitleCleaningOptions::fromValues()` reads them for a preview and a run alike. Every
+option is on by default, and the two string lists start empty, except that the Fix tasks start
+with Score Credit Words and Remove Subtitle Credits off. A subtitle from a disc or a streaming
+service credits its makers as a fan subtitle does, so a fix keeps every credit unless a run
+turns those two on. `SubFixerTaskOptionsMapper::CLEANING_DEFAULTS` holds the two, and the
+mapper lays them under a run's own options.
+
+| Group | Options | Effect when off |
+|---|---|---|
+| Text Corrections | Advertisements | No cue is removed or flagged, and every pattern, string, and number below is folded away |
+| Text Corrections | Fix Music Notes, Repair Broken Characters, Remove Escape Codes, Remove Stray Cue Numbers | The cue keeps the text the file holds |
+| Text Corrections, under Advanced | Strings to Keep, Strings to Remove | A person's own strings, each a whole value that may hold a comma |
+| Keep List Patterns | Keep Company Credits, Keep Company Websites, Keep Sponsor Phrases | Their lines are scored like any other |
+| Always Warn Patterns | Flag Credit Words, Flag Promotion Phrases | Their lines are no longer flagged |
+| Warning Patterns | Score Credit Words, Score Subtitler Names, Score Web Addresses, Score Sign-Off Phrases, Score Spam Sponsors, Score Release Tags, Score Copyright Signs | Their matches score nothing |
+| Removal Patterns | Remove Subtitle Credits, Remove Subtitler Names, Remove Website Lines, Remove Email Addresses, Remove Ad Phrases, Remove Spam Lines, Remove Release Tags | Their matches score nothing |
+
+- `Cleaning\CueTextCorrector` applies the corrections in a fixed order before scoring, so a
+  pattern reads the text the file is written with. An ASS file takes none, because `\h` is
+  its hard space.
+- The VTT and SRT conversions and the SRT trimmer run every correction, and the Convert
+  preview does the same. ASS to SRT runs none.
+- The patterns live in `src/MediaProcessing/Subtitles/Cleaning/SubtitleCleanerRegex.php`,
+  39 whole patterns in 19 sections. A section is one category of one kind, and its name
+  lowercased is its option. `SubtitleRegexCategoryCatalogTest` keeps the file, the task
+  fields, and `SubtitleCleaningOptions::REGEX_CATEGORY_DEFAULTS` equal.
+- `SubtitleAdDetector` reads a person's strings before the shipped patterns. A string
+  matches part of a cue in any case, against `SubtitleCleaningOptions::textForStrings()`: the
+  rows joined by one space, and in an ASS cue without its `{...}` tags and with `\N`, `\n`,
+  and `\h` read as spaces. A string to keep wins over a string to remove, and a cue removed
+  by a string takes no neighbor with it, because `$isAd` reads the score alone. `CleanPreview`
+  names the list in the cue's reason.
+- The cleaner merges the enabled sections of a kind and counts each distinct match once, so
+  splitting a section never raises a score. An always warn match only flags a cue, so a
+  cue other patterns score to the threshold is still removed.
+- The Text Corrections are a heading of the Clean panel, with Advertisements first. The
+  string lists and the pattern categories sit in the closed More Options fold, whose summary
+  counts the options changed from the defaults. Fix lists Advertisements under Cleaning and the
+  rest in the closed fold, and each hangs under Subtitle Cleaning, `clean_first`, by its
+  `depends_on`.
+- A field with `depends_on` is folded away while its switch, or any switch over that one, is
+  off, and a heading whose fields are all folded away is folded away with them.
+  `refreshSwitchDependents()` in `task-picker-fields.js` does this for Run Task and step 2
+  alike. The fix's master switches are `SubFixerTaskOptionsMapper::MASTER_SWITCHES`, which
+  `SubFixerOptions` enforces for the pipeline and `FixMasterSwitchTest` holds to the schema.
+- A redraw after an option change keeps the options panel scrolled where it was and the More
+  Options fold as it was, and `keepInPlace()` scrolls the panel by as much as the change moved
+  the changed row. The panel turns off the browser's scroll anchoring, which would keep a row
+  below it in place instead.
+- Apply is off while the server counts nothing to apply, and while every included subtitle's
+  preview found nothing to change, with `NOTHING_TO_APPLY` as its tooltip. A kind chip with no
+  row is off and not pressed.
+- A step folds the fields its task folds. More Options holds them, as Advanced does in Run Task,
+  so Fix and Cover open on the options most runs change.
+
+## Plans and the apply router
+
+`SubtitleApplyRouter` splits an Apply's subtitles by file kind and launches one task per
+kind, so a mixed selection launches two jobs. An external subtitle and a video are two
+different files, and a task's name and its processed-file record say which one it touched.
+`POST …/check` answers the same routing and every refusal without launching.
+
+| Plan | Names | Carries per entry |
+|---|---|---|
+| `SubtitleFilePlan` | External files | Key, fingerprint, and Clean's cue choices |
+| `VideoSubtitlePlan` | Videos and the tracks to change in each | Video fingerprint, and each track's UID and stream order |
+| `SubtitleEmbedPlan` | Videos and the files to embed | Language, forced, and SDH as the tree read them |
+| `UploadSubtitlesPlan` | Received files and the video each goes beside | Saved name, language, and the Taken Name choice |
+| `TrackEditPlan` | Every stream of a video, for [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | The stream list after the change, so a left out stream is removed, and the streams it was made from, so a file that gained one is refused |
+
+- The run's options stay options, so a preset applies as it does anywhere else. A plan only
+  narrows what an existing task processes, and a task keeps its Task Picker behavior.
+- Save As beside a previewed action's preset menu stores every shown option as a new preset
+  and selects it. It shows only while the Apply launches one task, because a preset belongs
+  to one task, so a Fix or Clean of both external files and embedded tracks offers none.
+- A plan names its tracks, so it replaces the video task's `subtitle_languages` filter.
+  Subtitle Languages to Clean still applies.
+- The launch's after-run options, `ask_connections_to_rescan`, `rename_in_media_manager`, and
+  `check_file_use`, reach the task as run options, as Edit
+  Tracks sends them. Every task that changes a subtitle marks the file as needing an update,
+  and the options decide whether anything is sent.
+- `skip_processed` is off, because the user chose these files.
+
+## Tasks
+
+| Action | External files | Embedded tracks |
+|---|---|---|
+| Clean | `clean-subtitle-files` | `clean-embedded-subtitles` |
+| Fix | `fix-subtitle-files` | `fix-embedded-subtitles` |
+| Basic Sync | `retime-subtitle-files`, SRT, WebVTT, ASS, and SSA | `retime-embedded-subtitles`, SRT only |
+| Convert | `convert-subtitle-files` | `convert-embedded-ass-to-srt`, `convert-embedded-vtt-to-srt` |
+| [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles`, SRT only | none |
+| Label | `rename-subtitle-files`, plan only | `edit-tracks` |
+| Upload | `upload-subtitles`, plan only | none |
+| Extract | none | `extract-subtitles` |
+| Embed into the video | `embed-subtitles` | none |
+| [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `edit-tracks`, which leaves the tracks out |
+
+- A video task applies every change of one video in one extraction and one remux, through
+  `EmbeddedTrackRewriter`. Tracks keep their position, UID, and flags. MKV and the MP4 family
+  only.
+- [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) cleans and fixes a working copy, and the source changes only on install.
+- [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) removes every overlap in an MP4, whose text track shows one cue at a
+  time.
+- One video holding ASS and WebVTT tracks converts one format per Apply. The router takes
+  the first format and refuses the video's other tracks with the reason, because two remuxes
+  of one video would each invalidate the other's plan.
+- Convert skips an external file whose target name exists, with the conflict as its reason.
+  No embedded track converts to ASS.
+- Keep Both inserts a counter before the language, as `Name.1.en.srt`. In a check on
+  2026-09-27, Plex, Jellyfin, and Emby all attached that name and read its language, while
+  `Name (1).en.srt` attached in Plex alone.
+- Upload holds the Apply until every taken name has Replace, Keep Both, or Skip. A row on
+  Skip stays received, so nothing is discarded unsaved.
+
+## ASS tags in SRT
+
+Two Task Picker tasks remove ASS overrides from SRT subtitles. They are not actions of the
+modal. [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) processes sidecars. [Remove ASS Tags from Embedded SRT](../site/content/manual/subtitle-tasks/remove-ass-tags-from-embedded-srt.md)
+processes SRT tracks through the subtitle rewrite workflow. Both use `AssSrtConverter` and
+preserve italic, bold, and underline formatting while removing colors, fonts, drawing shapes,
+and effects. A cue left with no text is deleted.
+The run panel warns that positioned subtitles move to the bottom.
+
+Only overlapping groups with removed placement change their timing. An overlap shorter than
+500 ms loses its earlier tail and the SubFixer gap. Longer overlaps split at cue boundaries,
+with top text above middle and bottom text. Identical active text appears once.
+Groups without removed placement retain their overlaps.
+
+A subtitle without ASS overrides or escapes reports "No ASS tags" and is left untouched.
+Sidecars keep their encoding, byte order mark, and line endings. Embedded tracks keep the
+workflow's track ordering, metadata, attachments, and chapters.
+The embedded task defaults to Matroska because MP4 text muxing consumes the ASS overrides.
+
+## Label
+
+Label sets a subtitle's language, its role, its flags, and an embedded track's title, and
+renames an external file to match.
+
+- The role is Keep, None, Forced, or Default, and the three that change it are exclusive,
+  because a player shows a forced subtitle alone and a default one in place of the user's
+  choice. SDH, AD, commentary, and original are independent flags, each Keep, On or Off.
+- Each row shows its subtitle after the change, and its own controls set that row. A
+  changed value carries the modified mark. The bulk controls above the table set the
+  selected rows, or every row when none is selected. Rows select with click, Ctrl-click, and
+  Shift-click.
+- A row's language field and flags are the `lang-field` and `track-flag` components Edit
+  Tracks uses, and `app/language-field` runs the language picker for both dialogs.
+- A file name holds the language, `forced`, and `sdh`. It keeps a `default` or
+  `commentary` tag it already has unless the change turns that off, and never gains one.
+  Plex reads neither tag, and a dropped commentary tag would give the file the name of the
+  video's main subtitle.
+- An MP4 track holds every flag except original.
+- What a change sets that a subtitle cannot hold is left out, and one sentence per kind of
+  subtitle beside Apply names it with a count, as "File names can't hold AD (2), so it is
+  left out." No control is disabled for it.
+
+`SubtitleStepPresenter::originalsNote()` says beside Apply, for Clean, Fix, Basic Sync, Convert, and
+Cover, whether each original stays or is kept in the trash, from the options the tasks run with.
+With Auto-accept Output off, `StagedOutputNote` says beside Apply, here and in Edit Tracks, that each
+new file or video waits in [Staged Files](TASK_ENGINE.md#staged-output). A label change of an MKV
+track is made in place, so it says nothing.
+After an Apply, step 1's note names each task that did not start with its reason and counts the
+subtitles left out, as `startedNote()` builds it.
+
+## Basic Sync
+
+Basic Sync multiplies every cue time by the speed's factor, then moves it by the offset, so
+the offset is in the video's time. `SubtitleSyncChange::cueTimes()` states the rule, and the
+task, the cue list, and `app/subtitle-step-sync` all apply it.
+
+| Speed | Factor |
+|---|---|
+| No Change | 1 |
+| A frame rate pair, as 25 to 23.976 | The first rate over the second, with 23.976 as 24000/1001 |
+| Custom | `speed_factor`, from 0.5 to 2 |
+
+- `SubtitleRetimer` rewrites the times on an SRT or WebVTT timing line, the timestamps inside a
+  WebVTT cue's text, and the Start and End fields of an ASS event, and no other byte. The words, styling, cue settings, encoding,
+  byte order mark, and line endings stay. A UTF-16 or UTF-32 text is written back in its own
+  encoding.
+- A speed also scales the lengths inside an ASS event: `\k`, `\K`, `\kf`, `\ko`, and `\kt`, and the
+  times of `\t`, `\move`, `\fad`, and `\fade`. Karaoke lengths round as a running total, so a line
+  keeps its length. An offset changes none of them, and an event that stays at zero keeps its
+  text.
+- A cue that ends at or before zero is removed with its number line, and an SRT file then
+  numbers its cues from 1 again. A cue that starts before zero starts at zero, and one that
+  ends at zero in the file, as an ASS template comment does, stays there. A removed cue leaves
+  the next cue whole when no blank line parts them.
+- ASS times are hundredths, so an ASS cue moves by the offset rounded to 10 ms.
+- A result that keeps no cue, or less than half the cues of an input over 10, is refused,
+  with the bound `CueLossGuard::SMALL_INPUT` names. An embedded track that would keep no cue
+  stays as it was instead, and the video's other tracks are synced. The file's result lists it
+  under Would lose every cue. A video with no track left to sync fails.
+- The cue list and the cleaner's reader, SubFixer, and the sync take the cue time
+  `CueTime::PATTERN` names, so they find the same cues. `app/subtitle-step-sync` holds the same
+  pattern. `SubtitleVttConverter` and the preview's own parser read times by their own patterns.
+- An offset of 0 with No Change is no change. Step 2 offers no Apply for it, and both tasks
+  skip a file with "No timing change" before reading it.
+- An embedded track syncs through `SubtitlesWorkflow::extractFixEmbed()`, as Fix Embedded
+  Subtitles does, so only SRT tracks take part.
+- The panel draws its own controls, and their values are the run options `offset_ms`,
+  `speed`, and `speed_factor`, so a preset and Save As work as in the other panels. Each cue
+  row carries its source times. While a value changes, the browser retimes the rows and the
+  video, and when the change ends it asks for step 2 again. The video shows the text the
+  server drew while the values match it. The options are set as a value changes, so an Apply
+  before that redraw sends what the list shows.
+- With one subtitle file or extracted text track checked, `SubtitleSyncStep` asks
+  `SubtitleComparisonService` about it, under a request key of its own that names the file's
+  stamp, so the step compares any subtitle the way New Subtitles compares a row. The panel's
+  `comparison` holds `syncNote()` and, for a found answer, the offset and speed of
+  `basicSync()`. `app/subtitle-step-sync` fills them in once, and only while the drawn values are
+  still the defaults, so it never overwrites what a person typed or a row's alert filled in. A
+  waiting note carries the video's `embeddedText` topic, and the step is drawn again when the
+  extraction ends. An unsure answer, too few lines, and no reference draw no note.
+
+## Subtitle checks
+
+A subtitle check records that a person checked a subtitle for sync on its video, so the New
+Subtitles page can list the subtitles nobody has checked yet.
+`App\MediaProcessing\Subtitles\Checks\SubtitleChecks` is the one service every source calls,
+and only it writes the two tables, through `SubtitleCheckRepository`.
+
+A check belongs to a subtitle's exact content and the video it was checked on, because being in
+sync belongs to the pair. `media_subtitle_checks` therefore keys it by the xxh128 of the subtitle
+file's whole content, which also reads the middle of a subtitle larger than the 128 KB the edge
+hash covers, and by the edge hash and size of the video, so a rename or a move of either file
+keeps the check without anyone carrying it. The video of a subtitle file is a live video of the
+media item they share, as [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md) describes, and when the item
+holds more than one it is the video in the same folder whose name the subtitle's name starts
+with. A row of `media_new_subtitles` is one subtitle on the page, and it follows its subtitle file
+to each new `media_files` row. A subtitle track inside
+a video is a row that names the video's `media_files` row and the track's `track_number`, and its
+hash is the key the caller gives the track's content.
+
+| When | Call | What it does |
+|---|---|---|
+| A scan finds a subtitle file, or an upload, an extraction, a task, or Bazarr writes one | `subtitleArrived($mediaFileId, $source, $earlierFileId)` | Follows a row the page holds through a rename, a move, or the same content written again. A caller that knows the row the file had before, as a scan knows it for a renamed or moved file and a task for a file it moved, passes it as `$earlierFileId`, and the row is then found by that file, so a subtitle moved to another library or title folder, which gives it another media item, keeps its row and its check. The check moves to the new item when the new item's video holds the content it was made on, or is copied there when another row still names it, so a later rewrite of the video does not reopen the row. New content at the path of a checked row replaced it from outside, so the row waits again. A file whose bytes an earlier row of its media item held is an existing subtitle under a new name, which stays off the page. Anything else is listed, and it arrives checked when its content was checked on this video before. |
+| A run registers a subtitle file no scan has found yet | `subtitleArrived($mediaFileId, $source)`, through `TaskSubtitleCheckFollower::inputRegistered()` | Lists the file as the run reaches it, before the task rewrites it, because a file Tabularr registers for the first time is new to it. The run's options carry the job's trigger source, so a run Bazarr's hook started lists Bazarr's download with the Bazarr source, and any other run lists its file with the Task source. |
+| A Library Scan that a Bazarr trigger started finds a subtitle file | `subtitleArrived($mediaFileId, NewSubtitleSource::Bazarr, $earlierFileId)`, because `LibraryScanSystemTask` calls `LibraryScanner::listNewSubtitlesAs()` before the walk and sets the scan's own source back after it | Bazarr 1.5 names only the video's folder when it calls its webhook, so the subtitle it downloaded is first found by the folder scan its trigger runs after the settle wait, and that scan lists it as Bazarr's, which raises Bazarr's toast. A row a scan lists as its own is read from the subtitle manager's history too, so it names Bazarr when the history holds its subtitle, but it raises no toast. |
+| Bazarr writes a subtitle, at a new path or over a file Tabularr already holds | `subtitleArrived($mediaFileId, NewSubtitleSource::Bazarr)`, through `BazarrSubtitleArrivals::written()` from the Bazarr hook | The hook collapses `..` and repeated separators in the path first, and it leaves alone a path whose extension is no subtitle's or that `LibraryPathGuard::isInsideLibrary()` places outside every library, with a notice that does not name the path. It registers a subtitle Tabularr does not hold yet through `LiveFileRegistrar` and reports it as soon as Bazarr calls, whatever task the trigger runs, because a trigger whose task runs on the video registers only the video, and no run registers a file that has its `media_files` row, as an upgrade's does. A trigger whose task runs on the subtitle then finds it registered, so its run lists it no second time. New content at the path of a checked subtitle waits again. |
+| A scan or a task reads a subtitle track inside a video | `trackArrived($videoFileId, $trackNumber, $trackHash, $source, $reason, $language)` | Lists the track once, for `$reason`, and checked when its key was checked on this video before. A track in a language the settings leave out gets no row unless a person checked it. |
+| A scan finds a video with subtitle tracks | `trackFound($videoFileId, $trackNumber, $trackHash, $source, $language)` | Moves the row of the track at the same number on the media item's latest video that is gone, and a checked one waits again with the reason `VideoChanged`, while an ignored one stays ignored. Any other track arrives as `trackArrived()` lists it. |
+| Tabularr makes a new video from one whose tracks the page holds | `trackRewritten($oldVideoId, $oldNumber, $newVideoId, $newNumber, $trackHash, $how)` | `TrackRewrite::Kept` moves the row with its key and saves its check on the new video. `TimingSaved` gives the row the new key and checks it. `TimingChanged`, `VideoCut`, and `VideoChanged` give it the new key and put a checked row back on the list. A track the page did not hold is left to the caller. |
+| A scan finds a renamed or moved video | `tracksFollowed($oldVideoId, $newVideoId)` | Moves the rows of the video's tracks with their keys and their state, and to the new video's media item when the move changed it. |
+| A scan finds a video whose date changed | `tracksFollowedUnchanged($oldVideoId, $newVideoId)` | Does the same when the new row has the size and the edge hash of the old one, and answers whether it did, because a new date alone gives a file a new row while its tracks are the same. |
+| Split Multi-Episode Files installs a part's subtitle, cut from a subtitle file beside the original | `subtitleCut($fromFileId, $partFileId)`, through `TaskSubtitleCheckFollower` from the `IndependentAdded` fact that names the file it was cut from | Gives the part the row of the subtitle it was cut from: a checked or waiting row waits with the reason `VideoCut`, an ignored one stays ignored, and a subtitle the page never held is listed as new when the settings keep its language. |
+| A person marks rows on the page, or chooses Still Fits the Video | `markChecked($ids, $kind)` | Reads each subtitle file again and records the check on the video it belongs to now, so the check holds the content the person looked at. |
+| A person checks a subtitle the page does not hold | `markFileChecked($mediaFileId, $kind)` | Adds the subtitle to the page as checked, so a later change of its video puts it back on the list. |
+| Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingSaved`, a timing change saved in Edit Subtitles, checks the new version. `TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, puts the subtitle back on the list. |
+| Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. |
+| A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. |
+| Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
+| Tabularr embeds a subtitle file it knows by content | `contentEmbedded($subtitleHash, $newVideoFileId, $trackNumber, $trackHash)` | Finds the media item's file row with that content and calls `subtitleEmbedded()`. A content the page holds no file of is an existing subtitle the page never listed, so nothing is listed. |
+| The top bar | `waitingCount()` | Counts the rows the settings keep that wait and name a live file. An ignored row never counts. |
+
+A task calls `videoRewritten()` or `subtitleRewritten()` where it installs its output, before a
+scan can find the new file, because `videoArrived()` keeps only the checks already made on the
+new video, and a check carried after it finds the subtitle already back on the list. Each call
+returns a `Result` its caller logs, and the arrivals return a `SubtitleArrival`, whose `waits()`
+says whether the subtitle waits for a check, which is when the Bazarr source raises its toast.
+New content that a source writes over a row that already waits keeps the row's reason, because
+nobody has checked it since, and gives the row that source and the time it wrote, because the
+page names a row's source with its time, as in "Bazarr downloaded it 3 minutes ago". An arrival
+that leaves a waiting row as it was answers `changed` false, so `raisesToast()` is false and a
+second call from Bazarr about the same unchanged download raises no second toast.
+
+A VobSub subtitle is an `.idx` and a `.sub` of pictures, and `VobSubPair` finds the other file of
+a pair on disk. The page holds the pair as one row on the `.idx`. An arrival of the `.sub` is
+reported as its `.idx`, the Bazarr hook maps a `.sub` path to its `.idx`, and listing a library
+skips a `.sub` with an `.idx` beside it. `SubtitleContentHash` hashes the `.idx` and then its
+`.sub`, so new pictures under the same index are new content and put a checked row back on the
+list. A `.sub` with no `.idx` beside it is a MicroDVD text subtitle and a row of its own.
+
+The schema step creates both tables empty, and `subtitleArrived()` leaves off a file whose bytes
+an earlier row held, so an existing library lists only the subtitles that arrive after the update.
+
+### The three states
+
+A row is in one of the three states `NewSubtitleStatus` names, and `media_new_subtitles` holds
+them in two columns. A row is Ignored while `ignored_at` is set, Checked while `checked_at` is
+set, and Waiting when neither is, so Ignored wins over the other two.
+
+- An ignored subtitle stays ignored when its file or its video changes, because every rule above
+  that puts a checked row back on the list clears its check and keeps `ignored_at`. An arrival of
+  an ignored row answers `Followed`, so Bazarr raises no toast for it.
+- A checked subtitle whose video changes waits again, as the rules above say.
+- `ignore($selection)` sets `ignored_at` and clears the row's check, so `stopIgnoring($selection)`,
+  which clears `ignored_at`, puts the row on Waiting, as Stop Ignoring's tooltip promises.
+- `markChecked()` and `markSelectionChecked()` end the ignoring of a row they check, because the
+  person's latest choice wins.
+
+### What the settings keep
+
+The New Subtitles section of the Scanning settings page holds the settings, each read through
+`SubtitleChecks::settings()`, which returns a `NewSubtitleSettings`:
+
+| Setting | Key | Default |
+|---|---|---|
+| List New Subtitles | `SubtitleChecks::ENABLED_SETTING` | On |
+| Languages to List | `SubtitleChecks::LANGUAGES_SETTING`, two-letter codes joined by commas | `en` |
+| List Subtitles with No Language | `SubtitleChecks::LIST_NO_LANGUAGE_SETTING` | On |
+| List Embedded Subtitles | `SubtitleChecks::LIST_EMBEDDED_SETTING` | Off |
+
+While List Embedded Subtitles is off, a subtitle track that arrives inside a video counts as
+checked and stays off the list, because the tracks of a downloaded video nearly always match it,
+while the subtitle files downloaded from subtitle sites are the ones that need a check. A track
+whose timing Tabularr changed still joins the page, as "Checked subtitle tracks" below says, so
+the switch decides which tracks arrive and takes no row off the page.
+
+A row records its subtitle's language in `language`, as an uppercase two-letter code, or NULL
+when it names none. A subtitle file's language is the one `SubtitleLanguageFromName` reads from
+its name, and a track's is the one MediaInfo normalized, which `EmbeddedTrackChecks` passes to
+`trackArrived()` and `trackFound()`. A row listed before schema step 255 stored no language, so
+step 258 gives each such row the language the same two readers give a new row, and leaves NULL on
+a row when neither its file name nor its track says a language. `SubtitleLanguageFromName` and `SubtitleNameParser` skip the
+one list of sub-labels in `App\Core\Utils\SubtitleNameLabels`, so a name reads as the same
+language on this page and in Edit Subtitles, and step 264 writes again the language of each file
+row whose name reads differently behind a label, such as `Movie.en.commentary.srt`, and no other
+row. The settings keep a row on the page when its language is in
+Languages to List, or it has none while List Subtitles with No Language is on.
+`subtitleArrived()` and `trackArrived()` leave off a new subtitle the settings would not keep,
+with the answer `LeftOut`, and every read of the page applies the same rule, so a language taken
+out of Languages to List leaves the page and the top bar's count at once, and its rows come back
+with their states when the language is added again.
+
+### The page's reads and actions
+
+The New Subtitles page names its rows with a `NewSubtitleFilter`, which `fromInput()` reads from
+the query keys `status`, `show`, `origin`, `languages[]`, and `q`, and an action takes a
+`NewSubtitleSelection`, either the IDs a person checked or every row a filter matches on every
+page, which Select All Shown makes and which is read again when the action runs. Select All Shown
+names the rows that wait whatever status the list shows, because only a row that waits has a box,
+so on All it leaves the checked and ignored rows alone, and on Checked or Ignored it holds nothing.
+
+| Method | For |
+|---|---|
+| `listings($filter, $limit, $offset)` and `count($filter)` | One page of rows, grouped by title and season, and the pager's total |
+| `statusCounts($filter)` | The counts in the status menu, whatever status the filter names |
+| `languageCounts($filter)` | The languages of the list, most rows first, whatever languages the filter names |
+| `selectionCounts($selection)` | How many files and tracks the bar of a selection names |
+| `markSelectionChecked($selection, $kind, $progress)`, `ignore($selection)`, `stopIgnoring($selection)` | Mark as Checked, Ignore, and Stop Ignoring. With `$progress`, as Mark New Subtitles as Checked passes it, the rows are marked a thousand at a time, each thousand in its own transaction, and the callback can stop the marking between two of them |
+| `trashFileIds($selection)` | The `media_files` IDs of the subtitle files of a selection, never a track, which the page hands to Tabularr's own Delete dialog |
+| `listLibrary($libraryId)` | List Existing Subtitles, which reads the files in chunks of 2,000 and lists those the settings keep, each by its edge hash and size, or by the hash of its content when it has no edge hash, and the tracks the settings keep while List Embedded Subtitles is on, and returns an `ExistingSubtitlesListed`, whose `sentence()` is the line under the button |
+| `listEveryLibrary()` | List Existing Subtitles with All Libraries chosen, which lists each library in turn and adds up what each listed and left out with `ExistingSubtitlesListed::ofEveryLibrary()` |
+
+Both tables cascade from `media_items` and `media_files`, so only the purge a person confirms
+removes them, and the purge's dialog says so.
+
+### How open pages follow the list
+
+`NewSubtitlesNotifier::changed()` publishes `subtitles.new.changed` with the waiting count on the
+tasks topic, which every page subscribes to, once after the changes of one request or one task's
+batch. mercure.js raises it as `new-subtitles-changed` on the page's body. The top bar's alerts,
+where New Subtitles is an alert page of `AppDestination`, fetch their counts again on that event,
+and an open New Subtitles page draws the page it shows again when the event carries a count, on
+any status, with no row checked and no row just crossed out, because drawing it again would lose them.
+It keeps the keyboard focus on the control of the same row, or of the row that took that row's
+place, because the swap removes the focused button, and it keeps the line an action wrote above
+the list. It waits while an action of the page itself is on its way, because the hub's event for
+that action can arrive before the action's answer, and a redraw sent then would land after the
+answer and wipe the rows and the line it drew. A row a mark of this tab crossed out carries
+`data-just-marked`, because every row of Checked is drawn crossed out as well.
+
+A mark names the rows it marked as checked in the event's `checked`, which
+`NewSubtitlesPage::mark()` passes to the notifier, and Ignore names the rows it ignored in
+`ignored`, which `NewSubtitlesPage::ignore()` passes. Checked and Ignore in the strip of Edit
+Subtitles raise the same event in their own tab through `HX-Trigger`, with `checked` or
+`ignored` and no count. A page that shows one of those rows asks
+`GET /partials/new-subtitles/rows` for them, which draws each one in its place as just checked or
+just ignored, crossed out, with the Checked or the Ignored badge, reads no subtitle, and leaves the
+line above the list alone, so the row changes at once in this tab and in every other tab, even
+while the list holds a selection, and the list is not drawn again. A row already drawn crossed
+out is asked for no more, and an event whose rows the page does not show draws the page again as
+before.
+The page element sends that request, never the toolbar's form, because the answer replaces the
+toolbar and HTMX drops a request that waits on an element that has left the page. A change that
+arrives while the list is being drawn is remembered, and the list is drawn once more when the
+drawing ends, so every download of a burst shows. A list that holds Select All Shown is not drawn
+again, and its line and its bar take the new count of the subtitles that wait instead.
+A list that is not drawn again because it holds a selection, a row just crossed out, or an action
+on its way says how many subtitles arrived meanwhile in `#new-subtitles-arrivals` above it, with
+a Show Them button that draws it again and puts the check marks and Select All Shown back. The
+list carries the time it was drawn in `data-drawn-at`, which `NewSubtitlesPage::page()` takes
+before it reads the rows, and the counts request sends it as `since` with the rows the page shows
+as `shown[]`, so its answer adds `arrived`, the subtitles that wait and match the filters, were
+listed at that time or later, and are not on the page, which
+`SubtitleCheckRepository::waitingListedSince()` counts. A subtitle listed in the second of the
+drawing counts, because `listed_at` holds whole seconds. Checked and Ignored count none. The
+request also sends the list's `page`, and the answer adds `arrivedHere`, how many of those
+subtitles land on that page now, which `NewSubtitlesPage::arrivedOnPage()` counts from the rows a
+drawing of the page would show. A list of more than one page, whose `data-pages` says so, uses it
+to say how many of them land on the page that is shown, and offers no Show Them when none does,
+because Show Them draws only that page. Show Them then says in `#new-subtitles-notice` how many
+checked rows moved off the page, because a row it no longer shows loses its check. The read of
+unread rows, `POST /ui/new-subtitles/facts`, answers the rows alone and leaves that line as it is.
+The end of a scan or of Mark New Subtitles as Checked asks for the same count when the list is held.
+The status menu's counts come from `POST /ui/new-subtitles/counts` with the toolbar's filters,
+after that event and after each action of the page itself, because the event's number is the
+count of every subtitle that waits and names neither the filters nor Checked and Ignored. A scan never calls the notifier, because the alerts and the page also follow
+the `scan-state-changed` event a finished scan raises, so a scan that lists a thousand subtitles
+sends no event for each.
+
+### Mark as Checked of a large selection
+
+Mark as Checked marks inside its request up to
+`SettingsRegistry::NEW_SUBTITLES_MARK_IN_A_TASK_ABOVE` subtitles, 2,000, which take about 0.2
+seconds and 40 MB as tracks, while each subtitle file is also read from its drive. A Select All
+Shown above that starts the system task Mark New Subtitles as Checked through
+`NewSubtitlesMarkTask`, with the page's filters as a query string in its `filter` option, and
+answers at once with a line that names the run in `data-new-subtitles-job`. The page follows the
+run with `followJob()` from `restore-job.js` and its task events, keeps the run's line in a list
+drawn again meanwhile, and draws the list again when the run ends, with the run's closing sentence,
+which uses the words of the page's own line. The task resolves the selection when it starts,
+marks a thousand rows at a time, and calls `NewSubtitlesNotifier::changed()` once at its end.
+
+### The toast of a Bazarr download
+
+`NewSubtitlesNotifier::bazarrDownloaded($newSubtitleId)` publishes `subtitle.arrived` on the same
+topic after an arrival with the Bazarr source that waits for a check, from
+`BazarrSubtitleArrivals::written()` and from `TaskSubtitleCheckFollower::inputRegistered()`. The
+event carries an ID of its own, the sentence `BazarrArrivalSentence` writes, such as "Bazarr
+downloaded English subtitles for Copper Valley (2019), Season 2, Episode 3.", the row's review
+address, and the page's address, which `NewSubtitleLinks` builds in the delivery layer. A
+subtitle that arrives checked, ignored, or left out raises none.
+
+`app/subtitle-arrival-toast` gathers the arrivals that come within 2.5 seconds of the first one
+into one toast, because Bazarr writes a season's subtitles a second or two apart. One arrival's
+toast says its sentence, and its Review opens `/new-subtitles?review=<id>`, where the page opens
+Edit Subtitles on the row and drops `review` from the address. A burst's toast counts the
+subtitles, and its Review opens the page. The toast remembers each ID, so a page that hears the
+same event again when its subscriber reconnects raises no second toast, and it accepts only
+addresses on Tabularr itself.
+
+### Checked subtitle tracks
+
+`EmbeddedTrackChecks` puts the subtitle tracks inside videos on the page, and it writes only
+through `SubtitleChecks`. A track's number is its stream order, which is how Edit Subtitles opens
+a track, and its key is `track:`, the ID of the video it was first listed in, and the track's
+UID, or its stream order when it has none. The key stays while the track's content does, so a
+check of a track belongs to the track and its video as a file's check does.
+
+| When | Call | What it does |
+|---|---|---|
+| A scan has read the MediaInfo of a video it found new or changed | `videoFound($videoFileId, $tracks)` | Lists each track through `trackFound()`, so a track of a video that replaced another from outside keeps its row |
+| A scan or a task renames or moves a video | `videoMoved($oldId, $newId)` | Calls `tracksFollowed()` |
+| A scan gives a changed video a new row | `videoUnchanged($oldId, $newId)` | Calls `tracksFollowedUnchanged()`, and the scan lists the video's tracks only when it answers no |
+| A task's batch has read the MediaInfo of a video it made | `videoRewritten($oldId, $newId, $change, $before, $after, $facts)` | Carries each track's row as `EmbeddedTrackCarry` decides |
+
+The scan reaches it from `ScannedFilePipeline`, which notes each new or changed video in
+`ScanState` past its library path's first scan and moves the rows of a renamed one at once, and
+from `ScanEnrichmentRunner`, which lists a noted video's tracks once MediaInfo has read them.
+MediaInfo is read for them only while `listsArrivingTracks()` is true. A noted video whose read
+failed has no MediaInfo record when its chunk ends, and the note lives only as long as the scan,
+so `EmbeddedTrackChecks::oweListing()` keeps it in `runtime.media_file_owed_track_listings`. A
+later scan's gap fill reads only the live files with no MediaInfo, and the chunk that reads an
+owed video takes it with `takeOwedListings()` and lists its tracks, so no scan reads a video
+again for this. A forced MediaInfo pass takes every owed video. A task reaches it from
+`TaskTrackCheckFollower`, which `BatchItemProcessor` calls after `repopulateMediaInfo()`, with the
+old video's tracks from its MediaInfo History snapshot, because the batch purges the old video's
+MediaInfo, and with `TaskSubtitleTiming` to say whether the task cut the video. Without a
+snapshot, which is when MediaInfo History keeps none, the old tracks are unknown.
+
+`EmbeddedTrackLineage` pairs each new track with the old track it holds: by UID, then by the same
+content, then by the same name, then by the same language at the same place. Line counts and
+durations are compared only when both tracks hold a line count, because ffmpeg writes no count
+into a Matroska track and measures a duration from the start of the file, while mkvmerge writes
+the count and measures from the first cue. `EmbeddedTrackCarry` then gives each new track its
+carry from how the video changed, `VideoChange::KeptTiming`, `Cut`, or `Outside`, and from what
+the task recorded in `EmbeddedTrackFacts` on the file's item data:
+
+- A track a task kept keeps its row and its check.
+- A track whose timing a task changed waits again, and one whose timing a person saved in Edit
+  Subtitles is checked. Sync Embedded Subtitles and Fix Embedded Subtitles record the tracks they
+  retime, and whether a plan from Edit Subtitles named them.
+- Every track of a video a task cut, split, or joined waits again when it was checked.
+- A new track that no old track explains holds a file Embed Subtitles recorded when its language
+  and its line count agree. The file's row and its check move into the track, which is how a
+  checked file stays checked once it is embedded.
+- A track no new track holds leaves the page with its video, because a row whose file is gone is
+  not shown.
+- Without the old video's tracks, which is after every split, because the original leaves with
+  no later version, and while MediaInfo History keeps nothing, the carry is decided from the
+  rows the page holds on the old video, which `SubtitleChecks::trackKeysOf()` reads. A row
+  follows the new track with the UID its key names, so the check of a removed track never passes
+  to the track that took its number, and a row whose key names no UID follows the track at its
+  number. A cut puts every track back, a retime the task recorded puts its track back or checks
+  it, and any other track keeps its state. A file Embed Subtitles embedded is not found then,
+  so its track is a new one.
+
+While List Embedded Subtitles is off, which is its default, a track that arrives inside a video
+gets no row, because subtitles inside a downloaded video were nearly always checked by the
+uploader or come from the streaming service the video came from. Such a track counts as checked,
+so a retime by a task lists it with the reason `TimingChanged`, because Tabularr changed its
+timing. A cut lists every track the page did not hold with `VideoCut`, whichever way the switch
+is set, and a file Tabularr embeds keeps its row either way. While the switch is on, a track in
+a new video is listed, a new track a task adds is listed, and a track the page never held joins
+it as a new subtitle when a task retimes it, as a file does. While List New Subtitles is off,
+nothing joins the page, and the rows it holds still follow their tracks.
+
+`SubtitleChecks::listLibrary()` lists every subtitle track MediaInfo read inside the library's
+videos too while List Embedded Subtitles is on, through `SubtitleCheckRepository::listLibraryTracks()`,
+with the same key a scan gives the track. The page draws a track's row from `listings()` and
+`listingsByIds()`, whose `NewSubtitleListing` holds the track's `trackNumber` and what MediaInfo
+read of it: `trackTitle`, `trackLanguage`, `trackServiceKind`, which holds `HI` for a hearing
+impaired track, `trackDefault`, `trackForced`, and `trackUniqueId`. A track's row opens in Edit
+Subtitles with `sourceKey()` in `opened_keys[]`, which is the key Edit Subtitles gives the track,
+`embedded:<video id>:uid:<UID>`, or `embedded:<video id>:order:<number>` for a track with no UID.
+
+### What a row says about its subtitle
+
+A row says how its subtitle's cues measure against the video's length, how many cues the
+cleaner would remove, and what each content check found. `App\MediaProcessing\Subtitles\Facts` works them out once for each content
+and keeps them in `runtime.cache_subtitle_content_facts`, keyed by the row's subtitle hash, so the
+page never opens a subtitle file while it draws. The facts are the cues' count, the first start,
+the last end, the cleaner's counts, and
+the `LanguageDetection` of the cues' text, which `TextLanguageDetector` reads from the text
+`LanguageTagChecker::cueText()` joins, the same text Check Actual Subtitle Language reads. An image
+track keeps no language, because its cues hold no text.
+
+The facts also keep a list of `SubtitleContentFinding`, one for each `SubtitleContentCheck` that
+found something, in `findings_json`, runtime step R80. A finding holds the check, the count of
+cues, and the text of one cue as an example, cut to 80 characters. The cleaner runs twice, for
+every language and without the file's name, because the facts belong to the content alone. The
+first run takes the Fix tasks' cleaning defaults, which keep credits, so `Ads` counts the
+advertisements Fix would remove, with its first removed cue. The second takes Clean Subtitle
+Files' defaults, and `Credits` counts the cues only it removes, which Clean removes and Fix keeps,
+so a subtitle from a disc or a streaming service whose one removable cue is a captioning credit
+raises no `Ads`. The row's sentence for the cleaner names the advertisements and then the credits,
+and the strip's Clean removes both. The example of a check of `SubtitleFixChecks` is the first of
+its cues that the cleaner keeps, because `Ads` already shows a removed one. `LongLines` and `TextErrors` come from
+`SubtitleFixChecks::findings()`, which runs the fixer's preview once on an SRT file's text with
+every option of Fix Subtitles off except the ones of its `OPTIONS`, and counts the cues of each
+changed group once for each check that the group's `FixReason`s map to in `REASONS`. Wrap Long
+Lines runs with Keep Line Breaks, so `LongLines` counts only a line longer than the wrap length as
+the fixer measures it, which leaves brackets, parentheses, quotation marks, slashes, and music
+notes out of a line's length, reads `<br>` as a line break, and leaves out the spaces at the end of
+a line, which draw nothing, so a plain count of the characters on a line can differ from it.
+Repair Text Errors runs, and so does the clean first with its ad checks off, so the cleaner makes
+only its text corrections, and `TextErrors` counts a cue that either changes. A subtitle from a
+disc or a streaming service raises no `TextErrors`, because both repair only what no correct
+subtitle holds. The fixer repairs letters that a scan of English text misread, such as a lone
+lowercase i, only in English text, as `EnglishRepairRule` decides: a name that claims English
+gets the repairs, a name that claims another language does not, and a name that claims no
+language gets them when `TextLanguageDetector` reads the cues' text as English or reads too
+little of it to name a language. The rule takes `LanguageDetection::nameableLanguage()`, even
+when `isReliable()` says the detector is not sure, because Croatian and Serbian read too alike to
+tell apart and neither is English. The facts know no name, so `SubtitleContentFactsReader` gives
+the checks the same nameable language, and a correct subtitle in Italian, Polish, or Croatian,
+which write "i" as a word, raises no `TextErrors`, named or not. A new check is a case of
+`SubtitleContentCheck`, the options that turn its rule on, and its reason in `REASONS`, and the
+row, the strip, and the label rule's test then show it without another change. The checks run
+where the facts are read, on arrival or in the request that follows the page, and never while
+the page draws. The fixer's run is most of what a reading costs: on 150 SRT files from fans and
+from OCR, of 935 cues on average, a reading takes 194 ms a file, where it took 137 ms before
+Repair Text Errors ran in the check, so the request that reads 20 unread rows after the page
+draws takes up to about 4 seconds. A
+kept row carries a rules key, the facts' version and the hash of the cleaner's shipped patterns,
+so an update that changes either reads every subtitle again. runtime.db may lose the table, and a
+lost row is read again.
+
+| Call | What it does |
+|---|---|
+| `SubtitleContentFactsService::known($hashes)` | The kept facts of each hash, which the page reads in one query per 500 rows while it draws. A hash without current facts is absent. |
+| `SubtitleContentFactsService::readMissing($pathsByHash)` | Reads at most 40 files of the hashes without facts, in a request of the page's own after it drew, and answers the facts of every hash it now knows. A file whose content no longer has the row's hash changed since it was listed, so nothing is kept for it. A row listed from a whole library carries the edge key until a mark reads its content, so its facts are kept under the edge key and the content hash. |
+| `SubtitleContentFactsService::remember($hash, $bytes, $extension)` | Works out and keeps the facts of bytes a caller already holds. |
+| `SubtitleContentFactsService::keep($hash, $facts)` | Keeps facts a caller read itself, such as the cues of a track inside a video, under the row's subtitle hash. |
+| `SubtitleRowFacts::describe($facts, $videoMs, $videoFps, $wholeVideo, $comparison, $language)->facts()` | The row's facts in the order it shows them, from kept facts and the video's MediaInfo. `$wholeVideo` is false for a subtitle of some lines, as `SubtitleLineCoverage` reads it. `$language` is the `SubtitleTextLanguage` that `NewSubtitleRows` makes with `LanguageTagChecker::checkDetection()` from the kept detection and the row's language, so the page judges the tag with the same certainty rule as Check Actual Subtitle Language. A `Mislabeled` verdict becomes the warning "Reads as French", an `Untagged` verdict becomes the same label as a note, which asks for no look, and the other verdicts say nothing, so the page says something of every subtitle the task lists. |
+
+Each fact has a `label`, a few words the row shows, such as "Ends 41 min late" or
+"Ads found", and a `sentence`, the whole sentence with its count and an example, which the
+label's tooltip shows on the row and in Edit Subtitles' strip. A label follows CODING_STANDARDS
+"Alert labels", which `NewSubtitleAlertLabelRuleTest` holds, and `AlertSpan` writes the spans
+short enough for it. `warns` asks for a look, which the page draws in the warning
+color, and `pending` says Tabularr has not measured it yet, which the page draws muted. `kind` is
+`not_read`, `clean`, `check:` with a `SubtitleContentCheck` value, `compare`, `language`, or a `SubtitleTimingKind` value, and `speed` is the Basic Sync speed a frame
+rate fact names, such as `23.976_25`, for the button beside it. A row whose facts are not kept
+yet has the one fact "Not read yet", and a subtitle whose cues cannot be read has no cleaner fact,
+because the timing fact already says why.
+
+A track inside a video is measured from what MediaInfo read of it, which
+`NewSubtitleDetailsRepository::trackReadings()` reads for the page's videos: its cue count, the
+`element_count` or the `frame_count`, and its length, which MediaInfo counts from the first cue
+to the end of the last. A track MediaInfo counted no cue in says "No cues", and the cleaner is
+never run on a track. MediaInfo reads no time for the first cue, so a length that is short can
+mean a first cue that comes late as well as cues that stop early. A track whose length is under
+half the video's, or that has no length, therefore has its own cues read before its row says
+where they stop, as `NewSubtitleRows::readsTrackCues()` decides:
+
+- The page draws such a track as "Not read yet" until its cues are kept, and the request that
+  follows the page, `NewSubtitleRows::readMissing()`, reads them through
+  `EmbeddedTrackCueFacts`, which reads the embedded text cache that Edit Subtitles' preview
+  reads, and keeps them with `keep()` under the row's subtitle hash.
+- The cache answers at once for a video it extracted before. Otherwise it starts one extraction
+  of the video in a detached worker and answers pending, and the row names the subscribe
+  address of `MercureTopics::embeddedText()` in `data-facts-wait`, so the page asks for the row
+  again when `embedded.text.extracted` names the video.
+- A video or a track the cache cannot read is measured from MediaInfo, as a longer track is.
+
+The page sends that request, `POST /ui/new-subtitles/facts`, for at most five rows at a time and
+never while an earlier one is on its way, so the reads of a long list hold one web worker for
+about a second at a time and a redraw starts no second request. Only a drawing that settles
+inside the list starts one, so a dialog that opens over the page starts none, and the list itself
+sends it, so a dialog the body loads does not wait behind it in HTMX's queue. The request lets go
+of the session before it reads a file, because it is a POST, which the kernel's release for GET
+and HEAD does not cover. It asks no subtitle manager, as
+[SUBTITLE_MANAGER_CONNECTIONS.md](SUBTITLE_MANAGER_CONNECTIONS.md#what-tabularr-keeps-of-a-download)
+says.
+
+A subtitle of some lines, a forced subtitle or a track titled as signs, songs, or forced, may stop
+long before the video does, so `SubtitleLineCoverage::runsTheWholeVideo()` is false for it and its
+early end is `ends_early_by_subtitle`, which asks for no look. A subtitle file's name is not read
+for such a word, because a film may be called "Signs".
+
+`SubtitleTimingFit` compares only where the cues start and stop with the video's length, so a
+subtitle two seconds late passes it, and no label or sentence says the subtitle is in sync.
+
+| Kind | Label | When |
+|---|---|---|
+| `fits` | Ends with video | The last cue ends before the video does, or at most 10 seconds after it |
+| `ends_after` | Ends 41 min late | The last cue ends more than 10 seconds after the video |
+| `ends_after` with a speed | Speed 23.976 to 25 | The video's frame rate is the pair's target, and the overrun is at least 1% of the video and shrinks inside it at the pair's speed. 23.976 and 24 overrun a 25 frames per second video 0.1% apart, so 23.976 to 25 is named for both |
+| `starts_after` | Starts after video | The first cue starts more than 10 seconds after the video ends |
+| `ends_early` | Stops at 31% | The last cue ends before 80% of the video, for a subtitle that should run the whole video |
+| `ends_early_by_subtitle` | Ends early | The last cue ends before 80% of the video, for a forced subtitle or one of signs and songs. It asks for no look, so only the check's tooltip and Edit Subtitles' strip say it |
+| `no_cues` | No cues | The subtitle holds no cue |
+| `no_video_length` | Video not measured | MediaInfo has no length for the video |
+| `unreadable` | Cues unreadable | The parser could not read the cues, with its reason in the sentence |
+
+### Comparing the timing with another subtitle
+
+`App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison::compare($subject, $reference)`
+answers the Basic Sync offset and speed that best line up one subtitle's spoken lines with
+another's. Each side is a list of `DialogueCues::of()` lines, whose `text` is the hash of the
+visible words lowercased with their white space collapsed, the same key Edit Tracks' analysis
+keeps in `EmbeddedSubtitleAnalysis::dialogue`, so a track already analyzed is compared without
+reading the video again. Sound descriptions and lyrics have no key, and a side with fewer than 20
+keyed lines gets `SubtitleTimingMatch::tooFewLines()`. Events of one text that follow each other
+within 50 ms are joined into one line first, because an ASS subtitle draws a moving sign as one
+event a frame: a lab episode held 33,511 events of 100 texts, which took 81 seconds to compare
+before the join and 70 ms after it.
+
+The comparison works in two steps for each speed Basic Sync offers:
+
+1. Every pair of lines votes for the offset that would put them together, in bins of 100 ms over
+   `MAX_OFFSET_MS`, ten minutes, each way. `SubtitleTimingMethod::Text` votes with the lines whose texts match and
+   skips a text said more than four times. `SubtitleTimingMethod::Timing` votes with every pair of
+   starts, and runs only when the text method finds no answer, such as for two languages.
+2. The three best windows of a second are scored exactly. A text pair agrees when its start and
+   its end both fall within `TOLERANCE_MS`, Edit Tracks' dialogue tolerance of 500 ms, of the
+   same text, one to one. A timing pair counts the starts and the ends that a greedy walk pairs
+   within the tolerance, which ignores the lines one side has and the other lacks. The offset is
+   then refined to the median difference of its pairs.
+
+The best candidate's speed is read again from the least squares slope of its pairs and snapped to
+the nearest speed, because a fixed preference for No Change took a 24 to 23.976 shift for an
+offset in one random case in thirty. The best candidate's pairs are then fitted again at every
+speed, and each fit joins the candidates, because a subtitle that is further off than the ten
+minutes the vote covers still agrees at a wrong speed whose drift brings part of it into reach,
+and without the true speed among the candidates that wrong speed had no rival. An answer whose
+offset is beyond the ten minutes is never found, whatever its score, because the vote that would
+have named its rivals did not reach that far. The ten minutes cover a subtitle made for a release with
+a recap or a cold open of several minutes. On 504 real pairs a comparison takes 24 ms at the
+median and 758 ms at most, and a made-up side of 33,511 events takes 289 ms in two languages. The answer is found only with at least 20 agreeing lines,
+30% of the shorter side, and twice the score of the best rival whose mapping differs by more than
+two seconds at either end of the subject. Its confidence is the coverage times one less the
+rival's share, which the page does not show. `SubtitleTimingComparisonTest` holds the comparison
+to a slow search over every offset and speed on made-up shifts, stretches, dropped lines, and
+added credits, and to 40 random cases it must never answer wrongly.
+
+`App\MediaProcessing\Subtitles\Facts\SubtitleComparisonService` chooses what a row is compared
+with and keeps the answer in `runtime.cache_subtitle_timing_comparisons`, keyed by the row's
+subtitle key and the video, with the video's size and modification time, so a replaced video is
+compared again. The reference is, in order, a text track of the video whose analysis is kept, a
+subtitle file beside the video that `CueListLoader` can read, a PGS track whose analysis holds
+its timing, and then a track not extracted yet, text before PGS, whose
+`EmbeddedTextCache::lookup()` starts the worker and answers `Waiting`. Within each tier a
+subtitle in the row's language comes first, then one neither forced nor for the hearing impaired,
+then the one with the most cues, and a commentary is never used. Only settled answers are kept,
+and `Unsure` and `NoReference` expire after an hour, so a subtitle file that arrives later is used.
+
+A PGS track has no text, so `EmbeddedSubtitleAnalysisFactory` keeps when each image shows and
+hides in `EmbeddedSubtitleAnalysis::images`, from the `t<N>.timing.json` that
+`PgsTimingReader` wrote during the extraction, and `imageLines()` hands them to the comparison
+with empty texts, which makes it pair them by timing as it pairs two languages. A kept analysis
+of a PGS track from before `images` existed is analyzed again. The row names it as "the English
+image subtitle inside the video". On the lab's media clone, 55 Matroska videos with a PGS track
+and a text subtitle, the text subtitle moved by 14 known shifts and speed changes against its PGS
+track was right 600 times in 770 and never wrong. The 170 silences are 11 PGS tracks of 27 to 54
+images, the signs of an episode, against more than 600 lines, and the change 23.976 to 24 with
+one second, which the text references miss too. That is why a PGS track ranks after both text
+tiers.
+
+A kept answer compared with a subtitle file holds only while that file is unchanged:
+`reference_stamp`, runtime step R77, keeps the file's size and modification time as
+`SubtitleComparisonService::fileStamp()` reads them, and `known()` drops an answer whose file now
+reads otherwise or is gone, so the row is compared again and names the reference as it is now.
+
+The subtitle itself is kept by the content hash its row holds, which a scan writes, so a subtitle
+file another program rewrote in place, such as a sync, would keep the facts and the answer of its
+old text until the next scan. `NewSubtitleRows::contentKey()` therefore compares the file's size
+and modification time with what `media_files` holds for it, one look at each file a page draws,
+and when they differ it keeps the row's facts and its answer by
+`SubtitleContentFactsService::versionKey()`, the hash joined to the file's stamp now, so the row
+says "Not read yet" and its facts request reads the text the file holds now.
+`SubtitleContentFactsService::readMissing()` keeps the facts under that key and under the content
+hash, as it does for an edge key. A track, a file the library holds no time for, and a file that
+cannot be looked at keep the row's hash. A scan that later writes the new hash makes the row use
+it again.
+
+| Call | What it does |
+|---|---|
+| `SubtitleComparisonService::known($requests, $now)` | The kept answers of the page's rows, which the page reads while it draws. A row without one is drawn "Timing check waiting" and marked `data-unread`. |
+| `SubtitleComparisonService::compare($request, $now)` | Compares one row, in the page's facts request, which compares at most `COMPARE_LIMIT` rows. A waiting row names `MercureTopics::embeddedText()` of its video in `data-facts-wait`. |
+| `SubtitleComparison::label()` and `sentence()` | The row's words. The label is short, such as "Runs 1.4 s late", "Too few lines", or "Timing unclear", and the sentence always names the reference, such as "This subtitle is about 1.4 seconds late against the English subtitle inside the video", and never says the subtitle is in sync. |
+| `SubtitleComparison::basicSync()` | The offset and speed Basic Sync opens with, for an answer whose offset is at least `NOTICEABLE_OFFSET_MS`, 300 ms, or whose speed is not No Change. |
+| `SubtitleComparison::syncNote()` | The note of Basic Sync's step: the found sentence, the sentence that Tabularr is extracting the reference, or nothing for an unsure answer, too few lines, or no reference. |
+
+A found answer replaces the length check's frame rate button, because it names the speed with
+the offset. `Unsure` and too few lines are notes: Neutral alerts that keep the green check.
+`NoReference` is kept like any answer, so the video is not looked at again on every request, but
+`SubtitleComparison::shows()` is false for it and the row shows no timing fact, because only a
+comparison that ran has something to say. The row's Basic Sync button opens Edit Subtitles with `speed` and `offset` in the
+address, which `SubtitleManagerController::dialog()` passes as `data-open-offset`, and the strip
+holds a Basic Sync button that fills them in again. A found answer that needs no change is no alert
+of its own, so `NewSubtitleAlerts` adds its sentence to the tooltip of the row's first alert that
+asks for a look, as the green check that holds it otherwise is not drawn beside an alert.
+`SubtitleComparisonRepository::prune()`, a step of Prune History and Logs, deletes the answers
+older than `KEEP_DAYS`, 30 days.
+
+### The strip of Edit Subtitles
+
+Opened from a row, Edit Subtitles draws `partials/new-subtitles-strip.php` as its step 1 footer, in
+`.sm-foot-strip`, with the dialog's note on a line above the strip's buttons and no Close button,
+because the X at the top closes the dialog. While a task the dialog started runs, `showRefresh()`
+moves the note, which says which task runs and that the list updates when it finishes, with
+Refresh at its end, into the strip's info callout, which takes `callout--centered` meanwhile, and
+the note returns to its line when the task ends. A strip with no callout, and the footer of a
+dialog opened anywhere else, draw the running note as a small info callout of its own. The strip shows only what asks for a look, in a small
+callout: the sentence of why a row waits again, as `NewSubtitleRowText::reasonSentence()` gives it,
+and then the alerts of `NewSubtitleAlerts::asking()` as the labels the row shows, each with its whole
+sentence in its tooltip. A strip that nothing asks a look for has no callout. After an action, and
+for a row that is checked or ignored, the callout says that in place of the alerts.
+
+The buttons take a row of their own below the callout, `.ns-strip-actions`: Back to New Subtitles
+at the far left, and in `.ns-strip-end` at the far right Basic Sync, the requests to Bazarr, Ignore,
+and last Checked, or Still Fits the Video for a row whose video changed. The strip has no Clean
+button, because the action bar above the list has Clean and the subtitle the dialog opened on is
+checked. The strip is
+drawn when the dialog opens and again each time the tree refreshes, after the jobs of an applied step
+end or on Refresh. `refreshTree()` first loads the preview column of the focused subtitle again,
+whose key `focusedPreviewKey()` reads from the new tree, so the cue list and the player's subtitle
+show the file as the step left it, and the player, which the column keeps for the same video, stays
+at its play position. It then clears the note and asks `GET /partials/new-subtitles/strip/{id}` for
+the row its `data-new-subtitle-id` names, which reads the facts of a subtitle version nothing has
+read yet, so after Clean the strip no longer says Ads found or offers a Basic Sync that is done.
+
+### The walk of Checked
+
+Review opens Edit Subtitles on a walk through the subtitles of the dialog that wait on New
+Subtitles, which `NewSubtitleWalk` orders and `NewSubtitleStrip::walk()` builds from the rows of
+the tree's files, `SubtitleCheckRepository::listingsOfFiles()`. A tree row is matched to its row by
+the subtitle file's `media_files` row, `SubtitleTreeTrack::$subtitleFileId`, or by the track's
+`SubtitleSource::key()`. The walk holds every subtitle of the tree that waits, in the tree's order,
+starting at the row Review was pressed on, or at the first selected row in the tree's order for a
+Review of a selection, and it comes back round to the subtitles before that one. A checked row is
+no step. The dialog opens the tree on the walk's first subtitle with `SubtitleTree::withOpenedIds()`,
+and its footer holds the walk as `data-new-subtitle-walk`, with the tree row of each step and of
+each checked row, and the Checked badge in `<template data-checked-label>`.
+
+The strip names the steps in `data-walk`, and Checked and Ignore send them as `walk[]`. Each
+answers with the strip of the next step that still waits, by `NewSubtitleStrip::next()`, and
+raises `new-subtitles-walk` with the row it marked and the next one, or 0 when none is left.
+`new-subtitle-walk.js` then puts the Checked label in the status cell of the tree row Checked
+marked, and shows the next subtitle with `showSource()` of `subtitle-tree.js`, which checks it alone,
+opens its file row, and loads its preview, or closes the dialog through its X. A strip drawn again
+after a step sends the walk too, so `.ns-strip-left` keeps counting how many steps still wait, such
+as "2 of 5 still wait", which the strip shows while the walk holds more than one step. A
+`new-subtitles-changed` that names a count, which another tab, a task, or Bazarr raised, draws the
+strip again through `drawStrip()`, so the count follows a subtitle of the walk checked elsewhere,
+while the strip's own Checked and Ignore answer with the strip and name no count. The X closes the
+dialog at any point and leaves the rest waiting.
+
+A Review of a selection, `new-subtitles.review-selection` in the bar, sends the video of each
+checked row of the page shown once in `file_ids[]`, the folder of a subtitle file with no video in
+`folder_paths[]`, and the rows in `new_subtitles[]`, at most `REVIEW_MOST`, 100, which is one page of
+the list, so the dialog loads at most 100 videos. With Select All Shown on, it takes the rows of the
+page shown.
+
+A selected row the tree does not hold, such as a subtitle file that is not on disk, is no step,
+and `NewSubtitleWalk::$missing` names it, the first selected row included, so the walk starts at
+the first selected row the tree holds. The strip then says in a warning above its callout how many
+of the selected subtitles are not in Edit Subtitles and that the New Subtitles page reviews them.
+It keeps that number in `data-missing`, which Checked and Ignore send as `missing` and a strip drawn
+again sends through `walkParams()`, so every step of the walk says it. A Review of one row opens on
+that row whether the tree holds it or not, so it names no row as missing.
+
+### A row follows its file to the episode
+
+`media_new_subtitles.media_item_id` is the media item of the file the row names. A subtitle that
+a subtitle manager reports before a scan has registered its video joins the title's own item,
+because a companion may find an episode and never create one. Until its video is registered, the
+group of a series row with no episode says "Episode not matched", and
+`NewSubtitleRowText::groupSub()` says Movie only for a title whose kind is movie.
+
+Registering a video is a scan's work, as LIBRARY_SCAN_CONTRACT.md says, so
+`BazarrSubtitleArrivals::written()` asks for a scan when `SubtitleChecks::holdsVideoOf()` finds no
+live video on the subtitle's item. It queues a plain scan of the title's folder through
+`ChangeScanQueue`, as the folder watcher queues one, so a scan that already waits takes the folder
+in, and a library whose first scan has not started reads the folder then. That scan registers the
+video, and its `CompanionItemReclaimer` moves the subtitle file to the episode's item.
+
+The row follows its file through the trigger `media_new_subtitles_follow_file`, which
+`CurrentSchema::newSubtitlesFollowFileTrigger()` declares on `media_files`. Whenever a file gets
+another media item, its rows take that item, so the page shows the season and the episode and a
+request to Bazarr names the episode. It is a trigger because several statements write
+`media_files.media_item_id`: `relinkMediaFileItem()` for the reclaimer, `UnparsedNameRereader`,
+`FilmExtraItemMover`, and the revive after a purge, and the statements that renumber a part and fold
+two titles into one. The check the row names moves with it when it was made on the earlier item,
+so a later rewrite of the video still carries it, and when the new item already holds the same
+check the row names that one. A file that loses its item keeps its row where it was. Schema step
+276 adds the trigger and moves the rows an earlier version left on the item of a series.
+
+## Routes
+
+| Route | Returns |
+|---|---|
+| `GET /partials/subtitles` | The modal for `file_ids[]` or one title-scope `folder_path`, opened on the subtitle files in `opened_ids[]` |
+| `GET /partials/subtitles/tree` | The whole tree, for a caller that changed the files |
+| `GET /partials/subtitles/video` | One file's block, with its text read, for rows in view |
+| `POST /ui/subtitles/view` | Saves the remembered filters, columns, rail, and video sizes in `app_settings`, so they follow the user across browsers |
+| `GET /partials/subtitles/preview` | The preview column for one source key |
+| `GET /partials/subtitles/preview/raw` | The raw text view |
+| `GET /ui/subtitles/source-file` | A source's text or PGS stream, for a player, or with `download=1` the file as it is on disk. An external file that is a link to a file outside every library answers `403`, and a text file larger than 16 MB answers `413` with a sentence, which the video of a step 2 panel shows in its place |
+| `GET /ui/subtitles/cues` | An embedded track's cues, or a pending state |
+| `POST /ui/subtitles/received`, `PUT …/received/{id}`, `POST …/received/{id}/analyze`, `DELETE …/received/{id}`, `POST …/received/discard` | Receiving, analyzing, and discarding a dropped file |
+| `POST /partials/subtitles/step/{action}` | Step 2 for the posted subtitles, as three `data-step-part` parts: header, body, and footer. A previewed action also takes `options`, `preset`, and `focus`. An external file that is a link to a file outside every library previews no text |
+| `POST /ui/subtitles/apply/{action}/check` | The routing and every refusal, without launching |
+| `POST /ui/subtitles/apply/{action}` | Launches one task per file kind. `action` is `name`, `clean`, `fix`, `sync`, `convert`, `cover`, `upload`, `extract`, `embed`, or `trash` |
+
+## Front end
+
+The server renders the tree, the step 2 panels, and the diff as partials. A module owns only
+what cannot be a partial.
+
+| Module | Owns |
+|---|---|
+| `subtitle-manager.js` | Opening the modal, the step switch and Back, and the launch |
+| `subtitle-tree.js` | Selection, the chip and checkbox link, the `+N` menu, columns, expand and collapse, and opening on a subtitle file |
+| `subtitle-filters.js` | Which rows the filters hide, and everything the modal says about it, in the words of `hidden-line.js` |
+| `received-subtitles.js` | Dropped files, their transfer and analysis |
+| `subtitle-preview.js` | The player mount, the cue table, sorting, Follow video, and the Timing switch |
+| `subtitle-step-table.js` | Step 2's rows, row selection with modifier keys, and the bulk controls |
+| `diff-view.js` | Every diff's folds and their reveals, Surrounding cues, Changes only, and the kind chips, kept apart per scope |
+| `subtitle-diff.js` | Keep and Remove, the Only with changes switch, and the analysis of every selected subtitle in Clean, Fix, and Cover |
+| `subtitle-step-options.js` | Step 2's options panel, the More Options count of changed options, the preset menu, and Save As |
+| `subtitle-step-layout.js` | Step 2's video size, and the list that folds to a rail |
+| `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
+| `subtitle-step-player.js` | Step 2's optional video |
+| `subtitle-audio.js` | The audio track menu of both players, which starts on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
+| `subtitle-step-sync.js` | Basic Sync's offset, step size, and speed, and the cue list and video it retimes while a value changes |
+| `subtitle-step-convert.js` | Convert's target format, and its Before and After switch |
+| `subtitle-step-cover.js` | Cover's Position strip, the box drag on the video, its Before and After switch, and Jump to Cue |
+| `subtitle-fonts.js` | The bundled face of each font an ASS preview names, with Liberation Sans for Arial and for a font the app lacks |
+
+### Narrow windows
+
+Below 960 px the preview column is a rail that opens over the list from its end, and step 2's list
+is one that opens over the panel from its start. Both open folded there, and a fold made there is
+not remembered. Step 2's options open over the cues. The panel's title leaves, because the
+dialog's header says it, and its description takes the line above the preset and the video size.
+
+### Room for the cues
+
+Where a step 2 panel has room for fewer than four cues, its counts take one line that scrolls, and
+the video opens Hidden until the person picks a size. Cover keeps its video, because its box is
+dragged on it. `subtitle-step-layout.js` measures the panel at each draw and at each resize.
+
+The action's own options open under its name, as Fix Options, and the footer's Run Options hold
+what the run does besides: the rescan, the rename, and skipping files in use.
+
+### Filters and hidden subtitles
+
+The filters hide rows in the page and refetch nothing. They are the External, Embedded, and
+Image-based toggles, the language, and the search. An image-based subtitle is also External or
+Embedded, so the toggles read "External 1, Embedded 6, including Image-based 6", with the number
+of the window's subtitles each covers. A toggle that covers none is `chip--muted`.
+
+- While a filter hides a subtitle, the filter bar counts the hidden ones and names each filter
+  that hides any. A file row's status reads "1 of 7 subtitles".
+- A file whose subtitles are all hidden lists the reasons in place of its rows. A file leaves the
+  list only when the search finds neither it nor any of its subtitles.
+- Show All turns the three kinds on, sets All Languages, and empties the search, for this window
+  alone. `subtitles.toggle-kind` and `subtitles.language` are the only writers of the saved
+  filters. A refresh of the tree keeps the window's filters, and a new window starts from the
+  saved ones.
+- A dimmed chip, or its `+N` entry, shows its row and checks nothing. What hides that row is turned
+  on for this window, its file row opens, and the row scrolls into view and takes the preview.
+- A check mark whose row is hidden is kept, so clearing a search brings it back, and it is left out of
+  every action. `selectedRows()` returns the checked rows that show, and the status, the action
+  counts, the file checkboxes, and Select All follow it. The status also counts the check marks it
+  leaves out. Step 2 takes its keys from `selectedRows()` as it opens, so a later change of the
+  filters or a refresh of the tree changes nothing in it.
+- A closed file row hides nothing from an action, because its chips show its check marks.
+
+The modal opens on the subtitle files a person chose. The tree names their rows in `data-opened`,
+matched by path, and a VobSub `.sub` names its `.idx`. They are checked, what hides them is turned
+on for this window, their file rows open, and the first takes the preview and the focus. A file
+two videos share is checked under the first. A file no video claims is marked and scrolled to. The
+scope a refresh sends carries no opened file, so a refresh checks nothing.
+
+### Step 2's frame
+
+Two switches of step 2 hide rows that its action still covers, and each says so. A kind of the
+diff that is off counts the cues it hides, whose changes still apply, and a diff whose changes
+are all hidden says it in their place. *Only with changes* counts the unchanged subtitles it
+hides. They keep their check marks, and the box over the list covers the ones that show.
+
+Clean, Fix, Basic Sync, Convert, and Cover draw one frame, `.sm-vl`, around their video. The
+size switch ends the title row, in a cell of its own, so it stays in one place at every size.
+
+| Size | Video | Controls | Options |
+|---|---|---|---|
+| Hidden | None | Over the cues | A 320 px column at the right |
+| Small | Fills a 320 px column at the right | Under the video | Under the controls, in the same column |
+| Large | 520 px wide, over the cues at the left | Beside the video | A 320 px column at the right |
+
+- The sizes are fixed, and the cues take the room a wider or taller window adds. A panel under
+  900 px wide puts a 240 px or 320 px video over the cues, and one under 520 px tall shows Large
+  at 360 px.
+- Clean, Fix, Basic Sync, and Convert share the size stored as `subtitle_manager.video_size`.
+  Cover keeps `subtitle_manager.cover_video_size`, because its box is dragged on the picture. An
+  empty value is the action's own size: Small for Fix and Convert, Large for Cover, and Hidden
+  for Clean and Basic Sync.
+- Convert shows its sample cue in the video's place until Play is pressed, so opening it mounts
+  no player.
+- The list on the left opens folded when it holds one subtitle and none that cannot be
+  processed. A fold the user makes holds across the redraws of one step 2.
+
+## Measurements
+
+Measured on 2026-09-28 on a Debian 13 lab guest running the `.deb` in FrankenPHP worker
+mode, reading its library over NFS from a ZFS pool, with Plex, Jellyfin, and Emby on a second
+guest. The library held 2,127 files: 1,173 episodes in 18 series, one series remuxed to MP4,
+and 935 anime films.
+
+| Operation | Time |
+|---|---|
+| Open step 1 on one video | 6 to 36 ms |
+| Open step 1 on a 243-episode title, 612 KB | 23 to 37 ms |
+| Preview column of a sidecar, first read then again | 709 ms, then 26 ms |
+| Preview column of an embedded track | 8 ms to answer pending |
+| Extraction of a 1 GB episode's two text tracks | 12.5 s |
+| Extraction of a 20.2 GB Blu-ray film's two text tracks | 131.5 s |
+| Clean preview of a 661-cue sidecar | 37 ms |
+| Fix preview of a 734-cue sidecar | 137 ms |
+| [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) on the 20.2 GB film, one track | 10.24 min: 131 s to demux the track, 8 min 2 s to remux and verify, 1.3 s to install |
+| Fix Embedded Subtitles on a 1 GB MP4 episode, one track | 45.9 s |
+
+A filter change was measured on 2026-11-24 on a Windows machine under `php -S`, in a 1400 px
+window, on a season of 24 files with 41 subtitles each. Each figure is the median of ten, layout
+included.
+
+| Change | Before the filters said what they hide | After |
+|---|---|---|
+| Image-based toggle | 107 ms | 110 ms |
+| Embedded toggle | 100 ms | 87 ms |
+| Search | 96 ms | 88 ms |
+| A pass that changes no row | 21 ms | 13 ms |
+
+## Limits
+
+- The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
+  for MKV from 26.05. An older MediaInfo shows SDH from the track title alone.
+- Only MKV is extractable, because mkvextract opens Matroska alone.
+- An MP4 drops the original flag when ffmpeg copies it, and ffmpeg marks one subtitle track
+  default when the copy leaves none. Measured on 2026-10-05 with ffmpeg 2026-07.
+- A subtitle that cannot be read is a failure of its file with the system's reason, through
+  `SubtitleBytes`, and never an empty subtitle. Windows answers a read of a locked file with an empty
+  string, so the read is compared with the size of the open file. Every file call of these tasks
+  suppresses its warning, because the worker ends on one.
+- A blank placeholder goes into an extracted SRT track that is empty, and never into one that cannot
+  be read. A temp file that cannot be deleted is a warning in the log.
+- mkvmerge drops a cue with no duration when it writes a Matroska track, so such a cue in a
+  preview's After text is absent from the applied track. It is never on screen.
+- `Subs/` and `Subtitles/` folders are not listed.
+- A development machine that reads a Linux library path as a rooted path on its current
+  drive loses `is_file()` from 256 characters. A Windows install stores drive-letter paths,
+  which have no such limit.

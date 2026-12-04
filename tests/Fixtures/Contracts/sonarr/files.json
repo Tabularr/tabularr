@@ -1,0 +1,222 @@
+{
+    "product": "sonarr",
+    "case": "files",
+    "product_version": "4.0.19.3007",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "File records for one title. ServarrFilesClient compares every key against ServarrTypeMeta::fileKeys and warns on drift, and this is the payload that check runs on.",
+    "trimmed": {
+        "/": 8,
+        "/0/customFormats": 6,
+        "/1/customFormats": 6,
+        "/2/customFormats": 6
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://sonarr.fixture/api/v3/episodefile?seriesId=1",
+        "query": {
+            "seriesId": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:40 GMT"
+        },
+        "body": [
+            {
+                "seriesId": 1,
+                "seasonNumber": 1,
+                "relativePath": "Ixyxhc 81/12.46.26 (2016) - O11Q19 - [UKFP KLUGW-6175y][EAC3 5.1][x265] - Kkl Gwgkjj Yigo -foxlQPV.mkv",
+                "path": "/fixtures/media/Hdeues/TV-MAIN/62.57.88 (2016) {tvdb-599293}/Ixyxhc 81/12.46.26 (2016) - O11Q19 - [UKFP KLUGW-6175y][EAC3 5.1][x265] - Kkl Gwgkjj Yigo -foxlQPV.mkv",
+                "size": 1890973252,
+                "dateAdded": "2026-04-04T21:12:36Z",
+                "releaseGroup": "szzvLAL",
+                "languages": [
+                    {
+                        "id": 1,
+                        "name": "English"
+                    }
+                ],
+                "quality": {
+                    "quality": {
+                        "id": 3,
+                        "name": "WEBDL-1080p",
+                        "source": "web",
+                        "resolution": 1080
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "customFormats": [
+                    {
+                        "id": 95,
+                        "name": "5.1 Surround"
+                    },
+                    {
+                        "id": 22,
+                        "name": "AMZN"
+                    },
+                    {
+                        "id": 200,
+                        "name": "Anime Web Tier 05"
+                    }
+                ],
+                "customFormatScore": 1900,
+                "indexerFlags": 0,
+                "releaseType": "singleEpisode",
+                "mediaInfo": {
+                    "audioBitrate": 640000,
+                    "audioChannels": 5.1,
+                    "audioCodec": "EAC3",
+                    "audioLanguages": "eng",
+                    "audioStreamCount": 1,
+                    "videoBitDepth": 8,
+                    "videoBitrate": 0,
+                    "videoCodec": "x265",
+                    "videoFps": 23.976,
+                    "videoDynamicRange": "",
+                    "videoDynamicRangeType": "",
+                    "resolution": "1920x960",
+                    "runTime": "1:20:37",
+                    "scanType": "Progressive",
+                    "subtitles": "eng/eng"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 1585905
+            },
+            {
+                "seriesId": 1,
+                "seasonNumber": 1,
+                "relativePath": "Ixyxhc 81/45.84.23 (2016) - P09Y09 - [MLJG RJKWX-3869w][EAC3 5.1][x265] - Hrj Wxkr Ijwck -jlpeJYE.mkv",
+                "path": "/fixtures/media/Hdeues/TV-MAIN/62.57.88 (2016) {tvdb-599293}/Ixyxhc 81/45.84.23 (2016) - P09Y09 - [MLJG RJKWX-3869w][EAC3 5.1][x265] - Hrj Wxkr Ijwck -jlpeJYE.mkv",
+                "size": 1012225025,
+                "dateAdded": "2026-04-04T21:12:46Z",
+                "releaseGroup": "szzvLAL",
+                "languages": [
+                    {
+                        "id": 1,
+                        "name": "English"
+                    }
+                ],
+                "quality": {
+                    "quality": {
+                        "id": 3,
+                        "name": "WEBDL-1080p",
+                        "source": "web",
+                        "resolution": 1080
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "customFormats": [
+                    {
+                        "id": 95,
+                        "name": "5.1 Surround"
+                    },
+                    {
+                        "id": 22,
+                        "name": "AMZN"
+                    },
+                    {
+                        "id": 200,
+                        "name": "Anime Web Tier 05"
+                    }
+                ],
+                "customFormatScore": 1900,
+                "indexerFlags": 0,
+                "releaseType": "singleEpisode",
+                "mediaInfo": {
+                    "audioBitrate": 640000,
+                    "audioChannels": 5.1,
+                    "audioCodec": "EAC3",
+                    "audioLanguages": "eng",
+                    "audioStreamCount": 1,
+                    "videoBitDepth": 8,
+                    "videoBitrate": 0,
+                    "videoCodec": "x265",
+                    "videoFps": 23.976,
+                    "videoDynamicRange": "",
+                    "videoDynamicRangeType": "",
+                    "resolution": "1920x960",
+                    "runTime": "53:55",
+                    "scanType": "Progressive",
+                    "subtitles": "eng/eng"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 1585906
+            },
+            {
+                "seriesId": 1,
+                "seasonNumber": 1,
+                "relativePath": "Ixyxhc 81/72.02.10 (2016) - H54T39 - [FCQX CRUSP-0119f][EAC3 5.1][x265] - Qcrus Tkdfbf Ydini Hctvz -nifcQXQ.mkv",
+                "path": "/fixtures/media/Hdeues/TV-MAIN/62.57.88 (2016) {tvdb-599293}/Ixyxhc 81/72.02.10 (2016) - H54T39 - [FCQX CRUSP-0119f][EAC3 5.1][x265] - Qcrus Tkdfbf Ydini Hctvz -nifcQXQ.mkv",
+                "size": 980614235,
+                "dateAdded": "2026-04-04T21:12:56Z",
+                "releaseGroup": "szzvLAL",
+                "languages": [
+                    {
+                        "id": 1,
+                        "name": "English"
+                    }
+                ],
+                "quality": {
+                    "quality": {
+                        "id": 3,
+                        "name": "WEBDL-1080p",
+                        "source": "web",
+                        "resolution": 1080
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "customFormats": [
+                    {
+                        "id": 95,
+                        "name": "5.1 Surround"
+                    },
+                    {
+                        "id": 22,
+                        "name": "AMZN"
+                    },
+                    {
+                        "id": 200,
+                        "name": "Anime Web Tier 05"
+                    }
+                ],
+                "customFormatScore": 1900,
+                "indexerFlags": 0,
+                "releaseType": "singleEpisode",
+                "mediaInfo": {
+                    "audioBitrate": 640000,
+                    "audioChannels": 5.1,
+                    "audioCodec": "EAC3",
+                    "audioLanguages": "eng",
+                    "audioStreamCount": 1,
+                    "videoBitDepth": 8,
+                    "videoBitrate": 0,
+                    "videoCodec": "x265",
+                    "videoFps": 23.976,
+                    "videoDynamicRange": "",
+                    "videoDynamicRangeType": "",
+                    "resolution": "1920x960",
+                    "runTime": "47:24",
+                    "scanType": "Progressive",
+                    "subtitles": "eng/eng"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 1585907
+            }
+        ]
+    }
+}

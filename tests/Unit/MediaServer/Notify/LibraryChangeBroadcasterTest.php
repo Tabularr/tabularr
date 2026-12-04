@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaServer\Notify;
+
+use App\Connections\Servarr\Updates\ServarrProcessor;
+use App\Connections\Servarr\Updates\ServarrSyncCoordinator;
+use App\Core\Logging\LoggerInterface;
+use App\MediaManager\MediaManagerChangeSink;
+use App\MediaManager\TitleMoveWatch;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\MediaServer\Notify\MediaServerNotifier;
+use PHPUnit\Framework\TestCase;
+
+final class LibraryChangeBroadcasterTest extends TestCase
+{
+    /** The media manager half goes through the port, with the flag the caller gave. */
+    public function testAMoveReachesTheMediaManagerPortWithItsFlag(): void
+    {
+        $changes = [['kind' => 'file', 'oldPath' => '/lib/a.mkv', 'newPath' => '/lib/b.mkv']];
+        $mediaManagers = $this->createMock(MediaManagerChangeSink::class);
+        $mediaManagers->expects(self::once())->method('afterMoveOrRename')->with($changes, false);
+        $mediaManagers->expects(self::never())->method('afterCopy');
+
+        (new LibraryChangeBroadcaster($mediaManagers, self::createStub(MediaServerNotifier::class), self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class)))
+            ->afterMoveOrRename($changes, false, ['/lib/b.mkv']);
+    }
+
+    /** The wait before a title folder move shows as a media manager update and hands its watch on. */
+    public function testTheTitleFolderWaitGoesThroughThePortUnderTheObserver(): void
+    {
+        $watch = new TitleMoveWatch([3 => 55]);
+        $mediaManagers = $this->createMock(MediaManagerChangeSink::class);
+        $mediaManagers->expects(self::once())->method('beforeTitleFolderMove')->with(['/lib/Show'], true)->willReturn($watch);
+        $mediaManagers->expects(self::once())->method('afterMoveOrRename')->with(self::anything(), true, $watch);
+        $broadcaster = new LibraryChangeBroadcaster($mediaManagers, self::createStub(MediaServerNotifier::class), self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
+        $events = [];
+        $broadcaster->setUpdateObserver(static function (bool $starting, string $path) use (&$events): void {
+            $events[] = [$starting, $path];
+        });
+
+        self::assertSame($watch, $broadcaster->beforeTitleFolderMove(['/lib/Show'], true));
+        $broadcaster->afterMoveOrRename([['kind' => 'folder', 'oldPath' => '/lib/Show', 'newPath' => '/new/Show']], true, [], $watch);
+
+        self::assertSame([
+            [true, '/lib/Show'], [false, '/lib/Show'],
+            [true, '/new/Show'], [false, '/new/Show'], [true, '/new/Show'], [false, '/new/Show'],
+        ], $events, 'The wait, then the media managers, then the media servers.');
+    }
+
+    /** The media manager made this move, so the media servers alone are told of it. */
+    public function testAFolderTheMediaManagerMovedReachesTheMediaServersAlone(): void
+    {
+        $mediaManagers = $this->createMock(MediaManagerChangeSink::class);
+        $mediaManagers->expects(self::never())->method(self::anything());
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::once())->method('afterMoveOrRename')->with([['kind' => 'folder', 'oldPath' => '/lib/Old', 'newPath' => '/lib/New']], true);
+        $mediaServers->method('takesAppChanges')->willReturnCallback(static fn(string $path): bool => $path === '/lib/Old');
+        $broadcaster = new LibraryChangeBroadcaster($mediaManagers, $mediaServers, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class));
+        $events = [];
+        $broadcaster->setUpdateObserver(static function (bool $starting, string $path) use (&$events): void {
+            $events[] = [$starting, $path];
+        });
+
+        self::assertTrue($broadcaster->mediaServerTakesChanges('/lib/Old'));
+        self::assertFalse($broadcaster->mediaServerTakesChanges('/lib/Other'));
+        $broadcaster->afterMediaManagerMovedFolder('/lib/Old', '/lib/New');
+
+        self::assertSame([[true, '/lib/New'], [false, '/lib/New']], $events);
+    }
+
+    /** No media manager holds a renumbered title, so the media servers alone are told, when the run asks. */
+    public function testRenumberedTitlesReachTheMediaServersAlone(): void
+    {
+        $mediaManagers = $this->createMock(MediaManagerChangeSink::class);
+        $mediaManagers->expects(self::never())->method(self::anything());
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::once())->method('afterRenumber')->with(['/lib/Show']);
+        $reads = $this->createMock(\App\MediaServer\Sync\MediaServerAppChangeReads::class);
+        $reads->expects(self::once())->method('record')->with(['/lib/Show/a.mkv']);
+        $broadcaster = new LibraryChangeBroadcaster($mediaManagers, $mediaServers, $reads);
+
+        $broadcaster->afterRenumber(['/lib/Show'], true, ['/lib/Show/a.mkv']);
+        $broadcaster->afterRenumber(['/lib/Show'], false, ['/lib/Show/a.mkv']);
+        $broadcaster->afterRenumber([], true, []);
+    }
+
+    public function testObserverCoversBothDestinationsAndCanBeCleared(): void
+    {
+        $servarrProcessor = $this->createMock(ServarrProcessor::class);
+        $servarrProcessor->expects(self::exactly(2))->method('rescan');
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::exactly(2))->method('afterInPlaceChange');
+        $broadcaster = new LibraryChangeBroadcaster(
+            new ServarrSyncCoordinator($servarrProcessor, self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            $mediaServers,
+            self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
+        );
+
+        $events = [];
+        $broadcaster->setUpdateObserver(static function (bool $starting, string $path) use (&$events): void {
+            $events[] = [$starting, $path];
+        });
+        $broadcaster->afterInPlaceChange(['/lib/Show A'], true, true, ['/lib/Show A/a.mkv']);
+        $broadcaster->setUpdateObserver(null);
+        $broadcaster->afterInPlaceChange(['/lib/Show B'], true, true, ['/lib/Show B/b.mkv']);
+
+        self::assertSame([
+            [true, '/lib/Show A'],
+            [false, '/lib/Show A'],
+            [true, '/lib/Show A'],
+            [false, '/lib/Show A'],
+        ], $events);
+    }
+
+    public function testCopyAndDeleteReportOnlyWhatTheyAsk(): void
+    {
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::once())->method('afterCopy');
+        $mediaServers->expects(self::never())->method('afterDelete');
+        $broadcaster = new LibraryChangeBroadcaster(
+            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            $mediaServers,
+            self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
+        );
+
+        $events = [];
+        $broadcaster->setUpdateObserver(static function (bool $starting, string $path) use (&$events): void {
+            $events[] = [$starting, $path];
+        });
+        $broadcaster->afterCopy(['/lib/copy.mkv'], true);
+        $broadcaster->afterCopy(['/lib/unchecked.mkv'], false);
+        $broadcaster->afterDelete(['/lib/deleted.mkv'], false, false, ['/lib/deleted.mkv']);
+
+        self::assertSame([
+            [true, '/lib/copy.mkv'],
+            [false, '/lib/copy.mkv'],
+            [true, '/lib/copy.mkv'],
+            [false, '/lib/copy.mkv'],
+        ], $events);
+    }
+
+    /** The end of a run is an update of its own, and only when the run owes a media server something. */
+    public function testTheEndOfARunReportsAnUpdateOnlyWhenItOwesOne(): void
+    {
+        $owes = null;
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::once())->method('beginRun');
+        $mediaServers->method('pathOwedAtRunEnd')->willReturnCallback(static function () use (&$owes): ?string {
+            return $owes;
+        });
+        $mediaServers->expects(self::exactly(2))->method('endRun');
+        $broadcaster = new LibraryChangeBroadcaster(
+            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            $mediaServers,
+            self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
+        );
+        $events = [];
+        $broadcaster->setUpdateObserver(static function (bool $starting, string $path) use (&$events): void {
+            $events[] = [$starting, $path];
+        });
+
+        $broadcaster->beginRun();
+        $broadcaster->endRun();
+        self::assertSame([], $events);
+        $owes = '/lib/Film';
+        $broadcaster->endRun();
+        self::assertSame([[true, '/lib/Film'], [false, '/lib/Film']], $events);
+    }
+
+    /** Observer intervals close when the update fails so progress cannot remain active. */
+    public function testAThrownUpdateStillClosesItsObserverInterval(): void
+    {
+        $failure = new \RuntimeException('fake update refusal');
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::once())->method('afterInPlaceChange')->willThrowException($failure);
+        $broadcaster = new LibraryChangeBroadcaster(
+            new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(\App\Connections\Servarr\Updates\ServarrRefreshPassGuard::class)),
+            $mediaServers,
+            self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class),
+        );
+        $events = [];
+        $broadcaster->setUpdateObserver(static function (bool $starting, string $path) use (&$events): void {
+            $events[] = [$starting, $path];
+        });
+        $this->expectExceptionObject($failure);
+        try {
+            $broadcaster->afterInPlaceChange(['/media/Film'], false, true, ['/media/Film/a.mkv']);
+        } finally {
+            self::assertSame([
+                [true, '/media/Film'],
+                [false, '/media/Film'],
+            ], $events);
+        }
+    }
+}

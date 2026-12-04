@@ -1,0 +1,256 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Auth\LoginAttemptPruner;
+use App\Core\Database\PlannerStatisticsRefresher;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\ResultHandler;
+use App\MediaManager\MediaManagerFilenameLayoutSources;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\MediaServer\ProviderSetup\ProviderRequestLog;
+use App\MetadataProvider\MetadataProviderExpiry;
+use App\MetadataProvider\MetadataProviderImageExpiry;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\StepStages;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Housekeeping\EventsPruner;
+use App\Tasks\Housekeeping\JobsPruner;
+use App\Tasks\Housekeeping\LogFilePruner;
+use App\Tasks\Housekeeping\MediaInfoHistoryPruner;
+use App\Tasks\Housekeeping\NfoRowSweeper;
+use App\Tasks\Housekeeping\SharedStringSweeper;
+use App\Tasks\Housekeeping\TaskHistoryPruner;
+use App\Tasks\Housekeeping\UnlinkedPeopleSweeper;
+use Override;
+
+/**
+ * The one recurring housekeeping task. Each unit of work stays a separate service with its
+ * own settings and its own tests. This runner only sequences them and reports progress, so
+ * adding the next small chore means adding a step here rather than another task, another
+ * schedule row and another line in Settings, Schedules.
+ *
+ * The steps run in order, cheapest first, and each pruning step is independently switchable
+ * through its own settings.
+ * {@see TaskHistoryPruner} prunes per-run bulk in runtime.db, under `tasks.prune.*`.
+ * {@see EventsPruner} prunes event-history rows in runtime.db, under
+ * `events.retention_days`.
+ * {@see SubtitleComparisonRepository::prune()} deletes the timing comparisons of the New Subtitles
+ * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db.
+ * {@see JobsPruner} prunes terminal job metadata in the main database, under
+ * `jobs.prune.*`.
+ * {@see LogFilePruner} compresses rotated logs and deletes expired ones, under
+ * `logging.retention_days`.
+ * {@see LoginAttemptPruner} prunes expired login attempts in the main database, under
+ * `SettingsRegistry::LOGIN_ATTEMPT_RETENTION_DAYS`.
+ * {@see MediaInfoHistoryPruner} deletes the MediaInfo snapshots of replaced versions in the
+ * main database, under `history.mediainfo_retention_days`.
+ * {@see MetadataProviderExpiry} deletes metadata provider data fetched more than
+ * `SettingsRegistry::METADATA_PROVIDER_KEEP_DAYS` ago, for every connection, enabled or not,
+ * and merges those titles again.
+ * {@see MetadataProviderImageExpiry} deletes the images, credits and people a metadata provider
+ * supplied more than that long ago, for every connection, enabled or not.
+ * {@see UnlinkedPeopleSweeper} deletes the people no credit has named for
+ * `SettingsRegistry::UNLINKED_PERSON_GRACE_HOURS`.
+ * {@see NfoRowSweeper} deletes what is stored of NFO files no library path reads any more.
+ * {@see SharedStringSweeper} deletes the shared strings no row references, after the steps
+ * above have deleted the rows that held them.
+ * {@see MediaManagerFilenameLayoutSources} refreshes the Automatic naming layout of each
+ * media manager type that has one, which are Sonarr's and Radarr's.
+ * {@see PlannerStatisticsRefresher} rebuilds `sqlite_stat1` so the query planner sizes
+ * tables from what they hold now. It runs last because it is the most expensive step, at
+ * about 5.7 seconds on a 5.9 GB library, and because the steps above are what changed the
+ * row counts it records.
+ *
+ * A failing step does not abort the rest. Every step runs, and the task ends failed only
+ * when at least one of them did. Nothing here touches media identity or the durable
+ * file-event history, covered in docs/MEDIA_IDENTITY.md.
+ *
+ * The `maintenance` schedule triggers it.
+ */
+class PruneHistoryAndLogsSystemTask implements ExecutableTask
+{
+    public function __construct(
+        private readonly TaskHistoryPruner  $taskHistoryPruner,
+        private readonly EventsPruner       $eventsPruner,
+        private readonly JobsPruner         $jobsPruner,
+        private readonly LogFilePruner      $logFilePruner,
+        private readonly LoginAttemptPruner  $loginAttemptPruner,
+        private readonly MediaInfoHistoryPruner $mediaInfoHistoryPruner,
+        private readonly MetadataProviderExpiry $metadataProviderExpiry,
+        private readonly MetadataProviderImageExpiry $metadataProviderImageExpiry,
+        private readonly UnlinkedPeopleSweeper $unlinkedPeopleSweeper,
+        private readonly NfoRowSweeper $nfoRowSweeper,
+        private readonly SharedStringSweeper $sharedStringSweeper,
+        private readonly MediaManagerFilenameLayoutSources $filenameLayouts,
+        private readonly PlannerStatisticsRefresher $plannerStatisticsRefresher,
+        private readonly ProviderRequestLog $plexProviderRequests,
+        private readonly SubtitleComparisonRepository $subtitleComparisons,
+        private readonly LoggerInterface     $logger,
+        private readonly ResultHandler       $resultHandler,
+        private readonly TaskDeadline $deadline,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
+
+        // Each entry pairs a label with a deferred call, so the work happens inside the
+        // loop, where progress is reported, rather than while the array is built.
+        // `did` names what the step cleaned up, for the closing sentence, when its count
+        // is non-zero. Its absence marks a step whose count is not a removal. The layout
+        // pull reports how many connections it refreshed, and rewriting the same layout
+        // every tick would make every idle run look like it had news.
+        /** @var list<array{label: string, did?: string, run: callable(): Result<int>}> $steps */
+        $steps = [
+            ['label' => 'Task history (runtime database)', 'did' => 'old task history', 'run' => fn(): Result => $this->taskHistoryPruner->run()],
+            ['label' => 'Event history (runtime database)', 'did' => 'old events', 'run' => fn(): Result => $this->eventsPruner->run()],
+            ['label' => 'Requests Plex made of the metadata provider (runtime database)', 'did' => 'old Plex provider requests', 'run' => fn(): Result => $this->plexProviderRequests->prune()],
+            ['label' => 'Subtitle timing comparisons (runtime database)', 'did' => 'old subtitle timing comparisons', 'run' => fn(): Result => $this->subtitleComparisons->prune(time())],
+            ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
+            ['label' => 'Log files', 'did' => 'old log files', 'run' => fn(): Result => $this->logFilePruner->run()],
+            ['label' => 'Login attempts', 'did' => 'old sign-in attempts', 'run' => fn(): Result => $this->loginAttemptPruner->prune()],
+            ['label' => 'MediaInfo History (main database)', 'did' => 'old MediaInfo History', 'run' => fn(): Result => $this->mediaInfoHistoryPruner->run()],
+            ['label' => 'Metadata provider data (main database)', 'did' => 'expired metadata provider data', 'run' => fn(): Result => $this->metadataProviderExpiry->run()],
+            ['label' => 'Metadata provider images and credits', 'did' => 'expired metadata provider images and credits', 'run' => fn(): Result => $this->metadataProviderImageExpiry->run()],
+            ['label' => 'People with no credit (main database)', 'did' => 'people no credit named', 'run' => fn(): Result => $this->unlinkedPeopleSweeper->run()],
+            ['label' => 'NFO files not read any more (main database)', 'did' => 'NFO files not read any more', 'run' => fn(): Result => $this->nfoRowSweeper->run()],
+            ['label' => 'Unused shared strings (main database)', 'did' => 'unused overviews and encoder settings', 'run' => fn(): Result => $this->sharedStringSweeper->run()],
+            ['label' => 'Filename layouts', 'run' => fn(): Result => $this->pullFilenameLayouts()],
+            // This step has no `did`. Its count is index rows recorded rather than rows
+            // removed, and a refresh that changed nothing is not news the closing sentence
+            // should carry.
+            ['label' => 'Query planner statistics', 'run' => fn(): Result => $this->plannerStatisticsRefresher->run()],
+        ];
+
+        $stages = StepStages::declare(array_column($steps, 'label'), $reporter);
+        $reporter->emit('running', 5, 'Starting Prune History and Logs.', null, 'info');
+
+        $total = count($steps);
+        $completed = 0;
+        $failures = [];
+        /** @var list<string> $did phrases from the steps that actually removed something */
+        $did = [];
+
+        foreach ($steps as $step) {
+            $stopped = $this->deadline->runLimitFailure();
+            if ($stopped !== null) {
+                return $stopped;
+            }
+
+            $this->logger->verbose('Running maintenance step: ' . $step['label'], LogCategory::forClass(self::class));
+
+            $result = ($step['run'])();
+            $this->resultHandler->log($result, __METHOD__);
+
+            $completed++;
+            $percent = min(95, (int) (($completed / $total) * 95));
+
+            if ($result->isFailure()) {
+                $failures[] = $step['label'];
+                $stages->leftOut('Failed: ' . rtrim(self::summarize($result), '.'));
+                $reporter->emit('running', $percent, $step['label'] . ' failed: ' . self::summarize($result), null, 'error');
+                continue;
+            }
+
+            if ($result->getValue() > 0 && isset($step['did'])) {
+                $did[] = $step['did'];
+            }
+            isset($step['did']) && $result->getValue() === 0
+                ? $stages->leftOut('')
+                : $stages->done(isset($step['did']) ? CountFormatter::format($result->getValue()) . ' cleaned up' : '');
+            $reporter->emit('running', $percent, $step['label'] . ': ' . self::summarize($result), null, 'info');
+        }
+
+        if ($failures !== []) {
+            $message = 'Prune History and Logs completed with failures: ' . implode(', ', $failures) . '.';
+            $reporter->emit('failed', 100, $message, null, 'error');
+            return Result::runtimeFailure($message)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // Name what was cleaned up rather than that the steps ran. This sentence is the
+        // task monitor's closing line, the dashboard's "Last:" line and the event history's
+        // row. An hourly tick that pruned nothing is not notable, which is what keeps it
+        // out of that history.
+        $message = $did === []
+            ? 'Prune History and Logs finished; there was nothing to clean up.'
+            : 'Prune History and Logs finished: cleaned up ' . ListWords::joined($did) . '.';
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $did !== []), $message, $did !== [] ? LogLevel::Info : LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * @return Result<int>
+     */
+    private function pullFilenameLayouts(): Result
+    {
+        $pulled = 0;
+        $failures = [];
+        foreach ($this->filenameLayouts->types() as $type) {
+            $source = $this->filenameLayouts->forType($type);
+            if ($source === null) {
+                continue;
+            }
+            $result = $source->pullIfAutomatic($type);
+            $this->resultHandler->log($result, __METHOD__);
+            if ($result->isFailure()) {
+                $failures[] = $type;
+                continue;
+            }
+            if ($result->isSuccess()) {
+                $pulled++;
+                $warning = $result->getValue()['warning'] ?? '';
+                if ($warning !== '') {
+                    $this->logger->info($warning, LogCategory::forClass(self::class));
+                }
+            }
+        }
+
+        if ($failures !== []) {
+            return Result::runtimeFailure(
+                'Failed for ' . implode(', ', $failures) . '.',
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithInt(
+            $pulled,
+            'Refreshed ' . CountFormatter::withNoun($pulled, 'Automatic layout', 'Automatic layouts') . '.',
+            $pulled > 0 ? LogLevel::Info : LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * A step's own message, minus its `[ClassName]` log prefix. The counts in it are what
+     * the user wants on the progress line and the class name is not.
+     *
+     * @param Result<int> $result
+     */
+    private static function summarize(Result $result): string
+    {
+        $message = (string) preg_replace('/^\[[^\]]+\]\s*/', '', ReaderMessage::of($result));
+
+        return $message === '' ? 'done.' : $message;
+    }
+}

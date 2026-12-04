@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "In a Plex Collection",
+  "category": "Plex",
+  "description": "Finds titles in at least one Plex collection.",
+  "keywords": [
+    "sets",
+    "franchise",
+    "media server"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_title",
+        "field": "collections",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

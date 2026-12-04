@@ -1,0 +1,27 @@
+{
+  "eventType": "download",
+  "instanceName": "Fixture Lidarr",
+  "applicationUrl": "",
+  "artist": {
+    "id": 1,
+    "name": "Example Artist",
+    "path": "/music/Example Artist"
+  },
+  "trackFiles": [
+    {
+      "id": 1,
+      "path": "/music/Example Artist/Example Album/01.flac"
+    },
+    {
+      "id": 2,
+      "path": "/music/Example Artist/Example Album/02.flac"
+    }
+  ],
+  "isUpgrade": true,
+  "deletedFiles": [
+    {
+      "id": 3,
+      "path": "/music/Example Artist/Example Album/old.mp3"
+    }
+  ]
+}

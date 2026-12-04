@@ -1,0 +1,49 @@
+{
+    "stats": {
+        "totalMutantsCount": 6,
+        "killedCount": 1,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 4,
+        "escapedCount": 1,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 50,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 90
+    },
+    "escaped": [
+        {
+            "mutator": {
+                "mutatorName": "Plus",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $a - $b;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 20
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $a - $b;\n",
+            "processOutput": ""
+        }
+    ],
+    "timeouted": [],
+    "killed": [
+        {
+            "mutator": {
+                "mutatorName": "Decrement",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "--$i;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 60
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+--$i;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nF                                                                   1 / 1 (100%)\n\nTime: 00:00.004, Memory: 26.00 MB\n\nThere was 1 failure:\n\n1) Tests\\Unit\\Demo\\CalculatorTest::testAdds\nFailed asserting that 1 is identical to 3.\n\nTests: 1, Assertions: 1, Failures: 1."
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

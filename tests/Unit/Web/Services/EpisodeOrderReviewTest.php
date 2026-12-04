@@ -1,0 +1,1238 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Services;
+
+use App\Config\AppSettingsRepository;
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Config\Registry\ProviderAvailability;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionDataClearRepository;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Migration\Steps\V282EpisodeOrderGroups;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\TitleSearch;
+use App\Core\Models\Result;
+use App\Core\Utils\MonotonicClock;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\Merge\MetadataMergeService;
+use App\Library\Merge\MetadataSourcePrecedence;
+use App\Library\MetadataChoices\MetadataChoiceResolver;
+use App\Library\MetadataChoices\TitleMetadataChoiceRepository;
+use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupDuty;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupStore;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderLists;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep;
+use App\MetadataProvider\MetadataProviderEpisodesRegistry;
+use App\MetadataProvider\MetadataProviderFailure;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\MetadataProviderAnchor;
+use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
+use App\MetadataProvider\Models\MetadataProviderLocale;
+use App\MetadataProvider\Models\MetadataProviderMatchKind;
+use App\MetadataProvider\Models\MetadataProviderTitle;
+use App\MetadataProvider\Models\MetadataProviderTitleWrite;
+use App\MetadataProvider\Repositories\MetadataProviderOwedFetchRepository;
+use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
+use App\Web\Presenters\EpisodeCompareRow;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderReviewRow;
+use App\Web\Repositories\EpisodeOrderReviewRepository;
+use App\Web\Services\ArtworkProxyUrlBuilder;
+use App\Web\Services\EpisodeOrderPick;
+use App\Web\Services\EpisodeOrderReview;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\MetadataProvider\FakeMetadataProviderEpisodes;
+use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
+use Tests\Support\StubConnectionRegistry;
+
+/**
+ * The Episode Matching area over a real schema: which group each series is in, what a row and the
+ * side by side list hold, and what a person's answer changes.
+ *
+ * Every series has S01E01 and S02E01 on disk. TMDB's own list is one season of two, so S02E01
+ * stands at S01E02 there, unless the series is said to fit.
+ */
+final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
+{
+    private const string NOW = '2026-11-24 12:00:00';
+
+    private const string TMDB = 'themoviedb';
+
+    private FakeMetadataProviderTitles $tmdb;
+
+    private FakeMetadataProviderEpisodes $episodes;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->tmdb = new FakeMetadataProviderTitles();
+        $this->episodes = new FakeMetadataProviderEpisodes();
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (2, 'plex-2', 'Plex', 'plex'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TVDB', 'thetvdb')");
+    }
+
+    public function testEachSeriesIsInTheFirstGroupWhoseRuleItMeets(): void
+    {
+        $this->series(1, fits: 0);
+        $this->series(2, fits: 1);
+        $this->series(3, fits: 0, status: 'ended');
+        $this->plex(3);
+        $this->series(4, fits: 0, status: 'ended');
+        $this->series(5, fits: 0);
+        $this->order(5, 'g1', same: 2);
+        $this->series(6, fits: 0);
+        $this->order(6, 'g1', same: 2);
+        $this->plex(6, group: 'g1');
+        $this->series(7, fits: null, matched: false);
+        $this->series(8, fits: null);
+        $this->series(9, fits: 0);
+        self::assertTrue($this->review()->setHidden(9, true)->isSuccess());
+        $this->series(10, fits: 0);
+        $this->order(10, 'g1', same: 1, review: 1);
+        $this->series(11, fits: null);
+        $this->exec("UPDATE metadataprovider_titles SET episodes_fetched_at = NULL, failure = 'TMDB holds nothing at /tv/110.' WHERE media_title_id = 11");
+        $this->series(12, fits: null);
+        $this->exec('DELETE FROM metadataprovider_entries WHERE media_title_id = 12');
+        $this->series(13, fits: null, matched: false);
+        $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, not_on_provider_at, not_on_provider_folder) VALUES (13, 'themoviedb', '" . self::NOW . "', 'Series 13')");
+
+        self::assertSame(
+            ['switch' => 1, 'needs' => 3, 'ended' => 1, 'unmatched' => 1, 'unfetched' => 1, 'not' => 2, 'fits' => 2, 'hidden' => 1, 'changed' => 0],
+            $this->review()->counts()->getValue(),
+            'Series 8 is not counted yet, so it is in none.',
+        );
+        self::assertSame([1, 10, 4], $this->titles(EpisodeOrderGroup::Needs), 'An order that needs a review does not fit, and an ended series no server plays cannot be left there.');
+        self::assertSame([5], $this->titles(EpisodeOrderGroup::Switch));
+        self::assertSame([5], $this->review()->titleIds(EpisodeOrderGroup::Switch)->getValue());
+        self::assertSame([3], $this->titles(EpisodeOrderGroup::Ended));
+        self::assertSame([7], $this->titles(EpisodeOrderGroup::NotMatched));
+        self::assertSame([11], $this->titles(EpisodeOrderGroup::NotFetched));
+        self::assertSame([12, 13], $this->titles(EpisodeOrderGroup::NotOnTmdb), 'TMDB lists no episodes, or a person said so.');
+        self::assertSame(['TMDB lists no episodes', 'You marked it as not on TMDB'], array_map(static fn(EpisodeOrderReviewRow $row): string => $row->label(), $this->review()->page(EpisodeOrderGroup::NotOnTmdb, -1, 0)->getValue()));
+        self::assertSame('Not matched to TMDB yet', $this->review()->page(EpisodeOrderGroup::NotMatched, -1, 0)->getValue()[0]->label());
+        $unfetched = $this->review()->page(EpisodeOrderGroup::NotFetched, -1, 0)->getValue()[0];
+        self::assertSame(['The last fetch from TMDB failed', 'TMDB holds nothing at /tv/110.'], [$unfetched->label(), $unfetched->note()]);
+        $this->exec("UPDATE metadataprovider_titles SET failure = NULL WHERE media_title_id = 11");
+        $unfetched = $this->review()->page(EpisodeOrderGroup::NotFetched, -1, 0)->getValue()[0];
+        self::assertSame(['Not fetched from TMDB yet', ''], [$unfetched->label(), $unfetched->note()]);
+        self::assertSame([2, 6], $this->titles(EpisodeOrderGroup::Fits));
+
+        self::assertTrue($this->review()->setHidden(9, false)->isSuccess());
+        self::assertSame([1, 10, 4, 9], $this->titles(EpisodeOrderGroup::Needs));
+    }
+
+    /**
+     * Each kind of write that can move a series marks it as owed in its own transaction, the next
+     * read counts and lists it in its new group before anything stored it, and once the owed
+     * series are stored, the stored group of every series equals a full regrouping of the library.
+     */
+    public function testEveryWriteThatMovesASeriesMarksItAndTheStoredGroupsFollow(): void
+    {
+        $this->series(1, fits: 0);
+        $this->series(2, fits: 0);
+        $this->series(3, fits: 0, status: 'ended');
+        $this->plex(3);
+        $this->series(5, fits: null, matched: false);
+        $this->settled();
+        $last = $this->review()->counts()->getValue();
+        self::assertSame(['needs' => 2, 'ended' => 1, 'unmatched' => 1], array_filter($last));
+        $now = self::NOW;
+
+        $writes = [
+            'a series hidden (metadataprovider_title_choices)' => [[1], fn(): bool => $this->review()->setHidden(1, true)->isSuccess()],
+            'a series shown again' => [[1], fn(): bool => $this->review()->setHidden(1, false)->isSuccess()],
+            'a count that fits (metadataprovider_titles)' => [[2], fn(): bool => $this->db->exec("UPDATE metadataprovider_titles SET episodes_fit = 1, episodes_at_number = 2, episodes_at_another = 0 WHERE media_title_id = 2 AND service = 'themoviedb'")],
+            'another order that fits (metadataprovider_episode_orders)' => [[1], fn(): bool => $this->exists(fn() => $this->order(1, 'g1', same: 2))],
+            'the order counted again with a file it lacks' => [[1], fn(): bool => $this->db->exec('UPDATE metadataprovider_episode_orders SET without_match = 1 WHERE media_title_id = 1')],
+            "TMDB's episodes gone (metadataprovider_entries)" => [[1], fn(): bool => $this->db->exec('DELETE FROM metadataprovider_entries WHERE media_title_id = 1')],
+            'an episode fetched again (metadataprovider_entries)' => [[1], fn(): bool => $this->db->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at)
+                VALUES (1, 3, 'themoviedb', 1, 1, '41', 'The Amber Gate', '{$now}', '{$now}', '{$now}')")],
+            'an ended series continues (media_title_details)' => [[3], fn(): bool => $this->db->exec("UPDATE media_title_details SET status = 'continuing' WHERE media_title_id = 3")],
+            'it ends again' => [[3], fn(): bool => $this->db->exec("UPDATE media_title_details SET status = 'ended' WHERE media_title_id = 3")],
+            'Plex shows a wrong episode (mediaserver_entries)' => [[3], fn(): bool => $this->db->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE connection_id = 2")],
+            'Plex shows it right again' => [[3], fn(): bool => $this->db->exec('UPDATE mediaserver_entries SET shown_episode = NULL WHERE connection_id = 2')],
+            'Plex turned off (connections)' => [[1, 2, 3, 5], fn(): bool => $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = 2')],
+            'Plex turned on and set to the order that fits (mediaserver_titles), as Set in Plex leaves it' => [[3], fn(): bool => $this->db->exec('UPDATE connections SET enabled = 1 WHERE id = 2')
+                && $this->exists(fn() => $this->order(3, 'g1', same: 2))
+                && $this->db->exec("UPDATE mediaserver_titles SET episode_order_group = 'g1' WHERE media_title_id = 3")],
+            'a match chosen (metadataprovider_titles)' => [[5], fn(): bool => $this->db->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, created_at, updated_at) VALUES (5, 3, 'themoviedb', '50', 'user', '{$now}', '{$now}')")],
+            'the files of a series deleted (media_files)' => [[2], fn(): bool => $this->db->exec("UPDATE media_files SET deleted_at = '{$now}' WHERE media_item_id IN (SELECT id FROM media_items WHERE media_title_id = 2)")],
+            'a new file of that series, which a scan adds as a new row (media_files)' => [[2], fn(): bool => $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (9001, 2101, '/tv/Series 2/again.mkv', 'again.mkv', 'mkv', 1, 1, '{$now}')")],
+            'an item moved to another series (media_items)' => [[2, 1], fn(): bool => $this->db->exec('UPDATE media_items SET media_title_id = 1 WHERE media_title_id = 2')],
+            'a new series (media_titles)' => [[4], fn(): bool => $this->exists(fn() => $this->series(4, fits: 0))],
+            'a series is a movie now (media_titles)' => [[], fn(): bool => $this->db->exec("UPDATE media_titles SET kind = 'movie' WHERE id = 4")],
+        ];
+        foreach ($writes as $write => [$moved, $run]) {
+            self::assertTrue($run(), $write);
+            $snapshot = $this->store()->snapshot()->getValue();
+            self::assertTrue($snapshot->complete, $write);
+            foreach ($moved as $titleId) {
+                self::assertArrayHasKey($titleId, $snapshot->live, $write . ': series ' . $titleId . ' is owed a new grouping.');
+            }
+            $counts = $this->review()->counts()->getValue();
+            self::assertSame($this->fullCounts(), array_filter(array_diff_key($counts, ['changed' => 0])), $write . ': the next read counts every series in its group now.');
+            foreach (EpisodeOrderGroup::cases() as $group) {
+                if ($group !== EpisodeOrderGroup::Changed) {
+                    self::assertSame(array_keys(array_filter($this->fullGroups(), static fn(string $in): bool => $in === $group->value)), $this->titles($group), $write . ': the next read lists ' . $group->value . ' as a full grouping does.');
+                }
+            }
+            $this->settled();
+            self::assertSame($this->fullGroups(), $this->storedGroups(), $write . ': the stored groups equal a full grouping.');
+            self::assertSame($counts, $this->review()->counts()->getValue(), $write . ': the stored counts equal the counts read before they were stored.');
+            if ($moved !== []) {
+                self::assertNotSame($last, $counts, $write . ': the write moved a series, so the test proves the counts followed it.');
+            }
+            $last = $counts;
+        }
+    }
+
+    /** A fetch that writes the same answer with a new time moves no series and marks none. */
+    public function testAFetchThatWritesOnlyNewTimesMarksNoSeries(): void
+    {
+        $this->series(1, fits: 0);
+        $this->settled();
+        $later = '2026-11-25 08:00:00';
+        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '{$later}', episodes_fetched_at = '{$later}', episode_lists_fetched_at = '{$later}', updated_at = '{$later}' WHERE media_title_id = 1");
+        $this->exec("UPDATE metadataprovider_entries SET fetched_at = '{$later}', updated_at = '{$later}' WHERE media_title_id = 1");
+        $this->exec("UPDATE media_files SET file_mtime = 2 WHERE media_item_id IN (SELECT id FROM media_items WHERE media_title_id = 1)");
+
+        self::assertSame([], $this->rows('SELECT media_title_id FROM cache_episode_order_groups WHERE owed = 1'));
+    }
+
+    /**
+     * While more series are owed than a read works out, as after a connection was turned off, a
+     * read shows the groups stored last, and once the background runner stored them it shows the
+     * new ones. A Plex that is turned off leaves an ended series nothing to rest on.
+     */
+    public function testWhileMoreSeriesAreOwedThanAReadWorksOutItShowsTheStoredGroups(): void
+    {
+        for ($id = 1; $id <= SettingsRegistry::EPISODE_ORDER_GROUPS_READ_SERIES + 1; $id++) {
+            $this->series($id, fits: 0, status: 'ended');
+            $this->plex($id);
+        }
+        $this->settled();
+        $before = $this->review()->counts()->getValue();
+        self::assertSame(SettingsRegistry::EPISODE_ORDER_GROUPS_READ_SERIES + 1, $before['ended']);
+
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+
+        self::assertFalse($this->store()->snapshot()->getValue()->complete);
+        self::assertSame($before, $this->review()->counts()->getValue(), 'The read shows the groups stored last.');
+        $duty = new EpisodeOrderGroupDuty($this->store(), new class implements MonotonicClock {
+            public function now(): float
+            {
+                return 0.0;
+            }
+        }, new ResultHandler($this->logger));
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertSame(['needs' => SettingsRegistry::EPISODE_ORDER_GROUPS_READ_SERIES + 1], array_filter(array_diff_key($this->review()->counts()->getValue(), ['changed' => 0])));
+        self::assertSame($this->fullGroups(), $this->storedGroups());
+    }
+
+    /**
+     * A pass of the background runner stores the owed series one batch at a time and pauses
+     * after each batch but the last, as long as the batch took and never longer than 100 ms, so a
+     * page or a scan that waits to write takes the database between two batches. Without the
+     * pause, every series turned owed at once, as turning a connection on or off does, held each
+     * write of a page until the last batch.
+     */
+    public function testAPassPausesBetweenItsBatchesSoAWaitingWriteGetsIn(): void
+    {
+        for ($id = 1; $id <= SettingsRegistry::EPISODE_ORDER_GROUPS_SETTLE_BATCH + 1; $id++) {
+            $this->series($id, fits: 0);
+        }
+        $time = 0.0;
+        $clock = new class ($time) implements MonotonicClock {
+            public function __construct(private float &$time) {}
+
+            public function now(): float
+            {
+                return $this->time += 0.02;
+            }
+        };
+        $pauses = [];
+        $duty = new EpisodeOrderGroupDuty($this->store(), $clock, new ResultHandler($this->logger), static function (int $microseconds) use (&$pauses): void {
+            $pauses[] = $microseconds;
+        });
+
+        self::assertTrue($duty->tick()->isSuccess());
+
+        self::assertCount(1, $pauses, 'One pause, between the two batches.');
+        self::assertGreaterThan(0, $pauses[0]);
+        self::assertLessThanOrEqual(100_000, $pauses[0]);
+        self::assertSame($this->fullGroups(), $this->storedGroups());
+    }
+
+    /** The step of the upgrade stores the group a full grouping gives each series, and marks the files it read. */
+    public function testTheUpgradeStoresTheGroupOfEverySeries(): void
+    {
+        $this->series(1, fits: 0);
+        $this->series(2, fits: 1);
+        $this->series(3, fits: 0, status: 'ended');
+        $this->plex(3);
+        $this->series(4, fits: null, matched: false);
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (9, 'Series 9', '/tv/Series 9', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec('DROP TABLE cache_episode_order_groups');
+        $this->exec('DROP TABLE cache_episode_order_group_marks');
+
+        $applied = (new V282EpisodeOrderGroups())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
+
+        self::assertTrue($applied->isSuccess(), $applied->getMessage());
+        self::assertSame($this->fullGroups(), $this->storedGroups());
+        self::assertSame([['media_title_id' => 9, 'review_group' => null, 'owed' => 0]], $this->rows('SELECT media_title_id, review_group, owed FROM cache_episode_order_groups WHERE review_group IS NULL'));
+        self::assertSame([['last_id' => 4201]], $this->rows("SELECT last_id FROM cache_episode_order_group_marks WHERE source = 'media_files'"));
+        self::assertSame([], $this->rows('SELECT media_title_id FROM cache_episode_order_groups WHERE owed = 1'));
+    }
+
+    /**
+     * One write of each kind that can move a series, each to a single table, and the series it
+     * must mark as owed: a series can be marked by no other write, so a trigger that is missing
+     * fails its row. Once stored, every series' group equals a full grouping.
+     *
+     * @return array<string, array{0: string, 1: list<int>}>
+     */
+    public static function eachWrite(): array
+    {
+        $now = self::NOW;
+
+        return [
+            'a series added' => ["INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (7, 'Series 7', '/tv/Series 7', 'series', '{$now}', '{$now}')", [7]],
+            'a series renamed, which moves it in its group' => ["UPDATE media_titles SET title = 'Another Name' WHERE id = 1", [1]],
+            'a status added' => ["INSERT INTO media_title_details (media_title_id, status) VALUES (3, 'ended')", [3]],
+            'a status changed' => ["UPDATE media_title_details SET status = 'continuing' WHERE media_title_id = 1", [1]],
+            'a status removed' => ['DELETE FROM media_title_details WHERE media_title_id = 2', [2]],
+            'a provider row added' => ["INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, created_at, updated_at) VALUES (3, 3, 'themoviedb', '30', 'user', '{$now}', '{$now}')", [3]],
+            'a provider row counted again' => ["UPDATE metadataprovider_titles SET episodes_fit = 1 WHERE media_title_id = 2 AND service = 'themoviedb'", [2]],
+            'a provider row removed' => ["DELETE FROM metadataprovider_titles WHERE media_title_id = 2 AND service = 'themoviedb'", [2]],
+            'an episode added' => ["INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at) VALUES (2, 3, 'themoviedb', 1, 3, '43', 'Landfall', '{$now}', '{$now}', '{$now}')", [2]],
+            'the episodes moved to another connection' => ['UPDATE metadataprovider_entries SET connection_id = 4 WHERE media_title_id = 2', [2]],
+            'the episodes removed' => ['DELETE FROM metadataprovider_entries WHERE media_title_id = 2', [2]],
+            'an order added' => ["INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json) VALUES (2, 3, 'themoviedb', 'alternate', 'g2', 'g2', '{}', 2, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[]')", [2]],
+            'an order counted again' => ['UPDATE metadataprovider_episode_orders SET at_another = 1 WHERE media_title_id = 1', [1]],
+            'an order removed' => ['DELETE FROM metadataprovider_episode_orders WHERE media_title_id = 1', [1]],
+            "a person's choice added" => ["INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_orders_hidden_at) VALUES (2, 'themoviedb', '{$now}')", [2]],
+            "a person's choice changed" => ["UPDATE metadataprovider_title_choices SET not_on_provider_at = '{$now}' WHERE media_title_id = 1", [1]],
+            "a person's choice removed" => ['DELETE FROM metadataprovider_title_choices WHERE media_title_id = 1', [1]],
+            'a media server title added' => ["INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, remote_episode_orders_json, created_at, updated_at) VALUES (2, 2, 'plex', '7', 'r2', '[]', '{$now}', '{$now}')", [2]],
+            'a media server title set to another order, as Set in Plex leaves it' => ["UPDATE mediaserver_titles SET episode_order_group = 'g1' WHERE media_title_id = 1", [1]],
+            'a media server title removed' => ['DELETE FROM mediaserver_titles WHERE media_title_id = 1', [1]],
+            'a media server episode added' => ["INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tvdb_id, created_at, updated_at) VALUES (2101, 2, 'plex', '7', 'e2', 7, '{$now}', '{$now}')", [2]],
+            'a media server episode shown wrong' => ["UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id = 1101", [1]],
+            'a media server episode removed' => ['DELETE FROM mediaserver_entries WHERE media_entry_id = 1101', [1]],
+            'an entry moved to another series' => ['UPDATE media_entries SET media_title_id = 1 WHERE id = 2101', [2, 1]],
+            'an entry removed' => ['DELETE FROM media_entries WHERE id = 1101', [1]],
+            'an item moved to another series' => ['UPDATE media_items SET media_title_id = 1 WHERE id = 2101', [2, 1]],
+            'an item removed' => ['DELETE FROM media_items WHERE media_title_id = 2', [2]],
+            'a file gone' => ["UPDATE media_files SET deleted_at = '{$now}' WHERE media_item_id IN (2101, 2201)", [2]],
+            'a file removed' => ['DELETE FROM media_files WHERE media_item_id IN (2101, 2201)', [2]],
+            'a first file of a series added' => ["INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (9001, 3101, '/tv/Series 3/a.mkv', 'a.mkv', 'mkv', 1, 1, '{$now}')", [3]],
+            'a connection added' => ["INSERT INTO connections (id, config_key, name, type) VALUES (10, 'plex-10', 'Plex', 'plex')", [1, 2, 3]],
+            'a connection whose episodes wait to be read again' => ["UPDATE connections SET episodes_unread_since = '{$now}' WHERE id = 2", [1, 2, 3]],
+            'a connection removed' => ['DELETE FROM connections WHERE id = 9', [1, 2, 3]],
+        ];
+    }
+
+    /** @param list<int> $marked */
+    #[DataProvider('eachWrite')]
+    public function testEachWriteMarksTheSeriesItCanMove(string $write, array $marked): void
+    {
+        $now = self::NOW;
+        $this->series(1, fits: 0, status: 'ended');
+        $this->plex(1);
+        $this->order(1, 'g1', same: 1);
+        $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service) VALUES (1, 'themoviedb')");
+        $this->series(2, fits: 0);
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (3, 'Series 3', '/tv/Series 3', 'series', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (3101, 3, 'entry', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'plex-9', 'Plex', 'plex')");
+        $this->settled();
+        $this->exec('PRAGMA foreign_keys = OFF');
+
+        $this->exec($write);
+
+        $snapshot = $this->store()->snapshot()->getValue();
+        self::assertTrue($snapshot->complete);
+        self::assertSame($marked, array_values(array_intersect($marked, array_keys($snapshot->live))), 'The write marks the series it can move.');
+        self::assertSame($this->fullCounts(), array_filter(array_diff_key($this->review()->counts()->getValue(), ['changed' => 0])), 'The next read counts every series in its group now.');
+        $this->settled();
+        self::assertSame($this->fullGroups(), $this->storedGroups(), 'The stored groups equal a full grouping.');
+    }
+
+    /** A series that is deleted leaves the stored groups with its row. */
+    public function testADeletedSeriesLeavesTheStoredGroups(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (9, 'Series 9', '/tv/Series 9', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->settled();
+        self::assertCount(1, $this->rows('SELECT 1 FROM cache_episode_order_groups WHERE media_title_id = 9'));
+
+        $this->exec('DELETE FROM media_titles WHERE id = 9');
+
+        self::assertSame([], $this->rows('SELECT 1 FROM cache_episode_order_groups WHERE media_title_id = 9'));
+    }
+
+    /** Stores the groups of every owed series, as the background runner does. */
+    private function settled(): void
+    {
+        do {
+            $stored = $this->store()->settle();
+            self::assertTrue($stored->isSuccess(), $stored->getMessage());
+        } while ($stored->getValue() > 0);
+    }
+
+    private function store(): EpisodeOrderGroupStore
+    {
+        return new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $this->providers());
+    }
+
+    /**
+     * The group of every series by a full grouping of the library, the slow answer the stored
+     * groups are held against, by title and then ID.
+     *
+     * @return array<int, string>
+     */
+    private function fullGroups(): array
+    {
+        $statement = $this->db->prepare('SELECT id, grp FROM (' . EpisodeOrderGrouping::sql() . ') ORDER BY title COLLATE NOCASE, id');
+        self::assertNotFalse($statement);
+        foreach (EpisodeOrderGrouping::bindings(self::TMDB, 'thetvdb') as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
+        $result = $statement->execute();
+        self::assertNotFalse($result);
+        $groups = [];
+        while (is_array($row = $result->fetchArray(SQLITE3_ASSOC))) {
+            $groups[RowCast::int($row['id'] ?? null)] = RowCast::string($row['grp'] ?? null);
+        }
+        $statement->close();
+
+        return $groups;
+    }
+
+    /** @return array<string, int> How many series a full grouping puts in each group that holds any. */
+    private function fullCounts(): array
+    {
+        $counts = array_count_values($this->fullGroups());
+        $ordered = [];
+        foreach (EpisodeOrderGroup::cases() as $group) {
+            if (($counts[$group->value] ?? 0) > 0) {
+                $ordered[$group->value] = $counts[$group->value];
+            }
+        }
+
+        return $ordered;
+    }
+
+    /** @return array<int, string> The stored group of every series in one, by title and then ID. */
+    private function storedGroups(): array
+    {
+        $groups = [];
+        foreach ($this->rows('SELECT media_title_id, review_group FROM cache_episode_order_groups WHERE review_group IS NOT NULL ORDER BY sort_title, media_title_id') as $row) {
+            $groups[RowCast::int($row['media_title_id'] ?? null)] = RowCast::string($row['review_group'] ?? null);
+        }
+
+        return $groups;
+    }
+
+    /** The orders are asked for in the language a person chose for the series, as its episodes are. */
+    public function testASeriesOrdersAreFetchedInItsChosenLanguage(): void
+    {
+        $this->series(1, fits: 0);
+        $this->series(2, fits: 0);
+        $this->exec("INSERT INTO media_title_metadata_choices (media_title_id, provider_language, chosen_at) VALUES (1, 'es-MX', '" . self::NOW . "')");
+        $this->exec("UPDATE metadataprovider_titles SET provider_id = '50' WHERE service = '" . self::TMDB . "'");
+
+        self::assertTrue($this->review()->fetchOrders(1)->isFailure(), 'TMDB holds no such series here.');
+        self::assertSame('es-MX', $this->tmdb->locale?->language);
+
+        self::assertTrue($this->review()->fetchOrders(2)->isFailure());
+        self::assertSame('en-US', $this->tmdb->locale?->language);
+    }
+
+    public function testAnEndedSeriesPlexShowsWrongOrOnATmdbOrderNeedsAPerson(): void
+    {
+        $this->series(1, fits: 0, status: 'ended');
+        $this->plex(1);
+        $this->series(2, fits: 0, status: 'ended');
+        $this->plex(2, order: 'tmdbAiring');
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Ended));
+        $this->series(4, fits: 0, status: 'ended');
+        $this->plex(4);
+        $this->exec('UPDATE metadataprovider_titles SET episodes_fit = 0 WHERE media_title_id = 4 AND connection_id = 4');
+        $this->series(5, fits: 0, status: 'ended');
+        $this->plex(5);
+        $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 5101');
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Ended), "TVDB's order does not fit series 4, and nothing says what Plex shows of series 5.");
+
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id = 1101");
+        self::assertSame([1, 2, 4, 5], $this->titles(EpisodeOrderGroup::Needs));
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = NULL");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, remote_episode_order, created_at, updated_at) VALUES (1, 2, 'plex', '8', 'other', 'tmdbAiring', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame([], $this->titles(EpisodeOrderGroup::Ended), 'Another library of the server follows TMDB.');
+    }
+
+    /**
+     * Media Server Episodes splits the files a media server shows wrong by the group of their
+     * series: Waiting for Episode Matching keeps the series that wait under Episode Matching, whose files often
+     * show right once the series has its order, and Wrong Episodes keeps the rest. A view of one
+     * series keeps every file of it.
+     */
+    public function testTheWrongFilesAreSplitByWhetherTheirSeriesWaitsUnderEpisodes(): void
+    {
+        $this->series(1, fits: 0);
+        $this->plex(1);
+        $this->series(2, fits: 1);
+        $this->plex(2);
+        $this->series(5, fits: 0);
+        $this->order(5, 'g1', same: 2);
+        $this->plex(5);
+        $this->series(6, fits: 0);
+        $this->plex(6);
+        $this->exec("UPDATE mediaserver_entries SET shown_episode = 'another' WHERE media_entry_id IN (1101, 2101, 5101)");
+
+        $waiting = $this->review()->waitingSeries()->getValue();
+        sort($waiting);
+
+        self::assertSame([1, 5], $waiting, 'Series 1 fits no TMDB order and series 5 fits one already, while series 2 fits the order in use and series 6 has no wrong file.');
+        self::assertEquals(ShownEpisodeSeries::only([1, 5]), self::sorted($this->review()->wrongViewSeries(true)->getValue()));
+        self::assertEquals(ShownEpisodeSeries::except([1, 5]), self::sorted($this->review()->wrongViewSeries(false)->getValue()));
+        self::assertNull($this->review()->wrongViewSeries(false, 1)->getValue(), 'A view of one series keeps every file of it.');
+    }
+
+    private static function sorted(?ShownEpisodeSeries $series): ?ShownEpisodeSeries
+    {
+        if ($series === null) {
+            return null;
+        }
+        $ids = $series->titleIds;
+        sort($ids);
+
+        return $series->except ? ShownEpisodeSeries::except($ids) : ShownEpisodeSeries::only($ids);
+    }
+
+    public function testTheSeriesWhoseFilesAPickedOrderLacksAreNamed(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 1);
+        $this->series(2, fits: 0);
+        $this->order(2, 'g1', same: 2);
+        $this->series(3, fits: 0);
+        $this->exec('UPDATE metadataprovider_episode_orders SET without_match = 1 WHERE media_title_id = 1');
+        $pick = static fn(string $service): EpisodeOrderPick => new EpisodeOrderPick($service, new MetadataProviderEpisodeOrder(EpisodeOrder::Alternate, 'g1', 'g1'));
+
+        self::assertSame([1], $this->review()->lacking([1 => $pick(self::TMDB), 2 => $pick(self::TMDB), 3 => $pick(self::TMDB)])->getValue());
+        self::assertSame([], $this->review()->lacking([1 => $pick('thetvdb')])->getValue(), "TVDB's other orders are not stored.");
+        self::assertSame([], $this->review()->lacking([])->getValue());
+    }
+
+    public function testASeriesOfNoFileIsInNoGroup(): void
+    {
+        $this->series(1, fits: 0);
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "'");
+
+        self::assertSame([], array_filter($this->review()->counts()->getValue()));
+        self::assertSame([], $this->review()->linesFor(1)->getValue());
+        self::assertTrue($this->review()->compare(1, self::TMDB, 'aired:')->isInvalidArgumentFailure());
+    }
+
+    public function testARowHoldsTheBestOrderTheOneInUseAndWhetherPlexOffersIt(): void
+    {
+        $this->series(1, fits: 0);
+        $this->order(1, 'g1', same: 2);
+        $this->order(1, '', same: 1, other: 1);
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
+
+        $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
+        self::assertInstanceOf(EpisodeOrderReviewRow::class, $row);
+        self::assertSame(['alternate:g1', 'aired:', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $row->lines));
+        self::assertSame('g1', $row->best()?->label);
+        self::assertSame(EpisodeOrderLine::NOT_OFFERED, $row->best()->offered);
+        self::assertSame(EpisodeOrderLine::OFFERED, $row->lines[1]->offered);
+        self::assertTrue($row->lines[1]->inUse);
+        self::assertSame('Fits TMDB g1, which Plex does not offer', $row->label());
+        self::assertSame('', $row->note(), 'The way out says what Plex cannot do.');
+        self::assertStringContainsString('does not list this order', $row->ways()[0]->why());
+        self::assertSame(['All 2 episodes fit TMDB g1', 'Plex does not offer this order'], array_column($row->badges(), 'text'));
+        self::assertSame([1, 2], $row->seasonTable()['seasons']);
+        self::assertSame([1, 1], $row->seasonTable()['rows'][0]['cells']);
+        self::assertSame([['disk'], ['best'], ['tmdb'], ['tvdb']], array_column($row->seasonTable()['rows'], 'keys'), 'Every TMDB order is a row, and TVDB is the last.');
+
+        $this->exec("UPDATE mediaserver_titles SET remote_episode_orders_json = '[{\"id\":\"aired\",\"name\":\"Aired\",\"tmdb\":\"\"}]'");
+        $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
+        self::assertSame(EpisodeOrderLine::OFFERED_UNKNOWN, $row->best()?->offered, 'A show Plex has not refreshed lists no TMDB order, which is no answer.');
+    }
+
+    public function testTheSideBySideListHoldsEachFileAndTheEpisodesNoFileIsSureOf(): void
+    {
+        $this->mapped();
+
+        $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
+        self::assertSame(['Series 1', self::TMDB, 'TMDB', 'aired:', false], [$compared['title'], $compared['service'], $compared['provider'], $compared['value'], $compared['answered']]);
+        self::assertSame(
+            [['S01E01', 'S01E01', EpisodeOrderFit::Same], ['S02E01', 'S01E02', EpisodeOrderFit::Other], ['S02E02', '', EpisodeOrderFit::Missing]],
+            array_map(static fn(EpisodeCompareRow $row): array => [$row->number, $row->orderNumber, $row->fit], $compared['rows']),
+        );
+        self::assertSame(['auto', 'none', '41'], array_column($compared['rows'][0]->options, 'value'), 'A sure match can be wrong.');
+        self::assertSame('auto', $compared['rows'][0]->chosen);
+        self::assertSame(['auto', 'none'], array_column($compared['rows'][2]->options, 'value'));
+        self::assertSame([['value' => '43', 'label' => 'S01E03 Landfall']], $compared['free']);
+        self::assertSame(
+            [['value' => '41', 'label' => 'S01E01 The Amber Gate (S01E01)'], ['value' => '42', 'label' => 'S01E02 Salt and Copper (S02E01)']],
+            $compared['held'],
+            'The episode a sure match holds wrongly is offered too.',
+        );
+    }
+
+    /**
+     * Compare Episodes offers Set in Plex for a series whose Plex offers episode orders, and opens
+     * it with the order compared where Plex lists that order (F331 item 1). A series no Plex offers
+     * orders for has no such button.
+     */
+    public function testCompareEpisodesOpensSetEpisodeOrderInTheOrderCompared(): void
+    {
+        $this->mapped();
+        $this->order(1, 'g1', same: 1);
+        $this->order(1, '', same: 1);
+        self::assertSame([false, ''], [$this->review()->compare(1, self::TMDB, 'aired:')->getValue()['setInPlex'], $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['wish']]);
+
+        $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
+        $aired = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
+        $group = $this->review()->compare(1, self::TMDB, 'alternate:g1')->getValue();
+
+        self::assertSame([true, 'order:tmdbAiring'], [$aired['setInPlex'], $aired['wish']]);
+        self::assertSame([true, ''], [$group['setInPlex'], $group['wish']], 'Plex does not list the group, so the dialog opens in the order it shows.');
+    }
+
+    /** The stored counts are of the last merge, and the list is of now, so both are counted from the same episodes. */
+    public function testTheOrderListCountsTheEpisodesOfTheRows(): void
+    {
+        $this->mapped();
+        $this->order(1, '', same: 3);
+        $this->order(1, 'g1', same: 1);
+        $this->exec("UPDATE metadataprovider_episode_orders SET members_json = '[[1,1,null,\"41\"],[1,2,null,\"42\"],[1,3,null,\"43\"]]' WHERE order_id = ''");
+        $this->exec("UPDATE metadataprovider_episode_orders SET members_json = '[[1,1,null,\"41\"],[2,1,null,\"42\"]]' WHERE order_id = 'g1'");
+        $agree = function (string $value, string $sentence): void {
+            $compared = $this->review()->compare(1, self::TMDB, $value)->getValue();
+            $rows = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->fit->value ?? 'special', $compared['rows']));
+            $line = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->value === $value);
+            self::assertInstanceOf(EpisodeOrderLine::class, $line);
+            $parts = [];
+            foreach ($line->parts() as $part) {
+                $parts[$part['fit']->value] = $part['files'];
+            }
+            self::assertEquals($rows, $parts, $value);
+            self::assertSame($sentence, $line->sentence());
+        };
+        $agree('aired:', '1 of 3 episodes fit');
+        $agree('alternate:g1', '2 of 3 episodes fit');
+        self::assertSame(['alternate:g1', 'aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()), 'The best fit of now comes first.');
+        self::assertTrue($this->review()->linesFor(1)->getValue()[0]->best);
+
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1202");
+        $agree('alternate:g1', 'All 2 episodes fit');
+
+        $this->exec('DELETE FROM metadataprovider_entry_matches');
+        $agree('aired:', '0 of 2 episodes fit');
+    }
+
+    /** TheTVDB's one order is read from its own list. */
+    public function testTheOrderOfTheStoredEpisodesCountsTheRowsToo(): void
+    {
+        $this->mapped();
+        $this->exec('UPDATE metadataprovider_titles SET episodes_at_number = 3, episodes_at_another = 0, episodes_without_match = 0, episodes_to_review = 0');
+
+        $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
+
+        self::assertSame('1 of 3 episodes fit', $compared['lines'][0]->sentence());
+    }
+
+    /** A provider that holds no episodes any longer leaves no match, so its orders hold no count of one. */
+    public function testOrdersLoseTheirCountsWithTheMatchesTheyCameFrom(): void
+    {
+        $this->mapped();
+        $this->order(1, '', same: 3);
+        $this->exec("UPDATE metadataprovider_episode_orders SET score_key = 'read'");
+        $this->series(2, fits: 1);
+        $this->order(2, '', same: 2);
+        $this->exec("UPDATE metadataprovider_episode_orders SET score_key = 'read'");
+        $this->exec('UPDATE metadataprovider_titles SET episodes_fetched_at = NULL, episodes_fit = NULL, episodes_at_number = NULL, episode_map_key = NULL WHERE media_title_id = 1');
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+
+        self::assertSame([], $this->rows('SELECT id FROM metadataprovider_entry_matches WHERE media_entry_id < 2000'));
+        self::assertSame(
+            [['at_number' => null, 'at_another' => null, 'needs_review' => null, 'without_match' => null, 'newest_fits' => null, 'score_key' => null], ['at_number' => 2, 'at_another' => 0, 'needs_review' => 0, 'without_match' => 0, 'newest_fits' => null, 'score_key' => 'read']],
+            $this->rows('SELECT at_number, at_another, needs_review, without_match, newest_fits, score_key FROM metadataprovider_episode_orders ORDER BY media_title_id'),
+        );
+    }
+
+    public function testAnAnswerIsKeptUntilItIsTakenBackAndOnlyOneTheProviderListsIsTaken(): void
+    {
+        $this->mapped();
+        $review = $this->review();
+
+        self::assertTrue($review->answer(1, 1202, self::TMDB, ['999'])->isInvalidArgumentFailure());
+        self::assertTrue($review->answer(1, 1202, 'sonarr', ['none'])->isInvalidArgumentFailure(), 'A service that is no provider keeps nothing.');
+        self::assertTrue($review->answer(1, 1202, self::TMDB, ['43'])->isSuccess());
+        $row = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][2];
+        self::assertSame([EpisodeMatchState::Person, 'S01E03', '43'], [$row->state, $row->orderNumber, $row->chosen]);
+        self::assertTrue($review->compare(1, self::TMDB, 'aired:')->getValue()['answered']);
+
+        self::assertTrue($review->answer(1, 1202, self::TMDB, ['none'])->isSuccess());
+        self::assertSame('none', $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][2]->chosen);
+
+        self::assertTrue($review->answer(1, 1202, self::TMDB, ['auto'])->isSuccess());
+        $compared = $review->compare(1, self::TMDB, 'aired:')->getValue();
+        self::assertSame([EpisodeMatchState::None, false], [$compared['rows'][2]->state, $compared['answered']]);
+
+        self::assertTrue($review->answer(1, 1202, self::TMDB, ['43'])->isSuccess());
+        self::assertTrue($review->clearAnswers(1, self::TMDB)->isSuccess());
+        self::assertFalse($review->compare(1, self::TMDB, 'aired:')->getValue()['answered']);
+    }
+
+    public function testASureMatchIsChangedAndTheFileThatHeldTheEpisodeIsMatchedAgain(): void
+    {
+        $this->mapped();
+        $review = $this->review();
+        self::assertSame(EpisodeMatchState::Sure, $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0]->state);
+
+        self::assertTrue($review->answer(1, 1101, self::TMDB, ['42'])->isSuccess());
+
+        $rows = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+        self::assertSame([EpisodeMatchState::Person, 'S01E02', '42'], [$rows[0]->state, $rows[0]->orderNumber, $rows[0]->chosen]);
+        self::assertNotSame('S01E02', $rows[1]->orderNumber, 'One episode is one file.');
+        self::assertNotSame(EpisodeMatchState::Person, $rows[1]->state);
+
+        self::assertTrue($review->answer(1, 1201, self::TMDB, ['41'])->isSuccess());
+        $rows = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+        self::assertSame(['S01E02', 'S01E01'], [$rows[0]->orderNumber, $rows[1]->orderNumber], 'Two files change places.');
+
+        self::assertTrue($review->clearAnswers(1, self::TMDB)->isSuccess());
+        $rows = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'];
+        self::assertSame(['S01E01', 'S01E02'], [$rows[0]->orderNumber, $rows[1]->orderNumber]);
+        self::assertSame([EpisodeMatchState::Sure, EpisodeMatchState::Sure], [$rows[0]->state, $rows[1]->state]);
+    }
+
+    public function testAnAnswerTheOrderDoesNotListStaysChosen(): void
+    {
+        $this->mapped();
+        self::assertTrue($this->review()->answer(1, 1202, self::TMDB, ['43'])->isSuccess());
+        $this->exec("DELETE FROM metadataprovider_entries WHERE provider_id = '43'");
+
+        $row = $this->review()->compare(1, self::TMDB, 'aired:')->getValue()['rows'][2];
+        self::assertSame('43', $row->chosen);
+        self::assertContains(['value' => '43', 'label' => 'Not in This Order'], $row->options);
+    }
+
+    /**
+     * A file that holds two episodes, which its media manager does not name, so its name is the
+     * provider's, is answered with both, and the matcher, a purge of the
+     * provider's rows, and a rematch to the same record keep both, as they keep an answer of one.
+     * A rematch to another record takes both back, as it takes back one.
+     */
+    public function testAnAnswerOfTwoEpisodesIsKeptThroughTheMatcherAPurgeAndARematch(): void
+    {
+        $this->mapped();
+        $this->exec('DELETE FROM mediamanager_entries WHERE media_entry_id = 1101');
+        $review = $this->review();
+
+        self::assertTrue($review->answer(1, 1101, self::TMDB, ['42', '41', '41'])->isSuccess());
+
+        $both = ['state' => 'person', 'provider_id' => '41', 'provider_ids_json' => '["41","42"]', 'joined' => 1];
+        self::assertSame([$both], $this->answerOf(1101), 'The two are kept in the order the provider lists them, each once.');
+        $row = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0];
+        self::assertSame([EpisodeMatchState::Person, 'S01E01, S01E02', '41', ['42']], [$row->state, $row->orderNumber, $row->chosen, array_column($row->further, 'value')]);
+        self::assertSame('The Amber Gate / Salt and Copper', $this->entryName(1101));
+
+        $this->exec("UPDATE mediamanager_entries SET title = 'Salt and Copper, Renamed' WHERE media_entry_id = 1201");
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        self::assertSame([$both], $this->answerOf(1101), 'The matcher keeps both.');
+        self::assertNotSame('42', $this->answerOf(1201)[0]['provider_id'] ?? null, 'The second episode is the answered file\'s, so no other file takes it.');
+
+        self::assertTrue($this->providerRows()->purgeConnection(3)->isSuccess());
+        $this->merge();
+        self::assertSame([$both], $this->answerOf(1101), 'A purge of the provider\'s rows keeps both.');
+
+        $this->rematch('10');
+        $this->merge();
+        self::assertSame([$both], $this->answerOf(1101), 'A rematch to the same record keeps both.');
+        self::assertSame('The Amber Gate / Salt and Copper', $this->entryName(1101));
+        $row = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0];
+        self::assertSame(['S01E01, S01E02', '41', ['42']], [$row->orderNumber, $row->chosen, array_column($row->further, 'value')]);
+
+        $this->rematch('20');
+        self::assertSame('none', $this->answerOf(1101)[0]['state'] ?? null, 'A rematch to another record takes both back.');
+    }
+
+    /**
+     * A two-episode answer whose second episode the provider no longer lists keeps it, joins the
+     * first, and offers the second as one the order does not list, so another choice of the first
+     * keeps it. The episode joins again when the provider lists it again.
+     */
+    public function testAnAnswerKeepsItsSecondEpisodeWhenTheProviderNoLongerListsIt(): void
+    {
+        $this->mapped();
+        $this->exec('DELETE FROM mediamanager_entries WHERE media_entry_id = 1101');
+        $review = $this->review();
+        self::assertTrue($review->answer(1, 1101, self::TMDB, ['41', '42'])->isSuccess());
+
+        $this->exec("DELETE FROM metadataprovider_entries WHERE provider_id = '42'");
+        $this->merge();
+
+        self::assertSame([['state' => 'person', 'provider_id' => '41', 'provider_ids_json' => '["41","42"]', 'joined' => 1]], $this->answerOf(1101));
+        self::assertSame('The Amber Gate', $this->entryName(1101), 'The episode the provider lists gives its text.');
+        $row = $review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0];
+        self::assertSame(['S01E01', '41', [['value' => '42', 'label' => 'Not in This Order']]], [$row->orderNumber, $row->chosen, $row->further]);
+        self::assertTrue($review->answer(1, 1101, self::TMDB, ['41', '999'])->isInvalidArgumentFailure(), 'An episode the provider does not list is one the answer held already, or none.');
+        self::assertTrue($review->answer(1, 1101, self::TMDB, [])->isInvalidArgumentFailure(), 'An answer of nothing changes nothing.');
+        self::assertSame('["41","42"]', $this->answerOf(1101)[0]['provider_ids_json'] ?? null);
+
+        self::assertTrue($review->answer(1, 1101, self::TMDB, ['43', '42'])->isSuccess());
+        self::assertSame([['state' => 'person', 'provider_id' => '43', 'provider_ids_json' => '["43","42"]', 'joined' => 1]], $this->answerOf(1101), 'An episode no longer listed stays after those listed.');
+
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+            VALUES (1, 3, 'themoviedb', 1, 2, '42', 'Salt and Copper', '2024-02-01', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->merge();
+        self::assertSame('Landfall / Salt and Copper', $this->entryName(1101));
+        self::assertSame(['S01E03, S01E02', '43', ['42']], (static fn(EpisodeCompareRow $row): array => [$row->orderNumber, $row->chosen, array_column($row->further, 'value')])($review->compare(1, self::TMDB, 'aired:')->getValue()['rows'][0]));
+    }
+
+    public function testFilesToReviewAreNoFilesWithADifferentNumber(): void
+    {
+        $this->series(1, fits: 0);
+        $this->exec('UPDATE metadataprovider_titles SET episodes_at_another = 0, episodes_to_review = 1, episode_lists_fetched_at = NULL');
+
+        foreach ([[1101, 'sure', '41'], [1201, 'review', '42']] as [$entry, $state, $episode]) {
+            $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, proofs_json, created_at, updated_at) VALUES ({$entry}, 'themoviedb', '{$state}', '{$episode}', '[]', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $line = $this->review()->linesFor(1)->getValue()[0];
+        self::assertSame(['1 same', '1 to review'], array_column($line->parts(), 'text'));
+        self::assertContains('1 needs a review', array_column($this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->badges(), 'text'));
+
+        $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL, episode_lists_fetched_at = NULL');
+        self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->label(), 'An update left it to the next merge.');
+        self::assertSame('1 of 2 episodes fit', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
+    }
+
+    /** A person asks at once, keeps what answered, and reads why the rest did not. */
+    public function testAPersonFetchesWhatWaitsAndReadsWhyAnOrderFailed(): void
+    {
+        $this->series(1, fits: 0);
+        $this->tmdb->titles['series:10'] = new \App\MetadataProvider\Models\MetadataProviderTitle('10', MediaKind::Series, 'Series 1', 'Series 1', 2024, 'en', episodeOrders: [
+            new \App\MetadataProvider\Models\MetadataProviderEpisodeOrder(\App\MetadataProvider\Models\EpisodeOrder::Aired, 'Aired'),
+            new \App\MetadataProvider\Models\MetadataProviderEpisodeOrder(\App\MetadataProvider\Models\EpisodeOrder::Alternate, 'Seasons', 'g1'),
+        ], seasonNumbers: [1]);
+        $this->episodes->episodes['10|aired|'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
+        $this->episodes->failures['10|alternate|g1'] = MetadataProviderFailure::BadAnswer;
+
+        self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
+        self::assertSame(['aired:'], array_map(static fn(EpisodeOrderLine $line): string => $line->value, $this->review()->linesFor(1)->getValue()));
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. A scan asks again after a wait.'], $this->review()->failures(1));
+        self::assertTrue($this->review()->canFetch(1), 'A person can ask again.');
+        self::assertStringContainsString('TMDB Seasons could not be fetched', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->note());
+
+        $this->exec("UPDATE metadataprovider_episode_orders SET failures = 4, next_try_at = '2199-01-01 00:00:00' WHERE failure IS NOT NULL");
+        self::assertSame(['TMDB Seasons could not be fetched: The fake provider answered BadAnswer. It failed 4 times, so a scan no longer asks for it. Scan & Update and Fetch Other TMDB Orders do.'], $this->review()->failures(1));
+        unset($this->episodes->failures['10|alternate|g1']);
+        $this->episodes->episodes['10|alternate|g1'] = [FakeMetadataProviderEpisodes::episode(1, 1, 'The Amber Gate')];
+        self::assertTrue($this->review()->fetchOrders(1)->isSuccess());
+        self::assertSame([], $this->review()->failures(1));
+        self::assertFalse($this->review()->canFetch(1));
+
+        $this->episodes->failures['10|aired|'] = MetadataProviderFailure::KeyRefused;
+        self::assertTrue($this->review()->fetchOrders(1)->isFailure(), 'A refused key ends the fetch.');
+        self::assertCount(2, $this->rows('SELECT id FROM metadataprovider_episode_orders WHERE failure IS NULL'));
+    }
+
+    /** The dialog says the answer failed, so nothing of it may stay. */
+    public function testAnAnswerWhoseMergeFailsIsNotKept(): void
+    {
+        $this->mapped();
+        $matches = fn(): array => $this->rows('SELECT media_entry_id, state, provider_id, provider_ids_json, proofs_json, joined FROM metadataprovider_entry_matches ORDER BY media_entry_id');
+        $this->exec('DELETE FROM metadataprovider_entry_matches WHERE media_entry_id = 1202');
+        $before = $matches();
+        $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        self::assertTrue($this->review()->answer(1, 1101, self::TMDB, ['43'])->isFailure());
+        self::assertSame($before, $matches(), 'A sure match stands.');
+        self::assertTrue($this->review()->answer(1, 1202, self::TMDB, ['43'])->isFailure());
+        self::assertSame($before, $matches(), 'An entry with no match has none.');
+
+        $this->exec('DROP TRIGGER refuse');
+        self::assertTrue($this->review()->answer(1, 1101, self::TMDB, ['43'])->isSuccess());
+        $answered = $matches();
+        $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        self::assertTrue($this->review()->clearAnswers(1, self::TMDB)->isFailure());
+        self::assertSame($answered, $matches(), 'The answers stand.');
+    }
+
+    /** What a server that is off showed before says nothing of a series. */
+    public function testAServerThatIsOffIsNoReasonToLeaveASeriesOrToLookAtIt(): void
+    {
+        $this->series(1, fits: 0, status: 'ended');
+        $this->plex(1);
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Ended));
+        $this->exec('UPDATE connections SET enabled = 0 WHERE id = 2');
+        self::assertSame([], $this->titles(EpisodeOrderGroup::Ended), 'Nothing says what Plex shows.');
+
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (8, 'plex-8', 'Plex Two', 'plex')");
+        $this->exec('UPDATE mediaserver_titles SET connection_id = 8');
+        $this->exec('UPDATE mediaserver_entries SET connection_id = 8');
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, shown_episode, created_at, updated_at) VALUES (1201, 2, 'plex', '7', 'w', 'another', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Ended), 'The mark of the server that is off does not count.');
+        $this->exec('UPDATE connections SET enabled = 1 WHERE id = 2');
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Needs));
+    }
+
+    /** No count holds a special, so such a series fits with nothing to say of it. */
+    public function testASeriesOfSpecialsAloneSaysSo(): void
+    {
+        $this->series(1, fits: 1);
+        $this->exec('UPDATE metadataprovider_titles SET episodes_at_number = 0');
+        $this->exec('UPDATE media_volumes SET number = 0 WHERE number = 1');
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1201");
+
+        $row = $this->review()->page(EpisodeOrderGroup::Fits, 20, 0)->getValue()[0];
+        self::assertSame(['Only specials on disk', []], [$row->label(), $row->badges()]);
+        self::assertSame('Only specials on disk', $this->review()->linesFor(1)->getValue()[0]->sentence());
+    }
+
+    /** The lowest connection may hold no episodes while another of the provider does, as the map reads it. */
+    public function testTheConnectionThatHoldsEpisodesIsTheOneRead(): void
+    {
+        $this->series(1, fits: 0);
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (9, 'tmdb-9', 'TMDB Two', 'themoviedb')");
+        $this->exec('UPDATE metadataprovider_titles SET connection_id = 9');
+        $this->exec('UPDATE metadataprovider_entries SET connection_id = 9');
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, created_at, updated_at) VALUES (1, 3, 'themoviedb', '10', 'source_id', '" . self::NOW . "', '" . self::NOW . "')");
+
+        self::assertSame([1], $this->titles(EpisodeOrderGroup::Needs));
+    }
+
+    public function testAnEntryOfAnotherSeriesIsNeverAnswered(): void
+    {
+        $this->mapped();
+        $this->series(2, fits: 0);
+
+        self::assertTrue($this->review()->answer(1, 2101, self::TMDB, ['43'])->isInvalidArgumentFailure());
+
+        self::assertSame([], $this->rows('SELECT id FROM metadataprovider_entry_matches WHERE media_entry_id = 2101'));
+    }
+
+    /** @return list<array<string, mixed>> The entry's match on TMDB, as it is stored. */
+    private function answerOf(int $entryId): array
+    {
+        return $this->rows("SELECT state, provider_id, provider_ids_json, joined FROM metadataprovider_entry_matches WHERE media_entry_id = {$entryId} AND service = 'themoviedb'");
+    }
+
+    private function entryName(int $entryId): ?string
+    {
+        $name = $this->rows("SELECT name FROM media_entries WHERE id = {$entryId}")[0]['name'] ?? null;
+
+        return is_string($name) ? $name : null;
+    }
+
+    private function providerRows(): MetadataProviderTitleRepository
+    {
+        return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory));
+    }
+
+    /**
+     * Series 1 is matched to a TMDB record by the provider pass, and the episodes of the record it
+     * had are written back, as a fetch of that record writes them.
+     */
+    private function rematch(string $record): void
+    {
+        $saved = $this->providerRows()->saveMany([new MetadataProviderTitleWrite(
+            1,
+            3,
+            self::TMDB,
+            new MetadataProviderAnchor($record, MetadataProviderMatchKind::SourceId, 'sonarr', ExternalIdScheme::Tmdb),
+            $record,
+            new MetadataProviderTitle($record, MediaKind::Series, 'Series 1', 'Series 1', 2024, 'en'),
+            new MetadataProviderLocale('en-US', 'US'),
+            false,
+        )]);
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        foreach ([[1, '41', 'The Amber Gate', '2024-01-01'], [2, '42', 'Salt and Copper', '2024-02-01'], [3, '43', 'Landfall', '2024-09-09']] as [$number, $episodeId, $name, $date]) {
+            $this->exec("INSERT OR IGNORE INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES (1, 3, 'themoviedb', 1, {$number}, '{$episodeId}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'aired', episode_order_request = 'aired', episodes_fetched_at = '" . self::NOW . "' WHERE media_title_id = 1 AND connection_id = 3");
+    }
+
+    private function merge(): void
+    {
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturn(Result::successWithArray([]));
+        $handler = new ResultHandler($this->logger);
+        $merged = (new MetadataMergeService($this->main, $this->factory, new MetadataSourcePrecedence($settings, $handler), $handler, $this->logger, episodeMap: $this->builder()))->mergeTitles([1]);
+        self::assertTrue($merged->isSuccess(), $merged->getMessage());
+    }
+
+    /** A series with S01E01, S02E01, and S02E02, whose map is built. */
+    private function mapped(): void
+    {
+        $this->series(1, fits: 0);
+        $this->file(1, 2, 2, '', null);
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+            VALUES (1, 3, 'themoviedb', 1, 3, '43', 'Landfall', '2024-09-09', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+    }
+
+    /**
+     * TheTVDB's mark sends every match of its aired order to review, and the row says so, while an
+     * order other than the aired one keeps its matches and the row says nothing of the mark.
+     */
+    public function testARowSaysThatTheTvdbMarksTheOrderAsRandomized(): void
+    {
+        $this->series(1, fits: 0);
+        $this->plex(1);
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1, episodes_at_number = 0, episodes_to_review = 2, episodes_fit = 0 WHERE connection_id = 4');
+        $line = 'TVDB marks the episode order of this series as randomized, so Tabularr asks you to check each episode before it trusts the order.';
+
+        $row = $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0];
+        self::assertSame($line, $row->orderDoubt());
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE connection_id = 4");
+        self::assertSame('', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt());
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = NULL, order_randomized = 0 WHERE connection_id = 4");
+        self::assertSame('', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt());
+        $this->exec("UPDATE metadataprovider_titles SET order_randomized = 1 WHERE connection_id = 4");
+        self::assertSame($line, $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->orderDoubt(), 'An order that is not set is the aired order.');
+    }
+
+    private function series(int $id, ?int $fits, string $status = 'continuing', bool $matched = true): void
+    {
+        $now = self::NOW;
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ({$id}, 'Series {$id}', '/tv/Series {$id}', 'series', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_title_details (media_title_id, status) VALUES ({$id}, '{$status}')");
+        $this->file($id, 1, 1, 'The Amber Gate', '2024-01-01');
+        $this->file($id, 2, 1, 'Salt and Copper', '2024-02-01');
+        if (!$matched) {
+            return;
+        }
+        $values = $fits === null ? 'NULL, NULL, NULL, NULL, NULL' : ($fits === 1 ? '2, 0, 0, 0, 1' : '1, 1, 0, 0, 0');
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, episode_lists_fetched_at,
+                episodes_at_number, episodes_at_another, episodes_without_match, episodes_to_review, episodes_fit, created_at, updated_at)
+            VALUES ({$id}, 3, 'themoviedb', '{$id}0', 'source_id', '{$now}', 'aired', 'aired', '{$now}', '{$now}', {$values}, '{$now}', '{$now}')");
+        foreach ([[1, '41', 'The Amber Gate', '2024-01-01'], [2, '42', 'Salt and Copper', '2024-02-01']] as [$number, $episodeId, $name, $date]) {
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES ({$id}, 3, 'themoviedb', 1, {$number}, '{$episodeId}', '{$name}', '{$date}', '{$now}', '{$now}', '{$now}')");
+        }
+    }
+
+    private function file(int $title, int $season, int $number, string $name, ?string $date): void
+    {
+        $now = self::NOW;
+        $volume = $title * 1000 + $season * 100;
+        $entry = $volume + $number;
+        $this->exec("INSERT OR IGNORE INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES ({$volume}, {$title}, {$season}, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ({$entry}, {$volume}, {$title}, {$number}, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES ({$entry}, {$title}, 'entry', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ({$entry}, {$entry}, {$title}, 1, '{$now}')");
+        $path = "/tv/Series {$title}/S{$season}E{$number}.mkv";
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ({$entry}, {$entry}, '{$path}', 'S{$season}E{$number}.mkv', 'mkv', 1, 1, '{$now}')");
+        if ($name !== '') {
+            $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES ({$entry}, 1, 'sonarr', '{$name}', '{$date}', '{$now}', '{$now}')");
+        }
+    }
+
+    private function order(int $title, string $group, int $same, int $other = 0, int $review = 0): void
+    {
+        $now = self::NOW;
+        $order = $group === '' ? 'aired' : 'alternate';
+        $name = $group === '' ? 'Aired' : $group;
+        $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
+            VALUES ({$title}, 3, 'themoviedb', '{$order}', '{$group}', '{$name}', '{\"1\":1,\"2\":1}', {$same}, {$other}, {$review}, 0, '{$now}', '{$now}', '{$now}', '[]')");
+    }
+
+    private function plex(int $title, string $order = '', string $group = '', string $offers = '[]'): void
+    {
+        $now = self::NOW;
+        $groupSql = $group === '' ? 'NULL' : "'{$group}'";
+        $orderSql = $order === '' ? 'NULL' : "'{$order}'";
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at,
+                episodes_at_number, episodes_at_another, episodes_without_match, episodes_to_review, episodes_fit, created_at, updated_at)
+            VALUES ({$title}, 4, 'thetvdb', '{$title}1', 'source_id', '{$now}', 'aired', 'aired', '{$now}', 2, 0, 0, 0, 1, '{$now}', '{$now}')");
+        $entry = $title * 1000 + 101;
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tvdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', '7', 'e{$title}', 7, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, episode_order_group, remote_episode_order, remote_episode_orders_json, created_at, updated_at)
+            VALUES ({$title}, 2, 'plex', '7', 'r{$title}', {$groupSql}, {$orderSql}, '{$offers}', '{$now}', '{$now}')");
+    }
+
+    /** @return list<int> */
+    private function titles(EpisodeOrderGroup $group): array
+    {
+        $page = $this->review()->page($group, -1, 0);
+        self::assertTrue($page->isSuccess(), $page->getMessage());
+
+        return array_map(static fn(EpisodeOrderReviewRow $row): int => $row->titleId, $page->getValue());
+    }
+
+    /** Runs a fixture step that returns nothing, for a chain of writes. */
+    private function exists(\Closure $step): bool
+    {
+        $step();
+
+        return true;
+    }
+
+    private function providers(): MetadataProviderTitlesRegistry
+    {
+        $tvdb = new FakeMetadataProviderTitles();
+        $tvdb->scheme = ExternalIdScheme::Tvdb;
+
+        return new MetadataProviderTitlesRegistry([self::TMDB => $this->tmdb, 'thetvdb' => $tvdb]);
+    }
+
+    private function review(?UntilChangedMemo $memo = null): EpisodeOrderReview
+    {
+        $handler = new ResultHandler($this->logger);
+        $config = self::createStub(Config::class);
+        $config->method('settingString')->willReturn('en-US');
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturn(Result::successWithArray([]));
+        $providers = $this->providers();
+        $orders = new EpisodeOrderRepository($this->main, $this->logger, $this->factory);
+        $map = new EpisodeMapRepository($this->main, $this->logger, $this->factory);
+        $upkeep = new EpisodeOrderUpkeep($orders, $map, new MetadataProviderOwedFetchRepository($this->main, $this->logger, $this->factory), $providers);
+
+        return new EpisodeOrderReview(
+            new EpisodeOrderReviewRepository($this->main, $this->logger, $this->factory, new EpisodeOrderGroupStore($this->main, $this->logger, $this->factory, $providers), $memo ?? new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $handler))),
+            $orders,
+            new EpisodeOrderLists($orders, $upkeep, $this->builder(), $providers, $handler),
+            $upkeep,
+            $map,
+            new MetadataMergeService($this->main, $this->factory, new MetadataSourcePrecedence($settings, $handler), $handler, $this->logger, episodeMap: $this->builder()),
+            $providers,
+            new MetadataProviderEpisodesRegistry([self::TMDB => $this->episodes]),
+            new OrderChangeRepository($this->main, $this->logger, $this->factory),
+            new ProviderAvailability(StubConnectionRegistry::of([StubConnectionRegistry::connection(self::TMDB)])),
+            new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class)),
+            new ArtworkProxyUrlBuilder(),
+            new MetadataChoiceResolver(new TitleMetadataChoiceRepository($this->main, $this->logger, $this->factory), $config, new \App\Library\MetadataChoices\LibraryPathChoices(\Tests\Support\Config\FixedLibraryRegistry::of([]))),
+            $handler,
+            new \App\Web\Services\WrongEpisodeReview(
+                new \App\Library\EpisodeGuard\ShownEpisodeRepository($this->main, $this->logger, $this->factory, $providers),
+                self::createStub(\App\Web\Services\MediaRowEnricher::class),
+                $config,
+                new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, $handler)),
+            ),
+            new \App\MetadataProvider\EpisodeRename\EpisodeRenameRepository($this->main, $this->factory, $this->logger),
+            new \App\MediaServer\Plexmatch\PlexmatchReaders([]),
+        );
+    }
+
+    public function testChangedInPlexListsWhatTheAppSetAndLeavesWhatPlexWasGivenSince(): void
+    {
+        $this->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (70, 'plex-70', 'Plex', 'plex')");
+        $changes = new OrderChangeRepository($this->main, $this->logger, $this->factory);
+        foreach ([1 => 'plex://show/a', 4 => 'plex://show/b'] as $titleId => $guid) {
+            $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, remote_episode_order, created_at, updated_at) VALUES ({$titleId}, 70, 'plex', '70{$titleId}', '{$guid}', 'tvdbAiring', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+            self::assertTrue($changes->record(70, 'server-a', new ServerShow('70' . $titleId, $guid, 'Show', null, '1', 'TV', '', [], 'tmdbAiring', null, 1), 'tvdbDvd')->isSuccess());
+        }
+        self::assertSame(2, $this->review()->counts()->getValue()['changed']);
+        self::assertEqualsCanonicalizing([1, 4], $this->review()->titleIds(EpisodeOrderGroup::Changed)->getValue(), 'A row the sync has not written since says nothing about the order now.');
+
+        $this->exec("UPDATE mediaserver_titles SET updated_at = '2099-01-01 00:00:00' WHERE remote_id = '704'");
+
+        self::assertSame([1], $this->review()->titleIds(EpisodeOrderGroup::Changed)->getValue());
+        self::assertCount(2, $this->review()->changes(20, 0)->getValue());
+    }
+
+    /**
+     * A search keeps the series of a group whose name, year, or folder name holds its text, and
+     * counts them, and Changed in Plex keeps the shows whose name or title holds it.
+     */
+    /**
+     * Each series' group is kept until the database changes, so a page of a group reads only the
+     * series it shows. Sorting every series of a large library into its group again on each page
+     * cost about 0.2 s, and a page of 25 series costs a few milliseconds.
+     */
+    public function testAPageOfAGroupReadsOnlyTheSeriesItShows(): void
+    {
+        foreach (range(1, 6) as $id) {
+            $this->series($id, fits: 0);
+        }
+        $this->series(7, fits: 1);
+        $review = $this->review(new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))));
+        [$counts, $countedBy] = $this->db->recordingStatements(static fn(): Result => $review->counts());
+        self::assertSame(6, $counts->getValue()['needs']);
+
+        // The memo notes the statement of a kept value in every recording that runs, as if it ran,
+        // so what the counts ran is left out and the rest is what the page read itself.
+        [$page, $texts] = $this->db->recordingStatements(static fn(): Result => $review->page(EpisodeOrderGroup::Needs, 2, 2));
+
+        self::assertSame([3, 4], array_map(static fn(EpisodeOrderReviewRow $row): int => $row->titleId, $page->getValue()));
+        $wholeLibrary = array_values(array_filter(array_diff($texts, $countedBy), static fn(string $sql): bool => str_contains($sql, 'FROM media_titles mt') && !str_contains($sql, 'mt.id IN (')));
+        self::assertSame([], $wholeLibrary, 'No statement of the page reads every series of the library again.');
+        $searched = $review->page(EpisodeOrderGroup::Needs, 2, 0, self::search('series 5'));
+        self::assertSame([5], array_map(static fn(EpisodeOrderReviewRow $row): int => $row->titleId, $searched->getValue()), 'A search narrows the kept series.');
+    }
+
+    public function testASearchKeepsTheSeriesOfAGroupThatHoldItsText(): void
+    {
+        foreach ([1, 4, 10, 12] as $id) {
+            $this->series($id, fits: 0);
+        }
+        $this->exec("UPDATE media_titles SET release_year = 2004 WHERE id = 4");
+        $this->exec("UPDATE media_titles SET title_path = '/tv/Kept Folder' WHERE id = 12");
+        $search = self::search(...);
+        $ids = fn(string $text): array => array_map(static fn(EpisodeOrderReviewRow $row): int => $row->titleId, $this->review()->page(EpisodeOrderGroup::Needs, -1, 0, $search($text))->getValue());
+
+        self::assertSame([1, 10, 12], $ids('series 1'), 'Series 1, Series 10, and Series 12 hold the text in their names.');
+        self::assertSame([4], $ids('2004'));
+        self::assertSame([12], $ids('kept'));
+        self::assertSame([], $ids('tv'), 'The folder name is the last part of the path alone.');
+        self::assertSame(3, $this->review()->searchedCount(EpisodeOrderGroup::Needs, $search('series 1'))->getValue());
+        self::assertSame(0, $this->review()->searchedCount(EpisodeOrderGroup::Fits, $search('series 1'))->getValue());
+        self::assertSame(4, $this->review()->counts()->getValue()['needs'], 'The group keeps its whole count.');
+
+        $this->exec("INSERT OR IGNORE INTO connections (id, config_key, name, type) VALUES (70, 'plex-70', 'Plex', 'plex')");
+        $changes = new OrderChangeRepository($this->main, $this->logger, $this->factory);
+        foreach ([1 => ['plex://show/a', 'Show Called Alpha'], 4 => ['plex://show/b', 'Show Called Beta']] as $titleId => [$guid, $name]) {
+            $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, remote_episode_order, created_at, updated_at) VALUES ({$titleId}, 70, 'plex', '70{$titleId}', '{$guid}', 'tvdbAiring', '2020-01-01 00:00:00', '2020-01-01 00:00:00')");
+            self::assertTrue($changes->record(70, 'server-a', new ServerShow('70' . $titleId, $guid, $name, null, '1', 'TV', '', [], 'tmdbAiring', null, 1), 'tvdbDvd')->isSuccess());
+        }
+
+        self::assertSame(['Show Called Beta'], array_map(static fn($change): string => $change->title, $this->review()->changes(20, 0, $search('beta'))->getValue()), 'The show\'s name as the server gave it.');
+        self::assertSame(['Show Called Beta'], array_map(static fn($change): string => $change->title, $this->review()->changes(20, 0, $search('2004'))->getValue()), 'The year of its title.');
+        self::assertSame(1, $this->review()->searchedCount(EpisodeOrderGroup::Changed, $search('alpha'))->getValue());
+        self::assertSame(2, $this->review()->searchedCount(EpisodeOrderGroup::Changed, $search('show called'))->getValue());
+        self::assertSame(['Show Called Beta'], array_map(static fn($change): string => $change->title, $this->review()->changes(20, 0, $search('called 2004'))->getValue()), 'One word in the show\'s name and one in its title\'s year.');
+        self::assertSame(0, $this->review()->searchedCount(EpisodeOrderGroup::Changed, $search('100%'))->getValue());
+    }
+
+    private static function search(string $text): TitleSearch
+    {
+        $search = TitleSearch::of($text);
+        self::assertNotNull($search);
+
+        return $search;
+    }
+
+    private function builder(): EpisodeMapBuilder
+    {
+        return new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory));
+    }
+}

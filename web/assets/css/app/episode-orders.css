@@ -1,0 +1,252 @@
+/* A series' episode orders with how its files fit each, on the detail panel's Order tab, and
+   the side by side list. The four fits have one color each, in the legend, the bar and the parts,
+   which the view sets as `--eo-key`. */
+
+.eo-block {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
+    font-size: var(--text-label);
+}
+
+.eo-block + .eo-block {
+    margin-top: var(--space-6);
+}
+
+.eo-block:empty {
+    display: none;
+}
+
+.eo-wrong {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-4);
+}
+
+/* The lines of a .plexmatch, which run long and stay on their own rows. */
+.eo-file {
+    max-height: 320px;
+    margin: var(--space-3) 0 0;
+    padding: var(--space-5) var(--space-6);
+    overflow: auto;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+}
+
+/* The title with Set in Plex and Fetch Other TMDB Orders beside it and the legend at the row's
+   end, over the orders, so the fixed-height Order tab shows the two buttons and most orders
+   without a scroll. A legend that does not fit wraps to a row of its own. */
+.eo-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-self: stretch;
+    gap: var(--space-2) var(--space-12);
+}
+
+.eo-head > .eo-legend {
+    margin-inline-start: auto;
+}
+
+.eo-title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+    font-weight: 600;
+}
+
+.eo-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-8);
+    margin: 0;
+    font-size: var(--text-caption);
+}
+
+.eo-key {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.eo-key::before {
+    width: 9px;
+    height: 9px;
+    border-radius: var(--radius-xs);
+    background: var(--eo-key, currentColor);
+    content: "";
+}
+
+.eo-specials {
+    color: var(--text-muted);
+}
+
+/* Every row is as tall as the next, so the orders read as one list. The bar stands beside its
+   sentence, so a row is only as tall as its Compare and Use buttons and the Order tab shows more
+   orders without a scroll. */
+.eo-fit {
+    display: grid;
+    grid-template-columns: 150px minmax(80px, 1fr);
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    min-width: 300px;
+}
+
+/* In a narrower window the bar takes the room its sentence leaves, so the orders fit their
+   column beside the provider choices without a sideways scroll. */
+@media (width < 1500px) {
+    .eo-fit {
+        grid-template-columns: max-content minmax(60px, 1fr);
+        min-width: 0;
+        white-space: nowrap;
+    }
+}
+
+.eo-fit strong {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.eo-rest {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+}
+
+/* A row is as tall as its Compare and Use buttons with a little room, so the Order tab shows
+   more orders. */
+.eo-orders td {
+    padding-block: var(--space-1);
+}
+
+/* Compare and Use are columns of their own, as narrow as their buttons. */
+.eo-orders .eo-action {
+    width: 1%;
+    padding-inline: 2px;
+    white-space: nowrap;
+}
+
+.eo-action > .btn {
+    width: 100%;
+}
+
+.eo-toolbar {
+    margin-bottom: var(--space-6);
+}
+
+/* Set in Plex and Fetch Other TMDB Orders stand side by side, beside the title. */
+.eo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-8);
+}
+
+.eo-order {
+    flex: none;
+    width: auto;
+    max-width: 420px;
+}
+
+.eo-choice {
+    width: auto;
+    min-width: 320px;
+    max-width: 420px;
+}
+
+/* A file's lists, one for each episode it holds, above Add an Episode. */
+.eo-answer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+/* Add an Episode stays at the start of the column when a stacked row stretches the lists. */
+.eo-add {
+    align-self: flex-start;
+}
+
+/* A file's name and its proofs each stay on one line that ends in an ellipsis, and the cell's
+   tooltip holds the whole text. The file's column takes the room the others leave and never
+   less than a short name needs, and the proofs take no more than a few words' room. */
+.eo-clip {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eo-name {
+    width: 45%;
+    min-width: 16rem;
+    max-width: 0;
+}
+
+.eo-proofs > .eo-clip {
+    max-width: 14rem;
+}
+
+/* The file's own number before its name. */
+.eo-number {
+    margin-inline-end: var(--space-3);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    white-space: nowrap;
+}
+
+.eo-note {
+    white-space: nowrap;
+}
+
+/* On a stacked row the episode takes the room its line has left. */
+@container data-table-stack (width < 720px) {
+    .eo-compare > tbody > tr > .eo-episode {
+        flex: 1 1 260px;
+        flex-wrap: nowrap;
+    }
+
+    .eo-compare > tbody > tr > .eo-episode--choice {
+        flex-basis: 380px;
+    }
+
+    .eo-episode > .eo-sure {
+        flex: 1;
+    }
+
+    .eo-episode > .eo-answer {
+        flex: 1;
+        align-items: stretch;
+        min-width: 0;
+    }
+
+    .eo-choice {
+        flex: 1;
+        min-width: 0;
+        max-width: none;
+    }
+}
+
+/* A sure match's episode, with Change at the end of its column on every row. */
+.eo-sure {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-6);
+}
+
+.eo-date {
+    white-space: nowrap;
+}
+
+.eo-hint {
+    margin: var(--space-6) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}

@@ -1,0 +1,85 @@
+/* The media grid: the table's body drawn on one canvas below the header table.
+
+   The shell stays the scroll container. The body box is as wide as the header table and as
+   tall as every row, so the scrollbars keep their range, and the canvas inside it stays at
+   the top left of the visible body while the rows scroll under it. app/media-grid sizes both
+   and draws the rows. */
+.media-grid-body {
+    position: relative;
+}
+
+/* The empty strip after the last column, as wide as a cell's padding, so a value cut off at the
+   right edge sits beside the strip and reads as the end of the last column rather than the end
+   of what the view shows. app/media-grid adds it to the body's width, so the view scrolls far
+   enough to show it. Where every column fits, app/table-layout makes the table the strip
+   narrower than the view, and the table's minimum width below allows it, so the strip shows
+   there too and makes no scrollbar. */
+.media-grid-shell {
+    --media-grid-end-gap: var(--space-5);
+}
+
+/* The table holds only the header, so its sticky header cells have no height to stick
+   within, and the table sticks instead. */
+.media-grid-shell > .media-table {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    min-width: calc(100% - var(--media-grid-end-gap));
+}
+
+.media-grid-canvas {
+    position: sticky;
+    top: var(--media-grid-head-height, 0);
+    left: 0;
+    display: block;
+}
+
+/* The probe cells the grid reads its cell metrics from. They take the table's styles and
+   are never seen. */
+.media-grid-probe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.media-grid-probe table {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: auto;
+    min-width: 0;
+    table-layout: auto;
+}
+
+/* The offscreen grid that holds the visible rows as text, for screen readers and the keys.
+   It takes the keyboard focus, so it sticks at the top of the visible body rather than at the
+   body's far top, and its one pixel is taken back by its margin. */
+.media-grid-mirror {
+    position: sticky;
+    top: var(--media-grid-head-height, 0);
+    left: 0;
+    width: 1px;
+    height: 1px;
+    margin-bottom: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The anchor app/grid-tooltips places over the hovered cell or element, which app/tooltip
+   shows a `data-tooltip` beside. It draws nothing and takes no pointer events, so a press, a
+   drag and a drop land on the canvas under it. */
+.media-grid-tip-anchor {
+    position: absolute;
+    pointer-events: none;
+}
+
+/* The pointer over a part of a cell that acts, such as a tag chip or a path crumb. */
+.media-grid-shell[data-grid-pointer="link"] .media-grid-canvas {
+    cursor: pointer;
+}

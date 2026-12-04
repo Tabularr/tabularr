@@ -1,0 +1,290 @@
+/* The chip tooltip: a chip that opens a hover panel below itself.
+
+   The media page's library panel uses it for its statistic chips, and app/tooltip-edge keeps each panel inside the viewport. A
+   chip is `.chip-tooltip-host`, and its panel is a `.chip-tooltip` child that opens
+   on hover or when the script pins it with `.is-open`. The panel holds a title row
+   and tables of labels and figures. */
+
+.chip-tooltip-host {
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.chip-tooltip-host:hover {
+    border-color: var(--accent-border);
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+/* An accent-colored icon marks the chip as hoverable. */
+.chip-tooltip-icon {
+    color: var(--accent-icon);
+}
+
+/* The panel is hidden until it is hovered or pinned open, and it opens below the
+   chip. */
+.chip-tooltip {
+    /* Named, because a scroll region inside the panel bleeds back out through exactly
+       this value and must not guess at it. The media panel's chip row restates it
+       with its own `padding` shorthand. */
+    --chip-tooltip-pad-inline: var(--space-6);
+
+    display: flex;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px) scale(0.98);
+    background: var(--bg-elevated);
+    background-image: none;
+    border: 1px solid var(--accent-border-muted);
+    border-radius: var(--radius-xl);
+    padding: var(--space-4) var(--chip-tooltip-pad-inline);
+    min-width: 100px;
+    /* `white-space: nowrap` with no cap lets the panel size to its widest table
+       row, which on a narrow window is wider than the window, so the panel opens
+       partly offscreen and the content there cannot be reached. The clamp keeps it
+       inside the viewport with a gutter, and the scroll for whatever no longer fits
+       goes on an inner region rather than on this root.
+
+       This element stays `overflow: visible`. Its `::before` hover bridge sits at
+       `bottom: 100%`, outside the box, and spans the 8px gap between chip and panel.
+       An `overflow` here clips the bridge, so the pointer crosses dead space on its
+       way down, :hover drops, and the panel disappears before it can be used.
+       STYLE_GUIDELINES §12 requires a popover to clamp to the viewport. */
+    max-width: calc(100vw - 2 * var(--space-9));
+    z-index: 300;
+    box-shadow: 0 var(--radius-lg) 24px var(--shadow);
+    white-space: nowrap;
+    pointer-events: none;
+    flex-direction: column;
+    gap: var(--space-2);
+    opacity: 0;
+    visibility: hidden;
+    isolation: isolate;
+    mix-blend-mode: normal;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.chip-tooltip-host--image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+}
+
+.chip-tooltip--image {
+    width: 300px;
+    min-width: 0;
+    max-height: 65vh;
+    padding: 0;
+}
+
+.chip-tooltip-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: inherit;
+    object-fit: contain;
+    border-radius: inherit;
+}
+
+.chip-tooltip-host:hover .chip-tooltip,
+.chip-tooltip-host.is-open .chip-tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+    pointer-events: auto;
+    cursor: default;
+}
+
+/* A panel a script opens and pins as a fixed layer, rather than one a host's :hover
+   reveals. The title tag hover card needs it, because the details band clips its
+   overflow and no z-index lifts a child out of that clip. It toggles with `hidden`. */
+.chip-tooltip--pinned {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    cursor: default;
+}
+
+.chip-tooltip--pinned[hidden] {
+    display: none;
+}
+
+.chip-tooltip-title {
+    font-size: var(--text-micro);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--border-muted);
+    margin-bottom: 1px;
+}
+
+
+/* A shared grid gives labels all remaining room while counts size to content
+   and percentages keep a stable four-character column. */
+.chip-tooltip-table {
+    display: grid;
+    grid-template-columns: var(--chip-tooltip-table-columns, minmax(0, 1fr) max-content 4ch);
+    column-gap: var(--space-2);
+    width: 100%;
+    font-size: var(--text-caption);
+    margin-bottom: var(--space-3);
+}
+
+.chip-tooltip-table:last-child {
+    margin-bottom: 0;
+}
+
+.chip-tooltip-table thead,
+.chip-tooltip-table tbody,
+.chip-tooltip-table tr {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+}
+
+.chip-tooltip-table thead {
+    border-bottom: 1px solid var(--border);
+}
+
+.chip-tooltip-table thead th {
+    grid-column: 1 / -1;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 0 0 var(--space-2) 0;
+}
+
+.chip-tooltip-table tbody td {
+    min-width: 0;
+    padding: var(--space-1) 0;
+    vertical-align: baseline;
+}
+
+.chip-tooltip-table tbody td.chip-tooltip-num {
+    padding-left: var(--space-4);
+}
+
+/* The wrapping table, for a narrow column of long values such as a source's facts.
+
+   The value track never floors at `max-content`. Intrinsic sizing is measured with
+   wrapping off, so one long value, such as a Plex episode title of more than 60
+   characters, sets the column's minimum to the whole unbroken string and starves the
+   label track to 0px. The legend then disappears and every short value in the table
+   reads as a blank row. `fit-content()` sizes the label to its own content and caps
+   it, and the value takes what is left and wraps inside it. */
+.chip-tooltip-table--wrap {
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    margin-bottom: 0;
+}
+
+/* A value wraps rather than ellipsizing, because the whole value is worth reading,
+   and stays right-aligned, so that a wrapped line never drifts back under the label
+   column. */
+.chip-tooltip-table--wrap .chip-tooltip-num {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: right;
+    white-space: normal;
+}
+
+/* The base label ellipsizes on a single line, which hides a row name such as
+   "Originally available" in a narrow column. A label here wraps so the legend stays
+   legible. */
+.chip-tooltip-table--wrap .chip-tooltip-label {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+/* The hugging table, for facts set in a row of narrow columns: each value starts right after
+   the longest label rather than at the table's far edge, so it reads beside its label. */
+.chip-tooltip-table--hug {
+    grid-template-columns: max-content minmax(0, max-content);
+}
+
+.chip-tooltip-table--hug .chip-tooltip-num {
+    text-align: left;
+}
+
+/* The label column, ellipsized when it is too long. */
+.chip-tooltip-label {
+    font-size: var(--text-micro);
+    color: var(--text);
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The panel opens 8px below the chip. Without a bridge the pointer crosses dead
+   space and :hover drops before it reaches a link. This pad spans the gap. */
+.chip-tooltip::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    height: 10px;
+}
+
+/* Numeric columns stay compact and align on tabular digits. */
+.chip-tooltip-num {
+    color: var(--text-emphasis);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* The title row holds the panel title and its caption on one line. It is
+   `flex: 0 0 auto`, because it is the panel's fixed head. A scroll region beside it
+   is the box that gives when the window is short, and a shrinkable head would fold
+   its own text to make room before the body scrolled. */
+.chip-tooltip-title-row {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-4);
+}
+
+/* The title row draws the rule, so the title inside it drops its own. */
+.chip-tooltip-title-row .chip-tooltip-title {
+    padding-bottom: 0;
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+/* The caption beside the panel title, such as "1,234 total tracks". */
+.chip-tooltip-caption {
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* The share column of a count table: right-aligned, so 0%, 10% and 100% share an edge. */
+.chip-tooltip-share {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* The last row of a count table, which stands for the entries it does not list. */
+.chip-tooltip-more {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+}

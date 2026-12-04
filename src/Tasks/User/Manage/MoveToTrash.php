@@ -1,0 +1,338 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Manage;
+
+use App\Config\Config;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Cleanup\TrashFileMover;
+use App\Library\Cleanup\TrashFolder;
+use App\Library\Files\TrashRecordHint;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaManager\TrashUnmonitorCoordinator;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Execution\TaskRunOptions;
+
+/**
+ * Moves files to the trash, and when the run asks, unmonitors them in Sonarr, Radarr or
+ * Lidarr first so they are not downloaded again.
+ *
+ * The unmonitor runs in {@see beforeBatch()} for each title, before any of its files moves,
+ * and only for files the trash would take. A file whose unmonitor is refused or fails stays
+ * where it is, and its result says why. A file unmonitored and then not moved is monitored
+ * again in {@see afterBatch()}, unless another trashed file still names the same item.
+ *
+ * @return Result<null>
+ */
+#[Task(
+    key          : 'cb0081ea',
+    label        : 'Move to Trash',
+    writesFiles  : true,
+    schedulable  : Schedulable::RemovesPickedFiles,
+    description  : 'Files are moved to the trash folder inside their library, or to the Trash Directory set on the ' . SettingsPath::Trash->value . ' page.',
+    changeVerb   : 'trashed',
+    icon         : 'fa-trash',
+    category     : 'manage',
+    defaults     : [
+        'unmonitor_in_media_manager' => self::DEFAULT_UNMONITOR_IN_MEDIA_MANAGER,
+        'skip_processed' => false,
+    ],
+    optionsSchema: [
+        [
+            'key'         => 'unmonitor_in_media_manager',
+            'type'        => 'checkbox',
+            'label'       => 'Unmonitor in Media Manager',
+            'description' => 'Trashed episodes are unmonitored in Sonarr, movies in Radarr, and whole albums in Lidarr, so they are not downloaded again, and a restore monitors them again. A file that cannot be unmonitored, such as some tracks of an album, is not trashed.',
+        ],
+    ],
+    mutatesFiles : true,
+    hiddenSharedOptions: ['update_version_tag'],
+    removesFiles : true,
+    showInTaskPicker: false,
+    notice: [
+        'message' => 'The title stays in its media manager, which may download the files again unless Unmonitor in Media Manager is on.',
+        'type' => 'warning',
+    ],
+)]
+class MoveToTrash extends AbstractBatchProcessor
+{
+    /** Off by default. Unmonitoring says the user does not want the item back, which is a choice per trash. */
+    public const bool DEFAULT_UNMONITOR_IN_MEDIA_MANAGER = false;
+
+    /** @var array<string, string> */
+    private array $deletedDirectories = [];
+
+    /**
+     * Why a file of this batch must stay in place, by `spl_object_id()` of its TaskRunFile.
+     * Per-run state on a memoized singleton, so {@see beforeBatch()} clears it.
+     *
+     * @var array<int, string>
+     */
+    private array $refusals = [];
+
+    /**
+     * The `media_files` id of each file whose unmonitor this batch recorded, by
+     * `spl_object_id()` of its TaskRunFile, and the files that reached the trash. Per-run
+     * state on a memoized singleton, so {@see beforeBatch()} clears both.
+     *
+     * @var array<int, int>
+     */
+    private array $unmonitoredFileIds = [];
+
+    /** @var array<int, string> The path each trashed file had, by `spl_object_id()`. */
+    private array $trashed = [];
+
+    public function __construct(
+        Config                          $config,
+        LoggerInterface                 $logger,
+        ResultHandler                   $resultHandler,
+        private readonly TrashFileMover $trashFileMover,
+        private readonly LibraryChangeBroadcaster $libraryChangeBroadcaster,
+        private readonly TitlePathResolver $titlePathResolver,
+        private readonly TrashUnmonitorCoordinator $unmonitor,
+        private readonly TaskRunOptions $taskRunOptions,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /** One batch per title, so a title's files are unmonitored together before any of them moves. */
+    #[\Override]
+    public function getDefaultBatchMode(): string
+    {
+        return BatchMode::TITLE;
+    }
+
+    /**
+     * Unmonitors what this batch trashes, title by title, before any file moves.
+     *
+     * The run's batch mode can differ from the default, so the files are grouped by title
+     * here rather than trusting the batch to hold one. A dry run reads the media manager and
+     * reports, and changes nothing.
+     */
+    #[\Override]
+    protected function beforeBatch(BatchContext $batch): void
+    {
+        $this->deletedDirectories = [];
+        $this->refusals = [];
+        $this->unmonitoredFileIds = [];
+        $this->trashed = [];
+
+        if (!(bool) $this->taskRunOptions->get('unmonitor_in_media_manager', self::DEFAULT_UNMONITOR_IN_MEDIA_MANAGER)) {
+            return;
+        }
+
+        /** @var array<string, array{titlePath: string, files: array<int, TaskRunFile>}> $byTitle */
+        $byTitle = [];
+        foreach ($batch->getTaskRunFiles() as $taskRunFile) {
+            // A file the trash refuses is never unmonitored, because it stays where it is.
+            $trashRefusal = $this->trashFileMover->refusalBeforeMove($taskRunFile->getRealPath());
+            if ($trashRefusal !== '') {
+                $this->refusals[spl_object_id($taskRunFile)] = $trashRefusal;
+                continue;
+            }
+            $titlePath = $this->titlePathFor($taskRunFile);
+            if ($titlePath === '') {
+                $this->refusals[spl_object_id($taskRunFile)] = 'Could not tell which title this file belongs to, so it cannot be unmonitored.';
+                continue;
+            }
+            $key = PathNormalizer::onDiskKey($titlePath);
+            $byTitle[$key]['titlePath'] = $titlePath;
+            $byTitle[$key]['files'][spl_object_id($taskRunFile)] = $taskRunFile;
+        }
+
+        foreach ($byTitle as $group) {
+            $this->unmonitorTitle($group['titlePath'], $group['files']);
+        }
+    }
+
+    #[\Override]
+    protected function afterBatch(BatchContext $batch): void
+    {
+        $removed = array_values($this->trashed);
+        $this->monitorAgainWhatStayed();
+        $directories = array_values($this->deletedDirectories);
+        $this->deletedDirectories = [];
+        if ($directories !== []) {
+            // Both halves are the run's master options, read live. The Delete dialog's two
+            // checkboxes post them, and each connection's Scan Requests choice then decides.
+            // A media manager rescan only marks the trashed files missing. The title stays
+            // managed there and may be downloaded again.
+            $this->libraryChangeBroadcaster->afterDelete(
+                $directories,
+                $this->runOptions->isAskConnectionsToRescan(),
+                $this->runOptions->isAskConnectionsToRescan(),
+                $removed,
+            );
+        }
+    }
+
+    /**
+     * Each trashed file is recorded in the library as it moves, so a run ended in the middle of
+     * a title leaves no file in the trash that the library still lists as live.
+     */
+    #[\Override]
+    protected function afterItemSuccess(TaskRunFile $taskRunFile, BatchContext $batch): void
+    {
+        if ($batch->getOutcome($taskRunFile)->changed ?? false) {
+            $batch->reconcileItem($taskRunFile);
+        }
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+        $this->logger->debug('processItem: ' . $realPath, LogCategory::forClass(self::class));
+
+        $refusal = $this->refusals[spl_object_id($taskRunFile)] ?? null;
+        if ($refusal !== null) {
+            return Result::runtimeFailure("Could not prepare the file for the trash\n" . $refusal);
+        }
+
+        $targetResult = $this->trashFileMover->resolveTarget($realPath, TrashFolder::of(self::class));
+        if ($targetResult->isFailure()) {
+            return Result::fileSystemFailure('Could not choose the trash destination')->withCause($targetResult);
+        }
+        $trashFile = $targetResult->getValue();
+
+        if ($this->runOptions->isDryRun()) {
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->trashReport($taskRunFile))->build());
+        }
+
+        // The trash move happens from here, so the file is claimed now rather than during
+        // the checks above.
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        $this->libraryChangeBroadcaster->removingFile($realPath, $this->runOptions->isAskConnectionsToRescan());
+        $moved = $this->trashFileMover->moveToTrash(
+            $realPath,
+            $trashFile,
+            $this->transferOptions('trash', $realPath),
+            new TrashRecordHint(mediaFileId: $taskRunFile->getMediaFileId() ?? 0),
+        );
+        if ($moved->isFailure()) {
+            $this->libraryChangeBroadcaster->filePutBack($realPath);
+            return Result::fileSystemFailure('Could not move the file to the trash')->withCause($moved);
+        }
+
+        $this->logger->verbose('The task succeeds.');
+        $this->trashed[spl_object_id($taskRunFile)] = $realPath;
+        $directory = dirname($realPath);
+        $this->deletedDirectories[$directory] = $directory;
+
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->report($this->trashReport($taskRunFile))
+                ->withOutput(new OutputFile($trashFile, OutputKind::Trash))
+                ->build(),
+        );
+    }
+
+    /** The trash move and the unmonitor this batch completed for the file. */
+    private function trashReport(TaskRunFile $file): FileReport
+    {
+        $report = FileReport::summary($this->runOptions->isDryRun() ? 'Would move to the trash' : 'Moved to the trash');
+        if (isset($this->unmonitoredFileIds[spl_object_id($file)])) {
+            $report = $report->withDetail(FileReportDetail::text('Unmonitored in the media manager'));
+        }
+        return $report;
+    }
+
+    /**
+     * Plans and applies one title's unmonitor, and refuses the files it could not cover.
+     *
+     * @param array<int, TaskRunFile> $files By `spl_object_id()`.
+     */
+    private function unmonitorTitle(string $titlePath, array $files): void
+    {
+        $plan = $this->unmonitor->plan($titlePath, array_map(
+            static fn(TaskRunFile $file): array => ['mediaFileId' => $file->getMediaFileId(), 'path' => $file->getRealPath()],
+            $files,
+        ));
+        foreach ($plan->notes as $note) {
+            $this->logger->verbose($note);
+        }
+        foreach ($plan->refusals as $key => $reason) {
+            $this->refusals[$key] = $reason;
+        }
+
+        if ($this->runOptions->isDryRun()) {
+            if ($plan->unmonitor !== [] && $plan->target !== null) {
+                $this->logger->verbose('Dry run: would unmonitor ' . $plan->target->value . ' ' . implode(', ', $plan->unmonitor) . '.');
+            }
+            return;
+        }
+
+        $applied = $this->unmonitor->apply($plan)->log($this->resultHandler, __METHOD__);
+        if ($applied->isFailure()) {
+            foreach (array_keys($files) as $key) {
+                $this->refusals[$key] ??= $applied->getMessage();
+            }
+            return;
+        }
+        if (!$applied->isSuccess()) {
+            return;
+        }
+        foreach ($plan->itemsByKey as $key => $items) {
+            $mediaFileId = $plan->mediaFileIds[$key] ?? null;
+            if ($items !== [] && $mediaFileId !== null && $mediaFileId > 0) {
+                $this->unmonitoredFileIds[$key] = $mediaFileId;
+            }
+        }
+    }
+
+    /**
+     * Forgets the unmonitor of each file that stayed in place, and monitors its items again.
+     *
+     * A file can pass every check and still stay, as when its move fails or another run holds
+     * it. Its unmonitor record would otherwise outlive it, because only a restore releases one.
+     */
+    private function monitorAgainWhatStayed(): void
+    {
+        $stayed = array_diff_key($this->unmonitoredFileIds, $this->trashed);
+        $this->unmonitoredFileIds = [];
+        $this->trashed = [];
+        foreach ($stayed as $mediaFileId) {
+            $undone = $this->unmonitor->afterRestore($mediaFileId, null)->log($this->resultHandler, __METHOD__);
+            if ($undone->isFailure()) {
+                continue;
+            }
+            $this->logger->info('Media file ' . $mediaFileId . ' stayed in place, so its unmonitor was undone. ' . $undone->getMessage());
+        }
+    }
+
+    /**
+     * The file's durable title path, or the one the library layout implies for a file the
+     * app has not recorded yet.
+     */
+    private function titlePathFor(TaskRunFile $taskRunFile): string
+    {
+        $titlePath = trim((string) $taskRunFile->getTitlePath());
+        if ($titlePath !== '') {
+            return $titlePath;
+        }
+
+        return trim($this->titlePathResolver->getTitlePath($taskRunFile->getRealPath()));
+    }
+}

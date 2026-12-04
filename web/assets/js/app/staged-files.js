@@ -1,0 +1,413 @@
+/**
+ * The Staged Files page: its filters, selection, row panels, and Accept and Reject.
+ *
+ * The server applies the task, run and search filters and the sort, and renders one page of
+ * rows. A filter or a sort here writes the content's hidden `data-staged-param` inputs,
+ * resets the page to the first, and asks the page root for its content again, so a filter,
+ * a sort, a page, a page size and a live refresh all fetch the same way. The selection covers the rows on the page and
+ * is pruned to them after every swap. Open panels are not kept, because the rows under them
+ * may have gone.
+ */
+
+import {requestJson} from "app/json-request";
+import {extractErrorMessage} from "app/core";
+import {countText, formatCount} from "app/count-formatter";
+import {registerActions} from "app/actions";
+import {format, formatStaged} from "app/byte-formatter";
+import {confirmAsk} from "app/confirm";
+import {openStagedOutputPreview} from "app/preview-modals";
+import {toast} from "app/toast";
+import {openMenu} from "app/menu-controller";
+
+/** How long typing rests before the search fetches, in ms. */
+const SEARCH_DELAY_MS = 250;
+
+/** @type {{selected: Set<string>}} */
+const state = {selected: new Set()};
+
+/** @type {number | null} */
+let searchTimer = null;
+
+/** @returns {HTMLElement | null} */
+function page() {
+    return document.getElementById("staged-files");
+}
+
+/** @returns {HTMLElement[]} */
+function rows() {
+    const root = page();
+    return root ? /** @type {HTMLElement[]} */ (Array.from(root.querySelectorAll("[data-staged-row]"))) : [];
+}
+
+/**
+ * The rows that can still take a decision. A row an Accept run covers is left out, because
+ * the server refuses a second decision on it.
+ *
+ * @returns {HTMLElement[]}
+ */
+function selectableRows() {
+    return rows().filter((row) => !row.classList.contains("is-accepting"));
+}
+
+/**
+ * Writes one filter into the content's hidden inputs, returns to the first page, and fetches
+ * the content for it.
+ *
+ * @param {Record<string, string>} values Input name to value, such as `{task: "split"}`.
+ */
+function refilter(values) {
+    const root = page();
+    if (!root) {
+        return;
+    }
+    Object.entries({...values, page: "1"}).forEach(([name, value]) => {
+        const input = root.querySelector(`[data-staged-param][name="${CSS.escape(name)}"]`);
+        if (input instanceof HTMLInputElement) {
+            input.value = value;
+        }
+    });
+    window.htmx?.trigger(root, "staged-refilter");
+}
+
+/** Checks the selected rows' boxes, sets the header box, and shows the bulk bar. */
+function syncSelection() {
+    const root = page();
+    if (!root) {
+        return;
+    }
+    const selectable = selectableRows();
+    let original = 0;
+    let output = 0;
+    rows().forEach((row) => {
+        const id = String(row.dataset.id || "");
+        const box = row.querySelector(".sf-row .sf-check");
+        const on = state.selected.has(id);
+        if (box instanceof HTMLInputElement) {
+            box.checked = on;
+        }
+        row.classList.toggle("is-selected", on);
+        if (on) {
+            original += Number(row.dataset.originalBytes || 0);
+            output += Number(row.dataset.outputBytes || 0);
+        }
+    });
+    const all = root.querySelector(".sf-list-head .sf-check");
+    if (all instanceof HTMLInputElement) {
+        const count = selectable.filter((row) => state.selected.has(String(row.dataset.id || ""))).length;
+        all.checked = selectable.length > 0 && count === selectable.length;
+        all.indeterminate = count > 0 && count < selectable.length;
+    }
+    const bulk = root.querySelector("[data-staged-bulk]");
+    if (bulk instanceof HTMLElement) {
+        bulk.hidden = state.selected.size === 0;
+        const count = bulk.querySelector("[data-bulk-count]");
+        if (count) {
+            count.textContent = state.selected.size + " selected";
+        }
+        const size = bulk.querySelector("[data-bulk-size]");
+        if (size) {
+            size.textContent = sizeChange(original, output);
+        }
+        const rejectButton = bulk.querySelector("[data-action='staged.reject-selected']");
+        if (rejectButton) {
+            const trashed = rejectGoesToTrash(selectedIds());
+            rejectButton.classList.toggle("bulk-bar-warning", trashed);
+            rejectButton.classList.toggle("bulk-bar-danger", !trashed);
+        }
+    }
+}
+
+/**
+ * Whether Reject moves every one of these rows' outputs to the trash, which comes back, so it
+ * warns rather than destroys. A row whose trash is not set has its outputs deleted.
+ *
+ * @param {string[]} ids
+ * @returns {boolean}
+ */
+function rejectGoesToTrash(ids) {
+    return ids.every((id) => page()?.querySelector(`[data-staged-row][data-id="${CSS.escape(id)}"]`)?.hasAttribute("data-trashed") === true);
+}
+
+/**
+ * Reject's question, which says where the outputs go: to the trash, or deleted and why, and for a
+ * selection of both kinds how many go each way.
+ *
+ * @param {string[]} ids
+ * @returns {string}
+ */
+function rejectMessage(ids) {
+    const deleted = ids.filter((id) => !rejectGoesToTrash([id])).length;
+    const one = ids.length === 1;
+    if (deleted === 0) {
+        return one
+            ? "The staged output goes to the trash. The original stays as it is."
+            : "The staged outputs go to the trash. The originals stay as they are.";
+    }
+    const why = deleted === 1
+        ? "deleted rather than moved to the trash, because no trash folder is set for it, or its trash folder is missing, not answering, or cannot be written."
+        : "deleted rather than moved to the trash, because no trash folder is set for them, or their trash folder is missing, not answering, or cannot be written.";
+    if (one) {
+        return "The staged output is " + why + " The original stays as it is.";
+    }
+    if (deleted === ids.length) {
+        return "The staged outputs are " + why + " The originals stay as they are.";
+    }
+    const kept = ids.length - deleted;
+    return (deleted === 1 ? "The output of 1 of these staged files is " : "The outputs of " + formatCount(deleted) + " of these staged files are ")
+        + why + " The other " + formatCount(kept) + (kept === 1 ? " goes" : " go") + " to the trash, and the originals stay as they are.";
+}
+
+/**
+ * The selection's size change, as the header states the page's: "5.51 GB → 3.65 GB · 66% · −1.86 GB".
+ *
+ * @param {number} original
+ * @param {number} output
+ * @returns {string}
+ */
+export function sizeChange(original, output) {
+    if (original <= 0) {
+        return "";
+    }
+    const diff = output - original;
+    return format(original) + " → " + format(output)
+        + " · " + Math.round(output / original * 100) + "%"
+        + " · " + (diff < 0 ? "−" : "+") + formatStaged(Math.abs(diff));
+}
+
+/** @param {Element} element @returns {HTMLElement | null} */
+function rowOf(element) {
+    const row = element.closest("[data-staged-row]");
+    return row instanceof HTMLElement ? row : null;
+}
+
+/**
+ * Opens one of a row's panels and closes the other. A second click closes it. Changes is
+ * fetched the first time it opens.
+ *
+ * @param {HTMLElement} button
+ */
+function togglePanel(button) {
+    const row = rowOf(button);
+    if (!row || button.getAttribute("aria-disabled") === "true") {
+        return;
+    }
+    const name = String(button.dataset.panel || "");
+    const open = button.getAttribute("aria-expanded") !== "true";
+    row.querySelectorAll(".sf-toggle").forEach((toggle) => {
+        const on = open && toggle instanceof HTMLElement && toggle.dataset.panel === name;
+        toggle.setAttribute("aria-expanded", on ? "true" : "false");
+        toggle.classList.toggle("btn--active", on);
+    });
+    row.querySelectorAll(".sf-fold").forEach((fold) => {
+        if (fold instanceof HTMLElement) {
+            fold.hidden = !(open && fold.dataset.panel === name);
+        }
+    });
+    row.classList.toggle("is-open", open);
+    if (open && name === "changes") {
+        const inner = row.querySelector("[data-changes-url]");
+        if (inner instanceof HTMLElement && inner.dataset.loaded !== "1" && window.htmx) {
+            inner.dataset.loaded = "1";
+            window.htmx.ajax("GET", String(inner.dataset.changesUrl || ""), {target: inner, swap: "innerHTML"});
+        }
+    }
+}
+
+/** @param {HTMLElement} button */
+function toggleRunMenu(button) {
+    const menu = button.parentElement?.querySelector(".sf-runs-menu");
+    if (!(menu instanceof HTMLElement)) {
+        return;
+    }
+    if (!menu.hidden) {
+        closeRunMenu();
+        return;
+    }
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    // The menu controller closes any other open menu and closes the run menu on a click
+    // outside the run filter. Escape closes it and returns focus to its button.
+    runMenuEscapeLayer = openMenu({element: menu, anchor: button.parentElement ?? button, dismiss: closeRunMenu, returnFocus: button});
+}
+
+/** @type {import("app/menu-controller").MenuHandle|null} */
+let runMenuEscapeLayer = null;
+
+function closeRunMenu() {
+    runMenuEscapeLayer?.release();
+    runMenuEscapeLayer = null;
+    const root = page();
+    const menu = root?.querySelector(".sf-runs-menu");
+    if (menu instanceof HTMLElement && !menu.hidden) {
+        menu.hidden = true;
+        root?.querySelector(".sf-runs .search-field-toggle")?.setAttribute("aria-expanded", "false");
+    }
+}
+
+/** Tells the page and the top bar to read the list again. */
+function refresh() {
+    document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true}));
+}
+
+/**
+ * The response's error message, or `fallback` when it has none.
+ *
+ * @param {import("app/json-request").JsonResult} response
+ * @param {string} fallback
+ * @returns {Promise<{ok: boolean, data: Record<string, unknown>, error: string}>}
+ */
+async function readReply(response, fallback) {
+    /** @type {{ok?: boolean, data?: Record<string, unknown>, error?: {message?: string} | string}} */
+    let body = {};
+    try {
+        body = response.data || {};
+    } catch {
+        body = {};
+    }
+    const error = extractErrorMessage(body, "");
+    return {ok: response.ok && body.ok === true, data: body.data || {}, error: error !== "" ? error : fallback};
+}
+
+/** @param {string[]} ids */
+async function accept(ids) {
+    if (ids.length === 0) {
+        return;
+    }
+    const reply = await readReply(await requestJson("/ui/staged/accept", {form: {ids: ids.join(",")}}), "The files were not accepted.");
+    if (!reply.ok) {
+        toast.error(reply.error);
+        return;
+    }
+    const jobs = Array.isArray(reply.data.job_ids) ? reply.data.job_ids : [];
+    toast.success("Accepting " + countText(ids.length, "file", "files")
+        + (jobs.length === 1 ? " as task #" + jobs[0] + "." : " in " + formatCount(jobs.length) + " tasks."));
+    ids.forEach((id) => {
+        state.selected.delete(id);
+        const row = page()?.querySelector(`[data-staged-row][data-id="${CSS.escape(id)}"]`);
+        if (row instanceof HTMLElement) {
+            row.classList.add("is-accepting");
+            row.querySelectorAll(".sf-check, .sf-accept, .sf-reject").forEach((control) => control.setAttribute("disabled", ""));
+        }
+    });
+    syncSelection();
+}
+
+/**
+ * Asks once for the whole selection, with Skip on Later Runs unchecked, then rejects.
+ *
+ * @param {string[]} ids
+ */
+async function reject(ids) {
+    if (ids.length === 0) {
+        return;
+    }
+    const tasks = new Set(ids.map((id) => page()?.querySelector(`[data-staged-row][data-id="${CSS.escape(id)}"] .sf-task-name`)?.textContent?.trim() || ""));
+    const taskName = tasks.size === 1 ? [...tasks][0] : "Their tasks";
+    const tone = rejectGoesToTrash(ids) ? "warning" : "danger";
+    const answer = await confirmAsk({
+        title: "Reject " + countText(ids.length, "staged file", "staged files"),
+        message: rejectMessage(ids),
+        detail: "With Skip on Later Runs, " + taskName + " passes over " + (ids.length === 1 ? "this file" : "these files")
+            + " until you allow " + (ids.length === 1 ? "it" : "them") + " again from the run's Skipped tab.",
+        variant: tone,
+        okLabel: "Reject",
+        okVariant: tone,
+        checkbox: {label: "Skip on Later Runs", checked: false},
+    });
+    if (!answer.confirmed) {
+        return;
+    }
+    const reply = await readReply(
+        await requestJson("/ui/staged/reject", {form: {ids: ids.join(","), skip: answer.checkboxChecked ? "1" : "0", trash_only: tone === "warning" ? "1" : "0"}}),
+        "The files were not rejected.",
+    );
+    if (!reply.ok) {
+        toast.error(reply.error);
+        refresh();
+        return;
+    }
+    ids.forEach((id) => state.selected.delete(id));
+    toast.success("Rejected " + countText(ids.length, "file.", "files."));
+    refresh();
+}
+
+/** @returns {string[]} */
+function selectedIds() {
+    return [...state.selected];
+}
+
+/** Keeps the selection to the rows on the page and draws it, on load and after each swap. */
+function installStagedFiles() {
+    const ids = new Set(rows().map((row) => String(row.dataset.id || "")));
+    state.selected = new Set([...state.selected].filter((id) => ids.has(id)));
+    syncSelection();
+}
+
+document.addEventListener("htmx:afterSwap", (event) => {
+    const target = /** @type {CustomEvent} */ (event).detail?.target;
+    if (target instanceof HTMLElement && target.id === "staged-files") {
+        installStagedFiles();
+    }
+});
+
+registerActions({
+    "staged.filter-task": (element) => refilter({task: String(element.dataset.task || "")}),
+    "staged.filter-run": (element, event) => {
+        event.preventDefault();
+        closeRunMenu();
+        refilter({job: String(element.dataset.job || "")});
+    },
+    "staged.toggle-runs": (element) => toggleRunMenu(element),
+    "staged.sort": (element) => refilter({sort: String(element.dataset.sort || ""), dir: String(element.dataset.dir || "")}),
+    "staged.search": () => {
+        if (searchTimer !== null) {
+            window.clearTimeout(searchTimer);
+        }
+        searchTimer = window.setTimeout(() => {
+            searchTimer = null;
+            refilter({});
+        }, SEARCH_DELAY_MS);
+    },
+    "staged.select": (element) => {
+        const row = rowOf(element);
+        const id = String(row?.dataset.id || "");
+        if (id !== "" && element instanceof HTMLInputElement) {
+            if (element.checked) {
+                state.selected.add(id);
+            } else {
+                state.selected.delete(id);
+            }
+        }
+        syncSelection();
+    },
+    "staged.select-all": (element) => {
+        const on = element instanceof HTMLInputElement && element.checked;
+        selectableRows().forEach((row) => {
+            const id = String(row.dataset.id || "");
+            if (on) {
+                state.selected.add(id);
+            } else {
+                state.selected.delete(id);
+            }
+        });
+        syncSelection();
+    },
+    "staged.clear": () => {
+        state.selected.clear();
+        syncSelection();
+    },
+    "staged.toggle-panel": (element) => togglePanel(element),
+    "staged.accept": (element) => void accept([String(rowOf(element)?.dataset.id || "")].filter((id) => id !== "")),
+    "staged.reject": (element) => void reject([String(rowOf(element)?.dataset.id || "")].filter((id) => id !== "")),
+    "staged.accept-selected": () => void accept(selectedIds()),
+    "staged.reject-selected": () => void reject(selectedIds()),
+    "staged.play": (element) => openStagedOutputPreview(
+        Number(element.dataset.id || 0),
+        Number(element.dataset.index || 0),
+        String(element.dataset.ext || ""),
+        String(element.dataset.label || ""),
+        Number(element.dataset.offset || 0),
+    ),
+});
+
+export {installStagedFiles, state as stagedFilesState, SEARCH_DELAY_MS};

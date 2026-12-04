@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Unparsed Files",
+  "category": "Metadata",
+  "description": "Finds files whose name Tabularr could not read.",
+  "keywords": ["unrecognized", "classification", "naming"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_file",
+        "field": "parse_state",
+        "operator": "eq",
+        "values": [
+          "Unparsed"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,438 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution\Models;
+
+use App\Core\Utils\CountFormatter;
+use App\Library\FileUse\FileUseCause;
+use App\Tasks\Batch\Models\ProcessState;
+use Override;
+
+/**
+ * Immutable per-run accounting summary a task hands back to the worker, so the worker,
+ * which is the single lifecycle authority, can mark terminal status.
+ *
+ * It carries the canonical counts. The execution-resolution triple is
+ * `evaluated` + `skipped` + `failed` == `total`, and `changed`, `matched` and
+ * `wouldChange` are orthogonal effect subsets of `evaluated`. A library scan is the exception,
+ * because its `changed` counts the rows it marked missing, which its files total does not.
+ *
+ * Terminal lifecycle derivation lives here alone. A run that reached normal finalization
+ * is `Completed`, or `CompletedWithErrors` when one or more items failed.
+ * `JobLifecycle::Failed` is a run-level fatal and is not derived here. It belongs to the
+ * worker's separate no-summary fatal-boundary path.
+ *
+ * It is the counts-derived {@see TaskOutcome}: the status and closing sentence the worker
+ * reads off it are the interface's two methods. {@see SystemTaskOutcome} is the other
+ * implementation, for a task with no per-item accounting.
+ *
+ * Two optional inputs exist for the run whose numbers are honest and still misleading, and
+ * both were added for the library scan.
+ *
+ * `$closingSentence` is a sentence the task worked out for itself, and it supersedes the
+ * counts wording. A scan that could not open a directory has to say so where the user reads
+ * results, and "Completed: no files were found in the selected location" is arithmetically
+ * correct and wrong. The counts are not lost with it: the worker persists them
+ * separately and the dashboard renders them beside this line.
+ *
+ * `$scopeIncomplete` says the run did not cover everything it was asked to. It is not a
+ * failure, because what it could reach it handled correctly, and it is not a no-op, so it
+ * does not touch {@see terminalLifecycle()}. It makes the run {@see notable()} and is what
+ * {@see \App\Tasks\Execution\TaskWorkerService} reads to close the job at warning level
+ * with its message preserved. That is the engine's existing completed-with-warning shape,
+ * the same one {@see accomplishedNothingBecauseFilesWereBusy()} already used.
+ */
+final readonly class TaskRunSummary implements TaskOutcome
+{
+    /** The failure count sentence, `12 files failed (0 checked of 12).`. */
+    private const string FAILURE_COUNT_SENTENCE = '/^[\d,]+ files? failed \(.*\)\.$/';
+
+    /** The failure count sentence before it named files, `Finished with 12 error(s) (0 checked of 12).`. */
+    private const string LEGACY_FAILURE_COUNT_SENTENCE = '/^Finished with [\d,]+ error\(s\) \(.*\)\.$/';
+
+    public function __construct(
+        public int $total,
+        public int $evaluated,
+        public int $failed,
+        public int $skipped,
+        public int $changed,
+        public int $matched = 0,
+        public int $wouldChange = 0,
+        public int $scopeFileCount = 0,
+        public int $deferred = 0,
+        public ?string $closingSentence = null,
+        public bool $scopeIncomplete = false,
+        public int $readOnly = 0,
+        public int $outsideLibrary = 0,
+        /** @var array<string, int> */
+        public array $deferredCauses = [],
+        public int $runTimeLimitReachedSeconds = 0,
+        public int $notReached = 0,
+        public bool $repeatsAutomatically = false,
+        /** @var array<string, int> Files skipped because a safety policy protects them, by its name. */
+        public array $protectedBy = [],
+        /** @var list<string> The files the run named and could not see, which are not among the counts. */
+        public array $unseenFiles = [],
+        /** What the task adds after the sentence of the counts. */
+        public string $closingNote = '',
+        /** Whether the task queued its deferred files again by itself. */
+        public bool $deferredRetried = false,
+    ) {}
+
+    /** The same counts under a sentence the task worked out for itself. */
+    public function withClosingSentence(string $sentence): self
+    {
+        return clone($this, ['closingSentence' => $sentence]);
+    }
+
+    /**
+     * The same run with each named file it could not see counted as failed and named in the
+     * sentence. A person who typed the path learns that nothing was done with it.
+     */
+    public function failingUnseenFiles(): self
+    {
+        if ($this->unseenFiles === []) {
+            return $this;
+        }
+        $one = count($this->unseenFiles) === 1;
+        $sentence = sprintf(
+            'Named %s not found: %s. %s missing or not %s, or a folder above %s is closed to this account.',
+            $one ? 'file' : 'files',
+            implode(', ', $this->unseenFiles),
+            $one ? 'It is' : 'They are',
+            $one ? 'a file' : 'files',
+            $one ? 'it' : 'them',
+        );
+
+        return clone($this, [
+            'total' => $this->total + count($this->unseenFiles),
+            'failed' => $this->failed + count($this->unseenFiles),
+            'closingSentence' => $this->total > 0 ? $sentence . ' ' . $this->terminalMessage() : $sentence,
+            'unseenFiles' => [],
+        ]);
+    }
+
+    /**
+     * Whether a stored run message is the failure count sentence {@see terminalMessage()}
+     * writes, in its current wording or the `Finished with 1 error(s)` wording runs still
+     * hold. That sentence repeats the counts, so the Task Dashboard shows the run's leading
+     * failure reason in its place.
+     */
+    public static function isFailureCountSentence(?string $message): bool
+    {
+        $message = trim($message ?? '');
+
+        return preg_match(self::FAILURE_COUNT_SENTENCE, $message) === 1
+            || preg_match(self::LEGACY_FAILURE_COUNT_SENTENCE, $message) === 1;
+    }
+
+    /**
+     * Build the summary from the in-memory batch tally.
+     */
+    public static function fromProcessState(ProcessState $state, bool $repeatsAutomatically = false): self
+    {
+        return new self(
+            total         : $state->getTotalItems(),
+            evaluated     : $state->getTotalEvaluated(),
+            failed        : $state->getTotalFailed(),
+            skipped       : $state->getTotalSkipped(),
+            changed       : $state->getTotalChanged(),
+            matched       : $state->getTotalMatched(),
+            wouldChange   : $state->getTotalWouldChange(),
+            scopeFileCount: $state->getScopeFileCount(),
+            deferred      : $state->getTotalDeferred(),
+            readOnly      : $state->getTotalSkippedReadOnly(),
+            outsideLibrary: $state->getTotalSkippedOutsideLibrary(),
+            deferredCauses: $state->getDeferredCauses(),
+            runTimeLimitReachedSeconds: $state->getRunTimeLimitReachedSeconds(),
+            notReached: $state->getTotalSkippedRunTimeLimit(),
+            repeatsAutomatically: $repeatsAutomatically,
+            protectedBy: $state->getProtectedBy(),
+            unseenFiles: $state->getUnseenFiles(),
+            closingNote: $state->getClosingNote(),
+            deferredRetried: $state->deferredRetried(),
+        );
+    }
+
+    /**
+     * Whether this run finished having accomplished nothing because it could not get at
+     * the files, every candidate blocked by a file use check.
+     *
+     * The case this exists for is a Servarr import, or any other writer, still holding the
+     * only file in scope. Every item defers and the run's counts become
+     * `0 checked, 1 skipped of 1`, which is arithmetically identical to a filter that
+     * matched nothing and is reported as such. It is not an error, so it is not
+     * `CompletedWithErrors`. It is a run that must happen again, and saying so is the
+     * whole point.
+     *
+     * It is deliberately narrow. A run that checked 400 files and deferred 3 did its job,
+     * and the deferrals are reported as a count without coloring the run.
+     */
+    public function accomplishedNothingBecauseFilesWereBusy(): bool
+    {
+        return $this->failed === 0
+            && $this->evaluated === 0
+            && $this->deferred > 0;
+    }
+
+    /**
+     * Whether this run finished having accomplished nothing because it was not allowed to
+     * write any of the files it found.
+     *
+     * It is the read-only twin of {@see accomplishedNothingBecauseFilesWereBusy()} and
+     * exists for the same reason. Both produce `0 checked, N skipped of N`, which is
+     * arithmetically identical to a filter that matched nothing, and a user who turned the
+     * setting on last month has no way to connect the two. This run will not succeed on a
+     * retry, which is the one thing that separates it from a deferral.
+     *
+     * It is as narrow as its twin. A run that checked 400 files and skipped 3 did its job,
+     * and those 3 are reported as a count inside the skip total.
+     */
+    public function accomplishedNothingBecauseTheLibraryIsReadOnly(): bool
+    {
+        return $this->failed === 0
+            && $this->evaluated === 0
+            && $this->readOnly > 0;
+    }
+
+    /**
+     * Whether this run finished having accomplished nothing because every file it found is
+     * outside every library.
+     *
+     * It is the third twin of {@see accomplishedNothingBecauseFilesWereBusy()}, as narrow as
+     * the other two. Like read only, it reads the same way on every retry until the folder is
+     * added as a library.
+     */
+    public function accomplishedNothingBecauseFilesAreOutsideEveryLibrary(): bool
+    {
+        return $this->failed === 0
+            && $this->evaluated === 0
+            && $this->outsideLibrary > 0;
+    }
+
+    /**
+     * Whether this run finished having accomplished nothing because a title tag safety policy
+     * protects the files it found. It is the fourth twin, as narrow as the other three.
+     */
+    public function accomplishedNothingBecauseFilesAreProtected(): bool
+    {
+        return $this->failed === 0
+            && $this->evaluated === 0
+            && $this->protectedBy !== [];
+    }
+
+    /**
+     * Derived from the counts: a run that changed something, would have changed something,
+     * hit an item failure, or got at nothing because every file was busy. A run that only
+     * examined files is not notable. That is the no-change scan and the empty filter, which
+     * a history page has nothing to say about.
+     */
+    #[Override]
+    public function notable(): bool
+    {
+        return $this->runTimeLimitReachedSeconds > 0
+            || $this->changed > 0
+            || $this->failed > 0
+            || $this->wouldChange > 0
+            || $this->scopeIncomplete
+            || $this->accomplishedNothingBecauseFilesWereBusy()
+            || $this->accomplishedNothingBecauseTheLibraryIsReadOnly()
+            || $this->accomplishedNothingBecauseFilesAreOutsideEveryLibrary()
+            || $this->accomplishedNothingBecauseFilesAreProtected();
+    }
+
+    /**
+     * Terminal lifecycle for a run that reached normal finalization:
+     * `CompletedWithErrors` when any item failed, else `Completed`.
+     */
+    public function terminalLifecycle(): JobLifecycle
+    {
+        if ($this->runTimeLimitReachedSeconds > 0) {
+            return JobLifecycle::Failed;
+        }
+        return $this->failed > 0 ? JobLifecycle::CompletedWithErrors : JobLifecycle::Completed;
+    }
+
+    /** The terminal lifecycle's persisted string value. */
+    #[Override]
+    public function terminalStatus(): string
+    {
+        return $this->terminalLifecycle()->value;
+    }
+
+    /**
+     * Human message for markFinished() and the final progress event. The presentation
+     * layer applies profile-aware wording, so this is the neutral fallback the worker uses
+     * for the terminal progress event and the log footer.
+     */
+    #[Override]
+    public function terminalMessage(): string
+    {
+        if ($this->runTimeLimitReachedSeconds > 0) {
+            return 'Stopped after ' . \App\Core\Utils\DurationWords::format($this->runTimeLimitReachedSeconds)
+                . ', the time limit per run, with ' . $this->evaluated . ' of ' . $this->total . ' files done.';
+        }
+        // First, and unconditionally: a task that worked out its own sentence has said
+        // what it wants said, and every branch below is a paraphrase of the counts it
+        // already knows about. The library scan is why. Its stats carry things no counter
+        // can express, such as a directory it could not open or a folder that vanished,
+        // and until this existed the sentence it built was handed to the worker as a
+        // Result message the worker never read.
+        if ($this->closingSentence !== null && trim($this->closingSentence) !== '') {
+            return trim($this->closingSentence);
+        }
+
+        if ($this->failed > 0) {
+            return $this->noted(sprintf('%s (%s).', CountFormatter::withNoun($this->failed, 'file failed', 'files failed'), $this->describeBreakdown()));
+        }
+
+        // Before the generic "Completed: …": a run that got at nothing because every file
+        // was busy must not open with the word Completed. It reads as success, and the
+        // counts behind it are indistinguishable from a filter that matched nothing. That
+        // is how a Sonarr import skipping its own target file went unnoticed in
+        // production for so long.
+        if ($this->accomplishedNothingBecauseFilesWereBusy()) {
+            // A file that waits for its Detailed MediaInfo is free, and what its run does next
+            // follows who started the run and the Detailed MediaInfo setting, which the
+            // sentence on the file's own row says.
+            if (array_keys($this->deferredCauses) === [FileUseCause::DetailedMediaInfo->value]) {
+                return $this->deferred === 1
+                    ? 'Nothing was processed: 1 file waits for its Detailed MediaInfo. The row of the file in this run says what to do.'
+                    : 'Nothing was processed: ' . CountFormatter::format($this->deferred) . ' files wait for their Detailed MediaInfo. The row of each file in this run says what to do.';
+            }
+            $them = $this->deferred === 1 ? 'it' : 'them';
+            return sprintf(
+                'Nothing was processed: %s deferred %s. %s',
+                CountFormatter::withNoun($this->deferred, 'file was', 'files were'),
+                $this->deferralExplanation(),
+                match (true) {
+                    $this->deferredRetried => 'Tabularr tries ' . $them . ' again by itself once ' . ($this->deferred === 1 ? 'it is' : 'they are') . ' free.',
+                    $this->repeatsAutomatically => 'The next scheduled run retries ' . $them . '.',
+                    default => 'Retry ' . $them . ' from the task list once ' . ($this->deferred === 1 ? 'it is' : 'they are') . ' free.',
+                },
+            );
+        }
+
+        // The same reasoning one branch up, for the run that was not allowed to write
+        // anything it found. It reads as an empty filter otherwise, and unlike a deferral
+        // it will read that way again on every retry.
+        if ($this->accomplishedNothingBecauseTheLibraryIsReadOnly()) {
+            return sprintf(
+                'Nothing was processed: library access is read only, so %s skipped.',
+                CountFormatter::withNoun($this->readOnly, 'file was', 'files were'),
+            );
+        }
+
+        // A file outside every library has no identity to record a run against, so it is
+        // skipped, and the sentence names the fix.
+        if ($this->accomplishedNothingBecauseFilesAreOutsideEveryLibrary()) {
+            return sprintf(
+                'Nothing was processed: %s outside every library, so %s skipped. Add the folder as a library to process it.',
+                CountFormatter::withNoun($this->outsideLibrary, 'file is', 'files are'),
+                $this->outsideLibrary === 1 ? 'it was' : 'they were',
+            );
+        }
+
+        // Like read only, it reads the same way on every retry until the policy changes.
+        if ($this->accomplishedNothingBecauseFilesAreProtected()) {
+            $protected = array_sum($this->protectedBy);
+
+            return sprintf(
+                'Nothing was processed: %s protected by %s, so %s skipped.',
+                CountFormatter::withNoun($protected, 'file is', 'files are'),
+                $this->policyNames(),
+                $protected === 1 ? 'it was' : 'they were',
+            );
+        }
+
+        if ($this->total === 0) {
+            if ($this->scopeFileCount > 0) {
+                return sprintf(
+                    'Completed: %s found, but none matched this task\'s input rules.',
+                    CountFormatter::withNoun($this->scopeFileCount, 'file was', 'files were'),
+                );
+            }
+            return 'Completed: no files were found in the selected location.';
+        }
+
+        return $this->noted(sprintf('Completed: %s.', $this->describeBreakdown()));
+    }
+
+    private function noted(string $sentence): string
+    {
+        return $this->closingNote === '' ? $sentence : $sentence . ' ' . $this->closingNote;
+    }
+
+    /**
+     * Names the check that withheld the files. One check reads as a clause on its own, and
+     * several keep their counts, since no single clause is true of every file.
+     */
+    private function deferralExplanation(): string
+    {
+        $entries = FileUseCause::phrasedCounts($this->deferredCauses);
+        $one = $this->deferred === 1;
+        if ($entries === []) {
+            return 'because another program was using ' . ($one ? 'it' : 'them');
+        }
+        if (count($entries) === 1) {
+            $phrase = $entries[0]['phrase'];
+            return str_starts_with($phrase, 'with ')
+                ? 'because ' . ($one ? 'it has ' : 'they have ') . substr($phrase, strlen('with '))
+                : 'because ' . ($one ? 'it is ' : 'they are ') . $phrase;
+        }
+        return 'because other programs may be using them (' . FileUseCause::formatCounts($this->deferredCauses) . ')';
+    }
+
+    /** The policies that protect the run's files, as `the safety policies "A" and "B"`. */
+    private function policyNames(): string
+    {
+        $names = array_map(static fn(int|string $name): string => '"' . $name . '"', array_keys($this->protectedBy));
+        $last = array_pop($names);
+
+        return $names === []
+            ? 'the safety policy ' . $last
+            : 'the safety policies ' . implode(', ', $names) . (count($names) > 1 ? ',' : '') . ' and ' . $last;
+    }
+
+    /**
+     * Compact "N checked, N changed, N matches, N skipped of TOTAL" phrase shared by the
+     * success and failure messages.
+     */
+    private function describeBreakdown(): string
+    {
+        $parts = [$this->evaluated . ' checked'];
+        if ($this->changed > 0) {
+            $parts[] = $this->changed . ' changed';
+        }
+        if ($this->wouldChange > 0) {
+            $parts[] = $this->wouldChange . ' would change';
+        }
+        if ($this->matched > 0) {
+            $parts[] = $this->matched . ' matches';
+        }
+        if ($this->skipped > 0) {
+            // The named subsets ride inside the skip count they belong to, rather than as
+            // further numbers that would not add up against the total.
+            $reasons = [];
+            if ($this->deferred > 0) {
+                $breakdown = FileUseCause::formatCounts($this->deferredCauses);
+                $reasons[] = $this->deferred . ' deferred' . ($breakdown === '' ? '' : ': ' . $breakdown);
+            }
+            if ($this->readOnly > 0) {
+                $reasons[] = $this->readOnly . ' read only';
+            }
+            if ($this->outsideLibrary > 0) {
+                $reasons[] = $this->outsideLibrary . ' outside every library';
+            }
+            foreach ($this->protectedBy as $policy => $count) {
+                $reasons[] = $count . ' protected by "' . $policy . '"';
+            }
+            $parts[] = $reasons === []
+                ? $this->skipped . ' skipped'
+                : sprintf('%d skipped (%s)', $this->skipped, implode(', ', $reasons));
+        }
+
+        return implode(', ', $parts) . ' of ' . $this->total;
+    }
+}

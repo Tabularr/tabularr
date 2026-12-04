@@ -1,0 +1,350 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\Core\Utils\DateFormatter;
+use App\Core\Utils\DbClock;
+use App\Scheduling\ScheduledTaskLauncher;
+use App\Tasks\Execution\History\BlockedFileCounts;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskResultSnapshot;
+use App\Tasks\Jobs\ReviewSource;
+use App\Tasks\Jobs\TaskHistorySummary;
+use App\Tasks\Jobs\TaskJob;
+use App\Web\Config\Icon;
+use App\Web\Models\TaskFailureReasons;
+use App\Web\Models\TaskRunGroup;
+use App\Web\Models\TaskRunLinks;
+
+/** Presents dashboard runs without retaining per-render data. */
+final class TaskDashboardRowPresenter
+{
+    /**
+     * Reads the run's stored snapshot, then its task's current snapshot, then the defaults.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function snapshotForJob(TaskJob $job, array $resultSnapshots): TaskResultSnapshot
+    {
+        return TaskResultSnapshot::ofJob($job, $resultSnapshots[$job->taskKey] ?? null);
+    }
+
+    /**
+     * Treats an unknown task as writing files so library access fails closed.
+     * @param array<string, bool> $writingTasks
+     */
+    public function jobWritesFiles(string $taskKey, array $writingTasks): bool
+    {
+        return (bool) ($writingTasks[$taskKey] ?? true);
+    }
+
+    /**
+     * Refuses a retry when the library is read only and the task writes files.
+     * @param array<string, bool> $writingTasks
+     */
+    public function retryRefused(string $taskKey, bool $readOnlyNow, array $writingTasks): bool
+    {
+        return $readOnlyNow && $this->jobWritesFiles($taskKey, $writingTasks);
+    }
+
+    /**
+     * Summarizes the run using the profile and wording it ran with.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function resultSummary(TaskJob $job, array $resultSnapshots, TaskResultPresenter $resultPresenter, int $staged = 0, ?BlockedFileCounts $blocked = null): string
+    {
+        $snapshot = $this->snapshotForJob($job, $resultSnapshots);
+        return $resultPresenter->summaryForJob($job, $snapshot->profile, $snapshot->wording, $staged, $blocked);
+    }
+
+    /**
+     * Splits the result summary into clauses for the narrow results column.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     * @return list<string>
+     */
+    public function resultSummaryLines(TaskJob $job, array $resultSnapshots, TaskResultPresenter $resultPresenter, int $staged = 0, ?BlockedFileCounts $blocked = null): array
+    {
+        $snapshot = $this->snapshotForJob($job, $resultSnapshots);
+        return $resultPresenter->summaryPartsForJob($job, $snapshot->profile, $snapshot->wording, $staged, $blocked);
+    }
+
+    /**
+     * Returns the status class and label, including a pending cancellation.
+     * @return array{string, string}
+     */
+    public function normalizeStatus(string $raw, ?string $cancelRequestedAt): array
+    {
+        if ($cancelRequestedAt !== null && $raw === 'running') {
+            return ['cancel_requested', JobLifecycle::CancelRequested->label()];
+        }
+        return [$raw, JobLifecycle::tryFrom($raw)?->label() ?? ucfirst($raw)];
+    }
+
+    /**
+     * Builds outcome segments, with neutral empty terminal runs and full successful system runs.
+     * @return list<array{class: string, percent: float}>
+     */
+    public function breakdown(
+        int $total,
+        int $evaluated,
+        int $changed,
+        int $matched,
+        int $wouldChange,
+        int $fail,
+        int $skip,
+        string $jobStatus,
+        TaskResultProfile $profile,
+        BlockedFileCounts $blocked = new BlockedFileCounts(),
+    ): array {
+        $total = max(0, $total);
+        $isTerminal = !JobLifecycle::isUnfinishedStatus($jobStatus);
+
+        // System-profile tasks have no per-item accounting, so their success is not a
+        // tally and a completed run shows a full accent bar rather than the neutral
+        // "empty" track item-accounting tasks get or the all-neutral bar the general
+        // path would build from their incidental discovery counts. This holds whether
+        // or not the run discovered files: a completed system scan that walked 600k
+        // files is still a success, not 600k neutral items. Failed and canceled system
+        // runs fall through to the per-item path below, which yields the neutral empty
+        // track for them.
+        if ($isTerminal
+            && $profile === TaskResultProfile::System
+            && in_array($jobStatus, ['completed', 'completed_with_errors'], true)
+        ) {
+            return [['class' => 'td-breakdown-ok', 'percent' => 100.0]];
+        }
+
+        if ($total === 0) {
+            return $isTerminal ? [['class' => 'td-breakdown-none', 'percent' => 100.0]] : [];
+        }
+
+        $positive = match ($profile) {
+            TaskResultProfile::Finder => $matched,
+            // Metadata counts like Mutation. `changed` is the same column and means the
+            // same thing, that the intended change was accomplished, and only the wording
+            // of the sentence beside the bar differs.
+            TaskResultProfile::Metadata,
+            TaskResultProfile::Mutation => $changed + $wouldChange,
+            TaskResultProfile::Inspection,
+            TaskResultProfile::System => 0,
+        };
+        $positive = min($total, max(0, $positive));
+        $failed = min($total - $positive, max(0, $fail));
+        $skipped = min($total - $positive - $failed, max(0, $skip));
+        $neutral = min(
+            $total - $positive - $failed - $skipped,
+            max(0, $evaluated - $positive - $failed),
+        );
+        $blockedSkipped = min($skipped, $blocked->skipped);
+        $blockedUnchanged = min($neutral, $blocked->unchanged);
+        $blockedTotal = $blockedSkipped + $blockedUnchanged;
+        $pct = static fn(int $n): float => ($n / $total) * 100;
+
+        return [
+            ['class' => 'td-breakdown-ok', 'percent' => $pct($positive)],
+            ['class' => 'td-breakdown-neutral', 'percent' => $pct($neutral - $blockedUnchanged)],
+            ['class' => 'td-breakdown-fail', 'percent' => $pct($failed)],
+            ...($blockedTotal > 0 ? [['class' => 'td-breakdown-blocked', 'percent' => $pct($blockedTotal)]] : []),
+            ['class' => 'td-breakdown-skip', 'percent' => $pct($skipped - $blockedSkipped)],
+        ];
+    }
+
+    /** Formats elapsed time between persisted timestamps, using the current time for an unfinished run. */
+    public function duration(?string $started, ?string $finished): string
+    {
+        $secs = $this->seconds($started, $finished);
+        if ($secs === null) {
+            return '-';
+        }
+        if ($secs < 60) {
+            return $secs . 's';
+        }
+        if ($secs < 3600) {
+            return floor($secs / 60) . 'm ' . ($secs % 60) . 's';
+        }
+        return floor($secs / 3600) . 'h ' . floor(($secs % 3600) / 60) . 'm';
+    }
+
+    /**
+     * How many seconds a run took, or has run so far when it has not finished, or null for a run
+     * with no readable start.
+     *
+     * The running card renders it so the browser counts on from it, which keeps the count right
+     * when the browser's clock and the server's differ.
+     */
+    public function seconds(?string $started, ?string $finished): ?int
+    {
+        if ($started === null || $started === '') {
+            return null;
+        }
+        $start = DbClock::parse($started);
+        $end = ($finished !== null && $finished !== '') ? DbClock::parse($finished) : time();
+        if ($start === null || $end === null) {
+            return null;
+        }
+        return max(0, $end - $start);
+    }
+
+    /** Removes verbose lines and display prefixes from a log line. */
+    public function cleanLog(?string $line): string
+    {
+        if ($line === null || $line === '') {
+            return '';
+        }
+        if (preg_match('/^\s*\[(VERBOSE|DEBUG)\]/i', $line)) {
+            return '';
+        }
+        // The prefix rule itself lives in TaskMessageText, shared with the error message
+        // below, so both strip the same `[LibraryScanSystemTask] [LibraryScanner]` prefixes.
+        return TaskMessageText::forDisplay($line);
+    }
+
+    /**
+     * The closing line a finished system task shows above its folders, or '' when the row
+     * shows none there.
+     *
+     * A system task such as a targeted scan says how it ended only in its closing line, which
+     * can read "Completed, but the Bulk Delete Guard stopped this scan", so its row shows that
+     * line first and its folders after it. A file task's closing line repeats the Results
+     * column, a running task's line is its progress, and a line the status or the notice
+     * already says would be said twice, so none of those is shown here.
+     */
+    public function closingLineBeforeFolders(TaskJob $job, string $statusLabel, bool $systemTask, string $notice): string
+    {
+        if (!$systemTask || $job->targetPaths === [] || JobLifecycle::isUnfinishedStatus($job->status)) {
+            return '';
+        }
+        $line = $this->cleanLog($job->latestLogLine);
+
+        return self::repeats($line, $statusLabel, $notice) ? '' : $line;
+    }
+
+    /**
+     * The gray line under the title of a row with no folders to list: a running run's last
+     * line, which is its progress, or a finished run's closing line, or '' when that closing
+     * line says only what the status or the notice above it already says. A run that completed
+     * with errors keeps its closing line as the notice, so the gray line under it said the same
+     * sentence a second time.
+     */
+    public function lastLine(TaskJob $job, string $statusLabel, string $notice): string
+    {
+        $line = $this->cleanLog($job->latestLogLine);
+        if (JobLifecycle::isUnfinishedStatus($job->status)) {
+            return $line;
+        }
+
+        return self::repeats($line, $statusLabel, $notice) ? '' : $line;
+    }
+
+    /** Whether a closing line is empty or says only what the status or the notice says. */
+    private static function repeats(string $line, string $statusLabel, string $notice): bool
+    {
+        $bare = static fn(string $text): string => mb_strtolower(rtrim(trim($text), '.'));
+
+        return $line === '' || $bare($line) === $bare($statusLabel) || ($notice !== '' && $bare($line) === $bare($notice));
+    }
+
+    /** Returns the catch-up badge when a missed schedule launched the run. */
+    public function catchUpBadge(TaskJob $job): string
+    {
+        if ($job->origin !== ScheduledTaskLauncher::TRIGGER_CATCHUP) {
+            return '';
+        }
+
+        return Badge::html('Catch-up', attributes: ['title' => 'A scheduled run that was missed while Tabularr was not running.']);
+    }
+
+    /** Returns the dry run badge when the run was launched in dry run mode. */
+    public function dryRunBadge(TaskJob $job): string
+    {
+        if (!$job->isDryRun()) {
+            return '';
+        }
+
+        return Badge::html('Dry run', BadgeTone::Info, icon: Icon::RunDry, attributes: ['title' => 'This run reported what it would do and changed no file.']);
+    }
+
+    /**
+     * Reads the result profile from the run's resolved snapshot.
+     * @param array<string, TaskResultSnapshot> $resultSnapshots
+     */
+    public function profileForJob(TaskJob $job, array $resultSnapshots): TaskResultProfile
+    {
+        return $this->snapshotForJob($job, $resultSnapshots)->profile;
+    }
+
+    /** Returns the reviewed badge with the review source, timestamp and retry link. */
+    public function reviewedBadge(TaskJob $job, ?DateFormatter $dateFormatter, TaskRunLinks $runLinks): string
+    {
+        if (!$job->isReviewed()) {
+            return '';
+        }
+        $source = $job->reviewSource ?? ReviewSource::Manual;
+        $title = $source->badgeTitle($job->reviewedAt, $dateFormatter, $runLinks->firstRetryOf($job->id));
+
+        return Badge::html('Reviewed', icon: Icon::Reviewed, attributes: ['title' => $title]);
+    }
+
+    /** Returns a button that opens another run in the monitor. */
+    public function runLink(int $jobId): string
+    {
+        return '<button class="btn btn--link" type="button" title="Open run #' . (int) $jobId . '"'
+        . ' data-action="task-monitor.open-task" data-job-id="' . (int) $jobId . '">#' . (int) $jobId . '</button>';
+    }
+
+    /**
+     * Returns the cleaned error or notice, substituting a file failure reason when available.
+     * @return array{error: string, notice: string}
+     */
+    public function rowMessages(TaskJob $job, TaskFailureReasons $failureReasons): array
+    {
+        [$jobStatus] = $this->normalizeStatus($job->status, $job->cancelRequestedAt);
+        $error = $jobStatus === 'failed' ? TaskMessageText::forDisplay($job->errorMessage) : '';
+        $notice = $error === '' && $jobStatus !== 'canceled' ? TaskMessageText::forDisplay($job->errorMessage) : '';
+        $failureReason = $failureReasons->describe($job->id);
+        if ($failureReason !== null) {
+            $error = $error !== '' ? $failureReason : '';
+            $notice = $notice !== '' ? $failureReason : '';
+        }
+
+        return ['error' => $error, 'notice' => $notice];
+    }
+
+    /**
+     * The longest error a history row shows before it cuts the rest, far past the few sentences a
+     * failed run writes, so only a dump of a tool's output is cut.
+     */
+    public const int ERROR_LINE_LIMIT = 600;
+
+    /**
+     * A failed run's message as its history row shows it: whole, because a scan that stopped says
+     * at its end which library's first scan did not finish, or cut with an ellipsis past
+     * {@see self::ERROR_LINE_LIMIT} characters. The row's title and its Copy button hold all of it.
+     */
+    public function errorLine(string $error): string
+    {
+        return mb_strlen($error) > self::ERROR_LINE_LIMIT ? rtrim(mb_substr($error, 0, self::ERROR_LINE_LIMIT)) . '…' : $error;
+    }
+
+    /**
+     * Groups adjacent error runs by their displayed message.
+     * @param array<int, TaskJob> $jobs
+     * @return list<TaskRunGroup>
+     */
+    public function historyRows(array $jobs, TaskFailureReasons $failureReasons): array
+    {
+        return TaskRunGroup::adjacent($jobs, function (TaskJob $job) use ($failureReasons): string {
+            $messages = $this->rowMessages($job, $failureReasons);
+
+            return $messages['error'] !== '' ? $messages['error'] : $messages['notice'];
+        });
+    }
+
+    /** Returns the summary count for a lifecycle or filter key. */
+    public function summaryCount(string $key, TaskHistorySummary $summary): int
+    {
+        return $summary->count($key);
+    }
+}

@@ -1,0 +1,67 @@
+/* The popover: a floating panel of other content, such as the color picker, a form or a
+   jump list with a header and a search. A floating list of actions or choices is a `menu`
+   instead, and a list inside a popover is one too.
+
+   The box positions itself, because a feature sets only its width. It hangs under the
+   start edge of its positioned parent, `popover--end` under the end edge, `popover--above`
+   over the parent, and `popover--fixed` in the viewport for a script to place. */
+
+/* Box */
+.popover {
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    left: 0;
+    z-index: var(--z-popover);
+    padding: var(--space-6) var(--space-7);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 var(--radius-lg) 24px var(--shadow);
+}
+
+/* A popover's lists keep their scrollbar in view, as a menu's do. */
+@supports selector(::-webkit-scrollbar) {
+    .popover {
+        --scrollbar-width: auto;
+        --scrollbar-color: auto;
+    }
+}
+
+.popover[hidden] {
+    display: none;
+}
+
+/* Placement */
+.popover--end {
+    left: auto;
+    right: 0;
+}
+
+.popover--above {
+    top: auto;
+    bottom: calc(100% + var(--space-2));
+    box-shadow: 0 calc(-1 * var(--radius-lg)) 24px var(--shadow);
+}
+
+/* The script writes the edges it places by, such as the task chip popup's left and bottom,
+   so the box sets none. It sits over a dialog, which is where most of them open. */
+.popover--fixed {
+    position: fixed;
+    inset: auto;
+    z-index: var(--z-ctx-submenu);
+}
+
+/* Padding */
+/* A small panel whose content sets its own rhythm: the color picker, the settings search,
+   the Bulk Rename save form. */
+.popover--sm {
+    padding: var(--space-4);
+}
+
+/* A panel of sections that each carry their own padding and rules, such as the path bar's
+   jump lists and the task chip popup. Its rows reach the edges, so it clips them to its
+   corners. */
+.popover--flush {
+    padding: 0;
+    overflow: hidden;
+}

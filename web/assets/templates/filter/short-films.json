@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Short Films",
+  "category": "Movies",
+  "description": "Finds movies with a positive duration shorter than 40 minutes.",
+  "keywords": ["runtime", "length", "shorts"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "duration",
+        "operator": "lt",
+        "values": [
+          "40m"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "duration",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

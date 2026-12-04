@@ -1,0 +1,33 @@
+/* The credit beside a metadata provider's images or data: a muted line naming what came from
+   it, then its mark, linked where the provider's terms ask for a link. `App\Web\Presenters\ProviderCredit` draws every one. The mark keeps its own colors
+   and proportions and stays smaller than the app's marks, as TMDB's terms require. */
+
+.provider-credit {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.provider-credit-logo {
+    display: block;
+    height: 10px;
+    width: auto;
+}
+
+.provider-credit-name {
+    font-weight: 600;
+}
+
+.provider-credit-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.provider-credit-link:hover,
+.provider-credit-link:focus-visible {
+    color: var(--accent-text);
+}

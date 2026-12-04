@@ -1,0 +1,38 @@
+/* Key caps: the keys that run a command, each drawn as a key with a raised bottom edge, a `+`
+   between the keys of one chord and "or" between two chords. Settings → Keyboard and the
+   shortcuts dialog draw them through the `KeyCaps` presenter, and `app/key-caps` builds the
+   same markup in a script. */
+
+.key-caps {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.key-caps-chord {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.key-caps-key {
+    display: inline-block;
+    min-width: 24px;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--ctl-border);
+    border-bottom-width: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--ctl-bg);
+    color: var(--text-emphasis);
+    font-size: var(--text-caption);
+    line-height: 1.4;
+    text-align: center;
+}
+
+.key-caps-plus,
+.key-caps-or,
+.key-caps-none {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}

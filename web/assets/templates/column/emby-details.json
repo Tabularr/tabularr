@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Emby Details",
+  "category": "Emby",
+  "description": "Shows the Emby library, title, ratings, genres, collections, and editions of each file.",
+  "keywords": [
+    "media server",
+    "collections",
+    "editions"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.library_title",
+      "label": "Library",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.title",
+      "label": "Emby Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.year",
+      "label": "Year",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.content_rating",
+      "label": "Rating",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.studio",
+      "label": "Studio",
+      "width": "150px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.genres",
+      "label": "Genres",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.collections",
+      "label": "Collections",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_title.rating_audience",
+      "label": "Audience",
+      "width": "90px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_entry.title",
+      "label": "Episode",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "emby_file.edition_title",
+      "label": "Edition",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

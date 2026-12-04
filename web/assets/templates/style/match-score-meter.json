@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Match Score Meter",
+  "category": "Metadata",
+  "description": "Shows how sure a metadata provider's match is as a five-segment meter, with the number on hover.",
+  "keywords": [
+    "TheTVDB",
+    "TMDB",
+    "confidence",
+    "battery"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "msm",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "match_score"
+          },
+          {
+            "source": "themoviedb_title",
+            "field": "match_score"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "meter",
+            "number": false,
+            "from": "0",
+            "to": "1",
+            "scale": [
+              "style-red",
+              "warning-icon",
+              "style-green"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

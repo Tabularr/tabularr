@@ -1,0 +1,167 @@
+{
+  "_comment": "Shared title-template parity cases. Run through the PHP renderer (App\\Tasks\\TrackEdit\\TitleFormat\\TrackTitleTemplate) and the JS renderer (web/assets/js/app/title-template.js renderTemplate). context is keyed by token id with ALREADY-RESOLVED values (the display maps run upstream), so codec values here are post-map (UTF-8 -> SRT, MLP FBA -> TrueHD).",
+  "cases": [
+    {
+      "name": "plain language",
+      "template": "{language_name}",
+      "context": {"language_name": "English"},
+      "expected": "English"
+    },
+    {
+      "name": "language with properties merged",
+      "template": "{language_name} ({properties})",
+      "context": {"language_name": "English", "properties": "Forced SDH"},
+      "expected": "English (Forced SDH)"
+    },
+    {
+      "name": "empty properties inside parens are cleaned",
+      "template": "{language_name} ({properties})",
+      "context": {"language_name": "English", "properties": ""},
+      "expected": "English"
+    },
+    {
+      "name": "empty properties inside brackets are cleaned",
+      "template": "{language_name} [{properties}]",
+      "context": {"language_name": "English", "properties": ""},
+      "expected": "English"
+    },
+    {
+      "name": "dangling dash separator with empty language",
+      "template": "{language_name} - {properties}",
+      "context": {"language_name": "", "properties": "SDH"},
+      "expected": "SDH"
+    },
+    {
+      "name": "dangling dash separator at the end",
+      "template": "{language_name} - {properties}",
+      "context": {"language_name": "English", "properties": ""},
+      "expected": "English"
+    },
+    {
+      "name": "pipe separator both sides empty",
+      "template": "{language_name} | {properties}",
+      "context": {"language_name": "", "properties": ""},
+      "expected": ""
+    },
+    {
+      "name": "middot separator strips trailing",
+      "template": "{properties} · {codec}",
+      "context": {"properties": "SDH", "codec": ""},
+      "expected": "SDH"
+    },
+    {
+      "name": "codec full plus channels",
+      "template": "{codec_full} {channels}",
+      "context": {"codec_full": "DTS-HD MA", "channels": "5.1"},
+      "expected": "DTS-HD MA 5.1"
+    },
+    {
+      "name": "mined codec UTF-8 resolved to SRT inside parens",
+      "template": "{language_name} ({codec})",
+      "context": {"language_name": "English", "codec": "SRT"},
+      "expected": "English (SRT)"
+    },
+    {
+      "name": "mined codec MLP FBA resolved to TrueHD",
+      "template": "{codec} {channels}",
+      "context": {"codec": "TrueHD", "channels": "7.1"},
+      "expected": "TrueHD 7.1"
+    },
+    {
+      "name": "und language renders empty",
+      "template": "{language_name}",
+      "context": {"language_name": ""},
+      "expected": ""
+    },
+    {
+      "name": "regional es-419 display name",
+      "template": "{language_name}",
+      "context": {"language_name": "Spanish (Latin America)"},
+      "expected": "Spanish (Latin America)"
+    },
+    {
+      "name": "properties only",
+      "template": "{properties}",
+      "context": {"properties": "Commentary"},
+      "expected": "Commentary"
+    },
+    {
+      "name": "collapse runs of whitespace",
+      "template": "{language_name}    {codec}",
+      "context": {"language_name": "English", "codec": "AC-3"},
+      "expected": "English AC-3"
+    },
+    {
+      "name": "missing token key renders empty",
+      "template": "{language_name} {hdr}",
+      "context": {"language_name": "English"},
+      "expected": "English"
+    },
+    {
+      "name": "full audio combo",
+      "template": "{language_name} {codec_full} {channels}",
+      "context": {"language_name": "Japanese", "codec_full": "FLAC", "channels": "2.0"},
+      "expected": "Japanese FLAC 2.0"
+    },
+    {
+      "name": "non-empty bracket preserved",
+      "template": "{language_name} ({codec})",
+      "context": {"language_name": "English", "codec": "PGS"},
+      "expected": "English (PGS)"
+    },
+    {
+      "name": "literal text without tokens is unchanged",
+      "template": "SDH",
+      "context": {},
+      "expected": "SDH"
+    },
+    {
+      "name": "position and language",
+      "template": "{language_name} #{position}",
+      "context": {"language_name": "English", "position": "2"},
+      "expected": "English #2"
+    },
+    {
+      "name": "or-chain properties win over language",
+      "template": "{properties|language_name}",
+      "context": {"properties": "SDH", "language_name": "English"},
+      "expected": "SDH"
+    },
+    {
+      "name": "or-chain falls back to language when properties empty",
+      "template": "{properties|language_name}",
+      "context": {"properties": "", "language_name": "English"},
+      "expected": "English"
+    },
+    {
+      "name": "or-chain both empty renders empty",
+      "template": "{properties|language_name}",
+      "context": {"properties": "", "language_name": ""},
+      "expected": ""
+    },
+    {
+      "name": "or-chain accepts whitespace around the pipe",
+      "template": "{properties | language_name}",
+      "context": {"properties": "", "language_name": "English"},
+      "expected": "English"
+    },
+    {
+      "name": "or-chain three alternatives",
+      "template": "{properties|codec|language_name}",
+      "context": {"properties": "", "codec": "PGS", "language_name": "English"},
+      "expected": "PGS"
+    },
+    {
+      "name": "pipe between brace pairs is a literal separator not an or-chain",
+      "template": "{properties}|{language_name}",
+      "context": {"properties": "SDH", "language_name": "English"},
+      "expected": "SDH|English"
+    },
+    {
+      "name": "forced SDH properties beat language in or-chain",
+      "template": "{properties|language_name}",
+      "context": {"properties": "Forced SDH", "language_name": "English"},
+      "expected": "Forced SDH"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+#!/bin/sh
+#
+# The data root is never deleted here, on remove or on purge.
+#
+# /var/lib/tabularr holds the library database, and deleting someone's library
+# because they ran `apt purge` is not recoverable. The Windows uninstaller makes the same
+# promise in its confirmation text. Debian policy has purge remove configuration, and that
+# rule is written for a config file rather than for a multi-gigabyte SQLite database that
+# lives beside one. The data is kept and the script says so.
+
+set -e
+
+DATA_ROOT=/var/lib/tabularr
+# What deb-systemd-invoke asks before it stops a service.
+POLICY=/usr/sbin/policy-rc.d
+
+# Says where the data is and how to delete it. The tabularr account is left in place too,
+# because deleting it would orphan every file under the data root, and a later reinstall would
+# hand those files to whatever uid the name gets next.
+data_is_kept() {
+    if [ -d "$DATA_ROOT" ]; then
+        echo "Tabularr was removed. Your library database, settings, and logs are still"
+        echo "in $DATA_ROOT, so a later install picks them up again. Your media"
+        echo "files were not touched."
+        echo "To delete the database, settings, and logs as well, which cannot be undone:"
+        echo "    sudo rm -r $DATA_ROOT"
+    fi
+}
+
+# Says that the server still runs, when prerm's stop did not end it. deb-systemd-invoke does
+# nothing when policy-rc.d forbids the stop, as debhelper's scripts do too, so the server goes on
+# from files dpkg has deleted, holds its port, and answers no page.
+server_still_runs() {
+    [ -d /run/systemd/system ] || return 0
+    systemctl is-active --quiet tabularr.service 2>/dev/null || return 0
+    status=0
+    if [ -x "$POLICY" ]; then
+        "$POLICY" tabularr.service stop >/dev/null 2>&1 || status=$?
+    fi
+    if [ "$status" = 101 ]; then
+        echo "Tabularr Server still runs from the files that were removed, because"
+        echo "/usr/sbin/policy-rc.d on this computer allowed no service to stop. This"
+        echo "command stops it:"
+    else
+        echo "Tabularr Server still runs from the files that were removed. This command"
+        echo "stops it:"
+    fi
+    echo "    sudo systemctl stop tabularr"
+}
+
+case "$1" in
+remove)
+    # Mask rather than disable. Masking is what deb-systemd-helper reads back on a
+    # reinstall, and it is the half postinst's `unmask` completes. A plain
+    # `systemctl disable` here could not be told later from the admin disabling the service,
+    # and the reinstall would leave it stopped.
+    if [ -x /usr/bin/deb-systemd-helper ]; then
+        deb-systemd-helper mask tabularr.service >/dev/null || true
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+
+    # Nothing generated is left in /opt to delete. The rendered Caddyfile lives in the data
+    # root, which is preserved across remove and purge like every other file there. The
+    # rmdir stays, because dpkg leaves the directory behind whenever anything remains in it
+    # and an empty /opt/tabularr is litter.
+    rmdir --ignore-fail-on-non-empty /opt/tabularr 2>/dev/null || true
+
+    # `apt remove` is the command a person runs first, so it says where the data is too.
+    data_is_kept
+    server_still_runs
+    ;;
+
+purge)
+    # Drop the recorded enablement state, then unmask. A purge is the one point where the
+    # admin's decision stops being true of anything, so a later install starts from the
+    # default rather than inheriting a decision about a package that is gone.
+    if [ -x /usr/bin/deb-systemd-helper ]; then
+        deb-systemd-helper purge tabularr.service >/dev/null || true
+        deb-systemd-helper unmask tabularr.service >/dev/null || true
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+
+    data_is_kept
+    server_still_runs
+    ;;
+esac
+
+exit 0

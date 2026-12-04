@@ -1,0 +1,99 @@
+{
+    "product": "sonarr",
+    "case": "quality-profile",
+    "product_version": "4.0.19.3007",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "ServarrQualityProfileClient REFUSES a profile carrying a key outside ServarrTypeMeta::qualityProfileKeys — it returns null and the scores are lost. Replaying this payload is what proves that list still matches the product.",
+    "trimmed": {
+        "/items": 19,
+        "/formatItems": 199
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://sonarr.fixture/api/v3/qualityprofile/7",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:40 GMT"
+        },
+        "body": {
+            "name": "Any (no upgrade)",
+            "upgradeAllowed": false,
+            "cutoff": 1,
+            "items": [
+                {
+                    "quality": {
+                        "id": 0,
+                        "name": "Unknown",
+                        "source": "unknown",
+                        "resolution": 0
+                    },
+                    "items": [],
+                    "allowed": false
+                },
+                {
+                    "quality": {
+                        "id": 1,
+                        "name": "SDTV",
+                        "source": "television",
+                        "resolution": 480
+                    },
+                    "items": [],
+                    "allowed": true
+                },
+                {
+                    "name": "WEB 480p",
+                    "items": [
+                        {
+                            "quality": {
+                                "id": 12,
+                                "name": "WEBRip-480p",
+                                "source": "webRip",
+                                "resolution": 480
+                            },
+                            "items": [],
+                            "allowed": true
+                        },
+                        {
+                            "quality": {
+                                "id": 8,
+                                "name": "WEBDL-480p",
+                                "source": "web",
+                                "resolution": 480
+                            },
+                            "items": [],
+                            "allowed": true
+                        }
+                    ],
+                    "allowed": true,
+                    "id": 1000
+                }
+            ],
+            "minFormatScore": 1000,
+            "cutoffFormatScore": 0,
+            "minUpgradeFormatScore": 1,
+            "formatItems": [
+                {
+                    "format": 224,
+                    "name": "WiTH BSL",
+                    "score": -10000
+                },
+                {
+                    "format": 223,
+                    "name": "WiTH BASL",
+                    "score": -10000
+                },
+                {
+                    "format": 222,
+                    "name": "WiTH ASL",
+                    "score": -10000
+                }
+            ],
+            "id": 7
+        }
+    }
+}

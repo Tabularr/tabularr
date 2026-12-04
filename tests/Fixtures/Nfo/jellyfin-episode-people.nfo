@@ -1,0 +1,58 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <plot />
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-26 03:36:50</dateadded>
+  <title>Serenity</title>
+  <director>Joss Whedon</director>
+  <writer>Joss Whedon</writer>
+  <writer>Tim Minear</writer>
+  <credits>Joss Whedon</credits>
+  <credits>Tim Minear</credits>
+  <year>2002</year>
+  <runtime>23</runtime>
+  <art />
+  <actor>
+    <name>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</name>
+    <role>BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Alan Tudyk</name>
+    <role>Hoban &lt;Wash&gt; Washburne &amp; co</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Björk Guðmundsdóttir</name>
+    <role>Self</role>
+    <type>GuestStar</type>
+  </actor>
+  <actor>
+    <name>Gareth Davies</name>
+    <type>Producer</type>
+  </actor>
+  <actor>
+    <name>Gina Torres</name>
+    <role>Zoë Washburne</role>
+    <type>Actor</type>
+    <thumb>/config/metadata/People/G/Gina Torres/folder.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Nathan Fillion</name>
+    <role>Malcolm "Mal" Reynolds</role>
+    <type>Actor</type>
+  </actor>
+  <actor>
+    <name>Ron Glass</name>
+    <type>GuestStar</type>
+  </actor>
+  <actor>
+    <name>渡辺 信一郎</name>
+    <role>監督</role>
+    <type>Actor</type>
+  </actor>
+  <showtitle>Firefly (2002)</showtitle>
+  <episode>1</episode>
+  <season>1</season>
+  <aired>2026-06-16</aired>
+</episodedetails>

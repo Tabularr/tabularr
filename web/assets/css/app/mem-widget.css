@@ -1,0 +1,433 @@
+/* Memory diagnostic widget (topbar, top-right). The widget is one button, which opens the panel
+   from a press anywhere on it as the System Menu's button does, and the panel beside it. */
+.mem-widget {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.mem-widget-toggle {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: var(--topbar-control-height);
+    gap: var(--space-3);
+    background: var(--topbar-bg);
+    border: 1px solid var(--topbar-btn-border);
+    border-radius: var(--radius-lg);
+    padding: 5px var(--space-5);
+    font: inherit;
+    font-size: var(--text-label);
+    line-height: 1;
+    color: var(--topbar-text);
+    -webkit-user-select: none;
+    user-select: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mem-widget-toggle.is-open,
+.mem-widget-toggle:hover {
+    color: var(--topbar-btn-text-hover);
+    background: var(--topbar-btn-bg-hover);
+    border-color: var(--topbar-btn-border-hover);
+}
+
+.mem-widget-icon {
+    width: var(--topbar-icon-width);
+    line-height: 1;
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* The figure sits against the icon at its own width. */
+.mem-widget-summary {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The dash a host with no reading in hand shows keeps the width of a usual reading, such as
+   260 MB, so the figure that replaces it moves nothing beside it. The partial carries `hx-get`
+   only then. */
+.mem-widget-summary[hx-get] {
+    min-width: 6ch;
+}
+
+.mem-widget-toggle:focus-visible {
+    outline: 2px solid var(--topbar-btn-focus-ring);
+    outline-offset: 2px;
+}
+
+/* The panel is a `popover popover--end` under the toggle. */
+.mem-widget-panel {
+    /* The panel is absolutely positioned, so it would shrink to its narrowest content and
+       wrap the release button and Auto-release onto two lines. A set width holds both on one
+       line, and the total with its ceiling, at every figure up to four digits. */
+    width: min(360px, calc(100vw - var(--space-7) * 2));
+    max-width: min(360px, calc(100vw - var(--space-7) * 2));
+    /* .mem-widget sets nowrap so the collapsed summary stays on one line; the panel's
+       prose inherits it and would otherwise run off in a single line, widening the
+       document rather than the visibly-capped panel. */
+    white-space: normal;
+    /* The panel hangs off a STICKY topbar, so anything past the fold is unreachable:
+       it scrolls away with the bar instead of extending the page. With the breakdown
+       on it runs well past 1100px, which is taller than a laptop viewport. Cap it at
+       what is left below the topbar and let the panel scroll itself.
+       overscroll-behavior stops a flick at the end of the list from scrolling the page
+       underneath, which reads as the panel jumping away from the cursor. */
+    max-height: calc(100vh - var(--topbar-height) - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    /* The swatches for the breakdown's stacked bar and its row keys, from the
+       categorical series palette in tokens.css. The remainder is the neutral gray,
+       because it is what could not be attributed. */
+    --mem-swatch-1: var(--series-1);
+    --mem-swatch-2: var(--series-2);
+    --mem-swatch-3: var(--series-3);
+    --mem-swatch-4: var(--series-4);
+    --mem-swatch-5: var(--series-5);
+    --mem-swatch-6: var(--series-6);
+    --mem-swatch-rest: var(--neutral);
+}
+
+/* The breakdown adds a list of component rows whose labels run as long as "SQLite
+   page cache, tabularr.db", plus a paragraph per row behind a disclosure. The
+   panel widens only when that list is present, rather than leaving the common
+   collapsed-summary panel oversized for everyone.
+
+   It is keyed off `has-components`, which app/widgets sets after each swap into the
+   panel, because the panel element lives in layout.php while the breakdown is decided
+   per request inside the swapped-in partial.
+
+   It is `width` rather than `max-width`. The panel is absolutely positioned, so it
+   is sized shrink-to-fit from its content's preferred width, and prose that is
+   allowed to wrap prefers the narrowest box it can get. Raising max-width alone
+   measured no change, and the panel stayed pinned to its narrowest content. */
+.mem-widget-panel.has-components {
+    width: min(500px, calc(100vw - var(--space-7) * 2));
+    max-width: min(500px, calc(100vw - var(--space-7) * 2));
+}
+
+
+.mem-processes {
+    margin-top: var(--space-6);
+}
+
+/* One section shape for the whole panel: a small uppercase label, in the voice the
+   process table's header row uses, with the section's own headline number on the
+   right. The rule above the label is the only divider the panel draws. */
+.mem-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin: var(--space-7) 0 var(--space-3);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border);
+}
+
+.mem-section-head--sub {
+    margin-top: var(--space-6);
+    padding-top: 0;
+    border-top: 0;
+}
+
+.mem-subhead {
+    margin: 0;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-emphasis);
+}
+
+.mem-subhead--sub {
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.mem-section-value {
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A line of short facts under a section, such as peak, now and limit, or the
+   runtime versions. Dots separate the items rather than a table, because none of
+   them needs a row of its own and four one-word rows read as filler. */
+.mem-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-micro);
+    line-height: 1.4;
+    color: var(--text-muted);
+}
+
+.mem-meta > span + span::before {
+    content: "\00B7";
+    margin-right: var(--space-4);
+    color: var(--text-muted);
+}
+
+/* An item that takes the whole line. The item after it starts a new line and
+   carries no separator, because a dot at the start of a line punctuates nothing. */
+.mem-meta-line {
+    flex-basis: 100%;
+}
+
+.mem-meta > .mem-meta-line + span::before {
+    content: none;
+    margin-right: 0;
+}
+
+.mem-runtime {
+    margin-top: var(--space-6);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--border);
+}
+
+/* The app-wide total, which is the headline the per-process table breaks down. */
+.mem-total {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+}
+
+/* Two lines of text beside the total are centered on its one line, because a baseline would
+   leave the second line hanging below the figure. */
+.mem-total--two-lines {
+    align-items: center;
+}
+
+.mem-total-value {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+
+.mem-total-label {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+/* The ceiling the total is measured against, on a line of its own under the process count,
+   one step quieter, because it qualifies the label rather than competing with the headline
+   value. The figure never parts from its words. */
+.mem-total-ceiling {
+    display: block;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* Per-process breakdown: one row per measured process, the web server's in the primary color. */
+.mem-row-self td {
+    color: var(--text-emphasis);
+}
+
+.mem-process-detail {
+    color: var(--text-muted);
+    margin-left: var(--space-2);
+}
+
+.mem-note {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    line-height: 1.4;
+    margin: var(--space-2) 0 0;
+}
+
+/* Web server breakdown (behind general.memory_breakdown)
+   One stacked bar of the measured slices plus the remainder, then one row per
+   slice keyed to its segment by a swatch. Configured ceilings sit in a second,
+   quieter group with a hollow dashed swatch: a limit is not a reading and must
+   not look like one. */
+.mem-stack {
+    margin: 0 0 var(--space-4);
+}
+
+.mem-stack > .progress__segment {
+    min-width: 2px;
+}
+
+.mem-components {
+    display: flex;
+    flex-direction: column;
+}
+
+.mem-component {
+    margin: 0;
+}
+
+/* The row is a five-column grid holding the swatch, the label, the size, the share
+   and the disclosure chevron, so that every size and every share lands on the same
+   vertical line whatever the label's length. A ceiling row carries no share and lets
+   the size span its column. */
+.mem-component-row {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto 3em 10px;
+    align-items: center;
+    column-gap: var(--space-4);
+    margin: 0 calc(-1 * var(--space-3));
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--text-label);
+    color: var(--text-emphasis);
+    list-style: none;
+}
+
+.mem-component-row::-webkit-details-marker {
+    display: none;
+}
+
+summary.mem-component-row {
+    cursor: pointer;
+}
+
+summary.mem-component-row:hover {
+    background: var(--bg-hover);
+}
+
+/* The disclosure chevron points right when the note is folded and down when it is
+   open. Only a summary gets one, because a static row has nothing to disclose. */
+summary.mem-component-row::after {
+    content: "";
+    width: 5px;
+    height: 5px;
+    margin-left: auto;
+    border-right: 1.5px solid var(--text-muted);
+    border-bottom: 1.5px solid var(--text-muted);
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+}
+
+.mem-component[open] > summary.mem-component-row::after {
+    transform: rotate(45deg);
+}
+
+.mem-component-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-xs);
+    background: var(--mem-swatch, transparent);
+}
+
+.mem-component-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mem-component-bytes {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.mem-component-share {
+    text-align: right;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.mem-component-remainder .mem-component-label,
+.mem-component-remainder .mem-component-bytes {
+    color: var(--text);
+}
+
+.mem-component-note {
+    margin: 0 0 var(--space-3);
+    /* Indent under the label, past the swatch column and its gap. */
+    padding: 0 var(--space-6) 0 calc(10px + var(--space-4));
+    font-size: var(--text-caption);
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+/* A ceiling is not a reading, and it is styled so that it is not mistaken for
+   measured usage. */
+.mem-component-tag {
+    font-size: var(--text-micro);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--warning-text);
+}
+
+.mem-component-ceiling .mem-component-swatch {
+    box-sizing: border-box;
+    background: transparent;
+    border: 1px dashed var(--warning);
+}
+
+.mem-component-ceiling .mem-component-bytes {
+    grid-column: 3 / 5;
+    color: var(--text);
+}
+
+.mem-note-caveat {
+    color: var(--text-muted);
+    margin-top: var(--space-5);
+}
+
+/* The PHP-only fallback omits every other app process, which is a material limit rather
+   than the RSS total's ordinary measurement note. */
+.mem-note-caveat--warning {
+    color: var(--warning-text);
+}
+
+/* The manual page-cache release and the auto-release toggle, which is the
+   memory.auto_release_enabled knob the General settings page carries. The button is
+   a plain `.btn .btn--sm`, because the neutral variant is the quiet one and
+   redeclaring the --ctl-* roles here is how a component drifts away from the rest of
+   the app one token at a time. The switch is the shared `.switch` from switch.css. */
+.mem-release {
+    margin-top: var(--space-7);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border);
+}
+
+.mem-release-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.mem-auto-release {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    white-space: nowrap;
+}
+
+.mem-release-result {
+    margin-top: var(--space-3);
+}
+
+@media (width < 960px) {
+    /* Shedding priority 1: the figure and the chevron go, and the panel holds the figure.
+       The toggle covers the icon, so the widget is one icon button, as wide as it is tall. */
+    .mem-widget {
+        justify-content: center;
+        width: var(--topbar-control-height);
+        padding: 0;
+    }
+
+    .mem-widget-summary,
+    .mem-widget-toggle i {
+        display: none;
+    }
+
+    .mem-widget-toggle {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        border-radius: inherit;
+    }
+}

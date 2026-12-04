@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Repack Releases",
+  "category": "Releases",
+  "description": "Finds releases marked repack.",
+  "keywords": ["corrected", "reissue", "flags"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "repack",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

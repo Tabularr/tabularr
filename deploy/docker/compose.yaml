@@ -1,0 +1,51 @@
+# Tabularr in Docker. Copy this file into a folder of its own, change the media line, and run
+# this in that folder:
+#
+#   docker compose up -d
+#
+# Then open http://localhost:7676 right away, because the first person who opens it sets up its
+# sign-in in Setup.
+#
+# Guide: https://tabularr.com/guides/getting-started/install-with-docker
+# docs/PACKAGING.md "The compose file" says why each setting is what it is.
+
+services:
+  tabularr:
+    # The published image. A build of your own goes here by its own name, such as tabularr:dev.
+    image: ghcr.io/tabularr/tabularr:latest
+    container_name: tabularr
+
+    # Listens on IPv4 only, so nobody on the internet reaches it over IPv6.
+    ports:
+      - "0.0.0.0:7676:7676"
+
+    # The account it runs as, in place of PUID and PGID below. Set one of the two.
+    # user: "568:568"
+
+    volumes:
+      # Tabularr's settings, databases, and logs. A folder of yours works too, such as ./data:/data
+      - tabularr-data:/data
+      # Your media folder. Remove the # and put your own folder before the colon.
+      # - /srv/media:/media
+
+    # Gives running tasks time to finish before Docker stops the container.
+    stop_grace_period: 45s
+
+    # Starts Tabularr again after the host reboots.
+    restart: unless-stopped
+
+    environment:
+      # Keeps Shut Down in the app's menu down until you restart the container.
+      TABULARR_STAY_DOWN: "1"
+      # PUID and PGID: the account that owns your media. `stat -c '%u %g' /srv/media` prints both.
+      # PUID: "1000"
+      # PGID: "1000"
+      # Makes a new install ask for a claim code, which the log prints, before anyone can use it.
+      # It works only before the first start. https://tabularr.com/guides/getting-started/claim-code
+      # TABULARR_CLAIM_CODE: "1"
+
+    # The image starts its own init, so Docker adds no second one.
+    init: false
+
+volumes:
+  tabularr-data:

@@ -1,0 +1,380 @@
+/* Edit Subtitles, step 2's frame around the video: the list that folds to a rail, the size
+   switch at the end of the title row, and where the video, its controls, the options and the
+   cues go at each size.
+
+   The sizes are fixed. Only the cues take the room a taller or wider window adds. Small puts
+   the video in a column at the right with the controls and the options under it, Large puts
+   it above the cues with the controls beside it, and Hidden leaves the cues the panel. The
+   options keep one width at the right in all three. `app/subtitle-step-layout` sets
+   `data-video-size` and `app/subtitle-step-options` sets `data-options-open`. */
+
+/* The list, folded to a rail */
+
+.sm-step.is-list-folded {
+    grid-template-columns: 44px minmax(0, 1fr);
+}
+
+.sm-step-rail {
+    display: none;
+}
+
+.sm-step.is-list-folded .sm-step-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5) 0;
+    color: var(--text-muted);
+}
+
+.sm-step.is-list-folded .sm-step-left > :not(.sm-step-rail) {
+    display: none;
+}
+
+.sm-step-rail-label {
+    writing-mode: vertical-rl;
+    font-size: var(--text-caption);
+    letter-spacing: 0.05em;
+}
+
+.sm-step-fold {
+    margin-left: auto;
+}
+
+/* The title row. The switch has its own cell, so no other control moves it. */
+
+.sm-act-head--video {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+}
+
+.sm-act-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.sm-vl-size {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.sm-vl-size-label {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+/* Hidden, and the parts every size shares */
+
+.sm-vl-frame {
+    container: sm-vl / size;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+
+.sm-vl {
+    --sm-vl-side: 320px;
+    --sm-vl-video: 520px;
+    --sm-vl-cues: 150px;
+
+    display: grid;
+    grid-template:
+        "file" auto
+        "controls" auto
+        "notes" auto
+        "kinds" auto
+        "cues" minmax(var(--sm-vl-cues), 1fr)
+        / minmax(0, 1fr);
+    height: 100%;
+    min-width: 0;
+    overflow: hidden auto;
+}
+
+.sm-vl[data-options-open] {
+    grid-template:
+        "file options" auto
+        "controls options" auto
+        "notes options" auto
+        "kinds options" auto
+        "cues options" minmax(var(--sm-vl-cues), 1fr)
+        / minmax(0, 1fr) var(--sm-vl-side);
+}
+
+.sm-vl > .sm-file-bar {
+    grid-area: file;
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.sm-vl > .sm-file-bar > .sm-fname {
+    flex: 1 1 0;
+}
+
+.sm-vl > .sm-file-bar > :not(.sm-fname) {
+    flex-shrink: 0;
+}
+
+.sm-vl-notes {
+    grid-area: notes;
+    min-width: 0;
+}
+
+.sm-vl-kinds {
+    grid-area: kinds;
+    min-width: 0;
+}
+
+.sm-vl-cues {
+    grid-area: cues;
+    min-height: 0;
+    overflow: auto;
+}
+
+.sm-vl-side {
+    display: contents;
+}
+
+.sm-vl-slot {
+    display: none;
+    grid-area: slot;
+    position: relative;
+    isolation: isolate;
+    width: var(--sm-vl-video);
+    aspect-ratio: 16 / 9;
+    /* Clipped rather than scrolled, so the rows it spans are never shorter than it. */
+    overflow: clip;
+    border-radius: var(--radius-lg);
+    background: var(--black);
+}
+
+.sm-vl-controls {
+    display: flex;
+    grid-area: controls;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4) var(--space-6);
+}
+
+.sm-vl .sm-options-panel {
+    grid-area: options;
+}
+
+.sm-vl[data-video-size="hidden"] :is(.sm-vl-video-only, .sm-vl-controls--video) {
+    display: none;
+}
+
+.sm-vl:not([data-video-size="hidden"]) .sm-vl-slot {
+    display: block;
+}
+
+/* The player fills the slot, whatever it mounts. */
+.sm-vl-slot .sm-step-player {
+    height: 100%;
+    overflow: auto;
+}
+
+.sm-vl-slot .preview-player-wrap,
+.sm-vl-slot .preview-shaka-host,
+.sm-vl-slot .preview-shaka-host.shaka-video-container {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+}
+
+.sm-vl-slot .preview-shaka-host video,
+.sm-vl-slot .preview-video {
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+}
+
+/* Large: the video above the cues at the left, the controls and the kinds beside it */
+
+.sm-vl[data-video-size="large"] {
+    grid-template:
+        "file file" auto
+        "slot controls" auto
+        "slot notes" auto
+        "slot kinds" auto
+        "cues cues" minmax(var(--sm-vl-cues), 1fr)
+        / auto minmax(0, 1fr);
+}
+
+.sm-vl[data-video-size="large"][data-options-open] {
+    grid-template:
+        "file file options" auto
+        "slot controls options" auto
+        "slot notes options" auto
+        "slot kinds options" auto
+        "cues cues options" minmax(var(--sm-vl-cues), 1fr)
+        / auto minmax(0, 1fr) var(--sm-vl-side);
+}
+
+.sm-vl[data-video-size="large"] .sm-vl-slot {
+    margin: var(--space-4) 0 var(--space-4) var(--space-6);
+}
+
+.sm-vl[data-video-size="large"] .sm-vl-kinds {
+    align-self: end;
+}
+
+.sm-vl[data-video-size="large"] .sm-vl-cues {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* Small: a column for the video, the controls and the options. The video stays in view while
+   the rest of the column scrolls. */
+
+@container sm-vl (width >= 900px) {
+    .sm-vl[data-video-size="small"],
+    .sm-vl[data-video-size="small"][data-options-open] {
+        grid-template:
+            "file side" auto
+            "notes side" auto
+            "kinds side" auto
+            "cues side" minmax(var(--sm-vl-cues), 1fr)
+            / minmax(0, 1fr) var(--sm-vl-side);
+    }
+
+    .sm-vl[data-video-size="small"] .sm-vl-side {
+        display: flex;
+        grid-area: side;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden auto;
+        scrollbar-gutter: stable;
+        border-left: 1px solid var(--border-muted);
+    }
+
+    .sm-vl[data-video-size="small"] .sm-vl-slot {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        flex-shrink: 0;
+        width: 100%;
+        border-radius: 0;
+    }
+
+    .sm-vl[data-video-size="small"] .sm-vl-controls {
+        flex-shrink: 0;
+        padding: var(--space-4) var(--space-5);
+    }
+
+    .sm-vl[data-video-size="small"] .sm-options-panel {
+        flex: 1 0 auto;
+        overflow: visible;
+        border-top: 1px solid var(--border-muted);
+        border-left: 0;
+    }
+}
+
+/* A panel with no room for the column puts a short video above the cues, as Large does, and
+   gives the kinds the width under it. */
+@container sm-vl (width < 900px) {
+    .sm-vl[data-video-size="large"] {
+        --sm-vl-video: 320px;
+    }
+
+    .sm-vl[data-video-size="small"] {
+        --sm-vl-video: 240px;
+    }
+
+    .sm-vl:is([data-video-size="small"], [data-video-size="large"]) {
+        grid-template:
+            "file file" auto
+            "slot controls" auto
+            "slot notes" auto
+            "kinds kinds" auto
+            "cues cues" minmax(var(--sm-vl-cues), 1fr)
+            / auto minmax(0, 1fr);
+    }
+
+    .sm-vl:is([data-video-size="small"], [data-video-size="large"])[data-options-open] {
+        grid-template:
+            "file file options" auto
+            "slot controls options" auto
+            "slot notes options" auto
+            "kinds kinds options" auto
+            "cues cues options" minmax(var(--sm-vl-cues), 1fr)
+            / auto minmax(0, 1fr) var(--sm-vl-side);
+    }
+
+    .sm-vl[data-video-size="small"] .sm-vl-slot {
+        margin: var(--space-4) 0 var(--space-4) var(--space-6);
+    }
+
+    .sm-vl[data-video-size="small"] .sm-vl-cues {
+        border-top: 1px solid var(--border-muted);
+    }
+}
+
+/* Narrow has one line for the preset, the options and the size, under the description. */
+@media (width < 960px) {
+    .sm-act-head--video {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .sm-act-title {
+        display: contents;
+    }
+
+    .sm-act-title > .sm-act-desc {
+        flex: 1 1 100%;
+    }
+
+    .sm-vl-size {
+        margin-inline-start: auto;
+    }
+
+    .sm-vl-controls {
+        padding-inline: var(--space-6);
+    }
+
+    /* The options open over the rest, so the grid is the one without them. */
+    .sm-vl[data-options-open] {
+        grid-template:
+            "file" auto
+            "controls" auto
+            "notes" auto
+            "kinds" auto
+            "cues" minmax(var(--sm-vl-cues), 1fr)
+            / minmax(0, 1fr);
+    }
+
+    .sm-vl:is([data-video-size="small"], [data-video-size="large"])[data-options-open] {
+        grid-template:
+            "file file" auto
+            "slot controls" auto
+            "slot notes" auto
+            "kinds kinds" auto
+            "cues cues" minmax(var(--sm-vl-cues), 1fr)
+            / auto minmax(0, 1fr);
+    }
+}
+
+@container sm-vl (height < 520px) and (width >= 900px) {
+    .sm-vl[data-video-size="large"] {
+        --sm-vl-video: 360px;
+    }
+}
+
+/* A narrow panel short of height, which `app/subtitle-step-layout` marks: a smaller video, and no
+   guide beside it, since the Before and After switch says the same on hover. */
+@container sm-vl (width < 900px) {
+    .sm-vl[data-short][data-video-size="large"] {
+        --sm-vl-video: 256px;
+    }
+
+    .sm-vl[data-short] .sm-vl-guide {
+        display: none;
+    }
+}

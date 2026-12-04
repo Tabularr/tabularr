@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<episodedetails>
+  <title>Lab &amp; Invented</title>
+  <season>1</season>
+  <episode>1</episode>
+  <aired>2002-09-20</aired>
+  <plot>An invented plot with an &amp; sign, a "quote", and a ’curly’ one – é.</plot>
+  <uniqueid type="tvdb" default="true">99910001</uniqueid>
+  <uniqueid type="sonarr">5001</uniqueid>
+  <watched>false</watched>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <aspect>1.7777778</aspect>
+        <bitrate>0</bitrate>
+        <codec>h264</codec>
+        <framerate>1000</framerate>
+        <height>72</height>
+        <scantype>Progressive</scantype>
+        <width>128</width>
+        <duration>20.002133333333333</duration>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <bitrate>0</bitrate>
+        <channels>1</channels>
+        <codec>AAC</codec>
+        <language />
+      </audio>
+    </streamdetails>
+  </fileinfo>
+</episodedetails>

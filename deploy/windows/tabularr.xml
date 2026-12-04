@@ -1,0 +1,119 @@
+<!--
+  WinSW service manifest for Tabularr (Windows).
+
+  This is a template rather than a usable file. Every double-braced placeholder below is a
+  per-machine fact, because a committed absolute path serves whichever machine wrote it.
+  Render it with deploy\windows\install-service.ps1, which substitutes them and writes the
+  result next to winsw.exe.
+
+  Its shape:
+
+  - The service wraps deploy\run-app.ps1 rather than frankenphp. The supervisor owns the
+    power-intent protocol (docs/PROCESS_LIFECYCLE.md) the in-app Restart button depends on:
+    the app cannot stop itself, so it writes an intent file and something else acts on it.
+    A service pointed at frankenphp leaves that button doing nothing.
+
+  - A service stop is a hard stop. WinSW runs deploy\windows\stop-service.ps1, which records
+    the stop and then ends the supervisor's tree, child before parent. The <stoparguments>
+    comment below has the account. The graceful drain lives on the in-app Restart and Shut
+    down controls, which go through Caddy's admin endpoint.
+
+  - `<onfailure restart>` covers a crash rather than a shutdown or a refused start. WinSW 2
+    has no equivalent of systemd's RestartPreventExitStatus=, so for those two the supervisor
+    asks the service manager to stop the service, which install-service.ps1 lets the service's
+    own account do. A zero exit alone is reported as a stop only under LocalSystem or an
+    administrator.
+-->
+<service>
+    <id>tabularr</id>
+    <!--
+      The display name differs from the id by more than case. The service manager stores a
+      display name that equals the service name case-insensitively as the service name
+      itself, so a display name of plain Tabularr shows as "tabularr" in Services.
+    -->
+    <name>Tabularr Server</name>
+    <description>Runs Tabularr, the library manager, and serves its page to your browser and the Tabularr window.</description>
+
+    <executable>powershell.exe</executable>
+    <!--
+      No -LogFile and no -HideConsole here, unlike in the task manifest. WinSW's <logpath>
+      below captures everything this process writes, and a service has no desktop to paint a
+      console on. -InstallShape tells the app which of the two shapes it is running in,
+      through App\Core\Lifecycle\InstallShape.
+    -->
+    <arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{{APP_ROOT}}\deploy\run-app.ps1" -FrankenPhp "{{FRANKENPHP_EXE}}" -Caddyfile "{{CADDYFILE}}" -DataDir "{{DATA_ROOT}}" -InstallShape service</arguments>
+    <workingdirectory>{{APP_ROOT}}</workingdirectory>
+
+    <!--
+      The data root, exported into the service environment as well as passed as an
+      argument. run-app.ps1 sets it for its own children, and anything that reads the root
+      before the supervisor runs, such as a diagnostic or a manual `winsw test`, needs it
+      too. A service inherits the SYSTEM environment as it stood at boot rather than a
+      user's.
+    -->
+    <env name="TABULARR_DATA_DIR" value="{{DATA_ROOT}}"/>
+
+    <!--
+      The logon account, or nothing. install-service.ps1 substitutes an empty string
+      unless it was given -ServiceAccount, and WinSW then leaves the service on its
+      default, LocalSystem. post-install.ps1 gives a new service NT AUTHORITY\NetworkService,
+      which holds no administrator rights.
+
+      The other reason to change it is network storage. LocalSystem and NetworkService
+      authenticate to a remote share as the machine account, which rarely has access, so a
+      library on `\\nas\media` needs a service account that does. It does not buy a drive letter: `Z:` is created
+      inside the login session that mapped it and no service logon session has one,
+      whichever account it runs as, so library paths on a share are always UNC. See
+      docs/NETWORK_STORAGE.md.
+
+      <allowservicelogon> is WinSW granting SeServiceLogonRight to the account, which
+      Windows otherwise refuses the logon for with an error naming neither the right nor
+      the account.
+    -->
+    {{SERVICE_ACCOUNT}}
+
+    <!--
+      Windows starts every auto service at boot at once, and a library on a NAS mount
+      may not be reachable yet. `delayedAutoStart` moves this to the post-boot batch, which
+      is also kinder to a desktop's login time.
+    -->
+    <startmode>Automatic</startmode>
+    <delayedAutoStart>true</delayedAutoStart>
+
+    <!--
+      A service stop runs deploy\windows\stop-service.ps1 through the <executable> above. It
+      writes <data root>\runtime\stop-requested, which App\Core\Lifecycle\StopRecord reads, so a
+      task the stop cuts off ends canceled rather than failed, as under run-app.sh. It then ends
+      the supervisor's tree, child before parent, so frankenphp cannot outlive its supervisor and
+      hold the port.
+
+      Without this hook WinSW terminates each process in the tree, which no process can handle.
+      Its Ctrl+C first reached the supervisor in one stop out of two on a Windows 11 guest and
+      failed to attach in the other, so the record cannot be written from inside the supervisor.
+
+      WinSW 2 appends <arguments> to <stoparguments>, which is how the script learns -DataDir,
+      and it does not kill the tree while this hook is set. It waits for the supervisor with no
+      time limit instead, so <stoptimeout> and <stopparentprocessfirst> would configure nothing
+      and the script owns ending the tree. A script that declares parameters refuses the
+      supervisor's appended ones and never runs, so stop-service.ps1 declares none.
+
+      A service stop stays a hard stop. SQLite's WAL survives it, and the orphan sweep reconciles
+      an interrupted job on the next boot. The in-app Restart and Shut down controls drain through
+      Caddy's admin endpoint, as run-app.ps1 says.
+    -->
+    <stoparguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{{APP_ROOT}}\deploy\windows\stop-service.ps1"</stoparguments>
+
+    <onfailure action="restart" delay="15 sec"/>
+    <resetfailure>1 hour</resetfailure>
+
+    <!--
+      Under the data root, beside the app's own logs, so an operator has one place to look.
+      This captures the supervisor's output, its start, stop and restart lines and
+      frankenphp's stderr, and the application log is <TABULARR_DATA_DIR>\logs\app.log.
+    -->
+    <logpath>{{DATA_ROOT}}\logs</logpath>
+    <log mode="roll-by-size">
+        <sizeThreshold>10240</sizeThreshold>
+        <keepFiles>5</keepFiles>
+    </log>
+</service>

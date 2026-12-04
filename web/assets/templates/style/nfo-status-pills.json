@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "NFO Status Pills",
+  "category": "Metadata",
+  "description": "Shows the status of each video's NFO file as a pill: green when it was read, teal when Tabularr wrote it, amber when its episode numbers differ from the video's, red when it cannot be read, and gray when it is not an NFO file or is locked.",
+  "keywords": [
+    "Kodi",
+    "locked",
+    "badge",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "nfo_read",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "nfo_file",
+            "field": "state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "read"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "nfo_written",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "nfo_file",
+            "field": "state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "written"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-teal",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "nfo_numbers",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "nfo_file",
+            "field": "state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "numbers_differ"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-amber",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "nfo_unreadable",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "nfo_file",
+            "field": "state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "unreadable"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "nfo_not",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "nfo_file",
+            "field": "state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "not_nfo"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-gray",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "nfo_locked",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "nfo_file",
+            "field": "state"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "locked"
+        ],
+        "decoration": {
+          "icon": "fa-lock",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-gray",
+          "fillSoft": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

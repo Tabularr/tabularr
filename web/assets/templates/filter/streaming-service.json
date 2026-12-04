@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Streaming Service",
+  "category": "Releases",
+  "description": "Finds releases with a recorded streaming service.",
+  "keywords": ["provider", "Netflix", "Amazon", "Disney"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "streaming_service",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

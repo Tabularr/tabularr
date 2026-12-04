@@ -1,0 +1,9 @@
+[tabularr]
+name=Tabularr
+baseurl={{BASE_URL}}/rpm/$basearch
+enabled=1
+autorefresh=1
+gpgcheck=1
+repo_gpgcheck=1
+pkg_gpgcheck=1
+gpgkey={{BASE_URL}}/tabularr.asc

@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Rename;
+
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Library\Rename\SidecarFiles;
+use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\Results\TaskResultRepository;
+
+/**
+ * The moves a rename job completed, kept as one list in the job's `rename-moves` group in
+ * `runtime.job_data_groups`.
+ *
+ * Each item is `{"old_path": …, "new_path": …}` in the order the moves happened, and Undo
+ * replays the list backwards. A sidecar's item adds `sidecar_of`, the new path of the video
+ * it followed, so Undo moves it back with that video. The list lives as long as the job's
+ * task history, because the history prune deletes the group with the job's other run data.
+ */
+final class RenameMoveList
+{
+    public const string GROUP_KEY = 'rename-moves';
+
+    public const string LIST_KEY = 'moves';
+
+    /** The key a sidecar's item holds, naming the new path of the video it followed. */
+    public const string SIDECAR_OF_KEY = 'sidecar_of';
+
+    /** The key of the library's item of the file, which a rename to an episode order records. */
+    public const string ITEM_KEY = 'item_id';
+
+    /** The key of what the app's `.plexmatch` said of files the move gave other numbers, as `season:number` by path. */
+    public const string LINES_KEY = 'plexmatch';
+
+    /** The classes of the tasks that record their moves here, which a Rename Files plan undoes. */
+    public const array TASK_CLASSES = [\App\Tasks\User\Manage\RenameFiles::class, RenameFromTemplate::class, RenameToEpisodeOrder::class];
+
+    /**
+     * Records one move in the current job before it is made, when the run has a job, and says
+     * whether the list took it. A caller leaves the file where it is when the answer is false,
+     * because Undo could not find a rename the list does not name. A run without a job has no
+     * list to write, so its answer is true.
+     *
+     * @param int $itemId The library's item of the file, where a later rename may give its name to another file.
+     * @param array<string, string> $lines What the app's `.plexmatch` said before of files this move gives other numbers.
+     */
+    public static function record(?TaskResultRecorder $recorder, string $oldPath, string $newPath, int $itemId = 0, array $lines = []): bool
+    {
+        return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath] + ($itemId > 0 ? [self::ITEM_KEY => $itemId] : []) + ($lines !== [] ? [self::LINES_KEY => $lines] : []));
+    }
+
+    /** Takes the move recorded last back, because it was not made. */
+    public static function dropLast(?TaskResultRecorder $recorder): void
+    {
+        $recorder?->dropLastOfGroupList(self::GROUP_KEY, self::LIST_KEY);
+    }
+
+    /**
+     * Takes the move recorded last back after the step that makes it threw, when nothing stands at
+     * the new path, and says whether it did. A throw does not say whether the file moved, so a
+     * file at its new name keeps its entry, because the undo has to find that rename, and an entry
+     * for a case-only rename the filesystem answers from the old file stays too, which the undo
+     * skips as a rename that never happened.
+     */
+    public static function dropLastUnlessMade(?TaskResultRecorder $recorder, string $newPath): bool
+    {
+        clearstatcache(true, WindowsLongPath::forPhp($newPath));
+        if (file_exists(WindowsLongPath::forPhp($newPath))) {
+            return false;
+        }
+        self::dropLast($recorder);
+
+        return true;
+    }
+
+    /** Records a sidecar move that followed the video now at `$videoPath`, when the run has a job. */
+    public static function recordSidecar(?TaskResultRecorder $recorder, string $oldPath, string $newPath, string $videoPath): void
+    {
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath, self::SIDECAR_OF_KEY => $videoPath]);
+    }
+
+    /**
+     * The video a rename task moved away from a name of this stem last, as the moves the rename
+     * tasks wrote down show it: its path then, its path now after every later move of it, and its
+     * library item, which is 0 when no move named one. Null when no written move left that name.
+     *
+     * `$path` names the folder and the stem, so `Show S01E02.mkv` asks about every video that was
+     * called `Show S01E02` in that folder. `since` is when the run that moved it away began writing
+     * its moves, as a Unix time, so every file of that name that was there when it left is older,
+     * or null when the run's list does not say.
+     *
+     * @return array{old_path: string, now: string, item_id: int, since: ?int}|null
+     */
+    public static function videoThatLeft(?TaskResultRecorder $recorder, string $path): ?array
+    {
+        if ($recorder === null) {
+            return null;
+        }
+        $folder = dirname($path);
+        $stem = SidecarFiles::stem(basename($path));
+        $left = array_values(array_filter(
+            $recorder->groupListItemsStartingWith(self::GROUP_KEY, self::LIST_KEY, 'old_path', $folder . '/' . $stem . '.'),
+            static function (array $row) use ($folder, $stem): bool {
+                $oldPath = Cast::toString($row['item']['old_path'] ?? '');
+
+                return !isset($row['item'][self::SIDECAR_OF_KEY]) && dirname($oldPath) === $folder
+                    && SidecarFiles::isVideo(basename($oldPath)) && SidecarFiles::stem(basename($oldPath)) === $stem;
+            },
+        ));
+        $last = $left[count($left) - 1] ?? null;
+        if ($last === null) {
+            return null;
+        }
+        $now = Cast::toString($last['item']['new_path'] ?? '');
+        $at = [$last['job_id'], $last['index']];
+        // A later rename of the same video carries on from where this one left it. Each step is a
+        // move written after the one before, so the walk ends with the list, though a video went
+        // back and forth.
+        while (true) {
+            $later = array_find(
+                $recorder->groupListItemsStartingWith(self::GROUP_KEY, self::LIST_KEY, 'old_path', $now),
+                static fn(array $row): bool => !isset($row['item'][self::SIDECAR_OF_KEY]) && Cast::toString($row['item']['old_path'] ?? '') === $now && [$row['job_id'], $row['index']] > $at,
+            );
+            $next = $later === null ? '' : Cast::toString($later['item']['new_path'] ?? '');
+            if ($later === null || $next === '') {
+                break;
+            }
+            $now = $next;
+            $at = [$later['job_id'], $later['index']];
+        }
+
+        return ['old_path' => Cast::toString($last['item']['old_path'] ?? ''), 'now' => $now, 'item_id' => Cast::toInt($last['item'][self::ITEM_KEY] ?? 0), 'since' => $last['since'] ?? null];
+    }
+
+    /**
+     * The sidecars that runs after job `$jobId` carried onto the videos it moved, by the video's path
+     * after the move, each with the path it was carried from and the path it was carried to.
+     *
+     * A later run moves a sidecar the earlier one left at a video's old name to the video's new name,
+     * and writes the move down as a sidecar of the video at its new name, though the video did not
+     * move in that run, see {@see RenameToEpisodeOrder}. Such a move is the one whose sidecar left the
+     * old name of a video this job moved, in its folder or its `Subs` folder, and followed the video to
+     * the name this job gave it. The undo of this job takes them back with the video, so no sidecar
+     * stays at a name another file comes back to.
+     *
+     * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves This job's moves.
+     * @return Result<array<string, list<array{old_path: string, new_path: string}>>>
+     */
+    public static function carriedOnto(TaskResultRepository $repository, int $jobId, array $moves): Result
+    {
+        $videos = [];
+        foreach ($moves as $move) {
+            if (!isset($move[self::SIDECAR_OF_KEY])) {
+                $videos[$move['new_path']] = $move['old_path'];
+            }
+        }
+        if ($videos === []) {
+            return Result::successWithArray([], 'No video moved.', LogLevel::Debug);
+        }
+        $later = $repository->groupListItemsWithFieldAfter(self::GROUP_KEY, self::LIST_KEY, self::SIDECAR_OF_KEY, $jobId);
+        if ($later->isFailure()) {
+            return $later;
+        }
+        $carried = [];
+        foreach ($later->getValue() as $row) {
+            $video = Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? '');
+            $oldPath = Cast::toString($row['item']['old_path'] ?? '');
+            $newPath = Cast::toString($row['item']['new_path'] ?? '');
+            $videoBefore = $videos[$video] ?? null;
+            if ($videoBefore === null || $oldPath === '' || $newPath === '') {
+                continue;
+            }
+            $folder = dirname($oldPath);
+            $inFolder = $folder === dirname($videoBefore) || (dirname($folder) === dirname($videoBefore) && strtolower(basename($folder)) === SidecarFiles::SUBS);
+            if ($inFolder && SidecarFiles::sidecarNames(basename($videoBefore), [basename($oldPath)]) !== []) {
+                $carried[$video][] = ['old_path' => $oldPath, 'new_path' => $newPath];
+            }
+        }
+
+        return Result::successWithArray($carried, 'Sidecars later runs carried on read.', LogLevel::Debug);
+    }
+
+    /**
+     * The sidecar moves job `$jobId` holds for the video it moved to `$videoPath`, oldest first, as
+     * the run of the job's Undo reads them. A later run adds the moves of the sidecars a stopped run
+     * of the job left at the video's old name to the job's list, see
+     * {@see \App\Tasks\Batch\Processors\StoppedSidecarMoves}, and the run of an Undo does so itself
+     * before it renames anything, which is after Undo read the list to launch it. None comes back
+     * when the list cannot be read, which the recorder logs.
+     *
+     * @return list<array{old_path: string, new_path: string}>
+     */
+    public static function sidecarsOf(?TaskResultRecorder $recorder, int $jobId, string $videoPath): array
+    {
+        if ($recorder === null || $jobId < 1) {
+            return [];
+        }
+        $sidecars = [];
+        foreach ($recorder->groupListItemsStartingWith(self::GROUP_KEY, self::LIST_KEY, self::SIDECAR_OF_KEY, $videoPath) as $row) {
+            $oldPath = Cast::toString($row['item']['old_path'] ?? '');
+            $newPath = Cast::toString($row['item']['new_path'] ?? '');
+            if ($row['job_id'] === $jobId && Cast::toString($row['item'][self::SIDECAR_OF_KEY] ?? '') === $videoPath && $oldPath !== '' && $newPath !== '') {
+                $sidecars[] = ['old_path' => $oldPath, 'new_path' => $newPath];
+            }
+        }
+
+        return $sidecars;
+    }
+
+    /**
+     * The sidecar of an Undo entry for a sidecar that moved from `$oldPath` to `$newPath` with a
+     * video that was in `$videoFolder` before, which goes back to its old name. A sidecar that was in
+     * the video's `Subs` folder names that folder, because the video may come back to another folder.
+     *
+     * @return array{path: string, new_name: string, subfolder?: string}
+     */
+    public static function undoSidecar(string $oldPath, string $newPath, string $videoFolder): array
+    {
+        $folder = dirname($oldPath);
+        $inSubs = $folder !== $videoFolder && strtolower(basename($folder)) === SidecarFiles::SUBS;
+
+        return ['path' => $newPath, 'new_name' => basename($oldPath)] + ($inSubs ? ['subfolder' => basename($folder)] : []);
+    }
+
+    /**
+     * The moves in a group's decoded values, skipping any item without both paths. A
+     * sidecar's move carries `sidecar_of`.
+     *
+     * @param array<string, mixed> $groupValues
+     * @return list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}>
+     */
+    public static function fromGroupValues(array $groupValues): array
+    {
+        $items = $groupValues[self::LIST_KEY] ?? [];
+        if (!is_array($items)) {
+            return [];
+        }
+
+        $moves = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $oldPath = Cast::toString($item['old_path'] ?? '');
+            $newPath = Cast::toString($item['new_path'] ?? '');
+            if ($oldPath === '' || $newPath === '') {
+                continue;
+            }
+            $sidecarOf = Cast::toString($item[self::SIDECAR_OF_KEY] ?? '');
+            $itemId = Cast::toInt($item[self::ITEM_KEY] ?? 0);
+            $lines = array_map(static fn(mixed $place): string => Cast::toString($place), Cast::toStringKeyedArray($item[self::LINES_KEY] ?? null));
+            $moves[] = $sidecarOf === ''
+                ? ['old_path' => $oldPath, 'new_path' => $newPath] + ($itemId > 0 ? [self::ITEM_KEY => $itemId] : []) + ($lines !== [] ? ['plexmatch' => $lines] : [])
+                : ['old_path' => $oldPath, 'new_path' => $newPath, 'sidecar_of' => $sidecarOf];
+        }
+
+        return $moves;
+    }
+}

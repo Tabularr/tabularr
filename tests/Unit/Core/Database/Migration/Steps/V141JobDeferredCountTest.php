@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Core\Database\Migration\Steps;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\Steps\V141JobDeferredCount;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Logging\LoggerInterface;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+
+/** Existing runs receive an empty deferred count without changing their skipped count. */
+final class V141JobDeferredCountTest extends TestCase
+{
+    use AssertsResults;
+
+    public function testExistingRunsDefaultToZeroAndTheStepIsIdempotent(): void
+    {
+        $db = new SqliteConnection(':memory:');
+        $db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, result_skipped INTEGER NOT NULL DEFAULT 0)');
+        $db->exec('INSERT INTO jobs (id, result_skipped) VALUES (1, 5)');
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $logger = self::createStub(LoggerInterface::class);
+        $ddl = new SchemaDdlOperations($main, $logger);
+        $step = new V141JobDeferredCount();
+        self::assertSame(141, $step->targetVersion());
+        self::assertSucceeded($step->apply($db, $ddl, $logger));
+        self::assertSucceeded($step->apply($db, $ddl, $logger));
+        self::assertSame(0, $db->querySingle('SELECT result_deferred FROM jobs WHERE id = 1'));
+        self::assertSame(5, $db->querySingle('SELECT result_skipped FROM jobs WHERE id = 1'));
+        $db->close();
+    }
+}

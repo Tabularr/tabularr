@@ -1,0 +1,324 @@
+/* The preset pages' own styles, on site.css's tokens. Every class starts with `ps-`, and no rule
+   names anything of the header or the footer. PresetShellTest holds both. */
+
+/* The list of presets. */
+.ps-head { padding: 52px 0 34px; }
+.ps-search { max-width: 560px; margin: 26px auto 0; text-align: left; }
+.ps-layout { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 44px; padding-top: 12px; padding-bottom: 96px; scroll-margin-top: 60px; }
+.ps-side h2, .ps-facts h3 { margin: 26px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ps-side h2:first-child, .ps-facts h3:first-child { margin-top: 0; }
+.ps-list { display: grid; gap: 1px; }
+.ps-list a { display: flex; align-items: baseline; justify-content: space-between; padding: 5px 10px; margin-left: -10px; font-size: 14.5px; color: var(--text); border-radius: 6px; }
+.ps-list a:hover { color: var(--emphasis); text-decoration: none; background: var(--surface); }
+.ps-list a[aria-current] { color: var(--accent-text); background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+.ps-list span { font-size: 13px; color: var(--muted); }
+.ps-tools { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; margin-bottom: 18px; font-size: 14.5px; color: var(--muted); }
+.ps-tools select { padding: 7px 10px; font: 400 14.5px var(--font-ui); color: var(--emphasis); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.ps-tools select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.ps-card { position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.ps-card:hover { border-color: var(--accent); }
+.ps-thumb { position: relative; height: 186px; overflow: hidden; border-bottom: 1px solid var(--border); }
+.ps-thumb::after { position: absolute; inset: auto 0 0; height: 36px; content: ""; background: linear-gradient(transparent, var(--surface)); }
+.ps-frame { display: block; width: 100%; background: var(--surface); border: 0; }
+.ps-thumb .ps-frame { width: 125%; height: 250px; pointer-events: none; transform: scale(0.8); transform-origin: 0 0; }
+.ps-card-body { display: flex; flex: 1; flex-direction: column; padding: 14px 18px 16px; }
+.ps-card-top { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.ps-card h3 { margin: 8px 0 4px; font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ps-card h3 a { color: var(--emphasis); }
+.ps-card h3 a::after { position: absolute; inset: 0; content: ""; }
+.ps-card h3 a:hover { text-decoration: none; }
+.ps-card h3 a:focus-visible { outline: none; }
+.ps-card h3 a:focus-visible::after { border-radius: 12px; outline: 2px solid var(--accent); outline-offset: -2px; }
+.ps-card p { margin: 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.ps-card-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 10px; margin-top: auto; font-size: 13px; color: var(--muted); }
+.ps-card-foot .ps-when { margin-left: auto; }
+/* Stars are gold, as in the app. A half star is gold to its middle. */
+.ps-stars { display: inline-flex; gap: 1px; align-items: center; white-space: nowrap; }
+.ps-stars > span:not(:last-child) { font-size: 14px; line-height: 1; color: var(--gold); }
+.ps-stars > span.off { color: var(--border); }
+.ps-stars > span.half { color: transparent; background: linear-gradient(90deg, var(--gold) 50%, var(--border) 50%); background-clip: text; }
+.ps-stars b { margin-left: 5px; font-weight: 600; color: var(--emphasis); }
+.ps-stars b + span { margin-left: 3px; }
+.ps-few { color: var(--muted); }
+.ps-type { padding: 1px 9px; font-size: 12px; font-weight: 600; line-height: 19px; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; }
+/* Blue marks a filter, because gold is for stars and orange for a caution. It is the app's `--info-text`. */
+.ps-type--filter { --ps-blue: oklch(73.8% 0.142 248.4); color: var(--ps-blue); background: oklch(from var(--ps-blue) l c h / 0.14); }
+:root[data-theme="light"] .ps-type--filter { --ps-blue: oklch(0.49 0.1332 256.1); }
+.ps-type--column { color: var(--text); background: var(--elevated); box-shadow: inset 0 0 0 1px var(--border); }
+/* Violet marks a tag set, which belongs to the Title Tags page rather than to the table. */
+.ps-type--tag-set { --ps-violet: oklch(74% 0.13 300); color: var(--ps-violet); background: oklch(from var(--ps-violet) l c h / 0.14); }
+:root[data-theme="light"] .ps-type--tag-set { --ps-violet: oklch(0.5 0.16 300); }
+.ps-empty { padding: 60px 0; text-align: center; color: var(--muted); }
+.ps-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.ps-chip { padding: 2px 10px; font-size: 13px; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; }
+.ps-chip:hover { text-decoration: none; box-shadow: inset 0 0 0 1px var(--accent); }
+.ps-own-note { max-width: 80ch; margin: -4px 0 18px; font-size: 14.5px; color: var(--muted); }
+.ps-filter-btn { display: none; justify-content: space-between; width: 100%; margin-bottom: 14px; font-family: var(--font-ui); }
+.ps-side--open { margin-bottom: 22px; }
+.ps-filter-btn span { overflow: hidden; font-weight: 400; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.ps-invite { padding: 32px 36px; background: var(--surface); border: 1px dashed var(--border); border-radius: 14px; }
+.ps-invite h2 { margin: 0 0 8px; font-size: 24px; font-weight: 600; color: var(--emphasis); }
+.ps-invite p { max-width: 62ch; margin: 0 0 18px; }
+.ps-invite .ps-row { margin-bottom: 20px; }
+.ps-invite b { font-weight: 600; color: var(--emphasis); }
+.ps-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Collections: tiles above people's list and on their own page, and a collection's page. */
+.ps-collections { margin-bottom: 18px; }
+.ps-collections-head { display: flex; gap: 16px; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.ps-collections-head h2 { margin: 0; font-size: 18px; font-weight: 600; color: var(--emphasis); }
+.ps-collections-head a { font-size: 14px; }
+.ps-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ps-tile { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.ps-tile:hover { text-decoration: none; border-color: var(--accent); }
+.ps-tile b { font-size: 16px; font-weight: 600; color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-tile span { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.ps-tile .ps-tile-kinds { margin-top: 4px; font-size: 13px; color: var(--accent-text); }
+.ps-collection { padding-bottom: 96px; }
+.ps-collection-actions { align-items: flex-start; margin-top: 18px; }
+.ps-collection-actions .btn { font-family: var(--font-ui); }
+
+/* An author's page. */
+.ps-person-head .kicker a { color: inherit; }
+.ps-person-head h1 { margin-bottom: 6px; overflow-wrap: anywhere; }
+.ps-stats { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--muted); }
+.ps-stats b { font-weight: 600; color: var(--emphasis); }
+.ps-person-head + .wrap { padding-bottom: 96px; }
+.ps-sorts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.ps-sorts a { color: var(--text); }
+.ps-sorts a[aria-current] { font-weight: 600; color: var(--accent-text); }
+.ps-pages { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 34px; }
+.ps-pages a { min-width: 36px; padding: 5px 10px; font-size: 14.5px; text-align: center; color: var(--text); border: 1px solid var(--border); border-radius: 8px; }
+.ps-pages span { padding: 5px 4px; color: var(--muted); }
+.ps-pages a:hover { color: var(--emphasis); text-decoration: none; border-color: var(--accent); }
+.ps-pages a[aria-current] { color: var(--accent-text); background: var(--accent-soft); border-color: var(--accent); }
+
+/* One preset. */
+.ps-preset { padding-top: 30px; padding-bottom: 96px; }
+.ps-crumbs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; font-size: 14px; color: var(--muted); }
+.ps-crumbs a { color: var(--muted); }
+.ps-crumbs a:hover { color: var(--accent-text); }
+.ps-title { display: flex; gap: 40px; align-items: flex-start; justify-content: space-between; }
+.ps-title > div { min-width: 0; }
+.ps-title h1 { margin: 0 0 8px; font-size: 38px; font-weight: 600; line-height: 1.15; color: var(--emphasis); letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.ps-lede { max-width: 720px; margin: 0 0 12px; font-size: 17px; overflow-wrap: anywhere; }
+.ps-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 14px; color: var(--muted); }
+.ps-meta b { font-weight: 600; color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-actions { display: grid; flex: none; gap: 9px; min-width: 180px; }
+.ps-author { color: inherit; }
+/* Send to My Tabularr: the address stays in this browser's storage. */
+.ps-send-anchor { position: relative; display: grid; }
+.ps-send-anchor .btn[aria-expanded="true"] { border-color: var(--accent); }
+.ps-send { position: absolute; top: calc(100% + 8px); right: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; width: 340px; padding: 16px 18px; background: var(--elevated); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.ps-send[hidden] { display: none; }
+.ps-send b { font-size: 16px; font-weight: 600; color: var(--emphasis); }
+.ps-send label { font-size: 13px; color: var(--muted); }
+.ps-send input { box-sizing: border-box; width: 100%; padding: 8px 10px; font: 400 14px var(--font-mono); color: var(--emphasis); background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; }
+.ps-send input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ps-send p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ps-send .ps-send-problem { color: var(--danger); }
+.ps-send .ps-row { gap: 14px; align-items: center; margin-top: 4px; }
+.ps-actions .btn { justify-content: center; font-family: var(--font-ui); }
+.ps-text-btn { padding: 4px 0; font: 400 14px var(--font-ui); color: var(--accent-text); background: none; border: 0; cursor: pointer; }
+.ps-text-btn:hover { text-decoration: underline; }
+.ps-copy-area { position: fixed; top: 0; left: 0; opacity: 0; }
+.ps-preview { margin: 26px 0 8px; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.ps-preview-bar { display: flex; gap: 16px; align-items: center; min-height: 44px; padding: 0 14px; font-size: 14px; background: var(--elevated); border-bottom: 1px solid var(--border); }
+.ps-preview-name { font-weight: 600; color: var(--emphasis); }
+.ps-preview-name span { margin-left: 8px; font-weight: 400; color: var(--muted); }
+.ps-match b { color: var(--accent-text); }
+.ps-seg { display: flex; margin-left: auto; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; }
+.ps-seg button { padding: 4px 12px; font: 400 13.5px var(--font-ui); color: var(--text); background: var(--surface); border: 0; cursor: pointer; }
+.ps-seg button + button { border-left: 1px solid var(--border); }
+.ps-seg button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-soft); }
+.ps-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ps-two { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 56px; margin-top: 30px; }
+.ps-two h2 { margin: 34px 0 8px; font-size: 22px; font-weight: 600; color: var(--emphasis); }
+.ps-two > div > h2:first-child { margin-top: 0; }
+.ps-two p { margin: 0 0 12px; }
+.ps-two b { font-weight: 600; color: var(--emphasis); }
+.ps-marks { border: 1px solid var(--border); border-radius: 10px; }
+.ps-rules, .ps-cols, .ps-how { padding: 0; margin: 12px 0 0; list-style: none; }
+.ps-rules li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 10px 14px; font-size: 15px; background: var(--surface); border: 1px solid var(--border); border-bottom-width: 0; }
+.ps-rules li:first-child { border-radius: 10px 10px 0 0; }
+.ps-rules li:last-child { border-bottom-width: 1px; border-radius: 0 0 10px 10px; }
+.ps-rules li:only-child { border-radius: 10px; }
+.ps-field { font-weight: 600; color: var(--emphasis); }
+.ps-op { color: var(--muted); }
+.ps-val { font-family: var(--font-mono); font-size: 13.5px; color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-join { padding: 1px 9px; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--text); background: var(--elevated); border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border); }
+.ps-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ps-cols li { display: grid; padding: 9px 13px; font-size: 14.5px; font-weight: 600; color: var(--emphasis); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.ps-cols span { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.ps-how { counter-reset: h; }
+.ps-how li { position: relative; padding: 4px 0 4px 34px; counter-increment: h; }
+.ps-how li::before { position: absolute; top: 5px; left: 0; width: 23px; height: 23px; font-size: 12.5px; font-weight: 600; line-height: 23px; text-align: center; color: var(--accent-text); content: counter(h); background: var(--accent-soft); border-radius: 50%; }
+.ps-small { margin: 12px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.ps-two .ps-small { margin: 14px 0 0; }
+.ps-file { margin-top: 34px; }
+.ps-file summary { font-weight: 600; color: var(--emphasis); cursor: pointer; }
+.ps-file pre { max-height: 420px; padding: 14px 16px; margin: 10px 0 0; overflow: auto; font-size: 13px; line-height: 1.55; color: var(--code-text); background: var(--code-bg); border-radius: 10px; }
+.ps-facts { font-size: 14.5px; }
+.ps-facts p { margin: 0; }
+.ps-facts .ps-report { margin-top: 26px; }
+.ps-facts h3[id] { scroll-margin-top: 90px; }
+.ps-rating { margin: 10px 0 6px; }
+/* I Use This in Tabularr opens the rating for a person who saved the preset in the app. */
+.ps-use { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 14px 16px; margin: 10px 0 14px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; scroll-margin-top: 80px; }
+.ps-use p { margin: 0; }
+.ps-use .btn { font-family: var(--font-ui); }
+.ps-use .ps-small { margin: 0; }
+.ps-rating fieldset { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 0 0 10px; border: 0; }
+.ps-rating legend { padding: 0; margin-bottom: 4px; font-size: 13.5px; color: var(--muted); }
+.ps-rating label { display: flex; gap: 4px; align-items: center; color: var(--emphasis); }
+.ps-rating .btn { font-family: var(--font-ui); }
+
+/* The site's own bar, and the pages of an account. */
+.ps-bar { border-bottom: 1px solid var(--border); background: var(--surface); }
+.ps-bar .wrap { display: flex; gap: 22px; align-items: center; min-height: 44px; font-size: 14.5px; }
+.ps-bar a { color: var(--text); white-space: nowrap; }
+.ps-bar a:hover { color: var(--emphasis); text-decoration: none; }
+.ps-bar a[aria-current] { font-weight: 600; color: var(--accent-text); }
+.ps-bar .ps-bar-end { margin-left: auto; overflow-wrap: anywhere; white-space: normal; }
+.ps-narrow { max-width: 760px; padding-bottom: 96px; }
+.ps-narrow h2 { margin: 34px 0 8px; font-size: 22px; font-weight: 600; color: var(--emphasis); }
+.ps-narrow p { margin: 0 0 12px; }
+.ps-narrow b { font-weight: 600; color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-account { padding-top: 40px; }
+.ps-account h1 { margin: 0 0 18px; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--emphasis); }
+.ps-points { padding-left: 20px; margin: 0 0 16px; }
+.ps-points li { margin: 6px 0; }
+.ps-kept { display: grid; grid-template-columns: max-content minmax(0, 1fr); padding: 0; margin: 0; font-size: 15px; }
+.ps-kept dt, .ps-kept dd { padding: 9px 0; margin: 0; border-bottom: 1px solid var(--border); }
+.ps-kept dt { padding-right: 32px; color: var(--muted); }
+.ps-kept dd { color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.ps-row .btn, .ps-go .btn { font-family: var(--font-ui); }
+.ps-note { padding: 10px 14px; color: var(--emphasis); background: var(--elevated); border: 1px solid var(--border); border-radius: 10px; }
+.ps-check { display: flex; gap: 10px; align-items: baseline; color: var(--emphasis); }
+
+/* Submitting, and a person's own presets. */
+.ps-submit { padding-top: 40px; padding-bottom: 96px; }
+.ps-submit h1 { margin: 0 0 8px; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--emphasis); }
+.ps-note--bad { border-color: var(--danger); }
+/* What Share… in Tabularr filled in, which says so. */
+.ps-note--app { margin: 18px 0 0; border-color: var(--accent); }
+.ps-note--app[hidden] { display: none; }
+.ps-note strong { font-weight: 600; }
+.ps-step { margin-top: 34px; }
+.ps-step h2 { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; font-size: 22px; font-weight: 600; color: var(--emphasis); }
+.ps-step h2 span { width: 28px; height: 28px; font-size: 14px; line-height: 28px; text-align: center; color: var(--accent-text); background: var(--accent-soft); border-radius: 50%; }
+.ps-drop { display: block; padding: 18px; margin-bottom: 14px; text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; cursor: pointer; }
+.ps-drop[hidden] { display: none; }
+.ps-drop:hover, .ps-drop--over, .ps-drop:focus-within { color: var(--emphasis); border-color: var(--accent); }
+.ps-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ps-drop-pick { color: var(--accent-text); text-decoration: underline; }
+.ps-field-label, .ps-form-row > label:not(.ps-check), .ps-form-row > legend { display: block; padding: 0; margin: 0 0 6px; font-size: 14.5px; font-weight: 600; color: var(--emphasis); }
+.ps-json, .ps-form-row input:not([type]), .ps-form-row textarea, .ps-form-row select { box-sizing: border-box; width: 100%; padding: 9px 12px; font: 400 15px var(--font-ui); color: var(--emphasis); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.ps-json { margin-bottom: 12px; font: 400 13px/1.5 var(--font-mono); resize: vertical; }
+.ps-json:focus, .ps-form-row input:focus, .ps-form-row textarea:focus, .ps-form-row select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ps-form { max-width: 760px; }
+.ps-form-row { padding: 0; margin: 0 0 20px; border: 0; }
+.ps-form-row .ps-check { margin: 4px 0; }
+.ps-form b { font-weight: 600; color: var(--emphasis); }
+.ps-field-problem { margin: 6px 0 0; font-size: 14px; color: var(--danger); }
+.ps-checks { padding: 0; margin: 0; list-style: none; }
+.ps-checks li { padding: 9px 14px 9px 38px; margin: 0 0 6px; color: var(--emphasis); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow-wrap: anywhere; position: relative; }
+.ps-checks li::before { position: absolute; left: 14px; font-weight: 600; }
+.ps-ok::before { color: var(--accent-text); content: "✓"; }
+.ps-bad::before { color: var(--danger); content: "✕"; }
+.ps-warn::before { color: var(--muted); content: "i"; }
+.ps-both { display: grid; gap: 22px; }
+.ps-both .ps-preview { margin: 0; }
+.ps-frame--marks { border-top: 1px solid var(--border); }
+.ps-yours { padding: 0; margin: 0 0 24px; list-style: none; }
+.ps-yours li { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.ps-yours a { font-weight: 600; overflow-wrap: anywhere; }
+.ps-state { margin-left: auto; font-size: 14px; color: var(--muted); }
+.ps-meta .ps-state { margin-left: 0; }
+.ps-actions form { text-align: center; }
+
+/* A preset a person made. */
+.ps-by { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-kept + .ps-row, .ps-kept + form { margin-top: 18px; }
+/* A caution is the app's warning orange, which site.css holds as `--caution`. */
+.ps-note--caution { margin: 18px 0; background: var(--caution-soft); border-color: color-mix(in oklch, var(--caution) 45%, transparent); }
+.ps-note--caution strong { color: var(--caution); }
+.ps-note--caution p { margin: 0 0 6px; }
+.ps-note--caution .ps-points { margin: 0; }
+.ps-less { flex-basis: 100%; font-size: 14px; color: var(--caution); }
+.ps-versions { padding: 0; margin: 0; list-style: none; }
+.ps-versions li { padding: 2px 0; color: var(--muted); }
+
+/* The review. */
+.ps-count { padding: 1px 8px; font-size: 12px; font-weight: 600; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; }
+.ps-review { padding-top: 40px; padding-bottom: 96px; }
+.ps-review h1 { margin: 0 0 18px; font-size: 34px; font-weight: 600; line-height: 1.15; color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-review h2 { margin: 34px 0 10px; font-size: 22px; font-weight: 600; color: var(--emphasis); }
+.ps-review b { font-weight: 600; color: var(--emphasis); overflow-wrap: anywhere; }
+.ps-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-bottom: 26px; border-bottom: 1px solid var(--border); }
+.ps-tabs a { padding: 6px 0 10px; font-size: 15px; color: var(--text); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ps-tabs a:hover { color: var(--emphasis); text-decoration: none; }
+.ps-tabs a[aria-current] { font-weight: 600; color: var(--accent-text); border-color: var(--accent); }
+.ps-tabs a span { margin-left: 4px; font-weight: 400; color: var(--muted); }
+.ps-tabs.wrap { margin-top: 4px; margin-bottom: 8px; }
+.ps-queue { padding: 0; margin: 0; list-style: none; }
+.ps-queue li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.ps-queue a { font-weight: 600; overflow-wrap: anywhere; }
+.ps-queue .ps-small { margin: 0; overflow-wrap: anywhere; }
+.ps-state--bad { margin-left: 0; color: var(--danger); }
+.ps-two--review { grid-template-columns: minmax(0, 1fr) 310px; gap: 44px; }
+.ps-two--review > div { min-width: 0; }
+.ps-seg--alone { width: max-content; margin: 0 0 12px; }
+.ps-two--review .ps-preview { margin: 0 0 18px; }
+.ps-diff { padding: 14px 16px; margin: 10px 0 0; overflow-x: auto; font-size: 13px; line-height: 1.55; color: var(--code-text); background: var(--code-bg); border-radius: 10px; }
+.ps-gone { color: oklch(0.78 0.14 24); }
+.ps-new { color: oklch(0.82 0.14 160); }
+.ps-review del { color: var(--danger); overflow-wrap: anywhere; }
+.ps-review ins { color: var(--accent-text); text-decoration: none; overflow-wrap: anywhere; }
+.ps-code { padding: 0 4px; margin: 0 1px; font: 600 0.8em var(--font-mono); color: var(--danger); background: oklch(from var(--danger) l c h / 0.14); border-radius: 4px; }
+.ps-code--letter { color: var(--muted); background: var(--elevated); }
+.ps-kept code { padding: 1px 6px; font-size: 13px; color: var(--emphasis); overflow-wrap: anywhere; background: var(--elevated); border-radius: 5px; }
+.ps-decide form { margin-bottom: 10px; }
+.ps-decide .btn { justify-content: center; width: 100%; font-family: var(--font-ui); }
+.ps-decide h3 { margin-top: 26px; }
+.ps-decide--collection { display: grid; gap: 4px; max-width: 320px; }
+.ps-decide--collection .ps-form-row { margin-bottom: 12px; }
+.ps-takedown { align-items: center; margin-left: auto; }
+.ps-takedown select { padding: 5px 8px; font: 400 13.5px var(--font-ui); color: var(--emphasis); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+
+@media (width <= 1050px) {
+    .ps-layout, .ps-two, .ps-two--review { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .ps-grid--three, .ps-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ps-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ps-list a { gap: 8px; margin-left: 0; border: 1px solid var(--border); }
+    .ps-list a[aria-current] { border-color: var(--accent); box-shadow: none; }
+}
+
+@media (width <= 760px) {
+    .ps-grid, .ps-cols, .ps-kept, .ps-tiles { grid-template-columns: minmax(0, 1fr); }
+    .ps-collection-actions { flex-direction: column; align-items: stretch; }
+    .ps-collection-actions .btn { justify-content: center; }
+    /* On a phone the filters fold behind one button, which presets.js opens. Without it they stay open. */
+    .ps-js .ps-layout > .ps-side:not(.ps-side--open) { display: none; }
+    .ps-js .ps-filter-btn { display: flex; }
+    .ps-layout { gap: 0; }
+    .ps-tools > label { margin-left: auto; }
+    .ps-send { position: static; width: auto; box-shadow: none; }
+    .ps-invite { padding: 22px 20px; }
+    .ps-kept dt { padding-bottom: 0; border-bottom: 0; }
+    .ps-bar .wrap { flex-wrap: wrap; gap: 2px 22px; padding-top: 8px; padding-bottom: 8px; }
+    .ps-title { flex-direction: column; gap: 18px; }
+    .ps-title h1 { font-size: 30px; }
+    .ps-actions { width: 100%; }
+    .ps-preview-bar { flex-wrap: wrap; gap: 8px 16px; padding: 8px 14px; }
+    .ps-seg { margin-left: 0; }
+}
+
+/* The reports and the bursts of ratings on the review. */
+.ps-reported { margin-top: 30px; }
+.ps-reported h2 { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 0 4px; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+.ps-reported .ps-small { margin: 0; }
+.ps-said { flex-basis: 100%; white-space: pre-line; overflow-wrap: anywhere; }
+.ps-queue + form { margin-top: 16px; }

@@ -1,0 +1,234 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Connections\Registry;
+
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionHealthTransition;
+use App\Connections\Registry\ConnectionOutage;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+
+final class ConnectionHealthLedgerTest extends TestCase
+{
+    private SqliteConnection $db;
+    private ConnectionHealthLedger $ledger;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        $this->db->exec("ATTACH DATABASE ':memory:' AS runtime");
+        $this->db->exec('CREATE TABLE "runtime"."connection_health_states" (
+            connection_config_key TEXT PRIMARY KEY,
+            fingerprint TEXT NOT NULL,
+            status TEXT NOT NULL,
+            consecutive_failures INTEGER NOT NULL DEFAULT 0,
+            last_checked_at TEXT NOT NULL,
+            state_changed_at TEXT,
+            failure_message TEXT
+        )');
+
+        $mainDatabase = self::createStub(MainDatabase::class);
+        $mainDatabase->method('getDb')->willReturn($this->db);
+        $this->ledger = new ConnectionHealthLedger(
+            $mainDatabase,
+            new SqliteRunnerFactory(),
+            new SpyLogger(),
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testItEmitsOnlyConfirmedEdgesAfterAReachableBaseline(): void
+    {
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '00'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '01'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-a', '02'));
+
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '03'));
+        self::assertSame(ConnectionHealthTransition::Lost, $this->observe(false, 'fingerprint-a', '04'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '05'));
+        self::assertSame(ConnectionHealthTransition::Restored, $this->observe(true, 'fingerprint-a', '06'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-a', '07'));
+
+        $row = $this->db->querySingle(
+            "SELECT status, consecutive_failures, last_checked_at, state_changed_at
+               FROM \"runtime\".\"connection_health_states\" WHERE connection_config_key = 'radarr_main'",
+            true,
+        );
+        self::assertIsArray($row);
+        self::assertSame('available', $row['status']);
+        self::assertSame(0, $row['consecutive_failures']);
+        self::assertSame('2026-08-31 00:00:07.000', $row['last_checked_at']);
+        self::assertSame('2026-08-31 00:00:06.000', $row['state_changed_at']);
+    }
+
+    public function testAChangedFingerprintStartsANewSilentBaseline(): void
+    {
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-a', '00'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-b', '01'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-b', '02'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-b', '03'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-b', '04'));
+        self::assertSame(ConnectionHealthTransition::Lost, $this->observe(false, 'fingerprint-b', '05'));
+    }
+
+    public function testPruneRemovesOnlyConnectionsOutsideTheCurrentMonitorSet(): void
+    {
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'a', '00', 'radarr_main'));
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'b', '01', 'sonarr_main'));
+
+        $prune = $this->ledger->pruneExcept(['sonarr_main']);
+        self::assertTrue($prune->isSuccess());
+        self::assertSame(1, $prune->getValue());
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_health_states"'));
+        self::assertSame('sonarr_main', $this->db->querySingle('SELECT connection_config_key FROM "runtime"."connection_health_states"'));
+
+        $pruneAll = $this->ledger->pruneExcept([]);
+        self::assertTrue($pruneAll->isSuccess());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_health_states"'));
+    }
+
+    private function observe(
+        bool $reachable,
+        string $fingerprint,
+        string $seconds,
+        string $connectionId = 'radarr_main',
+    ): ConnectionHealthTransition {
+        $result = $this->ledger->observe(
+            $connectionId,
+            $fingerprint,
+            $reachable ? null : 'Radarr unreachable: HTTP 500.',
+            '2026-08-31 00:00:' . $seconds . '.000',
+            2,
+        );
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        return $result->getValue();
+    }
+
+    public function testEveryObservationPersistsItsFailureCountAndTransitionTime(): void
+    {
+        $expected = [
+            [false, 'unknown', 1, '00', ConnectionHealthTransition::None],
+            [false, 'unknown', 2, '00', ConnectionHealthTransition::None],
+            [true, 'available', 0, '02', ConnectionHealthTransition::None],
+            [false, 'available', 1, '02', ConnectionHealthTransition::None],
+            [false, 'unavailable', 2, '04', ConnectionHealthTransition::Lost],
+            [true, 'available', 0, '05', ConnectionHealthTransition::Restored],
+        ];
+        foreach ($expected as $index => [$reachable, $status, $failures, $changed, $transition]) {
+            self::assertSame($transition, $this->observe($reachable, 'sequence', sprintf('%02d', $index)));
+            $row = $this->db->querySingle(
+                'SELECT status, consecutive_failures, state_changed_at FROM runtime.connection_health_states',
+                true,
+            );
+            self::assertIsArray($row);
+            self::assertSame([$status, $failures, '2026-08-31 00:00:' . $changed . '.000'], [
+                $row['status'], $row['consecutive_failures'], $row['state_changed_at'],
+            ]);
+        }
+        $pruned = $this->ledger->pruneExcept([]);
+        self::assertTrue($pruned->isSuccess());
+        self::assertSame(1, $pruned->getValue());
+    }
+
+    public function testNonpositiveFailureThresholdClampsToOne(): void
+    {
+        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'threshold', '00'));
+        $result = $this->ledger->observe('radarr_main', 'threshold', 'Radarr unreachable: HTTP 500.', 'later', 0);
+        self::assertTrue($result->isSuccess());
+        self::assertSame(ConnectionHealthTransition::Lost, $result->getValue());
+    }
+
+    /**
+     * The monitor's unavailable connections, with the time each was lost and its latest
+     * failure. A connection that is available, that was not asked about, or whose address or
+     * key changed since its row was written is left out.
+     */
+    public function testOutagesNameOnlyConnectionsStillHeldUnavailable(): void
+    {
+        $radarr = self::connection('radarr_main', 'radarr', 'key-a');
+        $sonarr = self::connection('sonarr_main', 'sonarr', 'key-b');
+        $plex = self::connection('plex_main', 'plex', 'key-c');
+        $lidarr = self::connection('lidarr_main', 'lidarr', 'key-d');
+        foreach ([$radarr, $sonarr, $lidarr] as $connection) {
+            $this->observe(true, ConnectionHealthLedger::fingerprint($connection), '00', $connection->id);
+            $this->observe(false, ConnectionHealthLedger::fingerprint($connection), '10', $connection->id);
+            $this->observe(false, ConnectionHealthLedger::fingerprint($connection), '20', $connection->id);
+        }
+        $this->observe(true, ConnectionHealthLedger::fingerprint($plex), '00', $plex->id);
+        $this->observe(true, ConnectionHealthLedger::fingerprint($sonarr), '30', $sonarr->id);
+        $rekeyed = self::connection('radarr_main', 'radarr', 'key-new');
+
+        $read = $this->ledger->outages([$rekeyed, $sonarr, $plex, $lidarr]);
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertEquals(
+            ['lidarr_main' => new ConnectionOutage('2026-08-31 00:00:20.000', 'Radarr unreachable: HTTP 500.')],
+            $read->getValue(),
+        );
+        self::assertSame([], $this->ledger->outages([])->getValue());
+    }
+
+    /** A connection the monitor has not asked, has only failed to reach, or asked under other settings is left out. */
+    public function testOnlyAConnectionWithAGoodAnswerIsAnswering(): void
+    {
+        $good = self::connection('plex_main', 'plex', 'key-a');
+        $wavering = self::connection('emby_main', 'emby', 'key-b');
+        $lost = self::connection('sonarr_main', 'sonarr', 'key-c');
+        $neverUp = self::connection('lidarr_main', 'lidarr', 'key-d');
+        $unasked = self::connection('jellyfin_main', 'jellyfin', 'key-e');
+        foreach ([[$good, [true]], [$wavering, [true, false]], [$lost, [true, false, false]], [$neverUp, [false, false]]] as [$connection, $answers]) {
+            foreach ($answers as $index => $reachable) {
+                $this->observe($reachable, ConnectionHealthLedger::fingerprint($connection), '0' . $index, $connection->id);
+            }
+        }
+
+        $answering = fn(Connection ...$connections): mixed => $this->ledger->answering(array_values($connections))->getValue();
+
+        self::assertEqualsCanonicalizing(['plex_main', 'emby_main'], $answering($good, $wavering, $lost, $neverUp, $unasked));
+        self::assertSame([], $answering(self::connection('plex_main', 'plex', 'key-new')));
+        self::assertSame([], $answering());
+    }
+
+    /** Each failed probe replaces the stored failure, and a success clears it. */
+    public function testTheLatestFailureIsKeptUntilAProbeSucceeds(): void
+    {
+        $failures = [];
+        foreach ([null, 'Sonarr unreachable: HTTP 404.', 'Sonarr no longer serves API v3.', null] as $index => $failure) {
+            $result = $this->ledger->observe('sonarr_main', 'f', $failure, '2026-08-31 00:00:0' . $index . '.000', 2);
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            $failures[] = $this->db->querySingle('SELECT failure_message FROM runtime.connection_health_states');
+        }
+
+        self::assertSame([null, 'Sonarr unreachable: HTTP 404.', 'Sonarr no longer serves API v3.', null], $failures);
+    }
+
+    /**
+     * The fingerprint is the one rows already on disk were written with, so an upgrade keeps
+     * every stored state rather than starting each connection over.
+     */
+    public function testTheFingerprintKeepsTheStoredSpelling(): void
+    {
+        $connection = new Connection('a', 'A', 'RADARR', true, ' HOST ', 123, true, '/base/', 'key', '');
+
+        self::assertSame(
+            hash('sha256', "radarr\0host\0" . "123\0" . "1\0base\0key"),
+            ConnectionHealthLedger::fingerprint($connection),
+        );
+    }
+
+    private static function connection(string $id, string $type, string $key): Connection
+    {
+        return new Connection($id, ucfirst($type), $type, true, 'host', 80, false, '', $key, '');
+    }
+}

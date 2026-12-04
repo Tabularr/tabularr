@@ -1,0 +1,817 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Services;
+
+use App\Config\Config;
+use App\Config\Model\MediaKind;
+use App\Config\Registry\ProviderAvailability;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Core\Database\Changes\ConnectionChangeProbe;
+use App\Core\Database\Changes\UntilChangedMemo;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Database\Schema\TableChangeCounts;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\ImageCache\ArtworkCacheStore;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\Library\Identity\MediaTitleMovePairRepository;
+use App\Library\Identity\PeopleRepository;
+use App\Library\Libraries\LibraryAffinityRefresh;
+use App\Library\Libraries\LibraryRepository;
+use App\Library\Merge\MediaTitleOwedMergeRepository;
+use App\Library\TitleNames\TitleNameRepository;
+use App\Library\ValueObjects\ScanGates;
+use App\MetadataProvider\Matching\MetadataProviderMatcher;
+use App\MetadataProvider\MetadataProviderArtworkRegistry;
+use App\MetadataProvider\MetadataProviderGoneMatches;
+use App\MetadataProvider\MetadataProviderMatchDecisions;
+use App\MetadataProvider\MetadataProviderMatching;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Repositories\MatchEvidenceRepository;
+use App\MetadataProvider\Repositories\MetadataProviderConversionAbsenceRepository;
+use App\MetadataProvider\Repositories\MetadataProviderMatchRepository;
+use App\MetadataProvider\Repositories\MetadataProviderSourceIdRepository;
+use App\MetadataProvider\Repositories\MetadataProviderTitleChoiceRepository;
+use App\MetadataProvider\Repositories\MetadataProviderTitleRepository;
+use App\MetadataProvider\RequiredProviders;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\KeepAsOneTitleLauncher;
+use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Presenters\ReviewMatchRow;
+use App\Web\Services\ArtworkProxyUrlBuilder;
+use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\LibraryScanService;
+use App\Web\Services\MovedTitleReview;
+use App\Web\Services\ProviderMatchReview;
+use App\Web\Services\WrongEpisodeReview;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClass;
+use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
+use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * Metadata Matches over a real schema: the top bar count, each view's count and the rows each view
+ * lists agree under every required provider setting and type, through hides, decisions, fetched
+ * rows and the 180-day expiry.
+ *
+ * Connection 3 is TMDB and 4 TheTVDB. Titles 1 to 4 are movies, 5 to 8 series and 9 an album.
+ */
+final class ProviderMatchReviewTest extends LibraryMutationDatabaseTest
+{
+    use \Tests\Support\Database\SharedCountsOnTheDatabase;
+
+    private const string TMDB = 'themoviedb';
+
+    private const string TVDB = 'thetvdb';
+
+    /** @var array<string, string> The required provider settings the config answers. */
+    private array $required = [];
+
+    private ?int $wrongTitle = null;
+
+    /** Match Titles by Name, which a test turns off. */
+    private bool $matching = true;
+
+    /** @var array<string, int>|null Episode Orders' group counts, or null while TMDB is not usable for it. */
+    private ?array $orderGroups = null;
+
+    /** @var array<string, int> The counts of Media Server Episodes by kind over the library. */
+    private array $wrongKinds = [];
+
+    /** @var list<string> The provider types with a usable connection, which a test narrows to turn one off. */
+    private array $usable = [self::TMDB, self::TVDB];
+
+    /** @var list<int> The series with a file shown wrong that wait under Episode Matching. */
+    private array $waitingSeries = [];
+
+    /** The log of the connection repository, which writes one line each time a connection's database id is looked up. */
+    private SpyLogger $lookupLog;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->lookupLog = new SpyLogger();
+        // With the change counts that let the memo keep a value that read these tables.
+        $this->exec("ATTACH DATABASE ':memory:' AS runtime");
+        foreach ([...RuntimeSchema::metadataProviderMatchStatements(), ...RuntimeSchema::metadataProviderConversionAbsenceStatements(), ...RuntimeSchema::mediaManagerOwedReadStatements(), ...TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime')] as $sql) {
+            $this->exec($sql);
+        }
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'themoviedb', 'TMDB', 'themoviedb'), (4, 'thetvdb', 'TVDB', 'thetvdb')");
+        $titles = [];
+        foreach (range(1, 9) as $id) {
+            $kind = $id <= 4 ? 'movie' : ($id <= 8 ? 'series' : 'album');
+            $titles[] = "($id, 'Title $id', '/media/Title $id', '$kind', 'now', 'now')";
+        }
+        $this->exec('INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES ' . implode(', ', $titles));
+        // TMDB searched 1, 2, 5, 6 into review and found nothing for 3 and 7. TheTVDB left 1, 4, 5 and 7 in review and found nothing for 2.
+        foreach ([[3, 1, 'review'], [3, 2, 'review'], [3, 5, 'review'], [3, 6, 'review'], [3, 3, 'not_found'], [3, 7, 'not_found'],
+            [4, 1, 'review'], [4, 4, 'review'], [4, 5, 'review'], [4, 7, 'review'], [4, 2, 'not_found'], [4, 9, 'review']] as [$connection, $title, $state]) {
+            $this->exec("INSERT INTO runtime.metadataprovider_match_attempts (connection_id, media_title_id, inputs_hash, state, provider_id, attempted_at)
+                         VALUES ($connection, $title, 'h', '$state', '', '2026-11-0$title')");
+        }
+        // A source identified 2 on TMDB since its search, and 4 and 8 have TMDB rows. TheTVDB holds 3, 6 and 8.
+        foreach ([[3, 2], [3, 4], [3, 8], [4, 3], [4, 6], [4, 8]] as [$connection, $title]) {
+            $this->fetched($connection, $title);
+        }
+        $this->required = [RequiredProviders::KEYS['movie'] => 'tmdb', RequiredProviders::KEYS['series'] => 'tvdb'];
+        $review = $this->review();
+        self::assertTrue($review->setHidden(5, self::TMDB, true)->isSuccess());
+        self::assertTrue($review->setHidden(1, self::TVDB, true)->isSuccess());
+        self::assertTrue($this->decisions()->confirm(6, self::TMDB, '1')->isSuccess());
+        self::assertTrue($this->decisions()->markNotOnProvider(7, self::TVDB)->isSuccess());
+    }
+
+    /**
+     * Every table and column the Titles counts read has a change count, so the memo keeps them
+     * across a commit to any other table, and a decision that changes them, which writes to one
+     * of those tables, shows at once.
+     */
+    public function testEveryTableTheTitleCountsReadHasAChangeCount(): void
+    {
+        $review = $this->review();
+        // The first read stores Moved Titles' count for every worker, which writes the store, so
+        // the read recorded is the one a page makes once it is stored.
+        self::assertSucceeded($review->titleFigures());
+        $review = $this->review();
+        [$counted, $texts] = $this->db->recordingStatements(static fn(): Result => $review->titleFigures());
+        $probe = new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger));
+        $reads = $probe->readsOf($texts);
+        $counts = $probe->changeCounts();
+        self::assertNotNull($reads, 'The counts read no TEMP table and write nothing.');
+        self::assertNotNull($counts);
+        self::assertNotSame([], array_filter(array_keys($reads), static fn(string $table): bool => str_ends_with($table, '.metadataprovider_match_attempts')), 'The counts read a table of runtime.db too.');
+        foreach ($reads as $table => $columns) {
+            $name = str_starts_with($table, '.') ? (isset($counts['main' . $table]) ? 'main' . $table : 'runtime' . $table) : $table;
+            self::assertArrayHasKey($name, $counts, $name . ' has a change count');
+            $uncounted = $counts[$name]['columns'] === null ? [] : array_diff(array_keys($columns), $counts[$name]['columns'], ['']);
+            self::assertSame([], array_values($uncounted), $name . ': an update of every column read moves the count');
+        }
+
+        self::assertTrue($review->setHidden(3, self::TMDB, true)->isSuccess());
+        self::assertSame($counted->getValue()['hidden'] + 1, $review->titleFigures()->getValue()['hidden']);
+    }
+
+    public function testTheDefaultSettingAsksTmdbAboutMoviesAndTheTvdbAboutSeries(): void
+    {
+        self::assertSame([
+            'review'            => [[1, self::TMDB], [5, self::TVDB]],
+            'missing-themoviedb' => [[1, 'review'], [3, 'not_found'], [6, 'confirmed'], [7, 'not_found']],
+            'missing-thetvdb'   => [[2, 'not_found'], [4, 'review'], [5, 'review'], [7, 'not_on_provider']],
+            'hidden'            => [[1, 'review'], [5, 'review']],
+        ], $this->listed(MediaKind::Movie, MediaKind::Series));
+    }
+
+    /** @return iterable<string, array{string, string, int}> */
+    public static function settings(): iterable
+    {
+        // To Decide and Not Found: the default has 2 and movie 3, both for both 3 and titles 2, 3 and 7, swapped 1 and titles 2 and 7, and both for movies 3 and titles 2 and 3.
+        yield 'default' => ['tmdb', 'tvdb', 3];
+        yield 'both for both' => ['both', 'both', 6];
+        yield 'swapped' => ['tvdb', 'tmdb', 3];
+        yield 'both for movies' => ['both', 'tvdb', 5];
+        yield 'a stale value reads as the default' => ['plex', '', 3];
+    }
+
+    /**
+     * While Match Titles by Name is off, To Decide and Not Found list and count no title, so the
+     * top bar counts the titles that lack a match their kind needs in their place, and the other
+     * views stay as they are.
+     */
+    public function testWhileMatchingIsOffNeedsReviewListsAndCountsNothing(): void
+    {
+        $before = $this->counts(ReviewMatchesQuery::ALL);
+        $this->matching = false;
+
+        $page = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::NEEDS_REVIEW))->getValue();
+        $after = $this->counts(ReviewMatchesQuery::ALL);
+
+        self::assertSame(4, $this->waiting(), 'Movies 1 and 3 lack TMDB, and series 5 and 7 lack TVDB.');
+        self::assertSame(0, $page['total']);
+        self::assertSame([], $page['rows']);
+        self::assertSame(0, $after[ReviewMatchesQuery::NEEDS_REVIEW]);
+        self::assertSame(0, $after[ReviewMatchesQuery::NOT_FOUND], 'No search runs while matching is off, so nothing waits on Not Found.');
+        unset($before[ReviewMatchesQuery::NEEDS_REVIEW], $after[ReviewMatchesQuery::NEEDS_REVIEW], $before[ReviewMatchesQuery::NOT_FOUND], $after[ReviewMatchesQuery::NOT_FOUND]);
+        self::assertSame($before, $after);
+        $this->assertAgreement();
+    }
+
+    #[DataProvider('settings')]
+    public function testTheTopBarEveryViewsCountAndItsRowsAgree(string $movie, string $series, int $waiting): void
+    {
+        $this->required = [RequiredProviders::KEYS['movie'] => $movie, RequiredProviders::KEYS['series'] => $series];
+
+        self::assertSame($waiting, $this->waiting());
+        $this->assertAgreement();
+    }
+
+    public function testAMatchAHiddenTitleGetsTakesItOffHiddenAndTheExpiryKeepsItHidden(): void
+    {
+        $this->fetched(3, 5);
+        self::assertSame(1, $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN))->getValue()['total'], 'Title 5 has its TMDB match.');
+
+        self::assertTrue((new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory))->deleteReviewBefore('2099-01-01')->isSuccess());
+        self::assertTrue($this->decisions()->clear(1, self::TVDB)->isSuccess());
+
+        $hidden = $this->listed(MediaKind::Movie, MediaKind::Series)['hidden'];
+        self::assertSame([[1, 'none']], $hidden, 'An expired search and a cleared decision leave the title hidden, waiting for its next search.');
+        self::assertSame(1, $this->waiting(), 'The expiry clears only what waited in To Decide, so movie 3 still waits under Not Found.');
+        $this->assertAgreement();
+    }
+
+    public function testUnhidingPutsTheTitleBackOnItsViewsAndTheCount(): void
+    {
+        $this->required = [RequiredProviders::KEYS['movie'] => 'both', RequiredProviders::KEYS['series'] => 'tvdb'];
+        $before = $this->waiting();
+
+        self::assertTrue($this->review()->setHidden(1, self::TVDB, false)->isSuccess());
+
+        self::assertSame($before + 1, $this->waiting());
+        self::assertContains([1, 'review'], $this->listed(MediaKind::Movie, MediaKind::Series)['missing-thetvdb']);
+        $this->assertAgreement();
+    }
+
+    /**
+     * A pair a copy then a delete left is listed on Moved Titles under its type, counted on the
+     * top bar, and leaves the list once its old title holds a file again.
+     */
+    public function testAMovedPairIsListedOnMovedTitlesAndCountedOnTheTopBar(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, tvdb_id, created_at, updated_at) VALUES
+                     (20, 'Lab Show', '/media/ANIME/Lab Show (2020)', 'series', 424242, 'now', 'now'),
+                     (21, 'Lab Show', '/media/ANIME-DUB/Lab Show (2020)', 'series', 424242, 'now', 'now')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (20, 20, 'title', 'now', 'now'), (21, 21, 'title', 'now', 'now')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES
+                     (20, 20, '/media/ANIME/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', 'now', 'missing'),
+                     (21, 21, '/media/ANIME-DUB/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', NULL, NULL)");
+        $this->exec("INSERT INTO media_title_move_pairs (media_title_id, new_media_title_id, found_at) VALUES (20, 21, 'now')");
+        $before = $this->waiting();
+
+        $page = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MOVED, 'series', 1, 20))->getValue();
+
+        self::assertSame(ReviewMatchesQuery::MOVED, (new ReviewMatchesQuery(ReviewMatchesQuery::MOVED))->view);
+        self::assertSame(1, $page['total']);
+        self::assertCount(1, $page['pairs']);
+        self::assertSame([20, 21], [$page['pairs'][0]->pair->titleId, $page['pairs'][0]->pair->newTitleId]);
+        self::assertSame(0, $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MOVED, 'movie', 1, 20))->getValue()['total']);
+        $this->assertAgreement();
+
+        $this->exec("UPDATE media_files SET deleted_at = NULL, deleted_reason = NULL WHERE id = 20");
+
+        self::assertSame($before - 1, $this->waiting());
+    }
+
+    /**
+     * Every view of every type lists as many rows as it counts, the types add up to All, and To
+     * Decide, Not Found, and Moved Titles under All are what waits under Title Matching.
+     */
+    private function assertAgreement(): void
+    {
+        $review = $this->review();
+        $all = $this->counts(ReviewMatchesQuery::ALL);
+        $figures = $review->titleFigures()->getValue();
+        // While matching is off, the titles that lack a match their kind needs wait in place of To Decide and Not Found.
+        $lacking = $this->matching ? 0 : array_sum(array_column($figures['missing'], 'needed'));
+        self::assertSame($this->waiting(), $all[ReviewMatchesQuery::NEEDS_REVIEW] + $all[ReviewMatchesQuery::NOT_FOUND] + $all[ReviewMatchesQuery::MOVED] + $lacking);
+        self::assertSame([$all[ReviewMatchesQuery::NEEDS_REVIEW], $all[ReviewMatchesQuery::NOT_FOUND], $all[ReviewMatchesQuery::MOVED], $all[ReviewMatchesQuery::HIDDEN]], [$figures['toDecide'], array_sum($figures['notFound']), $figures['moved'], $figures['hidden']], 'The overview counts what the views list.');
+        foreach ($figures['missing'] as $missing) {
+            self::assertSame($all[ReviewMatchesQuery::MISSING_PREFIX . $missing['service']], $missing['count'], $missing['service'] . ': the overview counts what Missing lists.');
+            self::assertSame($missing['count'], $missing['needed'] + array_sum($missing['unneeded']));
+        }
+        $movies = $this->counts('movie');
+        $series = $this->counts('series');
+        foreach ($all as $view => $count) {
+            self::assertSame($count, $movies[$view] + $series[$view], $view . ': the types add up to All.');
+        }
+        foreach ($all as $view => $count) {
+            self::assertSame(['movie' => $movies[$view], 'series' => $series[$view]], $review->page(new ReviewMatchesQuery($view, 'series', 1, 100, $review->missingProviders(), search: 'title 1'))->getValue()['kinds'], $view . ': the toggle counts each kind of the whole view, whatever the type shown and the search.');
+        }
+        foreach ([ReviewMatchesQuery::ALL, 'movie', 'series'] as $type) {
+            foreach ($this->counts($type) as $view => $count) {
+                $page = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders()))->getValue();
+                self::assertSame($count, $page['total'], "$view, $type: the total is the switch's count.");
+                self::assertSame($count, count($page['rows']) + count($page['pairs']), "$view, $type: the view lists every title it counts.");
+            }
+        }
+    }
+
+    /** @return array<string, int> Each view of the Title Matching area with its count under the type. */
+    private function counts(string $type): array
+    {
+        $review = $this->review();
+        $counts = [];
+        $views = [ReviewMatchesQuery::NEEDS_REVIEW, ReviewMatchesQuery::NOT_FOUND];
+        foreach ($review->missingProviders() as $service) {
+            $views[] = ReviewMatchesQuery::MISSING_PREFIX . $service;
+        }
+        foreach ([...$views, ReviewMatchesQuery::MOVED, ReviewMatchesQuery::HIDDEN] as $view) {
+            $counts[$view] = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders()))->getValue()['total'];
+        }
+
+        return $counts;
+    }
+
+    /** What waits under Title Matching, as the top bar reads it. */
+    private function waiting(): int
+    {
+        $figures = $this->review()->titleFigures(false)->getValue();
+
+        return $figures['toDecide'] + array_sum($figures['notFound']) + $figures['moved'] + array_sum(array_column($figures['missing'], 'needed'));
+    }
+
+    /** @return array<string, list<array{int, string}>> Each view's rows under All as title and service, or title and state. */
+    private function listed(MediaKind ...$kinds): array
+    {
+        $review = $this->review();
+        $out = [];
+        foreach (['review', 'missing-themoviedb', 'missing-thetvdb', 'hidden'] as $view) {
+            $rows = $review->page(new ReviewMatchesQuery($view, count($kinds) === 2 ? 'all' : $kinds[0]->value, 1, 100, $review->missingProviders()))->getValue()['rows'];
+            $out[$view] = array_map(static fn(ReviewMatchRow $row): array => [$row->titleId, $view === 'review' ? $row->service : $row->state], $rows);
+            usort($out[$view], static fn(array $a, array $b): int => $a <=> $b);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Search Missing queues the provider's Missing pass over every library under its Update from
+     * task, and no disk walk, so the payload names the preset that runs exactly that pass.
+     */
+    public function testAConfirmedMatchWhoseRecordTheProviderNoLongerHoldsSaysSoAndKeepsTheMatch(): void
+    {
+        self::assertTrue($this->decisions()->confirm(3, self::TMDB, '949')->isSuccess());
+        $this->exec("INSERT INTO runtime.metadataprovider_conversion_absences (connection_id, conversion_key, asked_at) VALUES (3, 'movie:tmdb:949', 'now')");
+
+        $tmdb = array_values(array_filter($this->review()->states(3)->getValue(), static fn(array $entry): bool => $entry['service'] === self::TMDB))[0];
+        self::assertSame('record_gone', $tmdb['state']);
+        self::assertSame('You confirmed TMDB ID 949. TMDB no longer has this record. Use Search Match to choose another.', $tmdb['text']);
+        self::assertTrue($tmdb['decided'], 'The match stands until the person decides again.');
+
+        $rows = $this->review()->page(new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . self::TMDB, 'movie', 1, 20, [self::TMDB, self::TVDB]))->getValue()['rows'];
+        $row = array_values(array_filter($rows, static fn(ReviewMatchRow $row): bool => $row->titleId === 3))[0];
+        self::assertSame('record_gone', $row->state);
+        self::assertSame('Record Gone', $row->stateLabel());
+        self::assertSame('TMDB no longer has this record. Use Search Match to choose another.', $row->goneText());
+        self::assertTrue($row->decided());
+    }
+
+    /**
+     * A provider's Matched view lists every movie and series it holds a fetched row for, each
+     * saying whether a person confirmed it, and the overview counts it while the top bar never
+     * reads it, so nothing on it waits. A confirmed match whose record is gone moves to Missing.
+     */
+    public function testAMatchedViewListsWhatEachProviderHoldsAndWaitsForNothing(): void
+    {
+        $review = $this->review();
+        $waiting = $this->waiting();
+        $page = static fn(string $service, string $type = ReviewMatchesQuery::ALL): array => $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::MATCHED_PREFIX . $service, $type, 1, 100, $review->missingProviders()))->getValue();
+        $rows = static function (array $page): array {
+            self::assertIsArray($page['rows']);
+            $listed = [];
+            foreach ($page['rows'] as $row) {
+                self::assertInstanceOf(ReviewMatchRow::class, $row);
+                $listed[] = [$row->titleId, $row->service, $row->state];
+            }
+
+            return $listed;
+        };
+
+        $tmdb = $page(self::TMDB);
+        self::assertSame([[2, self::TMDB, 'matched'], [4, self::TMDB, 'matched'], [8, self::TMDB, 'matched']], $rows($tmdb), 'Title 6 is confirmed but not fetched yet, so it is still missing.');
+        self::assertSame([3, ['movie' => 2, 'series' => 1], 'Matched TMDB'], [$tmdb['total'], $tmdb['kinds'], $tmdb['label']]);
+        self::assertSame([[3, self::TVDB, 'matched'], [6, self::TVDB, 'matched'], [8, self::TVDB, 'matched']], $rows($page(self::TVDB)));
+        self::assertSame([[8, self::TMDB, 'matched']], $rows($page(self::TMDB, 'series')));
+        self::assertSame([self::TMDB => 3, self::TVDB => 3], array_column($review->titleFigures()->getValue()['matched'], 'count', 'service'));
+        self::assertSame([], $review->titleFigures(false)->getValue()['matched'], 'The top bar reads no Matched count.');
+
+        self::assertTrue($this->decisions()->confirm(4, self::TMDB, '949')->isSuccess());
+        self::assertSame([4, 'confirmed'], [$page(self::TMDB)['rows'][1]->titleId, $page(self::TMDB)['rows'][1]->state], 'A match a person confirmed says so.');
+        $this->exec("INSERT INTO runtime.metadataprovider_conversion_absences (connection_id, conversion_key, asked_at) VALUES (3, 'movie:tmdb:949', 'now')");
+        self::assertSame([2, 8], array_column($rows($page(self::TMDB)), 0), 'A confirmed match whose record is gone moves to Missing.');
+        self::assertSame($waiting, $this->waiting(), 'Nothing on Matched waits.');
+    }
+
+    public function testAConfirmedMatchWhoseRowKeepsAnEarlierFetchIsListedOnceItsRecordIsGone(): void
+    {
+        // Title 4 holds a fetched TMDB row, which keeps it off Missing TMDB.
+        self::assertTrue($this->decisions()->confirm(4, self::TMDB, '949')->isSuccess());
+        $missing = new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . self::TMDB, 'movie', 1, 20, [self::TMDB, self::TVDB]);
+        self::assertNotContains(4, array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $this->review()->page($missing)->getValue()['rows']));
+
+        $this->exec("INSERT INTO runtime.metadataprovider_conversion_absences (connection_id, conversion_key, asked_at) VALUES (3, 'movie:tmdb:949', 'now')");
+
+        $rows = array_values(array_filter($this->review()->page($missing)->getValue()['rows'], static fn(ReviewMatchRow $row): bool => $row->titleId === 4));
+        self::assertCount(1, $rows);
+        self::assertSame('record_gone', $rows[0]->state);
+    }
+
+    public function testAConfirmedMatchWithNoAnswerOfNotFoundReadsAsConfirmed(): void
+    {
+        self::assertTrue($this->decisions()->confirm(3, self::TMDB, '949')->isSuccess());
+        $this->exec("INSERT INTO runtime.metadataprovider_conversion_absences (connection_id, conversion_key, asked_at) VALUES (3, 'movie:tmdb:950', 'now')");
+
+        $tmdb = array_values(array_filter($this->review()->states(3)->getValue(), static fn(array $entry): bool => $entry['service'] === self::TMDB))[0];
+        self::assertSame('matched', $tmdb['state']);
+        self::assertSame('You confirmed TMDB ID 949.', $tmdb['text']);
+    }
+
+    public function testSearchMissingQueuesTheProvidersMissingPassOverEveryLibrary(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')->with([
+            'task_key' => TaskKeys::scan(ScanGates::mediaServerPreset(self::TMDB)),
+            'target_paths' => ['/media/movies', '/media/tv'],
+            'trigger_source' => 'manual',
+            'scan_gates' => 'search-missing-themoviedb',
+        ])->willReturn(Result::successWithArray(['job_id' => 7, 'deduplicated' => false, 'queued_only' => false]));
+
+        $queued = $this->review($this->scans($handler))->searchMissing(self::TMDB);
+
+        self::assertTrue($queued->isSuccess());
+        self::assertSame('Queued a search for what TMDB is missing. The counts follow when it ends.', $queued->getValue());
+        self::assertEquals(ScanGates::searchMissingMetadataProvider(self::TMDB), ScanGates::fromString('search-missing-themoviedb'));
+    }
+
+    public function testASecondPressWhileOneIsQueuedSaysSo(): void
+    {
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturn(Result::successWithArray(['job_id' => 7, 'deduplicated' => true, 'queued_only' => true]));
+
+        $repeat = $this->review($this->scans($handler))->searchMissing(self::TVDB);
+
+        self::assertTrue($repeat->isSuccess());
+        self::assertSame('A search for what TVDB is missing is already queued.', $repeat->getValue());
+    }
+
+    public function testSearchMissingRefusesAProviderWithNoUsableConnection(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+
+        self::assertTrue($this->review($this->scans($handler))->searchMissing('plex')->isInvalidArgumentFailure());
+    }
+
+    public function testALaunchThatFailsSaysWhy(): void
+    {
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturn(Result::runtimeFailure('The task queue is locked.'));
+
+        $failed = $this->review($this->scans($handler))->searchMissing(self::TMDB);
+
+        self::assertTrue($failed->isFailure());
+        self::assertSame('The search could not be queued: The task queue is locked.', $failed->getMessage());
+    }
+
+    private function scans(TaskHandler $handler): LibraryScanService
+    {
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('listActivePaths')->willReturn(Result::successWithArray(['/media/movies', '/media/tv']));
+        $refresh = self::createStub(LibraryAffinityRefresh::class);
+        $refresh->method('recomputeIfPathsMoved')->willReturn(Result::success());
+
+        return new LibraryScanService($libraries, $refresh, $handler, new ResultHandler($this->logger), $this->logger, new TaskRegistry());
+    }
+
+    private function fetched(int $connectionId, int $titleId): void
+    {
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, created_at, updated_at)
+                     VALUES ($titleId, $connectionId, 'x', '1', 'source_id', 'now', 'now', 'now')");
+    }
+
+    private function review(?LibraryScanService $scans = null): ProviderMatchReview
+    {
+        $config = self::createStub(Config::class);
+        $config->method('settingString')->willReturnCallback(fn(string $key): string => $this->required[$key] ?? '');
+        $config->method('settingBool')->willReturnCallback(fn(string $key): bool => $key === MetadataProviderMatching::SETTING && $this->matching);
+        $tmdb = new FakeMetadataProviderTitles();
+        $tvdb = new FakeMetadataProviderTitles();
+        $tvdb->scheme = ExternalIdScheme::Tvdb;
+        $wrong = self::createStub(WrongEpisodeReview::class);
+        $wrong->method('kinds')->willReturn([ShownEpisodeKind::Another]);
+        $wrong->method('hiddenCount')->willReturn(Result::successWithInt(0));
+        $wrong->method('hiddenPage')->willReturn(Result::successWithArray([]));
+        $wrong->method('counts')->willReturnCallback(fn(?int $titleId = null): Result => Result::successWithArray($titleId === null ? $this->wrongKinds : ['another' => 2]));
+        $wrong->method('seriesName')->willReturnCallback(static fn(int $titleId): Result => Result::successWithString($titleId === 7 ? 'Some Show (2024)' : ''));
+        $wrong->method('page')->willReturnCallback(function (array $kinds, int $limit, int $offset, ?int $titleId): Result {
+            $this->wrongTitle = $titleId;
+
+            return Result::successWithArray([]);
+        });
+
+        return new ProviderMatchReview(
+            new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
+            $this->decisions(),
+            new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderTitlesRegistry([self::TMDB => $tmdb, self::TVDB => $tvdb]),
+            new MetadataProviderArtworkRegistry([]),
+            $this->availability(),
+            $this->connections(),
+            // Page and count queue nothing, so the scan service is reached only where a test passes one.
+            $scans ?? (new ReflectionClass(LibraryScanService::class))->newInstanceWithoutConstructor(),
+            new ArtworkCacheStore($config, $this->logger),
+            new MatchEvidenceRepository($this->main, $this->logger, $this->factory),
+            new TitleNameRepository($this->main, $this->logger, $this->factory),
+            new ArtworkProxyUrlBuilder(),
+            $config,
+            new ResultHandler($this->logger),
+            new MovedTitleReview(
+                new MediaTitleMovePairRepository($this->main, $this->logger, $this->factory),
+                // Page and count fold nothing, so the launcher is never reached here.
+                (new ReflectionClass(KeepAsOneTitleLauncher::class))->newInstanceWithoutConstructor(),
+                new ArtworkProxyUrlBuilder(),
+                new ResultHandler($this->logger),
+                $this->sharedCounts($this->main, $this->logger),
+            ),
+            $this->orders(),
+            $wrong,
+            new MetadataProviderMatching($config),
+            new MetadataProviderGoneMatches(
+                new MetadataProviderTitlesRegistry([self::TMDB => $tmdb, self::TVDB => $tvdb]),
+                new MetadataProviderConversionAbsenceRepository($this->main, $this->logger, $this->factory),
+                new ResultHandler($this->logger),
+            ),
+            new UntilChangedMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
+        );
+    }
+
+    private function orders(): EpisodeOrderReview
+    {
+        $orders = self::createStub(EpisodeOrderReview::class);
+        $orders->method('available')->willReturn($this->orderGroups !== null);
+        $orders->method('counts')->willReturn(Result::successWithArray($this->orderGroups ?? []));
+        $orders->method('wrongViewSeries')->willReturn(Result::successWithNullableObject(null, ShownEpisodeSeries::class, ''));
+        $orders->method('waitingSeries')->willReturnCallback(fn(): Result => Result::successWithArray($this->waitingSeries));
+
+        return $orders;
+    }
+
+    /**
+     * One reading of the figures, of a page, or of the top bar's counts looks each provider's
+     * connection up once, however many counts it takes, because each count asks the same two
+     * providers.
+     */
+    public function testOneReadingLooksEachProvidersConnectionUpOnce(): void
+    {
+        $review = $this->review();
+        $providers = [self::TMDB, self::TVDB];
+        $readings = [
+            'The figures' => static fn(): Result => $review->titleFigures(),
+            "The top bar's counts" => static fn(): Result => $review->titleFigures(false),
+            'A page of Missing TMDB' => static fn(): Result => $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . self::TMDB, 'all', 1, 100, $providers)),
+            'A page of Hidden' => static fn(): Result => $review->page(new ReviewMatchesQuery(ReviewMatchesQuery::HIDDEN, 'all', 1, 100, $providers)),
+        ];
+
+        foreach ($readings as $name => $reading) {
+            $this->lookupLog->entries = [];
+            self::assertTrue($reading()->isSuccess());
+            $lookups = array_filter($this->lookupLog->entries, static fn(array $entry): bool => is_string($entry['message']) && str_starts_with($entry['message'], 'getIdByConfigKey:'));
+            self::assertCount(2, $lookups, $name . ' asks about TMDB and TVDB once each.');
+        }
+    }
+
+    /**
+     * While matching is off, no search fills To Decide or Not Found, so what waits under Title Matching is
+     * Moved Titles and the titles that lack a match their kind needs, and never what an earlier
+     * search left. With matching on, the top bar reads no Missing count, because a search fills it.
+     */
+    public function testWhileMatchingIsOffTheTitlesThatLackANeededMatchWaitAndToDecideNever(): void
+    {
+        $on = $this->review()->titleFigures(false)->getValue();
+        $this->matching = false;
+
+        $off = $this->review()->titleFigures(false)->getValue();
+
+        self::assertSame([2, ['TMDB' => 1, 'TVDB' => 0], []], [$on['toDecide'], $on['notFound'], $on['missing']]);
+        self::assertSame(0, $off['toDecide']);
+        self::assertSame([], $off['notFound']);
+        self::assertSame(['themoviedb' => 2, 'thetvdb' => 2], array_column($off['missing'], 'needed', 'service'), 'Movies 1 and 3 lack TMDB, and series 5 and 7 lack TVDB.');
+        $this->assertAgreement();
+    }
+
+    /**
+     * Not Found lists the titles a provider found nothing for that need it and are not decided,
+     * and To Decide and Not Found ask TMDB about series too while Episodes can use TMDB, because
+     * Episodes needs each series' TMDB match whatever the required provider setting says.
+     */
+    public function testNotFoundListsTheUndecidedTitlesAProviderFoundNothingForAndTmdbCoversSeriesForEpisodes(): void
+    {
+        self::assertTrue($this->review()->setHidden(5, self::TMDB, false)->isSuccess());
+        $before = $this->listedOf(ReviewMatchesQuery::NOT_FOUND);
+        $toDecide = $this->listed(MediaKind::Movie, MediaKind::Series)['review'];
+        $this->orderGroups = [];
+
+        self::assertSame([3], $before, 'Movie 3 was not found on TMDB. Movie 2 needs no TVDB match, and series 7 is marked not on TVDB.');
+        self::assertSame([[1, self::TMDB], [5, self::TVDB]], $toDecide);
+        self::assertSame([3, 7], $this->listedOf(ReviewMatchesQuery::NOT_FOUND), 'Series 7 was not found on TMDB, which Episodes needs.');
+        self::assertSame([[1, self::TMDB], [5, self::TMDB], [5, self::TVDB]], $this->listed(MediaKind::Movie, MediaKind::Series)['review'], 'Series 5 waits on TMDB as well, and series 6 has its TMDB match confirmed.');
+        $this->assertAgreement();
+    }
+
+    /** @return list<int> The titles a view lists under All. */
+    private function listedOf(string $view): array
+    {
+        $review = $this->review();
+        $ids = array_unique(array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $review->page(new ReviewMatchesQuery($view, 'all', 1, 100, $review->missingProviders()))->getValue()['rows']));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /** Missing TheTVDB starts on series and Missing TMDB on movies, because a movie needs no TheTVDB match and a series no TMDB match under the default setting. */
+    public function testEachMissingViewStartsOnTheKindThatNeedsItsProvider(): void
+    {
+        self::assertSame(['missing-themoviedb' => 'movie', 'missing-thetvdb' => 'series'], $this->review()->startTypes());
+
+        $this->required = [RequiredProviders::KEYS['movie'] => 'both', RequiredProviders::KEYS['series'] => 'tvdb'];
+
+        self::assertSame(['missing-themoviedb' => 'movie', 'missing-thetvdb' => 'all'], $this->review()->startTypes());
+    }
+
+    public function testWrongInMediaServerOfOneSeriesCountsAndNamesItAlone(): void
+    {
+        $page = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
+        self::assertSame(['Some Show (2024)', ['another' => 2], 2, 7], [$page['series'], $page['groups'], $page['total'], $this->wrongTitle]);
+
+        self::assertSame('A series that is gone', $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 8))->getValue()['series']);
+        self::assertSame('', $this->review()->page(new ReviewMatchesQuery('wrong'))->getValue()['series']);
+        self::assertNull($this->wrongTitle);
+    }
+
+    /**
+     * The files of one series are listed in one view of Media Server Episodes: Waiting for Episode Matching
+     * while the series waits under Episode Matching, and Wrong Episodes when it does not.
+     */
+    public function testTheFilesOfOneSeriesAreListedInTheViewItsSeriesBelongsTo(): void
+    {
+        $this->waitingSeries = [7, 9];
+
+        self::assertSame(ReviewMatchesQuery::WRONG_WAITING, $this->review()->wrongViewOf(7));
+        self::assertSame(ReviewMatchesQuery::WRONG, $this->review()->wrongViewOf(8));
+    }
+
+    /**
+     * A view of Media Server Episodes narrowed to one series counts the whole view for the count
+     * beside its name, as the Matches list does, and the series alone for its kind buttons.
+     */
+    public function testAViewNarrowedToOneSeriesCountsTheWholeViewForItsName(): void
+    {
+        $this->wrongKinds = ['another' => 7631];
+
+        $one = $this->review()->page(new ReviewMatchesQuery('wrong', titleId: 7))->getValue();
+        $all = $this->review()->page(new ReviewMatchesQuery('wrong'))->getValue();
+
+        self::assertSame([['another' => 2], 7631], [$one['groups'], $one['whole']]);
+        self::assertSame([['another' => 7631], 7631], [$all['groups'], $all['whole']]);
+    }
+
+    /**
+     * An address that names a view that is not there opens To Decide, and the page says which view
+     * it named and why: the Missing or Matched view of a provider that is turned off says so, and
+     * any other name is a view Metadata Matches does not have.
+     */
+    public function testAViewTheAddressNamesThatIsNotThereSaysWhy(): void
+    {
+        $this->usable = [self::TMDB];
+        $absent = fn(string $view): string => $this->review()->page(new ReviewMatchesQuery($view, providers: [self::TMDB]))->getValue()['absent'];
+        $unknown = 'The address names a view that Metadata Matches does not have, so To Decide is shown in its place.';
+
+        self::assertSame('The address names the Missing TVDB view, which is not there while TVDB is turned off, so To Decide is shown in its place.', $absent('missing-thetvdb'));
+        self::assertSame('The address names the Matched TVDB view, which is not there while TVDB is turned off, so To Decide is shown in its place.', $absent('matched-thetvdb'));
+        self::assertSame($unknown, $absent('nothing'));
+        self::assertSame($unknown, $absent('missing-plex'));
+        self::assertSame($unknown, $absent('missing-nothing'));
+        self::assertSame('', $absent('review'));
+        self::assertSame('', $absent('missing-themoviedb'));
+    }
+
+    /** Unhide says where the title is listed again, by the names the views have. */
+    public function testUnhideNamesTheViewsATitleIsListedOnAgain(): void
+    {
+        $this->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, hidden_at) VALUES (1, '" . self::TMDB . "', 'now')");
+
+        $notice = $this->review()->setHidden(1, self::TMDB, false)->getValue();
+
+        self::assertSame('Unhidden. It is listed under To Decide, Not Found, or Missing TMDB again.', $notice);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function searches(): iterable
+    {
+        foreach (['title 1', 'TITLE', '1993', '199', 'other folder', 'lab show', 'media', '%', '_', 'nothing like it', 'title 1993', '1993 title', 'folder title'] as $text) {
+            yield $text => [$text];
+        }
+    }
+
+    /**
+     * A search keeps, in every view and type, exactly the rows of the whole view whose title holds
+     * each word of the text in its name, its year, or its folder name, as a slow, simple answer in
+     * PHP finds them, so the words of one search may each be found in another of the three. The
+     * total and the pages count what it keeps, and the view switch keeps each whole view's count.
+     */
+    #[DataProvider('searches')]
+    public function testASearchKeepsTheRowsASimpleAnswerKeepsInEveryView(string $text): void
+    {
+        $this->exec("UPDATE media_titles SET release_year = 1990 + id");
+        $this->exec("UPDATE media_titles SET title_path = '/media/Other Folder' WHERE id = 3");
+        $this->movedPair();
+        $review = $this->review();
+        $titles = [];
+        foreach ($this->rows('SELECT id, title, release_year, title_path FROM media_titles') as $row) {
+            $titles[RowCast::int($row['id'] ?? null)] = [RowCast::string($row['title'] ?? null), (string) RowCast::nullableInt($row['release_year'] ?? null), basename(RowCast::string($row['title_path'] ?? null))];
+        }
+        $words = preg_split('/\s+/', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $holds = static fn(int $id): bool => array_filter(
+            $words,
+            static fn(string $word): bool => array_filter($titles[$id], static fn(string $value): bool => str_contains(strtolower($value), strtolower($word))) === [],
+        ) === [];
+
+        foreach ([ReviewMatchesQuery::ALL, 'movie', 'series'] as $type) {
+            $views = $this->counts($type);
+            foreach (array_keys($views) as $view) {
+                $whole = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders()))->getValue();
+                $searched = $review->page(new ReviewMatchesQuery($view, $type, 1, 100, $review->missingProviders(), search: $text))->getValue();
+                $expected = array_values(array_filter([
+                    ...array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $whole['rows']),
+                    ...array_map(static fn($pair): int => $pair->pair->titleId, $whole['pairs']),
+                ], static fn(int $id): bool => $holds($id) || ($id === 20 && $holds(21))));
+                $kept = [
+                    ...array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $searched['rows']),
+                    ...array_map(static fn($pair): int => $pair->pair->titleId, $searched['pairs']),
+                ];
+
+                self::assertSame($expected, $kept, "$view, $type: the search keeps the rows the simple answer keeps.");
+                self::assertSame(count($expected), $searched['total'], "$view, $type: the total counts what the search keeps.");
+                self::assertSame(max(1, (int) ceil(count($expected) / 100)), $searched['pages'], "$view, $type: the pages follow the search.");
+            }
+        }
+    }
+
+    public function testASearchPagesThroughWhatItKeeps(): void
+    {
+        $review = $this->review();
+        $missing = 'missing-' . self::TMDB;
+
+        $first = $review->page(new ReviewMatchesQuery($missing, 'all', 1, 20, $review->missingProviders(), search: 'title'))->getValue();
+        $beyond = $review->page(new ReviewMatchesQuery($missing, 'all', 9, 20, $review->missingProviders(), search: 'title 7'))->getValue();
+
+        self::assertSame(4, $first['total']);
+        self::assertSame([1, 1, 1], [$beyond['total'], $beyond['page'], $beyond['pages']], 'A page past the last reads as the last.');
+        self::assertSame([7], array_map(static fn(ReviewMatchRow $row): int => $row->titleId, $beyond['rows']));
+    }
+
+    /** A pair a copy then a delete left: title 20 had its files at ANIME and title 21 holds them at ANIME-DUB. */
+    private function movedPair(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, tvdb_id, created_at, updated_at) VALUES
+                     (20, 'Lab Show', '/media/ANIME/Lab Show (2020)', 'series', 424242, 'now', 'now'),
+                     (21, 'Lab Show', '/media/ANIME-DUB/Lab Show (2020)', 'series', 424242, 'now', 'now')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (20, 20, 'title', 'now', 'now'), (21, 21, 'title', 'now', 'now')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES
+                     (20, 20, '/media/ANIME/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', 'now', 'missing'),
+                     (21, 21, '/media/ANIME-DUB/Lab Show (2020)/a.mkv', 'a.mkv', 'mkv', 1, 1, 'now', NULL, NULL)");
+        $this->exec("INSERT INTO media_title_move_pairs (media_title_id, new_media_title_id, found_at) VALUES (20, 21, 'now')");
+    }
+
+    private function decisions(): MetadataProviderMatchDecisions
+    {
+        $tvdb = new FakeMetadataProviderTitles();
+        $tvdb->scheme = ExternalIdScheme::Tvdb;
+
+        return new MetadataProviderMatchDecisions(
+            $this->availability(),
+            $this->connections(),
+            new MetadataProviderTitlesRegistry([self::TMDB => new FakeMetadataProviderTitles(), self::TVDB => $tvdb]),
+            new MetadataProviderSourceIdRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderTitleChoiceRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderMatchRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, new MediaTitleOwedMergeRepository($this->main, $this->logger, $this->factory)),
+            new PeopleRepository($this->main, $this->factory, $this->logger),
+            new MatchEvidenceRepository($this->main, $this->logger, $this->factory),
+            new MetadataProviderMatcher(),
+            self::createStub(Config::class),
+            new ResultHandler($this->logger),
+        );
+    }
+
+    private function availability(): ProviderAvailability
+    {
+        return new ProviderAvailability(StubConnectionRegistry::of(array_map(static fn(string $type): Connection => StubConnectionRegistry::connection($type), $this->usable)));
+    }
+
+    private function connections(): ConnectionRepository
+    {
+        return new ConnectionRepository($this->main, $this->factory, $this->lookupLog, self::createStub(ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class));
+    }
+}

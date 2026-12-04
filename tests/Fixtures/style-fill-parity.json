@@ -1,0 +1,22 @@
+{
+  "_comment": "Shared style pill cases. App\\Web\\Models\\StyleDecoration in PHP and fillCssValue() and fillInkCssValue() of web/assets/js/app/color-picker.js each draw them, so the table and the builder draw one pill. A theme color is read by the browser, which knows its lightness in the theme, and a fill that lets most of the row through takes the row's text.",
+  "cases": [
+    {"color": "style-yellow", "soft": false, "fill": "var(--style-yellow-solid)", "ink": "var(--style-yellow-content)"},
+    {"color": "style-yellow", "soft": true, "fill": "var(--style-yellow-fill)", "ink": "var(--text-emphasis)"},
+    {"color": "style-white", "soft": true, "fill": "var(--style-white-fill)", "ink": "var(--text-emphasis)"},
+    {"color": "#7c3aed", "soft": false, "fill": "#7c3aed", "ink": "#ffffff"},
+    {"color": "#7c3aed", "soft": true, "fill": "oklch(from #7c3aed var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)", "ink": "var(--text-emphasis)"},
+    {"color": "#fff", "soft": false, "fill": "#fff", "ink": "#000000"},
+    {"color": "Aquamarine", "soft": false, "fill": "aquamarine", "ink": "#000000"},
+    {"color": "Aquamarine", "soft": true, "fill": "oklch(from aquamarine var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)", "ink": "var(--text-emphasis)"},
+    {"color": "accent2-icon", "soft": false, "fill": "var(--accent2-icon)", "ink": "oklch(from var(--accent2-icon) calc((0.56 - l) * 1000) 0 0)"},
+    {"color": "text", "soft": false, "fill": "var(--text)", "ink": "oklch(from var(--text) calc((0.56 - l) * 1000) 0 0)"},
+    {"color": "#101010ff", "soft": false, "fill": "#101010ff", "ink": "#ffffff"},
+    {"color": "#111f", "soft": false, "fill": "#111f", "ink": "#ffffff"},
+    {"color": "#FFFFFFF0", "soft": false, "fill": "#FFFFFFF0", "ink": "#000000"},
+    {"color": "#0008", "soft": false, "fill": "#0008", "ink": "#ffffff"},
+    {"color": "#0007", "soft": false, "fill": "#0007", "ink": "var(--text-emphasis)"},
+    {"color": "#10101010", "soft": false, "fill": "#10101010", "ink": "var(--text-emphasis)"},
+    {"color": "accent2-icon", "soft": true, "fill": "oklch(from var(--accent2-icon) var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h)", "ink": "var(--text-emphasis)"}
+  ]
+}

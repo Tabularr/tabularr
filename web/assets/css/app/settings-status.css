@@ -1,0 +1,310 @@
+/* The Status settings page: what its health list adds to the shell vocabulary, and the
+   two sections it sets side by side. The stat tiles, the fact list, the bar and the
+   directory table are the shell's (settings-shell.css). */
+
+/* Health */
+
+/* The all-clear state is one green line in the card. */
+.status-health-ok {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-6) var(--space-7);
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.status-health-ok > i {
+    color: var(--success-icon);
+}
+
+/* The list owns the columns and every row is a subgrid of them, so the action column is as
+   wide as the widest action of all the rows. The text of every issue then ends at the same
+   place and every link starts at the same place, where a row that sized its own column let a
+   short link's text run further right than the row above it. A subgrid's side padding would eat
+   into the edge columns, so the first column is the row's side padding and the severity tile,
+   and the last the dismiss button and the side padding. The rows touch, because their borders
+   divide them. */
+.status-health-list {
+    display: grid;
+    grid-template-columns: calc(var(--space-10) + 30px) minmax(0, 1fr) auto calc(28px + var(--space-10));
+    gap: 0 var(--space-5);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* A row: the severity tile, the title over the sentence, the action and the dismiss
+   button, with a 3px gutter in the severity's color. */
+.status-health-row {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    gap: var(--space-5);
+    align-items: center;
+    min-height: var(--list-row-height);
+    padding: var(--list-row-padding) 0;
+    border-top: 1px solid var(--border-muted);
+}
+
+.status-health-row:first-child {
+    border-top: 0;
+}
+
+.status-health-row--warning {
+    box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.status-health-row--error {
+    box-shadow: inset 3px 0 0 var(--danger);
+}
+
+/* A reminder is no problem, so it takes the calm blue of information rather than a warning's. */
+.status-health-row--reminder {
+    box-shadow: inset 3px 0 0 var(--info);
+}
+
+.status-health-icon {
+    justify-self: end;
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: var(--radius-lg);
+}
+
+.status-health-row--warning > .status-health-icon {
+    background: var(--warning-bg);
+    color: var(--warning-icon);
+}
+
+.status-health-row--error > .status-health-icon {
+    background: var(--danger-bg);
+    color: var(--danger-icon);
+}
+
+.status-health-row--reminder > .status-health-icon {
+    background: var(--info-bg);
+    color: var(--info-icon);
+}
+
+/* min-width: 0 is load-bearing: without a floor the column sizes to its content's
+   max-content width, and a long unbroken path in the message, which is what these
+   messages quote, would push the row past the card instead of wrapping. */
+.status-health-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.status-health-title {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+}
+
+.status-health-message {
+    color: var(--text);
+    font-size: var(--text-label);
+    overflow-wrap: anywhere;
+}
+
+/* The commands a fix runs, one per line, which a reader copies into a terminal. */
+.status-health-commands {
+    margin: var(--space-2) 0 0;
+    padding: var(--space-3) var(--space-4);
+    overflow-x: auto;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: 1.6;
+    color: var(--text);
+    white-space: pre;
+}
+
+.status-health-action {
+    color: var(--accent-text);
+    font-size: var(--text-label);
+    white-space: nowrap;
+}
+
+/* A row's button shows its working label, and the row its working note, only while the button's
+   request runs, which htmx marks with htmx-request on the row, or while a request another page sent
+   still runs when this page is drawn, which the row's is-working says. */
+.status-health-button-working,
+.status-health-working {
+    display: none;
+}
+
+.status-health-row:is(.htmx-request, .is-working) .status-health-button-label {
+    display: none;
+}
+
+.status-health-row:is(.htmx-request, .is-working) .status-health-button-working {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.status-health-row:is(.htmx-request, .is-working) .status-health-working {
+    display: block;
+    color: var(--text-muted);
+}
+
+/* A sticky row has no dismiss button, and the empty fourth column keeps the action
+   column aligned with the rows that have one. */
+.status-health-dismiss {
+    grid-column: 4;
+    justify-self: start;
+}
+
+/* What a task alert's dismissal did to its runs, above the rows. */
+.status-health-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: var(--space-5) var(--space-10);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.status-health-result-hint {
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
+/* The startup log the Logs viewer cannot show, under the rows. */
+.status-health-boot {
+    padding: var(--space-6) var(--space-7);
+    border-top: 1px solid var(--border);
+}
+
+.status-health-boot-heading {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.status-health-boot-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    overflow-wrap: anywhere;
+}
+
+/* A stack trace is wide and never widens the page, so it scrolls inside itself. */
+.status-health-boot-log {
+    margin: var(--space-5) 0;
+    padding: var(--space-5);
+    max-height: 320px;
+    overflow: auto;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--text);
+    white-space: pre;
+}
+
+/* Storage */
+
+/* The line Measure now answers into, above the tiles. Empty until pressed. */
+.status-measure-status:not(:empty) {
+    padding: var(--space-6) var(--space-7) 0;
+}
+
+.status-dir-bar {
+    width: 190px;
+}
+
+/* Runtime beside About */
+
+/* The two fact sections share the width above the compact tier. Below it each would be
+   too narrow for the update rows' control column, so they stack. */
+.status-two-up {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-9);
+    align-items: start;
+}
+
+/* Version over Runtime, beside Updates. */
+.status-column {
+    min-width: 0;
+}
+
+/* The license closes the Version card, under its facts. */
+.status-credits {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* The app's logo sits under the License label, beside the license text. */
+.status-license-key {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-5);
+}
+
+/* The kit's horizontal lockup, light or dark by the theme, 24px tall, a multiple of 8 that puts
+   its tiles on whole pixels, and as wide as the label column allows. */
+.status-license-logo {
+    --logo-on-light: url("../../img/brand/tabularr-horizontal-light.svg");
+    --logo-on-dark: url("../../img/brand/tabularr-horizontal-dark.svg");
+
+    width: 132px;
+    height: 24px;
+}
+
+.status-credit {
+    margin: 0;
+}
+
+.status-credit + .status-credit {
+    margin-top: var(--space-3);
+}
+
+.status-credit a {
+    color: var(--accent-text);
+}
+
+/* TMDB's logo on Settings, About, smaller than the app's own marks as its terms require. */
+.status-credit-logo {
+    display: block;
+}
+
+/* TheTVDB's mark on Settings, About, which fills the middle half of its square. */
+.status-credit-mark {
+    width: 28px;
+    height: 28px;
+}
+
+/* Compact. See STYLE_GUIDELINES §12. */
+@media (width < 1200px) {
+    .status-two-up {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Narrow: a health row is the tile, the text and the dismiss button, with the action
+   under the text. */
+@media (width < 960px) {
+    .status-health-list {
+        grid-template-columns: calc(var(--space-10) + 30px) minmax(0, 1fr) calc(28px + var(--space-10));
+    }
+
+    .status-health-action {
+        grid-column: 2;
+    }
+
+    .status-health-dismiss {
+        grid-column: 3;
+        grid-row: 1;
+    }
+}

@@ -1,0 +1,259 @@
+/* The tag editor and the group dialog of the Title tags page: the open color grid, the
+   icon grid's fill, the linked app tags, the filter rows and the footer. The rows sit on
+   the described form of modals.css. */
+
+/* The Color and Icon rows of the tag editor and the group dialog open with tiles about as tall as a small control, so their
+   labels line up with the first row of tiles rather than with an input. */
+.ttag-editor-tile-row {
+    --modal-form-label-offset: calc((var(--ctl-height-sm) - 1em) / 2);
+}
+
+/* A combobox in a dialog row fills the control column, as an input does. */
+.ttag-editor-combo,
+.ttag-editor-combo > .combobox {
+    width: 100%;
+}
+
+/* The tag editor's body draws no block padding, so its form keeps a gap above the footer when
+   nothing follows it. */
+.ttag-editor-form:last-child {
+    margin-bottom: var(--space-8);
+}
+
+.ttag-editor-tag {
+    display: inline-flex;
+    align-items: center;
+}
+
+.ttag-editor-tag:empty {
+    display: none;
+}
+
+/* The palette over the colors that stay the same in every theme. The column has no minimum, so
+   the swatches wrap in a narrow dialog instead of holding it open at ten. */
+.ttag-color-groups {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    width: 100%;
+}
+
+/* The palette opens as two rows of ten and wraps into fewer columns in narrow dialogs. A group
+   of fewer swatches keeps their size. */
+.ttag-swatch-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--ctl-height-sm), 1fr));
+    gap: var(--space-3);
+    width: 100%;
+    max-width: calc(10 * var(--ctl-height-sm) + 9 * var(--space-3));
+}
+
+.ttag-appearance-dialog [data-ttag-bulk-appearance-picker="color"] {
+    width: 100%;
+}
+
+.ttag-appearance-colors:not([hidden]) {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.ttag-appearance-dialog .ttag-custom-color {
+    justify-self: start;
+}
+
+.ttag-swatch {
+    aspect-ratio: 1;
+    min-height: var(--ctl-height-sm);
+    padding: 0;
+    background: var(--ttag-swatch-color, transparent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+.ttag-editor-appearance-choice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--space-4);
+    width: 100%;
+}
+
+.ttag-swatch:hover {
+    border-color: var(--text);
+}
+
+.ttag-swatch:focus-visible,
+.ttag-swatch.is-selected {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+
+.ttag-custom-color-dot {
+    width: 12px;
+    height: 12px;
+    background: var(--ttag-swatch-color, transparent);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.ttag-editor .icon-picker-actions {
+    margin-top: 0;
+}
+
+/* The linked app tags. */
+.ttag-links {
+    display: flex;
+    flex-direction: column;
+}
+
+.ttag-links-status {
+    margin: 0 0 var(--space-4);
+}
+
+.ttag-link-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.ttag-link-connection {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.ttag-link-titles {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.ttag-link-gap {
+    flex: 1 1 auto;
+}
+
+/* A held link says why under its row and offers its two ways out, above the row's rule. */
+.ttag-link-row--held {
+    border-bottom: 0;
+}
+
+.ttag-link-held {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: 0 0 var(--space-4);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+/* The link form is a small card in the list. */
+.ttag-link-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-3) 0;
+}
+
+.ttag-link-hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.ttag-link-row--new {
+    padding: 0;
+    border-bottom: 0;
+}
+
+.ttag-link-name {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ttag-link-actions,
+.ttag-link-connections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.ttag-link-actions {
+    justify-content: flex-end;
+}
+
+/* Link an app tag is the ghost add button every list adds a row with. Only its gap from the
+   rows above is this editor's. */
+.ttag-link-add {
+    align-self: flex-start;
+    margin-top: var(--space-4);
+}
+
+/* The titles line and the group's tag count. */
+.ttag-editor-titles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.ttag-editor-link {
+    color: var(--accent-text);
+}
+
+/* The group dialog's join filters: field, operator, value and remove on one line. */
+.ttag-filter-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.ttag-filter-row {
+    display: grid;
+    grid-template-columns: 120px 150px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* What opens the dialogs: a tag's chip in the tag panes, and New group beside the nav's
+   Groups heading. */
+.ttag-pane tr[data-tag-id] {
+    cursor: pointer;
+}
+
+.ttag-tag-open {
+    display: inline-flex;
+    padding: 0;
+    font: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.ttag-tag-open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.ttag-nav-heading--action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: var(--space-5) 0;
+}
+
+/* New Group is a plain + like the list's icons, and its glyph ends where the counts below it end.
+   The glyph is 0.875em wide and centered in the square button, and its bar stops 1/32 em short of
+   its right side, so the box is pulled past the heading's edge by the rest of the room. */
+.ttag-nav-add {
+    margin-inline-end: calc((var(--ctl-height-xs) - 0.875em) / -2 - 1em / 32);
+}
+
+.ttag-editor-appearance-choice[inert] {
+    opacity: .45;
+}

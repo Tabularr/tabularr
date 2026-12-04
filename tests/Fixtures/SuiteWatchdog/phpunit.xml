@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The suite ParaTestWorkerStdinPatchTest gives a real ParaTest worker. Its cases end in Case.php, so the
+     repository's own suite, which collects files ending in Test.php, never runs them. -->
+<phpunit
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="../../../vendor/phpunit/phpunit/phpunit.xsd"
+        bootstrap="bootstrap.php"
+        recordTestRunHistory="false"
+        colors="false"
+>
+    <testsuites>
+        <testsuite name="fixture">
+            <directory suffix="Case.php">.</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

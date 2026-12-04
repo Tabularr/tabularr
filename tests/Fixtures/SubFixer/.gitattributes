@@ -1,0 +1,8 @@
+# SubFixer characterization fixtures and goldens are byte-exact contracts:
+# 01-sdh.srt..08-long-duration.srt are compared byte-for-byte against
+# expected/<profile>/<fixture>.srt, and 07-crlf-bom.srt deliberately carries
+# CRLF line endings plus a UTF-8 BOM to exercise SubFixer's line-ending
+# handling. Any eol normalization (a future `* text=auto`, or a contributor
+# with core.autocrlf=true) would rewrite these bytes on checkout and break the
+# goldens for reasons that have nothing to do with SubFixer. Opt out entirely.
+* -text

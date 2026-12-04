@@ -1,0 +1,600 @@
+{
+    "product": "emby",
+    "case": "items-by-ids-movies",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The targeted fetch: an exact-id filter with no recursion to explode, which is why it may omit IncludeItemTypes where every other listing may not. Sampled wider for the same reason as the walk page above.",
+    "trimmed": {
+        "/Items/0/MediaSources/0/Chapters": 4,
+        "/Items/0/MediaSources/0/MediaStreams": 16,
+        "/Items/0/Genres": 3,
+        "/Items/0/GenreItems": 3,
+        "/Items/0/Chapters": 4,
+        "/Items/1/MediaSources/0/Chapters": 15,
+        "/Items/1/MediaSources/0/MediaStreams": 4,
+        "/Items/1/Genres": 3,
+        "/Items/1/Studios": 7,
+        "/Items/1/GenreItems": 3,
+        "/Items/1/Chapters": 15,
+        "/Items/2/MediaSources/0/MediaStreams": 6,
+        "/Items/2/RemoteTrailers": 4,
+        "/Items/2/Studios": 5
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Items?Ids=78999%2C78976%2C78696&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CStudios%2COverview%2CTaglines%2COfficialRating%2CPremiereDate%2CProductionYear%2CCommunityRating%2CCriticRating%2CDateCreated%2CDateModified%2CSortName%2COriginalTitle%2CLocalTrailerCount%2CRemoteTrailers%2CTags%2CTagItems%2CTrickplay%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount&UserId=00000000000000000000000000000001",
+        "query": {
+            "Ids": "78999,78976,78696",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:16 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "5 Ftaczsyhwea vaw Idcxhq",
+                    "OriginalTitle": "かあ1石た山かか川木",
+                    "ServerId": "[redacted]",
+                    "Id": "78999",
+                    "DateCreated": "2025-02-14T07:27:06.0000000Z",
+                    "DateModified": "2025-02-14T07:27:06.0000000Z",
+                    "PresentationUniqueKey": "p-tmdb-Movie-10960-ad8d92f173beaecf43f36dec1093d7a1",
+                    "Container": "mkv",
+                    "SortName": "5 Ftaczsyhwea vaw Idcxhq",
+                    "PremiereDate": "2007-03-03T08:00:00.0000000Z",
+                    "MediaSources": [
+                        {
+                            "Chapters": [
+                                {
+                                    "StartPositionTicks": 0,
+                                    "Name": "Qhnycwo 1",
+                                    "MarkerType": "Chapter",
+                                    "ChapterIndex": 0
+                                },
+                                {
+                                    "StartPositionTicks": 15555420000,
+                                    "Name": "Kmdtkii 9",
+                                    "MarkerType": "Chapter",
+                                    "ChapterIndex": 1
+                                }
+                            ],
+                            "Protocol": "File",
+                            "Id": "mediasource_78999",
+                            "Path": "/fixtures/media/Videos/Rtyuq/3 Vjchpirzokm sge Vulvln (2007) {tmdb-10960}/6 Phckidanwyr nlc Ssbssu (2007) {tmdb-10960} {imdb-tt1047088} [ULk3][WEBDL-1080p][AAC 5.1][ZC+IU][10bit][x265].mkv",
+                            "Type": "Default",
+                            "Container": "mkv",
+                            "Size": 999555739,
+                            "Name": "{imdb-tt1047088} [AOo0][WEBDL-1080p][AAC 5.1][YQ+OA][10bit][x265]",
+                            "IsRemote": false,
+                            "HasMixedProtocols": false,
+                            "RunTimeTicks": 37657800000,
+                            "SupportsTranscoding": true,
+                            "SupportsDirectStream": true,
+                            "SupportsDirectPlay": true,
+                            "IsInfiniteStream": false,
+                            "RequiresOpening": false,
+                            "RequiresClosing": false,
+                            "RequiresLooping": false,
+                            "SupportsProbing": true,
+                            "MediaStreams": [
+                                {
+                                    "Codec": "hevc",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "SDR",
+                                    "DisplayTitle": "1080p HEVC",
+                                    "IsInterlaced": false,
+                                    "BitRate": 2123450,
+                                    "BitDepth": 10,
+                                    "RefFrames": 1,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "Height": 1080,
+                                    "Width": 1920,
+                                    "AverageFrameRate": 23.976025,
+                                    "RealFrameRate": 23.976025,
+                                    "Profile": "Main 10",
+                                    "Type": "Video",
+                                    "AspectRatio": "16:9",
+                                    "Index": 0,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Protocol": "File",
+                                    "PixelFormat": "yuv420p10le",
+                                    "Level": 150,
+                                    "IsAnamorphic": false,
+                                    "ExtendedVideoType": "None",
+                                    "ExtendedVideoSubType": "None",
+                                    "ExtendedVideoSubTypeDescription": "None",
+                                    "AttachmentSize": 0
+                                },
+                                {
+                                    "Codec": "aac",
+                                    "Language": "eng",
+                                    "TimeBase": "1/1000",
+                                    "DisplayTitle": "English AAC 5.1",
+                                    "DisplayLanguage": "English",
+                                    "IsInterlaced": false,
+                                    "ChannelLayout": "5.1",
+                                    "BitRate": 320000,
+                                    "Channels": 6,
+                                    "SampleRate": 48000,
+                                    "IsDefault": false,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "Profile": "LC",
+                                    "Type": "Audio",
+                                    "Index": 1,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Protocol": "File",
+                                    "ExtendedVideoType": "None",
+                                    "ExtendedVideoSubType": "None",
+                                    "ExtendedVideoSubTypeDescription": "None",
+                                    "AttachmentSize": 0
+                                }
+                            ],
+                            "Formats": [],
+                            "Bitrate": 2123450,
+                            "RequiredHttpHeaders": [],
+                            "AddApiKeyToDirectStreamUrl": false,
+                            "ReadAtNativeFramerate": false,
+                            "DefaultAudioStreamIndex": 2,
+                            "ItemId": "78999"
+                        }
+                    ],
+                    "Path": "/fixtures/media/Videos/Rtyuq/3 Vjchpirzokm sge Vulvln (2007) {tmdb-10960}/6 Phckidanwyr nlc Ssbssu (2007) {tmdb-10960} {imdb-tt1047088} [ULk3][WEBDL-1080p][AAC 5.1][ZC+IU][10bit][x265].mkv",
+                    "OfficialRating": "PG",
+                    "Overview": "Xpqcb onescjj rd Sayaud'u ocpb: xpq bconescjjrrd saya Dguvo pbn xpqcb onescj rrdzsayaud; voc bnhxpqcbco escj Rrdzs, aud uv cpbnhxpq bc nesc jrrd say; dgu ocpbnhx qcb onescjjrrdzsaya dg vocpbnhxp, bc nescjjr dzsa au g vocp nhxp.",
+                    "Taglines": [
+                        "Dv qcje wupxy mrag Q vdyk iu epb vrq jeuwu?"
+                    ],
+                    "Genres": [
+                        "Animation",
+                        "Romance"
+                    ],
+                    "CommunityRating": 7.294,
+                    "RunTimeTicks": 37657800000,
+                    "Size": 999555739,
+                    "Bitrate": 2123450,
+                    "ProductionYear": 2007,
+                    "RemoteTrailers": [
+                        {
+                            "Url": "https://link.fixture/pjxuj?q=yJpv_uh-s0F"
+                        }
+                    ],
+                    "ProviderIds": {
+                        "Tmdb": "10960",
+                        "Imdb": "tt1047088",
+                        "Tvdb": "9854",
+                        "EIDR": "10.5240/e89e-1DE9-3A56-AEFb-FAD7-c",
+                        "Official Website": "http://4oj.kgtvg.zt.pd",
+                        "Wikidata": "Q093440",
+                        "Wikipedia": "?sujwi=9626359"
+                    },
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "Studios": [
+                        {
+                            "Name": "NnUnm Xoil Tcxry",
+                            "Id": 80251
+                        }
+                    ],
+                    "GenreItems": [
+                        {
+                            "Name": "Qmnspygvs",
+                            "Id": 32594
+                        },
+                        {
+                            "Name": "Btrgsyf",
+                            "Id": 32611
+                        }
+                    ],
+                    "TagItems": [],
+                    "LocalTrailerCount": 0,
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "ImageTags": {
+                        "Primary": "dbb6a20ab6667265209e9b9c05fc9ec0",
+                        "Logo": "dfdf0db0f3d3ffddb88569ff7f31d32e",
+                        "Thumb": "01434fb51614050d3505a4029e694c28"
+                    },
+                    "BackdropImageTags": [
+                        "d6461a6dbd7e285db78f6b255a211d34"
+                    ],
+                    "Chapters": [
+                        {
+                            "StartPositionTicks": 0,
+                            "Name": "Qhnycwo 1",
+                            "MarkerType": "Chapter",
+                            "ChapterIndex": 0
+                        },
+                        {
+                            "StartPositionTicks": 15555420000,
+                            "Name": "Kmdtkii 9",
+                            "MarkerType": "Chapter",
+                            "ChapterIndex": 1
+                        }
+                    ],
+                    "MediaType": "Video"
+                },
+                {
+                    "Name": "500 Xs:Aachte",
+                    "OriginalTitle": "044 LJ:FRTKLC",
+                    "ServerId": "[redacted]",
+                    "Id": "78976",
+                    "DateCreated": "2025-02-14T07:27:06.0000000Z",
+                    "DateModified": "2025-02-14T07:27:06.0000000Z",
+                    "PresentationUniqueKey": "p-tmdb-Movie-508864-ad8d92f173beaecf43f36dec1093d7a1",
+                    "Container": "mkv",
+                    "SortName": "500 Xs:Aachte",
+                    "PremiereDate": "2012-10-27T07:00:00.0000000Z",
+                    "MediaSources": [
+                        {
+                            "Chapters": [
+                                {
+                                    "StartPositionTicks": 0,
+                                    "Name": "Nmphsnr 21",
+                                    "MarkerType": "Chapter",
+                                    "ChapterIndex": 0
+                                },
+                                {
+                                    "StartPositionTicks": 4081160000,
+                                    "Name": "Xcuibvo 52",
+                                    "MarkerType": "Chapter",
+                                    "ChapterIndex": 1
+                                }
+                            ],
+                            "Protocol": "File",
+                            "Id": "mediasource_78976",
+                            "Path": "/fixtures/media/Videos/Rtyuq/038 DnNcezbi (2012) {tmdb-508864}/114 KtXkjvav (2012) {tmdb-508864} {imdb-tt0703274} [FMk6][Bluray-1080p][FLAC 5.1][UL+MK][10bit][x265] -kjvav.mkv",
+                            "Type": "Default",
+                            "Container": "mkv",
+                            "Size": 6438305038,
+                            "Name": "{imdb-tt0703274} [UPl8][Bluray-1080p][FLAC 5.1][LC+PL][10bit][x265] -cgtmi",
+                            "IsRemote": false,
+                            "HasMixedProtocols": false,
+                            "RunTimeTicks": 62067840000,
+                            "SupportsTranscoding": true,
+                            "SupportsDirectStream": true,
+                            "SupportsDirectPlay": true,
+                            "IsInfiniteStream": false,
+                            "RequiresOpening": false,
+                            "RequiresClosing": false,
+                            "RequiresLooping": false,
+                            "SupportsProbing": true,
+                            "MediaStreams": [
+                                {
+                                    "Codec": "hevc",
+                                    "TimeBase": "1/1000",
+                                    "Title": "DXAZ | 09-oyd | WUS 36 | IRG GM",
+                                    "VideoRange": "SDR",
+                                    "DisplayTitle": "1080p HEVC",
+                                    "IsInterlaced": false,
+                                    "BitRate": 8298410,
+                                    "BitDepth": 10,
+                                    "RefFrames": 1,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "Height": 1080,
+                                    "Width": 1920,
+                                    "AverageFrameRate": 23.976025,
+                                    "RealFrameRate": 23.976025,
+                                    "Profile": "Main 10",
+                                    "Type": "Video",
+                                    "AspectRatio": "16:9",
+                                    "Index": 0,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Protocol": "File",
+                                    "PixelFormat": "yuv420p10le",
+                                    "Level": 120,
+                                    "IsAnamorphic": false,
+                                    "ExtendedVideoType": "None",
+                                    "ExtendedVideoSubType": "None",
+                                    "ExtendedVideoSubTypeDescription": "None",
+                                    "AttachmentSize": 0
+                                },
+                                {
+                                    "Codec": "flac",
+                                    "Language": "eng",
+                                    "TimeBase": "1/1000",
+                                    "Title": "Wtolvkw 5.9 | TVOZ 26-rzq",
+                                    "DisplayTitle": "English FLAC 5.1 (Default)",
+                                    "DisplayLanguage": "English",
+                                    "IsInterlaced": false,
+                                    "ChannelLayout": "5.1",
+                                    "BitDepth": 24,
+                                    "Channels": 6,
+                                    "SampleRate": 48000,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "Type": "Audio",
+                                    "Index": 1,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Protocol": "File",
+                                    "ExtendedVideoType": "None",
+                                    "ExtendedVideoSubType": "None",
+                                    "ExtendedVideoSubTypeDescription": "None",
+                                    "AttachmentSize": 0
+                                }
+                            ],
+                            "Formats": [],
+                            "Bitrate": 8298410,
+                            "RequiredHttpHeaders": [],
+                            "AddApiKeyToDirectStreamUrl": false,
+                            "ReadAtNativeFramerate": false,
+                            "DefaultAudioStreamIndex": 1,
+                            "ItemId": "78976"
+                        }
+                    ],
+                    "Path": "/fixtures/media/Videos/Rtyuq/038 DnNcezbi (2012) {tmdb-508864}/114 KtXkjvav (2012) {tmdb-508864} {imdb-tt0703274} [FMk6][Bluray-1080p][FLAC 5.1][UL+MK][10bit][x265] -kjvav.mkv",
+                    "Overview": "666 Wz:Kfefap xqadnuv q sgwdr pa scmw ckfefap, qadn vr wsgw repacsc wz k efapvxq dnuvrqwsgwdr pac cmw ck efapvxq dnuvrqw gwdrepac. Mwz kfefa vxqad uv qwsgw repacscm zc fefapvx adn vrqwsgwdre acscmwz, fefap xqa nuvrqw gwdre acsc wz kfefa vxqad uvrqwsgw.",
+                    "Taglines": [],
+                    "Genres": [
+                        "Action",
+                        "Animation"
+                    ],
+                    "CommunityRating": 7.004,
+                    "RunTimeTicks": 62067840000,
+                    "Size": 6438305038,
+                    "Bitrate": 8298410,
+                    "ProductionYear": 2012,
+                    "RemoteTrailers": [
+                        {
+                            "Url": "https://link.fixture/aqaih?c=yRA4KbToKuU"
+                        }
+                    ],
+                    "ProviderIds": {
+                        "Tmdb": "508864",
+                        "Imdb": "tt0703274",
+                        "Tvdb": "81267",
+                        "Official Website": "http://827.kd0.fh/"
+                    },
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "Studios": [
+                        {
+                            "Name": "Ucltvubdzj F.P",
+                            "Id": 32919
+                        },
+                        {
+                            "Name": "XTRZEBQX",
+                            "Id": 33587
+                        }
+                    ],
+                    "GenreItems": [
+                        {
+                            "Name": "Jeuqqi",
+                            "Id": 32692
+                        },
+                        {
+                            "Name": "Qmnspygvs",
+                            "Id": 32594
+                        }
+                    ],
+                    "TagItems": [],
+                    "LocalTrailerCount": 0,
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "ImageTags": {
+                        "Primary": "8cce2c9c6601d02930414b3e5e3a5af1",
+                        "Logo": "b08409c6f00de8f6561c708708f376d4"
+                    },
+                    "BackdropImageTags": [
+                        "d9f0db67039091a194d010833a94ad22"
+                    ],
+                    "Chapters": [
+                        {
+                            "StartPositionTicks": 0,
+                            "Name": "Nmphsnr 21",
+                            "MarkerType": "Chapter",
+                            "ChapterIndex": 0
+                        },
+                        {
+                            "StartPositionTicks": 4081160000,
+                            "Name": "Xcuibvo 52",
+                            "MarkerType": "Chapter",
+                            "ChapterIndex": 1
+                        }
+                    ],
+                    "MediaType": "Video"
+                },
+                {
+                    "Name": "892 MQAWBC",
+                    "OriginalTitle": "あ石石石なわ",
+                    "ServerId": "[redacted]",
+                    "Id": "78696",
+                    "DateCreated": "2026-01-02T02:39:25.0000000Z",
+                    "DateModified": "2026-01-02T02:39:25.0000000Z",
+                    "PresentationUniqueKey": "p-tmdb-Movie-7622052-ad8d92f173beaecf43f36dec1093d7a1",
+                    "Container": "mkv",
+                    "SortName": "892 MQAWBC",
+                    "PremiereDate": "2025-09-19T07:00:00.0000000Z",
+                    "MediaSources": [
+                        {
+                            "Chapters": [],
+                            "Protocol": "File",
+                            "Id": "mediasource_78696",
+                            "Path": "/fixtures/media/Videos/Rtyuq/481 XACDOF (2025) {tmdb-7622052}/466 TVFYPG (2025) {tmdb-7622052} {imdb-tt04168748} [ZE][WEBDL-1080p][EAC3 5.1][PI+ZJ][8bit][x265] -otvfyp.mkv",
+                            "Type": "Default",
+                            "Container": "mkv",
+                            "Size": 3313228644,
+                            "Name": "{imdb-tt04168748} [YS][WEBDL-1080p][EAC3 5.1][NO+IT][8bit][x265] -jhcyxd",
+                            "IsRemote": false,
+                            "HasMixedProtocols": false,
+                            "RunTimeTicks": 64315520000,
+                            "SupportsTranscoding": true,
+                            "SupportsDirectStream": true,
+                            "SupportsDirectPlay": true,
+                            "IsInfiniteStream": false,
+                            "RequiresOpening": false,
+                            "RequiresClosing": false,
+                            "RequiresLooping": false,
+                            "SupportsProbing": true,
+                            "MediaStreams": [
+                                {
+                                    "Codec": "hevc",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "SDR",
+                                    "DisplayTitle": "1080p HEVC",
+                                    "IsInterlaced": false,
+                                    "BitRate": 4121218,
+                                    "BitDepth": 8,
+                                    "RefFrames": 1,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "Height": 1080,
+                                    "Width": 1920,
+                                    "AverageFrameRate": 23.976025,
+                                    "RealFrameRate": 23.976025,
+                                    "Profile": "Main",
+                                    "Type": "Video",
+                                    "AspectRatio": "16:9",
+                                    "Index": 0,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Protocol": "File",
+                                    "PixelFormat": "yuv420p",
+                                    "Level": 150,
+                                    "IsAnamorphic": false,
+                                    "ExtendedVideoType": "None",
+                                    "ExtendedVideoSubType": "None",
+                                    "ExtendedVideoSubTypeDescription": "None",
+                                    "AttachmentSize": 0
+                                },
+                                {
+                                    "Codec": "eac3",
+                                    "Language": "jpn",
+                                    "TimeBase": "1/1000",
+                                    "Title": "Gtmnieiv [Wujohdep]",
+                                    "DisplayTitle": "Japanese EAC3 5.1 (Default)",
+                                    "DisplayLanguage": "Japanese",
+                                    "IsInterlaced": false,
+                                    "ChannelLayout": "5.1",
+                                    "BitRate": 640000,
+                                    "Channels": 6,
+                                    "SampleRate": 48000,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "Type": "Audio",
+                                    "Index": 1,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Protocol": "File",
+                                    "ExtendedVideoType": "None",
+                                    "ExtendedVideoSubType": "None",
+                                    "ExtendedVideoSubTypeDescription": "None",
+                                    "AttachmentSize": 0
+                                }
+                            ],
+                            "Formats": [],
+                            "Bitrate": 4121218,
+                            "RequiredHttpHeaders": [],
+                            "AddApiKeyToDirectStreamUrl": false,
+                            "ReadAtNativeFramerate": false,
+                            "DefaultAudioStreamIndex": 1,
+                            "ItemId": "78696"
+                        }
+                    ],
+                    "Path": "/fixtures/media/Videos/Rtyuq/481 XACDOF (2025) {tmdb-7622052}/466 TVFYPG (2025) {tmdb-7622052} {imdb-tt04168748} [ZE][WEBDL-1080p][EAC3 5.1][PI+ZJ][8bit][x265] -otvfyp.mkv",
+                    "OfficialRating": "NR",
+                    "Overview": "K wueaji qdhzex yoruzg w ncreqnckkw eaj oqdhzexty ruzgpwinc, qnckkwu aj'o dhzextyo u gpwin req ckkw eajioqdhz xty ru gpw ncreq ckk ueaji qd zext.",
+                    "Taglines": [
+                        "Sjsk vtb jarresup."
+                    ],
+                    "Genres": [
+                        "Animation",
+                        "Drama"
+                    ],
+                    "CommunityRating": 7.766,
+                    "RunTimeTicks": 64315520000,
+                    "Size": 3313228644,
+                    "Bitrate": 4121218,
+                    "ProductionYear": 2025,
+                    "RemoteTrailers": [
+                        {
+                            "Url": "https://link.fixture/rupna?b=dJqBcvD4Uok"
+                        },
+                        {
+                            "Url": "https://link.fixture/kgbtu?x=wTwSKEQHRzm"
+                        }
+                    ],
+                    "ProviderIds": {
+                        "Tmdb": "7622052",
+                        "Imdb": "tt04168748",
+                        "Tvdb": "501810",
+                        "Official Website": "https://qjzkwmzo-vtfyo.xjf/",
+                        "X (Twitter)": "gnmqmepd_auddo"
+                    },
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "Studios": [
+                        {
+                            "Name": "JFHT QWQUQI",
+                            "Id": 32974
+                        },
+                        {
+                            "Name": "Kbiiv Xxl",
+                            "Id": 33947
+                        }
+                    ],
+                    "GenreItems": [
+                        {
+                            "Name": "Qmnspygvs",
+                            "Id": 32594
+                        },
+                        {
+                            "Name": "Eyqtb",
+                            "Id": 32592
+                        }
+                    ],
+                    "TagItems": [],
+                    "LocalTrailerCount": 0,
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "ImageTags": {
+                        "Primary": "ac86a19afcccab348e710d2dadabccd0",
+                        "Logo": "bd87301d6fc09462d7d9f2a1e9ab330d"
+                    },
+                    "BackdropImageTags": [
+                        "b7faad3b8647b6981dc2b36c4eb03ad3"
+                    ],
+                    "Chapters": [],
+                    "MediaType": "Video"
+                }
+            ],
+            "TotalRecordCount": 3
+        }
+    }
+}

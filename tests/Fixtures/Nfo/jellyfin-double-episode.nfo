@@ -1,0 +1,49 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <plot>NFO plot 1x2 / NFO plot 1x3 (edited)</plot>
+  <customrating>LabRating</customrating>
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-24 00:49:53</dateadded>
+  <title>Double one / Double two</title>
+  <year>2011</year>
+  <mpaa>Australia:MA</mpaa>
+  <tvdbid>99910003</tvdbid>
+  <runtime>20</runtime>
+  <studio />
+  <art />
+  <showtitle>Lab Show</showtitle>
+  <episode>2</episode>
+  <episodenumberend>3</episodenumberend>
+  <season>1</season>
+  <aired>2011-01-02</aired>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>711</bitrate>
+        <width>128</width>
+        <height>72</height>
+        <aspect>16:9</aspect>
+        <aspectratio>16:9</aspectratio>
+        <framerate>0.2</framerate>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+        <duration>20</duration>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <micodec>aac</micodec>
+        <bitrate>192000</bitrate>
+        <scantype>progressive</scantype>
+        <channels>1</channels>
+        <samplingrate>8000</samplingrate>
+        <default>False</default>
+        <forced>False</forced>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+  <uniqueid type="tvdb" default="true">99910003</uniqueid>
+</episodedetails>

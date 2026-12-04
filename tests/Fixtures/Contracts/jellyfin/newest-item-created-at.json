@@ -1,0 +1,77 @@
+{
+    "product": "jellyfin",
+    "case": "newest-item-created-at",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The freshness probe: one sorted-desc Limit=1 request. DateLastSaved is absent as a field on both servers, so DateCreated is the only additions signal.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/Items?ParentId=b0b6c93c185f583dbfc39c45b4e17951&Recursive=true&IncludeItemTypes=Movie&SortBy=DateCreated&SortOrder=Descending&Limit=1&Fields=DateCreated",
+        "query": {
+            "ParentId": "b0b6c93c185f583dbfc39c45b4e17951",
+            "Recursive": "true",
+            "IncludeItemTypes": "Movie",
+            "SortBy": "DateCreated",
+            "SortOrder": "Descending",
+            "Limit": "1",
+            "Fields": "DateCreated"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:13 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "Lonar Fdmoo",
+                    "ServerId": "[redacted]",
+                    "Id": "0834652e48ae49db3b0b19446293f0ed",
+                    "DateCreated": "2026-08-29T05:25:48.8934586Z",
+                    "HasSubtitles": true,
+                    "Container": "mkv",
+                    "PremiereDate": "2026-07-10T07:00:00.0000000Z",
+                    "OfficialRating": "NR",
+                    "ChannelId": null,
+                    "CommunityRating": 5.364,
+                    "RunTimeTicks": 57162560000,
+                    "ProductionYear": 2026,
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "VideoType": "VideoFile",
+                    "ImageTags": {
+                        "Primary": "28eac248f0aa8318942ae69dcc4a3481",
+                        "Thumb": "b367690fe8e345b75700624198ba2e6a",
+                        "Logo": "b0507800456d6e8c872b024d326353e4"
+                    },
+                    "BackdropImageTags": [
+                        "3b7bfb34644be70e447b0ca3d61a21db"
+                    ],
+                    "ImageBlurHashes": {
+                        "Backdrop": {
+                            "3b7bfb34644be70e447b0ca3d61a21db": "W]?zmG$w7scBB+lSxY}E,mz;grldtEE9*KVIulO;j|fa$SfqF|_T"
+                        },
+                        "Primary": {
+                            "28eac248f0aa8318942ae69dcc4a3481": "dHeAxGy%J26,KHMvK.f*hJ%+%e2B%:Behxv~81{3deTz"
+                        },
+                        "Thumb": {
+                            "b367690fe8e345b75700624198ba2e6a": "WcS7S5Tl8XaY.=rDAE=Y#qdar3bqdvud8qJ%*#UqeEzvrT*_n,k["
+                        },
+                        "Logo": {
+                            "b0507800456d6e8c872b024d326353e4": "OfR.,j:56$5VXD{L5%-lu_:v=^u$O-RAGYpg4mmXNpFPv-"
+                        }
+                    },
+                    "LocationType": "FileSystem",
+                    "MediaType": "Video",
+                    "OriginalLanguage": "en"
+                }
+            ],
+            "TotalRecordCount": 21128,
+            "StartIndex": 0
+        }
+    }
+}

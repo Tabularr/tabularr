@@ -1,0 +1,12 @@
+{
+    "issued": {
+        "aaaa1111": "declared-task",
+        "bbbb2222": "system-task",
+        "cccc3333": "media-update",
+        "dddd4444": "media-sync",
+        "eeee5555": "removed-task"
+    },
+    "retired": [
+        "eeee5555"
+    ]
+}

@@ -1,0 +1,312 @@
+---
+covers:
+  - setting:library.long_names
+  - setting:library.windows_path_limit
+  - src/Core/Files/FittedFileName.php
+  - src/Core/Files/FileNameShortener.php
+  - src/Core/Files/FileNameTitle.php
+  - src/Core/Files/ReleaseNameWords.php
+  - src/Core/Files/NameLengthUnit.php
+  - src/Core/Files/WholeWordShortener.php
+  - src/Core/Files/TitleCutRules.php
+  - src/Core/Files/LongNamePolicy.php
+  - src/Library/Rename/RenamedNameFitter.php
+  - src/Tasks/Plans/FileOperationNamePlanner.php
+  - src/Tasks/Batch/Results/ShortenedNameReport.php
+  - tests/Unit/Core/Files/FileTransferNamePolicyTest.php
+---
+
+# Name and path limits
+
+Every file name the app writes passes through one policy before it reaches the disk. The
+policy fits the name to the name limit of the folder it goes to, 255 UTF-16 units on a local
+Windows drive and 255 bytes on a network share and on every other host, and to the Windows Path
+Limit when the user asks for it, by cutting only the title. It
+never shortens a folder. Restore, Undo, and put back bring back the exact name and are refused
+only past the name limit.
+
+## Reasons
+
+- A name past the name limit can never be written, and the OS says so only after the work is done.
+  A version tag that stamps a 253-byte name to 259 bytes fails the final rename after a whole
+  remux, so every producer fits its name before any tool runs.
+- Folder names belong to Sonarr, Radarr, and the user, so the policy never shortens one.
+- The Windows path limit is a Windows client's problem. The default never applies it on a host
+  that is not Windows, and the app never assumes a Windows client.
+- Restore and Undo exist to put back what was there, so they bring back the exact name.
+- A name that is not UTF-8 is written as it is when it fits and refused when it does not, because a
+  cut needs whole characters.
+- Each limit is measured in the unit its file system counts. NTFS counts a name in UTF-16 units
+  and ext4, XFS, Btrfs, and APFS count bytes, so a name in a three-byte alphabet reaches the limit
+  at 85 letters on Linux and at 255 on a local Windows drive, and a Windows client counts a path
+  in UTF-16 units.
+- A Windows host that writes to a network share counts a name in bytes, because the server behind
+  a Samba share often keeps its names on ext4 and refuses a name of more than 255 bytes that NTFS
+  would hold. Nothing on the host says what file system the server has, and a byte count is never
+  smaller than a unit count, so bytes are right for every server.
+
+## Limits
+
+| Limit | Value | Measured as | Applies |
+|---|---|---|---|
+| Name | 255 | UTF-16 units of the final component on a local Windows drive, and UTF-8 bytes on a network share and on every other host | Always |
+| Windows path | 259 by default, 64 to 32767 | UTF-16 code units of the client path | Only under Fit Windows Paths |
+
+- `FittedFileName::MAX_LENGTH` is the one constant for 255, and `FittedFileName::length()` is the
+  one measure of a name, which every producer, refusal, and fit uses. It takes the
+  `NameLengthUnit` of the folder the name goes to, which `NetworkShareLookup::nameLengthUnit()`
+  gives: bytes on a host that is not Windows, bytes for a UNC path or a drive `GetDriveTypeW`
+  calls remote, and UTF-16 units for any other Windows folder. A long-path spelling such as
+  `\\?\UNC\nas\tv` is read as the path it names. A name that is not UTF-8 is measured in bytes in
+  either unit, because only a Linux file system holds one.
+- `FittedFileName::measure()` names a length in the folder's unit, as bytes or as characters, for
+  a message. A text the settings search reads must be a literal, so the File Naming page names
+  both units.
+- A working name that `FittedFileName::fit()` makes, such as a temp or staging name, is fitted in
+  bytes on every host, because it may be written to a share and nobody keeps it.
+- `WindowsLongPath::MAX_USABLE_LENGTH` is the path default, MAX_PATH less its terminating NUL.
+- The client path is the real path on a Windows host. On any other host it is the path mapped
+  through `path_mappings` by `MountMapResolver::clientPathForMeasurement()`. A path no mapping
+  covers is measured as it is, and the resolver logs that once per root at debug.
+- `MountMapResolver::utf16Length()` counts a supplementary character as two units.
+- A scan reads what is already on disk, where Linux refuses a path of 4,096 bytes or more,
+  `FileChangeClassifier::LINUX_PATH_MAX`. A folder past it is reported as too long rather than
+  as a permissions problem, in the scan's closing sentence and its warning, and its indexed rows
+  are kept. A file past it gets the same reason in its log line.
+
+## The setting
+
+Settings, File Naming, Long Name Handling is the first section of the page. Its key is
+`library.long_names`, stored in the database, and the path limit is
+`library.windows_path_limit`.
+
+| Option | Name over the name limit | Path over the Windows limit |
+|---|---|---|
+| Automatic | As the option it resolves to | As the option it resolves to |
+| Refuse | Refused before any work | Not checked |
+| Fit file names | Title cut to fit | Not checked |
+| Fit Windows paths | Title cut to fit | Title cut to fit |
+
+- `AutomaticSettings::longNames()` resolves Automatic to Fit Windows Paths on Windows and to
+  Fit file names on every other host. The row shows the derivation, such as "Fit File Names,
+  because the app runs on Linux".
+- The Windows Path Limit row shows only while the resolved option is Fit Windows Paths.
+- `LongNamePolicy` reads both settings on every call, so a long-lived FrankenPHP worker
+  follows a saved change on its next decision. Nothing latches the resolved mode.
+
+## The shortener
+
+`FileNameShortener` in `App\Core\Files` is a pure class that fits one name and never touches
+the disk. `LongNamePolicy` is its only caller and supplies the mode, the limits, the mapped
+client folder, and the Sonarr or Radarr layout.
+
+### Protected tokens
+
+The title is the only part that is cut. `FileNameTitle` finds it.
+
+| Protected | Example |
+|---|---|
+| Episode marker | `S01E04`, `S01E04E05`, `1x04`, `E04`, `Ep04`, `Episode 4`, a number after a spaced hyphen such as ` - 04`, ` - 104`, or ` - 104-105`, a daily air date such as `2024-03-15` or `2024.03.15` |
+| Part index of a split video | `cd1`, `pt2`, `Part 1`, `disc a` |
+| Year and numbers in parentheses | `(2020)`, `(1)` |
+| Bracketed and braced tags | `[WEBDL-1080p]`, `[CMv2]`, `{tmdb-603}`, `{edition-Extended}` |
+| Release group | ` -SubsPlease`, `]-Group`, and `-GRP` at the end of a name with no space |
+| Release words and what follows them | `WEBDL-1080p Proper`, `Bluray-1080p`, `1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb`, `2019.1080p.BluRay` |
+| Extension | `.mkv`, or a compound one such as `track3.en.mka` a caller names |
+
+- When the Sonarr Episode Layout or the Radarr Movie Layout is configured and matches the
+  name, its title token marks the title. Otherwise the title is the longest unprotected span
+  after the episode marker.
+- The episode marker covers every notation a scan reads an episode from, and the part index
+  every part word `MediaKind::partTokens()` lists, because a cut that dropped either would leave
+  a file the next scan can place in no episode, or two parts of one video with the same name.
+  `ShortenedNameKeepsItsEpisodeTest` has `EpisodeParser`, `AbsoluteEpisodeName`, and
+  `MediaPartParser` judge each cut, so a notation the scan learns to read fails there until the
+  marker covers it.
+- `ReleaseNameWords` lists the words that are not a title: every quality name Sonarr, Radarr, and
+  Lidarr write, copied from each project's `Quality.cs`, and the resolutions, sources, codecs,
+  audio formats, and flags a scene release puts after its title. Sonarr's and Radarr's default
+  formats end with `{Quality Full}` without brackets, so everything from the first such word to
+  the next ` - `, or to the end of the name, is protected. A word inside brackets is passed over,
+  because the brackets are protected anyway and a layout may put the title after them.
+- A word that is also English, such as "WEB" or "PROPER", counts only in a scene release's
+  capitals, "Unknown" only as the last word, and a year only when dots or underscores join it, so
+  a title keeps its own words. A title that holds a release word keeps the words from it on, so a
+  cut there drops less, never more.
+- A name with no recognizable structure, such as a music file, is cut at the end of its stem.
+
+### Cut rules
+
+- The cut lands on a UTF-8 character boundary through `mb_strcut`.
+- Trailing spaces, dots, underscores, and dashes before the cut are trimmed, then `...` is
+  appended. A title that already ends in `...` loses it first, so a fitted name carries one
+  marker and fitting it again changes nothing.
+- An episode title keeps at least `SettingsRegistry::FILE_NAME_EPISODE_MIN_TITLE` characters
+  and a movie title `FILE_NAME_MOVIE_MIN_TITLE`. A name that does not fit at the minimum is
+  refused.
+
+### Whole-word cuts for Shorten Long Filenames
+
+`WholeWordShortener` in `App\Core\Files` is a second pure fitter, which only
+[Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) reaches,
+through `LongNamePolicy::shortenAtWholeWords()` and `RenamedNameFitter::shorten()`. Every other
+producer keeps the character cuts above, because their names come from Sonarr, Radarr, or a
+template and a person never chose how far they may be cut.
+
+- It finds the title with `FileNameTitle`, so it protects the same tokens, and `FileNameTitleKind`
+  says whether the title is an episode's, a movie's, a show's, or a plain name's.
+- A word ends at a space, the wide space U+3000, a dot, or an underscore, and holds a letter or
+  a digit, so a lone `-` is not one. A cut keeps whole words, drops the spaces, wide spaces, dots,
+  dashes, underscores, commas, colons, and semicolons after the last of them, and appends `...`.
+- A title with none of these is one word, and it is cut after a whole character instead, a
+  character being a grapheme cluster (`\X`), so a Thai vowel mark or a joined emoji stays whole.
+  The fewest words of `TitleCutRules` then count characters, and `WholeWordFit::titleInCharacters`
+  tells the report to say so.
+- A scene name such as `Show.S01E01.Title.1080p.WEB.x264-GRP.mkv` keeps its quality, source,
+  codec, and release group outside the title, so its title is cut at a dot between the title's
+  words, as `Show.S01E01.The.Very...1080p.WEB.x264-GRP.mkv`, whose three dots stand for the dot
+  that followed the last word kept.
+- A cut is made only when it gives a name shorter than the current one, in UTF-16 units and in the
+  folder's unit. When the cut at the fewest words is not shorter, as in `Alpha Beta Gamma I`, the
+  title keeps every word, `fewestWouldNotBeShorter` says why, and the name at its fewest is the
+  current name, so the folder advice never asks for more than the whole title needs.
+- `TitleCutRules` carries the task's three options. The episode or movie title loses words down
+  to `fewestTitleWords`, and a title of no more words than that is never cut. The show's title
+  that `FileNameTitle::beforeIdentity()` finds loses words only when `shortenShowTitle` is on,
+  only once the episode title is at its fewest, and down to `fewestShowTitleWords`. The character
+  minimums in `SettingsRegistry` do not apply, because the word counts replace them.
+- A sidecar and a name that is not UTF-8 are never cut.
+- A name within the folder's name limit whose path is within the limit is kept, even when it leaves
+  no room for the sidecar suffix, because the task shortens paths and a name in an alphabet of two
+  or three bytes a letter is close to 255 bytes while its path is short. A name that is cut keeps
+  the room in the name as well as in the path.
+- It returns a `WholeWordFit` rather than a refusal: the fitted name or none, the words each title
+  kept, and the client lengths a report needs. `lossForWholeName()` and `lossForFewestWords()` say
+  how many characters the folders would have to lose, and the task names the longest folder under
+  the library root as the one to shorten.
+
+### Sidecar allowance
+
+A video's budget is the limit less the longest sidecar suffix beyond its own extension. The
+suffixes are those of the sidecars that move with it and a standard `.en.forced.srt`, so a
+subtitle saved later still fits. The allowance applies under every mode, so Refuse also
+refuses a video whose name fits the name limit but leaves no room for that suffix.
+
+A sidecar is never cut, because a cut sidecar no longer pairs with its video. A caller passes
+`pairedSidecar`, and a sidecar whose paired name does not fit is refused.
+
+### Refusals
+
+A refusal is a `Result::fileSystemFailure` that names the length the name needs and the limit,
+in bytes or, on a local Windows drive, in characters.
+Under Fit Windows Paths it also names the client path length, the limit, and the folder
+length. It ends with a sentence pointing to what chose the mode. It carries
+`LongNameFailure::Refused` as its failure reason, which is how a batch tells a refusal from a
+failure.
+
+| Reference | When |
+|---|---|
+| `LongNamePolicy::SETTINGS_REFERENCE` | The setting chose the mode |
+| `LongNamePolicy::TASK_OPTION_REFERENCE` | A task's Long Name Handling option overrode it |
+
+The reference is plain text because task logs and file reports render text, and the Core and
+domain callers may not depend on the Web presenter. `FileNamingLongNamesViewTest` pins the
+setting reference to `AppLink::text(SettingsDestination::FileNaming)`.
+
+## Policy entry points
+
+| Method | Use |
+|---|---|
+| `LongNamePolicy::fit()` | Fits a path's name to the current mode, or to a task's override |
+| `LongNamePolicy::shortenAtWholeWords()` | Cuts whole words to fit Windows paths of a caller's own limit, whatever the setting says, for Shorten Long Filenames |
+| `LongNamePolicy::exactNameRefusal()` | Checks a name restored exactly against the name limit only |
+| `FileInstaller::planNewVersionPath()` | Plans a new version's name before a tool runs |
+| `RenamedNameFitter::fit()` | Fits a rename's new name, shared by a task and its preview |
+| `RenamedNameFitter::shorten()` | Shortens a file's current name at whole words, with room for its sidecars, for Shorten Long Filenames |
+| `FileOperationNamePlanner::fit()` | Fits a move, copy, import, or upload destination with its sidecars |
+
+A name the write does not change is never fitted or refused. A version tag bump, a container
+change, or a rename changes it, so a file edited in place under its current name is exempt.
+
+Names that differ only past the cut fit to one name. `planNewVersionPath()` refuses a fitted
+name another file already holds, so the second copy fails before its tool runs rather than at
+the install.
+
+## Scope
+
+| Write | Under the policy |
+|---|---|
+| A new version installed by a task, and a version tag bump-rename | Yes, through `FileInstaller` |
+| Sidecars following a video | Yes, as paired sidecars, through `SidecarFiles::renameWith()` for a rename and `FollowingSidecars` for a move or copy |
+| Accepted staged output | Yes, through `StagedOutputInstaller` |
+| A rename task, the bulk rename, and their previews | Yes, unless the task's option overrides it |
+| A move, copy, import, or upload into a folder | Yes. Only the file name changes. |
+| An extracted track, a split part, an uploaded or received subtitle | Yes |
+| A folder the app creates | Checked against the name limit by `FileTransfer` and never shortened |
+| Restore, Undo, and put back from the trash | Exempt. Exact name, refused only past the name limit. |
+| Temp, staging, trash, and other app-internal names | Exempt. `FittedFileName::fit()` hashes them to fit. |
+| A scan | Exempt. It reads and never writes. |
+
+The app renames no folder itself. [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) asks Sonarr or Radarr to rename.
+
+## Task options
+
+`LongNamesTaskOption::FIELD` is one shared option, Long Name Handling, with File Naming Setting,
+Refuse, Fit File Names, and Fit Windows Paths. File Naming Setting is every task's default and
+follows the setting. Any other choice decides for that run alone, under the three-tier precedence in
+CODING_STANDARDS "Task options — three tiers, one owner".
+
+| Task | Long Name Handling |
+|---|---|
+| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md), [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md), [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | Declares the option |
+| [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md), [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | Declares the option, and a shortened suggestion is written by the app |
+| Bulk Rename dialog | The same choice, neither saved with a preset nor remembered |
+| [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | Follows the setting and refuses rather than cuts, because it writes sidecars |
+| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | None. It always fits Windows paths to its Maximum Path Length, at whole words, and a file that cannot fit fails with the folder to shorten |
+| [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | None, because it renames folders |
+
+An undo of a rename is never fitted, because it restores names exactly.
+
+## Reporting
+
+- A task whose name was shortened adds "Name shortened to fit" with both names to its file
+  report, through `ShortenedNameReport` or `DestinationReport::withShortenedName()`.
+  `FileReplacement::requestedPath` carries the name asked for.
+- Shorten Long Filenames reports what each title kept and the new path length, under the code
+  `FileReport::CODE_WHOLE_NAME`, so the task monitor shows the whole name, wrapping, with the cut
+  words struck through. A file it cannot fit fails under the same code, with the lengths and the
+  folder to shorten, and the run's closing note names each such folder once. A sidecar of a
+  video is no row of its own, because the task carries sidecars as every renaming task does,
+  and the video's row names each one under Sidecars. Two files of one folder whose shorter names
+  would be the same both fail before either is renamed, because the folder's shorter names are
+  measured once before the run renames any of its files.
+- A refusal skips the item with the refusal as its reason, before any tool runs.
+  `AbstractBatchProcessor` skips any item whose failure cause chain holds
+  `LongNameFailure::Refused`, with the summary `LongNameFailure::SUMMARY`, so a processor
+  that wraps the planning failure still reports a skip.
+- The bulk rename preview asks `POST /partials/ctx-dialog/bulk-rename/fitted-names` for each
+  new name. It marks a shortened row and shows a refused row as skipped, with the reason on
+  hover, and the run writes the names the preview showed.
+- The Move to Folder and Copy to Folder dialogs ask
+  `POST /partials/ctx-dialog/path-operation/fitted-name` for the name of a single file, which
+  the `FileOperationNamePlanner` of the run fits. The To line shows the fitted name with a
+  note, and a refused name shows its reason. A selection of several files or of folders shows
+  only the destination folder, and the run fits each name.
+
+## Guards
+
+- `FileTransfer` refuses any destination component past the name limit before the OS sees it, for
+  every operation and with no exemption. Only a producer defect reaches it.
+- `FileTransferNamePolicyTest` lists every `FileTransfer` caller in `src/` with its class:
+  fitted, exempt restore, or exempt internal, and a reason. A new caller with no class fails.
+  It follows typed properties, parameters, aliases, traits, parents, closures, and methods
+  that return a transfer.
+
+## Adding a producer
+
+1. Fit the final name through `LongNamePolicy::fit()`, or through `RenamedNameFitter` or
+   `FileOperationNamePlanner` when the write is a rename or a destination folder.
+2. Pass the video's sidecar suffixes, or `pairedSidecar` for a sidecar, and a compound
+   extension for a name whose tail must stay whole.
+3. Fit before any tool runs, and skip the item with the refusal when it fails.
+4. Classify the new `FileTransfer` caller in `FileTransferNamePolicyTest` with its reason.

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Movies Not in Radarr",
+  "category": "Movies",
+  "description": "Finds movies with no linked media manager title.",
+  "keywords": ["missing", "Radarr", "unmatched"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      },
+      {
+        "source": "mediamanager_title",
+        "field": "linked",
+        "operator": "eq",
+        "values": [
+          "missing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

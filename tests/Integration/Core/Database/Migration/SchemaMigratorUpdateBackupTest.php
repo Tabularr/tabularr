@@ -1,0 +1,393 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Core\Database\Migration;
+
+use App\Backup\BackupRoom;
+use App\Backup\BackupRunLock;
+use App\Backup\BackupWorkingFolder;
+use App\Backup\PreUpdateBackup;
+use App\Backup\WaitingCopy;
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\Migration\UpdateBackup;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteIntegrityCheck;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\GzipFile;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\MigrationStates;
+use Tests\Support\MigrationV81Fixture;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * An update backs the database up before its first step changes it, and an update that gets no
+ * backup changes nothing. One update makes one backup, however often it is tried.
+ */
+final class SchemaMigratorUpdateBackupTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $tempDir;
+    private MainDatabase $library;
+    private SqliteConnection $db;
+    private MigrationState $state;
+
+    protected function setUp(): void
+    {
+        $this->tempDir = $this->createTemporaryDirectory('update-backup');
+        $config = self::createStub(Config::class);
+        $config->method('getDbDir')->willReturn($this->tempDir);
+        $this->library = new MainDatabase(new \App\Core\Utils\SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
+        $this->db = $this->library->getDb();
+        $this->state = MigrationStates::temporary();
+        MigrationV81Fixture::load($this->db);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->library->close();
+    }
+
+    public function testAnUpdateWhoseBackupIsRefusedChangesNothing(): void
+    {
+        $before = $this->shape();
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::once())->method('take')->willReturn(
+            Result::fileSystemFailure('The disk is full.'),
+        );
+        $migrator = $this->migrator($backup);
+
+        $migrator->migrate();
+
+        self::assertSame($before, $this->shape(), 'No step ran and nothing was created.');
+        $snapshot = $this->state->read();
+        self::assertSame(MigrationStatus::NotBackedUp, $snapshot->status);
+        self::assertSame(MigrationV81Fixture::VERSION, $snapshot->currentVersion);
+        self::assertSame('The disk is full.', $snapshot->error, 'The page shows the reason under its own heading.');
+        self::assertTrue($snapshot->status->needsAction());
+        self::assertStringStartsWith('Tabularr backs up the database before an update changes it, and the backup could not be made. The disk is full. Nothing was changed.', (string) $migrator->refusal());
+    }
+
+    public function testAnUpdateBacksUpOnceBeforeItsFirstStepChangesTheDatabase(): void
+    {
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::once())->method('take')
+            ->with(self::anything(), self::anything(), MigrationV81Fixture::VERSION)
+            ->willReturnCallback(function (SqliteConnection $db): Result {
+                self::assertSame(MigrationV81Fixture::VERSION, (int) $db->querySingle('PRAGMA user_version'), 'The backup is of the database before any step.');
+                self::assertSame(SchemaMigrator::BACKUP_STEP_LABEL, $this->state->read()->stepLabel, 'The progress page says what runs.');
+
+                return Result::successWithString('/backups/pre_update.db.gz', 'backed up', LogLevel::Debug);
+            });
+
+        $this->migrator($backup)->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /**
+     * The backup is the first step the Updating the Database page counts, from the announcement
+     * before the hand-off to the walk, so the first schema step is step 2.
+     */
+    public function testTheBackupIsStepOneFromTheAnnouncementOn(): void
+    {
+        $steps = SchemaMigrator::SCHEMA_VERSION - MigrationV81Fixture::VERSION;
+        $seen = [];
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::once())->method('take')->willReturnCallback(function () use (&$seen): Result {
+            $seen[] = $this->state->read()->stepLine() . ': ' . $this->state->read()->stepLabel;
+
+            return Result::successWithString('/backups/pre_update.db.gz', 'backed up', LogLevel::Debug);
+        });
+        $migrator = $this->migrator($backup);
+
+        $migrator->announcePending();
+        $announced = $this->state->read();
+        $migrator->migrate();
+
+        $total = $steps + 1;
+        self::assertSame('Step 1 of ' . $total . ': ' . SchemaMigrator::BACKUP_STEP_LABEL, $announced->stepLine() . ': ' . $announced->stepLabel);
+        self::assertSame(['Step 1 of ' . $total . ': ' . SchemaMigrator::BACKUP_STEP_LABEL], $seen);
+    }
+
+    /** A run that starts from a restored backup makes no backup, so its first schema step is step 1. */
+    public function testARunAfterARestoreCountsNoBackupStep(): void
+    {
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::never())->method('take');
+
+        $this->migrator($backup)->announcePending('/backups/backup_v0.1.0_20260101_120000.db.gz');
+
+        self::assertSame('Step 1 of ' . (SchemaMigrator::SCHEMA_VERSION - MigrationV81Fixture::VERSION), $this->state->read()->stepLine());
+    }
+
+    /** A retry of a walk that stopped at a step goes on from where it was, with the backup it made. */
+    public function testARetryOfAFailedUpdateMakesNoSecondBackup(): void
+    {
+        self::assertTrue($this->state->markFailed(MigrationV81Fixture::VERSION, MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, 'a step', 'boom', $this->keptBackup())->isSuccess());
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::never())->method('take');
+
+        $this->migrator($backup)->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /**
+     * A retry hands back the backup the failed run made and counted, so the retry keeps counting
+     * it, and a step keeps the number the failed page showed for it from the announcement to the
+     * last step.
+     */
+    public function testARetryKeepsCountingTheBackupTheFailedRunMade(): void
+    {
+        $total = SchemaMigrator::SCHEMA_VERSION - MigrationV81Fixture::VERSION + 1;
+        self::assertTrue($this->state->markFailed(MigrationV81Fixture::VERSION, MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, 'a step', 'boom', $this->keptBackup(), true)->isSuccess());
+        self::assertSame('Step 2 of ' . $total, $this->state->read()->stepLine());
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::never())->method('take');
+        $lines = [];
+        $logger = self::createStub(LoggerInterface::class);
+        $record = function () use (&$lines): void {
+            $snapshot = $this->state->read();
+            if ($snapshot->status === MigrationStatus::Running) {
+                $lines[$snapshot->stepLine()] = true;
+            }
+        };
+        foreach (['debug', 'verbose', 'info', 'notice', 'warning', 'log'] as $level) {
+            $logger->method($level)->willReturnCallback($record);
+        }
+        $migrator = $this->migrator($backup, $logger);
+
+        $migrator->announcePending($this->keptBackup());
+        $announced = $this->state->read()->stepLine();
+        $migrator->migrate();
+
+        self::assertSame('Step 2 of ' . $total, $announced);
+        self::assertNotSame([], $lines, 'The walk logs while it runs, which is where the test reads the line.');
+        foreach (array_keys($lines) as $line) {
+            self::assertStringEndsWith(' of ' . $total, (string) $line);
+        }
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /** A restore names the file it restored, which is the backup of what the update changes. */
+    public function testAnUpdateAfterARestoreMakesNoCopyOfTheRestoredBackup(): void
+    {
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::never())->method('take');
+        $migrator = $this->migrator($backup);
+        $migrator->announcePending($this->keptBackup());
+
+        $migrator->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /**
+     * An update that was stopped before its first step, whose state names a backup that is no
+     * longer on disk, backs the database up again, because otherwise it would change a database
+     * that has no backup.
+     */
+    public function testAnUpdateWhoseBackupIsGoneBeforeItsFirstStepBacksUpAgain(): void
+    {
+        $gone = $this->tempDir . '/pre_update_gone.db.gz';
+        self::assertTrue($this->state->markRunning(MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, 'a step', $gone)->isSuccess());
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::once())->method('take')
+            ->with(self::anything(), self::anything(), MigrationV81Fixture::VERSION)
+            ->willReturnCallback(function (SqliteConnection $db): Result {
+                self::assertSame(MigrationV81Fixture::VERSION, (int) $db->querySingle('PRAGMA user_version'), 'The backup is of the database before any step.');
+
+                return Result::successWithString($this->keptBackup(), 'backed up', LogLevel::Debug);
+            });
+
+        $this->migrator($backup)->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /**
+     * A database that a failed step left partly updated goes on without a second backup even when
+     * the first is gone, because a copy of it now would not be a backup of what the update began with.
+     */
+    public function testAPartlyUpdatedDatabaseWhoseBackupIsGoneGoesOnWithoutASecondBackup(): void
+    {
+        self::assertTrue($this->state->markFailed(MigrationV81Fixture::VERSION - 1, MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, 'a step', 'boom', $this->tempDir . '/pre_update_gone.db.gz')->isSuccess());
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::never())->method('take');
+
+        $this->migrator($backup)->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /** A backup that was not made is tried again, because nothing was backed up. */
+    public function testAnUpdateWhoseBackupWasNotMadeTriesTheBackupAgain(): void
+    {
+        self::assertTrue($this->state->markNotBackedUp(MigrationV81Fixture::VERSION, SchemaMigrator::SCHEMA_VERSION, SchemaMigrator::BACKUP_STEP_LABEL, 'full')->isSuccess());
+        $backup = $this->createMock(UpdateBackup::class);
+        $backup->expects(self::once())->method('take')->willReturn(Result::successWithString('/backups/pre_update.db', 'backed up', LogLevel::Debug));
+
+        $this->migrator($backup)->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+    }
+
+    /**
+     * The real backup lands in the backup folder on the database's disk, under a name that says
+     * an update made it, and holds the database as it was before the update.
+     */
+    public function testThePreUpdateBackupIsInTheBackupFolderAndHoldsTheOldSchema(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+
+        $this->migrator($this->preUpdateBackup($backups))->migrate();
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+        $files = glob($backups . '/pre_update_*_from_v' . MigrationV81Fixture::VERSION . '_*.db' . GzipFile::SUFFIX) ?: [];
+        self::assertCount(1, $files, 'One compressed backup in the backup folder: ' . implode(', ', glob($backups . '/*') ?: []));
+        $plain = $this->tempDir . '/inflated.db';
+        self::assertTrue(GzipFile::decompress($files[0], $plain));
+        $copy = new SqliteConnection($plain);
+        self::assertSame(MigrationV81Fixture::VERSION, (int) $copy->querySingle('PRAGMA user_version'));
+        $copy->close();
+    }
+
+    /** A disk without room for the copy stops the update before it changes anything, with the reason a person reads. */
+    public function testThePreUpdateBackupOnAFullDiskStopsTheUpdate(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $before = $this->shape();
+
+        $migrator = $this->migrator($this->preUpdateBackup($backups, new BackupRoom(static fn(string $folder): float => 12_288.0)));
+        $migrator->migrate();
+
+        self::assertSame($before, $this->shape());
+        $snapshot = $this->state->read();
+        self::assertSame(MigrationStatus::NotBackedUp, $snapshot->status);
+        self::assertStringStartsWith('The disk that holds the database is too full for its copy: it needs ', $snapshot->error);
+        self::assertStringContainsString(', which has 12.00 KB free. The copy is made in ', $snapshot->error);
+        self::assertSame([], glob($backups . '/*') ?: []);
+    }
+
+    /**
+     * A try of the update that was killed while it copied the database leaves its half copy in
+     * the working folder, as large as it had got. The next try removes it before it measures the
+     * room, so a disk with room for one copy and not for two still gets the update.
+     */
+    public function testThePreUpdateBackupRemovesTheHalfCopyOfAStoppedTryBeforeItMeasuresTheRoom(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $stopped = $this->halfCopyOfAStoppedTry();
+        $room = new BackupRoom(static fn(string $folder): float => is_dir($stopped) ? 12_288.0 : 1.0e12);
+
+        $this->migrator($this->preUpdateBackup($backups, $room))->migrate();
+
+        self::assertSame('', $this->state->read()->error);
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+        self::assertDirectoryDoesNotExist($stopped);
+        self::assertCount(1, glob($backups . '/pre_update_*.db' . GzipFile::SUFFIX) ?: []);
+    }
+
+    /** A backup that still runs in another process holds the lock, so its working copy is left alone. */
+    public function testThePreUpdateBackupLeavesTheWorkingCopyOfABackupThatStillRuns(): void
+    {
+        $backups = $this->tempDir . '/backups';
+        mkdir($backups);
+        $running = $this->halfCopyOfAStoppedTry();
+        mkdir($this->tempDir . '/runtime');
+        $held = fopen($this->tempDir . '/runtime/' . BackupRunLock::FILE_NAME, 'c');
+        self::assertIsResource($held);
+        self::assertTrue(flock($held, LOCK_SH));
+
+        try {
+            $this->migrator($this->preUpdateBackup($backups))->migrate();
+        } finally {
+            flock($held, LOCK_UN);
+            fclose($held);
+        }
+
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION, (int) $this->db->querySingle('PRAGMA user_version'));
+        self::assertFileExists($running . '/pre_update_half.db');
+    }
+
+    /** The run folder a killed backup leaves in the working folder beside the database, with its half copy. */
+    private function halfCopyOfAStoppedTry(): string
+    {
+        $run = BackupWorkingFolder::besideDatabase($this->library->getDatabasePath()) . '/0a1b2c3d4e5f';
+        mkdir($run, 0700, true);
+        file_put_contents($run . '/pre_update_half.db', str_repeat('x', 4096));
+
+        return $run;
+    }
+
+    /** A backup file that is on disk, as the one an earlier run of the update made. */
+    private function keptBackup(): string
+    {
+        $path = $this->tempDir . '/pre_update_kept.db.gz';
+        file_put_contents($path, 'a backup');
+
+        return $path;
+    }
+
+    private function preUpdateBackup(string $backups, ?BackupRoom $room = null): PreUpdateBackup
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $config = self::createStub(Config::class);
+        $config->method('getDbBackupDir')->willReturn($backups);
+        $config->method('getConfigJsonPath')->willReturn($this->tempDir . '/config.json');
+
+        return new PreUpdateBackup(
+            new WaitingCopy($config, new SqliteIntegrityCheck(new SqliteRunnerFactory(), $logger), new SqliteRunnerFactory(), $logger, room: $room ?? new BackupRoom()),
+            BackupRunLock::in($this->tempDir . '/runtime'),
+            $logger,
+        );
+    }
+
+    /** Every schema row and the header, which a step or the walk's own tables would change. */
+    private function shape(): string
+    {
+        $rows = [];
+        $query = $this->db->query("SELECT type, name, sql FROM sqlite_master ORDER BY type, name");
+        self::assertNotFalse($query);
+        while ($row = $query->fetchArray(SQLITE3_ASSOC)) {
+            $rows[] = implode('|', array_map(static fn(mixed $v): string => Cast::toString($v), $row));
+        }
+        $query->finalize();
+
+        return Cast::toInt($this->db->querySingle('PRAGMA user_version')) . "\n" . implode("\n", $rows);
+    }
+
+    private function migrator(UpdateBackup $backup, ?LoggerInterface $logger = null): SchemaMigrator
+    {
+        $runtimeDatabase = self::createStub(RuntimeDatabase::class);
+        $runtimeDatabase->method('ensureAttached')->willReturn(Result::success('attached.', LogLevel::Debug)->withCategory('RuntimeDatabase'));
+        $cacheSchema = self::createStub(CacheSchema::class);
+        $cacheSchema->method('ensure')->willReturn(Result::success('ensured.', LogLevel::Debug)->withCategory('CacheSchema'));
+
+        return new SchemaMigrator(
+            new \App\Core\Utils\SystemMonotonicClock(),
+            $this->library,
+            $logger ?? self::createStub(LoggerInterface::class),
+            $runtimeDatabase,
+            $cacheSchema,
+            $this->state,
+            MigrationStates::temporaryLock(),
+            $backup,
+        );
+    }
+}

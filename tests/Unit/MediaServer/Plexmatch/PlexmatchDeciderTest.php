@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaServer\Plexmatch;
+
+use App\MediaServer\Plexmatch\PlexmatchDecision;
+use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchPlace;
+use App\MediaServer\Plexmatch\PlexmatchRefusal;
+use App\MediaServer\Plexmatch\PlexmatchSeries;
+use App\MediaServer\Plexmatch\PlexmatchShow;
+use Tests\Support\PlexmatchDatabaseTest;
+
+/** Which series gets a file, and in whose numbers. */
+final class PlexmatchDeciderTest extends PlexmatchDatabaseTest
+{
+    public function testASeriesNoListedOrderFitsIsPlannedInTheOrderPlexShowsItIn(): void
+    {
+        $decision = $this->decide();
+
+        self::assertNull($decision->refusal);
+        self::assertSame(['tmdbAiring', 'The Movie Database (Aired)'], [$decision->order, $decision->orderName]);
+        self::assertSame(['ep: S01E03: Season 02/S02E01.mkv', 'ep: S01E04: Season 02/S02E02.mkv'], self::lines($decision));
+        self::assertSame(2, $decision->plan?->right);
+    }
+
+    public function testAGroupTheSeriesIsSetToGivesItsOwnNumbers(): void
+    {
+        $this->order('alternate', 'g1', [[5, 1, '41'], [5, 2, '42'], [5, 3, '43'], [5, 4, '44']], 0, 4);
+        $this->plex->order = 'tmdbGroup-g1';
+        $this->plex->orders[] = ['id' => 'tmdbGroup-g1', 'name' => 'The Movie Database (Story)', 'tmdb' => 'g1'];
+
+        $decision = $this->decide();
+
+        self::assertSame('tmdbGroup-g1', $decision->order);
+        self::assertSame(['ep: S05E01: Season 01/S01E01.mkv', 'ep: S05E02: Season 01/S01E02.mkv', 'ep: S05E03: Season 02/S02E01.mkv', 'ep: S05E04: Season 02/S02E02.mkv'], self::lines($decision));
+    }
+
+    public function testASeriesNoPlexLibraryHoldsGetsNone(): void
+    {
+        $this->plex->holds = false;
+        self::assertSame(PlexmatchRefusal::NotInPlex, $this->decide()->refusal);
+
+        $this->plex->holds = true;
+        $this->exec('UPDATE mediaserver_titles SET matched_another_work = 1');
+        self::assertSame(PlexmatchRefusal::NotInPlex, $this->decide()->refusal, 'An item that is another work is not the series.');
+    }
+
+    public function testALibraryThatReadsNfoFilesGetsNone(): void
+    {
+        $this->plex->readsNfo = true;
+
+        self::assertSame(PlexmatchRefusal::ReadsNfo, $this->decide()->refusal);
+    }
+
+    public function testTheOrderInUseThatFitsNeedsNoFile(): void
+    {
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+
+        $decision = $this->decide();
+
+        self::assertSame([PlexmatchRefusal::OrderFits, 'The Movie Database (Aired)'], [$decision->refusal, $decision->orderName]);
+    }
+
+    public function testASeriesThatFitsAiredNeedsNoStoredOrder(): void
+    {
+        $this->exec('DELETE FROM metadataprovider_episode_orders');
+        $this->exec('UPDATE metadataprovider_titles SET episodes_fit = 1');
+
+        self::assertSame(PlexmatchRefusal::OrderFits, $this->decide()->refusal);
+    }
+
+    public function testAnotherListedOrderThatFitsIsNamedInstead(): void
+    {
+        $this->order('alternate', 'g1', [[1, 1, '41'], [1, 2, '42'], [2, 1, '43'], [2, 2, '44']], 4, 0);
+        self::assertNull($this->decide()->refusal, 'Plex does not list it, so it cannot be set.');
+
+        $this->plex->orders[] = ['id' => 'tmdbGroup-g1', 'name' => 'The Movie Database (Seasons)', 'tmdb' => 'g1'];
+        $decision = $this->decide();
+
+        self::assertSame([PlexmatchRefusal::AnotherOrderFits, 'The Movie Database (Seasons)'], [$decision->refusal, $decision->orderName]);
+    }
+
+    public function testTheTvdbsOrderCountsForASeriesThatEndedAlone(): void
+    {
+        $this->plex->orders[] = ['id' => 'tvdbAiring', 'name' => 'TheTVDB (Aired)', 'tmdb' => ''];
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
+            VALUES (1, 4, 'thetvdb', '20', 'source_id', '" . self::NOW . "', 'aired', 1, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        self::assertNull($this->decide()->refusal, 'Plex gets no new episode of TheTVDB, so the next one would not fit.');
+
+        $this->exec("UPDATE media_title_details SET status = 'ended'");
+        self::assertSame(PlexmatchRefusal::AnotherOrderFits, $this->decide()->refusal);
+
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'dvd' WHERE service = 'thetvdb'");
+        self::assertNull($this->decide()->refusal, 'The files fit another order of TheTVDB than the listed one.');
+    }
+
+    public function testASeriesInTheTvdbsOrderGetsNone(): void
+    {
+        $this->plex->defaultOrder = 'aired';
+        $this->plex->orders[] = ['id' => 'aired', 'name' => 'TheTVDB', 'tmdb' => ''];
+        self::assertSame([PlexmatchRefusal::NotTmdbOrder, 'TheTVDB'], [$this->decide()->refusal, $this->decide()->orderName]);
+
+        $this->plex->order = 'tmdbAiring';
+        self::assertNull($this->decide()->refusal, 'The series\' own order stands over its library\'s.');
+    }
+
+    public function testTwoLibrariesInDifferentOrdersGetNone(): void
+    {
+        [$place] = self::assertSucceeded($this->places()->of(1))['places'];
+        $other = new PlexmatchPlace($place->connection, $place->baseUrl, $place->reader, $place->library, new PlexmatchShow('901', '7', 'tmdbGroup-g1', []), 'tmdbGroup-g1', 'G', 'g1');
+
+        self::assertSame(PlexmatchRefusal::OrdersDiffer, self::assertSucceeded($this->decider()->decide($this->series(), [$place, $other]))->refusal);
+    }
+
+    public function testAListedOrderThatWasNotCountedGivesNone(): void
+    {
+        $this->plex->orders[] = ['id' => 'tmdbGroup-g9', 'name' => 'The Movie Database (New)', 'tmdb' => 'g9'];
+        self::assertSame(PlexmatchRefusal::OrdersUnread, $this->decide()->refusal);
+
+        $this->plex->orders = [];
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = NULL');
+        self::assertSame(PlexmatchRefusal::OrdersUnread, $this->decide()->refusal);
+    }
+
+    public function testASeriesWhoseFilesAllGetNoneIsSaid(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'");
+
+        $decision = $this->decide();
+
+        self::assertSame([PlexmatchRefusal::NoLines, 4], [$decision->refusal, $decision->plan?->unsure]);
+    }
+
+    public function testNoServerIsAskedForAPlanInAnOrderKnownBefore(): void
+    {
+        $this->plex->answers = false;
+
+        $decision = self::assertSucceeded($this->decider()->planFor($this->series(), 'tmdbAiring', 'aired'));
+
+        self::assertSame(['ep: S01E03: Season 02/S02E01.mkv', 'ep: S01E04: Season 02/S02E02.mkv'], self::lines($decision));
+        self::assertSame(PlexmatchRefusal::OrdersUnread, self::assertSucceeded($this->decider()->planFor($this->series(), 'tmdbGroup-x', 'x'))->refusal);
+    }
+
+    public function testAMovieIsNoSeries(): void
+    {
+        $this->exec("UPDATE media_titles SET kind = 'movie'");
+
+        self::assertNull(self::assertSucceeded($this->decider()->seriesAt($this->folder)));
+    }
+
+    private function series(): PlexmatchSeries
+    {
+        $series = self::assertSucceeded($this->decider()->seriesAt($this->folder));
+        self::assertInstanceOf(PlexmatchSeries::class, $series);
+
+        return $series;
+    }
+
+    private function decide(): PlexmatchDecision
+    {
+        $places = self::assertSucceeded($this->places()->of(1))['places'];
+
+        return self::assertSucceeded($this->decider()->decide($this->series(), $places));
+    }
+
+    /** @return list<string> */
+    private static function lines(PlexmatchDecision $decision): array
+    {
+        return array_map(static fn(PlexmatchLine $line): string => $line->text(), $decision->plan->lines ?? []);
+    }
+}

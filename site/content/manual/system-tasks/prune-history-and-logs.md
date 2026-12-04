@@ -1,0 +1,84 @@
+---
+title: Prune History and Logs
+description: Prune History and Logs prunes old task and event history, expired MediaInfo History, and expired TMDB data, images, and credits, deletes people and overviews nothing uses, compresses and expires logs, refreshes Automatic filename layouts, and rebuilds query planner statistics.
+order: 25
+covers:
+  - task:748b6b6d
+  - src/Tasks/System/PruneHistoryAndLogsSystemTask.php
+  - src/Tasks/Housekeeping
+  - src/MetadataProvider/MetadataProviderExpiry.php
+help:
+  - task:748b6b6d
+---
+
+## When to use it
+
+It runs by itself every day at 04:00. Run it yourself only after changing a retention setting, when you want the effect now.
+
+## What it does
+
+Task history, events, and logs keep growing until something trims them, and the statistics the database uses to plan its lookups go out of date. This task takes care of both.
+
+## How it works
+
+<!-- task:summary 748b6b6d -->
+
+Each step runs even when an earlier one fails, and the task then ends as failed and names the step.
+
+1. It deletes old per-run task history, as {setting:tasks.prune.enabled} and {setting:tasks.prune.age_days} say. It also drops the values a track edit stored once a later version has replaced the file that edit made, because *Restore* can no longer write them back. It also forgets how an {task:c89a360c} schedule or trigger left a file's tracks when no run has found a file with those tracks for that long, so the next run of the same presets that finds them changes the file once more, as [A schedule or a trigger changes a file only once](/manual/edit-tasks/edit-tracks#a-schedule-or-a-trigger-changes-a-file-only-once-when-its-presets-would-change-it-at-every-run) describes.
+2. It deletes event history older than {setting:events.retention_days}.
+3. It deletes the requests Plex made of the [Tabularr Metadata Provider](../reference/tabularr-metadata-provider.md) more than seven days ago, which *Recent Requests* lists.
+4. It deletes the timing comparisons {page:NewSubtitles} made more than 30 days ago, because a subtitle file that a sync rewrote leaves its old comparison behind. A subtitle still on the page is compared again the next time the page shows it.
+5. It deletes old finished task records, as {setting:jobs.prune.enabled} and {setting:jobs.prune.age_days} say, and the file each deleted [Export Table View as CSV](/manual/export-tasks/export-table-view-as-csv) run saved.
+6. It compresses rotated logs and deletes the ones older than {setting:logging.retention_days}.
+7. It deletes expired sign-in attempts.
+8. It deletes the MediaInfo kept for replaced files once it is older than {setting:history.mediainfo_retention_days}, or all of it when that is 0.
+9. It deletes TMDB data fetched more than 180 days ago, for titles, seasons, and episodes alike, with their plots and crew, for every TMDB connection whether turned on or not, and works out those titles' details again without it. TMDB's terms allow its data to be kept for six months. A match you confirmed and an episode order you chose stay. A run stopped before it worked a title out again finishes that title on the next run. A title waiting in [Metadata Matches](/manual/media-table/metadata-matches) for more than 180 days loses its candidates and is searched again by the next scan, and *Matcher Calibration*'s recorded answers and runs older than 180 days are deleted too.
+10. It deletes TMDB's posters, backdrops, and photos kept more than 180 days, the cast and crew TMDB gave a title more than 180 days ago or whose TMDB data is gone, and the people only TMDB named.
+11. It deletes people no title or episode credits any more, once their record has gone unchanged for a day. A Plex sync that drops a cast list leaves its people behind. A Plex sync refreshes the record of each person it reads that has gone unchanged for half a day, so a sync running at that moment never loses a person it is about to credit.
+12. It deletes what it stored from NFO files that no library path reads any more, or that have been gone for 30 days. Its record of the files Tabularr wrote itself stays. A title such a file described takes its values from its other sources.
+13. It deletes summaries and encoder settings that no title, season, episode, or video track uses any more. Each one is stored only once, however many records share it.
+14. It refreshes the *Automatic* naming layout of each Sonarr and Radarr connection.
+15. It rebuilds the statistics the database uses to plan its lookups.
+
+### Undo
+
+It changes no media file, but what it deletes does not come back, except from a database backup.
+
+## What it needs
+
+<!-- task:needs 748b6b6d -->
+
+*Run Task* does not offer it. To run it now, use *Run Now* on its row on {page:Settings.SystemSchedules}, or run `bin/run.php --run prune-history-and-logs` on the command line.
+
+## Options
+
+<!-- task:options 748b6b6d -->
+
+Its one option is the time limit.
+
+## What it skips
+
+<!-- task:skips 748b6b6d -->
+
+Running tasks, and the records that tie your files to their titles, stay as they are. A step whose setting is off does nothing.
+
+## What overrides it
+
+<!-- task:overrides 748b6b6d -->
+
+{page:Settings.SystemSchedules} sets when it runs, and each step follows its own setting.
+
+## Pitfalls and quirks
+
+### It deletes no file you can see
+
+Deleting files on disk is the job of {task:aa11a5b7}. Keeping the two apart lets you turn off one without the other.
+
+## Examples
+
+A new install has nothing to prune yet, so the task ends with this line.
+
+```text title="Closing line"
+System maintenance finished; there was nothing to clean up.
+```

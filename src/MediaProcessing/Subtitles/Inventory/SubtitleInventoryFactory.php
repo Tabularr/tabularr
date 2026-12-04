@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Inventory;
+
+/**
+ * Builds the inventory's records: both kinds of {@see SubtitleSource}, a video's row and a
+ * file that needs a video. It holds no state.
+ */
+final readonly class SubtitleInventoryFactory
+{
+    /**
+     * A subtitle file beside the video. `nameSuffix` is the part of the name after the
+     * video's stem, such as `.en.srt`, or the whole name when it does not start with it.
+     */
+    public function external(
+        int $videoId,
+        string $path,
+        string $nameSuffix,
+        SubtitleNameTags $tags,
+        MatchEvidence $evidence,
+        ?int $subtitleFileId = null,
+    ): SubtitleSource {
+        return new SubtitleSource(
+            origin: SubtitleOrigin::External,
+            videoId: $videoId,
+            path: $path,
+            fileName: basename($path),
+            nameSuffix: $nameSuffix,
+            uniqueId: null,
+            streamOrder: null,
+            title: '',
+            language: $tags->language,
+            languageCode: $tags->languageCode,
+            forced: $tags->forced,
+            hearingImpaired: $tags->hearingImpaired,
+            commentary: $tags->commentary,
+            default: $tags->default,
+            format: SubtitleFormat::fromExtension($tags->extension),
+            formatName: $tags->extension,
+            cueCount: null,
+            fingerprint: null,
+            evidence: $evidence,
+            subtitleFileId: $subtitleFileId,
+            hearingImpairedFlag: $tags->hearingImpaired,
+        );
+    }
+
+    /**
+     * A text or image track inside the video, read from its stored MediaInfo record.
+     *
+     * `hearingImpaired` may come from the title, and `hearingImpairedFlag` is the track's
+     * own flag alone.
+     *
+     * @param array{forced: bool, hearingImpaired: bool, commentary: bool, default: bool, hearingImpairedFlag?: bool, visualImpaired?: bool, original?: bool} $flags
+     */
+    public function embedded(
+        int $videoId,
+        string $videoPath,
+        ?string $uniqueId,
+        ?int $streamOrder,
+        string $title,
+        string $language,
+        string $languageCode,
+        array $flags,
+        SubtitleFormat $format,
+        string $formatName,
+        ?int $cueCount,
+        SourceFingerprint $videoFingerprint,
+    ): SubtitleSource {
+        return new SubtitleSource(
+            origin: SubtitleOrigin::Embedded,
+            videoId: $videoId,
+            path: $videoPath,
+            fileName: '',
+            nameSuffix: '',
+            uniqueId: $uniqueId,
+            streamOrder: $streamOrder,
+            title: $title,
+            language: $language,
+            languageCode: $languageCode,
+            forced: $flags['forced'],
+            hearingImpaired: $flags['hearingImpaired'],
+            commentary: $flags['commentary'],
+            default: $flags['default'],
+            format: $format,
+            formatName: $formatName,
+            cueCount: $cueCount,
+            fingerprint: $videoFingerprint,
+            evidence: null,
+            subtitleFileId: null,
+            hearingImpairedFlag: $flags['hearingImpairedFlag'] ?? false,
+            visualImpaired: $flags['visualImpaired'] ?? false,
+            original: $flags['original'] ?? false,
+        );
+    }
+
+    /** The source with the fingerprint and cue count read from its file. */
+    public function withDetails(SubtitleSource $source, SourceFingerprint $fingerprint, ?int $cueCount): SubtitleSource
+    {
+        return new SubtitleSource(
+            $source->origin,
+            $source->videoId,
+            $source->path,
+            $source->fileName,
+            $source->nameSuffix,
+            $source->uniqueId,
+            $source->streamOrder,
+            $source->title,
+            $source->language,
+            $source->languageCode,
+            $source->forced,
+            $source->hearingImpaired,
+            $source->commentary,
+            $source->default,
+            $source->format,
+            $source->formatName,
+            $cueCount,
+            $fingerprint,
+            $source->evidence,
+            $source->subtitleFileId,
+            $source->hearingImpairedFlag,
+            $source->visualImpaired,
+            $source->original,
+        );
+    }
+
+    /**
+     * @param list<int> $episodes
+     * @param list<SubtitleSource> $sources
+     */
+    public function video(
+        InventoryVideoRow $row,
+        ?int $season,
+        array $episodes,
+        string $entryTitle,
+        ?float $runtimeSeconds,
+        array $sources,
+        ?bool $videoListed = null,
+    ): VideoSubtitles {
+        return new VideoSubtitles(
+            videoId: $row->id,
+            path: $row->filePath,
+            titleName: $row->titleName,
+            season: $season,
+            episodes: $episodes,
+            entryTitle: $entryTitle,
+            runtimeSeconds: $runtimeSeconds,
+            fingerprint: new SourceFingerprint($row->fileSize, $row->fileMtime),
+            sources: $sources,
+            videoListed: $videoListed,
+        );
+    }
+
+    public function unmatched(string $path, SubtitleNameTags $tags, VideoMatch $match, ?int $subtitleFileId): UnmatchedSubtitle
+    {
+        return new UnmatchedSubtitle($path, $tags, $match, $subtitleFileId);
+    }
+}

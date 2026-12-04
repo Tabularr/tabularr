@@ -1,0 +1,355 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Downloads;
+
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Core\Files\FileStamp;
+use App\Core\Files\WritePolicy;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\DurationWords;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\DeleteReason;
+use App\Library\Files\MediaFileLifecycleRepository;
+use App\Library\Scanner\EdgeHashReader;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Checks\SubtitleRewrite;
+use App\MediaProcessing\Subtitles\Cues\CueListLoader;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparison;
+use App\MediaProcessing\Subtitles\Timing\DialogueCues;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleTimingComparison;
+
+/**
+ * Sends the requests the New Subtitles page made of a subtitle manager, one after another, and
+ * records how each ended. A task runs it, because Bazarr 1.5 searches for the next subtitle
+ * inside a blacklist request and a sync takes about a minute, which no page request waits for.
+ *
+ * Delete and Blacklist asks {@see SubtitleRejection}. Bazarr refuses a subtitle it has not
+ * indexed yet, which it does in the seconds after a download, so a refusal is asked once more
+ * after {@see SettingsRegistry::SUBTITLE_REJECTION_RETRY_SECONDS}. Bazarr deletes the file
+ * itself, so a request has done what it asked for when the file is gone, and then the file's row
+ * is marked gone from disk, which takes it off New Subtitles. The next subtitle Bazarr downloads
+ * comes back to the page through the trigger. Bazarr 1.5 can save that next subtitle at the same
+ * name inside the request, so the file is compared with the one the request was made for, and
+ * a file of another size, time, or file number at the name means Bazarr did it too. The request
+ * is then never sent again, because the history's newest download at that name is the new one.
+ *
+ * Ask Bazarr to Sync keeps the subtitle as it is, asks {@see SubtitleResync}, and reads the sync's
+ * progress every {@see SettingsRegistry::SUBTITLE_RESYNC_POLL_SECONDS} seconds for at most
+ * {@see SettingsRegistry::SUBTITLE_RESYNC_WAIT_SECONDS}. Bazarr calls no trigger after a sync, so
+ * Tabularr compares the file before and after it itself: the subtitle's lines are lined up with
+ * {@see SubtitleTimingComparison}, which says what moved as Basic Sync names it, and the new
+ * version is recorded as Tabularr's own rewrites are, so the row follows it and waits again.
+ *
+ * Each request ends done or failed with a whole sentence, and every open page hears of it as soon
+ * as it ends. The run counts a failed request the subtitle manager declined apart from the
+ * others: Bazarr answered with its own reason, such as a subtitle its history does not list, a
+ * refusal in its own words ({@see SubtitleManagerRefusal}), or a sync that changed nothing, and
+ * the row says why, so Ask the Subtitle Manager ends with a warning rather than a failure. A
+ * subtitle manager that does not answer, a refused API key, and what Tabularr itself refused are
+ * failures.
+ */
+class SubtitleManagerRequestRunner
+{
+    /** How many answers in a row Bazarr may miss while a sync runs, as when it restarts, before the wait gives up. */
+    private const int MISSED_ANSWERS = 3;
+
+    public function __construct(
+        private readonly SubtitleManagerRequestRepository $requests,
+        private readonly SubtitleDownloadReader $reader,
+        private readonly SubtitleRejections $rejections,
+        private readonly SubtitleResyncs $resyncs,
+        private readonly MediaFileLifecycleRepository $lifecycle,
+        private readonly EdgeHashReader $edgeHashes,
+        private readonly SubtitleChecks $checks,
+        private readonly NewSubtitlesNotifier $notifier,
+        private readonly CueListLoader $cues,
+        private readonly WritePolicy $writePolicy,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /**
+     * Sends each of these requests and records how it ended.
+     *
+     * @param list<int> $requestIds
+     * @param callable(int): bool $wait waits this many seconds, and answers false when the run is to stop
+     * @return Result<array{done: int, failed: int, declined: int, stopped: bool}>
+     */
+    public function run(array $requestIds, callable $wait): Result
+    {
+        $requests = $this->requests->byIds($requestIds)->log($this->resultHandler, __METHOD__);
+        if ($requests->isFailure()) {
+            return $requests;
+        }
+        $done = 0;
+        $failed = 0;
+        $declined = 0;
+        $stopped = false;
+        foreach ($requests->getValue() as $request) {
+            if (!$request->waits()) {
+                continue;
+            }
+            if ($stopped) {
+                $this->end($request, SubtitleManagerRequestState::Failed, 'The task stopped before it sent this request.');
+                $failed++;
+                continue;
+            }
+            [$state, $message, $offset, $speed, $stop, $byManager] = $request->action === SubtitleManagerRequestAction::Reject
+                ? $this->reject($request, $wait)
+                : $this->resync($request, $wait);
+            $this->end($request, $state, $message, $offset, $speed);
+            match (true) {
+                $state === SubtitleManagerRequestState::Done => $done++,
+                $byManager => $declined++,
+                default => $failed++,
+            };
+            $stopped = $stop;
+        }
+
+        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
+    }
+
+    /**
+     * How a Delete and Blacklist ended: its state and sentence, no offset or speed, never a stop,
+     * and whether the subtitle manager declined it.
+     *
+     * @param callable(int): bool $wait
+     * @return array{SubtitleManagerRequestState, string, null, null, false, bool}
+     */
+    private function reject(SubtitleManagerRequest $request, callable $wait): array
+    {
+        $target = $this->target($request);
+        if (is_string($target)) {
+            return [SubtitleManagerRequestState::Failed, $target, null, null, false, false];
+        }
+        ['connection' => $connection, 'lookup' => $lookup, 'path' => $path] = $target;
+        $rejection = $this->rejections->forType($connection->type);
+        if ($rejection === null) {
+            return [SubtitleManagerRequestState::Failed, $connection->name . ' cannot blacklist a subtitle.', null, null, false, false];
+        }
+        // The file as it is before the request, because Bazarr 1.5 can save the next subtitle it
+        // finds at the same name inside the request, and that file is not the one asked about.
+        $chosen = FileStamp::of($path);
+        $answer = $rejection->reject($connection, $lookup)->log($this->resultHandler, __METHOD__);
+        // Asked again only while the chosen file is still there: the history's newest download at
+        // that name is otherwise the other subtitle, which a second request would delete too.
+        if ($answer->isFailure() && $this->isStill($path, $chosen) && $wait(SettingsRegistry::SUBTITLE_REJECTION_RETRY_SECONDS)) {
+            $answer = $rejection->reject($connection, $lookup)->log($this->resultHandler, __METHOD__);
+        }
+        if ($answer->isSuccess() && $answer->getValue() !== SubtitleDownloadOutcome::Found) {
+            return [SubtitleManagerRequestState::Failed, self::notListed($connection, $answer->getValue(), 'blacklist'), null, null, false, true];
+        }
+        // Bazarr 1.5 searches for the next subtitle inside the request, which can take longer
+        // than Tabularr waits, so a file that is gone or replaced means Bazarr did it.
+        if ($this->isStill($path, $chosen)) {
+            return [SubtitleManagerRequestState::Failed, $answer->isFailure()
+                ? $connection->name . ' did not delete and blacklist the subtitle. ' . ReaderMessage::of($answer)
+                : $connection->name . ' blacklisted the subtitle but did not delete its file, so the file is still beside the video.', null, null, false, $answer->isSuccess() || self::declined($answer)];
+        }
+        // The other subtitle now at the name is the row's next content, which the hook Bazarr
+        // calls for it, or the next scan, records, so the row is not marked gone.
+        if ($this->fileExists($path)) {
+            return [SubtitleManagerRequestState::Done, $connection->name . ' deleted the subtitle, keeps it from being downloaded again, and saved another one at its name, which New Subtitles lists in its place.', null, null, false, false];
+        }
+        $gone = $this->lifecycle->softDeleteFile($request->mediaFileId, DbClock::now(), DeleteReason::MISSING)->log($this->resultHandler, __METHOD__);
+        if ($gone->isFailure()) {
+            $this->logger->warning('Tabularr could not record that ' . $connection->name . ' deleted ' . $path . ', so the next scan records it.', LogCategory::forClass(self::class));
+        }
+
+        return [SubtitleManagerRequestState::Done, $connection->name . ' deleted the subtitle, keeps it from being downloaded again, and searches for another one, which New Subtitles lists when ' . $connection->name . ' downloads it.', null, null, false, false];
+    }
+
+    /**
+     * @param callable(int): bool $wait
+     * @return array{SubtitleManagerRequestState, string, int|null, SubtitleSpeed|null, bool, bool} the state, the sentence, the offset and speed, whether the run stops, and whether the subtitle manager declined
+     */
+    private function resync(SubtitleManagerRequest $request, callable $wait): array
+    {
+        $target = $this->target($request);
+        if (is_string($target)) {
+            return [SubtitleManagerRequestState::Failed, $target, null, null, false, false];
+        }
+        ['connection' => $connection, 'lookup' => $lookup, 'path' => $path] = $target;
+        $resync = $this->resyncs->forType($connection->type);
+        if ($resync === null) {
+            return [SubtitleManagerRequestState::Failed, $connection->name . ' cannot sync a subtitle.', null, null, false, false];
+        }
+        $before = @file_get_contents(WindowsLongPath::forPhp($path));
+        if ($before === false) {
+            return [SubtitleManagerRequestState::Failed, 'Tabularr could not read the subtitle file, so it did not ask ' . $connection->name . ' to sync it.', null, null, false, false];
+        }
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $this->requests->keepBefore($request->id, $before, $extension)->log($this->resultHandler, __METHOD__);
+        $ticket = $resync->resync($connection, $lookup)->log($this->resultHandler, __METHOD__);
+        if ($ticket->isFailure()) {
+            return [SubtitleManagerRequestState::Failed, $connection->name . ' did not take the sync. ' . ReaderMessage::of($ticket), null, null, false, self::declined($ticket)];
+        }
+        if (!$ticket->getValue()->asked()) {
+            return [SubtitleManagerRequestState::Failed, self::notListed($connection, $ticket->getValue()->outcome, 'sync'), null, null, false, true];
+        }
+
+        $waited = 0;
+        $missed = 0;
+        $progress = null;
+        while ($waited < SettingsRegistry::SUBTITLE_RESYNC_WAIT_SECONDS) {
+            if (!$wait(SettingsRegistry::SUBTITLE_RESYNC_POLL_SECONDS)) {
+                return [SubtitleManagerRequestState::Failed, 'The task stopped while ' . $connection->name . ' synced the subtitle, so Tabularr does not know what the sync changed.', null, null, true, false];
+            }
+            $waited += SettingsRegistry::SUBTITLE_RESYNC_POLL_SECONDS;
+            $read = $resync->progress($connection, $lookup, $ticket->getValue())->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                if (++$missed >= self::MISSED_ANSWERS) {
+                    return [SubtitleManagerRequestState::Failed, $connection->name . ' stopped answering while it synced the subtitle. ' . ReaderMessage::of($read), null, null, false, false];
+                }
+                continue;
+            }
+            $missed = 0;
+            if ($read->getValue()->ended) {
+                $progress = $read->getValue();
+                break;
+            }
+        }
+        if ($progress === null) {
+            return [SubtitleManagerRequestState::Failed, $connection->name . ' did not finish the sync within ' . DurationWords::format(SettingsRegistry::SUBTITLE_RESYNC_WAIT_SECONDS) . '. Its sync may still end later, and the next scan reads the subtitle then.', null, null, false, false];
+        }
+
+        $after = @file_get_contents(WindowsLongPath::forPhp($path));
+        if ($progress->shift === null || $after === false || $after === $before) {
+            return [SubtitleManagerRequestState::Failed, $progress->shift === null
+                ? $connection->name . '\'s sync ended without changing the subtitle. ' . $connection->name . '\'s own log says why, which is often that ffsubsync could not read the video\'s sound.'
+                : $connection->name . '\'s sync found that the subtitle already lines up with the video\'s sound, and left it as it was.', null, null, false, true];
+        }
+        $this->recordRewrite($request, $path);
+        [$offset, $speed] = $this->moved($before, $after, $extension);
+
+        return [SubtitleManagerRequestState::Done, self::movedSentence($connection->name, $offset, $speed), $offset, $speed, false, false];
+    }
+
+    /**
+     * The connection to ask, the lookup of the subtitle, and its path, or the sentence that says
+     * why the request cannot be sent.
+     *
+     * @return array{connection: Connection, lookup: SubtitleDownloadLookup, path: string}|string
+     */
+    private function target(SubtitleManagerRequest $request): array|string
+    {
+        $target = $this->reader->targetOf($request->newSubtitleId)->log($this->resultHandler, __METHOD__);
+        if ($target->isFailure()) {
+            return 'Tabularr could not read the subtitle\'s row. ' . ReaderMessage::of($target);
+        }
+        $found = $target->getValue();
+        if ($found === []) {
+            return 'No subtitle manager connection that is turned on and answers holds this subtitle, so the request was not sent.';
+        }
+        if ($found['path'] === '' || !$this->fileExists($found['path'])) {
+            return 'The subtitle file is no longer at its path, so the request was not sent.';
+        }
+        // Library Access set to Read Only after the request was asked still stops it.
+        $refusal = SubtitleManagerRequestAccess::refusal($this->writePolicy, $found['path']);
+        if ($refusal !== '') {
+            return $refusal;
+        }
+
+        return $found;
+    }
+
+    /**
+     * Whether a failed answer is the subtitle manager declining in its own words, as
+     * {@see SubtitleManagerRefusal} marks it, rather than no answer or a refused API key.
+     *
+     * @param Result<mixed> $answer
+     */
+    private static function declined(Result $answer): bool
+    {
+        return $answer->isFailure() && $answer->getFailureReason() === SubtitleManagerRefusal::Declined;
+    }
+
+    private static function notListed(Connection $connection, SubtitleDownloadOutcome $outcome, string $verb): string
+    {
+        return $outcome === SubtitleDownloadOutcome::OtherIds
+            ? $connection->name . ' lists this subtitle for a video whose IDs differ from those of the Sonarr or the Radarr it follows, so Tabularr did not ask it to ' . $verb . ' the subtitle.'
+            : $connection->name . '\'s history lists no download of this subtitle, so ' . $connection->name . ' has nothing to ' . $verb . '.';
+    }
+
+    /**
+     * Records the version the sync wrote at the same path as Tabularr's own rewrites are, so the
+     * New Subtitles row follows it and waits again, because the timing changed, and the request
+     * follows it too, so the row keeps saying what the sync moved.
+     */
+    private function recordRewrite(SubtitleManagerRequest $request, string $path): void
+    {
+        $registered = $this->lifecycle->registerProducedFile($request->mediaFileId, $path, DbClock::now(), $this->edgeHashes->forFile($path))->log($this->resultHandler, __METHOD__);
+        if ($registered->isFailure()) {
+            return;
+        }
+        $newFileId = $registered->getValue()['new_media_file_id'];
+        $this->checks->subtitleRewritten($request->mediaFileId, $newFileId, SubtitleRewrite::TimingChanged)->log($this->resultHandler, __METHOD__);
+        $this->requests->followFile($request->id, $newFileId)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * What the sync moved, as Basic Sync names a change that lines the subtitle before the sync
+     * up with the subtitle after it, or nulls when the comparison is not sure.
+     *
+     * @return array{int|null, SubtitleSpeed|null}
+     */
+    private function moved(string $before, string $after, string $extension): array
+    {
+        $old = $this->cues->fromText($before, $extension, 'before')->log($this->resultHandler, __METHOD__);
+        $new = $this->cues->fromText($after, $extension, 'after')->log($this->resultHandler, __METHOD__);
+        if ($old->isFailure() || $new->isFailure()) {
+            return [null, null];
+        }
+        $match = SubtitleTimingComparison::compare(DialogueCues::of($old->getValue()), DialogueCues::of($new->getValue()));
+
+        return $match->found ? [$match->offsetMs, $match->speed] : [null, null];
+    }
+
+    /** What a finished sync says it moved, such as "Bazarr's sync moved it 1.3 seconds later." */
+    public static function movedSentence(string $service, ?int $offsetMs, ?SubtitleSpeed $speed): string
+    {
+        if ($offsetMs === null || $speed === null) {
+            return $service . '\'s sync changed the subtitle\'s timing. Compare shows how.';
+        }
+        $moved = abs($offsetMs) < SubtitleSyncShift::UNNOTICED_MS ? '' : 'moved it ' . SubtitleComparison::seconds($offsetMs) . ($offsetMs > 0 ? ' later' : ' earlier');
+        $sped = $speed === SubtitleSpeed::None ? '' : 'changed its speed from ' . $speed->label() . ' frames a second';
+
+        return match (true) {
+            $moved !== '' && $sped !== '' => $service . '\'s sync ' . $sped . ' and ' . $moved . '.',
+            $sped !== '' => $service . '\'s sync ' . $sped . '.',
+            $moved !== '' => $service . '\'s sync ' . $moved . '.',
+            default => $service . '\'s sync changed the subtitle\'s timing by less than a frame.',
+        };
+    }
+
+    private function end(SubtitleManagerRequest $request, SubtitleManagerRequestState $state, string $message, ?int $offsetMs = null, ?SubtitleSpeed $speed = null): void
+    {
+        $this->requests->end($request->id, $state, $message, time(), $offsetMs, $speed)->log($this->resultHandler, __METHOD__);
+        $this->notifier->changed();
+        if ($state === SubtitleManagerRequestState::Failed) {
+            $this->notifier->requestFailed($message);
+        }
+    }
+
+    /** Whether the file at the path is still the one the stamp was taken of, so no other file took its name. */
+    private function isStill(string $path, ?FileStamp $chosen): bool
+    {
+        return $chosen === null ? $this->fileExists($path) : $chosen->matches(FileStamp::of($path));
+    }
+
+    private function fileExists(string $path): bool
+    {
+        return is_file(WindowsLongPath::forPhp($path));
+    }
+}

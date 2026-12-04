@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\ResultHandler;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\Realtime\Mercure\MercureSettings;
+use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\StagedChangesPresenter;
+use App\Web\Presenters\StagedFilesPresenter;
+use App\Web\Presenters\StagedFilesQuery;
+use App\Web\Security\CsrfService;
+use App\Web\Services\Files\MediaInfoVersionReader;
+use App\Web\Services\Files\SubtitleCompareReader;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * The Staged Files page, its content and Changes partials, and the top bar count.
+ *
+ * The page holds no settings. With nothing waiting it says so rather than answering 404,
+ * because a tab left open after the last decision has to land somewhere. None of these
+ * routes is public.
+ */
+class StagedFilesPageController
+{
+    public function __construct(
+        private readonly StagedOutputRepository $stagedOutputs,
+        private readonly TaskJobRepository      $jobs,
+        private readonly MediaInfoRepository    $mediaInfo,
+        private readonly StagedFilesPresenter   $presenter,
+        private readonly StagedChangesPresenter $changesPresenter,
+        private readonly SubtitleCompareReader  $subtitleCompare,
+        private readonly ViewRenderer           $viewRenderer,
+        private readonly CsrfService            $csrfService,
+        private readonly MercureSettings        $mercureSettings,
+        private readonly ResultHandler          $resultHandler,
+        private readonly LoggerInterface        $logger,
+    ) {}
+
+    /** GET /staged, with `?job=` to open filtered to one run. */
+    public function page(Request $request): Response
+    {
+        $mercureUrl = $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem()]);
+        $body = $this->viewRenderer->render('pages/staged/index.php', [
+            'staged' => $this->viewModel($request),
+        ]);
+
+        return Response::html($this->viewRenderer->render('layout.php', [
+            'pageTitle'      => 'Staged Files',
+            'contentHtml'    => $body,
+            'activeNav'      => 'staged',
+            'topSearchValue' => '',
+            'csrfToken'      => $this->csrfService->ensureSessionToken(),
+            'mercureUrl'     => $mercureUrl,
+        ]));
+    }
+
+    /**
+     * GET /partials/staged, the page's content for a filter or a page, and again after a run
+     * staged a file or a decision removed one.
+     */
+    public function content(Request $request): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/staged-files-content.php', [
+            'staged' => $this->viewModel($request),
+        ]));
+    }
+
+    /** GET /partials/staged/{id}/changes, the Changes panel, built when it is first opened. */
+    public function changes(Request $request): Response
+    {
+        $id = $request->getRouteId() ?? 0;
+        $found = $this->stagedOutputs->find($id)->log($this->resultHandler, __METHOD__);
+        $row = $found->isSuccess() ? $found->getValue() : null;
+        if (!$row instanceof StagedOutput) {
+            $this->logger->notice('changes: no staged row ' . $id, LogCategory::forClass(self::class));
+            return Response::html('<p class="sf-foot-note">This output is no longer waiting.</p>', 404);
+        }
+
+        $original = $this->mediaInfo->findRecordByMediaFileId($row->mediaFileId)->log($this->resultHandler, __METHOD__);
+        $changes = $this->changesPresenter->present($row, $original->isSuccess() ? $original->getValue() : null);
+
+        // An in-place subtitle is drawn as the subtitle compare draws two versions.
+        $subtitleDiff = null;
+        $subtitleError = '';
+        if ($changes['subtitle'] !== null) {
+            $compared = $this->subtitleCompare->compareTexts($changes['subtitle']['original'], $changes['subtitle']['output'], pathinfo($row->sourcePath, PATHINFO_EXTENSION))
+                ->log($this->resultHandler, __METHOD__);
+            $subtitleDiff = $compared->isSuccess() ? $compared->getValue() : null;
+            $subtitleError = $compared->isSuccess() ? '' : ReaderMessage::of($compared);
+        }
+
+        // A video or audio output opens the MediaInfo compare in full.
+        $comparable = false;
+        foreach ($row->files as $file) {
+            $comparable = $comparable || ($file->role->holdsTemp() && MediaInfoVersionReader::reads(pathinfo($file->tempPath, PATHINFO_EXTENSION)));
+        }
+
+        return Response::html($this->viewRenderer->render('partials/staged-changes.php', [
+            'changes' => $changes,
+            'subtitleDiff' => $subtitleDiff,
+            'subtitleError' => $subtitleError,
+            'stagedId' => $row->id,
+            'compareUrl' => $comparable && $changes['subtitle'] === null ? '/partials/staged/' . $row->id . '/compare' : '',
+        ]));
+    }
+
+    /** @return array<string, mixed> */
+    private function viewModel(Request $request): array
+    {
+        $listed = $this->stagedOutputs->listWaiting()->log($this->resultHandler, __METHOD__);
+        $rows = $listed->isSuccess() ? $listed->getValue() : [];
+
+        $jobs = [];
+        foreach ($rows as $row) {
+            if (isset($jobs[$row->jobId])) {
+                continue;
+            }
+            $job = $this->jobs->getById($row->jobId)->log($this->resultHandler, __METHOD__);
+            if ($job->isSuccess() && $job->getValue() instanceof TaskJob) {
+                $jobs[$row->jobId] = $job->getValue();
+            }
+        }
+
+        $beingAccepted = $this->stagedOutputs->idsBeingAccepted()->log($this->resultHandler, __METHOD__);
+        $beingInstalled = $this->stagedOutputs->idsBeingInstalled()->log($this->resultHandler, __METHOD__);
+
+        $query = new StagedFilesQuery(
+            $request->getStringQuery('task'),
+            max(0, $request->getIntQuery('job', 0)),
+            $request->getStringQuery('q'),
+            $request->getIntQuery('page', 1),
+            $request->getIntQuery('page_size', 0),
+            $request->getStringQuery('sort'),
+            $request->getStringQuery('dir'),
+        );
+
+        return $this->presenter->present(
+            $rows,
+            $jobs,
+            $beingAccepted->isSuccess() ? $beingAccepted->getValue() : [],
+            $query,
+            $beingInstalled->isSuccess() ? $beingInstalled->getValue() : [],
+        );
+    }
+}

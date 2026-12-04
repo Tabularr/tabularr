@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Image Files",
+  "category": "Files",
+  "description": "Finds posters, artwork, and the other image files, which are the files whose extension is in the Image group of the Extension Groups section on the Scanning settings page.",
+  "keywords": [
+    "pictures",
+    "photos",
+    "artwork",
+    "JPG",
+    "PNG"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "@image"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

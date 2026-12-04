@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Core\AppVersion;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
+use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\KeptOrderSummary;
+use App\MediaServer\EpisodeOrders\OrderTarget;
+use App\Web\Config\Icon;
+use App\Web\Config\SettingsDestination;
+use App\Web\Controllers\ConnectionsController;
+use App\Web\Controllers\SetEpisodeOrderController;
+use App\Web\Help\HelpDialog;
+use App\Web\Help\HelpSubject;
+use App\Web\Presenters\AppLink;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\LearnMore;
+use App\Web\Presenters\ModalArt;
+use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The Set Episode Order in Plex, Pin to TVDB, and Undo Episode Order dialogs, POST /partials/set-episode-order.
+ *
+ * One series is read from Plex at once, and several fill one after another, so Plex is not asked
+ * for everything together. `app/set-episode-order` reads them, counts the checked ones, and starts the task.
+ *
+ * @var string $mode One of the controller's dialogs.
+ * @var EpisodeOrderGroup|null $group The Metadata Matches group it was opened for.
+ * @var list<int> $titleIds
+ * @var list<Connection> $connections The media servers that hold a series of these.
+ * @var Connection|null $connection The one shown.
+ * @var list<OrderTarget> $targets
+ * @var string $wish The order each series is asked to follow, '' for none yet.
+ * @var ModalArt|null $art The series' artwork when the dialog covers one series, else null.
+ * @var string $refusal Why nothing can be set, or ''.
+ * @var string $putBackNote Why watch history cannot be put back, or ''.
+ * @var string $putBackPlace Where the permission that puts it back is turned on, such as "Plex Permissions in Settings → Connections".
+ * @var DateFormatter $dates The request's, so a day follows the date format of Settings.
+ * @var array<int, KeptOrderSummary> $kept What was kept of each series in the order asked for, by title id.
+ * @var list<int> $checked The series a person checked before the dialog was drawn again.
+ * @var int $pageSize Series on one page of the dialog for several.
+ */
+
+$optionName = static fn(string $text): string => '<span class="option-name">' . ViewEscape::escape($text) . '</span>';
+$title = match ($mode) {
+    SetEpisodeOrderController::PIN  => 'Pin to TVDB',
+    SetEpisodeOrderController::UNDO => 'Undo Episode Order',
+    default                         => 'Set Episode Order in Plex',
+};
+$art = ($art ?? null) instanceof ModalArt ? $art : null;
+$server = $connection->name ?? 'Plex';
+$connectionUrl = AppLink::url(SettingsDestination::Connections, query: [ConnectionsController::OPEN_PARAMETER => $connection->id ?? '']);
+$several = count($targets) > 1;
+$subject = match (true) {
+    $targets === [] => '',
+    !$several       => $targets[0]->name . ', in ' . $server . '.',
+    $group !== null => CountFormatter::withNoun(count($targets), 'series', 'series') . ' of ' . $group->label() . ', in ' . $server . '.',
+    default         => CountFormatter::withNoun(count($targets), 'series', 'series') . ', in ' . $server . '.',
+};
+$about = $mode === SetEpisodeOrderController::PIN
+    ? ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.'
+    : ' No file on your disks changes.';
+$commit = match ($mode) {
+    SetEpisodeOrderController::PIN  => 'Pin to TVDB',
+    SetEpisodeOrderController::UNDO => 'Undo Order',
+    default                         => 'Set Order',
+};
+?>
+<div class="modal-backdrop" id="set-episode-order-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
+    <div class="modal-content modal-size--wide" role="dialog" aria-modal="true" aria-labelledby="set-episode-order-title"
+         data-set-order="<?= ViewEscape::escape($mode) ?>" data-set-order-connection="<?= ViewEscape::escape($connection->id ?? '') ?>"
+         data-set-order-group="<?= ViewEscape::escape($group->value ?? '') ?>" data-set-order-titles="<?= ViewEscape::escape($group === null ? implode(',', $titleIds) : '') ?>"
+         data-set-order-page-size="<?= (int) $pageSize ?>" data-set-order-read-batch="<?= SettingsRegistry::SET_EPISODE_ORDER_READ_BATCH ?>"
+         <?= $refusal === '' && $connection !== null ? 'data-set-order-allowed' : '' ?> data-on-mount="set-episode-order.opened">
+        <?php if ($art !== null): ?>
+            <?php
+            $artTitleHtml = ModalChrome::title($title, $mode === SetEpisodeOrderController::PIN ? Icon::Pin : Icon::EpisodeOrder, 'set-episode-order-title');
+            $artActionsHtml = ModalChrome::help(HelpDialog::SetEpisodeOrder, $helpTopics ?? null) . ModalChrome::close('Close', ['data-action' => 'modal.remove']);
+            require __DIR__ . '/../modal-art-header.php';
+            ?>
+        <?php else: ?>
+            <div class="modal-header">
+                <div class="modal-header__main">
+                    <?= ModalChrome::title($title, $mode === SetEpisodeOrderController::PIN ? Icon::Pin : Icon::EpisodeOrder, 'set-episode-order-title') ?>
+                </div>
+                <div class="modal-header__actions">
+                    <?= ModalChrome::help(HelpDialog::SetEpisodeOrder, $helpTopics ?? null) ?>
+                    <?= ModalChrome::close('Close', ['data-action' => 'modal.remove']) ?>
+                </div>
+            </div>
+        <?php endif; ?>
+        <div class="modal-body modal-body--scrollable">
+            <div class="so-stack">
+                <?php if ($subject !== ''): ?>
+                    <p class="modal-description"><?= ViewEscape::escape(trim($art !== null ? $about : $subject . $about)) ?></p>
+                <?php endif; ?>
+                <?php if ($titleIds === [] && $mode === SetEpisodeOrderController::UNDO): ?>
+                    <?= Callout::html('Each order was changed in Plex after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                <?php elseif ($connection === null): ?>
+                    <?= Callout::html('No Plex connection holds ' . (count($titleIds) === 1 ? 'this series' : 'these series') . '.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                <?php elseif ($refusal !== ''): ?>
+                    <?= Callout::html(
+                        $optionName(ConnectionChange::EpisodeOrders->label()) . ' is off in ' . ViewEscape::escape(AppVersion::NAME . "'s ") . $optionName($connection->name) . ' connection. Turn it on under ' . ViewEscape::escape(ConnectionChange::heading($connection->type)) . ' in ' . ViewEscape::escape(SettingsPath::Connections->value) . '.',
+                        CalloutTone::Warning,
+                        Icon::Locked,
+                        small: true,
+                        trailing: '<a class="btn btn--sm" href="' . ViewEscape::escape($connectionUrl) . '">Open Connections</a>',
+                    ) ?>
+                <?php endif; ?>
+                <?php if (count($connections) > 1): ?>
+                    <div class="field">
+                        <label for="set-episode-order-connection">Media Server</label>
+                        <select class="control control--fit" id="set-episode-order-connection" data-action-change="set-episode-order.connection">
+                            <?php foreach ($connections as $choice): ?>
+                                <option value="<?= ViewEscape::escape($choice->id) ?>"<?= $choice->id === $connection?->id ? ' selected' : '' ?>><?= ViewEscape::escape($choice->name) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php endif; ?>
+                <?php if ($several): ?>
+                    <?php require __DIR__ . '/several.php'; ?>
+                <?php elseif ($targets !== []): ?>
+                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>"><?= EmptyState::loading('Reading the series from Plex…', attributes: ['data-set-order-waiting' => 'Reading the series from Plex…']) ?></div>
+                <?php endif; ?>
+                <?php if ($targets !== [] && $refusal === ''): ?>
+                    <?php /* `app/set-episode-order` shows the box once a series the dialog would send can have its watch marks moved, and the sentence once none can. */ ?>
+                    <div class="so-checks" data-set-order-preserve-box hidden>
+                        <div class="field">
+                            <div class="so-preserve">
+                                <label class="field-check"><input type="checkbox" id="set-episode-order-preserve" checked data-set-order-writes="<?= $putBackNote === '' ? '1' : '0' ?>"> <?= $several ? 'Preserve Watch History for These Series' : 'Preserve Watch History for This Series' ?></label>
+                                <?= LearnMore::html(HelpSubject::EpisodeOrderWatchHistory->topic(), $helpTopics ?? null, 'Why do I need to save watch history?') ?>
+                            </div>
+                            <span class="field-help"><?= $several
+                                ? 'Saves what every account watched of each series whose order change can move it, and puts back what the change moved.'
+                                : 'Saves what every account watched of this series before the change, and puts back what the change moved.' ?> The save is listed on <?= OptionName::html(SettingsPath::Backups->value) ?>.</span>
+                            <?php if ($putBackNote !== ''): ?>
+                                <span class="field-help"><?= OptionName::html(ConnectionChange::WatchHistory->label()) ?> is off in <?= ViewEscape::escape(AppVersion::NAME . "'s ") ?><?= OptionName::html($connection->name ?? '') ?> connection, so Tabularr saves the marks and puts nothing back. Turn it on under <?= ViewEscape::escape($putBackPlace) ?> before you set the order, and Tabularr puts back what the change moves.</span>
+                            <?php endif; ?>
+                        </div>
+                        <div hx-get="/partials/set-episode-order/accounts?connection=<?= ViewEscape::escape(rawurlencode($connection->id ?? '')) ?>" hx-trigger="load" hx-target="this" hx-swap="innerHTML"></div>
+                    </div>
+                    <p class="field-help" data-set-order-untouched hidden><?= $several
+                        ? 'Watch history stays as it is, because no file of the chosen series becomes a different episode.'
+                        : 'Watch history stays as it is, because no file becomes a different episode.' ?></p>
+                <?php endif; ?>
+                <?php if ($mode === SetEpisodeOrderController::PIN): ?>
+                    <?= Callout::html('Plex offers TVDB data ' . ViewEscape::escape($dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY)) . ', and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+                <?php elseif ($several): ?>
+                    <?= Callout::html('Each series is read from Plex again when the task runs, and one whose order is no longer offered is left out.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
+                <?php endif; ?>
+                <?= InlineStatus::html('', attributes: ['data-set-order-status' => true, 'role' => 'status']) ?>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
+            <?php if ($several): ?>
+                <button class="btn btn--ghost" type="button" data-action="set-episode-order.dry-run" data-set-order-dry-run disabled>Dry Run</button>
+            <?php endif; ?>
+            <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
+        </div>
+    </div>
+</div>

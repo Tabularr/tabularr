@@ -1,0 +1,1049 @@
+---
+covers:
+  - src/Library/Identity
+  - src/Library/Files/DeleteReason.php
+  - src/Library/Files/MediaFileLifecycleRepository.php
+  - src/Library/Services/LiveFileRegistrar.php
+  - src/Library/Cleanup/RegenerableFileDataCleaner.php
+  - src/Library/Cleanup/LibraryDataPurger.php
+  - src/Library/History
+---
+
+# Media Identity Model
+
+This document is the reference for the identity chain, for anyone changing how files
+resolve to a title, a volume, or an entry. The chain maps files to their logical media
+entity:
+
+```
+media_files.media_item_id → media_items.id
+  ├── media_items.media_title_id → media_titles.id
+  └── media_entry_items.media_entry_id → media_entries.id
+       └── media_entries.media_volume_id → media_volumes.id → media_titles.id
+```
+
+`media_volumes` is the grouping level,
+`media_entries` is the leaf level, and `media_entry_items` is the ordered
+many-to-many relationship between entries and file identities. A title item has
+no junction rows, an ordinary episode or track item has one position-1 row, and a
+combined file may have several ordered rows. `media_items.part_number` separates
+multipart identities without imposing a false unique constraint across a title.
+
+Display and sort use position 1. Filters and source metadata matching use
+`EXISTS` over all junction rows so a non-primary entry still matches without
+duplicating the file row.
+
+## The item kind
+
+Three items can hold one file each and be identical in every other column.
+`media_items.kind` says which is which, and `App\Library\Identity\MediaItemKind` holds the vocabulary.
+The word also names a column on `media_titles`, holding movie, series, or album, and the two
+vocabularies are unrelated.
+
+| Value | Created by | Holds |
+|---|---|---|
+| `title` | `findOrCreateTitleItem()` | The title's own item for a part number. Every file of a movie title, the film included, and elsewhere the companions that named no entry. |
+| `entry` | `findOrCreateEntryItem()`, `createMediaItem()` when an entry is linked, and `replaceItemEntryLinks()` | One exact ordered entry set: an episode, a track, or the set a multi-episode file carries. |
+| `dedicated` | `createMediaItem()` with no entry | One file's own item, for primary media whose entry would not resolve. It is refined later by tags or by a media server, and it never takes a companion. A file replaced under the same name keeps it, as [A file replaced under its own name keeps its item](#a-file-replaced-under-its-own-name-keeps-its-item) says. |
+| `extra` | `findOrCreateExtraItem()` | One extra of a film, a trailer or a featurette, found by its title and `extra_key`. It holds the extra's video, its replaced versions, and the companions whose key extends its key. |
+
+The column exists because a title item and a dedicated item both carry no `media_entry_items`
+rows, so the absence test `findOrCreateTitleItem()` used could not separate them and returned
+whichever had the lower ID. In an unknown-type or music library a companion walked after a
+media file therefore joined that file's identity.
+
+`replaceItemEntryLinks()` is the third writer because it is the one runtime path that
+links an entry to an item that already exists, and it left `kind` on whatever the item was
+minted as. It sets the column inside the savepoint that writes the links.
+
+"No entries and holds primary media" does not identify a dedicated item, because it also
+describes a movie library's title item, which holds the film. Reading a movie title item as
+dedicated would fail the `kind = 'title'` lookup and mint a fresh item for every file,
+separating each film from its sidecars. Where the kind is in doubt, `title` is the safe answer,
+because a mis-stamped `dedicated` re-mints identity.
+
+### Film extras
+
+A video whose path `FilmFileRoleParser` reads as an extra takes an item of kind `extra`, so a
+trailer never counts as a version of the film and its history never runs into the film's. The parser reads
+Plex's suffixes, `-trailer` and its seven siblings, and Plex's eight extras folders plus
+`Extras`. Two versions of the film, its parts, and a `BDMV` or `VIDEO_TS` tree keep the title
+item.
+
+`media_items.extra_key` is the extra's path below the title path, lowercased and without its
+extension, and it is set on an extra alone. A unique index on `media_title_id, extra_key` for
+kind `extra` means a trailer deleted and downloaded again, in any container, finds the item it
+had, which is the rule that a returning file reconnects. A dedicated item could not stand in,
+because `createMediaItem()` never finds one again.
+
+A companion joins an extra when its key equals the extra's key or extends it at a dot, so
+`Trailers/Teaser.srt` and `Trailers/Teaser.en.srt` ride `Trailers/Teaser.mkv`. The lookup is
+find-only, as an episode's sidecar's is. A scan walks a slice's videos before its companions,
+so a sidecar finds its extra in the same walk, and `CompanionItemReclaimer` moves one an earlier
+scan indexed once the extra's own scan has run. An extra renamed or moved inside its title keeps
+its item, whether a task renamed it or the scan found it renamed on disk, while its new path
+still reads as an extra. `FilmExtraKeyFollower` then moves the item's key to the video's new
+path, so the renamed video's sidecars find the item and a new file at the old path is another
+extra. A sidecar never moves the key, and a key another extra of the title holds stays with that
+extra.
+
+Re-read Names moves extras that sit on a title item onto their own items, through
+`FilmExtraItemMover`, and an upgrade from a schema before V154 leaves that owed to every movie
+library. It moves an extra's replaced versions and its companions with it, finding them by key and by the rename and
+conversion chain in `media_file_events`, and moves nothing off any item but a title item.
+
+### Split files
+
+A file's part number follows Plex's stacking rule, which the lab measured for films and for
+episodes. A file is a part only when another video in its folder has the same name except for
+the part index, so a name alone never states one. A lone `Harry Potter and the Deathly Hallows
+Part 2 (2011).mkv` is part 1, and so is `Townhall (1988) - S07E22 - The Garage Deposit Part
+2.mkv`, because its sibling `S07E21 - The Garage Deposit Part 1.mkv` differs by the episode
+too.
+
+- The index follows `part`, `pt`, `cd`, `dvd`, `disc`, or `disk` in any case, with nothing or
+  spaces between. A dot, a hyphen, or an underscore there stops it, so `Pt.2` beside `Pt.1` is
+  two versions of one episode, as Plex shows them.
+- The index is one digit from 1 to 9, with one leading `0` allowed, or a letter from `a` to
+  `h`. The marker may sit anywhere in the name. Plex documents it at the end and stacks it
+  mid-name too.
+- The sibling's name must match in case and extension.
+- A song is never a part. Plex stacks no song, so `11 - A Dozen Roses, Part 2.mp3` is the
+  track it names.
+
+`FilmPartStacks` reads a film's part from the folder's live films, and `EntryPartStacks` reads
+an episode's from the folder's live episode videos. A companion takes the part of the video
+whose stem it extends.
+
+A part therefore belongs to a folder, and one file's arrival can change another's. A `cd2`
+scanned alone is part 1. When its `cd1` arrives, the `cd2` item is renumbered to part 2 in
+place, keeping its ID and every row, and `cd1` takes a new part-1 item. Where the title already
+has an item for the part, every row of the wrong item moves onto it together, and the emptied
+item stays. An item that a version shares with a part is left as it is, because renumbering it
+would carry the version along. Re-read Names renumbers a movie library's parts through
+`FilmPartRenumberer`, and an upgrade from a schema before V154 leaves that owed too. An
+episode's part is read only when one of its folder's videos arrives.
+
+Join Video Parts joins a stack into one file, and no identity row is created, renumbered, or
+deleted. The joined file is the replacement of part 1, so it keeps part 1's item, and its name
+holds no part index, so a scan resolves it to part 1 too. The later parts are declared
+`OutputKind::TrashJoined`, which ends their file rows as `joined`, and their items stay with no
+live file. A part that comes back reconnects to its item. `JoinableStackReader` joins only parts
+that the folder and the library agree on, of the same entries, so two titles whose names differ by
+the part index are never joined. It leaves a set whole when another video could be one more part.
+
+A file an earlier item of a run consumed is gone when the run reaches it. It keeps the row it
+had, through `LiveFileRegistrar::lastKnown()`, and no live row is registered for it.
+
+The canonical shape (the many side is `media_entry_items`):
+
+```
+media_titles -> media_volumes -> media_entries
+                                      ^
+                                      |
+                              media_entry_items
+                                      |
+                                      v
+                                media_items -> media_files
+```
+
+## Entries and the primary entry
+
+`media_entries.media_title_id` is denormalized, under the invariant
+`entry.media_title_id == volume.media_title_id`, so file-centric queries keep a flat join
+to titles.
+
+`getPrimaryMediaEntryId()` returns the position-1 entry of an item and is a presentation
+convenience, the label and sort key for the common single-entry case. It is not the
+complete identity of an item. A combined file's item owns several entries, so a membership
+test uses the full `media_entry_items` set through an `EXISTS` over all rows rather than
+the primary alone.
+
+### A file of several episodes
+
+A file's name gives its episodes in each of the six multi-episode styles Sonarr writes, which the
+default range pattern of `LibraryOptionsFactory` reads: Extend `S01E04-05-06`, Duplicate
+`S01E04 - S01E05` or `S01E04.S01E05`, Repeat `S01E04E05`, Scene `S01E04-E05-E06`, Range
+`S01E04-06`, and Prefixed Range `S01E04-E06`. The file's item holds every episode from the first
+to the last the name gives, because a file's episodes follow one another. A bare number after a
+hyphen is an episode only when no letter or digit follows it, so `S01E04-1080p`, `S01E04-10bit`,
+and `S01E04-x265` name one episode, and a Duplicate link names the same season, so
+`S01E04-S02E05` names one episode too.
+
+Before every style was read, only `S01E04-E05` read as two episodes, and a file named in another
+style sits on its first episode alone. A plain scan moves such a file onto every episode its name
+gives: `EpisodeSpanCheck` asks about each unchanged file whose name holds a second episode, and
+`FileChangeClassifier` classifies the file as relinked when its item holds the name's first
+episode and no other, so `ScannedFilePipeline::applyRelink()` moves its row onto the item of all
+its episodes and writes no new one. Its subtitle moves with it in the same scan, because a scan
+walks a folder's videos first. The item of the first episode stays with no file, as an item a
+file left does. A file whose item holds any other set of episodes, as Plex or a person placed it,
+stays where it is, and a file that moved is not asked about again, because its item then holds
+more than the first episode. `EpisodeSpanCheck` reads the name quietly, so a range past the cap of
+100 episodes, as in `S01E04-2019`, is said once, when the scan finds the file or the file changes,
+and not again on every scan of the unchanged file.
+
+## The layers, and why each must be kept
+
+All identity layers are durable and are kept indefinitely, even when no file references
+them. Each carries something that has to survive a file disappearing:
+
+| Layer                | Holds                                                       | Why it must persist                                                                                                                               |
+|----------------------|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| `media_titles`       | The logical title and its `title_path`, the natural key     | Lets a new or returning file re-resolve to the same title by path, which anchors the self-healing of a mis-edited title depth.                   |
+| `media_volumes`      | The season/disc grouping (`number`) for a title             | The grouping level. A returning file re-resolves its season/disc here before its episode/track leaf.                                              |
+| `media_entries`      | The episode/track leaf (`number`) under a volume            | This is where S01E01 lives. A series entry may also carry an anime `absolute_number`, which never substitutes for the season-relative number.    |
+| `media_entry_items`  | The ordered many-to-many link of entries and items          | A combined S01E01-E02 file's item owns both entries here, and the order of positions drives display and combined-file matching.                  |
+| `media_items`        | The file-identity surrogate (`part_number` for multipart, `kind` for what it is for) | File history groups `media_files` by `media_item_id`. The ID must never be reused for a different thing, so it is never deleted casually.         |
+
+A `media_files` record may come and go, and its identity does not. A new file matching an
+existing `title_path`, with its season and episode, reconnects to the same `media_item_id`,
+so its history is one continuous timeline.
+
+## Identity and resolved metadata
+
+`media_titles` holds what identifies a title, and `media_title_details` holds what the
+metadata merge resolves about it. The rule is who writes a column. A value the scanner mints
+from the path, or an external ID that keys a cross-source lookup, is identity. A descriptive
+value only `MetadataMergeService` writes is resolved metadata.
+
+| Table | Columns | Written by |
+|---|---|---|
+| `media_titles` | `title_path`, `kind`, `title`, `title_normalized`, `release_year`, `artist` | The scanner from the path, then the merge |
+| `media_titles` | `tvdb_id`, `tmdb_id`, `imdb_id`, `musicbrainz_artist_id`, `musicbrainz_release_group_id`, `musicbrainz_release_id` | The scanner or the merge, each indexed for lookups |
+| `media_titles` | `tvmaze_id` | The merge, from Sonarr first, then a media server, and then an NFO file, with no index because nothing looks a title up by it |
+| `media_title_details` | `release_date`, `original_language`, `status`, `duration`, `certification`, `genres_json`, `studio`, the five `rating_*` columns, `release_kind`, `summary_id`, `tagline`, `original_title`, `countries_json`, `collection`, `first_source`, `metadata_choices_json` | The merge alone |
+| `media_volumes`, `media_entries` | `summary_id` | The merge alone |
+
+`media_title_details` has one row per title keyed by `media_title_id`, and a title the merge
+has not reached has none. It cascades from `media_titles`, so a purge never names it. Its
+fields keep their `title.*` keys, and `App\MediaTable\Fields\TitleDetailFields` tells every
+field-driven SQL generator to read them through a LEFT JOIN on that key. SQLite drops the
+join from a statement that reads none of its columns.
+
+An NFO file's TheTVDB, TMDB, and IMDb IDs fill a title's only where no media manager and no media server
+gives one, so a file never moves an ID. One that differs from a metadata provider's record or from the
+folder's name fills none. Neither does one that only an address names, one that two titles' files name, one its own provider
+answered it holds nothing under, or the record of a metadata provider that only a file's ID led to. An ID of a file can offer two titles as a
+pair, which a person confirms, and it neither folds nor splits a title by itself. An album's MusicBrainz IDs
+follow the same rule, held against Lidarr and the tags of its tracks. See
+[NFO_FILES.md "Albums"](NFO_FILES.md#albums).
+
+External IDs stay on `media_titles` rather than in one shared ID table. Each satellite's ID
+is that source's claim and can differ from the merged winner, the IDs have different types,
+and every ID lookup and filter would become a join through a table keyed by entity and
+source.
+
+### A title's kind after its path's type changes
+
+A title's `kind` is written when the scan makes the title, from the type of the path that holds
+it, so a title made on a path of the Other type has none. The matching with TMDB and TheTVDB reads
+only titles whose kind is movie or series, so such a title would never be matched after a person
+set its path to Movie or Series. The next Library Scan of the path therefore gives each title under
+it that has no kind and holds a live file the kind of the path, through `TitleKindFill`, and enters
+it in the changed-title ledger, so every source and the matching read it in that same scan. A
+title that has a kind keeps it, so a path changed from Movie to Series keeps its movies, and a
+title that holds no live file keeps none until a file comes back to it, because a provider would
+otherwise be asked about a title nothing is in. A Music path gives no kind this way, because an
+album sits at another depth than the files of an Other path do. Every title, item, and file stays
+through a change of type in either direction.
+
+A walk names the folders that hold files, so a series whose episodes lie in season folders reaches
+the fill as its season folders, and the fill reads each such folder from the title that holds it.
+
+When a title takes its kind, `TitleFileRelinker` places each of its live files again in the same
+transaction, by the rules a scan gives a new file of the path's new type, so a film made under Other
+joins the title's own item, where a side file that comes later joins it too, and an episode joins
+the item of its season and episode, where a media server's episode rows and Sonarr's episodes
+attach. A subtitle is placed after the videos, so it finds the item its episode was just given, and
+a file that still reads as no episode keeps its `dedicated` item. A file that leaves a `dedicated`
+item takes that item's earlier versions along, so its history stays one timeline. The `dedicated`
+item stays as an item with no file, because a scan never deletes a title, a volume, an entry, or an
+item. Only rows of the database change: no file on disk moves, no file row is written, and each file
+keeps its MediaInfo. A scan stopped before the commit leaves the title without its kind and its
+files where they were, so the next scan does both. A title that already had its kind before this
+rule, from an earlier version of Tabularr, keeps its files where they are, and "Purge Scanned Data"
+for the path and the scan that follows it make every item again from the path's new type.
+
+### A name that repeats the title folder
+
+A title's name is resolved metadata, which the merge writes. A media server's name that repeats the
+title folder with its year counts only when the server's row carries a provider ID the folder does
+not name, as [METADATA_SOURCES.md](METADATA_SOURCES.md) says, so a series named `Doctor Who (2005)`
+keeps that name. Only the stored name changes, and the title keeps its ID and every row.
+
+## File and processing identifiers
+
+`media_item_id` identifies the durable logical file. `media_file_id` identifies one physical
+file version. A rename, a move, a task's replacement, and a file that changes at its own path
+each insert another `media_files` row with a new ID and normally retain the item's ID. A row's
+path, size, modification time, and edge hash are never rewritten, which
+`MediaFilesVersionColumnsAreWriteOnceRule` enforces. A scan or a restore may fill an empty edge hash.
+A query for one item's file versions uses its shared key:
+
+```sql
+SELECT id, file_path, file_size, created_at, deleted_at, deleted_reason
+FROM media_files
+WHERE media_item_id = :media_item_id
+ORDER BY id ASC;
+```
+
+A task's move into another title's folder links the new row to that title.
+`ProcessedFileLineageService::recordFileMoved()` asks `LiveFileRegistrar::itemForRelocation()`
+for the new row's item. When the library holds a title at the destination's title path and it
+is not the source item's title, the item resolves there by the scan's rules, so the file
+belongs to its new title without waiting for a scan. The old row keeps its item as history. A
+move or rename inside one title keeps the item, so its history stays one timeline. Rename to
+Episode Order and its undo also point the item at the episodes of the new name, through
+`RenumberedItems`, and the episode the item leaves stays.
+
+A move into a folder no title owns keeps the item, and no title is created. A title folder
+rename moves its files one by one and points the title at the new folder once the run ends, so
+a title created for its first file would split the title in two. A scan relinks a file a move
+left on the wrong title through `ScannedFilePipeline::applyRelink()`.
+
+### A file replaced under its own name keeps its item
+
+A file replaced under the same name, so that its size or its time changes, is a changed file: the
+scan closes the old row as `changed` and inserts a new row, which takes the item of the row it
+replaces. An episode, a track, a film, and an extra find that item again by their numbers, their
+part, or their key. A file whose item is one of its own, of the kind `dedicated`, finds nothing by
+those, so `LiveFileRegistrar::insertNewFileRow()` passes the replaced row on, and
+`MediaItemIdentityResolver` gives the new row that row's dedicated item wherever it would
+otherwise make a dedicated item. That covers every file on a path of the Other type, a file on a
+Series path that reads as no episode, such as a featurette in a series folder, and a song before
+its tags link it. Without it each replacement started a new item, and the file's history, its
+tags' links, and its media server matches started again. The item is kept only when it belongs to
+the title the new row resolves to, so a file a title folder exception moved to another title takes
+an item there. A read of the replaced row's item that fails gives the file no item, so the scan
+refuses the file and asks again next time, because a new item would start its history again.
+
+### A title folder moved outside the app keeps its title
+
+A title folder that Sonarr, Radarr, or a person moves to another library keeps its title. The scan
+that first finds the folder at its new place points the title there, and makes no second title.
+The title keeps its ID, so its items, entries, tags, matches, media manager and media server rows,
+and file history go with it, and each episode or film finds its item again at the new place.
+
+Two rules find the title, and the media manager's rule runs first.
+
+The media manager's rule covers a folder renamed as it moved, and an album.
+`MovedTitleClaims` runs once per scan slice, after the walk and before the slice's files resolve
+their titles. It reads the title folders of the files the database does not hold, and a title
+moves to such a folder when no title holds it and every condition holds:
+
+| Condition | Why |
+|---|---|
+| It is of the same kind and holds a media manager row | The row stores the item's ID, which is what the media manager is asked about |
+| It carries the new folder's TheTVDB or TMDB ID, or, when the new folder carries none, its folder has the same name, an album's with its artist folder where its library sets the title folders one folder down or deeper | A candidate costs a request, and an album name such as "Greatest Hits" repeats across artists |
+| Its own folder is gone, and the nearest folder above it that is still there, up to its library folder, opens and lists an entry | A share that dropped reads as empty, and an album whose artist folder moved with it leaves only the library folder. How far up it looks follows the depth its library sets |
+| The media manager serving the new folder lists the title's item there, read by the ID its row stores | Sonarr and Radarr answer with the item's path, and Lidarr with the album's track files, by its album ID |
+| It is the only title listed at the new folder, and the media manager lists it at no other new folder | Two candidates could each be the one that moved |
+
+`MediaManagerTitleListing` is the port, and `ServarrTitleListing` answers it for Sonarr, Radarr,
+and Lidarr. Lidarr keeps no album path, so an album is listed at the folder that holds one of its
+track files, or holds the disc folder that does. Only a candidate whose folder is gone costs a
+request, so a scan that moved nothing asks the media managers nothing. The check asks the
+network, so it runs outside every write transaction. A service that does not answer moves
+nothing, and the folder rule below decides.
+
+`MediaItemIdentityResolver::resolveTitleId()` holds the folder rule, which needs no media
+manager, and decides it before it would create a title. A title moves when every condition
+holds:
+
+| Condition | Why |
+|---|---|
+| Its folder has the same name as the new one, and the name carries a TheTVDB or TMDB ID | A name alone can repeat across libraries, and the ID says it is the same work |
+| It is of the same kind, series or movie | A film and a show can carry one ID number |
+| It is the only such title | Two candidates could each be the one that moved |
+| Its own folder is gone, and the folder that held it opens and lists an entry | A share that dropped reads as empty, and its titles stay where they are |
+
+An album Lidarr does not list at its new folder, and a folder renamed as it moved that no media
+manager lists, still become a new title, which Metadata Matches then offers as a pair with the old one. A title whose folder is gone and that moved nowhere
+stays as it was, files gone and rows kept, until a user-confirmed purge.
+
+The folder rule is one indexed read per title the scan would create, 0.013 ms each, so a first
+scan of production's copy of 2026-11-20 spends 0.6 s on its 47,000 series and movies. The media
+manager's rule reads by ID the same way, and reads the folders of new albums and of new folders
+with no ID in one query per slice, about 70 ms. Only a candidate's folder is checked on disk.
+
+### A film kept loose keeps its title when a task renames it
+
+A film kept loose in a movie path has its file as its title path, because a file at title depth
+is a title of its own. When a task renames or moves such a file to a new
+name that is still a title of its own and that no title holds, `LiveFileRegistrar::itemForRelocation()`
+calls `MediaItemIdentityResolver::followLooseFile()`, which points the title at the new name
+inside the move's transaction. Without it the old title would be left empty and the next scan
+would make a new title without the old one's links, tags, and choices. Only a title whose path
+is the file's old path follows, which a film in a title folder never has, and a film moved into a
+new folder keeps the title where it was until a scan registers the folder.
+
+The move closes the file's row at the old name, and the watcher then names that name. The scan
+scope counts a closed row as a file through `MediaFileScopeRepository::isStoredFile()`, so the
+scan reconciles it as a file and does not report a scanned folder that is no longer on disk.
+
+### A side file of a film kept loose joins the film's title
+
+On a Movie path a file kept loose that is neither video nor audio, such as a subtitle, an NFO file,
+or a poster, joins the title of the film kept loose whose name it starts with, and makes no title
+of its own. The film's name ends where the side file's name goes on with a dot, a hyphen, or an
+underscore, which is how Plex and Kodi name a side file, so `Alien (1979).en.srt`,
+`Alien (1979).nfo`, and `Alien (1979)-poster.jpg` join `Alien (1979).mkv`, and `Aliens (1986).en.srt`
+joins `Aliens (1986).mkv` and never `Alien (1979).mkv`. The longest such name a film of the folder
+holds wins, and the comparison is exact, as the name a player pairs a subtitle by is. The side file
+takes the film's title path through `LooseSideFileTitles`, which the scan's title path cache, the
+on-the-fly registration, and `UntitledFileAdopter` all ask, so a scan, a task, and a film that
+arrives after its subtitle give the same answer. When the database does not answer which films
+the folder holds, the scan leaves the side file's row as it is and the on-the-fly registration
+registers nothing, because the title path of its folder alone would take the side file off its film.
+It takes the item of the film's title, as every
+file of a movie title does, and a film made under Other is on that item too once its title takes its
+kind, as [A title's kind after its path's type changes](#a-titles-kind-after-its-paths-type-changes)
+says.
+
+A side file that pairs with no film, such as `notes.txt` or a subtitle whose film is gone, is a file
+without a title, as [A file without a title](#a-file-without-a-title) describes, and it joins the
+film's title once the film's title is made. A file in a film's folder still makes the film's
+title, and a path of the Other type keeps a title for each file, because nothing there says which
+files belong together.
+
+A library whose earlier scans made a title of a side file, such as "Alien en" beside "Alien", keeps
+that title. The next scan finds that the side file's title path is now its film's and relinks the
+file there through `ScannedFilePipeline::applyRelink()`, which moves its row and writes no new
+one, so the file keeps its MediaInfo and its history. The title the file left keeps its ID, its
+tags, and its choices with no file in it, as every title whose files left does, and a scan never
+deletes it. The Media page lists files, so the title shows nowhere and no count of titles holds
+it, but the scan's closing sentence counts the titles its relinks left with no file row and names
+Remove Empty Titles in Settings → Database. "Remove Empty Titles" lists it and removes it once the person confirms, because it holds no
+file row at all, unless it holds a person's tags or choices. A side file that an earlier scan gave a title of its own and that pairs with no
+film, such as `notes.txt`, keeps that title and its file, because the rule decides only which files
+make a title.
+
+### A film kept loose in parts
+
+A film kept loose in parts, `Dune (1984) - cd1.mkv` and `Dune (1984) - cd2.mkv` beside each other
+on a Movie path, is one title, as Plex, Jellyfin, and Emby stack it. Each part takes the title path
+of the lowest part of its stack that a title holds, its own included, which `LooseSideFileTitles`
+reads through the title paths that start with what the name holds before its index,
+`MediaPartParser::stackPrefixes()`. The lowest part wins so every part reads the same title,
+whichever arrived first: a film whose first part is missing, `cd2` and `cd3`, is one title at the
+path of `cd2`, and a `cd1` that arrives later joins that title, because no title holds its own
+name, so the film keeps its identity. The parts then take the items of their part numbers by the
+rule of [Split files](#split-files). A part whose name stacks with no title's name stays a film of
+its own, so a lone `Harry Potter Part 2 (2011).mkv` is one whole film.
+
+The title is named from its path, the file of a part, so `Dune (1984) - cd1.mkv` alone gives the
+name "Dune - cd1", because a name alone cannot tell a part from a whole film such as
+`Harry Potter Part 1 (2010).mkv`. Once a second part stacks onto the title, `FilmPartStacks` names
+it after the name the parts share without their index, `PartStack::joinedStem()`, which
+`StackedFilmName` parses, so the title is "Dune". It does so only while the title holds the name
+its path gave it, so a name that Radarr, a media server, a provider, or a person gave it stays, and
+a merge that falls back to the name the path gives reads the shared name too.
+
+A side file joins the film by the name of any of its parts or by the name the parts share
+without their index, which `MediaPartParser::stemsWithoutPart()` reads, so `Dune (1984).en.srt`
+and `Dune (1984) - cd2.en.srt` join it, and a part's side file joins the title of its stack's
+lowest part before any title of its own part. A library whose earlier scans made a title of a
+later part, as "Dune - cd2" beside "Dune", sees the part and its side files move to the film's
+title at the next scan, through `ScannedFilePipeline::applyRelink()`, with their rows kept, and
+the title they left stays with no file.
+
+A loose film is named by its file, so a rename of every part, as `pt1` and `pt2` to `part1` and
+`part2`, makes a new title and leaves the old one with no file, as the rename of a single loose
+film does.
+
+### A title copied then deleted is offered as a pair
+
+A move done as a copy then a delete leaves two titles, and Metadata Matches offers them as one.
+Sonarr and Radarr move this way between two filesystems, and a watch scan that runs while any
+move is underway sees the same. The scan that finds the copy sees the old folder still there,
+so neither rule above moves the title, and the new folder gets a title of its own. Nothing
+folds without the user, because only a user-confirmed action removes an identity chain.
+
+`MediaTitleMovePairs` records a pair in `media_title_move_pairs` when every condition holds:
+
+| Condition | Why |
+|---|---|
+| No file of the old title is live, its most recently removed file went missing or moved, where a rename is no removal, and the new title holds a live file | The old folder's content is now at the new one. A move between two filesystems goes file by file, so a scan during it records the files already copied as moved |
+| Or its most recently removed file left with its library or its library path, and the new title was first found at or after that removal | A library removed and added again at another place leaves each old title with its tags and choices, as a move does. A title found before the removal is a second copy the user kept in another library, so it makes no pair |
+| Both titles are of the same kind | A film and a show can carry one ID number |
+| Their folders have the same name, an album's with its artist folder where its library sets the title folders one folder down or deeper | A renamed folder is the media manager rule's case, and "Greatest Hits" repeats across artists |
+| They share a TheTVDB, TMDB, or MusicBrainz release group ID, and no ID they both hold differs | The ID says it is the same work |
+
+A title whose every file one scan moved to a single other title's folder pairs with that title
+whatever their folders are named, when that title is of its kind, holds only the files that moved
+there, and holds no ID that differs. A folder renamed outside the app that no media manager lists
+becomes a new title by moves, and the files themselves say it is the same work. A folder whose
+files went to two folders pairs with neither.
+
+A title whose every file matched a file at one other title's folder while the old storage listed
+nothing pairs with that title too, when its library or its library path is later removed, even
+though the new folder was added before the removal. A person who adds the new folder first and
+removes the old path after it does that, and the scan that indexes the new folder logs each such
+file as one that matches an indexed file whose storage lists nothing. `ScanState` keeps those
+matches, and `MediaTitleMovePairs` records the pair with `matched_while_away` set when the two
+titles are of one kind, every live file the old title held matched, the new title holds exactly
+those files, and no ID they both hold differs. A title some of whose files matched pairs with
+nothing, and so does a second copy kept on purpose in another library, because its old storage
+still lists its files and the scan matches none of them away. An indexed file that files in two
+title folders matched, as a placeholder copied into every folder does, names neither folder,
+because the file stays live while its storage is away and so every file with its bytes matches
+it again. The flag lets the pair open
+once its old title's files left with the library or its path, whether the new title was found
+before that removal or after it, and V249 adds it as 0 to the pairs recorded before it.
+
+The scan asks once its final merge has written the new titles' IDs, about the titles it marked a
+file missing for, the titles in its changed-title ledger, and the folders it moved files between. LIBRARY_SCAN_CONTRACT
+[A copy then a delete is recorded once the merge ends](LIBRARY_SCAN_CONTRACT.md#a-copy-then-a-delete-is-recorded-once-the-merge-ends)
+states its cost. V196 recorded the pairs the library already held: 42 on production's copy of
+2026-11-20, in 0.7 s, each old title holding its Sonarr row and 4 to 15 tags.
+
+A pair is offered on Metadata Matches' Moved Titles view while nobody chose Keep Both, its old title
+holds no live file and its most recently removed file went missing or moved, or left with its
+library or its library path before the new title was found or with `matched_while_away` set,
+where a rename is no removal, and its
+new title holds a live file. A file that comes back closes it, and it opens again if the file goes. Keep Both sets `kept_apart_at`, and the pair is offered no more.
+
+The pair's `open` column holds that answer, so the count of moved titles that the top bar reads and
+the view's page read the partial index on `open` rather than the files of every pair. The scan sets
+`open` again for every pair of a title it changed, `MediaTitleMovePairRepository::markOpenOf()`,
+Keep Both sets it to 0, and when the stored count of moved titles is stale and no task run is
+running, the open pairs read from the files set every other pair through `markOpen()`, so a write
+that no scan made, such as a file restored by hand, is caught up on the next page. Keep as One Title
+still reads the full condition from the files. V287 added the column and set it from the files, in
+10 ms for one pair and 92 ms for a thousand on a copy of the live database.
+
+Keep as One Title launches `KeepAsOneTitleSystemTask`, which conflicts with every scan-family
+task, so it waits for a running scan and no scan starts while it runs. A scan holds the ID of
+each title folder it resolved for its whole run, and a fold during it removes a title that scan
+still places files on. The task runs `MovedTitleFold`, in one transaction:
+
+1. Each file version of the new title moves onto the old title's item for the same episode,
+   track, part, or extra, found or created by the scan's rules. `media_files.media_item_id` is
+   the only column written, so each item's history runs from its old version to its new one.
+2. The old title takes the new title's manual tags, with the pushes they owe, its hidden links,
+   the rule tags a person removed from it, its kept folder name where it holds none, each part of its
+   metadata choices that the old title did not choose, each part of its provider choices that the
+   old title holds none of, and a person's episode matches where it holds none. The parts of a provider choice are the match
+   decision, which is a confirmed match or the decision that the provider does not hold the title,
+   the episode order, and the hiding from Metadata Matches. The match decision is carried first, and
+   the episode order only when the old title's confirmed record is then the one the order was
+   chosen for, or it has none, because an order's group belongs to one record. A tag a
+   connection's sync put on the new title stays behind, because that sync reads it again at the
+   new folder.
+3. `LibraryDataPurger::purgeFoldedTitle()` removes the new title, which holds no file now, with
+   its satellites, its other tags and its own media manager row.
+4. The old title takes the new folder and keeps its ID, tags, matches, media manager and media
+   server rows.
+
+The task then queues a Scan & Update of the folder, so the sources are read at the new place.
+The fold reads the pair again inside its transaction, so a scan that ran since the page was
+drawn cannot fold a pair that closed.
+
+`App\MediaProcessing\Pipeline\Models\TaskRunFile` represents a file inside one task run. Its
+database identity is loaded once through `setDbIdentityResolver()` when an identity getter
+is first called. The getters expose `media_file_id`, the ordered `media_entry_ids`,
+`library_id`, and `title_path`. `getPrimaryMediaEntryId()`
+returns the first entry for display; membership checks use the complete entry set.
+
+> Identity is not the same thing as the regenerable mkvmerge cache in `runtime.db`.
+> `MkvMergeMetadataCache` stores path-keyed metadata that the "Optimize Databases" action
+> prunes when a file leaves disk. The cache holds no identity, so pruning never touches `media_files`, `media_items`,
+> `media_entry_items`, `media_entries`, `media_volumes`, or `media_titles`.
+
+## Identity rows are durable
+
+The identity chain is durable. It is derivable from file paths and metadata, because a scan
+creates it automatically, and once created it is kept indefinitely, even when no live files
+reference it. These rows are tiny, and keeping them is what makes file history and S01E01
+identity survive a temporary absence.
+
+The reason to keep them is file history. The right-click "History" modal groups
+`media_files` versions by `media_item_id`. If the identity row is deleted its surrogate ID
+can never be reused, so a restored or replacement file gets a fresh ID and the history
+timeline breaks. Keeping the identity row means a file that disappears and later reappears,
+or a whole path that is removed and re-added, reconnects to the same item ID, preserving
+history and self-healing.
+
+The same durability answers what the library held on a past date. `LibraryHistoryRepository`
+lists the versions present at an instant, `created_at` at or before it and `deleted_at` after
+it or null. It judges removal per item, so an item with no live version is removed, and its
+last version's `deleted_at` and `deleted_reason` say when and why. A removed title keeps its
+external IDs, which is what a rebuild adds it again by. History starts at the first scan and
+restarts after a purge, and a file that comes back clears its absence. `FileRemovalWording` says
+the reason in words for a list or report, and Export Library List writes these reads
+to files a person keeps outside the app.
+
+Identity rows are removed only by user-confirmed purges in `LibraryDataPurger`. The
+"Purge Scanned Data" action, `purgeByPath`, and `purgeByLibrary`, is gated behind a confirm
+modal warning that history links will be deleted. "Remove Empty Titles", "Remove Albums
+Without Audio or Video", "Purge Orphaned Files", and Metadata Matches' "Keep as One Title"
+remove the narrower sets described under
+[The one destructive path](#the-one-destructive-path-ref-counted-purge-scanned-data).
+
+`IdentityDeleteMustUsePurgerRule` fences both ways in. The
+`MediaIdentityPurgeRepository::deleteOrphaned*()` methods may be called only from
+`LibraryDataPurger`, and no class outside the two identity repositories may write a raw
+`DELETE FROM` against an identity table. `MediaIdentityRepository` writes one, when
+`replaceItemEntryLinks()` rewrites an item's `media_entry_items` rows.
+
+`MediaFileRepositoryCleanupTest` pins that `deleteOrphanedMediaTitlesInScope()` stays
+deleted. That method ran the orphan sweep from the per-scan cleanup path, so every scan purged
+identity for titles whose files merely happened to be absent that run. It is the reason the
+rule exists, and the reason it fences call sites rather than the `DELETE` statements
+themselves, because those statements are correct and ref-counted and what must stay scarce is
+who may invoke them.
+
+Four resolver rules keep a file from minting identity it does not own.
+`MediaItemIdentityResolver` asks whether a file carries media before it takes the series and
+music entry branch, so a companion such as `Show - S01E11 - Name.mkv.part` or a stray subtitle
+never creates an episode or a track. `ScanTitlePathCache` does not memoize the title path of a
+file at title depth, because such a file is its own title. A file no library owns has an empty
+title path, and it is refused wherever identity is resolved, so no new file joins the pathless
+`media_titles` row, whose `title_path = ''` names no folder and no file. A fourth, in a music
+library, keeps a file that is neither audio nor video from making a title, as [A file without a
+title](#a-file-without-a-title) describes.
+
+| Where | What it does with an empty title path |
+|---|---|
+| The scan pipeline | Refuses the file, and the next scan indexes it once a library covers it |
+| `MediaItemIdentityResolver::resolveTitleId()` | Returns ID 0 without reading or writing a title |
+| `LiveFileRegistrar::register()` and `insertNewFileRow()` | Write nothing and return no row |
+| The batch loop | Skips the file before a `TaskRunFile` exists and counts it as outside every library. A task declaring `acceptsOutsideLibraryPaths` takes it as an item with no identity, which registers nothing |
+
+On the reference library that row holds 1,041 live files under trees no configured library
+covers, all written before the task paths refused them. "Purge Orphaned Files" removes it
+with its identity and every file on it. Settings, Status counts those live files and links to
+the purge.
+
+### Sonarr creates file-less entries
+
+A `media_entries` row with no file is a first-class state rather than a leftover. The
+Sonarr sync creates the volume and entry ordinals for every episode the series reports,
+whether or not the app holds a file. `MediaManagerSatelliteRepository::upsertEpisode()` is called
+with `$createIdentity = true`, and the seasons sync does the same through
+`findOrCreateVolumeId()`, so an announced but empty season can still carry `monitored`.
+
+The reason is the "Entries Missing" and "Completion %" columns, computed by
+`CalculatedFieldCatalog` as `title_entries − title_filled`. While `media_entries` could
+only contain entries that had files, those two were identical by construction and every
+title in the library reported 0 missing and 100 % complete. The unaired and
+not-yet-downloaded episodes are the rows those columns need.
+
+The scope is Sonarr only. `$createIdentity` defaults to false and every other caller leaves
+it there. Music is the case that matters, because the same method backs the Lidarr track
+sync, and creating there would mint an entry for every track of every album an artist ever
+released, which is a far larger dataset than the episodes of a show the user already
+follows. Radarr is unaffected, because movies are title-level and have no entries.
+
+This reverses an earlier removal, where the find-or-create left 54,000 unreachable series
+entries. What makes it safe is that the reason it hurt was fixed in between:
+`purgeFileIds()` widens its candidate set to the file-less entries and volumes of the
+titles in scope, described in "The candidate set is the scope" below, so these rows are
+reaped with everything else rather than surviving forever.
+
+Two consequences follow:
+
+- Backfill needs a forced pass. A plain scan's sync is scoped to changed titles, so
+  historical unaired episodes appear only after a Servarr force sync.
+- Global search surfaces them. `MetadataMergeService` materializes `mediamanager_entries.title`
+  into `media_entries.name`, which feeds the `fts5_search_entries` index, so an episode the
+  app holds no file for can appear in search results. That is a behavior change rather than
+  a bug.
+
+### A video named in absolute numbers joins Sonarr's episodes
+
+A video named in absolute numbers alone, as `Show - 076 - Title.mkv`, names no season, so the scan
+creates no episode for it. `AbsoluteEpisodeName` reads its numbers under both episode notations, with a
+season folder or without, and `MediaIdentityRepository::findEntriesByAbsoluteNumbers()` finds the one
+episode of the title that holds each number, which only Sonarr gives a file-less episode. The video
+joins those episodes, and a number that no episode holds, or that two hold, leaves the video on a
+dedicated item, because a guess would mint an episode nobody numbered. A name that numbers its
+episode another way before the three digits, by a date, as `1x05`, or with an episode word, holds no
+absolute number, because the digits then begin the episode's title, as in
+`Show - 2019-05-01 - 100 Days In.mkv`. A number of four digits is read only where Sonarr holds
+it, through `AbsoluteEpisodeName::longOf()`, because a year or a resolution such as 1080 is four
+digits too. So `Show - 1001 - Title.mkv` joins the episode Sonarr gave the absolute number 1001,
+while `Show - 2019 - Title.mkv` and `Show - 1080 - Title.mkv` join nothing in a series whose
+episodes stop below those numbers.
+
+- A scan that finds the video after Sonarr's sync wrote the numbers joins it at once, through
+  `MediaItemIdentityResolver`. A companion joins the item of its video and creates none.
+- A scan that finds it first leaves it dedicated, and Sonarr's episode sync calls
+  `AbsoluteEpisodeLinks::linkTitle()` once it has written the series' episodes, which joins each
+  dedicated video of the title whose name gives numbers the episodes hold. The item is kept, so its
+  history stays one timeline.
+- Without Sonarr nothing holds the numbers, so such a video stays dedicated and gets no NFO file.
+- A video joined so is shown at the numbers its name gives a player: the season of its season folder,
+  or season 1 without one, and the absolute number as the episode. `AbsoluteEpisodeName::shownAs()`
+  says so for `NfoTargets` and `NfoJoin`, as [NFO_FILES.md](NFO_FILES.md#what-is-written) describes.
+
+### A media server's numbers
+
+A media server's episode row attaches to the episode that holds the file it describes, and never
+creates or links identity. Its numbers name the episode when the file's item sits on it, and an
+episode or a track whose item sits alone on one entry, which holds no other item, takes the row
+whatever number the server gives it, because that entry is the episode the server describes. The
+row keeps the server's own season and episode numbers, which an NFO file or an absolute order makes
+differ from the file's name, and changes no number of the episode itself. A file of several episodes,
+or an episode whose entry holds a second item, takes no row the server numbers differently, so no
+episode carries another episode's name. A server such as Plex lists a file of two episodes, such
+as `S01E01E02`, as two leaves that share the file, and when the app reads that name as one episode,
+the leaf of the second episode finds the file's single entry. It takes that entry only while no row
+of the same connection on it names the entry's own number, and the leaf that names the entry by its
+number removes such a row when it arrives later, so the first episode never shows the second
+episode's name or watch state whichever leaf comes first. A read of those rows that fails takes
+nothing. `MediaServerSatelliteWriter::selectCanonicalEntry()` holds the rule, and [MEDIA_SERVERS.md](MEDIA_SERVERS.md#an-episode-or-a-track-the-server-numbers-differently)
+says what the walk counts.
+
+### The one destructive path: ref-counted "Purge Scanned Data"
+
+`purgeByPath` and `purgeByLibrary` delete the identity of the files they purge. Two libraries may
+name folders one inside the other, so `purgeByLibrary` gives each title to one library by the
+longest matching path, and `purgeByPath` leaves out every configured path inside the one it
+purges, with its files, its titles, and its first scan, as removing a path without a purge keeps
+them. The narrower user-confirmed purges run through the same routine:
+
+| Action | Identity it deletes |
+|---|---|
+| "Remove Empty Titles", `purgeTitlesEmptiedByMoves()` | Titles whose every file was soft-deleted as moved or renamed, leaving out each one that holds a person's tags or choices unless the person checked it, and titles with a folder that hold no file row at all and no tag or choice of a person, as a scan leaves a title whose every file it placed in another title |
+| "Remove Albums Without Audio or Video", `purgeTitles()` through `AlbumsWithoutMediaCleaner` | The albums a person checks among those that hold a live file and never held audio or video, with every file record on them. The cleaner checks the checked albums again inside the purge's transaction, and one that gained a track rolls the purge back |
+| Metadata Matches' "Keep as One Title", `purgeFoldedTitle()` | The new title of a moved pair, once its files joined the old title's items |
+| "Purge Orphaned Files", `purgeOrphanedFiles()` | Titles whose `title_path` is empty, with every file on them, library files included. An ordinary orphan keeps its identity |
+
+A title with an empty `title_path` is safe to delete because nothing can resolve to it. The
+resolver and the registrar refuse an empty title path, so its identity has no file to
+reconnect, and a library file that was on it is registered under its own title by the next
+scan. An ordinary orphan keeps its identity so that a re-added library reconnects to it.
+
+Every one of them deletes with `NOT EXISTS` subqueries, so a shared row is removed only when
+it has no remaining references:
+
+- `DELETE FROM media_entry_items WHERE media_item_id IN (...)` (the junction links first)
+- `DELETE FROM media_items WHERE ... AND NOT EXISTS (SELECT 1 FROM media_files ...)`
+- `DELETE FROM media_entries WHERE ... AND NOT EXISTS (SELECT 1 FROM media_entry_items ...)`
+- `DELETE FROM media_volumes WHERE ... AND NOT EXISTS (SELECT 1 FROM media_entries ...)`
+- `DELETE FROM media_titles WHERE ... AND NOT EXISTS (media_items / media_volumes / media_entries)`
+
+The purge order runs from child to parent: junction links, then items, then entries, then
+volumes, then titles. At each layer the rows hanging off a genuinely orphaned candidate,
+meaning credits, tag assignments, the `nfo_*` rows, and the `servarr_*` and `mediaserver_*` satellites, are
+deleted immediately before their parent. Foreign keys are enforced with no cascades, so a
+dependent left behind would abort the whole purge transaction rather than leak. The result
+counts are reported as `entries_deleted` and `volumes_deleted`.
+
+The per-file rows go before the files, in step 3 of `purgeFileIds()`: the events, the
+MediaInfo snapshots in `media_file_snapshots`, the processed-file memory, and the track edit
+records in `task_track_reverts`, which have nothing left to write back to. The trash records in `task_trash_copies` and `media_file_trash_entries`
+stay. They carry their own paths and no foreign key, and the copies sit in the trash until Empty
+or retention removes them. The step first copies what Settings, Trash reads from the file row
+onto its `media_file_trash_entries` row.
+
+#### The candidate set is the scope, not just what the files pointed at
+
+Ref-counting alone does not empty a purged scope. Walking outwards from the purged files
+reaches only identity rows some file referenced, and the metadata sources create many that
+no file ever matched: an unaired Sonarr episode, a season holding only those, an item left
+file-less by an earlier hard delete. Each survives that walk, and each then keeps its title
+alive on the title's own `NOT EXISTS` guard. A real library purged to zero files kept 3,500
+titles, 4,900 volumes, and 55,000 entries, with every satellite row on them.
+
+Those leftovers are not inert. A later plain scan re-links the surviving entries, but
+`MediaManagerSatelliteRepository::findTitlesNeedingSync()` skips any title whose leftover
+`mediamanager_titles` row still carries a `remote_updated_at`, so the re-discovered files never
+get their `mediamanager_files` back and Servarr columns stay blank until a forced pass. Plex,
+Jellyfin, and Emby self-heal here, and Servarr does not.
+
+`purgeFileIds()` therefore widens the candidate set twice before deleting, and reaps once
+after:
+
+1. Every `media_items` row of a candidate title, which catches strays already file-less,
+   and which the `NOT EXISTS media_files` guard still protects if shared.
+2. Every `media_entries` and `media_volumes` row of the candidate titles that kept no item
+   at all, which catches everything no file ever matched.
+3. Every `people` row with no `media_title_people` or `media_entry_people` credit left.
+   Otherwise Prune History and Logs reaps the shared vocabulary, for a person no credit has named
+   for `SettingsRegistry::UNLINKED_PERSON_GRACE_HOURS` and for a person a metadata provider
+   alone named, once the provider's credits expire or a person marks the title as not on that
+   provider. A purge that emptied a library left about 152,000 dead rows behind, reported as
+   `people_deleted` in the result.
+
+A title that kept an item is the safety property. An item survives only while a live
+`media_files` row points at it, so a title still holding one belongs to a library that was
+not purged, and its skeleton, file-less entries included, is left alone.
+`LibraryDataPurgerTest` asserts both directions.
+
+## `media_files.media_item_id` is nullable
+
+`media_files.media_item_id` is nullable, through the migration
+`SchemaMigrator::makeMediaItemIdNullable()`. A live row has no item when its file has no title,
+which the next section describes. The "Purge Scanned Data" path sets it to `NULL` right before
+the ref-counted identity delete, so a purged history row does not hit a foreign-key violation.
+Everywhere else the link is preserved, including when files go missing and when a library or
+path is removed from the configuration.
+
+Foreign-key enforcement, `PRAGMA foreign_keys = ON`, is active everywhere.
+
+## A file without a title
+
+In a music library only audio and video make a title. A picture, an nfo, a cue sheet, or a file
+type nobody knows joins the album whose folder holds it, and otherwise is a file without a
+title: a live row with no item. An artist folder holds no album, so its `artist.nfo` and
+`folder.jpg` have none. On a Movie path a file kept loose that is neither video nor audio joins
+the film kept loose whose name it starts with, as
+[A side file of a film kept loose joins the film's title](#a-side-file-of-a-film-kept-loose-joins-the-films-title)
+says, and otherwise is a file without a title too. Every other file makes a title, as before, so a
+poster in a movie folder with no film is still the movie, and a path of the Other type makes a
+title of each file.
+
+`TitleMakingFileRule` decides it. Audio and video are `FileTypeService`'s list plus the
+extensions a person added to the `audio` and `video` extension groups, through
+`AudioVideoExtensions`. A person's groups add to the list and never remove from it.
+
+| Moment | What happens |
+|---|---|
+| A scan, the watcher, or a task registers the file | `MediaItemIdentityResolver::resolveTitleId()` finds the title at its title path and creates none, and `LiveFileRegistrar` inserts the row with no item. No media manager read is owed for its folder, and the changed-title ledger does not take it. |
+| A title is created or moved to the file's folder | `UntitledFileAdopter` joins every file without a title below it, inside the same write, with the item a scan gives it. A film kept loose takes the side files beside it whose names start with its own. |
+| A plain scan meets the file unchanged | `LiveFileSnapshot::isUnchangedWithoutTitle()` answers from memory, so it costs no query. A title held by a live row of the snapshot sends it to the slow path, which joins it. |
+| A title path the file resolves to no longer holds a title | A relink leaves the row with no item. |
+| A task replaces the file, as Fix Subtitle Files does a subtitle whose film is not there | `MediaFileLifecycleRepository::replaceProcessedFile()` closes the row and inserts the new one with no item either, and the replacement is recorded as for any file. Only a source row that is gone records nothing. |
+
+The order of arrivals does not change the outcome. `MusicFilesWithoutTitleTest` plays random
+orders of file arrivals, watcher scans, plain scans, and rewrites, and each ends with the titles
+one fresh scan gives.
+
+A title keeps a picture it holds when its tracks go missing, because identity is durable. A file
+without a title is in the table, search, the detail panel, the API, and Export Library List with
+empty title columns.
+
+A removed file without a title has no item to judge its removal by, so `LibraryHistoryRepository`
+judges it by its path: it is removed when its path's last version has no title and no version at
+the path is live. List Library File History lists it among the removed files.
+
+An album an earlier scan made of pictures alone stays, as every identity does. "Remove Albums
+Without Audio or Video" on the Database settings lists such albums, those that hold a live file
+and no file of audio or video, live or removed, and removes the ones a person checks.
+
+## A location change keeps every row
+
+[Change Media Location](../site/content/manual/system-tasks/change-media-location.md) rewrites `media_files.file_path`, `media_titles.title_path`, and the
+other stored paths under one location in place, through `MediaLocationMover`. No row is
+created or soft-deleted, so every `media_file_id` keeps its MediaInfo, its media server and
+media manager matches, its events, its trash record, and the backup copies its task runs kept. A rename is a change to the file and
+inserts a new row, while a location change is a change to how this machine reaches the file.
+
+Changing a library path in its dialog without this task still retires the old path. Its
+files are soft-deleted with `library_path_deleted`, and the next scan indexes the new path as
+new rows. [PATHS.md](PATHS.md) describes the move.
+
+## A file behind a linked folder has one stored path
+
+A file below a symbolic link or a Windows junction inside a library is stored under the link's
+path when no library holds the link's target, and under the target's own path when one does.
+A full scan, a sliced scan, a targeted scan of either spelling, and a watcher event all store
+that one path, so one file never gains a second row by being reached two ways.
+LIBRARY_SCAN_CONTRACT "A linked folder is walked under one path" states the walk's rules.
+
+Renaming or moving a file behind a link keeps its item, as any rename does. When Sonarr or
+Radarr renames a linked title folder, they rename the link and leave the target's name alone,
+measured on Sonarr 4.0.20 and 5.0.0. The app's folder rename dialog does the same. [Move Files](../site/content/manual/manage-tasks/move-files.md)
+renames the link once, and each file's row moves to the new path with its item, as a move does.
+Only a folder the dialog renames in place gets this, and a library root that is a link is moved
+file by file. The rename moves every file below the link at once, so with the file use check on,
+one file in use defers the file that would rename the link, and no file moves while its row
+stays at the old path.
+
+A real folder the dialog renames can hold a linked folder, such as a season on another drive.
+That link moves as a link to its place under the new name, as a rename of the whole folder
+carries it, and its files stay on the target's device. A link whose relative target names a
+place inside the renamed folder would reach nothing from there, so its files move one by one.
+
+## Deleted-reason values
+
+Two `deleted_reason` values cover library and path deletion:
+
+| Constant                             | Value                  | Meaning                                          |
+|--------------------------------------|------------------------|--------------------------------------------------|
+| `DeleteReason::LIBRARY_DELETED`      | `library_deleted`      | Entire library removed; all its paths gone.      |
+| `DeleteReason::LIBRARY_PATH_DELETED` | `library_path_deleted` | Single path removed from a still-active library. |
+
+All the constants live in `App\Library\Files\DeleteReason`, and a new call site
+references one rather than a string literal.
+
+Existing reasons: `missing`, `moved`, `renamed`, `changed`, `rolled_back`, `duplicate_live_path`,
+`restored_from_missing`, `trashed`, `folder_trashed`, `processed`, `consumed`,
+`media_manager_upgraded`, `upload_replaced`.
+
+## What each cleanup path touches
+
+| Path                                                                 | `media_files`            | Tier-1 satellites (see below)   | Identity rows             | `media_item_id` link       |
+|----------------------------------------------------------------------|--------------------------|---------------------------------|---------------------------|----------------------------|
+| A scan finds a file missing, `finalizeMissingFiles` | Soft-deleted | Purged, tier 1 | Kept | Kept |
+| A scan finds a file changed at its own path, `applyChange` | Old soft-deleted, new row | Old snapshotted and purged, new read again | Kept | Inherited by the new row |
+| A library or path is removed, `LibraryPathDeletionCleaner` | Soft-deleted | Purged, tier 1 | Kept | Kept |
+| A task replaces the file, `processed`, `replaceProcessedFile` | Old soft-deleted, new row | Old snapshotted and purged, new repopulated | Kept | Inherited by the new row |
+| Purge Orphaned Files, `LibraryDataPurger::purgeOrphanedFiles` | Hard-deleted | Purged | Kept, except titles with an empty `title_path` | Not applicable, the row is gone |
+| Purge Scanned Data, `LibraryDataPurger::purgeByPath` and `purgeByLibrary` | Hard-deleted | Purged | Deleted, ref-counted | Nulled first |
+| Keep as One Title, `LibraryDataPurger::purgeFoldedTitle` | Kept, moved onto the old title's items | Kept | The new title's deleted, ref-counted | Moved to the old title's item |
+
+Only user-confirmed purges remove identity rows: "Purge Scanned Data" for its scope,
+"Purge Orphaned Files" for the titles with an empty `title_path`, and "Keep as One Title" for
+the new title of a moved pair.
+`RegenerableFileDataCleaner` coordinates the Tier-1 purge that all of them share, covering
+`mediainfo_*`, `mediamanager_files`, `mediaserver_files`, and `media_file_releases`, and it is the
+single place that table list lives. A release row a person edited stays with a soft-deleted file,
+and only the three purges above that delete the file's own row take it.
+[FILE_RESTORATION.md](FILE_RESTORATION.md#satellite-data-of-a-revived-row) says what a file that
+returns gets back.
+
+A version with a successor keeps its curated MediaInfo in `media_file_snapshots` for
+`history.mediainfo_retention_days`, written by `MediaInfoHistory::keepReplaced()` before the
+Tier-1 purge runs. A task's replacement, a scan's changed file, a restore's retired
+successor, a task output a media manager upgrade replaced and a file an upload overwrote take
+one. The last two keep their MediaInfo until the next scan of their folder purges it, so they
+take theirs when they are retired. A missing file, a duplicate row, and a removed path have no
+successor and take none. A snapshot is not part of the identity chain, and the Maintenance sweep that
+expires it never touches a version.
+
+Deleting identity rows also fires the FTS triggers on `media_titles`, `media_entries`, and
+`people`, and those need the opposite of a delete. The search indexes are external-content,
+so FTS5 records each removal as an appended delete marker rather than erasing the posting.
+A purge therefore empties the index while making it physically larger, and `VACUUM` cannot
+recover the pages because they never reach the freelist. Purging every library once left
+65.3 MB of a 68.6 MB database file behind three indexes reporting zero rows.
+`SearchIndexCompactor::compactAfterRemoving()` runs after the purge transaction to reclaim it.
+It counts each index's table before the purge and after it. An index the purge removed rows
+from is merged with FTS5's `optimize`, and one it removed 95% or more of its rows from is
+rebuilt with `rebuild`, whose cost follows the rows left.
+
+| Share of the rows removed | `rebuild` of the four indexes, against `optimize` |
+|---|---|
+| 0.1% | 12 times as long |
+| 50% | 7 times as long |
+| 95% | about the same |
+| 100% | a sixteenth as long |
+
+Measured on a large library, where `optimize` took about the same time at every share.
+`optimize` also leaves the smaller index at every share below 100%, and both pass FTS5's
+`integrity-check` against the table and find the same rows. `DatabaseOptimizeSystemTask`
+rebuilds every index before its vacuums, which also repairs any drift between an index and
+its table. Keep as One Title compacts nothing. Its one title leaves a few markers, and the
+weekly optimize reclaims them.
+
+The task-replacement row is the processing transition rather than a cleanup. A
+`mutatesFiles` task that rewrites or renames a file in place installs through
+`FileInstaller`, and `OutputFileReconciler` records the hop from the old row to the new one,
+which the next section covers. The new `media_files` row inherits the old row's
+`media_item_id`, so history stays one timeline.
+
+## The per-file change log (`media_file_events`) and stale-target resolution
+
+Every identity transition a task produces is also written to `media_file_events` by
+`MediaFileEventRepository`, a durable per-file change log that outlives per-run history
+pruning. Those transitions are a content replacement or rename from an old row to a new
+one, a Move, a Trash, and an in-place edit. The log powers two things identity durability
+alone cannot:
+
+- The file-history modal reconstructs what happened to a file by grouping its events.
+- `StaleTargetResolver` re-resolves a task target whose path no longer exists on disk to the
+  current live file for the same durable identity, using database identity rather than a
+  name guess. It walks `media_file_events` forward from `media_file_id` to
+  `new_media_file_id`, one hop at a time. That is what lets chained Sonarr and Radarr
+  webhook tasks for the same import path keep working after the first task renamed the
+  file. Without a recorded event the second task targets a dead path and finds 0 files.
+  Recording the transition, through the `FileInstaller` and `OutputFileReconciler` contract,
+  is therefore what keeps the chain resolvable. See
+  [FILE_TRANSFER.md](FILE_TRANSFER.md).
+
+There is deliberately no automatic identity cleanup during a scan. An identity row with no
+live files is normal and expected, because new files for that title or episode may appear
+later and must reconnect to the same ID.
+
+### Title tags follow the durable title identity
+
+Title tags are assigned to `media_titles.id`, not to a path or an individual file. All
+files, volumes, and entries beneath the title therefore share the same effective tags,
+and a rename or move keeps those assignments intact.
+
+Ordinary scans and missing-file cleanup never remove title-tag assignments. A temporarily
+empty title remains a valid durable identity and may reconnect to files later. The explicit
+library-data purge is the lifecycle boundary: when it confirms that a `media_titles` row is
+truly orphaned and deletes that row, it deletes the corresponding `media_title_tags` rows
+first so the foreign-key relationship remains explicit and auditable.
+
+## Self-healing after a missing file or removed path returns
+
+When a previously soft-deleted file reappears, or its path is re-added and scanned, the
+scanner revives the existing `media_files` row by matching on path, size, mtime, and edge
+hash. The row kept its `media_item_id`, so it reconnects to its original identity
+automatically and history is preserved.
+
+`relinkRestoredFileIfNeeded()` and the scanner's `resolveItemIdentity()` helper, which
+delegates to the current entry and part resolver, handle fallback registration for rows
+whose link is `NULL`, such as legacy data or a file re-added after a full purge. The
+resolver then matches the surviving identity by `title_path`, with its season and episode,
+so even a mis-edited title depth that is later corrected re-resolves to the same durable
+identity row.
+
+A title folder exception moves files between titles the way a corrected title depth does.
+The next scan resolves each file's new `title_path`, and a file whose path, size, and mtime
+are unchanged is relinked to the new title through `ScannedFilePipeline::applyRelink()`. No
+`media_files` row is created or soft-deleted. The title the files leave, such as `TV/Kids`,
+stays as a durable title with no files, and only a user-confirmed purge removes it, as
+[The one destructive path](#the-one-destructive-path-ref-counted-purge-scanned-data)
+describes. LIBRARY_SCAN_CONTRACT "Title folder exceptions" describes the setting.
+
+### A brand-new file reuses existing identity too
+
+This is not only for revived rows. When a scan finds a genuinely new file, through
+`insertNewFile()` and `LiveFileRegistrar::insertNewFileRow()`, identity resolution is
+find-or-create at every layer through `MediaItemIdentityResolver`:
+
+- `findTitleByPath($titlePath)` reuses the existing `media_titles` row when the path
+  matches, and creates one only if it is absent. A read the database does not answer is a
+  failure, never an absent title, so the resolver refuses the file with ID 0 and creates
+  nothing, because the folder may hold a title the read could not find.
+- `findOrCreateMediaVolume($titleId, $season)` reuses the existing volume, meaning the
+  season or disc, for that `(title, number)`.
+- `findOrCreateMediaEntry($titleId, $volumeId, $episode)` reuses the existing entry, meaning
+  the episode or track, for that `(volume, number)`.
+- `findOrCreateEntryItem($titleId, [$entryId], $partNumber)` reuses the existing item for
+  that complete ordered entry set and part number.
+- `findOrCreateExtraItem($titleId, $extraKey)` reuses a film extra's item for its key.
+
+A replacement or additional file, such as a re-encode under a new filename or a fresh
+episode for a show that already exists, therefore attaches to the same `media_item_id` and
+appears in that item's history. This works because the identity rows are never
+auto-deleted.
+
+### On-the-fly registration is episode-aware too
+
+The library scanner is not the only thing that creates identity. When a task touches a file
+that is not yet tracked, such as an output it just produced or a file it was pointed at
+directly, `LiveFileRegistrar::register()` registers it on the spot.
+
+Both entry points share one insert core. `LiveFileRegistrar::insertNewFileRow()`
+resolves the title and the item through `MediaItemIdentityResolver` and writes the
+`media_files` row, so a task-registered file and a scan-discovered file land on identical
+identity. The resolver applies the same rules whatever the caller: a series file resolves
+its `SxxExx` to a per-episode item, an unresolvable series file gets a dedicated item rather
+than the shared title-level one, and a non-series file uses the title-level item.
+
+Music entries come from tags on both paths. `MediaKindEntryParsers` reads entries from a
+series name only, so a music file gets a dedicated item from the scan and from a task alike,
+and `MusicTagIdentityRefiner` links it to its disc and track once mediainfo has read its tags.
+The refiner weighs the file name and the media servers too, for the whole album at once, as
+[METADATA_SOURCES.md](METADATA_SOURCES.md#a-songs-disc-and-track) describes. An item holding
+two songs is never relinked, and an untagged music file stays on its dedicated item. When a song
+takes a track, a cover on its item moves to the title's own item. A cover that an earlier version
+put on a track's item stays there, because a scan changes no link it did not just make. Its Parse
+State is Companion, and a changed cover is a new row on the title's item.
+
+A third caller uses the same episode-aware path. `OutputFileReconciler` uses it when a task
+declares an `OutputKind::AddIndependent` output. A produced file that is a distinct piece of
+media, such as the per-episode files `SplitMultiEpisodeFile` cuts out of one multi-episode
+source, resolves its own `media_item`, so the reconciler registers it through
+`LiveFileRegistrar::register()`. `OutputKind::Add`, which covers a subtitle sidecar and the
+like, deliberately attaches the produced file to the source's `media_item`, because it is
+part of that same logical episode. Choosing `Add` for a split would give both episodes one item, which is why the split declares
+`AddIndependent`. See [FILE_TRANSFER.md](FILE_TRANSFER.md).

@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Batch\Processors;
+
+use App\Config\Config;
+use App\Core\Cache\VersionedCache;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
+use App\Library\Cleanup\RegenerableFileDataCleaner;
+use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\Library\Files\MediaFileLifecycleRepository;
+use App\Library\Files\MediaFileRepository;
+use App\Library\Identity\FilmExtraKeyFollower;
+use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Paths\TitlePathResolver;
+use App\Library\Release\MediaFileReleaseRepository;
+use App\Library\Scanner\EdgeHashReader;
+use App\Library\Services\LiveFileRegistrar;
+use App\Library\Services\ProcessedFileLineageService;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\History\MediaInfoHistory;
+use App\MediaInfo\History\MediaInfoSnapshotRepository;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaServer\Repositories\MediaServerFileRepository;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use Tests\Support\LibraryMutationDatabaseTest;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The library row of a file a stopped run moved follows it to its new path when the next run
+ * finds it there, keeping its item and its MediaInfo as a rename the library scan finds keeps
+ * them, so the next scan counts nothing as missing. A file whose bytes changed, a file the library
+ * does not list, and a file the library lists at its new path already are left to the scan.
+ */
+final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
+{
+    use CreatesTemporaryDirectories;
+
+    private const int MTIME = 1_700_000_000;
+
+    private string $folder;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->folder = PathNormalizer::normalize($this->createTemporaryDirectory('stopped-move-rows'));
+        $this->exec("INSERT INTO media_titles (id, title, title_path, created_at, updated_at) VALUES (1, 'Show', '" . \SQLite3::escapeString($this->folder) . "', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (10, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+    }
+
+    public function testTheRowOfAVideoFollowsItWithItsItemAndItsMediaInfo(): void
+    {
+        $old = $this->folder . '/Show - S01E01 Old.mkv';
+        $new = $this->folder . '/Show - S01E01 New.mkv';
+        $id = $this->seedFile($old, 'video');
+        $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, format, duration) VALUES ($id, " . self::MTIME . ", 5, 'Matroska', 1421.0)");
+        $this->moveOnDisk($old, $new);
+
+        self::assertTrue($this->libraryRows()->follow($old, $new));
+
+        self::assertSame([['id' => $id, 'deleted_reason' => 'renamed']], $this->rows("SELECT id, deleted_reason FROM media_files WHERE file_path = '" . \SQLite3::escapeString($old) . "'"));
+        $live = $this->rows("SELECT id, media_item_id FROM media_files WHERE deleted_at IS NULL AND file_path = '" . \SQLite3::escapeString($new) . "'");
+        self::assertCount(1, $live);
+        self::assertSame(10, $live[0]['media_item_id'], 'the video keeps its item');
+        self::assertSame([['format' => 'Matroska']], $this->rows('SELECT format FROM mediainfo_general_tracks WHERE media_file_id = ' . RowCast::int($live[0]['id'])), 'the MediaInfo of unchanged bytes follows');
+    }
+
+    public function testAFileWhoseBytesChangedIsLeftToTheScan(): void
+    {
+        $old = $this->folder . '/Show - S01E01.mkv';
+        $new = $this->folder . '/Show - S01E01 [CMv1].mkv';
+        $this->seedFile($old, 'video');
+        unlink($old);
+        file_put_contents($new, 'a new version of the video');
+
+        self::assertFalse($this->libraryRows()->follow($old, $new));
+        self::assertSame([], $this->rows("SELECT id FROM media_files WHERE file_path = '" . \SQLite3::escapeString($new) . "'"));
+    }
+
+    public function testAFileTheLibraryDoesNotListOrListsAtItsNewPathIsLeftAlone(): void
+    {
+        $untracked = $this->folder . '/Show - S01E01 Old.en.srt';
+        file_put_contents($this->folder . '/Show - S01E01 New.en.srt', 'subtitle');
+        $old = $this->folder . '/Show - S01E02 Old.mkv';
+        $new = $this->folder . '/Show - S01E02 New.mkv';
+        $this->seedFile($old, 'video');
+        $this->moveOnDisk($old, $new);
+        $this->seedFile($new, null);
+
+        self::assertFalse($this->libraryRows()->follow($untracked, $this->folder . '/Show - S01E01 New.en.srt'));
+        self::assertFalse($this->libraryRows()->follow($old, $new));
+        self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
+    }
+
+    private function libraryRows(): StoppedMoveLibraryRows
+    {
+        $results = new ResultHandler($this->logger);
+        $cache = self::createStub(VersionedCache::class);
+        $cache->method('bump')->willReturn(Result::success());
+        $mediaInfo = new MediaInfoRepository($this->main, $this->logger, $results, $this->factory, self::createStub(ScanExclusionPolicyFactory::class));
+        $satellites = new MediaManagerSatelliteRepository($this->main, $this->logger, $this->factory, $cache, new MediaIdentityRepository($this->main, $this->logger, $this->factory), $results);
+        $cleaner = new RegenerableFileDataCleaner($mediaInfo, $satellites, new MediaServerFileRepository($this->main, $this->factory, $this->logger), $results, $this->logger);
+        $config = self::createStub(Config::class);
+        $config->method('settingInt')->willReturnMap([['history.mediainfo_retention_days', 0]]);
+        $files = new MediaFileRepository($this->main, $this->logger, $this->factory);
+        $lineage = new ProcessedFileLineageService(
+            new MediaFileLifecycleRepository($this->main, $this->logger, $this->factory, $this->transaction, $files),
+            $this->logger,
+            $cleaner,
+            $results,
+            self::createStub(EdgeHashReader::class),
+            self::createStub(FilmExtraKeyFollower::class),
+            self::createStub(LiveFileRegistrar::class),
+            self::createStub(TitlePathResolver::class),
+            new MediaInfoHistory(new MediaInfoSnapshotRepository($this->main, $this->factory, $this->logger), $config),
+        );
+        $releases = self::createStub(MediaFileReleaseRepository::class);
+        $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
+
+        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, $results, $this->logger);
+    }
+
+    /** Writes the file, when `$contents` is not null, and its live row, and gives the row's id. */
+    private function seedFile(string $path, ?string $contents): int
+    {
+        if ($contents !== null) {
+            file_put_contents($path, $contents);
+            touch($path, self::MTIME);
+        }
+        $size = $contents === null ? 5 : strlen($contents);
+        $this->exec(sprintf(
+            "INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (10, '%s', '%s', '%s', %d, %d, '2026-01-01 00:00:00')",
+            \SQLite3::escapeString($path),
+            \SQLite3::escapeString(basename($path)),
+            pathinfo($path, PATHINFO_EXTENSION),
+            $size,
+            self::MTIME,
+        ));
+
+        return (int) $this->db->querySingle('SELECT last_insert_rowid()');
+    }
+
+    private function moveOnDisk(string $from, string $to): void
+    {
+        self::assertTrue(rename($from, $to));
+    }
+}

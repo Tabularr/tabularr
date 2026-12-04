@@ -1,0 +1,32 @@
+/* The Triggers settings page adds its trigger rows. Its wizard is styled in
+   settings-security.css, beside the token reveal box it shares. */
+
+/* The trigger and the task share what the other columns leave, and each clips its own lines. */
+.settings-page .data-table .triggers-trigger {
+    min-width: 180px;
+}
+
+.settings-page .data-table .triggers-task {
+    width: 30%;
+}
+
+/* The trigger name reads as the row's title. */
+.triggers-name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* A dot and its words. */
+.triggers-outcome {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.triggers-problem {
+    color: var(--warning-text);
+}
+
+.triggers-actions-combo {
+    display: inline-flex;
+}

@@ -1,0 +1,208 @@
+# The current version and how to install it on each platform, which the download page and the
+# home page's download band show. SiteReleasesTest checks every key.
+#
+# `files` stays empty until a release is published on GitHub Releases, and a platform with no
+# file shows its steps without a download button. `php tools/prepare-release.php` writes `version`,
+# `label`, `checksums`, each `files` and `image`. Docker's steps name `{image}`, and they show
+# once `image` names the published image. A step names its platform's file as `{file:deb}`, which
+# becomes the first file's exact name, and a placeholder while there is none. `repository` stays
+# empty until the package repositories are uploaded. Setting it to their address, which the steps
+# and the guides name, shows every step marked `<!-- repository -->`. `presets` is the preset
+# website's address, which puts the Presets link in both websites' menus, and `feedback` is the
+# feedback website's address, which /feedback and the Feedback link of the footer lead to. Both are
+# set, because the website, the preset website, and the feedback website go live at the same time.
+
+version: 0.1.0-beta
+label: 0.1 beta
+checksums: ''
+repository: https://packages.tabularr.com
+presets: https://presets.tabularr.com
+feedback: https://feedback.tabularr.com
+
+platforms:
+  - id: windows
+    name: Windows
+    picker: Windows 10 and 11
+    band: Installer for Windows 10 and 11
+    title: Windows installer
+    summary: Installs the server and the desktop app, running in your Windows account or as a Windows service.
+    tested: Windows 10 and 11
+    guide: guides/getting-started/windows-installer
+    files: []
+    steps: |
+      1. Run the installer. Its last page opens Tabularr.
+      2. Open *Tabularr* from the Start menu, or go to `http://localhost:7676` in any browser.
+    note: "As a Windows Service, another computer on your network reaches it at this computer's address on port 7676. In My Windows Account, set a password first, then open it to your network."
+
+  - id: macos
+    name: macOS
+    picker: Apple silicon, macOS 15 or later
+    band: A disk image for a Mac with Apple silicon
+    title: Mac app
+    summary: Installs the server and the desktop app, which runs the server in the background while you are signed in.
+    tested: macOS 15 and 27
+    guide: guides/getting-started/mac-app
+    files: []
+    steps: |
+      1. Open the disk image and drag Tabularr onto the Applications shortcut beside it.
+      2. Open Tabularr from Applications. macOS asks whether to open an app downloaded from the internet, so choose Open.
+      3. Install the media tools with [Homebrew](https://brew.sh), in Terminal.
+
+         ```console title="Terminal"
+         $ brew install ffmpeg media-info mkvtoolnix fswatch
+         ```
+
+         Then open Tabularr's menu bar icon and choose *Stop Server*, then *Start Server*, so the server finds the new tools.
+    note: A Mac with an Intel processor runs the Docker image in Docker Desktop instead.
+
+  - id: deb
+    name: Debian and Ubuntu
+    picker: And their derivatives
+    band: A .deb for Debian, Ubuntu, and their derivatives
+    title: Debian and Ubuntu package
+    summary: Installs the server as the `tabularr` systemd service, and the desktop window.
+    tested: Debian 12, Debian 13, and Ubuntu 24.04
+    guide: guides/getting-started/debian-and-ubuntu
+    files: []
+    steps: |
+      <!-- repository -->
+      1. Add the package repository, once.
+
+         ```console title="Terminal"
+         $ sudo wget -O /etc/apt/keyrings/tabularr.gpg.new https://packages.tabularr.com/tabularr.gpg && sudo mv /etc/apt/keyrings/tabularr.gpg.new /etc/apt/keyrings/tabularr.gpg
+         $ sudo wget -O /etc/apt/sources.list.d/tabularr.sources.new https://packages.tabularr.com/tabularr.sources && sudo mv /etc/apt/sources.list.d/tabularr.sources.new /etc/apt/sources.list.d/tabularr.sources
+         ```
+      2. Install the package. It starts the service at once, and it upgrades with the rest of your system.
+
+         ```console title="Terminal"
+         $ sudo apt update
+         $ sudo apt install tabularr
+         ```
+      3. Open `http://localhost:7676`, or this machine's address from another computer.
+      <!-- until then -->
+      1. Install the package from the folder you saved it in. It starts the service at once.
+
+         ```console title="Terminal"
+         $ sudo apt install ./{file:deb}
+         ```
+      2. Open `http://localhost:7676`, or this machine's address from another computer.
+      <!-- /repository -->
+    note: With WebKitGTK, which the package recommends, the Tabularr menu entry opens Tabularr in its own window.
+
+  - id: rpm
+    name: Fedora and Rocky
+    picker: And similar systems
+    band: An .rpm for Fedora, Rocky, and similar systems
+    title: Fedora and Rocky package
+    summary: Installs the server as the `tabularr` systemd service, and the desktop window.
+    tested: Fedora 44, Rocky 9, and Rocky 8
+    guide: guides/getting-started/fedora-rocky-and-rhel
+    files: []
+    steps: |
+      <!-- repository -->
+      1. Add the package repository, once.
+
+         ```console title="Terminal"
+         $ sudo curl -fo /etc/pki/rpm-gpg/RPM-GPG-KEY-tabularr.new https://packages.tabularr.com/tabularr.asc && sudo mv /etc/pki/rpm-gpg/RPM-GPG-KEY-tabularr.new /etc/pki/rpm-gpg/RPM-GPG-KEY-tabularr
+         $ sudo curl -fo /etc/yum.repos.d/tabularr.repo.new https://packages.tabularr.com/tabularr.repo && sudo mv /etc/yum.repos.d/tabularr.repo.new /etc/yum.repos.d/tabularr.repo
+         ```
+      2. Install the package. It starts the service at once, and it upgrades with the rest of your system.
+
+         ```console title="Terminal"
+         $ sudo dnf install tabularr
+         ```
+      3. Open `http://localhost:7676`, or this machine's address from another computer.
+      <!-- until then -->
+      1. Install the package from the folder you saved it in. It starts the service at once.
+
+         ```console title="Terminal"
+         $ sudo dnf install ./{file:rpm}
+         ```
+      2. Open `http://localhost:7676`, or this machine's address from another computer.
+      <!-- /repository -->
+    note: With WebKitGTK, which the package recommends, the Tabularr menu entry opens Tabularr in its own window. Rocky 8 and 9 have no WebKitGTK 4.1, so the entry opens your browser there.
+
+  - id: opensuse
+    name: openSUSE
+    picker: Leap and Tumbleweed
+    band: The .rpm for openSUSE Leap and Tumbleweed
+    title: openSUSE package
+    summary: Installs the server as the `tabularr` systemd service, and the desktop window.
+    tested: Leap 16.0 and Tumbleweed
+    guide: guides/getting-started/opensuse
+    files: []
+    steps: |
+      <!-- repository -->
+      1. Add the package repository, once.
+
+         ```console title="Terminal"
+         $ sudo rpm --import https://packages.tabularr.com/tabularr.asc
+         $ sudo zypper addrepo https://packages.tabularr.com/tabularr-opensuse.repo
+         ```
+      2. Install the package. It starts the service at once, and it upgrades with the rest of your system.
+
+         ```console title="Terminal"
+         $ sudo zypper install tabularr
+         ```
+      3. Open `http://localhost:7676`, or this machine's address from another computer.
+      <!-- until then -->
+      The steps for openSUSE show here once Tabularr's package repository is up, because `zypper` installs the package only after it has the public key that signs it, and that key is published with the repository.
+      <!-- /repository -->
+    note: It is the same file as the Fedora and Rocky package. With WebKitGTK, which the package recommends, the Tabularr menu entry opens Tabularr in its own window.
+
+  - id: arch
+    name: Arch Linux
+    picker: The rolling release
+    band: A package for Arch Linux
+    title: Arch Linux package
+    summary: Installs the server as the `tabularr` systemd service, and the desktop window.
+    tested: Arch Linux
+    guide: guides/getting-started/arch-linux
+    files: []
+    steps: |
+      1. Update the system, then install the package from the folder you saved it in.
+
+         ```console title="Terminal"
+         $ sudo pacman -Syu
+         $ sudo pacman -U ./{file:arch}
+         ```
+      2. Start the service, which an Arch package leaves to you.
+
+         ```console title="Terminal"
+         $ sudo systemctl enable --now tabularr
+         ```
+      3. Open `http://localhost:7676`, or this machine's address from another computer.
+    note: The media tools and WebKitGTK are optional dependencies, which pacman does not install. The install report gives the one command that adds the media tools, and `webkit2gtk-4.1` adds the desktop window.
+
+  - id: docker
+    name: Docker
+    picker: Any Linux host or NAS
+    band: An image for any Linux host
+    title: Docker image
+    summary: One container, with the data in a volume and your media mounted beside it.
+    tested: ''
+    guide: guides/getting-started/install-with-docker
+    files: []
+    image: ''
+    steps: |
+      1. Save this as `compose.yaml`, with your own media folder.
+
+         ```yaml title="compose.yaml"
+         services:
+           tabularr:
+             image: {image}
+             ports:
+               - "0.0.0.0:7676:7676"
+             environment:
+               PUID: 1000
+               PGID: 1000
+             volumes:
+               - ./data:/data
+               - /srv/media:/media
+         ```
+      2. Start it, then open port 7676 on the host.
+
+         ```console title="Terminal"
+         $ docker compose up -d
+         ```
+    note: PUID and PGID follow the linuxserver.io convention, so an Unraid or Synology template already has a field for them.

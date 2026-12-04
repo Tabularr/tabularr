@@ -1,0 +1,847 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Collection Health",
+  "category": "Packs",
+  "description": "A completion meter, series status and monitor colors, problem marks, missing ID marks, and duplicate marks in one preset.",
+  "keywords": [
+    "pack",
+    "problems",
+    "missing",
+    "duplicates",
+    "cleanup"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "cm",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "completion_percent"
+          },
+          {
+            "source": "calc_volume",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "meter",
+            "number": false,
+            "from": "0",
+            "to": "100",
+            "scale": [
+              "style-red",
+              "warning-icon",
+              "style-green"
+            ]
+          }
+        }
+      },
+      {
+        "id": "ss_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_mediamanager_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_mediamanager_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_mediamanager_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_thetvdb_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_thetvdb_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_thetvdb_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "thetvdb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_themoviedb_title_status_continuing",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_themoviedb_title_status_upcoming",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "upcoming"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ss_themoviedb_title_status_ended",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "themoviedb_title",
+            "field": "status"
+          },
+          {
+            "source": "nfo_title",
+            "field": "status"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ended"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "mon_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_season_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_volume",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_season_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_volume",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_ep_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_entry",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "style-green",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "mon_ep_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_entry",
+            "field": "monitored"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "style-red",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "pr_trunc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "extra"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "\"IsTruncated\""
+        ],
+        "decoration": {
+          "icon": "fa-triangle-exclamation",
+          "iconColor": "",
+          "borderColor": "#fecaca",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": false
+        },
+        "when": []
+      },
+      {
+        "id": "pr_interlace",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "scan_type"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Interlaced"
+        ],
+        "decoration": {
+          "icon": "fa-bars",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "pr_vfr",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate_mode"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VFR"
+        ],
+        "decoration": {
+          "icon": "fa-bolt",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "pr_cutoff",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "quality_cutoff_not_met"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-triangle-exclamation",
+          "iconColor": "",
+          "borderColor": "#fecaca",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": false
+        },
+        "when": []
+      },
+      {
+        "id": "pr_stream",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "is_streamable"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-ban",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-rose",
+          "fillSoft": false
+        },
+        "when": []
+      },
+      {
+        "id": "mid_title_tvdb_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "tvdb_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_tmdb_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "tmdb_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie",
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_imdb_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "imdb_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie",
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_tvmaze_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "tvmaze_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_musicbrainz_artist_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "musicbrainz_artist_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_musicbrainz_release_group_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "musicbrainz_release_group_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "mid_title_musicbrainz_release_id",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "title",
+            "field": "musicbrainz_release_id"
+          }
+        ],
+        "operator": "is_null",
+        "values": [],
+        "decoration": {
+          "icon": "fa-circle-exclamation",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": "",
+          "iconOnly": true
+        },
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ]
+      },
+      {
+        "id": "dup_gt",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_file",
+            "field": "duplicate_group_size"
+          }
+        ],
+        "operator": "gt",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-clone",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-orange",
+          "fillSoft": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

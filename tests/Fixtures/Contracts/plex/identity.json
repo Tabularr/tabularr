@@ -1,0 +1,30 @@
+{
+    "product": "plex",
+    "case": "identity",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The machineIdentifier probe. The value is machine identity and is redacted; what the contract asserts is that the field is there and the client finds it.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/identity",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:04 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 0,
+                "apiVersion": "1.2.2",
+                "claimed": true,
+                "machineIdentifier": "[redacted]",
+                "version": "1.43.3.10896-cb3ebc72d"
+            }
+        }
+    }
+}

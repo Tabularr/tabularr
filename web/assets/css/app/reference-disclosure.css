@@ -1,0 +1,52 @@
+/* The reference disclosure: a `<details>` whose summary opens a lookup table in the flow.
+
+   The style builder's icon prefix reference and the General settings page's friendly
+   format labels both use it. Expanding it pushes the content below it down. It is not a
+   floating panel, which would inherit this codebase's overflow clip, z-index and nested
+   popover traps for content that is static. */
+
+.reference-disclosure {
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.reference-disclosure summary {
+    width: fit-content;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    font-weight: 500;
+    padding: var(--space-2) 0;
+    color: var(--text);
+}
+
+/* The lookup table is a small data table under the summary. */
+.reference-disclosure .data-table {
+    margin-top: var(--space-4);
+}
+
+.reference-disclosure .data-table a:hover {
+    color: var(--accent-text-emphasis);
+}
+
+/* The prose variant: a label that reads as a link, over text that a printed page shows open,
+   because paper has no click. The help pages' folds use it. */
+.reference-disclosure--prose {
+    font-size: inherit;
+}
+
+.reference-disclosure--prose > summary {
+    color: var(--accent-text);
+    font-size: var(--text-base);
+}
+
+.reference-disclosure--prose > summary:hover {
+    color: var(--accent-text-emphasis);
+}
+
+@media print {
+    .reference-disclosure--prose::details-content {
+        display: block;
+        content-visibility: visible;
+    }
+}

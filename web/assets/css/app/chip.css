@@ -1,0 +1,139 @@
+/* The chip: a token a person clicks to filter a list or to toggle a choice.
+
+   The box is `.chip`, a button or a label for a `.chip__input` radio right before it. It reads
+   as pressed through `is-active`, `aria-pressed="true"` or that radio being checked, and then
+   takes the accent fill. It holds a label, an optional leading icon or state dot, and an
+   optional `.chip__count`. A chip that keys a color, such as a status filter, leads with the
+   state dot of `state-dot.css`, whose color the feature sets in `--state-dot-color`, and every
+   chip of its strip is `chip--wash`, which is pressed in a wash rather than the accent fill.
+   Its corners are a button's, which sets it apart from a tag. `chip--muted`
+   dims a choice that would come to nothing, pressed or not, and `chip--sm` is the 24px chip for
+   a dense strip of many. A label that only reports something is a badge. */
+
+.chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    height: var(--ctl-height-sm);
+    padding: 0 var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--ctl-radius);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+/* A choice that would come to nothing for the current items, such as a token category
+   whose every token comes out blank. It stays clickable. */
+.chip--muted {
+    color: var(--text-muted);
+}
+
+.chip--sm {
+    gap: var(--space-2);
+    height: var(--ctl-height-xs);
+    padding: 0 var(--space-4);
+}
+
+.chip:hover {
+    border-color: var(--accent);
+    color: var(--text-emphasis);
+}
+
+.chip:focus-visible,
+input:focus-visible + .chip {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.chip__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.chip > i {
+    color: var(--text);
+}
+
+.chip__count {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
+
+.chip.is-active,
+.chip[aria-pressed="true"],
+input:checked + .chip {
+    border-color: var(--ctl-active-border);
+    background: var(--ctl-active-bg);
+    color: var(--ctl-active-text);
+}
+
+/* A chip of a strip whose chips lead with state dots takes the selected wash of a selected row,
+   menu item, or choice card when it is pressed, rather than the accent fill, because no status
+   color stands out on the fill. Every chip of the strip takes it, those without a dot too, so
+   the strip is pressed in one way. The dot has no ring, because a dot in a ring on a pressed
+   chip reads as a radio button. */
+.chip.chip--wash:is(.is-active, [aria-pressed="true"]),
+input:checked + .chip.chip--wash {
+    background: var(--bg-selected);
+    color: var(--ctl-pressed-text);
+}
+
+/* Under the pointer it deepens to the selected hover wash, as a selected row does. A disabled
+   chip keeps its flat wash. The rule asks for :not(:disabled) rather than :enabled, because a
+   label is never :enabled, and a status filter pressed by an alert's link is a label marked
+   is-active with no radio checked. */
+.chip--wash:is(.is-active, [aria-pressed="true"]):not(:disabled):hover,
+input:checked:not(:disabled) + .chip--wash:hover {
+    background: var(--bg-selected-hover);
+}
+
+/* Pressed, it keeps the accent border and gives up the fill. */
+.chip.chip--muted[aria-pressed="true"] {
+    background: transparent;
+    color: var(--text-muted);
+}
+
+:is(.chip.is-active, .chip[aria-pressed="true"], input:checked + .chip) > i,
+:is(.chip.is-active, .chip[aria-pressed="true"], input:checked + .chip) .chip__count {
+    color: inherit;
+}
+
+/* A disabled chip takes the flat disabled wash and drops the accent. It follows every pressed
+   rule, so it wins over them. Its state dot takes the color of its faded text, because a chip
+   that cannot be used keys no color. */
+.chip:disabled,
+input:disabled + .chip {
+    --state-dot-color: var(--ctl-disabled-text);
+
+    border-color: transparent;
+    background: var(--ctl-disabled-bg);
+    color: var(--ctl-disabled-text);
+    cursor: not-allowed;
+}
+
+/* Its icon takes the disabled text with it. */
+.chip:disabled > i,
+input:disabled + .chip > i {
+    color: inherit;
+}
+
+/* A disabled chip that is pressed takes the stronger gray, as a disabled switch that is on does,
+   so the choice still shows. */
+.chip:disabled:is(.is-active, [aria-pressed="true"]),
+input:checked:disabled + .chip {
+    background: var(--ctl-disabled-fill);
+    color: var(--text-emphasis);
+}

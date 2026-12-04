@@ -1,0 +1,106 @@
+---
+title: Rename Title Folders to Match Media Manager
+description: Rename Title Folders to Match Media Manager asks Sonarr or Radarr to move a series or movie folder to the name their folder format gives, so the folder on disk matches what they would name it today.
+order: 8
+covers:
+  - task:79c42c09
+  - src/Tasks/User/Rename/SyncTitleFolderName.php
+  - src/Connections/Servarr/Updates/ServarrFolderRenameProcessor.php
+  - src/MediaManager/TitleFolders/WrongTitleHeldNotice.php
+help:
+  - task:79c42c09
+---
+
+## When to use it
+
+Use it when a series or movie folder still has an old name, such as after the title was renamed upstream or after you changed the folder format in Sonarr or Radarr. Sonarr and Radarr move the folder themselves, so their records and Tabularr's stay in step.
+
+To see first which folders would change and why, run [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders). It renames nothing, and from its results you can start this task on the folders you select.
+
+## What it does
+
+Sonarr and Radarr name a title's folder when the title is added. When a network renames a show, a year is added to tell two shows apart, or you change the folder format, the folder keeps its old name.
+
+The task reads the folder name Sonarr or Radarr would give the title today, and asks them to move the title to it:
+
+| Before | After |
+|---|---|
+| `/tv/Shows/Star Trek Strange New Worlds/` | `/tv/Shows/Star Trek - Strange New Worlds (2022)/` |
+
+## How it works
+
+<!-- task:summary 79c42c09 -->
+
+1. It works one title at a time and asks Sonarr or Radarr once for each title, however many of its files the run selected. The task monitor shows the title on one row, named after the title folder, with the new folder name when the folder is renamed. The title's other files read "The title is listed on the row of its first file". The run's summary counts title folders, as in "2 title folders would be renamed", rather than the files it read.
+2. A folder that still has a name you kept on purpose in [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) is skipped before Sonarr or Radarr is asked, unless *Rename Kept Folder Names* is on.
+3. It finds the Sonarr or Radarr connection whose root folder holds the title folder, and the title there.
+4. It asks Sonarr or Radarr which folder name they would give the title.
+5. It uses that name as Sonarr or Radarr spell it, accents and symbols included, but writes a year that appears twice, such as `(2019) (2019)`, only once. A name that is not a single folder name, such as one with a slash or `..`, is refused, and the folder keeps its name.
+6. When the ID in the folder's name differs from the title Sonarr or Radarr holds, it looks that ID up too. If it finds a different, live title, it refuses the folder and explains how to fix the title there, because the suggested name belongs to the other title and would name the folder after the wrong show.
+7. A folder that already has the name is left alone. So is a title whose path in Sonarr or Radarr already is the new one, while it waits for them to move it.
+8. It sends Sonarr or Radarr the new path and tells them to move the files. They move the whole folder with every file in it, whether or not the run selected that file. A folder that holds a file protected by a [safety policy](/manual/settings/title-tags#safety-policies) is skipped.
+9. With *Ask Connections to Rescan* on, and a media server whose *Scan Requests* accepts Tabularr's changes, it waits up to 10 minutes for Sonarr or Radarr to finish the move. Then it asks Plex, Jellyfin, and Emby to scan the new folder. Plex is also asked to refresh what the folder holds, so the subtitle files beside the videos keep playing.
+
+When there is no media server to ask, the task does not wait, and Sonarr or Radarr moves the folder after the task finishes. The next scan finds the files in the new folder.
+
+### Undo
+
+The task keeps no record to undo. To go back, change the folder back in the title's edit dialog in Sonarr or Radarr and let them move the files. Nothing goes to [the trash](/manual/tasks/trash). Each file's [File History](/manual/tasks/file-history) shows it as *Moved* once the next scan finds it in the new folder.
+
+## What it needs
+
+<!-- task:needs 79c42c09 -->
+
+It needs a Sonarr connection for series or a Radarr connection for movies, with a root folder that holds the title, and the title added there. The connection's path mappings have to map the new folder to a single path in Sonarr or Radarr.
+
+## Options
+
+<!-- task:options 79c42c09 -->
+
+The folder name follows the folder format in Sonarr or Radarr, under their Media Management settings.
+
+### Rename Kept Folder Names
+
+[Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lets you keep a folder's name on purpose, such as a name you spelled your own way. While this option is off, which it starts as, a folder that still has its kept name is skipped, and Sonarr or Radarr is not asked about it. Turn it on to rename kept folders like any other. A kept name the folder no longer has holds nothing back.
+
+## What it skips
+
+<!-- task:skips 79c42c09 -->
+
+Music folders cannot be renamed this way, so an album is skipped. So is a copy of a series or movie that Sonarr or Radarr holds in another folder.
+
+## What overrides it
+
+<!-- task:overrides 79c42c09 -->
+
+*Skip Processed Files* starts off, and *Rename in Media Managers* is hidden. *Ask Connections to Rescan* asks only your media servers, because Sonarr or Radarr made the move and already knows about it.
+
+## Pitfalls and quirks
+
+### The move takes time
+
+Sonarr or Radarr moves the folder itself, which can take minutes for a large series on a slow share, so it may still be moving when the task ends. Wait for it to finish before you run another task on the title.
+
+When the move fails or takes longer than 10 minutes, no media server is asked to scan, and the file's result says why.
+
+### Subtitles do not play in Plex after the move
+
+When Tabularr did not tell Plex about the new folder, Plex finds the videos at its own next scan, and the subtitle files beside them do not play. That happens with *Ask Connections to Rescan* off, with *Scan Requests* off for Plex, and after a move that took too long. Choose *Refresh Metadata* on the show or movie in Plex, and they play again. [Plex after TVDB](/guides/connections/plex-after-thetvdb#rename-a-folder) says what else to set in Plex before you rename many folders.
+
+### A copy of a title another folder holds
+
+Two folders can hold the same series, such as a copy in a second root folder, and Tabularr shows the series for both. Sonarr holds only one of them. Run on the copy, the task skips it and names the folder Sonarr holds, because the rename would move that other folder. A run over a whole folder of copies skips each one without a warning. Every other action that writes to Sonarr or Radarr refuses the copy the same way.
+
+### Sonarr or Radarr holds the wrong title
+
+A series added by searching its name can end up as another series with a similar name, pointed at your folder. The ID in the folder's name still names the right series, so a rename would give the folder the other series' name. The task skips the folder, says Sonarr holds the wrong title for it, and names both titles. When the folder's name matches the title its ID names, the task says the folder is right: delete the title in Sonarr or Radarr without deleting its files, then add it again by searching for the folder's ID, such as `tvdb:475104`. Otherwise it asks you to check which title the folder really holds, because a mistyped ID in a folder name looks just the same. [Find Renamed Title Folders](/manual/find-tasks/find-renamed-title-folders) lists every such folder as Wrong title held.
+
+## Examples
+
+A Sonarr folder format of `{Series TitleYear}`, run on three series.
+
+| Folder | Sonarr's name | Result |
+|---|---|---|
+| `/tv/Shows/Ted Lasso/` | `Ted Lasso (2020)` | Asked Sonarr to rename the title folder to Ted Lasso (2020) |
+| `/tv/Shows/Severance (2022)/` | `Severance (2022)` | Unchanged: The folder already matches Sonarr |
+| `/tv/Shows/Shōgun/` | `Shōgun (2024)` | Asked Sonarr to rename the title folder to Shōgun (2024) |

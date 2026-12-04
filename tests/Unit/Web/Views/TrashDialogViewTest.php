@@ -1,0 +1,249 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use App\Web\Presenters\ModalArt;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Pins what the Delete dialog draws, since its form posts exactly the controls it renders.
+ *
+ * The removal from Sonarr starts unchecked, and a checked removal keeps the Titles button off
+ * until Confirm Removal is checked too. Only the active mode's fieldset is enabled, so a post
+ * carries that mode's options alone. tests/js/trash-dialog.test.js drives the same hooks.
+ */
+final class TrashDialogViewTest extends TestCase
+{
+    public function testTitlesStartsWithTheRemovalUncheckedAndItsWarningHidden(): void
+    {
+        $html = $this->render('titles');
+
+        self::assertMatchesRegularExpression('/<fieldset[^>]*data-trash-mode="titles">/', $html);
+        self::assertMatchesRegularExpression('/<fieldset[^>]*data-trash-mode="files" hidden disabled>/', $html);
+        self::assertMatchesRegularExpression('/<fieldset[^>]*data-trash-mode="folders" hidden disabled>/', $html);
+        self::assertDoesNotMatchRegularExpression('/name="remove_from_media_manager"[^>]*checked/', $html);
+        self::assertMatchesRegularExpression('/<div[^>]*data-trash-removal-callout[^>]*hidden/', $html);
+        self::assertMatchesRegularExpression('/name="confirm_removal"[^>]*disabled/', $html);
+        self::assertMatchesRegularExpression('/name="add_list_exclusion"[^>]*disabled/', $html);
+        self::assertSame(1, preg_match('/name="add_list_exclusion"[^>]*aria-describedby="([^"]+)"/', $html, $reason));
+        self::assertStringContainsString('id="' . ($reason[1] ?? '') . '">Check &quot;Remove from Sonarr&quot; first.', $html);
+        self::assertSame(1, preg_match('/name="remove_from_media_manager"[^>]*aria-describedby="([^"]+)"/', $html, $note));
+        self::assertStringContainsString('id="' . ($note[1] ?? '') . '">Deletes each series, movie, or album from the media manager that owns it.', $html);
+        self::assertSame('Delete Title', $this->titlesButton($html)['label']);
+        self::assertFalse($this->titlesButton($html)['disabled']);
+        self::assertStringContainsString('all 3 files, 1 selected', $html);
+    }
+
+    public function testACheckedRemovalWaitsForConfirmRemoval(): void
+    {
+        $html = $this->render('titles', ['remove_from_media_manager' => true, 'confirm_removal' => false]);
+
+        self::assertMatchesRegularExpression('/name="remove_from_media_manager"[^>]*checked/', $html);
+        self::assertDoesNotMatchRegularExpression('/<div[^>]*data-trash-removal-callout[^>]*hidden/', $html);
+        self::assertStringContainsString('Sonarr deletes this title with its download history, blocklist entries, and settings. This&nbsp;cannot be undone.', $html);
+        self::assertDoesNotMatchRegularExpression('/name="confirm_removal"[^>]*(checked|disabled)/', $html);
+        self::assertSame('Delete and Remove from Sonarr', $this->titlesButton($html)['label']);
+        self::assertTrue($this->titlesButton($html)['disabled']);
+        self::assertStringContainsString('btn--danger', $this->titlesButton($html)['tag']);
+    }
+
+    public function testAConfirmedRemovalCanSubmit(): void
+    {
+        $html = $this->render('titles', ['remove_from_media_manager' => true, 'confirm_removal' => true]);
+
+        self::assertMatchesRegularExpression('/name="confirm_removal"[^>]*checked/', $html);
+        self::assertFalse($this->titlesButton($html)['disabled']);
+    }
+
+    public function testARemovalNoMediaManagerCoversIsOffWithItsReason(): void
+    {
+        $html = $this->render('titles', ['remove_from_media_manager' => true], removal: [
+            'enabled' => false, 'label' => 'Remove from Media Manager', 'reason' => 'No media manager connection covers this title.',
+        ]);
+
+        self::assertMatchesRegularExpression('/name="remove_from_media_manager"[^>]*disabled/', $html);
+        self::assertStringContainsString('No media manager connection covers this title.', $html);
+        self::assertSame('Delete Title', $this->titlesButton($html)['label']);
+        self::assertFalse($this->titlesButton($html)['disabled']);
+    }
+
+    public function testFilesWithHiddenFilesOffersTrashSelectedAndTrashAll(): void
+    {
+        $html = $this->render('files', hidden: 1);
+
+        self::assertMatchesRegularExpression('/<fieldset[^>]*data-trash-mode="files">/', $html);
+        self::assertStringContainsString('1 of 2 files covered by this selection are hidden by the current filters.', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--secondary" name="scope" value="shown" data-trash-mode-for="files">Trash Selected</', $html);
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--primary-warning" name="scope" value="all" data-trash-mode-for="files">Trash All</', $html);
+        self::assertMatchesRegularExpression('/data-trash-titles-submit[^>]*disabled\s*hidden>/', $html);
+        self::assertStringContainsString('name="files_hash_shown" value="' . str_repeat('b', 64) . '"', $html);
+    }
+
+    /** A folder whose files resolve to nothing says there is nothing to do and draws no button that acts. */
+    public function testASelectionWithNothingToTrashSaysSoAndDrawsNoButtonThatActs(): void
+    {
+        foreach (['files', 'folders', 'titles'] as $mode) {
+            $html = $this->render($mode, empty: true);
+
+            self::assertStringNotContainsString('Move 0 files', $html, $mode);
+            self::assertStringNotContainsString('to the trash?', $html, $mode);
+            self::assertDoesNotMatchRegularExpression('/<button[^>]*type="submit"/', $html, $mode);
+            self::assertStringContainsString('<p class="empty-state__title">There is nothing to delete.</p>', $html, $mode);
+            self::assertStringContainsString('<p class="empty-state__hint">No file in this folder is in the library.</p>', $html, $mode);
+            self::assertStringContainsString('<p class="empty-state__hint">No file in this selection belongs to a title.</p>', $html, $mode);
+            self::assertStringNotContainsString('modal-footer', $html, $mode);
+            self::assertStringContainsString('data-action="ctx.dismiss"', $html, $mode);
+            self::assertStringNotContainsString('_hash_', $html, $mode);
+            self::assertStringNotContainsString('data-path-operation-mode', $html, $mode);
+        }
+    }
+
+    /** A mode that cannot run says why and draws no button, while a mode that can keeps its own. */
+    public function testOnlyTheModesThatCanRunDrawAButton(): void
+    {
+        $html = $this->render('files', foldersReason: 'A selected item sits above a title folder, so a folder would hold other titles.');
+
+        self::assertMatchesRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="files">Move to Trash</', $html);
+        self::assertDoesNotMatchRegularExpression('/<button type="submit"[^>]*data-trash-mode-for="folders"/', $html);
+        self::assertStringContainsString('<p class="empty-state__hint">A selected item sits above a title folder, so a folder would hold other titles.</p>', $html);
+        self::assertMatchesRegularExpression('/data-action="ctx.dismiss">Cancel</', $html);
+    }
+
+    public function testThePostCarriesTheSelectionAndTheFilters(): void
+    {
+        $html = $this->render('files');
+
+        self::assertStringContainsString('hx-post="/partials/ctx-dialog/trash?filter=active"', $html);
+        self::assertStringContainsString('<input type="hidden" name="files[]" value="1">', $html);
+        self::assertStringContainsString('<input type="hidden" name="titles[]" value="7">', $html);
+        self::assertStringContainsString('<input type="hidden" name="operation_mode" value="files">', $html);
+    }
+
+    public function testADialogAboutOneTitleDrawsItsArtHeader(): void
+    {
+        $html = $this->render('titles', art: $this->art(2007));
+
+        self::assertStringContainsString('<div class="modal-header modal-art">', $html);
+        self::assertStringContainsString('<p class="modal-art__name">Show</p>', $html);
+        self::assertStringContainsString('data-action="ctx.dismiss"', $html);
+    }
+
+    /** Two of a title's three files are selected, so Files counts two and Titles counts three. */
+    public function testTheArtHeaderCountsWhatTheModeCovers(): void
+    {
+        $meta = function (string $mode, int $year): string {
+            preg_match('~<p class="modal-art__meta">(.*?)</p>~s', $this->render($mode, art: $this->art($year)), $match);
+
+            return trim(strip_tags(preg_replace('~<span[^>]* hidden>.*?</span>~', '', $match[1] ?? '') ?? ''));
+        };
+
+        self::assertSame(['2007 · 2 files', '2007 · 2 files', '2007 · 3 files', '3 files'], [$meta('files', 2007), $meta('folders', 2007), $meta('titles', 2007), $meta('titles', 0)]);
+    }
+
+    private function art(int $year): ?ModalArt
+    {
+        return ModalArt::fromArtwork(['fanart' => '/media/7/artwork?type=fanart', 'poster' => '/media/7/artwork?type=poster', 'release_year' => $year], 'Show', []);
+    }
+
+    public function testADialogWithNoArtKeepsThePlainHeader(): void
+    {
+        $html = $this->render('titles');
+
+        self::assertStringNotContainsString('modal-art', $html);
+        self::assertStringContainsString('<div class="modal-header">', $html);
+    }
+
+    /** A refusal stands above the files, so a short window shows it without scrolling. */
+    public function testARefusalStandsAboveTheSelection(): void
+    {
+        $html = $this->render('titles', error: 'The titles changed.');
+
+        self::assertLessThan(strpos($html, 'name="files[]"'), strpos($html, 'The titles changed.'));
+        self::assertSame(1, substr_count($html, 'The titles changed.'));
+    }
+
+    public function testATitleNameIsEscaped(): void
+    {
+        $html = $this->render('titles', name: '<b>Show</b>');
+
+        self::assertStringNotContainsString('<b>Show</b>', $html);
+        self::assertStringContainsString('&lt;b&gt;Show&lt;/b&gt;', $html);
+    }
+
+    /**
+     * @param array<string, bool> $choices
+     * @param array{enabled: bool, label: string, reason: string}|null $removal
+     */
+    private function render(string $mode, array $choices = [], ?array $removal = null, int $hidden = 0, string $name = 'Show', ?ModalArt $art = null, string $error = '', bool $empty = false, string $foldersReason = ''): string
+    {
+        $answer = ['enabled' => true, 'label' => 'Unmonitor in Sonarr', 'reason' => ''];
+        $ask = ['enabled' => true, 'label' => 'Ask Connections to Rescan', 'reason' => '', 'names' => ['Sonarr']];
+        $resolution = [
+            'all' => ['count' => 2, 'hash' => str_repeat('a', 64), 'ids' => [1, 2]],
+            'shown' => ['count' => 2 - $hidden, 'hash' => str_repeat('b', 64)],
+            'hidden' => ['count' => $hidden, 'sample' => $hidden > 0 ? ['/media/Show/E2.mkv'] : []],
+            'untracked' => ['checked' => true, 'count' => 0, 'complete' => true],
+            'paths' => ['/media/Show/E1.mkv', '/media/Show/E2.mkv'],
+        ];
+        if ($empty) {
+            $resolution = [
+                'all' => ['count' => 0, 'hash' => str_repeat('a', 64), 'ids' => []],
+                'shown' => ['count' => 0, 'hash' => str_repeat('b', 64)],
+                'hidden' => ['count' => 0, 'sample' => []],
+                'untracked' => ['checked' => true, 'count' => 2, 'complete' => true],
+                'paths' => [],
+            ];
+        }
+        $description = [
+            'mode' => $mode,
+            'files' => ['resolution' => $resolution, 'reason' => $empty ? 'No file in this selection is in the library.' : '', 'ask' => $ask, 'unmonitor' => $answer],
+            'folders' => [
+                'folders' => ['/media/Show'],
+                'resolution' => $foldersReason === '' ? $resolution : null,
+                'reason' => $empty ? 'No file in this folder is in the library.' : $foldersReason,
+                'ask' => $ask,
+                'unmonitor' => $answer,
+            ],
+            'titles' => [
+                'titles' => $empty ? [] : [['id' => 7, 'name' => $name, 'path' => '/media/Show', 'fileCount' => 3, 'selectedCount' => 1]],
+                'fileIds' => $empty ? [] : [1, 2, 3],
+                'hash' => str_repeat('c', 64),
+                'outside' => 0,
+                'reason' => $empty ? 'No file in this selection belongs to a title.' : '',
+                'removal' => $removal ?? ['enabled' => true, 'label' => 'Remove from Sonarr', 'reason' => ''],
+                'ask' => ['enabled' => false, 'label' => 'Ask Connections to Rescan', 'reason' => 'No media server.', 'names' => [], 'summary' => ''],
+            ],
+        ];
+        $option = static fn(string $value, string $label): array => [
+            'value' => $value, 'label' => $label, 'enabled' => true, 'reason' => '', 'help' => '', 'sourceLabel' => $label,
+        ];
+
+        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-trash.php', [
+            'selection' => ['files' => [1], 'folders' => [], 'titles' => [7]],
+            'description' => $description,
+            'operationModeData' => ['mode' => $mode, 'options' => [$option('files', 'Files'), $option('folders', 'Folders'), $option('titles', 'Titles')]],
+            'filterQuery' => 'filter=active',
+            'choices' => $choices,
+            'errorMessage' => $error,
+            'csrfToken' => 'token',
+            'art' => $art,
+        ]);
+    }
+
+    /** @return array{tag: string, label: string, disabled: bool} */
+    private function titlesButton(string $html): array
+    {
+        if (preg_match('/(<button[^>]*data-trash-titles-submit[^>]*>)([^<]*)</s', $html, $match) !== 1) {
+            self::fail('The dialog draws no Titles button.');
+        }
+
+        return [
+            'tag' => $match[1],
+            'label' => trim($match[2]),
+            'disabled' => preg_match('/\sdisabled[\s>]/', $match[1]) === 1,
+        ];
+    }
+}

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Lossy Audio on Remux",
+  "category": "Audio",
+  "description": "Finds releases with Remux in their quality name whose audio tracks are all lossy, with no TrueHD, DTS-HD MA, FLAC, or PCM track.",
+  "keywords": [
+    "remux",
+    "lossless",
+    "TrueHD",
+    "DTS-HD",
+    "AC-3",
+    "quality"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "quality_name",
+        "operator": "contains",
+        "values": [
+          "Remux"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "compression_mode",
+        "operator": "neq",
+        "values": [
+          "Lossless"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "format",
+        "operator": "neq",
+        "values": [
+          "PCM",
+          "ALAC"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

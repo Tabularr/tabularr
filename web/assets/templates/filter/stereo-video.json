@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Stereo Video",
+  "category": "Audio",
+  "description": "Finds video whose maximum audio channel count is two.",
+  "keywords": ["2.0", "sound", "channels"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_audio",
+        "field": "max_channels",
+        "operator": "eq",
+        "values": [
+          "2"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

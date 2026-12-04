@@ -1,0 +1,315 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MetadataProvider\Repositories;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
+use App\Core\Utils\RowCast;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\EpisodeOrderSource;
+use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
+use App\MetadataProvider\Models\ResolvedEpisodeOrder;
+
+/**
+ * `metadataprovider_title_choices`, what a person decided for a title per provider type: the
+ * match they confirmed or that the provider does not hold the title, and the episode order they
+ * chose. Any part may be unset. It is user data, so a backup keeps it and a deleted connection
+ * leaves it.
+ */
+class MetadataProviderTitleChoiceRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The confirmed provider id of each given title that has one, keyed by title id.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, string>>
+     */
+    public function confirmedIds(string $service, array $titleIds): Result
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                'SELECT media_title_id, provider_id FROM metadataprovider_title_choices
+                  WHERE service = :service AND provider_id IS NOT NULL AND ' . $in->sql,
+                [':service' => [$service, SQLITE3_TEXT], ...$in->bindings],
+                'confirmed metadata provider matches',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $out[RowCast::int($row['media_title_id'] ?? null)] = RowCast::string($row['provider_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($out, 'Confirmed matches read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The episode order a person chose for each given title that has one, keyed by title id.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, ResolvedEpisodeOrder>>
+     */
+    public function chosenOrders(string $service, array $titleIds): Result
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                'SELECT media_title_id, episode_order, episode_order_group, episode_order_name FROM metadataprovider_title_choices
+                  WHERE service = :service AND episode_order IS NOT NULL AND ' . $in->sql,
+                [':service' => [$service, SQLITE3_TEXT], ...$in->bindings],
+                'chosen metadata provider episode orders',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $order = EpisodeOrder::tryFrom(RowCast::string($row['episode_order'] ?? null));
+                if ($order !== null) {
+                    $out[RowCast::int($row['media_title_id'] ?? null)] = new ResolvedEpisodeOrder(
+                        $order,
+                        EpisodeOrderSource::User,
+                        RowCast::string($row['episode_order_name'] ?? null),
+                        RowCast::string($row['episode_order_group'] ?? null),
+                    );
+                }
+            }
+        }
+
+        return Result::successWithArray($out, 'Chosen episode orders read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records the episode order a person chose for a title, or clears it with null, which hands
+     * the title back to the rest of the chain. The match half of the row stays as it was.
+     *
+     * @return Result<null>
+     */
+    public function chooseOrder(int $mediaTitleId, string $service, ?MetadataProviderEpisodeOrder $order): Result
+    {
+        $saved = $this->runner->execute(
+            'INSERT INTO metadataprovider_title_choices (media_title_id, service, episode_order, episode_order_group, episode_order_name, episode_order_chosen_at)
+             VALUES (:media_title_id, :service, :episode_order, :episode_order_group, :episode_order_name, :chosen_at)
+             ON CONFLICT(media_title_id, service) DO UPDATE SET
+                episode_order = excluded.episode_order, episode_order_group = excluded.episode_order_group,
+                episode_order_name = excluded.episode_order_name, episode_order_chosen_at = excluded.episode_order_chosen_at',
+            [
+                ':media_title_id'      => [$mediaTitleId, SQLITE3_INTEGER],
+                ':service'             => [$service, SQLITE3_TEXT],
+                ':episode_order'       => $order === null ? [null, SQLITE3_NULL] : [$order->order->value, SQLITE3_TEXT],
+                ':episode_order_group' => $order === null || $order->id === '' ? [null, SQLITE3_NULL] : [$order->id, SQLITE3_TEXT],
+                ':episode_order_name'  => $order === null ? [null, SQLITE3_NULL] : [$order->name, SQLITE3_TEXT],
+                ':chosen_at'           => $order === null ? [null, SQLITE3_NULL] : [DbClock::now(), SQLITE3_TEXT],
+            ],
+            'choose metadata provider episode order',
+            LogCategory::forClass(self::class),
+        );
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+
+        /** @var Result<null> */
+        return Result::success('Episode order chosen.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The folder name each given title was marked as not on the provider under, keyed by title id.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, string>>
+     */
+    public function notOnProvider(string $service, array $titleIds): Result
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                'SELECT media_title_id, not_on_provider_folder FROM metadataprovider_title_choices
+                  WHERE service = :service AND not_on_provider_at IS NOT NULL AND ' . $in->sql,
+                [':service' => [$service, SQLITE3_TEXT], ...$in->bindings],
+                'titles not on a metadata provider',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $out[RowCast::int($row['media_title_id'] ?? null)] = RowCast::string($row['not_on_provider_folder'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($out, 'Titles not on the provider read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records that the provider does not hold a title, under its current folder name, which ends
+     * any confirmed match. The matcher does not search the title again until the folder changes.
+     *
+     * @return Result<null>
+     */
+    public function markNotOnProvider(int $mediaTitleId, string $service, string $folderName): Result
+    {
+        $saved = $this->runner->execute(
+            'INSERT INTO metadataprovider_title_choices (media_title_id, service, not_on_provider_at, not_on_provider_folder)
+             VALUES (:media_title_id, :service, :now, :folder)
+             ON CONFLICT(media_title_id, service) DO UPDATE SET
+                provider_id = NULL, confirmed_at = NULL,
+                not_on_provider_at = excluded.not_on_provider_at, not_on_provider_folder = excluded.not_on_provider_folder',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':now'            => [DbClock::now(), SQLITE3_TEXT],
+                ':folder'         => [$folderName, SQLITE3_TEXT],
+            ],
+            'mark title not on metadata provider',
+            LogCategory::forClass(self::class),
+        );
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+
+        /** @var Result<null> */
+        return Result::success('Title marked as not on the provider.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Clears a person's match decision for a title, a confirmed match or not on the provider, so
+     * the next Scan & Update matches it again. The episode order half stays.
+     *
+     * @return Result<null>
+     */
+    public function clearMatch(int $mediaTitleId, string $service): Result
+    {
+        $saved = $this->runner->execute(
+            'UPDATE metadataprovider_title_choices
+                SET provider_id = NULL, confirmed_at = NULL, not_on_provider_at = NULL, not_on_provider_folder = NULL
+              WHERE media_title_id = :media_title_id AND service = :service',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':service'        => [$service, SQLITE3_TEXT],
+            ],
+            'clear metadata provider match decision',
+            LogCategory::forClass(self::class),
+        );
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+
+        /** @var Result<null> */
+        return Result::success('Match decision cleared.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The given titles a person hid from Metadata Matches for the provider type.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function hiddenIds(string $service, array $titleIds): Result
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                'SELECT media_title_id FROM metadataprovider_title_choices
+                  WHERE service = :service AND hidden_at IS NOT NULL AND ' . $in->sql,
+                [':service' => [$service, SQLITE3_TEXT], ...$in->bindings],
+                'titles hidden from review matches',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $out[] = RowCast::int($row['media_title_id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($out, 'Hidden titles read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Hides a title from Metadata Matches for the provider type, or shows it again with false.
+     * Nothing else a person decided for the title changes.
+     *
+     * @return Result<null>
+     */
+    public function setHidden(int $mediaTitleId, string $service, bool $hidden): Result
+    {
+        $bindings = [
+            ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+            ':service'        => [$service, SQLITE3_TEXT],
+        ];
+        $saved = $this->runner->execute(
+            $hidden
+                ? 'INSERT INTO metadataprovider_title_choices (media_title_id, service, hidden_at)
+                   VALUES (:media_title_id, :service, :hidden_at)
+                   ON CONFLICT(media_title_id, service) DO UPDATE SET hidden_at = excluded.hidden_at'
+                : 'UPDATE metadataprovider_title_choices SET hidden_at = NULL
+                    WHERE media_title_id = :media_title_id AND service = :service',
+            $hidden ? [...$bindings, ':hidden_at' => [DbClock::now(), SQLITE3_TEXT]] : $bindings,
+            $hidden ? 'hide title from review matches' : 'unhide title in review matches',
+            LogCategory::forClass(self::class),
+        );
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+
+        /** @var Result<null> */
+        return Result::success($hidden ? 'Title hidden.' : 'Title unhidden.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Records a person's confirmed match, which every later pass anchors the title to, and ends
+     * a decision that the provider does not hold the title.
+     *
+     * @return Result<null>
+     */
+    public function confirm(int $mediaTitleId, string $service, string $providerId): Result
+    {
+        $saved = $this->runner->execute(
+            'INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at)
+             VALUES (:media_title_id, :service, :provider_id, :confirmed_at)
+             ON CONFLICT(media_title_id, service) DO UPDATE SET
+                provider_id = excluded.provider_id, confirmed_at = excluded.confirmed_at,
+                not_on_provider_at = NULL, not_on_provider_folder = NULL',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':service'        => [$service, SQLITE3_TEXT],
+                ':provider_id'    => [$providerId, SQLITE3_TEXT],
+                ':confirmed_at'   => [DbClock::now(), SQLITE3_TEXT],
+            ],
+            'confirm metadata provider match',
+            LogCategory::forClass(self::class),
+        );
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+
+        /** @var Result<null> */
+        return Result::success('Match confirmed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+}

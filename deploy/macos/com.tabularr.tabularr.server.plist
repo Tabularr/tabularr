@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+    The per-user launchd agent that runs Tabularr's server on macOS.
+
+    deploy/macos/tabularr-agent.sh fills @PROGRAM@ and @DATA_ROOT@ and writes the result to
+    ~/Library/LaunchAgents. The Homebrew formula's service block carries the same keys, and
+    Tests\Unit\Deployment\MacosPayloadTest holds the two together.
+
+    KeepAlive with SuccessfulExit false restarts a crash and leaves a Shut down stopped,
+    because run-app.sh exits 0 for a shutdown and the server's own status for a crash. Before
+    an exit that stays down run-app.sh unloads this agent, so `brew services start` and
+    `launchctl bootstrap` can load it again.
+    APP_LIFECYCLE_STAY_DOWN_EXIT turns run-app.sh's give-up and refusal statuses into 0,
+    because launchd has no RestartPreventExitStatus. ExitTimeOut covers run-app.sh's 30 s
+    polite stop. PATH names Homebrew, because launchd's default PATH does not.
+    The first program is deploy/macos/Tabularr, which runs run-app.sh, because macOS names the
+    agent by that file's name in Login Items and its background notice.
+    AssociatedBundleIdentifiers files the agent under the Mac app, with its name and icon, when
+    that program carries the app's Team ID, as the Developer ID build's compiled launcher does.
+    macOS ignores it for the script, and the Homebrew formula leaves it out.
+    APP_MACOS_DESKTOP 1 makes this the Mac app's Desktop Server, which answers this computer
+    only until Reachable From says otherwise. The formula sets 0, so a Homebrew install serves
+    every interface as the Linux packages do. See App\Core\Lifecycle\DesktopServer.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.tabularr.tabularr.server</string>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>com.tabularr.tabularr</string>
+    </array>
+    <key>ProgramArguments</key>
+    <array>
+        <string>@PROGRAM@/deploy/macos/Tabularr</string>
+        <string>@PROGRAM@/runtime/frankenphp/frankenphp</string>
+        <string>run</string>
+        <string>--config</string>
+        <string>@DATA_ROOT@/runtime/Caddyfile</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>@PROGRAM@</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>TABULARR_DATA_DIR</key>
+        <string>@DATA_ROOT@</string>
+        <key>XDG_CONFIG_HOME</key>
+        <string>@DATA_ROOT@/.config</string>
+        <key>XDG_DATA_HOME</key>
+        <string>@DATA_ROOT@/.local/share</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>APP_LIFECYCLE_STAY_DOWN_EXIT</key>
+        <string>0</string>
+        <key>APP_MACOS_DESKTOP</key>
+        <string>1</string>
+        <key>GOMEMLIMIT</key>
+        <string>64MiB</string>
+        <key>NO_PROXY</key>
+        <string>127.0.0.1,localhost,::1</string>
+        <key>no_proxy</key>
+        <string>127.0.0.1,localhost,::1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>ExitTimeOut</key>
+    <integer>45</integer>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+    <key>StandardOutPath</key>
+    <string>@DATA_ROOT@/logs/tabularr.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>@DATA_ROOT@/logs/tabularr.out.log</string>
+</dict>
+</plist>

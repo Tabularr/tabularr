@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Modified After Encoding",
+  "category": "Field Comparisons",
+  "description": "Finds files whose modification time is later than the MediaInfo encoding date.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "date",
+    "timestamp",
+    "modified",
+    "encoded"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_mtime",
+        "operator": "gt",
+        "values": [],
+        "compare_to": {
+          "source": "general",
+          "field": "encoded_date"
+        }
+      }
+    ],
+    "additional_files": ""
+  }
+}

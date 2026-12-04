@@ -1,0 +1,4 @@
+# build.py writes these from tracked files: the download bundle and the guide's HTML source.
+logo/tabularr-logo-kit.zip
+logo/guide/
+logo/__pycache__/

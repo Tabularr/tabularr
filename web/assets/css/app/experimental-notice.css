@@ -1,0 +1,10 @@
+/* The Experimental badge of a feature that may change or fail.
+
+   `App\Web\Presenters\ExperimentalNotice` draws it beside the title of the feature's section and
+   dialogs, where it sits on the title's middle, as the section's Advanced tag does. What can go
+   wrong is said in the dialog that asks before the feature is turned on. */
+
+.experimental-notice__badge {
+    margin-inline-start: var(--space-2);
+    vertical-align: middle;
+}

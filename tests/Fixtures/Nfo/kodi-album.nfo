@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<album version="0">
+    <title>First Light</title>
+    <musicbrainzalbumid>22222222-2222-4222-8222-222222222222</musicbrainzalbumid>
+    <musicbrainzreleasegroupid>33333333-3333-4333-8333-333333333333</musicbrainzreleasegroupid>
+    <scrapedmbid>true</scrapedmbid>
+    <artistdesc>Lanternfish</artistdesc>
+    <genre>Ambient</genre>
+    <style>Dark Ambient</style>
+    <mood>Calm</mood>
+    <theme>Night</theme>
+    <compilation>false</compilation>
+    <boxset>false</boxset>
+    <review>Recorded at night.</review>
+    <type>Album</type>
+    <releasestatus>Official</releasestatus>
+    <releasedate>2010-05-06</releasedate>
+    <originalreleasedate>2001-02-03</originalreleasedate>
+    <label>Northlight Records</label>
+    <duration>2400</duration>
+    <thumb spoof="" cache="" aspect="thumb" preview="http://example.invalid/p.jpg">http://example.invalid/f.jpg</thumb>
+    <path>/music/Lanternfish/First Light (2001)/</path>
+    <rating max="10">7.500000</rating>
+    <userrating max="10">-1</userrating>
+    <votes>3</votes>
+    <albumArtistCredits>
+        <artist>Lanternfish</artist>
+        <musicBrainzArtistID>11111111-1111-4111-8111-111111111111</musicBrainzArtistID>
+    </albumArtistCredits>
+    <releasetype>album</releasetype>
+</album>

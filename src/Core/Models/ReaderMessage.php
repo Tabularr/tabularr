@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Models;
+
+use App\Core\Database\SqliteBusyRetry;
+
+/**
+ * The text of a Result that an answer shows to a reader.
+ *
+ * A database failure carries SQLite's own text, which belongs in the log, so a reader gets one
+ * shared sentence in its place. A failure the reader can act on keeps a sentence of its own.
+ * A database failure marked {@see MessageAudience::Reader} and every other Result read as they
+ * are.
+ */
+final class ReaderMessage
+{
+    public const string DATABASE_ERROR = 'The database reported an error. The log has the reason.';
+    public const string DATABASE_BUSY = 'The database is busy with other work. Try again in a moment.';
+    public const string DATABASE_DISK_FULL = 'The disk that holds the database is full. Free some space there and try again.';
+    public const string DATABASE_READ_ONLY = 'The database is read-only. Check the permissions of its file, its folder, and its -wal and -shm files.';
+
+    private const int MAX_CAUSE_DEPTH = 5;
+
+    /** @param Result<mixed> $result */
+    public static function of(Result $result): string
+    {
+        if (!$result->isDatabaseFailure() || $result->getFailureReason() === MessageAudience::Reader) {
+            return $result->getMessage();
+        }
+
+        $text = self::withCauses($result);
+
+        return match (true) {
+            SqliteBusyRetry::isDiskFullError(0, $text)      => self::DATABASE_DISK_FULL,
+            SqliteBusyRetry::isBusyOrLockedError(0, $text)  => self::DATABASE_BUSY,
+            SqliteBusyRetry::isReadOnlyError(0, $text)      => self::DATABASE_READ_ONLY,
+            default                                         => self::DATABASE_ERROR,
+        };
+    }
+
+    /**
+     * Whether `$result` is a database failure whose own text, or a cause's, says SQLite found the
+     * bytes of a database file wrong, so a reader decides from this failure and not from an
+     * earlier one's damage report whether to speak of damage.
+     *
+     * @param Result<mixed> $result
+     */
+    public static function isDamage(Result $result): bool
+    {
+        return $result->isDatabaseFailure() && SqliteBusyRetry::isDamageError(0, self::withCauses($result));
+    }
+
+    /** @param Result<mixed> $result */
+    private static function withCauses(Result $result): string
+    {
+        $text = $result->getMessage();
+        $cause = $result->getCause();
+        for ($depth = 0; $cause !== null && $depth < self::MAX_CAUSE_DEPTH; $depth++) {
+            $text .= "\n" . $cause->getMessage();
+            $cause = $cause->getCause();
+        }
+
+        return $text;
+    }
+}

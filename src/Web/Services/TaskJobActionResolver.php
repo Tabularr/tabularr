@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services;
+
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\MediaServer\MetadataLocks\FieldLockRepository;
+use App\Tasks\Execution\History\TaskFileHistoryRepository;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Logging\TaskLogRepository;
+use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Metadata\LockMetadataInPlex;
+use App\Tasks\User\Rename\RenameMoveList;
+use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Web\Models\TaskJobActions;
+
+/**
+ * Answers "which per-job actions are live?" for a whole dashboard page in one batched
+ * query per gated action, rather than one lookup per row. Undo Rename asks only when the
+ * page holds a finished rename.
+ *
+ * A failed LOG lookup degrades to "not available": captured output either exists
+ * or it does not, so a dimmed button the user can re-enable by refreshing is a
+ * smaller lie than a live-looking one that opens an empty modal.
+ *
+ * The monitor is not gated. See {@see TaskJobActions::monitorMode()}. Both its bodies
+ * render an honest empty state, and the data that would gate it is written by the run's
+ * own emits, so a run that has not reported yet and one with nothing to report are the
+ * same answer from here. Which body it opens is a
+ * different question, and the one place the task's own declaration outranks the
+ * data: a user-scope task works file by file from its first second, so it gets
+ * the file body before it has written a single row.
+ */
+final class TaskJobActionResolver
+{
+    public function __construct(
+        private readonly TaskFileHistoryRepository $taskFileHistoryRepository,
+        private readonly TaskLogRepository         $taskLogRepository,
+        private readonly TaskRegistry              $taskRegistry,
+        private readonly ResultHandler             $resultHandler,
+        private readonly TaskResultRepository      $taskResultRepository,
+        private readonly FieldLockRepository       $fieldLocks,
+    ) {}
+
+    /**
+     * @param list<TaskJob> ...$jobLists One or more job lists. The dashboard renders the
+     *        active cards and the history page from separate queries, and resolving them
+     *        together keeps this at one query per gated action for the whole render
+     *        rather than one per row.
+     */
+    public function forJobs(array ...$jobLists): TaskJobActions
+    {
+        $jobIds = [];
+        $perFileTasks = [];
+        $liveLogs = [];
+        $finishedRenames = [];
+        $renameDetails = [];
+        $finishedLocks = [];
+        $withDeferred = [];
+        // Which body a job's monitor opens with is answered from the task's declaration
+        // first. See TaskJobActions::monitorMode(). A user task works file by file whether
+        // or not it has written its first row. It is read from the in-memory registry, so
+        // it costs no query, and an unregistered task key, from a run of a task since
+        // removed, stays out of the map and falls back to the data-driven answer.
+        foreach ($jobLists as $jobs) {
+            foreach ($jobs as $job) {
+                if ($job->id < 1) {
+                    continue;
+                }
+                $jobIds[$job->id] = true;
+                if (JobLifecycle::tryFrom($job->status)?->isActive() === true) {
+                    $liveLogs[$job->id] = true;
+                }
+                if ($this->taskRegistry->get($job->taskKey)?->getScope() === TaskDefinition::SCOPE_USER) {
+                    $perFileTasks[$job->id] = true;
+                }
+                if ($this->renamedFiles($job)) {
+                    $finishedRenames[] = $job->id;
+                    $renameDetails[$job->id] = $this->undoDetail($job);
+                }
+                if ($this->lockedMetadata($job)) {
+                    $finishedLocks[] = $job->id;
+                }
+                if ($job->resultDeferred > 0 && in_array($job->status, ['completed', 'completed_with_errors'], true)) {
+                    $withDeferred[] = $job->id;
+                }
+            }
+        }
+        if ($jobIds === []) {
+            return TaskJobActions::none();
+        }
+
+        $ids = array_keys($jobIds);
+
+        // There is no third query asking whether this job has a stage checklist. The
+        // monitor is offered unconditionally and the checklist body is the fallback, so the
+        // answer cannot change the button. It would only choose between two panels the
+        // file-history lookup already decides between.
+        $historyResult = $this->taskFileHistoryRepository->jobIdsWithFileHistory($ids)
+            ->log($this->resultHandler, __METHOD__);
+        $logsResult = $this->taskLogRepository->jobIdsWithLogs($ids)
+            ->log($this->resultHandler, __METHOD__);
+
+        $withFileHistory = $historyResult->isSuccess() ? array_fill_keys($historyResult->getValue(), true) : [];
+
+        // A finished rename with no move list either predates the list or lost it to the
+        // history prune. Only the second has lost its file history too.
+        $renameMoves = [];
+        $prunedRenames = [];
+        if ($finishedRenames !== []) {
+            $movesResult = $this->taskResultRepository
+                ->groupListLengths($finishedRenames, RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, RenameMoveList::SIDECAR_OF_KEY)
+                ->log($this->resultHandler, __METHOD__);
+            $renameMoves = $movesResult->isSuccess() ? $movesResult->getValue() : [];
+            foreach ($finishedRenames as $jobId) {
+                if ($movesResult->isSuccess() && !isset($renameMoves[$jobId]) && !isset($withFileHistory[$jobId])) {
+                    $prunedRenames[$jobId] = true;
+                }
+            }
+        }
+
+        $lockUndos = [];
+        if ($finishedLocks !== []) {
+            $locksResult = $this->fieldLocks->countsOfRuns($finishedLocks)->log($this->resultHandler, __METHOD__);
+            $lockUndos = $locksResult->isSuccess() ? $locksResult->getValue() : [];
+        }
+
+        // Read Detailed MediaInfo and Run Again is offered on a finished run that left files out
+        // because they wait for their Detailed MediaInfo, which only a run with deferred files can.
+        $detailedWaits = [];
+        if ($withDeferred !== []) {
+            $waitsResult = $this->taskFileHistoryRepository->detailedMediaInfoWaitCounts($withDeferred)->log($this->resultHandler, __METHOD__);
+            $detailedWaits = $waitsResult->isSuccess() ? $waitsResult->getValue() : [];
+        }
+
+        return new TaskJobActions(
+            $withFileHistory,
+            $liveLogs + ($logsResult->isSuccess() ? array_fill_keys($logsResult->getValue(), true) : []),
+            $perFileTasks,
+            $renameMoves,
+            $prunedRenames,
+            $renameDetails,
+            $lockUndos,
+            $detailedWaits,
+        );
+    }
+
+    /** Whether the job is a finished lock run. One that was killed counts, because what it locked is kept. */
+    private function lockedMetadata(TaskJob $job): bool
+    {
+        return $this->taskRegistry->get($job->taskKey)?->getClassName() === LockMetadataInPlex::class
+            && !JobLifecycle::isUnfinishedStatus($job->status)
+            && !$job->isDryRun();
+    }
+
+    /** What the undo of a rename to an episode order, or of its undo, does beside the names. */
+    private function undoDetail(TaskJob $job): string
+    {
+        $ofOrder = $this->taskRegistry->get($job->taskKey)?->getClassName() === RenameToEpisodeOrder::class;
+        if (!$ofOrder && !Cast::toBool($job->plan['renumbers'] ?? false)) {
+            return '';
+        }
+        $history = Cast::toBool($ofOrder ? $job->options[RenameToEpisodeOrder::SAVE_WATCH_HISTORY] ?? true : $job->plan['put_watch_history_back'] ?? false);
+
+        return 'Files return to their previous season folders.' . ($history ? ' Watch history is put back by file.' : '');
+    }
+
+    /**
+     * Whether the job is a finished rename that changed at least one name for real. A run that was
+     * stopped may have renamed files it did not count, so its move list answers.
+     */
+    private function renamedFiles(TaskJob $job): bool
+    {
+        return in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::TASK_CLASSES, true)
+            && !JobLifecycle::isUnfinishedStatus($job->status)
+            && !$job->isDryRun()
+            && ($job->resultChanged > 0 || in_array($job->status, [JobLifecycle::Failed->value, JobLifecycle::Canceled->value], true));
+    }
+}

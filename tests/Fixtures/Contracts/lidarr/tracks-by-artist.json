@@ -1,0 +1,84 @@
+{
+    "product": "lidarr",
+    "case": "tracks-by-artist",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The artist-wide track pull warmArtistCache() files into the per-album cache. Every track must carry albumId or it cannot be filed at all.",
+    "trimmed": {
+        "/": 326
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/track?artistId=1",
+        "query": {
+            "artistId": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:04 GMT"
+        },
+        "body": [
+            {
+                "artistId": 1,
+                "foreignTrackId": "9bcddfba-3afc-c71b-d5ca-0a62a9bfbb6d",
+                "foreignRecordingId": "ffededf2-3afd-ded2-9cfc-06895deef5ed",
+                "trackFileId": 936621,
+                "albumId": 1,
+                "explicit": false,
+                "absoluteTrackNumber": 1,
+                "trackNumber": "1",
+                "title": "Bmh LzGepo",
+                "duration": 232106,
+                "mediumNumber": 1,
+                "hasFile": true,
+                "ratings": {
+                    "votes": 0,
+                    "value": 0
+                },
+                "id": 61
+            },
+            {
+                "artistId": 1,
+                "foreignTrackId": "f00b93b4-aeed-e56c-e07f-f17a1e9af00b",
+                "foreignRecordingId": "4c78fac1-55ec-dc1e-da80-2fa162ac4cd8",
+                "trackFileId": 960930,
+                "albumId": 1,
+                "explicit": false,
+                "absoluteTrackNumber": 2,
+                "trackNumber": "2",
+                "title": "Wveuoml nz Tovi",
+                "duration": 173066,
+                "mediumNumber": 1,
+                "hasFile": true,
+                "ratings": {
+                    "votes": 0,
+                    "value": 0
+                },
+                "id": 62
+            },
+            {
+                "artistId": 1,
+                "foreignTrackId": "efc7de84-baae-fc23-913e-99f6aeed05cb",
+                "foreignRecordingId": "ddf5ae44-dd05-abab-4abb-b6cced1e5d95",
+                "trackFileId": 976999,
+                "albumId": 1,
+                "explicit": false,
+                "absoluteTrackNumber": 3,
+                "trackNumber": "3",
+                "title": "Kcspplype ey Ri Kyaddh",
+                "duration": 203040,
+                "mediumNumber": 1,
+                "hasFile": true,
+                "ratings": {
+                    "votes": 0,
+                    "value": 0
+                },
+                "id": 63
+            }
+        ]
+    }
+}

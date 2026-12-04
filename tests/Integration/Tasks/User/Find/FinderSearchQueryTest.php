@@ -1,0 +1,326 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Tasks\User\Find;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Migration\SchemaMigrator;
+use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\DisplayUtils;
+use App\Core\Utils\LanguageMatcher;
+use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ResultHandler;
+use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Utils\QueryPathFilter;
+use App\MediaProcessing\Subtitles\Embedding\SidecarSubtitleScanner;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
+use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\TrackLabels;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Facts\SubtitleFiles;
+use App\Tasks\User\Find\FindTracksLongerThanVideo;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\ProvidesBatchLogPresenter;
+use Tests\Support\MigrationStates;
+use Tests\Support\RunOptionsFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Each MediaInfo finder's search query, run on the migrated schema, keeps every file its
+ * per-file check matches and leaves out the files the check cannot match.
+ *
+ * The per-file check reads the rows back through the repository, so both sides read the same
+ * stored values, trimming and language normalization included.
+ */
+final class FinderSearchQueryTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+    use ProvidesBatchLogPresenter;
+
+    private string $directory;
+    private MainDatabase $mainDatabase;
+    private SqliteConnection $db;
+    private MediaInfoRepository $repository;
+    private LanguageUtils $languages;
+
+    /** @var array<string, int> */
+    private array $ids = [];
+
+    protected function setUp(): void
+    {
+        $this->directory = $this->createTemporaryDirectory('finder-search-query');
+        $config = self::createStub(Config::class);
+        $config->method('getDbDir')->willReturn($this->directory);
+        $this->mainDatabase = new MainDatabase(new \App\Core\Utils\SystemMonotonicClock(), $config, self::createStub(LoggerInterface::class));
+        $this->db = $this->mainDatabase->getDb();
+        $runtime = self::createStub(RuntimeDatabase::class);
+        $runtime->method('ensureAttached')->willReturn(Result::success('attached', LogLevel::Debug));
+        $cache = self::createStub(CacheSchema::class);
+        $cache->method('ensure')->willReturn(Result::success('ensured', LogLevel::Debug));
+        $library = self::createStub(MainDatabase::class);
+        $library->method('getDb')->willReturn($this->db);
+        (new SchemaMigrator(new \App\Core\Utils\SystemMonotonicClock(), $library, self::createStub(LoggerInterface::class), $runtime, $cache, MigrationStates::temporary(), MigrationStates::temporaryLock()))->migrate();
+        $logger = self::createStub(LoggerInterface::class);
+        $this->repository = new MediaInfoRepository($this->mainDatabase, $logger, new ResultHandler($logger), new SqliteRunnerFactory(), self::createStub(ScanExclusionPolicyFactory::class));
+        $this->languages = new LanguageUtils();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->mainDatabase->close();
+    }
+
+    /**
+     * Each finder with the run options it is tried under, and the files its query keeps.
+     *
+     * @return iterable<string, array{class-string<AbstractBatchProcessor>, array<string, mixed>, list<string>}>
+     */
+    public static function finders(): iterable
+    {
+        yield 'tracks longer than video' => [FindTracksLongerThanVideo::class, [], ['long-audio.mkv', 'long-audio.mp4', 'long-subtitle.mkv']];
+    }
+
+    /**
+     * @param class-string<AbstractBatchProcessor> $class
+     * @param array<string, mixed> $options
+     * @param list<string> $kept
+     */
+    #[DataProvider('finders')]
+    public function testTheQueryKeepsEveryFileTheCheckMatches(string $class, array $options, array $kept): void
+    {
+        $this->seedLibrary();
+        $task = $this->task($class, $options, []);
+
+        self::assertSame(SearchMode::QUERY, $task->getDefaultSearchMode());
+        $queried = $this->queried($task);
+        $matched = $this->matched($task);
+
+        self::assertSame([], array_values(array_diff($matched, $queried)), 'The query keeps every file the per-file check matches.');
+        self::assertSame($this->paths($kept), $queried);
+    }
+
+    /** The run's folders, extensions and the deleted rows narrow every finder's query alike. */
+    public function testTheRunScopeNarrowsTheQuery(): void
+    {
+        $this->seedLibrary();
+
+        $everything = $this->queried($this->task(FindTracksLongerThanVideo::class, [], []));
+        $mkvOnly = $this->queried($this->task(FindTracksLongerThanVideo::class, [], ['include_extensions' => ['mkv']]));
+        $mp4LeftOut = $this->queried($this->task(FindTracksLongerThanVideo::class, [], ['exclude_extensions' => ['mp4']]));
+        $libraryFolder = $this->queried($this->task(FindTracksLongerThanVideo::class, [], ['directories' => [$this->directory . '/library']]));
+        $otherFolder = $this->queried($this->task(FindTracksLongerThanVideo::class, [], ['directories' => [$this->directory . '/elsewhere']]));
+
+        self::assertContains($this->path('long-audio.mp4'), $everything);
+        self::assertNotContains($this->path('long-audio-deleted.mkv'), $everything);
+        self::assertSame($this->paths(['long-audio.mkv', 'long-subtitle.mkv']), $mkvOnly);
+        self::assertSame($mkvOnly, $mp4LeftOut);
+        self::assertSame($everything, $libraryFolder);
+        self::assertSame([], $otherFolder);
+    }
+
+    private function seedLibrary(): void
+    {
+        mkdir($this->directory . '/library');
+
+        $this->seedFile('audio-small.mkv', audios: [['format' => 'AAC', 'stream_size' => 300], ['format' => 'AAC', 'stream_size' => 200]]);
+        $this->seedFile('two-audio-song.mp3', audios: [['format' => 'MPEG Audio'], ['format' => 'MPEG Audio']]);
+        $this->seedFile('two-audio-deleted.mkv', audios: [['format' => 'AAC'], ['format' => 'AAC']], deleted: true);
+
+        $this->seedFile('audio-two.mkv', audios: [['format' => 'AAC', 'language' => 'ja'], ['format' => 'AAC', 'language' => 'en', 'title' => 'Dub']]);
+        $this->seedFile('audio-commentary.mkv', audios: [['format' => 'AAC', 'language' => 'en'], ['format' => 'AAC', 'language' => 'en', 'title' => 'Director COMMENTARY']]);
+
+        $this->seedFile('long-audio.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0], ['format' => 'HEVC', 'duration' => 50.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 115.0]]);
+        $this->seedFile('long-subtitle.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 100.0]], texts: [['format' => 'UTF-8', 'language' => 'en', 'duration' => 140.0]]);
+        $this->seedFile('long-audio.mp4', videos: [['format' => 'AVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 120.0]]);
+        $this->seedFile('long-audio-deleted.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 130.0]], deleted: true);
+        $this->seedFile('long-within.mkv', videos: [['format' => 'HEVC', 'duration' => 100.0]], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 110.0]]);
+        $this->seedFile('long-no-video-duration.mkv', videos: [['format' => 'HEVC']], audios: [['format' => 'AAC', 'language' => 'en', 'duration' => 500.0]]);
+
+        $this->seedFile('one-audio.mkv', audios: [['format' => 'AAC', 'language' => 'ja']]);
+        $this->seedFile('silent.mkv', videos: [['format' => 'HEVC']]);
+    }
+
+    /**
+     * One live or deleted file of 1,000 bytes with its MediaInfo rows, each row given by its
+     * columns and stored as written, so padding a scan kept stays. A track's normalized
+     * language is the parser's.
+     *
+     * @param array<string, int|float|string> $general
+     * @param list<array<string, int|float|string>> $videos
+     * @param list<array<string, int|float|string>> $audios
+     * @param list<array<string, int|float|string>> $texts
+     */
+    private function seedFile(string $name, array $general = [], array $videos = [], array $audios = [], array $texts = [], bool $deleted = false): void
+    {
+        $path = $this->path($name);
+        file_put_contents($path, str_repeat('x', 1000));
+        $id = $this->insert('media_files', [
+            'file_path' => $path,
+            'filename' => $name,
+            'file_extension' => pathinfo($name, PATHINFO_EXTENSION),
+            'file_size' => 1000,
+            'file_mtime' => 1,
+            'created_at' => '2026-11-01 00:00:00',
+            ...($deleted ? ['deleted_at' => '2026-11-01 00:00:00'] : []),
+        ]);
+        $this->ids[$path] = $id;
+
+        $this->insert('mediainfo_general_tracks', [...$general, 'media_file_id' => $id, 'source_mtime' => 1, 'source_size' => 1000]);
+        foreach (['mediainfo_video_tracks' => $videos, 'mediainfo_audio_tracks' => $audios, 'mediainfo_text_tracks' => $texts] as $table => $tracks) {
+            foreach ($tracks as $track) {
+                $language = $track['language'] ?? null;
+                $normalized = $this->languages->normalizeToIso2(is_string($language) ? $language : null);
+                $this->insert($table, [...$track, 'media_file_id' => $id, ...($normalized === null ? [] : ['language_normalized' => $normalized])]);
+            }
+        }
+    }
+
+    /** @param array<string, int|float|string> $columns */
+    private function insert(string $table, array $columns): int
+    {
+        $names = array_keys($columns);
+        $statement = $this->db->prepare(sprintf(
+            'INSERT INTO %s (%s) VALUES (%s)',
+            $table,
+            implode(', ', $names),
+            implode(', ', array_map(static fn(string $column): string => ':' . $column, $names)),
+        ));
+        self::assertNotFalse($statement, $this->db->lastErrorMsg());
+        foreach ($columns as $column => $value) {
+            $statement->bindValue(':' . $column, $value);
+        }
+        self::assertNotFalse($statement->execute(), $this->db->lastErrorMsg());
+
+        return $this->db->lastInsertRowID();
+    }
+
+    /**
+     * The finder with every constructor argument it takes, the stored MediaInfo behind its
+     * service and the run's options behind its search query.
+     *
+     * @param class-string<AbstractBatchProcessor> $class
+     * @param array<string, mixed> $options
+     * @param array<string, mixed> $run
+     */
+    private function task(string $class, array $options, array $run): AbstractBatchProcessor
+    {
+        $runOptions = RunOptionsFactory::with($run);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $taskRunOptions = new TaskRunOptions();
+        $taskRunOptions->initialize($options);
+        $service = self::createStub(MediaInfoService::class);
+        $service->method('getMediaInfoWithInMemoryFallback')->willReturnCallback(
+            function (TaskRunFile $file): Result {
+                $record = $this->repository->findRecordByMediaFileId($this->ids[$file->getRealPath()])->getValue();
+
+                return $record === null ? Result::invalidMetadataFailure('No record') : Result::successWithObject($record);
+            },
+        );
+        $logger = self::createStub(LoggerInterface::class);
+        $languages = new LanguageUtils();
+        $byType = [
+            Config::class => $config,
+            LoggerInterface::class => $logger,
+            ResultHandler::class => new ResultHandler($logger),
+            MediaInfoService::class => $service,
+            ByteFormatter::class => new ByteFormatter(),
+            DisplayUtils::class => self::createStub(DisplayUtils::class),
+            \App\Tasks\Logging\BatchLogPresenter::class => $this->silentBatchLogPresenter(),
+            TaskRunOptions::class => $taskRunOptions,
+            LanguageUtils::class => $languages,
+            LanguageMatcher::class => new LanguageMatcher($languages),
+            SubtitleFiles::class => new SubtitleFiles(new SidecarSubtitleScanner(), new SubtitleNameParser($languages)),
+            TrackLabels::class => new TrackLabels($languages),
+            LiveFileQuery::class => new LiveFileQuery($runOptions, new QueryPathFilter()),
+        ];
+        $constructor = (new \ReflectionClass($class))->getConstructor();
+        self::assertNotNull($constructor);
+        $arguments = [];
+        foreach ($constructor->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            self::assertInstanceOf(\ReflectionNamedType::class, $type);
+            self::assertArrayHasKey($type->getName(), $byType, $class . ' takes a ' . $type->getName());
+            $arguments[] = $byType[$type->getName()];
+        }
+
+        return new $class(...$arguments);
+    }
+
+    /** @return list<string> */
+    private function queried(AbstractBatchProcessor $task): array
+    {
+        $query = $task->getSearchQuery();
+        self::assertNotNull($query);
+        $statement = $this->db->prepare($query->sql);
+        self::assertNotFalse($statement, $this->db->lastErrorMsg());
+        foreach ($query->bindings as $name => [$value, $type]) {
+            $statement->bindValue($name, $value, $type);
+        }
+        $rows = $statement->execute();
+        self::assertNotFalse($rows);
+        $paths = [];
+        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
+            self::assertIsString($row['file_path']);
+            $paths[] = $row['file_path'];
+        }
+        sort($paths);
+
+        return $paths;
+    }
+
+    /** @return list<string> The live files the per-file check matches. */
+    private function matched(AbstractBatchProcessor $task): array
+    {
+        $files = [];
+        foreach ($this->ids as $path => $id) {
+            if ($this->db->querySingle('SELECT deleted_at FROM media_files WHERE id = ' . $id) === null) {
+                $files[] = new TaskRunFile($path);
+            }
+        }
+        $batch = new BatchContext($files);
+        $task->processBatch($batch);
+        $matched = [];
+        foreach ($files as $file) {
+            if ($batch->getOutcome($file)?->matched === true) {
+                $matched[] = $file->getRealPath();
+            }
+        }
+        sort($matched);
+
+        return $matched;
+    }
+
+    private function path(string $name): string
+    {
+        return $this->directory . '/library/' . $name;
+    }
+
+    /**
+     * @param list<string> $names
+     * @return list<string>
+     */
+    private function paths(array $names): array
+    {
+        $paths = array_map($this->path(...), $names);
+        sort($paths);
+
+        return $paths;
+    }
+}

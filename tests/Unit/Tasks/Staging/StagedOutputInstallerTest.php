@@ -1,0 +1,350 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Staging;
+
+use App\Core\Files\FileTransfer;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\FileReplacement;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Staging\JoinedInstallUndo;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutputInstaller;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\OutputTempPaths;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The install a live run and Accept share: parts first, the original only once every part
+ * is in place, a repeat of an install that already landed changes nothing, and a
+ * replacement goes through FileInstaller.
+ */
+final class StagedOutputInstallerTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $dir;
+    private string $source;
+    private string $archivePath;
+
+    private FileInstaller $fileInstaller;
+
+    protected function setUp(): void
+    {
+        $this->fileInstaller = self::createStub(FileInstaller::class);
+        $this->dir = $this->createTemporaryDirectory('staged-install');
+        mkdir($this->dir . '/.tmp');
+        $this->source = $this->dir . '/Show - S01E01-E02.mkv';
+        $this->archivePath = $this->dir . '/Originals/Show - S01E01-E02.mkv';
+        file_put_contents($this->source, 'original');
+    }
+
+    public function testEachPartIsInstalledAndTheOriginalArchivedAfterThem(): void
+    {
+        $files = [$this->part('S01E01'), $this->part('S01E02'), $this->archive()];
+
+        $outcome = $this->install($files, FileTransferFactory::sameDevice());
+
+        self::assertSame('part S01E01', file_get_contents($this->dir . '/Show - S01E01.mkv'));
+        self::assertSame('part S01E02', file_get_contents($this->dir . '/Show - S01E02.mkv'));
+        self::assertFileDoesNotExist($this->dir . '/.tmp/Show - S01E01.a1b2c3d4.mkv');
+        self::assertFileDoesNotExist($this->source);
+        self::assertSame('original', file_get_contents($this->archivePath));
+        self::assertSame([
+            [$this->dir . '/Show - S01E01.mkv', OutputKind::AddIndependent],
+            [$this->dir . '/Show - S01E02.mkv', OutputKind::AddIndependent],
+            [$this->archivePath, OutputKind::Trash],
+        ], self::declared($outcome));
+        self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate);
+        self::assertFalse($outcome->writeRunHistory);
+    }
+
+    public function testAPartThatCannotMoveLeavesTheOriginalWhereItIs(): void
+    {
+        $first = $this->part('S01E01');
+        $second = $this->part('S01E02');
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::refusingToMoveFrom($second->tempPath),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$first, $second, $this->archive()], new TaskRunFile($this->source));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('the original stays where it is', $result->getMessage());
+        self::assertStringContainsString('Show - S01E02.mkv', $result->getMessage());
+        self::assertSame('original', file_get_contents($this->source));
+        self::assertFileDoesNotExist($this->archivePath);
+        self::assertFileExists($second->tempPath, 'the part that did not move is still staged');
+    }
+
+    /**
+     * A file that took a later episode's name since the cut stops the install before any
+     * part moves, so no earlier part lands in the library beside the original.
+     */
+    public function testATakenPartNameStopsTheInstallBeforeAnyPartMoves(): void
+    {
+        $first = $this->part('S01E01');
+        $second = $this->part('S01E02');
+        file_put_contents($second->finalPath, 'downloaded since');
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$first, $second, $this->archive()], new TaskRunFile($this->source));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Show - S01E02.mkv', $result->getMessage());
+        self::assertFileExists($first->tempPath, 'the part before the taken name did not move');
+        self::assertFileDoesNotExist($first->finalPath);
+        self::assertSame('downloaded since', file_get_contents($second->finalPath));
+        self::assertSame('original', file_get_contents($this->source));
+    }
+
+    /**
+     * Accept that fails after its moves, and runs again, finds the parts and the original
+     * where the first attempt put them and declares them the same way.
+     */
+    public function testARepeatedInstallFindsItsEarlierWorkAndDeclaresItAgain(): void
+    {
+        $files = [$this->part('S01E01'), $this->archive()];
+        $this->install($files, FileTransferFactory::sameDevice());
+
+        $again = $this->install($files, FileTransferFactory::sameDevice());
+
+        self::assertSame([
+            [$this->dir . '/Show - S01E01.mkv', OutputKind::AddIndependent],
+            [$this->archivePath, OutputKind::Trash],
+        ], self::declared($again));
+        self::assertSame('part S01E01', file_get_contents($this->dir . '/Show - S01E01.mkv'));
+        self::assertSame('original', file_get_contents($this->archivePath));
+    }
+
+    /**
+     * An original that cannot be archived is still in the library, so it is not declared
+     * Trash: the reconciler would retire a file that sits at its live path.
+     */
+    public function testAnOriginalThatCannotBeArchivedIsNotDeclaredTrash(): void
+    {
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::refusingToMoveFrom($this->source),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$this->part('S01E01'), $this->archive()], new TaskRunFile($this->source));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        /** @var ProcessOutcome $outcome */
+        $outcome = $result->getValue();
+        self::assertSame([[$this->dir . '/Show - S01E01.mkv', OutputKind::AddIndependent]], self::declared($outcome));
+        self::assertSame('original', file_get_contents($this->source));
+    }
+
+    /**
+     * A replacement installs through FileInstaller over the original, which records the
+     * transition the reconciler follows, so the outcome declares no output for it.
+     */
+    public function testAReplacementInstallsThroughFileInstallerAndDeclaresNothing(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $replacement = new StagedFile($this->dir . '/.tmp/held.mkv', $this->dir . '/Show - S01E01-E02 [MBv1].mkv', StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->once())
+            ->method('installHeldVersion')
+            ->with($original, $replacement->tempPath, null)
+            ->willReturn(Result::successWithObject(FileReplacement::make($this->source, $replacement->finalPath, '/trash/x.mkv')));
+        $this->fileInstaller = $installer;
+
+        $outcome = $this->install([$replacement], FileTransferFactory::sameDevice(), $original);
+
+        self::assertSame([], $outcome->outputs);
+        self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->needsUpdate);
+        self::assertTrue($outcome->writeRunHistory, 'a Restore follows the recorded replacement back to the original');
+    }
+
+    public function testAnInPlaceSubtitleInstallsAtTheOriginalPath(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $staged = new StagedFile($this->dir . '/.tmp/held.srt', $this->source, StagedFileRole::InPlace);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->once())
+            ->method('installInPlaceEdit')
+            ->with($original, $staged->tempPath)
+            ->willReturn(Result::successWithObject(FileReplacement::make($this->source, $this->source, null)));
+        $this->fileInstaller = $installer;
+
+        $outcome = $this->install([$staged], FileTransferFactory::sameDevice(), $original);
+
+        self::assertSame([], $outcome->outputs);
+        self::assertTrue($outcome->changed);
+        self::assertTrue($outcome->writeRunHistory, 'a Restore follows the recorded edit back to the original');
+    }
+
+    /** A conversion was held under its new container, which the install must keep. */
+    public function testAReplacementHeldUnderAnotherContainerKeepsIt(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $replacement = new StagedFile($this->dir . '/.tmp/held.mp4', $this->dir . '/Show - S01E01-E02.mp4', StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->once())
+            ->method('installHeldVersion')
+            ->with($original, $replacement->tempPath, 'mp4')
+            ->willReturn(Result::successWithObject(FileReplacement::make($this->source, $replacement->finalPath, null)));
+        $this->fileInstaller = $installer;
+
+        $this->install([$replacement], FileTransferFactory::sameDevice(), $original);
+    }
+
+    public function testAReplacementThatCannotInstallFailsTheAccept(): void
+    {
+        $replacement = new StagedFile($this->dir . '/.tmp/held.mkv', $this->dir . '/Show.mkv', StagedFileRole::Replacement);
+        $installer = self::createStub(FileInstaller::class);
+        $installer->method('installHeldVersion')->willReturn(Result::fileSystemFailure('Output file was not created or is empty'));
+        $this->fileInstaller = $installer;
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$replacement], new TaskRunFile($this->source));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('the original stays where it is', $result->getMessage());
+        self::assertStringContainsString('Output file was not created', $result->getMessage());
+    }
+
+    public function testAPartPastTheNameLimitIsInstalledUnderItsFittedName(): void
+    {
+        $long = $this->longPart('S01E01 - ' . trim(str_repeat('Long Title ', 25)) . ' [WEBDL-1080p]-GRP');
+
+        $outcome = $this->install([$long, $this->part('S01E02'), $this->archive()], FileTransferFactory::sameDevice());
+
+        $installed = self::declared($outcome)[0][0];
+        self::assertSame($this->dir, dirname($installed));
+        self::assertLessThanOrEqual(255, strlen(basename($installed)));
+        self::assertStringEndsWith('... [WEBDL-1080p]-GRP.mkv', $installed);
+        self::assertSame('long part', file_get_contents($installed));
+    }
+
+    public function testAPartRefusedByTheSettingStopsTheInstallBeforeAnyPartMoves(): void
+    {
+        $first = $this->part('S01E01');
+        $long = $this->longPart('S01E02 - ' . trim(str_repeat('Long Title ', 25)));
+
+        $result = (new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy('refuse'),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install([$first, $long, $this->archive()], new TaskRunFile($this->source));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringStartsWith('The output was not installed, and the original stays where it is. The name ', $result->getMessage());
+        self::assertFileExists($first->tempPath);
+        self::assertFileDoesNotExist($first->finalPath);
+        self::assertSame('original', file_get_contents($this->source));
+    }
+
+    /**
+     * The pictures of the original's Jellyfin `.trickplay` folder go to the trash with it, and the
+     * folder they leave empty goes too, while a `.trickplay` folder named after another video stays.
+     */
+    public function testTheOriginalsTrickplayFolderGoesWithIt(): void
+    {
+        $own = $this->dir . '/Show - S01E01-E02.trickplay';
+        mkdir($own . '/320 - 10x10', 0777, true);
+        file_put_contents($own . '/320 - 10x10/0.jpg', 'tile');
+        mkdir($this->dir . '/Show - S01E01.trickplay');
+        file_put_contents($this->dir . '/Show - S01E01.trickplay/0.jpg', 'another tile');
+        $tile = new StagedFile($own . '/320 - 10x10/0.jpg', $this->dir . '/Originals/0.jpg', StagedFileRole::Archive, OutputKind::TrashConsumed);
+
+        $outcome = $this->install([$this->part('S01E01'), $this->archive(), $tile], FileTransferFactory::sameDevice());
+
+        self::assertSame('tile', file_get_contents($this->dir . '/Originals/0.jpg'));
+        self::assertDirectoryDoesNotExist($own);
+        self::assertSame('another tile', file_get_contents($this->dir . '/Show - S01E01.trickplay/0.jpg'));
+        self::assertContains([$own . '/320 - 10x10/0.jpg', OutputKind::TrashConsumed], self::declared($outcome));
+    }
+
+    private function part(string $episode): StagedFile
+    {
+        $temp = $this->dir . '/.tmp/Show - ' . $episode . '.a1b2c3d4.mkv';
+        file_put_contents($temp, 'part ' . $episode);
+
+        return new StagedFile($temp, $this->dir . '/Show - ' . $episode . '.mkv', StagedFileRole::Part, OutputKind::AddIndependent);
+    }
+
+    /** A part whose final name is past 255 bytes, staged under a short temp name as the app stages one. */
+    private function longPart(string $episode): StagedFile
+    {
+        $temp = $this->dir . '/.tmp/long.a1b2c3d4.mkv';
+        file_put_contents($temp, 'long part');
+        $part = new StagedFile($temp, $this->dir . '/Show - ' . $episode . '.mkv', StagedFileRole::Part, OutputKind::AddIndependent);
+        self::assertGreaterThan(255, strlen(basename($part->finalPath)));
+
+        return $part;
+    }
+
+    private function archive(): StagedFile
+    {
+        return new StagedFile($this->source, $this->archivePath, StagedFileRole::Archive, OutputKind::Trash);
+    }
+
+    /** @param list<StagedFile> $files */
+    private function install(array $files, FileTransfer $transfer, ?TaskRunFile $original = null): ProcessOutcome
+    {
+        $result = (new StagedOutputInstaller(
+            $transfer,
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        ))->install($files, $original ?? new TaskRunFile($this->source));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        /** @var ProcessOutcome $outcome */
+        $outcome = $result->getValue();
+
+        return $outcome;
+    }
+
+    /** @return list<array{string, OutputKind}> */
+    private static function declared(ProcessOutcome $outcome): array
+    {
+        return array_values(array_map(
+            static fn(OutputFile $output): array => [$output->path, $output->kind],
+            $outcome->outputs,
+        ));
+    }
+}

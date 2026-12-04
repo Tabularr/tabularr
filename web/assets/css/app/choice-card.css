@@ -1,0 +1,193 @@
+/* The choice card: a checkbox or a radio with its name, and a description where the choice
+   needs one, drawn as a bordered box the whole of which is the click target.
+
+   The box is a `<label class="choice-card">` holding the input and a `.choice-card__body`.
+   The body holds an optional `.choice-card__icon` image, the `.choice-card__title`, an
+   optional `.choice-card__meta` after it on the same line, which `--status` gives a leading
+   state dot and `--success` or `--warning` a tone, and an optional
+   `.choice-card__desc`, which takes a line of its own under the title. A card with a
+   description carries `choice-card--with-desc`, because a `:has()` test for the description
+   restyles every input on the page at each DOM insertion. The body's `::before` draws the
+   card's edge and wash across its whole border box, under the input and the text, so the
+   input's state reaches it as a sibling. Hover draws the `--border-hover` edge over the
+   `--bg-hover` wash, and a checked card draws the `--accent-border` edge over the
+   `--bg-selected` wash. A card that carries `is-unavailable` dims, and a disabled input
+   takes the not-allowed cursor across the card. The feature lays the cards out in a strip,
+   a column or a grid. */
+
+.choice-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: var(--ctl-height);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 400;
+    cursor: pointer;
+}
+
+/* A card with a description lines its input up with the title rather than with the middle
+   of the two lines. */
+.choice-card--with-desc {
+    align-items: flex-start;
+}
+
+/* A card with a small icon button laid over its top right corner, such as the chevron that
+   opens a notification event's settings, keeps its text clear of the button. */
+.choice-card--with-trailing {
+    padding-right: calc(var(--space-4) + var(--ctl-height-sm));
+}
+
+.choice-card > input {
+    flex: none;
+    margin: 0;
+}
+
+.choice-card--with-desc > input {
+    margin-top: 2px;
+}
+
+.choice-card__body::before {
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    content: "";
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.choice-card:hover > .choice-card__body::before {
+    border-color: var(--border-hover);
+    background: var(--bg-hover);
+}
+
+.choice-card > input:checked + .choice-card__body::before {
+    border-color: var(--accent-border);
+    background: var(--bg-selected);
+}
+
+.choice-card:hover > :checked + .choice-card__body::before {
+    background: var(--bg-selected-hover);
+}
+
+.choice-card > input:focus-visible + .choice-card__body::before {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 1px;
+}
+
+.choice-card.is-unavailable {
+    opacity: var(--ctl-disabled-opacity);
+}
+
+.choice-card > input:disabled + .choice-card__body {
+    color: var(--ctl-disabled-text);
+    cursor: not-allowed;
+}
+
+/* Its title takes the disabled text too, so the card never reads as one that can be chosen. */
+.choice-card > input:disabled + .choice-card__body .choice-card__title {
+    color: inherit;
+}
+
+/* A disabled card, chosen or not, takes the flat disabled wash and drops the accent edge, under
+   the pointer too. */
+.choice-card > input:disabled + .choice-card__body::before,
+.choice-card:hover > :disabled + .choice-card__body::before {
+    border-color: var(--border-muted);
+    background: var(--ctl-disabled-bg);
+}
+
+.choice-card__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    min-width: 0;
+}
+
+.choice-card__icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+.choice-card__title {
+    min-width: 0;
+    color: var(--text-emphasis);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.choice-card__meta {
+    color: var(--text-muted);
+    font-size: var(--text-label);
+}
+
+/* A status meta leads with a state dot, and a tone colors its words so a positive answer
+   and a negative one differ at a glance. */
+.choice-card__meta--status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.choice-card__meta--status[hidden] {
+    display: none;
+}
+
+.choice-card__meta--success {
+    color: var(--success-text);
+}
+
+.choice-card__meta--warning {
+    color: var(--warning-text);
+}
+
+.choice-card__desc {
+    flex: 1 0 100%;
+    color: var(--text);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+}
+
+/* The roomy card gives one choice a page's room, as the guided setup draws its choices. Its
+   mark, an icon tile or a logo, sits centered against the title and the description, kept
+   off the edge, and the description is the muted line under the title. It always carries a
+   description, so it goes with `choice-card--with-desc`, and its centering wins over that
+   modifier's top alignment. */
+.choice-card--roomy {
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-7);
+}
+
+.choice-card--roomy > input {
+    margin: 0;
+}
+
+.choice-card--roomy > .choice-card__body {
+    flex-wrap: nowrap;
+    gap: var(--space-6);
+}
+
+.choice-card--roomy .choice-card__title {
+    font-size: var(--text-base);
+}
+
+.choice-card--roomy .choice-card__desc {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+}

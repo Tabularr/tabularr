@@ -1,0 +1,597 @@
+/* Generic combobox (reusable drop-in replacement for <select>) */
+
+.combobox {
+    position: relative;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Icon + title prefix. The icon follows the input in the markup, so the input's hover and
+   focus reach it through `~`, and order puts it first in the row. */
+.combobox-icon {
+    order: -1;
+    font-size: var(--text-sm);
+    color: var(--text);
+    flex-shrink: 0;
+    margin-right: var(--space-3);
+}
+
+.combobox-title {
+    font-size: var(--text-label);
+    color: var(--text);
+    flex-shrink: 0;
+    margin-right: var(--space-3);
+    white-space: nowrap;
+}
+
+/* Input */
+/* The combobox stands in for a <select>, so it consumes the --ctl-* field role
+   tokens the way `.control` does, and reads no raw --bg-main or --border.
+   Declaring `background` changes the outcome. Without it the input falls through to
+   the user agent's field color, which is white and so matches --ctl-bg in the light
+   theme by coincidence, while dark mode paints Chrome's gray and ignores the
+   theme. */
+.combobox-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--ctl-height);
+    padding: 0 var(--ctl-padding-x);
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+    color: var(--ctl-text);
+    /* An <input> does not inherit the page font, so the component has to ask for
+       it. Without this the combobox borrows whatever ambient form rule happens to
+       reach it (forms.css supplies it inside a `.field`, settings.css does not),
+       which is why settings-page comboboxes used to render in the UA's Arial
+       while every other one rendered in --font-ui. */
+    font-family: inherit;
+    font-size: var(--ctl-font-size);
+    outline: none;
+    -webkit-user-select: none;
+    user-select: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.combobox-input::placeholder {
+    color: var(--ctl-placeholder);
+}
+
+.combobox-input:focus {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* Editable combobox inputs (e.g. column-builder width) allow text selection. */
+.combobox-input:not([readonly]) {
+    -webkit-user-select: auto;
+    user-select: auto;
+    cursor: text;
+}
+
+/* A read-only field still takes the focus, and Chromium and WebKitGTK then draw a caret
+   where the click landed. No text can be typed there, so the caret is hidden. */
+.combobox-input[readonly] {
+    cursor: pointer;
+    caret-color: transparent;
+}
+
+/* Toggle chevron */
+.combobox-toggle {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--ctl-border);
+    /* The chevron is a cell of the field rather than a transparent overlay on top
+       of it. It is absolutely positioned over the input, so anything that lets the
+       value text reach this far paints the text through the glyph. The field color
+       is the one correct background here, because the input under it paints the same
+       token, and the variant that makes the input transparent, .combobox--flat,
+       moves --ctl-bg onto the wrapper, so it still matches. A literal color
+       cannot work, because this component sits on
+       --bg-main, --bg-elevated, modal and toolbar surfaces. */
+    background: var(--ctl-bg);
+    color: var(--text);
+    line-height: 1;
+    /* Follows the input's own radius so the chevron keeps sitting flush inside
+       the field's right-hand corners when --ctl-radius is re-themed. */
+    border-radius: 0 var(--ctl-radius) var(--ctl-radius) 0;
+    cursor: pointer;
+}
+
+.combobox-toggle i {
+    font-size: var(--text-micro);
+    line-height: 1;
+    transition: transform 0.15s ease;
+}
+
+.combobox.is-open .combobox-toggle i {
+    transform: rotate(180deg);
+}
+
+.combobox-toggle:hover {
+    color: var(--text-emphasis);
+    background: var(--ctl-bg-hover);
+}
+
+/* Menu */
+/* The list is a `menu`, as menu.css draws it. The combobox spans it under the whole field,
+   lets it grow to fit long lists and long labels, and flips it over the field when the
+   component measures no room below. An open menu is a manual popover in the top layer,
+   which paints above every page header and modal, so it takes no z-index. */
+.combobox-menu {
+    margin: 0;
+    right: 0;
+    max-width: none;
+    max-height: 480px;
+}
+
+.combobox--viewport-menu .combobox-menu {
+    max-height: 80dvh;
+}
+
+/* Only the options scroll when a menu has a footer action. */
+.combobox-menu--with-footer {
+    overflow: hidden;
+}
+
+.combobox-menu__options {
+    flex: 1 1 auto;
+}
+
+/* A searchable menu's search box stays above the options, which scroll under it. */
+.combobox-search {
+    flex: 0 0 auto;
+    margin: var(--space-2) var(--space-2) var(--space-3);
+}
+
+/* The line a search that matches no option leaves in the menu, or the sentence a caller sets
+   for a list with no options. A sentence wraps at a reading width rather than stretching the
+   menu to its full length. */
+.combobox-menu__empty {
+    max-width: 36ch;
+    padding: var(--space-4) var(--space-5);
+    color: var(--text-muted);
+    font-size: var(--ctl-font-size);
+    white-space: normal;
+}
+
+.combobox.is-menu-above .combobox-menu {
+    top: auto;
+    bottom: calc(100% + var(--space-2));
+    box-shadow: 0 calc(-1 * var(--radius-lg)) 24px var(--shadow);
+}
+
+/* Right-aligned menus: let labels breathe so the menu sizes to fit content */
+.combobox.is-right-align .combobox-option .menu-item-label {
+    min-width: max-content;
+    overflow: visible;
+    text-overflow: clip;
+    margin-right: var(--space-5);
+}
+
+/* An option's description wraps under its label, since the menu is only as wide as the
+   field. */
+.combobox-option .menu-item-description {
+    white-space: normal;
+}
+
+/* A right-aligned menu grows to fit its labels, but a label with a description may shrink,
+   because otherwise it grows as wide as the description on one line and the menu cuts the
+   description off. The menu then grows only to its widest width, and the description wraps.
+   The rule comes after the right-aligned one above and has its weight, so it wins. */
+.combobox.is-right-align .menu-item--described .menu-item-label {
+    min-width: 0;
+}
+
+/* An option's badge, such as Default, sits at the end of its row. */
+.combobox-option__badge {
+    margin-left: auto;
+}
+
+.combobox-option__badge + .combobox-option__badge {
+    margin-left: var(--space-2);
+}
+
+/* System preset item (dimmed) */
+.combobox-option--system {
+    color: var(--text);
+}
+
+/* Empty-field hint (no data anywhere in the library) */
+/* A dimmed label and a muted marker icon. The option stays selectable, because this
+   is a hint rather than a disable. An unavailable
+   choice is different: it is a disabled `menu-item`, such as a log level below the
+   configured threshold, which would match nothing. */
+.combobox-option--empty .menu-item-label,
+.combobox-option--empty .menu-item-icon {
+    color: var(--text-muted);
+    opacity: 0.65;
+}
+
+/* The "no data" marker floats to the right edge instead of preceding the label,
+   so an empty option's text stays left-aligned with the populated options above
+   and below it (the icon is a trailing hint, not a leading glyph). */
+.combobox-option--empty .menu-item-icon {
+    order: 1;
+    margin-left: auto;
+}
+
+/* Open state accent border */
+.combobox.is-open .combobox-input {
+    border-color: var(--ctl-focus-border);
+}
+
+/* This gives the input room for the toggle chevron and keeps the text from wrapping.
+ *
+ * The gutter is the fragile half of the pair, and it is the only thing keeping a long
+ * value off the chevron. `text-overflow: ellipsis` truncates at the content box, and
+ * the content box ends where this padding starts. An ambient `padding` shorthand that
+ * reaches .combobox-input resets it to --ctl-padding-x, and the text then runs under
+ * the glyph.
+ *
+ * Specificity is not the defense, because this file is `layer(components)`, as the
+ * @import block in the page head shows. A rule in `layer(features)`, which is every
+ * settings-*.css, context-menu.css, edit-tracks.css and the builders, beats this one
+ * however specific the selector is, and raising specificity cannot win it back. Two
+ * rules had taken the gutter out: settings.css's
+ * `.settings-page .settings-row input[type="text"]`, which won on layer, and
+ * forms.css's `.field :is(input…)`, in the same layer at 0,2,1 over 0,2,0. Both now
+ * carry `:not(.combobox-input)`, and shared-builder.css excluded it from the start.
+ *
+ * The rule for generic control styling is therefore to exclude .combobox-input. The
+ * component paints its own field chrome, meaning the height, background, border,
+ * radius, color and font, and needs nothing from an ambient form rule. A context that
+ * needs a smaller field takes `.combobox--sm`, which sets the chevron gutter and the
+ * toggle width together, because the two are one measurement and drift apart the
+ * moment they are split.
+ */
+.combobox .combobox-input {
+    padding-right: 34px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Compact size */
+/*
+ * A shorter combobox for a toolbar or a pagination bar.
+ *
+ * It remaps the --ctl-* tokens on the wrapper rather than restyling the input, the
+ * way the .btn--* variants do. The box is drawn once, by .combobox-input, and only
+ * its dimensions change here. The generic .control--sm produced a double box on
+ * the task monitor's per-page control, because that class paints its own height,
+ * border, background and radius, so the 28px wrapper drew a second frame around the
+ * 34px input sitting inside it and overflowing by 3px top and bottom.
+ */
+.combobox--sm {
+    --ctl-height: var(--ctl-height-sm);
+    --ctl-padding-x: var(--ctl-padding-x-compact);
+    --ctl-font-size: var(--ctl-font-size-compact);
+}
+
+.combobox--sm .combobox-toggle {
+    width: 24px;
+}
+
+/* It is 26px rather than the toggle's 24px. The toggle is inset 1px from the border
+   box, so a flat 24px puts the text's last pixel on the chevron's leading edge, with
+   no collision and no daylight. The base size keeps the same 2px of slack, at a 34px
+   gutter against a 32px toggle. */
+.combobox--sm .combobox-input {
+    padding-right: 26px;
+}
+
+/* Disabled state */
+.combobox--disabled {
+    opacity: var(--ctl-disabled-opacity);
+    pointer-events: none;
+}
+
+/* Flat variant (no chevron divider, toolbar-style) */
+/* The wrapper itself is styled as the button; the inner input is borderless. */
+.combobox--flat {
+    width: auto;
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--radius-md);
+    height: var(--ctl-height);
+    padding: 0 var(--space-5);
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.combobox--flat:hover {
+    background: var(--ctl-bg-hover);
+    border-color: var(--ctl-border-hover);
+    color: var(--ctl-text-hover);
+}
+
+.combobox--flat.is-open {
+    border-color: var(--accent);
+}
+
+/* The flat wrapper owns the fill here rather than the input, and it repaints on
+   hover through --ctl-bg-hover and on focus. A chevron cell holding the resting
+   --ctl-bg would show as a patch the moment the wrapper changed color, so it stays
+   transparent. That is safe, because the input is sized to its own value, by
+   `field-sizing: content` where the browser has it and by the component's measured
+   fallback where it does not, so a flat trigger never overflows into the chevron.
+   Both paths reserve the same padding-right gutter. */
+.combobox--flat .combobox-toggle {
+    border-left: 0;
+    top: 25%;
+    right: var(--space-2);
+    bottom: 25%;
+    width: var(--space-10);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background: transparent;
+    color: var(--text);
+}
+
+.combobox--flat .combobox-input {
+    field-sizing: content;
+    /* combobox.js reads this marker, which says the input sizes to its own value.
+       It exists because `field-sizing` is not universal. Firefox gained it well
+       after 140 ESR, the build Debian 13 ships, and a browser without it drops the
+       line above and falls back to the input's 20-character default of 179px
+       whatever the label says, which made every toolbar dropdown there half again
+       too wide. The component measures the text and sets an explicit width in that
+       case, and writes nothing when the browser supports the property.
+
+       The two declarations stay together. The marker is how the fallback finds this
+       rule without hard-coding `.combobox--flat` in the script, so a new
+       content-sized variant carries both. `field-sizing` alone gets no fallback, and
+       the marker alone gets a measured width it never asked for. */
+    --combobox-content-sized: 1;
+    width: auto;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    color: var(--ctl-text);
+    height: auto;
+    padding: 0 20px 0 0;
+    font-size: var(--text-sm);
+    flex: 0 1 auto;
+    box-shadow: none;
+}
+
+.combobox--flat .combobox-input:hover {
+    background: transparent;
+    border-color: transparent;
+    color: var(--ctl-text);
+}
+
+.combobox--flat.is-open .combobox-input {
+    border-color: transparent;
+}
+
+/* A flat filter whose value narrows a list carries a highlight edge, the color of the path
+   bar's Clear filters button, so a list missing half its rows says why. The icon and the
+   chevron take the highlight too, which ties the edge to what it surrounds. The highlight
+   keeps it apart from the accent of focus, and the value keeps its own color and the field
+   its own fill. combobox.js sets `is-active` from the `neutralValue` option and with a mark. */
+.combobox--flat.is-active {
+    border-color: var(--modified);
+}
+
+.combobox--flat.is-active :is(.combobox-icon, .combobox-toggle) {
+    color: var(--modified-text);
+}
+
+/* The mark of a state no option names, such as a preset with unsaved changes. It stands
+   between the value and the chevron, whose room it takes over from the value. */
+.combobox-mark {
+    flex-shrink: 0;
+    align-self: center;
+    margin-right: 20px;
+}
+
+.combobox--flat.has-mark .combobox-input {
+    padding-right: var(--space-3);
+}
+
+/* A field with a border of its own holds the mark inside it, before the chevron. */
+.combobox:not(.combobox--flat) > .combobox-mark {
+    position: absolute;
+    right: 34px;
+    margin-right: 0;
+}
+
+.combobox.has-mark:not(.combobox--flat) > .combobox-input {
+    padding-right: 6.5rem;
+}
+
+.combobox--flat:not(.is-active) .combobox-icon {
+    color: var(--text-emphasis);
+}
+
+/* Focus ring: accent border on the wrapper, not the input */
+.combobox--flat:focus-within {
+    border-color: var(--accent);
+}
+
+.combobox--flat .combobox-input:focus {
+    outline: none;
+}
+
+.combobox--flat .combobox-toggle i {
+    font-size: var(--text-micro);
+    transition: transform 0.15s;
+}
+
+.combobox--flat.is-open .combobox-toggle i {
+    transform: rotate(180deg);
+}
+
+/* Icon and title sit inside the button wrapper as flex children */
+.combobox--flat .combobox-icon {
+    flex-shrink: 0;
+    font-size: var(--text-sm);
+    margin-right: var(--space-3);
+    position: static;
+}
+
+/* The title is the accent, which parts the name of the control from the value beside it. */
+.combobox--flat .combobox-title {
+    flex-shrink: 0;
+    font-size: var(--text-label);
+    color: var(--accent-text);
+    margin-right: var(--space-3);
+    white-space: nowrap;
+    position: relative;
+    top: -1px;
+    font-style: italic;
+}
+
+.combobox--flat .combobox-menu {
+    min-width: 180px;
+    right: 0;
+    left: auto;
+}
+
+.combobox-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    padding-right: 20px;
+}
+
+.combobox--flat.combobox--summary .combobox-input {
+    padding-right: 0;
+}
+
+.combobox--flat.combobox--muted-label .combobox-input {
+    color: var(--text-muted);
+}
+
+/* Sentinel separator in combobox dropdowns */
+.combobox-option--sentinel {
+    border-bottom: 1px solid var(--border);
+    margin-bottom: var(--space-1);
+    padding-bottom: calc(var(--space-3) + 2px);
+}
+
+/* Icon-only combobox trigger (kebab-style action menu) */
+/* Feature modules select this structural modifier instead of teaching the
+   shared component about feature-specific wrapper classes. */
+.combobox--icon-menu {
+    width: auto;
+    display: inline-flex;
+}
+
+.combobox--icon-menu .combobox-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--ctl-height);
+    height: var(--ctl-height);
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    line-height: 1;
+    pointer-events: none;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+/* Quiet menus read as a muted affordance until hovered or opened. */
+.combobox--icon-menu-quiet .combobox-icon {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-muted);
+}
+
+/* A quiet menu in a table row, such as a settings row's kebab, lights with its row, so
+   the row says it has actions before the pointer reaches the icon. */
+:where(tr:hover) .combobox--icon-menu-quiet .combobox-icon {
+    color: var(--text-emphasis);
+}
+
+/* Navigation icon menus match adjacent icon buttons without gaining a border. */
+.combobox--icon-menu-nav .combobox-icon {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text);
+}
+
+.combobox--icon-menu-nav .combobox-input:hover ~ .combobox-icon,
+.combobox--icon-menu-nav .combobox-input:focus ~ .combobox-icon,
+.combobox--icon-menu-nav.is-open .combobox-icon {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-emphasis);
+}
+
+:where(.combobox--icon-menu:not(.combobox--icon-menu-nav) .combobox-input:hover) ~ .combobox-icon,
+:where(.combobox--icon-menu:not(.combobox--icon-menu-nav).is-open) .combobox-icon {
+    border-color: var(--ctl-border-hover);
+    background: var(--ctl-bg-hover);
+    color: var(--ctl-text-hover);
+}
+
+/* An icon-only trigger hides the input and uses it as the click target laid over the
+   icon, so it tracks the wrapper through `inset`. height:auto keeps the base
+   --ctl-height from overriding that stretch and spilling the hit area past the icon
+   box. */
+.combobox--icon-menu .combobox-input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    width: var(--ctl-height);
+    height: auto;
+}
+
+.combobox--icon-menu .combobox-toggle {
+    display: none;
+}
+
+/* The compact trigger, for a row's kebab and the path bar, at the small control height. */
+.combobox--icon-menu.combobox--sm :is(.combobox-icon, .combobox-input) {
+    width: var(--ctl-height-sm);
+}
+
+.combobox--icon-menu.combobox--sm .combobox-icon {
+    height: var(--ctl-height-sm);
+}
+
+.combobox--icon-menu .combobox-menu {
+    min-width: 220px;
+}
+
+/* Submenu (nested-option flyout) */
+/* The flyout is the same `menu`. Only its placement differs, and the fixed inline
+   styles positionSubmenu() writes drive all of it. */
+.combobox-submenu {
+    inset: auto;
+}
+
+/* Parent option (opens a submenu) */
+/* An expanded parent, or one whose committed child is the current value, is the
+   active path, so it is highlighted and the trail into the flyout stays visible. */
+.combobox-option--parent[aria-expanded="true"] {
+    background: var(--bg-hover);
+}
+
+.combobox-option--parent.is-parent-active :is(.menu-item-label, .menu-item-arrow) {
+    color: var(--accent-text);
+}

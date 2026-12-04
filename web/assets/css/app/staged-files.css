@@ -1,0 +1,646 @@
+/* The Staged files page.
+   The table keeps fixed columns, and every row carries the same four controls in the same
+   place, so a row with nothing under Changes dims the button rather than dropping it. */
+
+/* The page padding, the gap and the title match the Task dashboard's. The deeper bottom
+   padding leaves room under the last row for the sticky bulk bar. */
+.sf-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-11);
+    max-width: var(--page-body-width);
+    width: 100%;
+    margin: 0 auto;
+    padding: var(--space-11) var(--space-12) var(--space-13);
+}
+
+/* Header: the title and its line on the left, the totals on the right. */
+.sf-head {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-10);
+}
+
+.sf-title {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    color: var(--text-emphasis);
+}
+
+.sf-sub {
+    margin: var(--space-2) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+/* The totals keep their width, and the sentence beside them gives way, because a total that
+   wraps onto a second line reads as two values. */
+.sf-totals {
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    gap: var(--space-9);
+    margin: 0 0 0 auto;
+}
+
+.sf-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+}
+
+.sf-stat dt {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.sf-stat dd {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.sf-stat--smaller dd {
+    color: var(--accent-text);
+}
+
+.sf-stat--larger dd {
+    color: var(--warning-text);
+}
+
+/* Toolbar: the task pills, and the search field carrying the run menu at its right edge.
+   A rule under it separates it from the table, as on the Task dashboard. */
+.sf-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+.sf-runs {
+    position: relative;
+}
+
+.sf-chevron {
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+}
+
+/* The run filter is a `menu` of two-line rows, wide enough for a task's name, number,
+   trigger and start. */
+.sf-runs .menu {
+    width: 380px;
+    max-width: none;
+}
+
+.sf-run-detail {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The table, a flush card like the Task dashboard's history list, with the same header
+   strip, dividers, row padding, column gap and hover. A column is one group, such as the size
+   figures with their meter or the four actions, so the space sits between the groups.
+
+   The table owns the columns and every row is a subgrid of them, so the header and the
+   rows share one width for the actions column, which is as wide as its buttons. A
+   subgrid's own padding would eat into the edge columns, so a row's side padding sits in
+   its first and last cells, and the first column is the checkbox plus that padding. */
+.sf-list {
+    display: grid;
+    grid-template-columns: calc(var(--space-10) + 28px) 200px minmax(0, 1fr) 260px auto;
+    column-gap: var(--space-8);
+}
+
+.sf-list > *,
+.sf-item > * {
+    grid-column: 1 / -1;
+}
+
+.sf-item {
+    display: grid;
+    grid-template-columns: subgrid;
+    border-top: 1px solid var(--border-muted);
+}
+
+.sf-row {
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    padding-block: var(--space-6);
+    transition: background 0.12s;
+}
+
+.sf-row > :first-child {
+    padding-left: var(--space-10);
+}
+
+.sf-row > :last-child {
+    padding-right: var(--space-10);
+}
+
+/* The header strip is a `list-head`, a subgrid of the table like a row. A subgrid's side
+   padding insets its edge cells as a row's first and last cells do, so the inset stands in
+   for that padding. The rule under it replaces the first item's top divider. */
+.sf-list-head {
+    --list-head-inset: var(--space-10);
+
+    display: grid;
+    grid-template-columns: subgrid;
+}
+
+.sf-list-head-check {
+    display: flex;
+}
+
+.sf-list-head + .sf-item {
+    border-top: 0;
+}
+
+/* The size header's two sorts sit over the figures and the ratio, inside the cell's padding. */
+.sf-size-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 var(--space-10);
+}
+
+.sf-actions-head {
+    text-align: right;
+}
+
+/* A sortable header. Its arrow shows only when the rows are out of the default order. */
+.sf-sort {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+}
+
+.sf-sort:hover,
+.sf-sort[class*="is-sorted-"] {
+    color: var(--text-emphasis);
+}
+
+.sf-sort-arrow {
+    color: var(--accent-icon);
+}
+
+.sf-sort.is-sorted-asc .sf-sort-arrow::before {
+    margin-left: var(--space-2);
+    content: "\2191";
+}
+
+.sf-sort.is-sorted-desc .sf-sort-arrow::before {
+    margin-left: var(--space-2);
+    content: "\2193";
+}
+
+.sf-item > .sf-row:hover {
+    background: var(--bg-hover);
+}
+
+.sf-item.is-selected > .sf-row {
+    background: var(--bg-selected);
+}
+
+.sf-item.is-selected > .sf-row:hover {
+    background: var(--bg-selected-hover);
+}
+
+.sf-item.is-open > .sf-row {
+    background: var(--bg-hover);
+}
+
+.sf-item.is-accepting {
+    opacity: 0.55;
+}
+
+.sf-check {
+    accent-color: var(--ctl-check-accent);
+    cursor: pointer;
+}
+
+.sf-task {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.sf-task-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sf-task-name i {
+    margin-right: var(--space-3);
+    color: var(--task-user);
+    font-size: var(--text-caption);
+}
+
+.sf-task small {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+}
+
+.sf-run-link {
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px dashed var(--border);
+}
+
+/* The file: its name, and one line of chips under it. The path is the name's tooltip, so
+   the cell is two lines at most. */
+.sf-file {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.sf-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.sf-tags {
+    display: flex;
+    gap: var(--space-3);
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* Size: the original, an arrow and the output over the meter, with the ratio and the
+   difference beside them. The meter's track is the original and its fill is the output,
+   at the height of the dashboard's result bar. */
+.sf-size {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-6);
+    align-items: center;
+    padding: 0 var(--space-10);
+}
+
+.sf-size-line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-caption);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.sf-size-line b {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.sf-size-line i {
+    margin: 0 3px;
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+}
+
+.sf-size-ratio {
+    grid-row: span 2;
+    line-height: 1.2;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.sf-size-ratio strong {
+    display: block;
+    font-size: var(--text-sm);
+}
+
+.sf-size-ratio span {
+    font-size: var(--text-caption);
+    font-weight: 600;
+}
+
+.sf-size--smaller .sf-size-ratio span {
+    color: var(--accent-text);
+}
+
+.sf-size--larger .sf-size-ratio span {
+    color: var(--warning-text);
+}
+
+.sf-size--same .sf-size-ratio span {
+    color: var(--text-muted);
+}
+
+.sf-size-bar {
+    position: relative;
+}
+
+.sf-size--larger {
+    --progress-color: var(--warning);
+}
+
+.sf-size--same {
+    --progress-color: var(--accent-bg-emphasis);
+}
+
+/* The notch past the bar's end that marks an output larger than its source. It sits outside
+   the bar, whose track clips its fill. */
+.sf-size-over {
+    position: absolute;
+    top: -2px;
+    right: -5px;
+    width: 5px;
+    height: 9px;
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+    background: var(--warning);
+}
+
+/* Actions: Outputs, Changes, Accept and Reject, always in that order. */
+.sf-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
+.sf-actions > * {
+    flex-shrink: 0;
+}
+
+.sf-toggle[aria-expanded="true"] .sf-chevron {
+    transform: rotate(180deg);
+}
+
+
+/* The fold-out panels, under the row and aligned with the file column. */
+.sf-fold {
+    padding: var(--space-7) var(--space-10) var(--space-8) calc(var(--space-10) + 28px + var(--space-8));
+    border-top: 1px dashed var(--border);
+    background: var(--bg-surface);
+}
+
+.sf-fold[hidden] {
+    display: none;
+}
+
+.sf-fold-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-5);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.sf-fold-hint {
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.sf-spacer {
+    flex: 1;
+}
+
+/* Why the task was unsure of this output, above what the panel previews. */
+.sf-warnline {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-5);
+    color: var(--warning-text);
+    font-size: var(--text-caption);
+}
+
+.sf-warnline > i {
+    color: var(--warning-icon);
+}
+
+/* A split's timeline: each part's share of the original, and each cut marked and timed. */
+.sf-timeline-wrap {
+    position: relative;
+    margin-bottom: var(--space-11);
+}
+
+.sf-timeline {
+    display: flex;
+    height: 30px;
+    overflow: hidden;
+    border-radius: var(--radius-md);
+}
+
+.sf-part {
+    display: grid;
+    place-items: center;
+    color: var(--accent-content);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sf-part--odd {
+    background: var(--series-1);
+}
+
+.sf-part--even {
+    background: var(--series-2);
+}
+
+.sf-cut {
+    position: absolute;
+    top: -4px;
+    bottom: -6px;
+    width: 2px;
+    background: var(--warning);
+}
+
+.sf-cut em {
+    position: absolute;
+    top: 43px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--warning-text);
+    font-size: var(--text-caption);
+    font-style: normal;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sf-out-row {
+    display: grid;
+    grid-template-columns: 1fr 70px 70px 80px 230px;
+    gap: var(--space-6);
+    align-items: center;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.sf-out-row--head {
+    padding-top: 0;
+    border-top: 0;
+    color: var(--text-muted);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.sf-out-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sf-out-missing {
+    color: var(--danger-text);
+}
+
+.sf-out-play {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
+/* Changes: the rows are the shared change list, and an in-place subtitle shows its diff
+   under them. */
+.sf-subtitle-diff {
+    margin-top: var(--space-5);
+}
+
+.sf-foot-note {
+    margin: var(--space-5) 0 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The responsive tiers. See STYLE_GUIDELINES §12.
+
+   Compact: the action labels drop, so Outputs, Changes and Accept are icons with their
+   names in the tooltip and in aria-label, and the fixed columns narrow. */
+@media (width < 1200px) {
+    .sf-list {
+        grid-template-columns: calc(var(--space-10) + 28px) 160px minmax(0, 1fr) 240px auto;
+    }
+
+    .sf-btn-label,
+    .sf-toggle .sf-chevron {
+        display: none;
+    }
+
+    .sf-toggle,
+    .sf-accept {
+        width: var(--ctl-height-sm);
+    }
+}
+
+/* Narrow: each row restacks into a card, as the Task dashboard's history rows do. Named
+   areas state the order:
+
+       [x]  file name and chips
+       [x]  size figures and meter
+       [x]  task and when            actions
+
+   The header strip labels nothing once the columns stack, so it goes, and each row lays
+   out its own grid rather than the table's. */
+@media (width < 960px) {
+    .sf-list,
+    .sf-item {
+        display: block;
+    }
+
+    .sf-list-head {
+        display: none;
+    }
+
+    .sf-row {
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        grid-template-areas:
+            "check file file"
+            "check size size"
+            "check task actions";
+        gap: var(--space-4) var(--space-8);
+        padding: var(--space-6) var(--space-8);
+    }
+
+    .sf-row > :first-child {
+        align-self: start;
+        padding-left: 0;
+    }
+
+    .sf-row > :last-child {
+        padding-right: 0;
+    }
+
+    .sf-row > :nth-child(1) {
+        grid-area: check;
+    }
+
+    .sf-row > :nth-child(2) {
+        grid-area: task;
+    }
+
+    .sf-row > :nth-child(3) {
+        grid-area: file;
+    }
+
+    .sf-row > :nth-child(4) {
+        grid-area: size;
+    }
+
+    .sf-row > :nth-child(5) {
+        grid-area: actions;
+    }
+
+    /* The size reads as one line across the card: the figures, the meter, the ratio. It
+       starts under the file name, so the column's side padding goes. */
+    .sf-size {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: "line meter ratio";
+        gap: var(--space-6);
+        padding: 0;
+    }
+
+    .sf-size-line {
+        grid-area: line;
+    }
+
+    .sf-size-bar {
+        grid-area: meter;
+    }
+
+    .sf-size-ratio {
+        display: flex;
+        grid-area: ratio;
+        align-items: baseline;
+        gap: var(--space-3);
+    }
+
+    .sf-fold {
+        padding-inline: var(--space-8);
+    }
+
+    .sf-head {
+        flex-wrap: wrap;
+    }
+}

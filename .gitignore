@@ -1,0 +1,134 @@
+# Installed dependencies.
+vendor/
+node_modules/
+composer.phar
+
+# What the tests and the linters write. /phpunit.xml overrides phpunit.xml.dist on one machine.
+/coverage/
+playwright-report/
+test-results/
+.phpunit.cache/
+phpunit-debug.log
+.phpunit.result.cache
+/phpunit.xml
+.eslintcache
+.stylelintcache
+npm-debug.log*
+
+# Credentials. No file under these names belongs in the repository.
+/config.json
+/auth.json
+.env
+.env.*
+!.env.example
+provider-keys.json
+*.p12
+*.pfx
+*.p8
+*.key
+*.pem
+secret-*.asc
+revocation-*.asc
+
+# What an editor or an operating system leaves behind. .idea/ and .vscode/ hold files of one
+# machine or user.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Notes for one person, such as CLAUDE.local.md.
+*.local.md
+
+# The app's runtime folder is under the data root. An older checkout left one at the
+# repository root.
+/runtime/
+
+# The help pages, which `php tools/build-help.php --out=help` builds from site/content/ and
+# every package builds again. See docs/HELP_PAGES.md.
+/help/
+
+# The commit and commit count this tree is on, which deploy/git-hooks/write-commit-stamp.sh
+# writes and App\Core\Lifecycle\CommitStamp reads. A committed stamp would name the commit
+# before its own.
+/.commit-stamp
+
+# The app's data root, `<app>/data` unless TABULARR_DATA_DIR names another. It holds config.json with
+# live credentials, the databases, logs, and backups. See docs/DATA_DIRECTORY.md.
+/data/
+
+# A config.json left here seeds a new data root once, and it holds API keys and the Mercure
+# secrets. See AppDataRoot::seedTemplatePath().
+src/Config/config.json
+
+# A worktree's scratch, such as database copies and throwaway data roots. The whole folder is
+# ignored, because a throwaway data root holds a real config.json.
+var/local/
+var/visual-regression/
+var/visual-regression-*/
+
+# PHP CS Fixer's result cache. A personal .php-cs-fixer.php overrides the shared config.
+var/cache/
+/.php-cs-fixer.php
+
+# What an interrupted visual suite run leaves. See docs/TESTING.md "The visual suite".
+var/visual-server.log
+var/visual-server-*.log
+var/visual-chrome-temp/
+
+# Worktree checkouts under the repository root. Each is a second copy of the tree.
+.worktrees/
+
+# The local state of coding assistants.
+.agents/
+.ai/
+**/.claude/*
+!/.claude/launch.json
+.codex/
+.continue/
+
+# The Windows service rendered for one machine, with its absolute paths. install-service.ps1
+# writes it.
+deploy/windows/service/
+
+# Build output and fetched build inputs. Each build writes its own again.
+deploy/windows/installer/stage/
+deploy/windows/installer/dist/
+deploy/windows/installer/dist-check/
+deploy/windows/installer/build-cache/
+deploy/windows/shell/dist/
+deploy/windows/sqlite/build-cache/
+deploy/linux/dist/
+deploy/debian/dist/
+deploy/rpm/dist/
+deploy/arch/dist/
+deploy/macos/dist/
+deploy/macos/build-cache/
+deploy/notices/dist/
+deploy/docker/dist/
+
+# The rendered Caddyfile holds both Mercure signing keys. `php bin/render-caddyfile.php --write`
+# renders it into the data root from Caddyfile.template. TrackedFilesCarryNoSecretsTest fails
+# when one is tracked.
+/Caddyfile
+runtime/Caddyfile
+
+# Python bytecode. Importing a script as a module leaves a `__pycache__/` behind next to it.
+__pycache__/
+*.pyc
+
+# Rotated-log archives at the repository root, which a mutated path in src/Core/Logging writes.
+# See trap 18 of docs/TESTING.md "Mutation testing traps".
+/*.gz
+/.*.gz
+
+# The website's release trees and their installed packages. site/bin/build-release.php writes them.
+site/vendor/
+site/build/
+# The preset website's built trees. presets/bin/build.php writes them.
+presets/build/
+# The feedback website's built trees and its local mail. feedback/bin/build.php writes the first.
+feedback/build/

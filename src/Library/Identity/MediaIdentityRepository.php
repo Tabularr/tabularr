@@ -1,0 +1,1757 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Identity;
+
+use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\PathScopeColumn;
+use App\Core\Database\PathScopeCondition;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlIdentifier;
+use App\Core\Database\SqliteBinder;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatement;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+use App\Core\Utils\TitleNormalizer;
+use App\Library\ValueObjects\TitleMetadata;
+
+/**
+ * Owns the durable media-identity chain, which runs media_titles, media_volumes, media_entries,
+ * media_entry_items and media_items.
+ *
+ * These rows are kept indefinitely even when no live file references them. See
+ * `docs/MEDIA_IDENTITY.md`. This repository finds or creates each layer and links entries to
+ * items. It never deletes identity as a side effect of a scan or a missing file.
+ * {@see MediaIdentityPurgeRepository} holds the orphan deletes that only the user-confirmed
+ * purge invokes.
+ */
+class MediaIdentityRepository
+{
+    /**
+     * The extra item a file row is on, with the item's key and its title's path. `NOT INDEXED`
+     * keeps the planner from reading the small partial index of every extra once for each file a
+     * move takes, so it seeks the file's row and then its item by the item's own key.
+     */
+    public const string EXTRA_KEY_OF_FILE_SQL = "SELECT mi.id, mi.extra_key, mt.title_path
+               FROM media_files mf
+               JOIN media_items mi NOT INDEXED ON mi.id = mf.media_item_id
+               JOIN media_titles mt ON mt.id = mi.media_title_id
+              WHERE mf.id = :file_id AND mi.kind = '" . MediaItemKind::EXTRA . "'";
+
+    private readonly SqliteConnection $db;
+    private readonly SqliteStatementRunner $sqliteStatementRunner;
+
+    public function __construct(MainDatabase $mainDatabase, private readonly LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $this->db = $mainDatabase->getDb();
+        $policy = SqliteRetryPolicy::defaultWrite();
+        $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, $policy);
+    }
+
+    /**
+     * The titles under `$directory`, counted by their `media_titles.kind`, as [kind => count].
+     *
+     * @return Result<array<string, int>>
+     */
+    public function countTitlesByKindUnder(string $directory): Result
+    {
+        $normalized = PathNormalizer::normalize($directory);
+        [$lo, $hi] = PathNormalizer::prefixRange($normalized);
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT kind, COUNT(*) AS titles FROM media_titles
+             WHERE (title_path >= :lo AND title_path < :hi) OR title_path = :eq
+             GROUP BY kind',
+            [':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT], ':eq' => [$normalized, SQLITE3_TEXT]],
+            'countTitlesByKindUnder',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return Result::databaseFailure('countTitlesByKindUnder failed: ' . $fetchResult->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $counts = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $counts[RowCast::string($row['kind'] ?? null)] = RowCast::int($row['titles'] ?? null);
+        }
+
+        return Result::successWithArray($counts, '', LogLevel::Debug);
+    }
+
+    /**
+     * The `media_items` row, null for an unknown id, or a failure when the database did not
+     * answer, so a caller never reads a failed read as an item that is not there.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function findMediaItemById(int $mediaItemId): Result
+    {
+        return $this->sqliteStatementRunner->fetchOne(
+            'SELECT * FROM media_items WHERE id = :id',
+            [':id' => [$mediaItemId, SQLITE3_INTEGER]],
+            'findMediaItemById',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The `media_titles` row with its `media_title_details` values, null for an unknown id, or a
+     * failure when the database did not answer.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function findTitleById(int $titleId): Result
+    {
+        return $this->sqliteStatementRunner->fetchOne(
+            'SELECT mt.*, mtd.release_date, mtd.original_language, mtd.status, mtd.duration,
+                    mtd.certification, mtd.genres_json, mtd.studio, mtd.rating_imdb, mtd.rating_tmdb,
+                    mtd.rating_rt_critic, mtd.rating_rt_audience, mtd.rating_metacritic, mtd.release_kind,
+                    mtd.summary_id, mtd.tagline, mtd.original_title, mtd.countries_json, mtd.collection,
+                    mtd.first_source, mtd.metadata_choices_json
+               FROM media_titles mt
+               LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id
+              WHERE mt.id = :id',
+            [':id' => [$titleId, SQLITE3_INTEGER]],
+            'findTitleById',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The name and folder of each title, by id, with an unknown id left out. A failed read is a
+     * failure rather than fewer titles, because a caller that lists the titles to delete would
+     * otherwise drop the ones it could not read.
+     *
+     * @param list<int> $titleIds
+     * @return Result<array<int, array{title: string, title_path: string}>>
+     */
+    public function findTitleNamesByIds(array $titleIds): Result
+    {
+        $titles = [];
+        foreach (array_chunk(array_values(array_unique($titleIds)), SettingsRegistry::METADATA_MERGE_CHUNK) as $chunk) {
+            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            $result = $this->sqliteStatementRunner->fetchAll(
+                'SELECT id, title, title_path FROM media_titles WHERE id IN (' . $in->sql . ')',
+                $in->bindings,
+                'findTitleNamesByIds',
+                LogCategory::forClass(self::class),
+            );
+            if ($result->isFailure()) {
+                return $result;
+            }
+            foreach ($result->getValue() as $row) {
+                $titles[RowCast::int($row['id'] ?? null)] = [
+                    'title' => RowCast::string($row['title'] ?? null),
+                    'title_path' => RowCast::string($row['title_path'] ?? null),
+                ];
+            }
+        }
+
+        return Result::successWithArray($titles);
+    }
+
+    /**
+     * The `media_entries` row, null for an unknown id, or a failure when the database did not
+     * answer.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function findEntryById(int $entryId): Result
+    {
+        return $this->sqliteStatementRunner->fetchOne(
+            'SELECT * FROM media_entries WHERE id = :id',
+            [':id' => [$entryId, SQLITE3_INTEGER]],
+            'findEntryById',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The season and episode number behind each entry id, in one statement.
+     *
+     * The mixed-attribute finders label every file in a batch, and reading it through
+     * findEntryById() plus findVolumeById() costs two statements per file.
+     *
+     * @param list<int> $entryIds
+     * @return array<int, array{season: int, episode: int}>
+     */
+    public function findSeasonEpisodeByEntryIds(array $entryIds): array
+    {
+        $ids = array_values(array_unique(array_filter($entryIds, static fn(int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+
+        $in = SqlFragment::placeholders($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+
+        $fetchResult = $this->sqliteStatementRunner->fetchAll(
+            'SELECT me.id, me.number AS episode, mv.number AS season
+               FROM media_entries me
+               JOIN media_volumes mv ON mv.id = me.media_volume_id
+              WHERE me.id IN (' . $in->sql . ')
+                AND me.number IS NOT NULL
+                AND mv.number IS NOT NULL',
+            $in->bindings,
+            'findSeasonEpisodeByEntryIds',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return [];
+        }
+
+        $pairs = [];
+        foreach ($fetchResult->getValue() as $row) {
+            $pairs[RowCast::int($row['id'] ?? 0)] = [
+                'season'  => RowCast::int($row['season'] ?? 0),
+                'episode' => RowCast::int($row['episode'] ?? 0),
+            ];
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * The `media_volumes` row, null for an unknown id, or a failure when the database did not
+     * answer.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function findVolumeById(int $volumeId): Result
+    {
+        return $this->sqliteStatementRunner->fetchOne(
+            'SELECT * FROM media_volumes WHERE id = :id',
+            [':id' => [$volumeId, SQLITE3_INTEGER]],
+            'findVolumeById',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The id of the title stored at `$titlePath` as `['id' => int]`, null when none is, or a
+     * failure when the database did not answer, so a scan never takes a failed read for a
+     * folder no title holds and makes a second title for it.
+     *
+     * @return Result<array<string, mixed>|null>
+     */
+    public function findTitleByPath(string $titlePath): Result
+    {
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id FROM media_titles WHERE title_path = :title_path',
+            [':title_path' => [$titlePath, SQLITE3_TEXT]],
+            'findTitleByPath',
+            LogCategory::forClass(self::class),
+        );
+        $row = $fetchResult->isSuccess() ? $fetchResult->getValue() : null;
+        if ($row !== null) {
+            $this->logger->debug('Found existing media_title id=' . RowCast::string($row['id']) . ' for: ' . basename($titlePath), LogCategory::forClass(self::class));
+        }
+
+        return $fetchResult;
+    }
+
+    /** @return Result<int> */
+    public function createTitle(TitleMetadata $metadata, string $now): Result
+    {
+        $this->logger->verbose('Creating new media_title: "' . $metadata->getTitle() . '" path=' . $metadata->getTitlePath(), LogCategory::forClass(self::class));
+
+        // The slug is media-manager-specific and lives on the mediamanager_titles satellite, because the
+        // canonical media_titles row carries only source-neutral fields.
+        $stmt = $this->db->prepare(
+            'INSERT INTO media_titles (title, title_normalized, title_path, release_year, tvdb_id, tmdb_id, kind, artist, created_at, updated_at)
+             VALUES (:title, :title_normalized, :title_path, :release_year, :tvdb_id, :tmdb_id, :kind, :artist, :created_at, :updated_at)',
+        );
+        if ($stmt === false) {
+            $this->logger->error('createTitle prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return Result::databaseFailure('createTitle prepare failed: ' . $this->db->lastErrorMsg());
+        }
+
+        $stmt->bindValue(':title', $metadata->getTitle(), SQLITE3_TEXT);
+        $stmt->bindValue(':title_normalized', TitleNormalizer::normalize($metadata->getTitle()), SQLITE3_TEXT);
+        $stmt->bindValue(':title_path', $metadata->getTitlePath(), SQLITE3_TEXT);
+        $this->bindIntOrNull($stmt, ':release_year', $metadata->getReleaseYear());
+        $this->bindIntOrNull($stmt, ':tvdb_id', $metadata->getTvdbId());
+        $this->bindIntOrNull($stmt, ':tmdb_id', $metadata->getTmdbId());
+        SqliteBinder::bindTextOrNull($stmt, ':kind', $metadata->getKind());
+        // The scan-time fallback artist, for depth-2 music. The merge layer picks the
+        // winner.
+        SqliteBinder::bindTextOrNull($stmt, ':artist', $metadata->getArtist());
+        $stmt->bindValue(':created_at', $now, SQLITE3_TEXT);
+        $stmt->bindValue(':updated_at', $now, SQLITE3_TEXT);
+        $write = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'createTitle', LogCategory::forClass(self::class));
+        if ($write->isFailure()) {
+            return $write;
+        }
+
+        $id = (int) $this->db->lastInsertRowID();
+        $this->logger->debug('Created media_title id=' . $id, LogCategory::forClass(self::class));
+
+        return Result::successWithInt($id);
+    }
+
+    /**
+     * The paths of the titles of `$kind` stored under another folder of the same name as
+     * `$titlePath`'s, carrying the TheTVDB or TMDB id that name carries. At most two come back,
+     * because a caller acts only on a single one.
+     *
+     * @return Result<array<int, string>> title id to its stored title path
+     */
+    public function findTitlesInFolderOfSameName(string $titlePath, string $kind, ?int $tvdbId, ?int $tmdbId): Result
+    {
+        $suffix = '/' . basename($titlePath);
+        $fetch = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id, title_path FROM media_titles
+              WHERE (tvdb_id = :tvdb_id OR tmdb_id = :tmdb_id)
+                AND kind = :kind
+                AND title_path <> :title_path
+                AND substr(title_path, -length(:suffix)) = :suffix
+              ORDER BY id
+              LIMIT 2',
+            [
+                ':tvdb_id'    => [$tvdbId, $tvdbId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':tmdb_id'    => [$tmdbId, $tmdbId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':kind'       => [$kind, SQLITE3_TEXT],
+                ':title_path' => [$titlePath, SQLITE3_TEXT],
+                ':suffix'     => [$suffix, SQLITE3_TEXT],
+            ],
+            'findTitlesInFolderOfSameName',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return $fetch;
+        }
+
+        $paths = [];
+        foreach ($fetch->getValue() as $row) {
+            $paths[RowCast::int($row['id'] ?? null)] = RowCast::string($row['title_path'] ?? null);
+        }
+
+        return Result::successWithArray($paths);
+    }
+
+    /**
+     * The paths of the titles of `$kind` stored at another folder than `$titlePath` that carry
+     * this TheTVDB or TMDB id and hold a media manager row. At most `$limit` come back.
+     *
+     * @return Result<array<int, string>> title id to its stored title path
+     */
+    public function findHeldTitlesWithId(string $titlePath, string $kind, ?int $tvdbId, ?int $tmdbId, int $limit): Result
+    {
+        if ($tvdbId === null && $tmdbId === null) {
+            return Result::successWithArray([]);
+        }
+
+        return self::titlePathsById($this->sqliteStatementRunner->fetchAll(
+            'SELECT t.id, t.title_path FROM media_titles t
+              WHERE (t.tvdb_id = :tvdb_id OR t.tmdb_id = :tmdb_id)
+                AND t.kind = :kind
+                AND t.title_path <> :title_path
+                AND EXISTS (SELECT 1 FROM mediamanager_titles mt WHERE mt.media_title_id = t.id)
+              ORDER BY t.id
+              LIMIT :limit',
+            [
+                ':tvdb_id'    => [$tvdbId, $tvdbId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':tmdb_id'    => [$tmdbId, $tmdbId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':kind'       => [$kind, SQLITE3_TEXT],
+                ':title_path' => [$titlePath, SQLITE3_TEXT],
+                ':limit'      => [$limit, SQLITE3_INTEGER],
+            ],
+            'findHeldTitlesWithId',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /**
+     * The paths of the titles of `$kind` whose folder carries one of these names and that hold a
+     * media manager row. It reads every title of the kind once, about 70 ms on production's
+     * copy of 2026-11-19, so a caller asks once for all its names.
+     *
+     * @param list<string> $folderNames
+     * @return Result<array<int, string>> title id to its stored title path
+     */
+    public function findHeldTitlesInFoldersNamed(array $folderNames, string $kind): Result
+    {
+        $names = Json::encodeStored(array_values(array_unique($folderNames)));
+        if ($folderNames === [] || $names === null) {
+            return Result::successWithArray([]);
+        }
+
+        // The expression is the path's last segment: rtrim() strips the name, leaving the
+        // parent with its slash, and replace() removes that parent.
+        return self::titlePathsById($this->sqliteStatementRunner->fetchAll(
+            "SELECT t.id, t.title_path FROM media_titles t
+              WHERE t.kind = :kind
+                AND replace(t.title_path, rtrim(t.title_path, replace(t.title_path, '/', '')), '')
+                    IN (SELECT value FROM json_each(:names))
+                AND EXISTS (SELECT 1 FROM mediamanager_titles mt WHERE mt.media_title_id = t.id)
+              ORDER BY t.id",
+            [
+                ':kind'  => [$kind, SQLITE3_TEXT],
+                ':names' => [$names, SQLITE3_TEXT],
+            ],
+            'findHeldTitlesInFoldersNamed',
+            LogCategory::forClass(self::class),
+        ));
+    }
+
+    /**
+     * @param Result<list<array<string, mixed>>> $fetch
+     * @return Result<array<int, string>> title id to its stored title path
+     */
+    private static function titlePathsById(Result $fetch): Result
+    {
+        if ($fetch->isFailure()) {
+            return $fetch;
+        }
+
+        $paths = [];
+        foreach ($fetch->getValue() as $row) {
+            $paths[RowCast::int($row['id'] ?? null)] = RowCast::string($row['title_path'] ?? null);
+        }
+
+        return Result::successWithArray($paths);
+    }
+
+    /**
+     * Gives title `$mediaTitleId` the name `$name` while it still holds `$pathName`, the name its
+     * path gave it, so a name a source or a person gave it stays. Its normalized name follows, which
+     * title lookups and search read.
+     *
+     * @return Result<int> rows changed, 0 when the title holds another name
+     */
+    public function renameTitleNamedByItsPath(int $mediaTitleId, string $pathName, string $name, string $now): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_titles SET title = :name, title_normalized = :normalized, updated_at = :now
+              WHERE id = :id AND title = :path_name AND title <> :name',
+            [
+                ':name'       => [$name, SQLITE3_TEXT],
+                ':normalized' => [TitleNormalizer::normalize($name), SQLITE3_TEXT],
+                ':now'        => [$now, SQLITE3_TEXT],
+                ':id'         => [$mediaTitleId, SQLITE3_INTEGER],
+                ':path_name'  => [$pathName, SQLITE3_TEXT],
+            ],
+            'renameTitleNamedByItsPath',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Points a title at another folder. Every row on the title keys on its id, so its items,
+     * entries, tags and satellite rows go with it.
+     *
+     * @return Result<int> rows changed
+     */
+    public function moveTitleToPath(int $mediaTitleId, string $titlePath, string $now): Result
+    {
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_titles SET title_path = :title_path, updated_at = :now WHERE id = :id',
+            [
+                ':title_path' => [$titlePath, SQLITE3_TEXT],
+                ':now'        => [$now, SQLITE3_TEXT],
+                ':id'         => [$mediaTitleId, SQLITE3_INTEGER],
+            ],
+            'moveTitleToPath',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The media_volumes row for a title id and a number, or null when there is none.
+     *
+     * NULL is matched explicitly, because SQLite's UNIQUE constraint treats NULLs as distinct,
+     * and one shared NULL-number volume per title is what an unknown ordinal resolves to.
+     *
+     * A companion file reads this rather than {@see findOrCreateMediaVolume()}, because a file
+     * that carries no media may join an episode or a track that exists and may never mint one.
+     *
+     * @return Result<int|null>
+     */
+    public function findMediaVolume(int $mediaTitleId, ?int $number): Result
+    {
+        if ($mediaTitleId < 1) {
+            return Result::successWithNullableInt(null);
+        }
+
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id FROM media_volumes
+             WHERE media_title_id = :media_title_id
+               AND ((number IS NULL AND :number IS NULL) OR number = :number)',
+            [
+                ':media_title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':number'         => [$number, $number === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+            ],
+            'findMediaVolume',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return Result::databaseFailure($fetchResult->getMessage());
+        }
+        $row = $fetchResult->getValue();
+
+        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id']));
+    }
+
+    /**
+     * Finds or creates the media_volumes row for a title id and a number, where the number is
+     * the season or disc ordinal. NULL means the ordinal is unknown and gives one shared
+     * NULL-number group per title.
+     */
+    public function findOrCreateMediaVolume(int $mediaTitleId, ?int $number, string $now): int
+    {
+        $existing = $this->findMediaVolume($mediaTitleId, $number);
+        if ($existing->isFailure()) {
+            return 0;
+        }
+        $existingId = $existing->getValue();
+        if ($existingId !== null) {
+            return $existingId;
+        }
+
+        $insert = $this->db->prepare(
+            'INSERT INTO media_volumes (media_title_id, number, name, created_at, updated_at)
+             VALUES (:media_title_id, :number, NULL, :created_at, :updated_at)',
+        );
+        if ($insert === false) {
+            $this->logger->error('findOrCreateMediaVolume insert prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return 0;
+        }
+        $insert->bindValue(':media_title_id', $mediaTitleId, SQLITE3_INTEGER);
+        SqliteBinder::bindIntOrNull($insert, ':number', $number);
+        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
+        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
+        if ($this->sqliteStatementRunner->executeWrite($insert, 'findOrCreateMediaVolume insert', LogCategory::forClass(self::class)) === false) {
+            // A concurrent creator may have won the unique-key race, so this re-reads before
+            // reporting failure and identity creation stays stable.
+            $winner = $this->findMediaVolume($mediaTitleId, $number);
+            if ($winner->isFailure()) {
+                return 0;
+            }
+
+            return $winner->getValue() ?? 0;
+        }
+
+        $id = (int) $this->db->lastInsertRowID();
+        $this->logger->debug('Created media_volume id=' . $id . ' (number=' . ($number ?? 'NULL') . ')', LogCategory::forClass(self::class));
+
+        return $id;
+    }
+
+    /**
+     * The media_entries row for a volume id and a leaf ordinal, or null when there is none.
+     *
+     * A companion file reads this rather than {@see findOrCreateMediaEntry()}, for the reason
+     * {@see findMediaVolume()} gives.
+     *
+     * @return Result<int|null>
+     */
+    public function findMediaEntry(int $mediaVolumeId, ?int $number): Result
+    {
+        if ($number === null || $mediaVolumeId < 1) {
+            return Result::successWithNullableInt(null);
+        }
+
+        $fetchResult = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id FROM media_entries
+             WHERE media_volume_id = :media_volume_id AND number = :number',
+            [':media_volume_id' => [$mediaVolumeId, SQLITE3_INTEGER], ':number' => [$number, SQLITE3_INTEGER]],
+            'findMediaEntry',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetchResult->isFailure()) {
+            return Result::databaseFailure($fetchResult->getMessage());
+        }
+        $row = $fetchResult->getValue();
+
+        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id']));
+    }
+
+    /**
+     * Finds or creates the media_entries row, which is the episode or track leaf, for a volume
+     * id and a number under a title id. It returns null when the leaf ordinal is unknown, and the
+     * caller then gives the file a dedicated item.
+     *
+     * The name, runtime and release_date columns are left null, because the Servarr and Plex
+     * syncs populate them later. media_title_id is denormalized from the group.
+     */
+    public function findOrCreateMediaEntry(int $mediaTitleId, int $mediaVolumeId, ?int $number, string $now): ?int
+    {
+        if ($number === null || $mediaVolumeId < 1) {
+            return null;
+        }
+
+        $existing = $this->findMediaEntry($mediaVolumeId, $number);
+        if ($existing->isFailure()) {
+            return null;
+        }
+        $existingId = $existing->getValue();
+        if ($existingId !== null) {
+            $this->logger->debug('Reusing existing media_entry id=' . $existingId, LogCategory::forClass(self::class));
+            return $existingId;
+        }
+
+        $insert = $this->db->prepare(
+            'INSERT INTO media_entries (media_volume_id, media_title_id, number, name, created_at, updated_at)
+             VALUES (:media_volume_id, :media_title_id, :number, NULL, :created_at, :updated_at)',
+        );
+        if ($insert === false) {
+            $this->logger->error('findOrCreateMediaEntry insert prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return null;
+        }
+        $insert->bindValue(':media_volume_id', $mediaVolumeId, SQLITE3_INTEGER);
+        $insert->bindValue(':media_title_id', $mediaTitleId, SQLITE3_INTEGER);
+        $insert->bindValue(':number', $number, SQLITE3_INTEGER);
+        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
+        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
+        if ($this->sqliteStatementRunner->executeWrite($insert, 'findOrCreateMediaEntry insert', LogCategory::forClass(self::class)) === false) {
+            $winner = $this->findMediaEntry($mediaVolumeId, $number);
+            if ($winner->isFailure()) {
+                return null;
+            }
+
+            return $winner->getValue();
+        }
+
+        $id = (int) $this->db->lastInsertRowID();
+        $this->logger->debug('Created media_entry id=' . $id, LogCategory::forClass(self::class));
+
+        return $id;
+    }
+
+    /**
+     * Writes the canonical anime absolute ordinal for one entry.
+     *
+     * A filename parse uses the null-only form, while a Sonarr sync writes whatever Sonarr holds.
+     * Both write only a number the entry does not hold already, because every media manager sync
+     * sends each episode's number again, and a library scan whose episodes did not change writes
+     * nothing.
+     *
+     * @return Result<null>
+     */
+    public function setMediaEntryAbsoluteNumber(
+        int $mediaEntryId,
+        ?int $absoluteNumber,
+        bool $onlyIfNull,
+    ): Result {
+        if ($mediaEntryId < 1 || ($absoluteNumber !== null && $absoluteNumber < 1)) {
+            return Result::invalidArgumentFailure('Entry ID and absolute number must be positive.', LogLevel::Error)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $stmt = $onlyIfNull
+            ? $this->db->prepare(
+                'UPDATE media_entries SET absolute_number = :absolute_number
+                 WHERE id = :id AND absolute_number IS NULL AND :absolute_number IS NOT NULL',
+            )
+            : $this->db->prepare(
+                'UPDATE media_entries SET absolute_number = :absolute_number
+                 WHERE id = :id AND absolute_number IS NOT :absolute_number',
+            );
+        if ($stmt === false) {
+            return Result::databaseFailure(
+                'Could not prepare media entry absolute number update: ' . $this->db->lastErrorMsg(),
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        SqliteBinder::bindIntOrNull($stmt, ':absolute_number', $absoluteNumber);
+        $stmt->bindValue(':id', $mediaEntryId, SQLITE3_INTEGER);
+        if ($this->sqliteStatementRunner->executeWrite(
+            $stmt,
+            'setMediaEntryAbsoluteNumber',
+            LogCategory::forClass(self::class),
+        ) === false) {
+            return Result::databaseFailure(
+                'Could not update media entry absolute number: ' . $this->db->lastErrorMsg(),
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Absolute number updated.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<null> */
+    public function linkEntryToItem(int $mediaEntryId, int $mediaItemId, int $mediaTitleId, int $position, string $now): Result
+    {
+        if ($mediaEntryId < 1 || $mediaItemId < 1 || $mediaTitleId < 1 || $position < 1) {
+            return Result::invalidArgumentFailure('Entry/item link values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $stmt = $this->db->prepare(
+            'INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
+             VALUES (:entry_id, :item_id, :title_id, :position, :created_at)',
+        );
+        if ($stmt === false) {
+            return Result::databaseFailure('Could not prepare entry/item link: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $stmt->bindValue(':entry_id', $mediaEntryId, SQLITE3_INTEGER);
+        $stmt->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
+        $stmt->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
+        $stmt->bindValue(':position', $position, SQLITE3_INTEGER);
+        $stmt->bindValue(':created_at', $now, SQLITE3_TEXT);
+        if ($stmt->execute() === false) {
+            return Result::databaseFailure('Could not insert entry/item link: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Entry/item link created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Points an item at exactly this ordered entry set, and marks it `entry` for holding one.
+     *
+     * The `kind` write is part of the rule rather than bookkeeping. Every item a
+     * `media_entry_items` row names is {@see MediaItemKind::ENTRY}, and this is the one
+     * runtime path that links an entry to an item that already exists. Without the write a
+     * tag refinement leaves an
+     * item carrying an entry and marked `dedicated`, so a fresh install never has the column
+     * right and a migrated one loses it at the first refinement. A lab scan of 165 files
+     * produced 20 such rows.
+     *
+     * @param list<int> $orderedEntryIds
+     * @return Result<null>
+     */
+    public function replaceItemEntryLinks(int $mediaItemId, int $mediaTitleId, array $orderedEntryIds, string $now): Result
+    {
+        if ($mediaItemId < 1 || $mediaTitleId < 1 || $orderedEntryIds === [] || count($orderedEntryIds) !== count(array_unique($orderedEntryIds))) {
+            return Result::invalidArgumentFailure('Entry link list must be non-empty and unique.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        if (array_filter($orderedEntryIds, static fn(int $id): bool => $id < 1) !== []) {
+            return Result::invalidArgumentFailure('Entry link IDs must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $entryPlaceholders = [];
+        $entryBindings = [':title_id' => [$mediaTitleId, SQLITE3_INTEGER]];
+        foreach (array_values($orderedEntryIds) as $index => $entryId) {
+            $placeholder = ':entry_' . $index;
+            $entryPlaceholders[] = $placeholder;
+            $entryBindings[$placeholder] = [$entryId, SQLITE3_INTEGER];
+        }
+        /* sql-identifier: a run of named placeholders, one per bound id */
+        $countResult = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(*) FROM media_entries WHERE media_title_id = :title_id AND id IN (' . implode(',', $entryPlaceholders) . ')',
+            $entryBindings,
+            'validate entry titles',
+            LogCategory::forClass(self::class),
+        );
+        if ($countResult->isFailure() || $countResult->getValue() !== count($orderedEntryIds)) {
+            return Result::invalidArgumentFailure('Entry/item links must belong to the supplied title.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->withSavepoint('sp_replace_item_entry_links', function () use ($mediaItemId, $mediaTitleId, $orderedEntryIds, $now): Result {
+            $delete = $this->db->prepare('DELETE FROM media_entry_items WHERE media_item_id = :item_id');
+            if ($delete === false) {
+                return Result::databaseFailure('Could not prepare old link deletion: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            $delete->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
+            if ($delete->execute() === false) {
+                return Result::databaseFailure('Could not delete old entry links: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            foreach (array_values($orderedEntryIds) as $index => $entryId) {
+                $link = $this->linkEntryToItem($entryId, $mediaItemId, $mediaTitleId, $index + 1, $now);
+                if ($link->isFailure()) {
+                    return $link;
+                }
+            }
+
+            // The item now holds entries, so it is an entry item. The guard keeps this off the
+            // rows findOrCreateEntryItem() already stamped, where it would only move
+            // updated_at.
+            $kind = $this->db->prepare(
+                'UPDATE media_items SET kind = :kind, updated_at = :updated_at
+                  WHERE id = :item_id AND kind <> :kind',
+            );
+            if ($kind === false) {
+                return Result::databaseFailure('Could not prepare item kind update: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            $kind->bindValue(':kind', MediaItemKind::ENTRY, SQLITE3_TEXT);
+            $kind->bindValue(':updated_at', $now, SQLITE3_TEXT);
+            $kind->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
+            if ($kind->execute() === false) {
+                return Result::databaseFailure('Could not mark item as an entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+
+            return Result::success('Entry links replaced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        });
+    }
+
+    /**
+     * Runs $work inside a re-entrant SAVEPOINT, so the enclosed item and link writes commit or
+     * roll back as one unit whether or not a caller's transaction is already open. SQLite forbids
+     * a nested `BEGIN IMMEDIATE`, and the identity resolver runs inside the scanner's write
+     * transaction, where SAVEPOINTs nest cleanly. $work reports a logical failure by returning a
+     * failed Result, which triggers a `ROLLBACK TO` so no partial identity survives.
+     *
+     * @param callable(): Result<null> $work
+     * @return Result<null>
+     */
+    private function withSavepoint(string $name, callable $work): Result
+    {
+        // A savepoint name is an identifier. Every caller passes a literal, and quoting
+        // it says so in the type rather than leaving the reader to check each one.
+        $savepoint = SqlIdentifier::quote($name);
+        if ($this->db->exec('SAVEPOINT ' . $savepoint) === false) {
+            return Result::databaseFailure('Could not open savepoint ' . $name . ': ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $result = $work();
+        if ($result->isFailure()) {
+            $this->db->exec('ROLLBACK TO ' . $savepoint);
+            $this->db->exec('RELEASE ' . $savepoint);
+            return $result;
+        }
+        if ($this->db->exec('RELEASE ' . $savepoint) === false) {
+            $error = $this->db->lastErrorMsg();
+            $this->db->exec('ROLLBACK TO ' . $savepoint);
+            $this->db->exec('RELEASE ' . $savepoint);
+            return Result::databaseFailure('Could not release savepoint ' . $name . ': ' . $error)->withCategory(LogCategory::forClass(self::class));
+        }
+        return $result;
+    }
+
+    /**
+     * Resolves title paths to their identity: the row id, and whether the title is music.
+     *
+     * A title's `kind` is the schema's only music discriminator, read through
+     * {@see MediaKind::fromTitleKind()}. It is the test
+     * {@see \App\MediaManager\Repositories\MediaManagerSatelliteRepository::findMusicArtistFolders()} uses.
+     *
+     * This is the wholesale music test, and the parallel-enrichment coordinator uses it only
+     * for the one case where wholesale is correct, a force-mediainfo pass. The everyday
+     * question of which albums a scan is still reading is {@see findMusicTitlesForFileIds()},
+     * because holding back every album on a scan that touched three of them costs a whole
+     * extra pass for nothing. See docs/LIBRARY_SCAN_CONTRACT.md "Fetching less is only
+     * allowed".
+     *
+     * One query serves both, because they are the same lookup. An unknown path is simply absent,
+     * because a path with no title row is not music and has no id, and creating one is not this
+     * query's job.
+     *
+     * @param list<string> $titlePaths
+     * @return Result<array<string, array{id: int, music: bool}>>
+     */
+    public function findTitleIdentitiesByPaths(array $titlePaths): Result
+    {
+        if ($titlePaths === []) {
+            return Result::successWithArray([]);
+        }
+
+        /** @var array<string, array{id: int, music: bool}> $identities */
+        $identities = [];
+        foreach (array_chunk(array_values(array_unique($titlePaths)), SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
+            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
+
+            $result = $this->sqliteStatementRunner->fetchAll(
+                'SELECT id, title_path, kind FROM media_titles WHERE title_path IN (' . $in->sql . ')',
+                $in->bindings,
+                'findTitleIdentitiesByPaths',
+                LogCategory::forClass(self::class),
+            );
+            if ($result->isFailure()) {
+                return Result::databaseFailure($result->getMessage());
+            }
+
+            foreach ($result->getValue() as $row) {
+                $path = RowCast::string($row['title_path'] ?? null);
+                $id = RowCast::int($row['id'] ?? null);
+                if ($path === '' || $id < 1) {
+                    continue;
+                }
+                $identities[$path] = ['id' => $id, 'music' => MediaKind::fromTitleKind(RowCast::nullableString($row['kind'] ?? null)) === MediaKind::Music];
+            }
+        }
+
+        return Result::successWithArray($identities);
+    }
+
+    /**
+     * Every title whose own directory is one of these directories or sits under one, which is
+     * a force pass's merge scope. No directory means no title rather than the whole library.
+     *
+     * @param list<string> $directories
+     * @return Result<list<int>>
+     */
+    public function findTitleIdsUnderPaths(array $directories): Result
+    {
+        $titleIds = [];
+        foreach (PathScopeCondition::chunks($directories, [], PathScopeColumn::TitlePath) as $scope) {
+            /* sql-identifier: the scope predicate is built by PathScopeCondition from a closed column enum, with every path bound */
+            $result = $this->sqliteStatementRunner->fetchColumnList(
+                'SELECT id FROM media_titles' . PathScopeCondition::TITLE_SCOPE_INDEX_HINT . ' WHERE (' . $scope->sql . ')',
+                $scope->bindings,
+                'findTitleIdsUnderPaths',
+                LogCategory::forClass(self::class),
+            );
+            if ($result->isFailure()) {
+                return Result::databaseFailure($result->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            foreach ($result->getValue() as $titleId) {
+                $titleIds[] = $titleId;
+            }
+        }
+
+        return Result::successWithArray(array_values(array_unique($titleIds)), 'Titles under the paths found.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The album-kind titles that own any of these files, which is a scan's deferred set.
+     *
+     * It is the narrow form of the music holdback that {@see findTitleIdentitiesByPaths()}'s
+     * `music` flag answers wholesale. See docs/LIBRARY_SCAN_CONTRACT.md "Fetching less is
+     * only allowed". Only an album whose files this scan is still going to read has unsettled
+     * inputs, because its `musicbrainz_artist_id` may not exist yet, at Lidarr tier T2, and
+     * {@see MusicTagIdentityRefiner} may still re-link its entries for the media-server track
+     * attach. An album that owns no pending file is as safe to enrich in wave 1 as video is,
+     * because its tags were read by an earlier scan and nothing this scan does will move
+     * them.
+     *
+     * It is chunked because the input is file-scale. A scan's pending-mediainfo queue runs to
+     * hundreds of thousands of ids, and an `IN ()` list past SQLite's variable ceiling fails
+     * `prepare()` with no symptom. The failure is an empty deferred set, which reads as nothing
+     * to defer and would poison every album it dropped.
+     *
+     * @param list<int> $mediaFileIds
+     * @return Result<array{ids: list<int>, paths: list<string>}>
+     */
+    public function findMusicTitlesForFileIds(array $mediaFileIds): Result
+    {
+        $ids = array_values(array_unique(array_filter(
+            $mediaFileIds,
+            static fn(int $fileId): bool => $fileId > 0,
+        )));
+        if ($ids === []) {
+            return Result::successWithArray(['ids' => [], 'paths' => []]);
+        }
+
+        /** @var array<int, string> $titles id => title_path */
+        $titles = [];
+        foreach (array_chunk($ids, SettingsRegistry::PATH_SCOPE_CHUNK_MAX_ENTRIES) as $chunk) {
+            $in = SqlFragment::placeholders(array_values($chunk), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+
+            // media_items.media_title_id is denormalized so a file-centric query stays a flat
+            // two-join reach to titles.
+            $result = $this->sqliteStatementRunner->fetchAll(
+                'SELECT DISTINCT mt.id AS id, mt.title_path AS title_path
+                   FROM media_files mf
+                   JOIN media_items mi ON mi.id = mf.media_item_id
+                   JOIN media_titles mt ON mt.id = mi.media_title_id
+                  WHERE mf.id IN (' . $in->sql . ')
+                    AND mt.kind = :kind',
+                $in->bindings + [':kind' => [MediaKind::Music->titleKind(), SQLITE3_TEXT]],
+                'findMusicTitlesForFileIds',
+                LogCategory::forClass(self::class),
+            );
+            if ($result->isFailure()) {
+                return Result::databaseFailure($result->getMessage());
+            }
+
+            foreach ($result->getValue() as $row) {
+                $id = RowCast::int($row['id'] ?? null);
+                $path = RowCast::string($row['title_path'] ?? null);
+                if ($id < 1 || $path === '') {
+                    continue;
+                }
+                $titles[$id] = $path;
+            }
+        }
+
+        return Result::successWithArray([
+            'ids' => array_values(array_map(intval(...), array_keys($titles))),
+            'paths' => array_values(array_unique($titles)),
+        ]);
+    }
+
+    /** @return Result<list<int>> */
+    public function findEntryIdsForItem(int $mediaItemId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchAll(
+            'SELECT media_entry_id FROM media_entry_items WHERE media_item_id = :item_id ORDER BY position',
+            [':item_id' => [$mediaItemId, SQLITE3_INTEGER]],
+            'findEntryIdsForItem',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $ids = [];
+        foreach ($result->getValue() as $row) {
+            $ids[] = RowCast::int($row['media_entry_id'] ?? null);
+        }
+        return Result::successWithArray($ids);
+    }
+
+    /** @return Result<list<array{id: int, number: int}>> */
+    public function findMediaEntriesForFile(int $mediaFileId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchAll(
+            'SELECT me.id, me.number
+             FROM media_files mf
+             JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id
+             JOIN media_entries me ON me.id = mei.media_entry_id
+             WHERE mf.id = :file_id
+             ORDER BY mei.position',
+            [':file_id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'findMediaEntriesForFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+
+        $entries = [];
+        foreach ($result->getValue() as $row) {
+            $entries[] = [
+                'id' => RowCast::int($row['id'] ?? null),
+                'number' => RowCast::int($row['number'] ?? null),
+            ];
+        }
+
+        return Result::successWithArray($entries);
+    }
+
+    /** @param list<int> $orderedEntryIds
+     * @return Result<int|null>
+     */
+    public function findExactItemForEntries(int $mediaTitleId, array $orderedEntryIds, int $partNumber): Result
+    {
+        if ($orderedEntryIds === [] || $partNumber < 1) {
+            return Result::successWithNullableInt(null);
+        }
+        $result = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mi.id, mei.media_entry_id, mei.position
+             FROM media_items mi
+             JOIN media_entry_items mei ON mei.media_item_id = mi.id
+             WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number
+             ORDER BY mi.id, mei.position',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':part_number' => [$partNumber, SQLITE3_INTEGER],
+            ],
+            'findExactItemForEntries',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $byItem = [];
+        foreach ($result->getValue() as $row) {
+            $id = RowCast::int($row['id'] ?? null);
+            $byItem[$id][] = RowCast::int($row['media_entry_id'] ?? null);
+        }
+        foreach ($byItem as $itemId => $entryIds) {
+            if ($entryIds === $orderedEntryIds) {
+                return Result::successWithNullableInt($itemId);
+            }
+        }
+        return Result::successWithNullableInt(null);
+    }
+
+    /**
+     * The title's own item for this part number, found or created.
+     *
+     * The lookup asks for `kind = 'title'` rather than for an item with no `media_entry_items`
+     * rows. A dedicated item, minted for primary media whose entry would not resolve, has no
+     * junction rows either, so the absence test could not tell the two apart and returned
+     * whichever had the lower id. In an unknown-type or music library that put a companion
+     * walked after a media file onto that file's identity. See {@see MediaItemKind}.
+     *
+     * @return Result<int>
+     */
+    public function findOrCreateTitleItem(int $mediaTitleId, int $partNumber, string $now): Result
+    {
+        if ($mediaTitleId < 1 || $partNumber < 1) {
+            return Result::invalidArgumentFailure('Title item values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $result = $this->sqliteStatementRunner->fetchOne(
+            'SELECT mi.id FROM media_items mi WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind ORDER BY mi.id',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':part_number' => [$partNumber, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::TITLE, SQLITE3_TEXT],
+            ],
+            'findOrCreateTitleItem',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+        if ($row !== null) {
+            return Result::successWithInt(RowCast::int($row['id'] ?? null));
+        }
+        $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (:title_id, :part_number, :kind, :created_at, :updated_at)');
+        if ($insert === false) {
+            return Result::databaseFailure('Could not prepare title item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
+        $insert->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
+        $insert->bindValue(':kind', MediaItemKind::TITLE, SQLITE3_TEXT);
+        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
+        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
+        if ($insert->execute() === false) {
+            return Result::databaseFailure('Could not insert title item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        return Result::successWithInt((int) $this->db->lastInsertRowID());
+    }
+
+    /**
+     * Every live file of a title, with its item's id, kind and part number, which a film's
+     * part stacks are read from.
+     *
+     * @return Result<list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_part: int}>>
+     */
+    public function findLiveTitleFiles(int $mediaTitleId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mf.id, mf.file_path, mf.file_extension, mi.id AS media_item_id, mi.kind AS item_kind, mi.part_number AS item_part
+               FROM media_items mi
+               JOIN media_files mf ON mf.media_item_id = mi.id
+              WHERE mi.media_title_id = :title_id AND mf.deleted_at IS NULL
+              ORDER BY mf.id',
+            [':title_id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'findLiveTitleFiles',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): array => [
+            'id'             => RowCast::int($row['id'] ?? null),
+            'file_path'      => RowCast::string($row['file_path'] ?? ''),
+            'file_extension' => RowCast::string($row['file_extension'] ?? ''),
+            'media_item_id'  => RowCast::int($row['media_item_id'] ?? null),
+            'item_kind'      => RowCast::string($row['item_kind'] ?? ''),
+            'item_part'      => RowCast::int($row['item_part'] ?? null),
+        ], $result->getValue()));
+    }
+
+    /**
+     * Gives a title item another part number and returns the item that holds its rows after.
+     *
+     * The item is renumbered in place when the title has no other title item for that part.
+     * When it has one, every row of this item, replaced versions included, moves onto it
+     * together, and the emptied item stays, because identity is durable. Either way no file
+     * row is parted from its own history.
+     *
+     * @return Result<int>
+     */
+    public function renumberTitleItem(int $mediaTitleId, int $mediaItemId, int $partNumber, string $now): Result
+    {
+        if ($mediaTitleId < 1 || $mediaItemId < 1 || $partNumber < 1) {
+            return Result::invalidArgumentFailure('A renumbered item needs a title, an item, and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $occupant = $this->sqliteStatementRunner->fetchOne(
+            'SELECT mi.id FROM media_items mi
+              WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind AND mi.id <> :item_id
+              ORDER BY mi.id',
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':part_number' => [$partNumber, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::TITLE, SQLITE3_TEXT],
+                ':item_id' => [$mediaItemId, SQLITE3_INTEGER],
+            ],
+            'renumberTitleItem occupant',
+            LogCategory::forClass(self::class),
+        );
+        if ($occupant->isFailure()) {
+            return Result::databaseFailure($occupant->getMessage());
+        }
+        $occupantRow = $occupant->getValue();
+
+        return $this->moveItemToPart($mediaItemId, $occupantRow === null ? null : RowCast::int($occupantRow['id'] ?? null), $partNumber, MediaItemKind::TITLE, $now);
+    }
+
+    /**
+     * Gives an episode or track item another part number and returns the item that holds its
+     * rows after.
+     *
+     * The item is renumbered in place when the title has no other item for the same ordered
+     * entry set and that part. When it has one, every row of this item moves onto it together,
+     * and the emptied item stays, as {@see renumberTitleItem()} does for a film.
+     *
+     * @return Result<int>
+     */
+    public function renumberEntryItem(int $mediaTitleId, int $mediaItemId, int $partNumber, string $now): Result
+    {
+        if ($mediaTitleId < 1 || $mediaItemId < 1 || $partNumber < 1) {
+            return Result::invalidArgumentFailure('A renumbered item needs a title, an item, and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $entryIds = $this->findEntryIdsForItem($mediaItemId);
+        if ($entryIds->isFailure()) {
+            return Result::databaseFailure($entryIds->getMessage());
+        }
+        if ($entryIds->getValue() === []) {
+            return Result::invalidArgumentFailure('Item ' . $mediaItemId . ' holds no entry to renumber.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $occupant = $this->findExactItemForEntries($mediaTitleId, $entryIds->getValue(), $partNumber);
+        if ($occupant->isFailure()) {
+            return Result::databaseFailure($occupant->getMessage());
+        }
+        $occupantId = $occupant->getValue();
+
+        return $this->moveItemToPart($mediaItemId, $occupantId === $mediaItemId ? null : $occupantId, $partNumber, MediaItemKind::ENTRY, $now);
+    }
+
+    /**
+     * Sets the item's part when $occupantId is null, and otherwise moves every file row of the
+     * item onto the occupant. Returns the item that holds the rows after.
+     *
+     * @return Result<int>
+     */
+    private function moveItemToPart(int $mediaItemId, ?int $occupantId, int $partNumber, string $kind, string $now): Result
+    {
+        $stmt = $occupantId === null
+            ? $this->db->prepare('UPDATE media_items SET part_number = :part_number, updated_at = :updated_at WHERE id = :item_id AND kind = :kind')
+            : $this->db->prepare('UPDATE media_files SET media_item_id = :target_id WHERE media_item_id = :item_id');
+        if ($stmt === false) {
+            return Result::databaseFailure('Could not prepare the item renumbering: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $stmt->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
+        if ($occupantId === null) {
+            $stmt->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
+            $stmt->bindValue(':updated_at', $now, SQLITE3_TEXT);
+            $stmt->bindValue(':kind', $kind, SQLITE3_TEXT);
+        } else {
+            $stmt->bindValue(':target_id', $occupantId, SQLITE3_INTEGER);
+        }
+        $write = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'moveItemToPart', LogCategory::forClass(self::class));
+        if ($write->isFailure()) {
+            return Result::databaseFailure($write->getMessage());
+        }
+
+        return Result::successWithInt($occupantId ?? $mediaItemId);
+    }
+
+    /**
+     * The item of one film extra, found by its title and key or created with both.
+     *
+     * The key comes from {@see \App\Library\Scanner\FilmFileRoleParser::extraKey()}, and
+     * the unique index on it means a trailer deleted and downloaded again finds the item it had.
+     *
+     * @return Result<int>
+     */
+    public function findOrCreateExtraItem(int $mediaTitleId, string $extraKey, string $now): Result
+    {
+        if ($mediaTitleId < 1 || $extraKey === '') {
+            return Result::invalidArgumentFailure('An extra item needs a title and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $found = $this->findExtraItem($mediaTitleId, $extraKey);
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage());
+        }
+        $foundId = $found->getValue();
+        if ($foundId !== null) {
+            return Result::successWithInt($foundId);
+        }
+        $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, extra_key, created_at, updated_at) VALUES (:title_id, 1, :kind, :extra_key, :created_at, :updated_at)');
+        if ($insert === false) {
+            return Result::databaseFailure('Could not prepare extra item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
+        $insert->bindValue(':kind', MediaItemKind::EXTRA, SQLITE3_TEXT);
+        $insert->bindValue(':extra_key', $extraKey, SQLITE3_TEXT);
+        $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
+        $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
+        if ($insert->execute() === false) {
+            return Result::databaseFailure('Could not insert extra item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+        return Result::successWithInt((int) $this->db->lastInsertRowID());
+    }
+
+    /**
+     * The extra item a companion belongs to, or null. It is the title's extra whose key equals
+     * the companion's key or, followed by a dot, begins it, and the longest such key when
+     * several do. It never creates one.
+     *
+     * `Trailers/Teaser.srt` has the key of `Trailers/Teaser.mkv` itself, and
+     * `Trailers/Teaser.en.srt` extends it. The kind is a literal rather than a binding, so the
+     * planner matches the partial index's predicate and reads the title's extras alone.
+     *
+     * @return Result<int|null>
+     */
+    public function findExtraItemForCompanion(int $mediaTitleId, string $companionKey): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            "SELECT mi.id FROM media_items mi INDEXED BY idx_media_items_extra_key
+              WHERE mi.media_title_id = :title_id AND mi.kind = '" . MediaItemKind::EXTRA . "'
+                AND (mi.extra_key = :companion_key
+                     OR substr(:companion_key, 1, length(mi.extra_key) + 1) = mi.extra_key || '.')
+              ORDER BY length(mi.extra_key) DESC, mi.id",
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':companion_key' => [$companionKey, SQLITE3_TEXT],
+            ],
+            'findExtraItemForCompanion',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+
+        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
+    }
+
+    /**
+     * The extra item of the title that holds one file row, live or soft-deleted, or null when
+     * the row is on any other item.
+     *
+     * @return Result<int|null>
+     */
+    public function findExtraItemOfFile(int $mediaFileId, int $mediaTitleId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            "SELECT mi.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
+              WHERE mf.id = :file_id AND mi.media_title_id = :title_id AND mi.kind = '" . MediaItemKind::EXTRA . "'",
+            [
+                ':file_id' => [$mediaFileId, SQLITE3_INTEGER],
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+            ],
+            'findExtraItemOfFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+
+        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
+    }
+
+    /**
+     * The title paths that start with `$prefix`, read as one range of the title path index, which
+     * {@see LooseSideFileTitles} reads the films of a side file's name with. The range ends at the
+     * prefix followed by the last code point, so it holds every path that starts with the prefix.
+     *
+     * @return Result<list<string>>
+     */
+    public function findTitlePathsNamed(string $prefix): Result
+    {
+        if ($prefix === '') {
+            return Result::successWithArray([]);
+        }
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT title_path FROM media_titles WHERE title_path >= :lo AND title_path < :hi ORDER BY title_path LIMIT 50',
+            [
+                ':lo' => [$prefix, SQLITE3_TEXT],
+                ':hi' => [$prefix . "\u{10FFFF}", SQLITE3_TEXT],
+            ],
+            'findTitlePathsNamed',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['title_path'] ?? null), $rows->getValue()));
+    }
+
+    /**
+     * The titles with no kind whose path is `$folder` or lies below it and that hold a live file,
+     * as title paths keyed by ID. See {@see TitleKindFill}.
+     *
+     * @return Result<array<int, string>>
+     */
+    public function findLiveTitlesWithoutKindAt(string $folder): Result
+    {
+        // The range reads the title path index from the folder to the end of its subtree, '0'
+        // being the character after '/', so the titles of a sibling such as `Movies 2` stay out.
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mt.id, mt.title_path FROM media_titles mt
+              WHERE (mt.title_path = :folder OR (mt.title_path >= :below AND mt.title_path < :after))
+                AND mt.kind IS NULL
+                AND EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
+                             WHERE mi.media_title_id = mt.id)',
+            [
+                ':folder' => [$folder, SQLITE3_TEXT],
+                ':below'  => [$folder . '/', SQLITE3_TEXT],
+                ':after'  => [$folder . '0', SQLITE3_TEXT],
+            ],
+            'findLiveTitlesWithoutKindAt',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+        $titles = [];
+        foreach ($rows->getValue() as $row) {
+            $titles[RowCast::int($row['id'] ?? null)] = RowCast::string($row['title_path'] ?? null);
+        }
+
+        return Result::successWithArray($titles);
+    }
+
+    /**
+     * Writes `$kind` on title `$titleId` while it has none, and returns the rows written, 0 when
+     * the title took a kind meanwhile.
+     *
+     * @return Result<int>
+     */
+    public function fillTitleKind(int $titleId, string $kind, string $now): Result
+    {
+        $written = $this->sqliteStatementRunner->execute(
+            'UPDATE media_titles SET kind = :kind, updated_at = :now WHERE id = :id AND kind IS NULL',
+            [
+                ':kind' => [$kind, SQLITE3_TEXT],
+                ':now'  => [$now, SQLITE3_TEXT],
+                ':id'   => [$titleId, SQLITE3_INTEGER],
+            ],
+            'fillTitleKind',
+            LogCategory::forClass(self::class),
+        );
+
+        return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
+    }
+
+    /**
+     * The live files of title `$titleId`, each with its item and that item's kind, which
+     * {@see TitleFileRelinker} places again once the title takes a kind.
+     *
+     * @return Result<list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string}>>
+     */
+    public function findLiveFilesOfTitle(int $titleId): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT mf.id, mf.file_path, mf.file_extension, mf.media_item_id, mi.kind AS item_kind
+               FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
+              WHERE mi.media_title_id = :title_id
+              ORDER BY mf.file_path, mf.id',
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'findLiveFilesOfTitle',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+
+        return Result::successWithArray(array_map(static fn(array $row): array => [
+            'id'             => RowCast::int($row['id'] ?? null),
+            'file_path'      => RowCast::string($row['file_path'] ?? null),
+            'file_extension' => RowCast::string($row['file_extension'] ?? null),
+            'media_item_id'  => RowCast::int($row['media_item_id'] ?? null),
+            'item_kind'      => RowCast::string($row['item_kind'] ?? null),
+        ], $rows->getValue()));
+    }
+
+    /**
+     * Moves the live file row `$fileId` from item `$fromItemId` to item `$toItemId`, and returns
+     * the rows moved.
+     *
+     * When `$withEarlierVersions` is true the removed rows of the old item go along, which a
+     * dedicated item holds only of the file itself, so the file's history stays one timeline and
+     * the old item is left with no file. The item itself stays, because identity is durable.
+     *
+     * @return Result<int>
+     */
+    public function moveFileToItem(int $fileId, int $fromItemId, int $toItemId, bool $withEarlierVersions): Result
+    {
+        $sql = $withEarlierVersions
+            ? 'UPDATE media_files SET media_item_id = :to WHERE media_item_id = :from AND (id = :file_id OR deleted_at IS NOT NULL)'
+            : 'UPDATE media_files SET media_item_id = :to WHERE media_item_id = :from AND id = :file_id';
+        $written = $this->sqliteStatementRunner->execute(
+            $sql,
+            [
+                ':to'      => [$toItemId, SQLITE3_INTEGER],
+                ':from'    => [$fromItemId, SQLITE3_INTEGER],
+                ':file_id' => [$fileId, SQLITE3_INTEGER],
+            ],
+            'moveFileToItem',
+            LogCategory::forClass(self::class),
+        );
+
+        return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
+    }
+
+    /**
+     * The dedicated item of the title that holds one file row, live or soft-deleted, or null when
+     * the row is on any other item. A file replaced under its own name keeps it, see
+     * {@see MediaItemIdentityResolver::resolveItemIdForEntries()}.
+     *
+     * @return Result<int|null>
+     */
+    public function findDedicatedItemOfFile(int $mediaFileId, int $mediaTitleId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            "SELECT mi.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
+              WHERE mf.id = :file_id AND mi.media_title_id = :title_id AND mi.kind = '" . MediaItemKind::DEDICATED . "'",
+            [
+                ':file_id' => [$mediaFileId, SQLITE3_INTEGER],
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+            ],
+            'findDedicatedItemOfFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+
+        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
+    }
+
+    /**
+     * The extra item one file row is on, with the item's key and its title's path, or null
+     * when the row is on any other kind of item.
+     *
+     * @return Result<array{media_item_id: int, extra_key: string, title_path: string}|null>
+     */
+    public function findExtraKeyOfFile(int $mediaFileId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            self::EXTRA_KEY_OF_FILE_SQL,
+            [':file_id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'findExtraKeyOfFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+        if ($row === null) {
+            return Result::success('The file is on no extra item.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithArray([
+            'media_item_id' => RowCast::int($row['id'] ?? null),
+            'extra_key'     => RowCast::string($row['extra_key'] ?? null),
+            'title_path'    => RowCast::string($row['title_path'] ?? null),
+        ]);
+    }
+
+    /**
+     * Gives an extra item another key, and returns whether it did.
+     *
+     * A key another extra of the same title already holds is left with that extra, so the
+     * unique index never refuses the write and two extras never trade histories.
+     *
+     * @return Result<bool>
+     */
+    public function rekeyExtraItem(int $mediaItemId, string $extraKey, string $now): Result
+    {
+        if ($mediaItemId < 1 || $extraKey === '') {
+            return Result::invalidArgumentFailure('A rekeyed extra needs an item and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $write = $this->sqliteStatementRunner->execute(
+            "UPDATE media_items SET extra_key = :extra_key, updated_at = :updated_at
+              WHERE id = :item_id AND kind = '" . MediaItemKind::EXTRA . "' AND extra_key <> :extra_key
+                AND NOT EXISTS (SELECT 1 FROM media_items other
+                                 WHERE other.media_title_id = media_items.media_title_id
+                                   AND other.kind = '" . MediaItemKind::EXTRA . "' AND other.extra_key = :extra_key)",
+            [
+                ':extra_key' => [$extraKey, SQLITE3_TEXT],
+                ':updated_at' => [$now, SQLITE3_TEXT],
+                ':item_id' => [$mediaItemId, SQLITE3_INTEGER],
+            ],
+            'rekeyExtraItem',
+            LogCategory::forClass(self::class),
+        );
+        if ($write->isFailure()) {
+            return Result::databaseFailure($write->getMessage());
+        }
+
+        return Result::successWithBool($write->getValue() > 0);
+    }
+
+    /**
+     * The `kind` of one item, or an empty string when no item has that id.
+     *
+     * @return Result<string>
+     */
+    public function findItemKind(int $mediaItemId): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            'SELECT mi.kind FROM media_items mi WHERE mi.id = :id',
+            [':id' => [$mediaItemId, SQLITE3_INTEGER]],
+            'findItemKind',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+
+        return Result::successWithString($row === null ? '' : RowCast::string($row['kind'] ?? ''));
+    }
+
+    /**
+     * The extra item for one key, read through the unique index, whose predicate the literal
+     * kind lets the planner match.
+     *
+     * @return Result<int|null>
+     */
+    private function findExtraItem(int $mediaTitleId, string $extraKey): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            "SELECT mi.id FROM media_items mi INDEXED BY idx_media_items_extra_key
+              WHERE mi.media_title_id = :title_id AND mi.extra_key = :extra_key AND mi.kind = '" . MediaItemKind::EXTRA . "'",
+            [
+                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
+                ':extra_key' => [$extraKey, SQLITE3_TEXT],
+            ],
+            'findExtraItem',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return Result::databaseFailure($result->getMessage());
+        }
+        $row = $result->getValue();
+
+        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
+    }
+
+    /**
+     * The one episode of a title that holds each absolute number, in the order given, or none at all
+     * where a number is held by no episode or by two. Only Sonarr gives an episode its absolute number
+     * without a file, so this finds Sonarr's episodes.
+     *
+     * @param list<int> $absoluteNumbers
+     * @return Result<list<int>>
+     */
+    public function findEntriesByAbsoluteNumbers(int $mediaTitleId, array $absoluteNumbers): Result
+    {
+        if ($mediaTitleId < 1 || $absoluteNumbers === [] || count($absoluteNumbers) !== count(array_unique($absoluteNumbers))) {
+            return Result::successWithArray([]);
+        }
+        $bindings = [':title_id' => [$mediaTitleId, SQLITE3_INTEGER]];
+        foreach (array_values($absoluteNumbers) as $index => $number) {
+            $bindings[':absolute_' . $index] = [$number, SQLITE3_INTEGER];
+        }
+        /* sql-identifier: a run of named placeholders, one per bound number */
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id, absolute_number FROM media_entries
+              WHERE media_title_id = :title_id AND absolute_number IN (' . implode(',', array_slice(array_keys($bindings), 1)) . ')',
+            $bindings,
+            'findEntriesByAbsoluteNumbers',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $held = [];
+        foreach ($rows->getValue() as $row) {
+            $held[RowCast::int($row['absolute_number'] ?? null)][] = RowCast::int($row['id'] ?? null);
+        }
+        $ids = [];
+        foreach ($absoluteNumbers as $number) {
+            if (count($held[$number] ?? []) !== 1) {
+                return Result::successWithArray([]);
+            }
+            $ids[] = $held[$number][0];
+        }
+
+        return Result::successWithArray($ids);
+    }
+
+    /** @param list<int> $orderedEntryIds
+     * @return Result<int>
+     */
+    public function findOrCreateEntryItem(int $mediaTitleId, array $orderedEntryIds, int $partNumber, string $now): Result
+    {
+        if ($mediaTitleId < 1 || $partNumber < 1 || $orderedEntryIds === []) {
+            return Result::invalidArgumentFailure('Entry item values must be positive and non-empty.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        $existing = $this->findExactItemForEntries($mediaTitleId, $orderedEntryIds, $partNumber);
+        if ($existing->isFailure()) {
+            return $existing;
+        }
+        $existingId = $existing->getValue();
+        if ($existingId !== null) {
+            return Result::successWithInt($existingId);
+        }
+        // The item insert and the entry links are one atomic unit, because a crash between them
+        // would leave an item carrying no links. Its `kind` keeps findOrCreateTitleItem() off
+        // it, so it no longer re-merges unrelated episodes, and it is still a stray.
+        $itemId = 0;
+        $txn = $this->withSavepoint('sp_create_entry_item', function () use (&$itemId, $mediaTitleId, $orderedEntryIds, $partNumber, $now): Result {
+            $insert = $this->db->prepare('INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at) VALUES (:title_id, :part_number, :kind, :created_at, :updated_at)');
+            if ($insert === false) {
+                return Result::databaseFailure('Could not prepare entry item insert: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            $insert->bindValue(':title_id', $mediaTitleId, SQLITE3_INTEGER);
+            $insert->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
+            $insert->bindValue(':kind', MediaItemKind::ENTRY, SQLITE3_TEXT);
+            $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
+            $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
+            if ($insert->execute() === false) {
+                return Result::databaseFailure('Could not insert entry item: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+            $itemId = (int) $this->db->lastInsertRowID();
+            $links = $this->replaceItemEntryLinks($itemId, $mediaTitleId, $orderedEntryIds, $now);
+            if ($links->isFailure()) {
+                return Result::databaseFailure('Could not link entry item: ' . $links->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            return Result::success('Entry item created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        });
+        if ($txn->isFailure()) {
+            return Result::databaseFailure($txn->getMessage());
+        }
+        return Result::successWithInt($itemId);
+    }
+
+    /**
+     * Inserts a new media_item unconditionally, with no reuse lookup.
+     *
+     * A series file whose episode could not be parsed uses it, so each such file gets its own
+     * identity rather than piling onto the shared title-level item, which had hundreds of
+     * unrelated episodes sharing one item. The row is `dedicated`, which is what keeps
+     * {@see findOrCreateTitleItem()} from handing a companion this file's identity, and `entry`
+     * when the caller links an entry here.
+     */
+    public function createMediaItem(int $mediaTitleId, ?int $mediaEntryId, string $now, int $partNumber = 1): int
+    {
+        // The item insert and the optional entry link are one atomic unit, because a failure
+        // between them would leave an item whose kind says it holds an entry and which holds
+        // none.
+        $id = 0;
+        $kind = $mediaEntryId === null ? MediaItemKind::DEDICATED : MediaItemKind::ENTRY;
+        $txn = $this->withSavepoint('sp_create_media_item', function () use (&$id, $mediaTitleId, $mediaEntryId, $kind, $now, $partNumber): Result {
+            $insert = $this->db->prepare(
+                'INSERT INTO media_items (media_title_id, part_number, kind, created_at, updated_at)
+                 VALUES (:media_title_id, :part_number, :kind, :created_at, :updated_at)',
+            );
+            if ($insert === false) {
+                return Result::databaseFailure('createMediaItem insert prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+
+            $insert->bindValue(':media_title_id', $mediaTitleId, SQLITE3_INTEGER);
+            $insert->bindValue(':part_number', max(1, $partNumber), SQLITE3_INTEGER);
+            $insert->bindValue(':kind', $kind, SQLITE3_TEXT);
+            $insert->bindValue(':created_at', $now, SQLITE3_TEXT);
+            $insert->bindValue(':updated_at', $now, SQLITE3_TEXT);
+            if ($this->sqliteStatementRunner->executeWrite($insert, 'createMediaItem(insert)', LogCategory::forClass(self::class)) === false) {
+                return Result::databaseFailure('createMediaItem insert failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+            }
+
+            $id = (int) $this->db->lastInsertRowID();
+
+            if ($mediaEntryId !== null) {
+                $link = $this->linkEntryToItem($mediaEntryId, $id, $mediaTitleId, 1, $now);
+                if ($link->isFailure()) {
+                    return Result::databaseFailure('createMediaItem link failed: ' . $link->getMessage())->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+            return Result::success('media_item created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        });
+
+        if ($txn->isFailure()) {
+            $this->logger->error($txn->getMessage());
+            return 0;
+        }
+        $this->logger->verbose('Created new media_item id=' . $id, LogCategory::forClass(self::class));
+        return $id;
+    }
+
+    private function bindIntOrNull(SqliteStatement $stmt, string $key, ?int $value): void
+    {
+        SqliteBinder::bindIntOrNull($stmt, $key, $value);
+    }
+}

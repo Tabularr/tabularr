@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Results;
+
+use App\Core\Models\Result;
+use App\Core\ScriptTaskApi;
+use App\Core\Utils\Json;
+use App\Core\Utils\VisibleText;
+use App\Library\Files\WrittenStamp;
+
+/**
+ * What a run did to one file, in words: a one-line summary and the details under it.
+ *
+ * It rides on a {@see ProcessOutcome} and is stored as `runtime.job_files.report_json`,
+ * and the task monitor shows the summary under the file's name and the details with the
+ * Details toggle on. Every result carries one. A change says what changed, a match what
+ * matched, a skip or a failure its reason, and a file the task looked at and left alone
+ * says why. docs/TASK_FILE_REPORTS.md "The contract" states the contract for each result type.
+ *
+ * The summary is text a person reads, worded by CODING_STANDARDS "File reports". A path,
+ * an id or command output goes into an `output` detail, so the failures box can group
+ * files by their summary.
+ */
+#[ScriptTaskApi('Every result says what happened to the file.')]
+final readonly class FileReport
+{
+    /** The stored shape's version, so a later shape can still read an older row. */
+    public const int VERSION = 1;
+
+    /** Why the engine passed over a file before the task looked at it. */
+    public const string REASON_NOT_FOUND = 'File not found';
+    public const string REASON_HIDDEN = 'Hidden file';
+    public const string REASON_IN_USE = 'In use by another program';
+    public const string REASON_PROCESSED = 'Already processed by this task';
+    public const string REASON_FILTERED = 'Excluded by the filter';
+    public const string REASON_STAGED = 'Output is waiting in Staged Files';
+    public const string REASON_RUN_TIME_LIMIT = 'Not reached before the time limit per run';
+    public const string REASON_OUTSIDE_LIBRARY = 'Outside every library';
+    public const string REASON_GONE_BEFORE_CHANGE = 'Moved or deleted before the change started';
+    public const string REASON_DISC_TREE = 'Inside a disc folder, which stays whole';
+    public const string REASON_TOOL_UNAVAILABLE = 'A tool it needs cannot run';
+
+    /** The code of a skip the user asked for by rejecting the file's staged output. */
+    public const string CODE_REJECTED = 'rejected';
+
+    /** The code of a dry run's file whose NFO file Compare shows as it is and as it would be. */
+    public const string CODE_NFO_COMPARE = 'nfo_compare';
+
+    /**
+     * The code of a file whose whole name the monitor shows, wrapping rather than cut at the
+     * row's edge, with its details always shown, because the name itself is what the result
+     * is about, as with a name Shorten Long Filenames shortened or could not shorten enough.
+     */
+    public const string CODE_WHOLE_NAME = 'whole_name';
+
+    /**
+     * `code` names a report the monitor offers an action on, such as Allow Again on a
+     * rejection skip, or one it draws in its own way, such as a whole name, and is empty for
+     * every other report.
+     *
+     * `subject` names what the row stands for when that is more than its file, such as the
+     * series a row of a task that works on whole titles stands for, and the monitor shows it in
+     * place of the file's name. It is empty for a row that stands for its file.
+     *
+     * `written` is the time and size of the file a row that stands for no library file wrote,
+     * such as Write NFO Files' row of a `tvshow.nfo`, read right after the write. The task
+     * monitor's Written File dialog compares the file with it, and it is null for every other
+     * report.
+     *
+     * @param list<FileReportDetail> $details
+     */
+    public function __construct(
+        public string $summary,
+        public array  $details = [],
+        public string $code = '',
+        public string $subject = '',
+        public ?WrittenStamp $written = null,
+    ) {}
+
+    /**
+     * A report that is one line. A message of several lines, such as a failure carrying a
+     * command's output, keeps its first line as the summary and the rest as output.
+     */
+    public static function summary(string $summary): self
+    {
+        $lines = preg_split('/\R/u', trim(VisibleText::validUtf8($summary)), 2) ?: [''];
+        $report = new self(trim($lines[0]));
+        $rest = trim($lines[1] ?? '');
+
+        return $rest === '' ? $report : $report->withDetail(FileReportDetail::output($rest));
+    }
+
+    /**
+     * The report of a failed file. The failure's first line is the cause the monitor shows
+     * and groups by, and its later lines and its cause chain become output.
+     *
+     * @param Result<mixed> $failure
+     */
+    public static function failure(Result $failure): self
+    {
+        $lines = preg_split('/\R/u', trim(VisibleText::validUtf8($failure->getMessage())), 2) ?: [''];
+        $output = [trim($lines[1] ?? '')];
+        for ($cause = $failure->getCause(); $cause !== null; $cause = $cause->getCause()) {
+            $output[] = trim(VisibleText::validUtf8($cause->getMessage()));
+        }
+        // A line that repeats the summary, such as a fixed cause a wrapper raised again, is
+        // shown once.
+        $summary = trim($lines[0]);
+        $output = array_map(static fn(string $message): string => implode("\n", array_filter(
+            preg_split('/\R/u', $message) ?: [],
+            static fn(string $line): bool => trim($line) !== $summary,
+        )), $output);
+        $output = array_filter($output, static fn(string $message): bool => trim($message) !== '');
+        $report = new self($summary);
+
+        return $output === [] ? $report : $report->withDetail(FileReportDetail::output(implode("\n", $output)));
+    }
+
+    /** The report of a file a title tag safety policy protects from the run. */
+    public static function protectedBy(string $policyName): self
+    {
+        return self::summary(sprintf('Protected by the safety policy "%s"', $policyName));
+    }
+
+    public function withDetail(FileReportDetail $detail): self
+    {
+        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written);
+    }
+
+    public function withCode(string $code): self
+    {
+        return new self($this->summary, $this->details, $code, $this->subject, $this->written);
+    }
+
+    /** The report of a row that stands for `$subject`, such as a whole series, rather than for its file. */
+    public function withSubject(string $subject): self
+    {
+        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written);
+    }
+
+    /** The report of a row that wrote the file it stands for, with the file's time and size right after the write. */
+    public function withWritten(?WrittenStamp $written): self
+    {
+        return new self($this->summary, $this->details, $this->code, $this->subject, $written);
+    }
+
+    /**
+     * The report as one task-log line: the summary, then its tags and text in parentheses. A
+     * tag label the summary already starts with is left out, and tool output is left out.
+     */
+    public function toLogLine(): string
+    {
+        $parts = [];
+        foreach ($this->details as $detail) {
+            $text = match ($detail->kind) {
+                FileReportDetail::TAGS => implode(', ', array_column($detail->items, 'text')),
+                FileReportDetail::TEXT => $detail->text,
+                default                => '',
+            };
+            if ($text === '') {
+                continue;
+            }
+            $labeled = $detail->kind === FileReportDetail::TAGS && $detail->label !== ''
+                && stripos($this->summary, $detail->label) !== 0;
+            $parts[] = $labeled ? $detail->label . ': ' . $text : $text;
+        }
+
+        return $parts === [] ? $this->summary : $this->summary . ' (' . implode('; ', $parts) . ')';
+    }
+
+    public function toJson(): string
+    {
+        $json = Json::encodeValue([
+            'v'       => self::VERSION,
+            'summary' => $this->summary,
+            'details' => array_map(static fn(FileReportDetail $d): array => $d->toArray(), $this->details),
+            ...($this->code !== '' ? ['code' => $this->code] : []),
+            ...($this->subject !== '' ? ['subject' => $this->subject] : []),
+            ...($this->written !== null ? ['written' => $this->written->toStored()] : []),
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+
+        return $json === null ? '{"v":1,"summary":"","details":[]}' : $json;
+    }
+
+    /** The report a stored column holds, or null for an empty or unreadable one. */
+    public static function fromJson(?string $json, ?string &$problem): ?self
+    {
+        $problem = null;
+        if ($json === null || trim($json) === '') {
+            return null;
+        }
+        $data = Json::decodeStored($json, $jsonError);
+        if ($jsonError !== null || !is_array($data)) {
+            $problem = $jsonError ?? 'Expected an array or object.';
+        }
+        if (!is_array($data) || !is_string($data['summary'] ?? null)) {
+            return null;
+        }
+
+        $details = [];
+        foreach (is_array($data['details'] ?? null) ? $data['details'] : [] as $item) {
+            $detail = is_array($item) ? FileReportDetail::fromArray($item) : null;
+            if ($detail !== null) {
+                $details[] = $detail;
+            }
+        }
+
+        return new self(
+            $data['summary'],
+            $details,
+            is_string($data['code'] ?? null) ? $data['code'] : '',
+            is_string($data['subject'] ?? null) ? $data['subject'] : '',
+            WrittenStamp::fromStored($data['written'] ?? null),
+        );
+    }
+}

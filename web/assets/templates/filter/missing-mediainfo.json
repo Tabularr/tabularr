@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing MediaInfo",
+  "category": "Metadata",
+  "description": "Finds files without analyzed MediaInfo metadata.",
+  "keywords": ["probe", "unanalyzed", "scan"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "analyzed",
+        "operator": "eq",
+        "values": [
+          "missing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

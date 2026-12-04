@@ -1,0 +1,62 @@
+/* What a preview's frame adds to the app's stylesheets: the size of its one table, and the table
+   of what a style marks. */
+:root { --table-row-height: 36px; }
+html, body { height: auto; min-height: 0; margin: 0; background: var(--bg-surface); }
+body { display: block; overflow: auto; font: 13px var(--font-ui); color: var(--text); }
+.virtual-table-shell { position: static; height: auto; max-height: none; overflow: visible; }
+.virtual-table-shell .media-table { width: 100%; }
+.media-table th { position: sticky; top: 0; z-index: 1; height: 36px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.media-table td[data-align="right"] > .vc { text-align: right; }
+.media-table td[data-align="center"] > .vc { text-align: center; }
+/* The table's canvas sets every text of a row on one line, where two line heights round apart. */
+.virtual-table-shell .media-table td > .vc:not(.vc-filename) { position: relative; top: 1px; }
+/* The canvas centers a drawn shape on its row, where an empty box sits on the text's baseline. */
+.media-table td .style-shape:is([data-style-shape="bar"], [data-style-shape="stars"], [data-style-shape="meter"]) { position: relative; top: -1px; vertical-align: middle; }
+col { width: var(--col); }
+.lane-col { width: 34px; }
+td.row-lane { padding: 0; text-align: center; font-size: 11px; color: var(--accent); }
+td.row-lane::after { content: none; }
+
+/* The first column gives way where the width is short, so what the preset shows is in view. */
+html.card .name-col { width: 230px; }
+html.card, html.card body { overflow: hidden; }
+html.card .media-table { pointer-events: none; }
+
+.marks-table { width: 100%; min-width: 660px; border-collapse: collapse; table-layout: fixed; }
+.marks-table td { height: 37px; padding: 8px 12px; line-height: 20px; vertical-align: middle; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; box-sizing: border-box; }
+.marks-table tr:last-child td { border-bottom: 0; }
+.marks-table .marks-sample { width: 190px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.marks-table .marks-columns { width: 36%; color: var(--text-emphasis); }
+.marks-table .marks-condition { color: var(--text-muted); }
+
+@media (width <= 640px) {
+    .name-col { width: 190px; }
+}
+
+/* A tag set's drawing: each rule with the tags it gives and the invented titles it tags. */
+.tagset-table { width: 100%; min-width: 620px; border-collapse: collapse; table-layout: fixed; }
+.tagset-table th { position: sticky; top: 0; z-index: 1; height: 36px; padding: 0 12px; text-align: left; font-weight: 600; color: var(--text-muted); background: var(--bg-surface); border-bottom: 1px solid var(--border); }
+.tagset-table td { padding: 8px 12px 9px; line-height: 20px; vertical-align: top; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.tagset-table tr:last-child td { border-bottom: 0; }
+.tagset-rule-col { width: 38%; }
+.tagset-tags-col { width: 24%; }
+.tagset-name { font-weight: 600; color: var(--text-emphasis); }
+.tagset-when { color: var(--text); }
+.tagset-mode, .tagset-count, .tagset-none { color: var(--text-muted); }
+.tagset-chips, .tagset-card { display: flex; flex-wrap: wrap; gap: 6px; }
+.tagset-titles { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; padding: 0; list-style: none; }
+.tagset-titles li { white-space: nowrap; }
+.tagset-titles i { margin-right: 6px; font-size: 11px; color: var(--text-muted); }
+html.card .tagset-card { padding: 14px; }
+/* On a phone a rule and its tags share a line, and the titles it tags take the next, so nothing scrolls sideways. */
+@media (width < 560px) {
+    .tagset-table { min-width: 0; }
+    .tagset-table colgroup { display: none; }
+    .tagset-table thead, .tagset-table tbody { display: block; }
+    .tagset-table tr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); border-bottom: 1px solid var(--border); }
+    .tagset-table tbody tr:last-child { border-bottom: 0; }
+    .tagset-table th, .tagset-table td { display: block; border-bottom: 0; }
+    .tagset-table th { position: static; height: auto; padding: 8px 12px; }
+    .tagset-table th:nth-child(3), .tagset-table td:nth-child(3) { grid-column: 1 / -1; }
+    .tagset-table td:nth-child(3) { padding-top: 0; }
+}

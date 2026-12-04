@@ -1,0 +1,530 @@
+* {
+    box-sizing: border-box;
+    /* The tokens are `thin` and the thumb's color, and a menu and a popover set both to `auto`.
+       `thin` rather than `auto` is the only thing that decides
+       scrollbar width in Chrome, Edge and Firefox. The scrollbar block below records
+       why the ::-webkit-scrollbar rules do not. `auto` gave every scroller the full
+       OS bar: 15px in Chromium and 17px in Firefox, measured on Windows 11, which is
+       why Firefox looked fatter than the rest.
+
+       `thin` is a keyword rather than a length, and the width it resolves to is the
+       engine's to choose: 10px in Chromium and 8px in Firefox, both measured. CSS
+       offers no way to ask for an exact pixel width here, because
+       `scrollbar-width: <length>` was dropped from the spec and never shipped. The
+       two engines therefore stay a couple of pixels apart, which is as close as they
+       can be made. */
+    scrollbar-width: var(--scrollbar-width);
+    scrollbar-color: var(--scrollbar-color);
+}
+
+/* The Slim scrollbars option under Appearance on the General settings page, turned off.
+   The media table's scroll area follows Slim table scrollbars instead.
+   `data-thin-scrollbars` sits on <html>, so both halves of this selector are needed:
+   the bare attribute for the root element, which the `*` above also matches, and the
+   descendant for everything under it. An attribute selector is 0,1,0 against `*`'s
+   0,0,0, so no !important is involved.
+
+   Only `scrollbar-width` is handed back. `scrollbar-color` stays, because the switch
+   asks for a bar that is easier to see and grab rather than an unstyled one. */
+[data-thin-scrollbars="0"],
+[data-thin-scrollbars="0"] * {
+    scrollbar-width: auto;
+}
+
+/* A run of text with no place to break, such as a Settings path that SettingsPath holds on one
+   line or a long file name, breaks inside itself only when it is wider than its whole line, so
+   it never runs past its box. `break-word` rather than `anywhere` leaves the smallest width of
+   every box as it is, so no column or flex item shrinks to fit such a run. */
+html {
+    height: 100%;
+    overflow-wrap: break-word;
+}
+
+body.app-shell {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-main);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-synthesis: none;
+}
+
+/* The body of a page that loads outside the app shell: the sign-in page and the migration
+   gate. It sets the font and colors `body.app-shell` sets, so the page does not fall back to
+   the user agent's serif, and it centers the page's one child in the window, 16px clear of
+   its edges on a phone. */
+body.standalone-shell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    margin: 0;
+    padding: var(--space-8);
+    background: var(--bg-main);
+    color: var(--text);
+    font-family: var(--font-ui);
+    font-synthesis: none;
+}
+
+/* The message a browser below the floor gets, on every full page. It stands over the page's
+   corner until its title closes it. Such a browser may read none of the app's colors, so it
+   takes the system's, and it depends on nothing newer than them. */
+.old-browser {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 9990;
+    max-width: 380px;
+    padding: 12px 16px;
+    border: 2px solid CanvasText;
+    background: Canvas;
+    color: CanvasText;
+}
+
+.old-browser-title {
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.old-browser-text {
+    margin: 8px 0 0;
+}
+
+/* The user agent sets code in its own monospace face and a form control in the system's
+   interface font. These hand both to the app's two faces, so a bare <code> or an <input>
+   with no rule of its own draws in IBM Plex like the text around it. A component rule wins
+   over both, because this is the base layer. */
+code,
+kbd,
+pre,
+samp {
+    font-family: var(--font-mono);
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+/* Safari, and Chrome before its version of 2024, lay the content of a flex or grid button out
+   from the start, where today's browsers stretch it as they do in any other element. */
+button {
+    align-items: normal;
+}
+
+/* WebKit on Linux draws the system's search field, with its box and its ring, under the app's. */
+input[type="search"] {
+    appearance: none;
+}
+
+/* Firefox fades a placeholder, and `--ctl-placeholder` is already the color to show. */
+::placeholder {
+    opacity: 1;
+}
+
+/* An icon the free set of Font Awesome has no glyph for, drawn as a mask, so it takes the color
+   and the size of its text. `Icon` names it as it names every other icon. The drawing is inline,
+   because a mask whose file has not loaded draws nothing. A forced color scheme would replace the background, so the mask keeps its own. */
+.app-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    background: currentcolor;
+    mask: var(--app-icon) center / contain no-repeat;
+    forced-color-adjust: none;
+}
+
+.app-icon--control-help {
+    --app-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.9' fill='none' stroke='black' stroke-width='1.2'/%3E%3Ccircle cx='8' cy='4.9' r='.95'/%3E%3Cpath d='M7.35 7.1h1.3v4.6h-1.3Z'/%3E%3C/svg%3E");
+}
+
+/* Scrollbars */
+
+/* In Chrome and Edge these rules draw only the bars of menus and popovers, which hand both
+   properties back above, and in Firefox nothing. To change how any other scrollbar
+   looks, change `scrollbar-width` or `scrollbar-color` on `*` above.
+
+   Setting `scrollbar-color` to anything other than `auto` makes Chromium ignore
+   every ::-webkit-scrollbar pseudo-element on the page, and `*` above sets it.
+   Measured, an element under the app's own CSS gets a 15px bar, and the same element
+   with `scrollbar-color: auto` gets the 12px this block asks for. Firefox never
+   supported these pseudo-elements.
+
+   WebKit builds too old for the standard properties, which Safari gained in 18.2, take every
+   bar from here, and the width matches what `thin` resolves to in Chromium, so those builds
+   land in the same place. */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+/* The same opt-out for those builds, so the setting means the same thing wherever
+   the block above is live. 15px is what Chromium's `auto` measures to. */
+[data-thin-scrollbars="0"] ::-webkit-scrollbar {
+    width: 15px;
+    height: 15px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* A thumb drawn here has no least size of its own, so a long list would leave a sliver. */
+::-webkit-scrollbar-thumb {
+    min-width: 32px;
+    min-height: 32px;
+    background: var(--scrollbar-thumb);
+    border-radius: var(--radius-sm);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+}
+
+/* Global checkbox and radio, both drawn in the accent at one size. A radio a component
+   hides under its label, as a segmented control's does, keeps that component's sizing,
+   because components sit in a later layer. */
+input[type="checkbox"],
+input[type="radio"] {
+    accent-color: var(--ctl-check-accent);
+    width: var(--ctl-check-size);
+    height: var(--ctl-check-size);
+    vertical-align: middle;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+/* A disabled one turns gray in every browser engine. It remaps the token on the box itself, so a
+   component that draws a box in --ctl-check-accent from a later layer draws it gray too. */
+input:is([type="checkbox"], [type="radio"]):disabled {
+    --ctl-check-accent: var(--ctl-disabled-fill);
+    cursor: not-allowed;
+}
+
+/* A checkbox with a click target wider than its box: a `label.checkbox-hit-area` holding the
+   checkbox and an empty `.checkbox-hit-area__ring` after it, which covers the target. A
+   disabled box takes the plain cursor across the whole ring. */
+.checkbox-hit-area {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: var(--ctl-check-size);
+    height: var(--ctl-check-size);
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.checkbox-hit-area__ring {
+    position: absolute;
+    inset: calc((var(--ctl-check-size) - var(--ctl-check-target-size)) / 2);
+}
+
+.checkbox-hit-area > input[type="checkbox"] {
+    margin: 0;
+}
+
+.checkbox-hit-area > input:disabled + .checkbox-hit-area__ring {
+    cursor: default;
+}
+
+/* The callout, which is the block that marks a paragraph as the one to read.
+   It is a tinted panel: a hairline edge, a wash of the tone over the elevated
+   surface, and ordinary body text on top. It is the app's one recipe for a paragraph
+   the reader must not skim past. The banner on the Libraries settings page saying
+   that library paths cannot be opened is where it was first drawn, and it lives here
+   rather than in that page's module, so that the next one looks identical to it.
+
+   It is quiet: the wash is the tone's, the text stays --text, and only the
+   icon carries the tone at full strength. A callout competes with the page content
+   once, when the reader arrives, and a red block competes forever.
+
+   The tone is three custom properties, so a variant is a set of values rather than a
+   copy of the block. `--callout-bg` washes the background, `--callout-edge` draws the
+   border and `--callout-icon` colors the icon.
+
+   A help tip is the info tone, and a status note takes the tone of its state, or the
+   accent when its state has none. docs/STYLE_GUIDELINES.md "Help widgets" sets which.
+
+   It is an optional leading <i> and one flow container. The icon's classes come from
+   the Icon catalog, such as Icon::StatusWarning->classes(), and never a FontAwesome
+   class written out, which IconCatalogConsistencyTest gates:
+       <div class="callout callout--warning">
+           <i class="…" aria-hidden="true"></i>
+           <div><strong>Heading.</strong> Body.</div>
+       </div> */
+.callout {
+    --callout-bg: var(--accent-bg);
+    --callout-edge: var(--accent-border);
+    --callout-icon: var(--accent-icon);
+
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--callout-edge);
+    border-radius: var(--radius-lg);
+    background: var(--callout-bg);
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+
+    /* A filled callout is as wide as the row it stands in, whatever a column or a grid aligns
+       its items to, and its text runs to the edge. A value cell sets `--callout-width` to
+       fit-content, so a callout in it is as wide as its text and stays with the control. */
+    place-self: stretch;
+    width: var(--callout-width, auto);
+    max-width: 100%;
+    min-width: 0;
+
+    /* A line fills the box before the next one starts, and the last line keeps more than one
+       word. An engine without `pretty` wraps as usual. */
+    text-wrap: pretty;
+}
+
+/* The icon box is one line of the body tall, so the glyph centers on the first line
+   however many lines the body wraps to. */
+.callout > i {
+    color: var(--callout-icon);
+    flex-shrink: 0;
+    line-height: inherit;
+}
+
+/* The flow container of a callout with a trailing control, such as a help tip's Dismiss
+   button. It takes the width the control leaves, so the control sits at the far edge. */
+.callout-body {
+    flex: 1;
+    min-width: 0;
+}
+
+/* The X of a tip, which hides it for good. It follows the icon in the markup and sits at the end
+   of the first line, after the body: at the far edge of a callout as wide as its row, and right
+   after the text of a guide, which is as wide as its text. It overlaps the padding by the 6px
+   its 24px stand above a small callout's 18px line, so a tip is as tall as a callout without
+   the X and showing one in place of the other moves nothing below it. */
+.callout-hide {
+    order: 1;
+    flex-shrink: 0;
+    margin-block: calc(var(--space-1) * -1.5);
+    margin-inline: auto calc(var(--space-2) * -1);
+}
+
+/* A status box a script fills later takes no room while it is empty. */
+.callout:empty {
+    display: none;
+}
+
+/* The block's own paragraphs carry the UA's 1em margins in with them, which reads
+   as a gap the callout did not ask for. Space them like the rest of the app. */
+.callout p {
+    margin: 0;
+}
+
+.callout p + p {
+    margin-top: var(--space-2);
+}
+
+/* In running text a callout is a block of the text: it takes the text's size and the room of a
+   box beside it. The help pages use it. */
+.callout--prose {
+    gap: var(--space-6);
+    padding: var(--space-7) var(--space-8);
+    font-size: inherit;
+    line-height: 1.55;
+}
+
+/* A callout that quotes a path or another long value breaks it anywhere, so the value
+   never widens its row. */
+.callout--break,
+.callout--break code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.callout--warning {
+    --callout-bg: var(--warning-bg);
+    --callout-edge: var(--warning-border);
+    --callout-icon: var(--warning-icon);
+}
+
+.callout--danger {
+    --callout-bg: var(--danger-bg);
+    --callout-edge: var(--danger-border);
+    --callout-icon: var(--danger-icon);
+}
+
+.callout--success {
+    --callout-bg: var(--success-bg);
+    --callout-edge: var(--success-border);
+    --callout-icon: var(--success-icon);
+}
+
+.callout--info {
+    --callout-bg: var(--info-bg);
+    --callout-edge: var(--info-border);
+    --callout-icon: var(--info-icon);
+}
+
+/* An instruction about the control beside it rather than a status, such as the note
+   that a selection was changed by hand. It draws no fill and a dashed edge, and its
+   text and its icon, Icon::Guide, take the secondary color. */
+.callout--guide {
+    --callout-edge: var(--border-emphasis);
+
+    /* It is as wide as its text, so it stays with the control it is about. */
+    place-self: auto;
+    width: fit-content;
+    max-width: min(100%, 125ch);
+    border-style: dashed;
+    background: transparent;
+    color: var(--text);
+}
+
+.callout--guide > i {
+    color: var(--text);
+}
+
+/* Sized for a dialog field rather than a page section: the same colors, less
+   padding, and the smaller type a `.field-help` sits in, so it does not read as
+   a heavier thing than the control it explains. */
+.callout--sm {
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--ctl-help-size);
+}
+
+/* A callout whose row holds a button is taller than a line, so it centers the row, and its icon
+   and its sentences stay on one line beside the button. Edit Subtitles' New Subtitles strip takes
+   it while the dialog's note and Refresh join its callout. */
+.callout--centered {
+    align-items: center;
+}
+
+/* In a footer or a status bar the row holds the buttons and their feedback too, so a filled
+   callout grows into its share of the free width. */
+:is(.modal-footer, .modal-statusbar) > .callout:not(.callout--guide) {
+    flex: 1 1 auto;
+    align-self: auto;
+}
+
+/* The recipe's explicit `display: flex` outranks the UA's bare `[hidden]`, so a
+   callout toggled with the attribute would stay on screen. Restate the loss. */
+.callout[hidden] {
+    display: none;
+}
+
+/* HTMX request indicators */
+
+/*
+ * The two rules htmx injects itself, owned here instead.
+ *
+ * htmx appends a \3c style> element to the head at load, which a Content Security Policy
+ * counts under style-src-elem and reports as a violation on every page. The rules are
+ * three lines and they belong in the cascade with everything else, so the injection is
+ * turned off in layout.php's htmx-config meta rather than given a nonce: one fewer
+ * runtime \3c style>, and a security property that does not rest on a vendor config key.
+ *
+ * They are the vendor defaults verbatim. The app's own indicator rules below are more
+ * specific and still win, which is the precedence they had when htmx supplied these.
+ */
+.htmx-indicator {
+    opacity: 0;
+    visibility: hidden;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 200ms ease-in;
+}
+
+i.htmx-indicator {
+    display: none;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+i.htmx-indicator.htmx-request {
+    display: inline-block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    margin-right: 5px;
+}
+
+.text-emphasis {
+    font-weight: 500;
+    font-style: italic;
+}
+
+/* A part that stays whole, such as a file name's extension. */
+.text-nowrap {
+    white-space: nowrap;
+}
+
+/* The name of a control or of one of its options, inside text. Only a name a control of this app
+   or of a connected app shows takes it. It has a medium weight in the brighter text color, which
+   sets it apart from the small, muted words of a description but keeps it lighter than a field's
+   label, because a name is something to find and not a heading. */
+.option-name {
+    color: var(--text-emphasis);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* The warning icon inside a description, before the caveat it marks. The space before it keeps
+   the sentences apart for a screen reader, and the margin widens that gap past one space. It is
+   an inline glyph rather than Font Awesome's inline block, and no space follows it, so the line
+   never breaks between the icon and the first word of its caveat. */
+.caveat-icon {
+    --fa-display: inline;
+    margin-inline: var(--space-3) var(--space-2);
+    color: var(--warning-icon);
+}
+
+/* Every link takes the accent color with no underline, visited or not, in place of the browser's
+   blue and its underline. On hover it takes the stronger accent, and a person who moves by keyboard
+   sees a ring around the link that has focus. The selectors sit inside :where(), which gives them
+   no specificity, so a link drawn as a button, a menu row, a badge, or a card keeps the look its
+   own class gives it. */
+:where(a:any-link) {
+    color: var(--accent-text);
+    text-decoration: none;
+}
+
+:where(a:any-link:hover) {
+    color: var(--accent-text-emphasis);
+}
+
+:where(a:any-link:focus-visible) {
+    border-radius: var(--radius-sm);
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+/* A link to the page that owns a setting, inside explanatory text. It looks as every link does,
+   and the class stays so a test can find these links. */
+a.reference-link {
+    color: var(--accent-text);
+}
+
+a.reference-link:hover {
+    color: var(--accent-text-emphasis);
+}
+
+/* Utility used by Media Table and track-preset icons. */
+/* stylelint-disable-next-line selector-class-pattern -- mirrors Font Awesome naming */
+.fa-rotate-90 {
+    display: inline-block;
+    transform: rotate(90deg);
+}
+
+/* A help page prints on paper's own color, with the rest of its print rules in layout.css. */
+@media print {
+    .app-shell[data-page="help"] {
+        background: none;
+    }
+}

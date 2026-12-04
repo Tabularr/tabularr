@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "File Basics",
+  "category": "Files",
+  "description": "Shows each file's episode, release group, quality, size, type, date, and folder, which say at a glance whether a new download is the right one.",
+  "keywords": [
+    "downloads",
+    "episodes",
+    "release group",
+    "quality",
+    "new files"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.volume_plus_entry",
+      "label": "SE",
+      "width": "auto",
+      "format": "x_plain",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.release_group",
+      "label": "Group",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "release.quality_name",
+      "label": "Quality",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_size",
+      "label": "Size",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_type",
+      "label": "Type",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_mtime",
+      "label": "Modified",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.folder_name",
+      "label": "Parent",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

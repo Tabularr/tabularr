@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\EpisodeGuard;
+
+use App\Config\SettingsRegistry;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+
+/**
+ * Reads which episodes the files of a series hold, from the media manager and the episode map. The
+ * merged name is no evidence, because a media server may have given it.
+ */
+class HeldEpisodeRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(
+        MainDatabase $mainDatabase,
+        LoggerInterface $logger,
+        SqliteRunnerFactory $sqliteRunnerFactory,
+        private readonly MetadataProviderTitlesRegistry $titles,
+    ) {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The episodes of these files and of the others of their series, in each file's order. A series
+     * in two libraries of a media server is two series of the app.
+     *
+     * @param list<string> $paths
+     * @return Result<array<string, list<HeldEpisode>>> by path
+     */
+    public function atPaths(array $paths): Result
+    {
+        $titleIds = [];
+        foreach (array_chunk($paths, SettingsRegistry::WATCH_HISTORY_LOOKUP_BATCH_SIZE) as $chunk) {
+            $in = SqlFragment::inList('mf.file_path', $chunk, new SqlPlaceholderAllocator());
+            $rows = $this->runner->fetchAll(
+                'SELECT DISTINCT mi.media_title_id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.deleted_at IS NULL AND ' . $in->sql,
+                $in->bindings,
+                'series of files',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return $rows;
+            }
+            foreach ($rows->getValue() as $row) {
+                $titleIds[RowCast::int($row['media_title_id'] ?? null)] = true;
+            }
+        }
+        $held = [];
+        foreach (array_keys($titleIds) as $titleId) {
+            $of = $this->ofTitle($titleId);
+            if ($of->isFailure()) {
+                return $of;
+            }
+            $held += $of->getValue();
+        }
+
+        return Result::successWithArray($held, '', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes of each live file of a series, in the file's order.
+     *
+     * @return Result<array<string, list<HeldEpisode>>> by path
+     */
+    private function ofTitle(int $titleId): Result
+    {
+        /* sql-identifier: entryWinningIdSubquery() is literal SQL */
+        $files = $this->runner->fetchAll(
+            'SELECT mf.file_path, mei.media_entry_id, mme.title AS manager_name, mme.release_date
+               FROM media_items mi
+               JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
+               JOIN media_entry_items mei ON mei.media_item_id = mi.id
+               JOIN media_entries me ON me.id = mei.media_entry_id
+               LEFT JOIN mediamanager_entries mme ON mme.id = ' . MediaManagerWinningRow::entryWinningIdSubquery('me.id') . '
+              WHERE mi.media_title_id = :title_id
+              ORDER BY mf.file_path, mei.position',
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episodes of a series\' files',
+            LogCategory::forClass(self::class),
+        );
+        if ($files->isFailure()) {
+            return $files;
+        }
+        $known = $this->known($titleId);
+        if ($known->isFailure()) {
+            return $known;
+        }
+        $held = [];
+        foreach ($files->getValue() as $row) {
+            $entryId = RowCast::int($row['media_entry_id'] ?? null);
+            $of = $known->getValue()[$entryId] ?? ['names' => [], 'dates' => [], 'ids' => []];
+            $names = self::filled([RowCast::string($row['manager_name'] ?? null), ...$of['names']]);
+            $held[RowCast::string($row['file_path'] ?? null)][] = new HeldEpisode(
+                $names[0] ?? '',
+                $names,
+                self::filled([RowCast::string($row['release_date'] ?? null), ...$of['dates']]),
+                array_map(self::filled(...), $of['ids']),
+            );
+        }
+
+        return Result::successWithArray($held, '', LogLevel::Debug);
+    }
+
+    /**
+     * What the providers hold of each episode the map is sure of.
+     *
+     * @return Result<array<int, array{names: list<string>, dates: list<string>, ids: array<string, list<string>>}>> by entry
+     */
+    private function known(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT m.media_entry_id, m.service, m.provider_id, m.provider_ids_json, e.name, e.air_date
+               FROM media_entries me
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.joined = 1 AND m.state IN ('sure', 'person') AND m.provider_id IS NOT NULL
+               LEFT JOIN metadataprovider_entries e ON e.media_title_id = me.media_title_id AND e.service = m.service AND e.provider_id = m.provider_id
+              WHERE me.media_title_id = :title_id",
+            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            'known episodes of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $known = [];
+        foreach ($rows->getValue() as $row) {
+            $entryId = RowCast::int($row['media_entry_id'] ?? null);
+            $scheme = $this->titles->forType(RowCast::string($row['service'] ?? null))?->idScheme()->value ?? '';
+            $more = Json::decodeArrayOrEmpty(RowCast::string($row['provider_ids_json'] ?? null));
+            $known[$entryId] ??= ['names' => [], 'dates' => [], 'ids' => []];
+            $known[$entryId]['names'][] = RowCast::string($row['name'] ?? null);
+            $known[$entryId]['dates'][] = RowCast::string($row['air_date'] ?? null);
+            $known[$entryId]['ids'][$scheme] = [
+                ...$known[$entryId]['ids'][$scheme] ?? [],
+                RowCast::string($row['provider_id'] ?? null),
+                ...array_values(array_map(strval(...), array_filter($more, is_scalar(...)))),
+            ];
+        }
+
+        return Result::successWithArray($known, '', LogLevel::Debug);
+    }
+
+    /**
+     * @param list<string> $values
+     * @return list<string> those that say something, each once
+     */
+    private static function filled(array $values): array
+    {
+        return array_values(array_unique(array_filter($values, static fn(string $value): bool => trim($value) !== '')));
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "HDR Metadata",
+  "category": "Video",
+  "description": "Finds video with recorded HDR format metadata.",
+  "keywords": ["dynamic range", "HDR10", "Dolby Vision"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "hdr_format",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

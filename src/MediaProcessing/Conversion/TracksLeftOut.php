@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Conversion;
+
+use App\Core\Utils\CountFormatter;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoText;
+
+/** Finds the tracks mkvmerge left out of an MKV, because it says nothing of a track it cannot read. */
+final class TracksLeftOut
+{
+    /**
+     * What the output holds fewer of than the source, as "mkvmerge left out 1 subtitle track.", or
+     * '' when it holds as many. Captions inside the video have no stream of their own and are
+     * copied with it, while a QuickTime caption track has one.
+     */
+    public static function between(MediaInfoRecord $source, MediaInfoRecord $output): string
+    {
+        $subtitles = static fn(MediaInfoRecord $record): int => count(array_filter(
+            $record->textTracks,
+            static fn(MediaInfoText $track): bool => $track->streamOrder !== null || !str_starts_with(strtoupper($track->format ?? ''), 'EIA-'),
+        ));
+        $missing = [];
+        $audio = count($source->audioTracks) - count($output->audioTracks);
+        if ($audio > 0) {
+            $missing[] = CountFormatter::withNoun($audio, 'audio track', 'audio tracks');
+        }
+        $text = $subtitles($source) - $subtitles($output);
+        if ($text > 0) {
+            $missing[] = CountFormatter::withNoun($text, 'subtitle track', 'subtitle tracks');
+        }
+
+        return $missing === [] ? '' : 'mkvmerge left out ' . implode(' and ', $missing) . '.';
+    }
+}

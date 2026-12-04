@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Continuing Series",
+  "category": "Series",
+  "description": "Finds series that are still airing.",
+  "keywords": [
+    "airing",
+    "returning",
+    "ongoing",
+    "status"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "status",
+        "operator": "eq",
+        "values": [
+          "continuing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

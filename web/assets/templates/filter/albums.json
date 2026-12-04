@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Albums",
+  "category": "Music",
+  "description": "Finds files associated with album titles.",
+  "keywords": ["songs", "tracks", "records"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "album"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

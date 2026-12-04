@@ -1,0 +1,144 @@
+/* Sign-in page (layout-auth.php + pages/login.php).
+
+   Self-contained on purpose: this is the only stylesheet the pre-auth shell loads
+   beyond tokens/base/buttons/forms/card, because layout-auth.php deliberately does not
+   pull the app's ~48-sheet cascade for a page with two inputs. Everything here is
+   scoped under .auth-* so it cannot leak into the app, which is also
+   what keeps it clear of the CSS module contract's duplicate-block check.
+
+   Scoped, however, is not the same as independent. The controls below are built
+   from the same --ctl-* contract forms.css applies to every input in the app, so
+   this page inherits a theme change or a control-height tweak instead of drifting
+   away from it. Tokens are referenced WITHOUT fallbacks: tokens.css is the first
+   sheet layout-auth.php imports, so a fallback here could only ever be dead code
+   that quietly disagrees with the real value. */
+
+/* The body is base.css's `standalone-shell`, which sets the font and centers this main
+   column. An input inherits the font through `font-family: inherit` and a .btn through
+   `font: inherit`. The column centers the sign-in box across its width. */
+.auth-main {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+
+/* The sign-in box is `card card--lg card--raised`, and this sets its width. */
+.auth-panel {
+    width: 100%;
+    max-width: 380px;
+}
+
+/* Brand block */
+
+.auth-brand {
+    text-align: center;
+    margin-bottom: var(--space-9);
+}
+
+.auth-title {
+    margin: 0 0 var(--space-4);
+    line-height: 0;
+}
+
+/* The kit's horizontal lockup on the card, light or dark by the theme. */
+.auth-brand-logo {
+    --logo-on-light: url("../../img/brand/tabularr-horizontal-light.svg");
+    --logo-on-dark: url("../../img/brand/tabularr-horizontal-dark.svg");
+
+    width: 178px;
+    height: 32px;
+}
+
+.auth-subtitle {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-sm);
+    color: var(--text);
+}
+
+/* Form */
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* It matches `.field > label` in forms.css, which sets `text-transform: none`
+   explicitly. Sentence-case labels are the house style, so uppercase here read as a
+   different app's form. */
+.auth-label {
+    font-size: var(--ctl-label-size);
+    font-weight: 600;
+    color: var(--ctl-label-color);
+}
+
+/* The sign-in fields are `.control` fields that fill the card. */
+.auth-input {
+    width: 100%;
+}
+
+/* .btn owns color, radius and type; this only stretches it and matches its height
+   to the inputs stacked above it. */
+.auth-submit {
+    margin-top: var(--space-3);
+    width: 100%;
+    min-height: var(--ctl-height);
+}
+
+/* Messages */
+
+/* The sign in error is a danger callout from base.css. It keeps the gap above the form. */
+.auth-error {
+    margin-bottom: var(--space-6);
+}
+
+/* The browser prompt note is an accent callout from base.css. It keeps the gap above the
+   form. */
+.auth-note {
+    margin: 0 0 var(--space-6);
+}
+
+/* A command to copy, on lines of its own. A path breaks anywhere rather than run past the card.
+   Line breaks and tabs stay as they are, because a folder's name can hold one and a copy of
+   ordinary text gives each as a space. */
+.auth-command {
+    display: block;
+    margin-top: var(--space-3);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    -webkit-user-select: all;
+    user-select: all;
+}
+
+/* The caps lock hint is a warning badge, whose text role holds its contrast on the wash in
+   both themes. It sits at the start of the field rather than across it. */
+.auth-capslock {
+    align-self: flex-start;
+}
+
+/* Remember me is a plain labeled checkbox on the app's control sizing, so it does
+   not read as a smaller user agent default sitting under full-height inputs. */
+.auth-remember {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--text);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.auth-remember input {
+    accent-color: var(--ctl-check-accent);
+    width: var(--ctl-check-size);
+    height: var(--ctl-check-size);
+    margin: 0;
+    cursor: pointer;
+}

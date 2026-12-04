@@ -1,0 +1,59 @@
+/* The shortcuts dialog `?` opens: every command and its keys by group, in two columns when
+   the dialog is wide enough for them. The key caps are `key-caps.css`. */
+
+.shortcut-help {
+    columns: 2 300px;
+    column-gap: var(--space-9);
+}
+
+.shortcut-help-group {
+    margin-bottom: var(--space-8);
+    break-inside: avoid;
+}
+
+.shortcut-help-group-title {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-label);
+    font-weight: 600;
+}
+
+.shortcut-help-list {
+    margin: 0;
+}
+
+/* One command: its name at the start edge and its keys at the end edge, on a hairline. */
+.shortcut-help-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.shortcut-help-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+}
+
+.shortcut-help-keys {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+/* A desktop command does nothing in a browser tab, so it is dimmed there. The shell adds
+   `is-desktop-shell` to <html>, which lifts the dimming. */
+.shortcut-help-row--desktop .shortcut-help-name,
+.shortcut-help-row--desktop .shortcut-help-keys {
+    opacity: 0.55;
+}
+
+.is-desktop-shell .shortcut-help-row--desktop .shortcut-help-name,
+.is-desktop-shell .shortcut-help-row--desktop .shortcut-help-keys {
+    opacity: 1;
+}

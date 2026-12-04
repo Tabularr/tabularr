@@ -1,0 +1,81 @@
+{
+    "product": "thetvdb",
+    "case": "remoteid-tmdb-series",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "A bare TMDB series id answers whatever any source numbers that way, and the series is the one under data[].series.",
+    "trimmed": {
+        "/data/0/series/nameTranslations": 31,
+        "/data/0/series/overviewTranslations": 29,
+        "/data/0/series/aliases": 8
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/search/remoteid/1399",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:16 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": [
+                {
+                    "series": {
+                        "id": 121361,
+                        "name": "Game of Thrones",
+                        "slug": "zyiu-ip-amjhgwb",
+                        "image": "https://artworks.thetvdb.com/banners/posters/121361-4.jpg",
+                        "nameTranslations": [
+                            "ces",
+                            "dan",
+                            "deu"
+                        ],
+                        "overviewTranslations": [
+                            "ces",
+                            "dan",
+                            "deu"
+                        ],
+                        "aliases": [
+                            {
+                                "language": "zho",
+                                "name": "权力的游戏"
+                            },
+                            {
+                                "language": "eng",
+                                "name": "GoT"
+                            },
+                            {
+                                "language": "fra",
+                                "name": "Le Trône de fer"
+                            }
+                        ],
+                        "firstAired": "2011-04-17",
+                        "lastAired": "2019-05-19",
+                        "nextAired": "",
+                        "score": 6631485,
+                        "status": {
+                            "id": null,
+                            "name": null,
+                            "recordType": "",
+                            "keepUpdated": false
+                        },
+                        "originalCountry": "usa",
+                        "originalLanguage": "eng",
+                        "defaultSeasonType": 1,
+                        "isOrderRandomized": false,
+                        "lastUpdated": "2026-11-14 10:29:28",
+                        "averageRuntime": 57,
+                        "episodes": null,
+                        "overview": "Anqup pzrcq jjimkczh pmqxa jez janqupy zr qgj imkczhwp qxad ez Janqupyp. Cqgjjimk zhwpmqx dje rjanqu ypzrc gj imkc-hwpmq adj. Rja qupyp r qgjj mkczhwp qxad ezrjanq py zrc gjjimkcz wpmqx. Jezrja qup pzr, g jimkczhwp qxadjezr anqup pz cqgjjim, zhw Mqxad'e Rjanq, yp rcq jjim czhwpm xadjezr anq pypzrc gj imk zhw mqx dje rjanqup pzrcqg.",
+                        "year": "2011"
+                    }
+                }
+            ]
+        }
+    }
+}

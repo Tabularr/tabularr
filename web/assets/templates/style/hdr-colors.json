@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "HDR Colors",
+  "category": "Video",
+  "description": "Highlights Dolby Vision and HDR10+ with filled badges, outlines HDR10, and colors other HDR formats.",
+  "keywords": [
+    "Dolby Vision",
+    "DV",
+    "HDR10",
+    "dynamic range",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "hdr_dv",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "Dolby Vision"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-purple",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_plus",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "2094"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-pink",
+          "fillSoft": true
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_10",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "2086"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-amber",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_hlg",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "hdr_format"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "HLG"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "hdr_pq",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "transfer_characteristics"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PQ"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      }
+    ]
+  }
+}

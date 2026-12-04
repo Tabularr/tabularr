@@ -1,0 +1,399 @@
+/* * The canonical button system.
+ *
+ * The base .btn reads the neutral --ctl-* role tokens tokens.css defines. A variant
+ * remaps those role variables locally, so one :hover rule serves every intent, which
+ * is what keeps the danger and accent hovers from colliding.
+ *
+ * A component uses .btn plus the variant classes. Hover gradients are not
+ * hand-written on a button. Use --ctl-bg-hover and the per-intent hover tokens.
+ * */
+
+/* The `hidden` attribute must win over the .btn display rule (equal specificity,
+   so source order would otherwise keep hidden buttons visible). */
+.btn[hidden] {
+    display: none;
+}
+
+/* A `<summary>` that is a button. */
+.btn::-webkit-details-marker {
+    display: none;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-8);
+    border: 1px solid var(--ctl-border);
+    background: var(--ctl-bg);
+    color: var(--ctl-text);
+    border-radius: var(--radius-lg);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    line-height: 1;
+    height: var(--ctl-height);
+    text-decoration: none;
+    /* A button inside a heading keeps its own case and tracking. */
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.btn:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--ctl-bg-hover);
+    color: var(--ctl-text-hover);
+    border-color: var(--ctl-border-hover);
+    text-decoration: none;
+}
+
+
+.btn:focus-visible {
+    outline: none;
+    border-color: var(--ctl-focus-border);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+/* A disabled button of any tone takes the flat disabled wash with no edge and text that stays
+   readable, so a teal, amber, or red button that cannot be used never reads as one that can. */
+.btn:disabled,
+.btn[aria-disabled="true"] {
+    cursor: not-allowed;
+    color: var(--ctl-disabled-text);
+    background: var(--ctl-disabled-bg);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+/* A button disabled while its work runs keeps the busy cursor, so the wait reads as progress
+   rather than as a refusal. */
+.btn:disabled[aria-busy="true"] {
+    cursor: progress;
+}
+
+/* A button that is pressed while its request runs, such as Search Match, reads as pressed in
+   rather than as one that cannot be used: while htmx marks it as the request's indicator and
+   keeps it disabled, it keeps the pressed wash, edge, and text of a toggle that is on, sinks by a
+   pixel, and takes an inner shadow, so the press shows until the answer arrives. */
+.btn--holds-press.htmx-request:disabled {
+    cursor: progress;
+    color: var(--ctl-pressed-text);
+    background: var(--bg-selected);
+    border-color: var(--ctl-pressed-border);
+    box-shadow: inset 0 var(--space-1) var(--space-2) var(--shadow);
+    transform: translateY(1px);
+}
+
+/* A button disabled by aria stays in the tab order so its tooltip says why, and the disabled
+   rule above drops the edge and the shadow that draw focus, so it draws its own ring. */
+.btn[aria-disabled="true"]:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+/* The settings search highlights the control it lands on. */
+.btn.is-search-target {
+    box-shadow: 0 0 0 var(--space-3) var(--accent-bg);
+}
+
+/* An inert button has nothing to act on, such as the Task Dashboard's Undo Rename button
+   for a run that renamed nothing. It is dimmed without
+   `cursor: not-allowed`, because nothing is forbidden, and its hover is canceled, or it
+   still feels clickable. It follows the disabled rule, so it wins over it. */
+.btn.is-inert {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.btn.is-inert:hover {
+    border-color: var(--border);
+    color: var(--text);
+    background: var(--bg-elevated);
+}
+
+/* Intent variants (remap only) */
+.btn--primary {
+    --ctl-bg: var(--ctl-primary-bg);
+    --ctl-text: var(--ctl-primary-text);
+    --ctl-border: var(--ctl-primary-border);
+    --ctl-bg-hover: var(--ctl-primary-bg-hover);
+    --ctl-text-hover: var(--ctl-primary-text-hover);
+    --ctl-border-hover: var(--ctl-primary-border-hover);
+}
+
+.btn--primary-warning {
+    --ctl-bg: var(--ctl-primary-warning-bg);
+    --ctl-text: var(--ctl-primary-warning-text);
+    --ctl-border: var(--ctl-primary-warning-border);
+    --ctl-bg-hover: var(--ctl-primary-warning-bg-hover);
+    --ctl-text-hover: var(--ctl-primary-warning-text-hover);
+    --ctl-border-hover: var(--ctl-primary-warning-border-hover);
+    --ctl-focus-border: var(--ctl-focus-border-warning);
+}
+
+/* The solid red of a danger confirm's commit. Everywhere else a destructive button is the
+   .btn--danger outline. */
+.btn--primary-danger {
+    --ctl-bg: var(--ctl-primary-danger-bg);
+    --ctl-text: var(--ctl-primary-danger-text);
+    --ctl-border: var(--ctl-primary-danger-border);
+    --ctl-bg-hover: var(--ctl-primary-danger-bg-hover);
+    --ctl-text-hover: var(--ctl-primary-danger-text-hover);
+    --ctl-border-hover: var(--ctl-primary-danger-border-hover);
+    --ctl-focus-border: var(--ctl-focus-border-danger);
+}
+
+.btn--ghost {
+    --ctl-bg: var(--ctl-ghost-bg);
+    --ctl-text: var(--ctl-ghost-text);
+    --ctl-border: var(--ctl-ghost-border);
+    --ctl-bg-hover: var(--ctl-ghost-bg-hover);
+    --ctl-text-hover: var(--ctl-ghost-text-hover);
+    --ctl-border-hover: var(--ctl-ghost-border-hover);
+}
+
+.btn--danger {
+    --ctl-bg: var(--ctl-danger-bg);
+    --ctl-text: var(--ctl-danger-text);
+    --ctl-border: var(--ctl-danger-border);
+    --ctl-bg-hover: var(--ctl-danger-bg-hover);
+    --ctl-text-hover: var(--ctl-danger-text-hover);
+    --ctl-border-hover: var(--ctl-danger-border-hover);
+    --ctl-focus-border: var(--ctl-focus-border-danger);
+}
+
+/* An action that can be taken back, such as moving a file to the trash: the danger outline's
+   shape in the warning tone. */
+.btn--warning {
+    --ctl-bg: var(--ctl-warning-bg);
+    --ctl-text: var(--ctl-warning-text);
+    --ctl-border: var(--ctl-warning-border);
+    --ctl-bg-hover: var(--ctl-warning-bg-hover);
+    --ctl-text-hover: var(--ctl-warning-text-hover);
+    --ctl-border-hover: var(--ctl-warning-border-hover);
+    --ctl-focus-border: var(--ctl-focus-border-warning);
+}
+
+/* A toned button's focus stands clear of it, because a border in the tone is lost on a fill of
+   that tone and is the hover of the toned outlines. */
+.btn:is(.btn--primary-warning, .btn--primary-danger, .btn--danger, .btn--warning):focus-visible {
+    border-color: var(--ctl-border-hover);
+    box-shadow: none;
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+/* Danger that does not advertise itself. It reads as an ordinary neutral button
+   until the pointer is on it and then turns red. It is for a destructive action that
+   has to be available on every row without pulling the eye to it, such as the Revoke
+   button beside every API token on the Security settings page. Only the hover roles
+   are remapped, so the resting look is the base .btn. */
+.btn--danger-quiet {
+    --ctl-bg-hover: var(--ctl-danger-bg-hover);
+    --ctl-text-hover: var(--ctl-danger-text-hover);
+    --ctl-border-hover: var(--ctl-danger-border-hover);
+}
+
+/* A button with no fill and no outline until the pointer is on it. It is for a column of
+   row actions, where an outline on every row is noise, and for a bare chevron or copy
+   glyph. Only the resting roles are remapped, so its hover is the base hover. */
+.btn--quiet {
+    --ctl-bg: transparent;
+    --ctl-border: transparent;
+}
+
+.btn--quiet:disabled,
+.btn--quiet[aria-disabled="true"] {
+    background: none;
+}
+
+/* A quiet button on artwork, such as the options button on the media panel's detail band. Its
+   glyph takes the header text with the overlay combobox's shadow, a tight ring and a soft
+   drop, so it stays readable over a pale picture. Under the pointer it lifts the header
+   text's color behind it, because the picture has no surface for an item state. */
+.btn--overlay {
+    --ctl-bg: transparent;
+    --ctl-border: transparent;
+    --ctl-text: var(--header-text);
+    --ctl-bg-hover: var(--header-control-bg-hover);
+    --ctl-text-hover: var(--header-text);
+    --ctl-border-hover: var(--header-control-border-hover);
+    text-shadow:
+        0 0 var(--space-2) var(--shadow),
+        0 var(--space-1) var(--radius-lg) var(--shadow);
+}
+
+.btn--overlay[aria-expanded="true"] {
+    --ctl-bg: var(--header-control-bg-hover);
+    --ctl-border: var(--header-control-border-hover);
+}
+
+/* A button that reads as a link inside running text, such as Reset all or Create
+   folder. It takes the surrounding type and draws no box. */
+.btn--link {
+    --ctl-bg: transparent;
+    --ctl-bg-hover: transparent;
+    --ctl-border: transparent;
+    --ctl-border-hover: transparent;
+    --ctl-text: var(--accent-text);
+    --ctl-text-hover: var(--accent-text-emphasis);
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    gap: var(--space-2);
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+}
+
+.btn--link:disabled,
+.btn--link[aria-disabled="true"] {
+    background: none;
+}
+
+.btn--link:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 2px;
+}
+
+/* A secondary action beside the primary one, such as Apply beside Save Preset. */
+.btn--secondary {
+    --ctl-bg: var(--ctl-secondary-bg);
+    --ctl-text: var(--ctl-secondary-text);
+    --ctl-border: var(--ctl-secondary-border);
+    --ctl-bg-hover: var(--ctl-secondary-bg-hover);
+    --ctl-text-hover: var(--ctl-secondary-text);
+    --ctl-border-hover: var(--ctl-secondary-border-hover);
+}
+
+/* A toggle that is on, such as the Skipped and Details toggles of the File History dialog, is a
+   selected state, so it takes the wash of a selected row, menu item, and pressed wash chip, and
+   deepens to their hover wash under the pointer, with the pressed accent edge and accent text.
+   The pressed wash, --ctl-pressed-bg, stays for the secondary button, which is an action at rest
+   rather than a state. A toggle that is pressed takes it on its own. */
+.btn--active,
+.btn[aria-pressed="true"] {
+    --ctl-bg: var(--bg-selected);
+    --ctl-text: var(--ctl-pressed-text);
+    --ctl-border: var(--ctl-pressed-border);
+    --ctl-bg-hover: var(--bg-selected-hover);
+    --ctl-text-hover: var(--ctl-pressed-text);
+    --ctl-border-hover: var(--ctl-pressed-border-hover);
+}
+
+/* A value with an unsaved edit, such as a changed title format in Edit tracks. The mark is
+   the 1px border in `--modified` that `.control.is-modified` draws, without its tint. */
+.btn.is-modified {
+    --ctl-border: var(--modified);
+    --ctl-border-hover: var(--modified);
+}
+
+/* Size / shape modifiers */
+.btn--sm {
+    height: var(--ctl-height-sm);
+    padding: 5px var(--space-5);
+}
+
+/* The smallest size, for a panel header, a tree toolbar or a table row, where a
+   .btn--sm would stand taller than the text beside it. */
+.btn--xs {
+    height: var(--ctl-height-xs);
+    padding: 0 var(--space-4);
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+    border-radius: var(--radius-md);
+}
+
+.btn--icon {
+    width: var(--ctl-height);
+    height: var(--ctl-height);
+    padding: 0;
+    gap: 0;
+}
+
+/* After .btn--icon, which would otherwise restore the default square. */
+.btn--icon.btn--sm {
+    width: var(--ctl-height-sm);
+    height: var(--ctl-height-sm);
+}
+
+.btn--icon.btn--xs {
+    width: var(--ctl-height-xs);
+    height: var(--ctl-height-xs);
+}
+
+/* The large icon button, the one control a player's transport leads with. */
+.btn--icon.btn--lg {
+    width: var(--ctl-height-lg);
+    height: var(--ctl-height-lg);
+    font-size: var(--text-base);
+}
+
+/* A button in a wide table that keeps its name only where the table fits it: from the Compact
+   tier's 1,200 pixels up it shows its icon and its name, and below that only its icon, as square
+   as `.btn--icon`.
+   Its name is then its tooltip and its accessible name, which the markup gives it as `title` and
+   `aria-label`, and the name itself sits in `.btn__fold-label`. */
+@media (width < 1200px) {
+    .btn--fold.btn--sm {
+        width: var(--ctl-height-sm);
+        padding: 0;
+        gap: 0;
+    }
+
+    .btn--fold > .button-icon {
+        margin-right: 0;
+    }
+
+    .btn--fold > .btn__fold-label {
+        display: none;
+    }
+}
+
+/* A round button, for a media player's transport, whose controls are round as players draw
+   them. */
+.btn--round {
+    border-radius: var(--radius-pill);
+}
+
+/* Button icon spacing */
+.button-icon {
+    margin-right: var(--space-3);
+}
+
+/* An icon without a label needs no trailing space. */
+.btn--icon > .button-icon {
+    margin-right: 0;
+}
+
+/* A count inside a control, used by Scan Libraries and the topbar's Tasks, Staged files and
+   Health links. It is not the shared `.badge`, whose own fill competes with the control
+   beneath it. Its box is a shade darker than the control and its figure is the control's own
+   text color, so the number reads on every variant in either theme, and a topbar link that
+   needs attention fills it with a neon instead. Its minimum width equals its height, so a
+   single digit makes a circle rather than an oval. */
+.btn-count-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 1.4em;
+    min-width: 1.4em;
+    padding: 0 0.3em;
+    border-radius: var(--radius-pill);
+    background: var(--ctl-count-shade);
+    color: currentcolor;
+    font-size: var(--text-micro);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+.btn-count-badge[hidden] {
+    display: none;
+}

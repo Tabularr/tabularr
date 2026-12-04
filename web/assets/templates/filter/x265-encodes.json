@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "x265 Encodes",
+  "category": "Video",
+  "description": "Finds video encoded with the x265 library.",
+  "keywords": ["HEVC", "H.265", "h265", "encoder"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "encoded_library_name",
+        "operator": "eq",
+        "values": [
+          "x265"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

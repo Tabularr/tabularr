@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Episode Anomalies",
+  "category": "Series",
+  "description": "Shows episode sizes, durations, and bitrates beside the averages of their season.",
+  "keywords": ["outliers", "unusual", "TV"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "volume.number",
+      "label": "Season",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.number",
+      "label": "Episode",
+      "width": "80px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.absolute_number",
+      "label": "Absolute",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.name",
+      "label": "Episode name",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "file.file_size",
+      "label": "Size",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.avg_file_size",
+      "label": "Season avg size",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.file_size_deviation_pct",
+      "label": "Size vs season",
+      "width": "120px",
+      "format": "decimal_1",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.duration",
+      "label": "Duration",
+      "width": "100px",
+      "format": "hms",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.avg_duration",
+      "label": "Season avg duration",
+      "width": "150px",
+      "format": "hms",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "general.overall_bit_rate",
+      "label": "Bitrate",
+      "width": "110px",
+      "format": "mbps",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_volume.avg_bit_rate",
+      "label": "Season avg bitrate",
+      "width": "150px",
+      "format": "mbps",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "calc_entry.file_count",
+      "label": "Files on episode",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

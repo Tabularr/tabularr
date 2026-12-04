@@ -1,0 +1,6 @@
+parameters:
+    bootstrapFiles:
+        - data/scan-fence/fence.php
+        - data/scan-fence/server.php
+        - data/scan-fence/scan-code.php
+        - data/scan-fence/elsewhere.php

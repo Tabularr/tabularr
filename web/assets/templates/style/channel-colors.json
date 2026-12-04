@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Channel Colors",
+  "category": "Audio",
+  "description": "Colors each audio channel count.",
+  "keywords": [
+    "mono",
+    "stereo",
+    "surround",
+    "5.1",
+    "7.1"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ch_8",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "channels"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "8"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "ch_6",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "channels"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "6"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ch_2",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "channels"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "2"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ch_1",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "channels"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      }
+    ]
+  }
+}

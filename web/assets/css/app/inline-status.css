@@ -1,0 +1,81 @@
+/* The status line: the tone's icon and one message that says how an action went.
+
+   It sits beside what it reports on: under a field, in a dialog body or footer, or next
+   to a Save button. A message that stands alone in a section is a `callout` instead. The
+   neutral line reads in the secondary color, and a modifier gives it a tone. */
+
+.inline-status {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+/* An empty line takes no room, so a script empties it rather than hiding it. `display:
+   flex` above beats a bare `hidden` attribute, so that needs the guard too. */
+.inline-status:empty,
+.inline-status[hidden] {
+    display: none;
+}
+
+/* The icon box is one line of text tall, so the glyph centers on the first line however
+   many lines the message wraps to. */
+.inline-status__icon {
+    flex-shrink: 0;
+    line-height: inherit;
+}
+
+/* A message may carry line breaks, such as a list of collisions. */
+.inline-status__text {
+    min-width: 0;
+    white-space: pre-line;
+}
+
+/* The caption size, for a dense footer, the memory panel and a field's error. */
+.inline-status--sm {
+    gap: var(--space-2);
+    font-size: var(--text-caption);
+}
+
+.inline-status--error {
+    color: var(--danger-text);
+}
+
+.inline-status--error > .inline-status__icon {
+    color: var(--danger-icon);
+}
+
+.inline-status--success {
+    color: var(--success-text);
+}
+
+.inline-status--success > .inline-status__icon {
+    color: var(--success-icon);
+}
+
+.inline-status--warning {
+    color: var(--warning-text);
+}
+
+.inline-status--warning > .inline-status__icon {
+    color: var(--warning-icon);
+}
+
+@keyframes inline-status-fade {
+    0%, 55% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+/* A confirmation that fades once read, as the settings pages' Saved line does. */
+.inline-status--fade {
+    animation: inline-status-fade 3.5s ease-in-out forwards;
+}

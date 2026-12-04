@@ -1,0 +1,167 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Kernel\Definitions;
+
+use App\Library\Cleanup\TaskFileHistoryPurge;
+use App\Library\Release\MediaFileReleaseRepository;
+use App\Library\Scanner\Parallel\JobCancelRequests;
+use App\Tasks\Batch\Models\ProcessState;
+use App\Tasks\Batch\Processors\BatchProcessorFactory;
+use App\Tasks\Batch\Processors\OutputFileReconciler;
+use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
+use App\Tasks\Cli\BatchProgressBridge;
+use App\Tasks\Cli\BatchTaskCliExecutor;
+use App\Tasks\Cli\BatchTaskFinalizer;
+use App\Tasks\Cli\CliTaskCatalog;
+use App\Tasks\Cli\CliTaskRunner;
+use App\Tasks\Cli\LibraryScanCliRunner;
+use App\Tasks\Cli\SystemTaskCliExecutor;
+use App\Tasks\Execution\BatchTaskAdapter;
+use App\Tasks\Execution\FailedTaskAlertRuns;
+use App\Tasks\Execution\FailedTaskHealthCheck;
+use App\Tasks\Execution\History\TaskRunHistory;
+use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
+use App\Tasks\Execution\TaskCatalogRepository;
+use App\Tasks\Execution\TaskClassScanner;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskJobLifecycle;
+use App\Tasks\Execution\TaskPresetRepository;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskWorkerLauncher;
+use App\Tasks\Execution\TaskWorkerRunner;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\System\SyncTitleTagsSystemTask;
+use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
+use App\Tasks\TrackEdit\TrackSnapshotService;
+
+use function DI\autowire;
+
+use DI\Container;
+
+use function DI\factory;
+use function DI\get;
+
+/**
+ * The DI definitions for the {@see \App\Tasks} domain, covering the task registry and
+ * handler, the lifecycle, and the batch and CLI execution pipeline.
+ *
+ * It is composition-root data, and only {@see \App\Kernel\Bootstrap} references it. Most
+ * entries autowire from their all-class constructors. The TaskInstantiator contract keeps an
+ * explicit closure, because it is the sanctioned container-wrapper binding and autowiring
+ * cannot choose it. See docs/CODING_STANDARDS.md "Dependency Injection".
+ */
+final class TasksDefinitions
+{
+    /** @return array<string, mixed> */
+    public static function definitions(): array
+    {
+        return [
+            // Its own poller rather than the shared one, so its questions about task folders
+            // never stand in for the watcher's questions about the same roots. On Linux it also
+            // asks each folder's server, because an SMB client answers the folder from its cache.
+            \App\Tasks\Execution\TaskStallDuty::class => autowire()->constructorParameter(
+                'poller',
+                factory(static fn(\App\Core\Logging\LoggerInterface $logger): \App\Core\Files\PathAnswerPoller => \App\Core\Files\PathAnswerProbeFactory::stallPollerForThisMachine($logger)),
+            ),
+            \App\Tasks\Execution\TaskPacing::class => autowire()->constructorParameter('sleep', \DI\value(static function (float $seconds): void {
+                while ($seconds > 0.0) {
+                    usleep((int) (min(1.0, $seconds) * 1_000_000));
+                    $seconds -= 1.0;
+                }
+            })),
+            \App\Core\Process\CommandDeadline::class => get(\App\Tasks\Execution\TaskDeadline::class),
+            // The worker stores its deadline as a reading of this clock and the backstop compares it.
+            \App\Tasks\Execution\TaskDeadline::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
+            \App\Tasks\Execution\JobDeadlineDuty::class => autowire()->constructorParameter('clock', get(\App\Core\Utils\AwakeClock::class)),
+            // The sanctioned container wrapper, on the NoServiceLocatorInjectionRule
+            // allowlist. Autowiring cannot pick the implementation for the interface, so
+            // this binding stays explicit.
+            \App\Tasks\Execution\Contracts\TaskInstantiator::class => factory(function (Container $container) {
+                return new \App\Tasks\Execution\ContainerTaskInstantiator($container);
+            }),
+
+            // BatchProcessor is never resolved from the container directly. It is built and
+            // run through BatchProcessorFactory, which supplies the per-run
+            // ProcessorInterface and BatchProgressListener.
+            ProcessState::class                               => autowire(),
+            // The scan lane's abort watch declares the cancel check it polls, and the job
+            // repository answers it.
+            JobCancelRequests::class                          => get(TaskJobLifecycleRepository::class),
+            // A running library scan declares the queued watch-scan folders it takes over,
+            // and the task queue hands them over.
+            \App\Library\Scanner\QueuedWatchScans::class      => get(\App\Tasks\Jobs\QueuedWatchScanHandover::class),
+            // Get Recent Changes from Managers and Servers declares the scan it queues for folders a connection changed,
+            // and the task queue launches it.
+            \App\Library\RecentChanges\ChangeScanQueue::class => get(\App\Tasks\Jobs\ChangeScanLauncher::class),
+            // The library purge declares the per-file task history it deletes, and the task
+            // history answers it.
+            TaskFileHistoryPurge::class                       => get(TaskRunHistory::class),
+            // Export Table View as CSV reads the media table's rows through a port the table answers.
+            \App\Tasks\System\ViewExport\MediaViewRows::class => get(\App\Web\Services\MediaViewCsvRows::class),
+            // PHP-DI never autowires an optional parameter, and without the catalog the
+            // registry serves the built-in tasks alone.
+            TaskRegistry::class                               => autowire()
+                ->constructorParameter('scriptTasks', get(\App\Tasks\Scripts\ScriptTaskCatalog::class)),
+            TaskCatalogRepository::class                      => autowire(),
+            TaskPresetRepository::class                       => autowire(),
+            \App\Tasks\Triggers\TriggerRepository::class        => autowire(),
+            \App\Tasks\Triggers\TriggerReceiptRepository::class => autowire(),
+            // The data root's tasks folder, and the runtime directory its lock file sits in.
+            \App\Tasks\Scripts\ScriptTaskProbeRun::class => autowire()
+                ->constructorParameter('folder', factory(static fn(): \App\Core\DataFolder\HandFilledFolder => new \App\Core\DataFolder\HandFilledFolder(\App\Config\AppDataRoot::tasksDir())))
+                ->constructorParameter('runtimeDir', factory(static fn(): string => \App\Config\AppDataRoot::runtimeDir())),
+            \App\Tasks\Scripts\ScriptTaskLoader::class => autowire()
+                ->constructorParameter('folder', factory(static fn(): \App\Core\DataFolder\HandFilledFolder => new \App\Core\DataFolder\HandFilledFolder(\App\Config\AppDataRoot::tasksDir()))),
+            \App\Tasks\Scripts\ScriptTaskWatchDuty::class => autowire()
+                ->constructorParameter('folder', factory(static fn(): \App\Core\DataFolder\HandFilledFolder => new \App\Core\DataFolder\HandFilledFolder(\App\Config\AppDataRoot::tasksDir()))),
+            FailedTaskAlertRuns::class                        => autowire(),
+            FailedTaskHealthCheck::class                      => autowire(),
+            // Whether anything is running right now, shared by the update apply task and by
+            // App mode's quit endpoint, which answer it identically.
+            \App\Tasks\Execution\RunningTaskInspector::class  => autowire(),
+            TaskWorkerLauncher::class                         => autowire(),
+            \App\Tasks\Execution\LaunchOptionSanitizer::class => autowire(),
+            \App\Tasks\Execution\WorkerMemoryLimit::class     => autowire(),
+            // PHP-DI never autowires an optional constructor parameter, so every nullable
+            // collaborator TaskHandler can act on is wired here. Without that the feature it
+            // powers is absent in production while a test constructing TaskHandler by hand
+            // passes.
+            TaskHandler::class                                => autowire()
+                ->constructorParameter('trackEditLaunchPlanner', get(TrackEditLaunchPlanner::class))
+                ->constructorParameter('titleTagPolicyService', get(\App\Library\TitleTags\TitleTagPolicyService::class)),
+            TrackEditLaunchPlanner::class                     => autowire(),
+            TrackSnapshotService::class                       => autowire(),
+            \App\Tasks\Execution\TaskLifecycleService::class  => autowire(),
+            TaskClassScanner::class                           => autowire(),
+            CliTaskCatalog::class                             => autowire(),
+            BatchProcessorFactory::class                      => autowire(),
+            OutputFileReconciler::class => autowire()
+                ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class)),
+            DiscoveredFilesRecorder::class                    => autowire(),
+            BatchProgressBridge::class                        => autowire(),
+            WorkerBatchProgressListenerFactory::class         => autowire(),
+            BatchTaskFinalizer::class                         => autowire(),
+            SystemTaskCliExecutor::class                      => autowire(),
+            BatchTaskCliExecutor::class                       => autowire(),
+            CliTaskRunner::class                              => autowire(),
+            LibraryScanCliRunner::class                       => autowire(),
+            TaskWorkerRunner::class                           => autowire(),
+            TaskJobLifecycle::class                           => autowire(),
+            BatchTaskAdapter::class                           => autowire()
+                ->constructorParameter('titleTagTaskScope', get(\App\Library\TitleTags\TitleTagTaskScope::class))
+                ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class)),
+            SyncTitleTagsSystemTask::class                => autowire(),
+            // The port the scan and the media server Sync task start a connection's tag sync through.
+            \App\Library\TitleTags\Sync\TagSyncTrigger::class => get(\App\Tasks\System\TitleTagSyncLauncher::class),
+            // The port a scan asks Sonarr or Radarr to rescan a title with a file it did not list through.
+            \App\MediaManager\MediaManagerRescanRequest::class => get(\App\Tasks\System\MediaManagerRescanLauncher::class),
+            // The same optional-parameter rule as TaskHandler above. Without this binding
+            // the post-sync inbound tag-mapping reconcile never runs.
+            \App\Tasks\System\MediaServerSyncSystemTask::class => autowire()
+                ->constructorParameter('titleTagIntegrationSync', get(\App\Library\TitleTags\TitleTagInboundSync::class)),
+            \App\Tasks\Execution\ExecutableTaskFactory::class => autowire(),
+        ];
+    }
+}

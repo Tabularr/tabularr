@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Default English Audio",
+  "category": "Audio",
+  "description": "Finds English audio tracks marked as default.",
+  "keywords": ["EN", "language", "primary"],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "track": "same",
+        "field": "default",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "track": "same",
+        "field": "language_normalized",
+        "operator": "eq",
+        "values": [
+          "EN"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

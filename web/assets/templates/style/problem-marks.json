@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Problem Marks",
+  "category": "Video",
+  "description": "Highlights truncated files, unmet quality cutoffs, and nonstreamable files with warning badges; marks interlacing and variable frame rate with icons.",
+  "keywords": [
+    "damaged",
+    "corrupt",
+    "VFR",
+    "quality",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "pr_trunc",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "extra"
+          }
+        ],
+        "operator": "contains",
+        "values": [
+          "\"IsTruncated\""
+        ],
+        "decoration": {
+          "icon": "fa-triangle-exclamation",
+          "iconColor": "",
+          "borderColor": "#fecaca",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": false
+        },
+        "when": []
+      },
+      {
+        "id": "pr_interlace",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "scan_type"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Interlaced"
+        ],
+        "decoration": {
+          "icon": "fa-bars",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "pr_vfr",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "video",
+            "field": "frame_rate_mode"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "VFR"
+        ],
+        "decoration": {
+          "icon": "fa-bolt",
+          "iconColor": "warning-icon",
+          "borderColor": "",
+          "textColor": ""
+        },
+        "when": []
+      },
+      {
+        "id": "pr_cutoff",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "quality_cutoff_not_met"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-triangle-exclamation",
+          "iconColor": "",
+          "borderColor": "#fecaca",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": false
+        },
+        "when": []
+      },
+      {
+        "id": "pr_stream",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "is_streamable"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-ban",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-rose",
+          "fillSoft": false
+        },
+        "when": []
+      }
+    ]
+  }
+}

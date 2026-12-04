@@ -1,0 +1,49 @@
+{
+    "product": "themoviedb",
+    "case": "changes-series",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "Page one of a day of series changes: 100 ids a page, with total_pages for the rest.",
+    "trimmed": {
+        "/results": 100
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/tv/changes?start_date=2026-11-13&end_date=2026-11-14&page=1",
+        "query": {
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-14",
+            "page": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sat, 14 Nov 2026 03:31:10 GMT"
+        },
+        "body": {
+            "results": [
+                {
+                    "id": 324512,
+                    "adult": false,
+                    "softcore": false
+                },
+                {
+                    "id": 301736,
+                    "adult": false,
+                    "softcore": false
+                },
+                {
+                    "id": 341934,
+                    "adult": false,
+                    "softcore": false
+                }
+            ],
+            "page": 1,
+            "total_pages": 19,
+            "total_results": 1876
+        }
+    }
+}

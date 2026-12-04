@@ -1,0 +1,1142 @@
+/* The bulk rename dialog.
+   It renders on the shared modal shell, as .modal-content.modal-size--elastic, which
+   modals.css sizes to the widest filename and caps with a viewport margin. The header,
+   footer and status bar are the shell's, and the .br-* rules below style its body. */
+
+/* The form carries the shared `.modal-form` utility from modals.css, so it becomes a
+   flex column filling the height between the fixed header and footer. That gives the
+   `overflow:auto` chain from .br-body down to .br-list a bounded height to scroll
+   within. Without it the form lays out at the full natural height of every row,
+   overflows the `overflow:hidden` shell past max-height, and clips the status bar and
+   footer, which is why the toolbar vanished and nothing scrolled. */
+
+/* The body, with the preview on top and the mode row, the mode's panel and the options below,
+   so that a long filename gets the full width. It scrolls only on a window too short for the
+   list's last rows, the mode row, the panel's last line and the options, so nothing in it
+   draws over anything else. */
+.br-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-8);
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* The dialog keeps one height, so a mode change or a filter never re-centers it, and the list
+   takes the height the rest leaves. */
+.br-modal {
+    --br-dialog-height: min(960px, 88vh, calc(100dvh - 2 * var(--space-9)));
+
+    min-height: var(--br-dialog-height);
+    max-height: var(--br-dialog-height);
+}
+
+/* The four mode panels share one grid cell, and a hidden panel keeps its place, so the cell is
+   as tall as the tallest panel at the dialog's width and a mode change never moves the mode
+   switch. The row is at least as tall as the List panel with its count warning, so the warning
+   moves nothing either. A panel that grows past that, such as the open token drawer, takes the
+   height from the list. On a short window the cell gives up height after the list and scrolls. */
+.br-mode-panels {
+    flex: 0 1 auto;
+    display: grid;
+    grid-template-rows: minmax(132px, auto);
+    min-height: 120px;
+    overflow-y: auto;
+}
+
+.br-mode-panels > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.br-mode-panels > [hidden] {
+    visibility: hidden;
+}
+
+.br-modal .br-group-label {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* Preview column. It takes only the height the rest leaves, so on a short window it gives up
+   height first, down to its head and about two rows. */
+.br-preview {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 160px;
+}
+
+.br-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 0 var(--space-6) var(--space-3) var(--space-5);
+}
+
+.br-preview-meta {
+    margin-left: auto;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.br-file-filter {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--border);
+    color: var(--text);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.br-file-filter .br-input {
+    width: 9rem;
+    min-width: 0;
+}
+
+/* The file list is a flush card around `.br-rows`, which scrolls both ways, down through
+   many files and across long names. */
+.br-list {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* The rows are one grid column, as wide as the list or the widest row, so no row overflows
+   its own box and `.br-row` can contain its paint. The scroller's size comes from the row and
+   sidecar line counts and the longest original name rather than from its rows, so an edit inside one row lays out that
+   row alone: 18 ms against 112 ms with 5,000 rows, measured 2026-10-17. */
+.br-rows {
+    --br-gutter-width: calc(var(--ctl-check-size) + 34px + 3 * var(--space-4) + var(--space-6) + var(--space-5) + 3px);
+    --br-row-height: calc(3em + var(--space-3) + var(--space-3) + 1px);
+    --br-sidecar-height: calc(2.9em + var(--space-2));
+
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr);
+    align-content: start;
+    min-height: 0;
+    overflow: auto;
+    font-size: var(--text-xs);
+    contain: size layout;
+    contain-intrinsic-size: calc(var(--br-gutter-width) + var(--br-name-columns, 0) * 1ch) calc(var(--br-visible-rows, 0) * var(--br-row-height) + var(--br-visible-sidecars, 0) * var(--br-sidecar-height));
+}
+
+/* Each row is a fixed gutter, holding the index over a state marker, then both names
+   stacked in one column so that old and new left-align, then the mark for skipped direct
+   edits. A long name never wraps, and the list scrolls horizontally. */
+.br-row {
+    display: grid;
+    grid-template-columns: var(--ctl-check-size) 34px minmax(0, max-content) auto;
+    column-gap: var(--space-4);
+    padding: var(--space-3) var(--space-6) var(--space-3) var(--space-5);
+    height: calc(var(--br-row-height) + var(--br-sidecar-lines, 0) * var(--br-sidecar-height));
+    box-sizing: border-box;
+    border-left: 3px solid transparent;
+    border-top: 1px solid transparent;
+    font-size: var(--text-xs);
+    line-height: 1.45;
+    transition: background 0.12s ease;
+
+    /* A row off screen is neither laid out nor painted, and it stands in at the width of the
+       longest original name, which `--br-name-columns` holds in characters. */
+    content-visibility: auto;
+    contain-intrinsic-inline-size: auto calc(var(--br-gutter-width) + var(--br-name-columns, 0) * 1ch);
+}
+
+.br-row[hidden] {
+    display: none;
+}
+
+.br-row-select {
+    display: flex;
+    align-items: center;
+    height: 1.45em;
+    cursor: pointer;
+}
+
+.br-row-select input[type="checkbox"] {
+    accent-color: var(--ctl-check-accent);
+    width: var(--ctl-check-size);
+    height: var(--ctl-check-size);
+    margin: 0;
+}
+
+.br-row + .br-row {
+    border-top-color: var(--border-muted);
+}
+
+.br-gutter {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.br-idx {
+    color: var(--text-muted);
+    background: var(--neutral-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    min-width: 2.25em;
+    padding: 0 var(--space-1);
+    box-sizing: border-box;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+}
+
+.br-mark {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.br-names {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+/* A filename never wraps, and every space in it shows. */
+.br-old-name,
+.br-new-name,
+.br-name-editor {
+    white-space: pre;
+}
+
+.br-old-name {
+    color: var(--text-muted);
+}
+
+.br-new-name {
+    color: var(--text-emphasis);
+}
+
+.br-new-name[hidden] {
+    display: none;
+}
+
+/* A video's sidecars sit under its names, indented on a guide line, each its old name over its
+   new one. */
+.br-sidecar {
+    margin-top: var(--space-2);
+    padding-left: 2ch;
+    border-left: 1px solid var(--border-muted);
+}
+
+.br-sidecar-old,
+.br-sidecar-new {
+    white-space: pre;
+}
+
+.br-sidecar-old {
+    color: var(--text-muted);
+}
+
+.br-sidecar-new {
+    color: var(--text-emphasis);
+}
+
+.br-sidecar--conflict {
+    border-left-color: var(--danger);
+}
+
+.br-sidecar--conflict .br-sidecar-new {
+    color: var(--danger-text);
+}
+
+/* A checked row's new name is the only text in it a drag selects, and while a drag runs no
+   other text in the list is selectable, so the selection stays inside the name it started in. */
+.br-row--editable {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.br-row--editable .br-new-name {
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+}
+
+.br-list--selecting .br-row {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.br-list--selecting .br-new-name.is-drag-origin {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+/* The direct editor takes the new name's place with the same font and size, so the text does
+   not move when it opens. The tail outside the editable part stays plain text after it. */
+.br-name-editor {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+}
+
+.br-name-input {
+    flex: 0 1 auto;
+    box-sizing: content-box;
+    min-width: 1ch;
+    max-width: 100%;
+    height: 1.45em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text-emphasis);
+    font: inherit;
+    line-height: inherit;
+    field-sizing: content;
+    outline: 1px solid var(--accent-border);
+    outline-offset: 1px;
+}
+
+.br-name-tail {
+    flex: 0 0 auto;
+    color: var(--text-emphasis);
+}
+
+.br-edit-skips {
+    align-self: end;
+}
+
+/* While edits count from the end, the names fill the row and align right, so a character
+   position lines up as a column, and a long name loses its start rather than its end. */
+.br-list--end .br-rows {
+    grid-template-columns: 100%;
+}
+
+.br-list--end .br-row {
+    grid-template-columns: var(--ctl-check-size) 34px minmax(0, 1fr) auto;
+}
+
+.br-list--end .br-old-name,
+.br-list--end .br-new-name,
+.br-list--end .br-name-editor,
+.br-list--end .br-sidecar-old,
+.br-list--end .br-sidecar-new {
+    display: flex;
+    justify-content: flex-end;
+    overflow: hidden;
+}
+
+.br-list--end .br-new-name[hidden] {
+    display: none;
+}
+
+.br-edit-anchor {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* The Edit panel: its toolbar, then the direct edits in replay order. It wraps inside the
+   width the names give the dialog. Its chips and case buttons come and go as the user edits,
+   and a panel that sized the elastic dialog would move every button under the pointer. */
+.br-edit-strip {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: 0 var(--space-2);
+    contain: inline-size;
+}
+
+.br-edit-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+/* The case buttons show while the direct editor holds a selection, beside Undo so the
+   chips before them never move them. */
+.br-edit-case {
+    display: flex;
+    gap: var(--space-2);
+    margin-right: var(--space-3);
+}
+
+.br-edit-case[hidden] {
+    display: none;
+}
+
+.br-edit-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-left: auto;
+}
+
+/* The selection preview: what the editor's selection would change on every other checked
+   row, fainter than the editor's own selection. */
+::highlight(br-selection-preview) {
+    background-color: var(--accent-bg-emphasis);
+    color: var(--text-emphasis);
+}
+
+/* Diff highlights: removed parts struck on the (dim) old name, inserted parts on
+   the (bright) new name. */
+.br-seg-del {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    border-radius: var(--radius-xs);
+    padding: 0 1px;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+}
+
+.br-seg-ins {
+    background: var(--success-bg);
+    color: var(--success-text);
+    border-radius: var(--radius-xs);
+    padding: 0 1px;
+}
+
+/* State: changed (left accent border + accent marker) */
+.br-row--changed {
+    border-left-color: var(--success);
+}
+
+.br-row--changed .br-mark {
+    color: var(--success-icon);
+}
+
+/* State: shortened to fit Long names (changed, with a warning marker) */
+.br-row--shortened .br-mark {
+    color: var(--warning-icon);
+}
+
+/* State: conflict (left danger border + danger wash + danger new name) */
+.br-row--conflict {
+    border-left-color: var(--danger);
+    background: var(--danger-bg);
+}
+
+.br-row--conflict .br-mark {
+    color: var(--danger-icon);
+}
+
+.br-row--conflict .br-new-name {
+    color: var(--danger-text);
+}
+
+/* State: unchanged (whole row dimmed; new name reads as tertiary) */
+.br-row--unchanged {
+    opacity: 0.75;
+}
+
+.br-row--unchanged .br-new-name {
+    color: var(--text-muted);
+}
+
+/* Excluded rows stay visible and readable so they can be re-enabled, but lose
+   the stronger preview contrast that implies an action will be performed. */
+.br-row--excluded .br-gutter,
+.br-row--excluded .br-names {
+    opacity: 0.58;
+}
+
+.br-row--excluded .br-new-name {
+    color: var(--text-muted);
+}
+
+/* Hidden by the "Hide unchanged" toggle */
+.br-row--hidden {
+    display: none;
+}
+
+.br-row--blocked {
+    border-left-color: var(--warning);
+    background: var(--warning-bg);
+}
+
+.br-row--blocked .br-mark {
+    color: var(--warning-icon);
+}
+
+.br-row--blocked .br-new-name {
+    color: var(--warning-text);
+}
+
+/* The padding is the panels' own, so the checkbox rows of the body share one left edge. */
+.br-subtitle-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    padding: 0 var(--space-2);
+}
+
+/* The mode row: the mode switch, and the preset bar in Rules and Template. */
+.br-rules-top {
+    display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 0 var(--space-2);
+}
+
+.br-current-name {
+    display: block;
+}
+
+.br-current-name .br-families {
+    flex-wrap: nowrap;
+}
+
+.br-template {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-2) 0;
+}
+
+/* The List panel fills the cell, and its textarea takes the height the other rows leave,
+   so the count warning shrinks the textarea rather than moving the mode switch. */
+.br-name-list {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-2);
+}
+
+/* A hidden preset bar keeps its place, so the mode row keeps the height it wraps to. */
+.br-preset-bar[hidden] {
+    visibility: hidden;
+}
+
+.br-name-list-input {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 3em;
+    margin-top: var(--space-2);
+}
+
+.br-name-list-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-6);
+    margin-top: var(--space-3);
+}
+
+.br-list-warning {
+    margin-top: var(--space-2);
+}
+
+.br-tpl-wrap {
+    width: 100%;
+}
+
+/* Token builder: a tab strip that is also its own disclosure control, over a
+   fixed-height drawer. Closed it costs one line, so the preview list keeps the
+   modal's height, and the chip editor above it never scrolls out of view. */
+.br-builder {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    overflow: hidden;
+}
+
+.br-builder-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+}
+
+.br-builder-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 2px var(--space-3);
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-caption);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.br-builder-caret {
+    width: 0.8em;
+    color: var(--text-muted);
+}
+
+.br-builder-categories {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.br-builder-fields {
+    margin-left: var(--space-3);
+}
+
+.br-builder-scope {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* The drawer keeps one height across categories, so switching one does not resize
+   the modal and shove the preview list under the caret. */
+.br-builder-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17em;
+    grid-template-rows: minmax(0, 1fr);
+    height: 17em;
+    border-top: 1px solid var(--border-muted);
+}
+
+.br-builder-panel[hidden] {
+    display: none;
+}
+
+.br-builder-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.br-builder-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    padding: 0 var(--space-3) var(--space-2);
+}
+
+.br-builder-groups[hidden] {
+    display: none;
+}
+
+/* Library Fields puts its sources in a column on the left, as the preset builders' column
+   picker does, and the fields, the note, and the search beside them. */
+.br-builder-list--sources {
+    display: grid;
+    grid-template-columns: 15em minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    column-gap: var(--space-3);
+}
+
+.br-builder-list--sources > .br-builder-groups {
+    --menu-category-inset: var(--space-3);
+
+    display: block;
+    grid-row: 1 / -1;
+    min-height: 0;
+    padding: 0 var(--space-2) 0 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--border-muted);
+}
+
+.br-builder-list--sources > :not(.br-builder-groups) {
+    grid-column: 2;
+}
+
+.br-builder-list--sources > .br-builder-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.br-builder-source {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 26px;
+    padding: 0 var(--space-3);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-xs);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+}
+
+.br-builder-source:hover {
+    background: var(--bg-hover);
+}
+
+.br-builder-source.is-active {
+    color: var(--ctl-active-text);
+    background: var(--ctl-active-bg);
+}
+
+.br-builder-source--unavailable {
+    color: var(--text-disabled);
+}
+
+.br-builder-source-icon {
+    flex: none;
+    width: 1.2em;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.br-builder-source.is-active .br-builder-source-icon {
+    color: inherit;
+}
+
+.br-builder-source-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* One `list-head` per column of the grid, so Sample sits over the samples it names rather
+   than over the next column's tokens. It sticks, because the grid scrolls under it. */
+.br-builder-head {
+    --list-head-inset: var(--space-4);
+
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) auto;
+    gap: var(--space-4);
+}
+
+/* The sample file's name in the head, as the file spells it. */
+.br-builder-head-file {
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text-muted);
+}
+
+/* A category's heading starts where the rows start their text. */
+.br-builder-grid {
+    --menu-category-inset: var(--space-4);
+
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+    align-content: start;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+/* A search's category headings and its no-match line run the grid's width. */
+.br-builder-grid > .menu-heading--category,
+.br-builder-grid > .empty-state {
+    grid-column: 1 / -1;
+}
+
+.br-builder-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr) auto;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 3px var(--space-4);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-emphasis);
+    font: inherit;
+    font-size: var(--text-xs);
+    text-align: left;
+    cursor: pointer;
+}
+
+.br-builder-row:hover {
+    background: var(--bg-hover);
+}
+
+.br-builder-row.is-selected {
+    background: var(--bg-selected);
+    outline: 1px solid var(--accent-border);
+}
+
+.br-builder-row--blank .br-builder-token,
+.br-builder-row--blank .br-builder-sample {
+    color: var(--text-disabled);
+}
+
+.br-builder-row--disabled {
+    cursor: not-allowed;
+}
+
+.br-builder-row--disabled .br-builder-token,
+.br-builder-row--disabled .br-builder-sample {
+    color: var(--text-disabled);
+}
+
+.br-builder-token {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+}
+
+.br-builder-brace {
+    color: var(--text-muted);
+}
+
+.br-builder-sample {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+}
+
+.br-builder-sample--blank {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.br-builder-tags {
+    display: inline-flex;
+    gap: var(--space-2);
+}
+
+.br-builder-note {
+    margin: 0;
+    padding: var(--space-2) var(--space-4) 0;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.br-builder-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4) 0;
+}
+
+.br-builder-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-left: 1px solid var(--border-muted);
+    background: var(--bg-elevated);
+    overflow-y: auto;
+}
+
+.br-builder-opt-head {
+    margin: 0;
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.br-builder-selected {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    word-break: break-all;
+}
+
+.br-builder-radios {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.br-builder-result {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.br-builder-result-label {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.br-builder-result-text {
+    font-size: var(--text-micro);
+    word-break: break-all;
+}
+
+.br-builder-result-render {
+    color: var(--accent-text);
+}
+
+.br-builder-result-render--blank {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.br-builder-insert {
+    margin-top: auto;
+}
+
+.br-chip-wrap {
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.br-template-then {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-3) 0 0;
+    border-top: 1px dashed var(--border-muted);
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.br-preset-bar {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.br-preset-select {
+    min-width: 12em;
+}
+
+.br-combo {
+    flex: 0 0 auto;
+    min-width: 9em;
+}
+
+.br-preset-dirty {
+    color: var(--warning-icon);
+    font-size: var(--text-xs);
+    line-height: 1;
+}
+
+.br-preset-dirty[hidden] {
+    display: none;
+}
+
+.br-preset-saveas-anchor {
+    position: relative;
+}
+
+/* A `popover popover--sm popover--above popover--end` over the Save as button. */
+.br-preset-saveas-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: min(24rem, calc(100vw - 2rem));
+}
+
+.br-preset-saveas-panel input.br-input[type="text"] {
+    width: 100%;
+}
+
+.br-preset-saveas-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-2);
+}
+
+.br-preset-saveas-panel[hidden] {
+    display: none;
+}
+
+.br-families {
+    display: flex;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+}
+
+.br-tabs-global {
+    margin-left: auto;
+}
+
+/* Tab panels: only the active one shows; all stay in the DOM so every field posts. */
+.br-tabpanel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-5) var(--space-2) var(--space-2);
+    min-height: 3em;
+}
+
+.br-tabpanel[hidden] {
+    display: none;
+}
+
+/* A label and its field, the box their hover covers, and a checkbox with the field it turns on.
+   It keeps the panel's own gap and moves to the next line whole. */
+.br-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-5);
+    max-width: 100%;
+    white-space: nowrap;
+}
+
+/* A field whose text box takes the room its line has left. */
+.br-field--grow {
+    flex: 1 1 200px;
+}
+
+.br-field--grow > .br-input--flex {
+    min-width: 96px;
+}
+
+/* It wraps inside the dialog's width rather than sizing the elastic dialog. */
+.br-wildcard-hint {
+    flex: 0 0 100%;
+    contain: inline-size;
+}
+
+.br-group-label {
+    font-size: var(--text-micro);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    white-space: nowrap;
+}
+
+/* The compact styled toggle button for case sensitivity. A real checkbox drives it, so it
+   posts. */
+.br-toggle {
+    display: inline-flex;
+    cursor: pointer;
+}
+
+.br-toggle input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.br-toggle span {
+    font-size: var(--text-micro);
+    font-weight: 700;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    background: var(--ctl-bg);
+    box-shadow: 0 1px 2px var(--shadow);
+    cursor: pointer;
+    transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+}
+
+.br-toggle:hover span {
+    color: var(--ctl-text-hover);
+    background: var(--ctl-bg-hover);
+    border-color: var(--ctl-border-hover);
+}
+
+.br-toggle:active span {
+    transform: translateY(1px);
+}
+
+.br-toggle input:checked + span {
+    color: var(--ctl-active-text);
+    background: var(--ctl-active-bg);
+    border-color: var(--ctl-active-border);
+}
+
+.br-toggle input:focus-visible + span {
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* Inputs are `.control.control--sm` fields, and `.br-input` sets their widths.
+   The widths are fixed through tokens rather than inline styles.
+   A number input is compact and a text input grows to fill. It is scoped to `input`,
+   because a bare `.br-input:not([type])` also matches a <select>, which carries no
+   type attribute, and its 0,2,0 specificity beat `select.br-input` and clamped every
+   select to 48px, truncating "suffix" to "suf" and "Keep" to "Ke". */
+input.br-input[type="number"] {
+    width: 4.5em; /* leaves three to four digits visible beside the spinner */
+}
+
+input.br-input[type="text"],
+input.br-input:not([type]) {
+    width: var(--space-14); /* 48px default, overridden by --flex */
+}
+
+.br-input--flex {
+    width: auto;
+    flex: 1 1 60px;
+    min-width: 0;
+}
+
+input.br-input.br-ext-replace {
+    width: 6em;
+}
+
+/* As wide as its placeholder, which says what a blank field does. */
+input.br-input.br-character-replacement {
+    width: 14em;
+}
+
+input.br-input.br-cleanup-replacement {
+    width: 6em;
+}
+
+.br-number-placement {
+    flex-basis: 7em;
+    width: 7em;
+    min-width: 7em;
+    max-width: 7em;
+}
+
+input.br-input.br-number-separator {
+    width: 4em;
+}
+
+.br-number-order {
+    flex-basis: 9em;
+    width: 9em;
+    min-width: 9em;
+    max-width: 9em;
+}
+
+.br-sep {
+    flex: 0 0 auto;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+/* Checkboxes / labels */
+.br-check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-caption);
+    color: var(--text);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.br-check input[type="checkbox"] {
+    accent-color: var(--ctl-check-accent);
+    width: var(--ctl-check-size);
+    height: var(--ctl-check-size);
+}

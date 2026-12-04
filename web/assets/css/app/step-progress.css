@@ -1,0 +1,81 @@
+/* Step progress: the numbered strip under a stepped dialog's header. Each step is an `li`
+   of `.step-progress-step` whose first child is its number. `is-active` marks the step on
+   screen and `is-done` the steps before it. A step the user can go to carries
+   `role="button"`, and only such a step draws the pointer. */
+
+.step-progress {
+    list-style: none;
+    display: flex;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4) var(--space-8) var(--space-1);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-main);
+}
+
+/* A dialog page that is no step, such as the trigger wizard's source picker, hides it. */
+.step-progress[hidden] {
+    display: none;
+}
+
+.step-progress-step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: var(--text-label);
+    color: var(--text);
+    padding-bottom: var(--space-2);
+    border-bottom: 2px solid var(--border-muted);
+    transition: color 0.15s, border-color 0.15s;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.step-progress-step[role="button"] {
+    cursor: pointer;
+}
+
+.step-progress-step[role="button"]:hover {
+    color: var(--text-emphasis);
+}
+
+.step-progress-step:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* The number is the step's first child, and anything after it is its name, so a span in
+   the name is never drawn as a second number. */
+.step-progress-step > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: var(--radius-pill);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    flex-shrink: 0;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.step-progress-step.is-active {
+    color: var(--text-emphasis);
+    border-bottom-color: var(--accent);
+}
+
+.step-progress-step.is-active > span:first-child {
+    background: var(--ctl-active-bg);
+    border-color: var(--ctl-active-border);
+    color: var(--ctl-active-text);
+}
+
+.step-progress-step.is-done > span:first-child {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: var(--accent-text);
+}

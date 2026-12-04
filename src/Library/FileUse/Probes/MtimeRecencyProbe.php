@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\FileUse\Probes;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\Library\FileUse\CompletenessVerdict;
+use App\Library\FileUse\FileUseCause;
+use App\Library\FileUse\FileUseProbe;
+use App\Library\FileUse\FileUseVerdict;
+use App\Library\FileUse\MediaCompletenessInspector;
+use App\Library\FileUse\WriterHandoverRegistry;
+
+/**
+ * Treats a file whose mtime moved within the hot window as still being written, unless the app
+ * can account for that write.
+ *
+ * Recency costs nothing, because every caller has already run `file_exists()` on the path, so
+ * the inode is in PHP's stat cache and `filemtime()` costs no syscall. It also sees writers
+ * the app cannot enumerate: a Servarr import copying in, a download client flushing, Tdarr
+ * copying a transcode back, rsync from another machine and a manual ffmpeg all bump mtime on
+ * every write, with no API, privilege or PID namespace needed, and it holds when the writer is
+ * on a different host.
+ *
+ * Recency is evidence of a live writer only when the writer is unaccounted for, and the app
+ * can account for two. Each gets a veto scoped to the hot branch. The handover check runs
+ * first, because it is a hash lookup against run-scoped state where self-write custody is a
+ * database read.
+ *
+ * The self-write exception inverts the inference for the app's own output, where mtime is
+ * recent because the task finished writing. Without it a webhook chain of several tasks
+ * against one file, serialized by the queue's per-path lock, dies the moment any step mutates
+ * the file, because every later step reads the fresh install as busy and skips for the whole
+ * hot window. A file was skipped 165 ms after the app installed it. On the hot branch the
+ * probe asks {@see MediaFileRepository::findProducedFingerprintByPath()} whether the newest
+ * live row at this path was produced by the app, and compares the recorded size and mtime
+ * against the file on disk. An exact match means the bytes are the ones the terminated writer
+ * left, so the file is Free.
+ *
+ * That match is equality rather than provenance. Having produced the file once would exempt a
+ * file an external writer has since appended to, so the pair must still match, which is the
+ * guarantee the scanner's fast path relies on in
+ * {@see MediaFileRepository::hasLiveExactPathSizeMtime()}. As soon as anything else writes,
+ * size or mtime diverges and recency re-engages. The query runs only on the hot branch, so a
+ * settled file returns Free without touching the database, and the read happens for files
+ * modified in the last {@see SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS} seconds.
+ *
+ * The writer-handover exception is the mirror image, for the writer that is not the app. A
+ * Sonarr or Radarr import webhook, a Bazarr post-processing command or an operator's script
+ * fires after that writer has finished, so a task launched by one is looking at a finished
+ * file. Whether recency defers it depends on the lag: a Servarr import-to-launch lag measured
+ * at 102 s and 117 s against a 120 s window sits at the edge, and a hook that fires the
+ * instant it finishes writing, as Bazarr's does, is 0 s old every time.
+ * {@see WriterHandoverRegistry} holds the declaration for the current run, stamped on the
+ * `jobs` row by the launching endpoint rather than guessed from a trigger label, and applies
+ * the same equality discipline: the path must be one the launch named, and the file's mtime
+ * must not have moved past the moment the launch was recorded, because a write after the
+ * writer said it was done is the writer this probe exists to catch.
+ *
+ * Both outcomes of that belt are logged, because neither is visible from outside. An admitted
+ * file leaves a debug breadcrumb, which otherwise looks like a file outside the window, and a
+ * revoked handover gets its own skip reason, which otherwise reads as a handover that never
+ * fired and sends the next reader after a wiring bug. The reason for a file nobody vouched
+ * for is unchanged.
+ *
+ * Custody covers only writers the app knows about. For an rsync from another host, a download
+ * client's move or a person with an editor, recency cannot separate a copy in flight from an
+ * edit that finished 30 seconds ago, and no timestamp carries that difference. The file does:
+ * a copy still arriving announces a duration whose bytes are not there yet. So the hot
+ * branch's last step is {@see MediaCompletenessInspector}, which decodes the last second.
+ * `Incomplete` is proof and says so in the reason, `Complete` releases the file, and `Unknown`
+ * falls through to the recency answer. `Unknown` covers a file that is not a media container,
+ * a missing ffmpeg, a timeout and a spent probe budget. The inspector is blind to a live
+ * encode, which the other two probes cover.
+ *
+ * Each exception vetoes this probe's recency inference and nothing more. {@see DotSiblingProbe}
+ * and {@see \App\Connections\Tdarr\TdarrQueueProbe} still run and can still report InUse on fresh output, whether the
+ * app or an arr produced it.
+ *
+ * The remaining trade-off is over-caution. A file whose copy finished 30 s ago, which the app
+ * neither produced nor was handed, reads hot and is deferred to the next run. A batch task
+ * recurs, so a deferred file costs a cycle where a half-written file costs a corruption.
+ * {@see SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS} is the knob.
+ */
+final class MtimeRecencyProbe implements FileUseProbe
+{
+    private const string SOURCE = 'mtime';
+
+    public function __construct(
+        private readonly MediaFileRepository     $mediaFileRepository,
+        private readonly ResultHandler           $resultHandler,
+        private readonly WriterHandoverRegistry  $writerHandoverRegistry,
+        private readonly LoggerInterface         $logger,
+        private readonly MediaCompletenessInspector $completenessInspector,
+        private readonly ?Config                 $config = null,
+    ) {}
+
+    #[\Override]
+    public function probe(string $path): FileUseVerdict
+    {
+        if (!($this->config?->settingBool('tasks.file_use.mtime_enabled')
+            ?? SettingsRegistry::defaultBool('tasks.file_use.mtime_enabled'))
+        ) {
+            return FileUseVerdict::free(self::SOURCE);
+        }
+
+        $mtime = @filemtime(WindowsLongPath::forPhp($path));
+        if ($mtime === false) {
+            // The file vanished or became unreadable between the caller's existence check
+            // and here. The caller's own missing-file handling is the authority, so this
+            // claims no knowledge rather than inventing a skip reason.
+            return FileUseVerdict::unknown(self::SOURCE, 'could not read the modification time');
+        }
+
+        $age = time() - $mtime;
+
+        // A future mtime is clock skew from an SMB or NFS writer whose clock runs ahead,
+        // rather than a live writer. Reading a negative age as 0 seconds ago would skip every
+        // such file forever, so a skewed file reads as settled.
+        if ($age < 0) {
+            return FileUseVerdict::free(self::SOURCE);
+        }
+
+        if ($age < SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS) {
+            // Handover first, because it is a hash lookup against this run's declaration
+            // where self-write custody is a database read. A webhook-launched run hits this
+            // on its own target file, so the common fresh-file case never reaches the
+            // query.
+            if ($this->writerHandoverRegistry->isHandedOver($path, $mtime)) {
+                // The breadcrumb that proves this exception fired. Without it an admitted
+                // file is indistinguishable from a file outside the window, so a handover
+                // that stopped working, through a re-labeled webhook or two DI instances,
+                // would look like a quiet afternoon.
+                $this->logger->debug(sprintf(
+                    'Handover admits %s: modified %d s ago, before the launch that vouched for it.',
+                    $path,
+                    $age,
+                ), LogCategory::forClass(self::class));
+
+                return FileUseVerdict::free(self::SOURCE);
+            }
+
+            if ($this->isOwnFinishedWrite($path, $mtime)) {
+                return FileUseVerdict::free(self::SOURCE);
+            }
+
+            // Neither writer could be accounted for, so ask the file. It is the only
+            // evidence in the stack drawn from the artifact rather than its metadata, and it
+            // is decisive in both directions when it ran. Unknown falls through to the
+            // inference.
+            $completenessEnabled = $this->config?->settingBool('tasks.file_use.completeness_enabled')
+                ?? SettingsRegistry::defaultBool('tasks.file_use.completeness_enabled');
+            $completeness = $completenessEnabled
+                ? $this->completenessInspector->inspect($path)
+                : CompletenessVerdict::Unknown;
+            if ($completeness === CompletenessVerdict::Incomplete) {
+                return FileUseVerdict::inUse(
+                    self::SOURCE,
+                    sprintf(
+                        'modified %d s ago and the end of the file will not decode, so it is still being written',
+                        $age,
+                    ),
+                    FileUseCause::IncompleteTail,
+                );
+            }
+
+            if ($completeness === CompletenessVerdict::Complete) {
+                $this->logger->debug(sprintf(
+                    '%s was modified %d s ago but decodes to its declared end, so it is complete.',
+                    $path,
+                    $age,
+                ), LogCategory::forClass(self::class));
+
+                return FileUseVerdict::free(self::SOURCE);
+            }
+
+            // A file the launch named whose bytes then moved is the belt doing its job, and
+            // it says so, because the generic reason would read as a handover that never
+            // fired and send the next reader hunting for a wiring bug rather than for the
+            // writer that touched the file.
+            if ($this->writerHandoverRegistry->isDeclared($path)) {
+                return FileUseVerdict::inUse(
+                    self::SOURCE,
+                    sprintf(
+                        'modified %d s ago, after the launch that vouched for it, so a newer writer is assumed',
+                        $age,
+                    ),
+                    FileUseCause::RecentModification,
+                );
+            }
+
+            return FileUseVerdict::inUse(
+                self::SOURCE,
+                sprintf('modified %d s ago, so it may still be open for writing', $age),
+                FileUseCause::RecentModification,
+            );
+        }
+
+        return FileUseVerdict::free(self::SOURCE);
+    }
+
+    /**
+     * How long until a file last modified at `$mtime` leaves the hot window, or 0 when it
+     * already has. A caller that waits for a file to settle waits this long.
+     */
+    public static function secondsUntilSettled(int $mtime, int $now): int
+    {
+        $age = $now - $mtime;
+
+        return $age < 0 ? 0 : max(0, SettingsRegistry::FILE_USE_HOT_WINDOW_SECONDS - $age);
+    }
+
+    /**
+     * Whether the recent modification at `$path` is this app's own completed install, proven
+     * by an exact match against the fingerprint recorded when the app produced the file.
+     *
+     * It fails safe in every direction. A query failure, a path the app never produced, and
+     * any divergence in size or mtime all answer false, which defers the file to the next
+     * run.
+     */
+    private function isOwnFinishedWrite(string $path, int $mtime): bool
+    {
+        $fingerprintResult = $this->mediaFileRepository
+            ->findProducedFingerprintByPath($path)
+            ->log($this->resultHandler, __METHOD__);
+        if ($fingerprintResult->isFailure()) {
+            return false;
+        }
+
+        $fingerprint = $fingerprintResult->getValue();
+        if ($fingerprint === []) {
+            return false;
+        }
+
+        // Rides the same warm stat cache as the filemtime() above, costing no syscall.
+        $size = @filesize(WindowsLongPath::forPhp($path));
+        if ($size === false) {
+            return false;
+        }
+
+        return $fingerprint['file_mtime'] === $mtime && $fingerprint['file_size'] === $size;
+    }
+}

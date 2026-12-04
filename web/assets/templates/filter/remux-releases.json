@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Remux Releases",
+  "category": "Releases",
+  "description": "Finds releases with Remux in their quality name.",
+  "keywords": ["disc", "untouched", "Blu-ray"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "quality_name",
+        "operator": "contains",
+        "values": [
+          "Remux"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

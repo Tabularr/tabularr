@@ -1,0 +1,21 @@
+{
+    "media": {
+        "track": [
+            {
+                "@type": "General",
+                "Title": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+                "Movie": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+                "Album": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+                "Performer": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+                "extra": {
+                    "COMMENT": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --"
+                }
+            },
+            {
+                "@type": "Audio",
+                "Title": "A\"B`C%D!E\n$(id) `id` ; rm -rf / '); DROP TABLE media_files; --",
+                "Language": "en"
+            }
+        ]
+    }
+}

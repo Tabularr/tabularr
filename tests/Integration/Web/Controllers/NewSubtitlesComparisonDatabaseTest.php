@@ -1,0 +1,379 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Web\Controllers;
+
+use App\Core\Models\Result;
+use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysis;
+use App\MediaProcessing\Subtitles\Analysis\Embedded\EmbeddedSubtitleAnalysisService;
+use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextExtractionLauncher;
+use App\MediaProcessing\Subtitles\Timing\DialogueCues;
+use App\Web\Controllers\NewSubtitlesController;
+use App\Web\Http\Request;
+use Tests\Support\Web\ControllerDatabaseTest;
+
+/**
+ * The timing comparison of New Subtitles through the page's own requests, over a migrated
+ * library with real subtitle files: the reference it chooses, what the row says, the Basic Sync
+ * button, the wait for an extraction, and what is kept.
+ *
+ * The library's episode is four and a half minutes long and has an English text track, number 2, and the
+ * subtitle under test is a file beside the episode. A test answers for the track's extracted text through Edit Tracks'
+ * analysis, and the extraction's worker never starts, because its launcher is replaced.
+ */
+final class NewSubtitlesComparisonDatabaseTest extends ControllerDatabaseTest
+{
+    private const int ROW = 1;
+
+    /** @var array<string, EmbeddedSubtitleAnalysis> */
+    private array $extracted = [];
+
+    private int $launches = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->config->setDatabaseSettings(['new_subtitles.languages' => 'en,fr']);
+        $this->db->exec('UPDATE mediainfo_general_tracks SET duration = 270 WHERE media_file_id = 1');
+        $analysisService = $this->createStub(EmbeddedSubtitleAnalysisService::class);
+        $analysisService->method('ready')->willReturnCallback(fn(): array => $this->extracted);
+        $analysisService->method('analyze')->willReturnCallback(fn($manifest, array $existing): array => $existing);
+        $this->replaceService(EmbeddedSubtitleAnalysisService::class, $analysisService);
+        $launcher = $this->createStub(EmbeddedTextExtractionLauncher::class);
+        $launcher->method('launch')->willReturnCallback(function (): Result {
+            $this->launches++;
+
+            return Result::success();
+        });
+        $this->replaceService(EmbeddedTextExtractionLauncher::class, $launcher);
+    }
+
+    public function testASubtitleLateAgainstTheExtractedTrackSaysByHowMuchAndOffersBasicSync(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('Runs 1.4 s late', $row);
+        self::assertStringContainsString('Moved 1.4 seconds earlier, 40 of its 40 spoken lines start within half a second of the same line there.', $row);
+        self::assertStringContainsString('/partials/subtitles?file_ids[]=1&amp;opened_ids[]=4&amp;new_subtitle=1&amp;speed=none&amp;offset=-1400', $row);
+        self::assertStringNotContainsString('data-unread', $row);
+        self::assertStringNotContainsString('in sync', strtolower(strip_tags($row)));
+
+        $drawn = $this->pageRow();
+        self::assertStringContainsString('Runs 1.4 s late', $drawn, 'The page draws the kept answer.');
+        self::assertStringNotContainsString('data-unread', $drawn);
+    }
+
+    public function testASubtitleInAnotherLanguageIsComparedByWhenItsLinesStart(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        file_put_contents($this->libraryPath . '/Example/episode.en.srt', self::srt(self::lines('English')));
+        $this->listFile('episode.fr.srt', self::lines('Francais', -2_000), 'FR');
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 2 seconds early against the English subtitle file beside the video', $row);
+        self::assertStringContainsString('start within half a second of a line there', $row);
+        self::assertStringContainsString('speed=none&amp;offset=2000', $row);
+    }
+
+    /**
+     * A reference file in the subtitle's own language is named by the flag that tells it from the
+     * subtitle, and by its name only when no flag does.
+     */
+    public function testAReferenceFileInTheSameLanguageIsNamedByTheFlagThatTellsItApart(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        file_put_contents($this->libraryPath . '/Example/episode.en.hi.srt', self::srt(self::lines('English')));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 1.4 seconds late against the English subtitle file for the hearing impaired beside the video', $row);
+        self::assertStringNotContainsString('episode.en.hi.srt beside the video', $row);
+    }
+
+    public function testAReferenceFileNoFlagTellsApartIsNamedByItsFileName(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        file_put_contents($this->libraryPath . '/Example/episode.en.1.srt', self::srt(self::lines('English')));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 1.4 seconds late against the subtitle file episode.en.1.srt beside the video', $row);
+    }
+
+    public function testASubtitleThatLinesUpShowsTheCheckAndSaysHowClosely(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 100));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('class="ns-ok"', $row);
+        self::assertStringContainsString('The lines of this subtitle start within about 0.1 seconds of the English subtitle inside the video', $row);
+        self::assertStringNotContainsString('offset=', $row);
+    }
+
+    public function testAVideoWithNoOtherSubtitleShowsNoTimingResult(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringNotContainsString('Timing not checked', $row);
+        self::assertStringNotContainsString('no other subtitle file beside it', $row);
+        self::assertStringContainsString('class="ns-ok"', $row, 'Nothing asks for a look.');
+        self::assertStringNotContainsString('data-unread', $row, 'The row is read, so the page asks for it no more.');
+        self::assertSame(0, $this->launches);
+    }
+
+    public function testATrackNotExtractedYetStartsTheExtractionAndTheRowWaitsForIt(): void
+    {
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertSame(1, $this->launches);
+        self::assertStringContainsString('Timing check running', $row);
+        self::assertStringContainsString('Tabularr is extracting the English subtitle inside the video', $row);
+        self::assertStringContainsString('data-unread', $row);
+        self::assertStringContainsString('data-facts-video="1"', $row, 'The row waits for the video, not for the subtitle file.');
+        self::assertSame(1, preg_match('/data-facts-wait="([^"]+)"/', $row, $wait));
+        self::assertStringContainsString(rawurlencode('/subtitles/embedded/1'), html_entity_decode($wait[1] ?? ''));
+    }
+
+    public function testAReferenceWhoseLinesDoNotAgreeGivesNoAnswer(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('Other', 0, 4_513))];
+        $this->listFile('episode.en.srt', self::lines('English'));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('Timing unclear', $row);
+        self::assertStringNotContainsString('offset=', $row);
+    }
+
+    public function testAReplacedVideoIsComparedAgain(): void
+    {
+        $this->extracted = ['text:order:2' => $this->track(self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        $this->readRow();
+
+        $this->db->exec('UPDATE media_files SET file_mtime = file_mtime + 60 WHERE id = 1');
+        $drawn = $this->pageRow();
+
+        self::assertStringContainsString('Timing check waiting', $drawn);
+        self::assertStringContainsString('data-unread', $drawn);
+    }
+
+    /**
+     * An image subtitle inside the video has no text, but each of its images shows while a line
+     * is spoken, so the subtitle is compared with when its images appear and disappear.
+     */
+    public function testAnImageSubtitleInsideTheVideoIsComparedByWhenItsImagesShow(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->insert('mediainfo_text_tracks', ['media_file_id' => 1, 'stream_order' => 3, 'format' => 'PGS', 'language' => 'eng']);
+        $this->extracted = ['text:order:3' => $this->images('text:order:3', self::lines('English'))];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertStringContainsString('about 1.4 seconds late against the English image subtitle inside the video', $row);
+        self::assertStringContainsString('start within half a second of a line there', $row);
+        self::assertStringContainsString('speed=none&amp;offset=-1400', $row);
+        self::assertSame(0, $this->launches);
+    }
+
+    /** An image subtitle whose images are not timed yet is timed by the extraction, and the row waits for it. */
+    public function testAnImageSubtitleNotTimedYetStartsTheExtraction(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $this->insert('mediainfo_text_tracks', ['media_file_id' => 1, 'stream_order' => 3, 'format' => 'PGS', 'language' => 'eng']);
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        $row = $this->readRow();
+
+        self::assertSame(1, $this->launches);
+        self::assertStringContainsString('Tabularr is extracting the English image subtitle inside the video', $row);
+    }
+
+    /** A text track Tabularr has already extracted pairs by text, so it comes before an image subtitle. */
+    public function testAnExtractedTextTrackComesBeforeAnImageSubtitle(): void
+    {
+        $this->insert('mediainfo_text_tracks', ['media_file_id' => 1, 'stream_order' => 3, 'format' => 'PGS', 'language' => 'eng']);
+        $this->extracted = [
+            'text:order:2' => $this->track(self::lines('English')),
+            'text:order:3' => $this->images('text:order:3', self::lines('English', 3_000)),
+        ];
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+
+        self::assertStringContainsString('Runs 1.4 s late', $this->readRow());
+    }
+
+    /**
+     * A kept comparison holds only while the reference file is the one it was compared with, so
+     * when a sync moves the reference, as Ask Bazarr to Sync does, the row compares again rather
+     * than say the subtitle is late against lines that have since moved.
+     */
+    public function testAReferenceFileThatChangedIsComparedAgain(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $reference = $this->libraryPath . '/Example/episode.en.hi.srt';
+        file_put_contents($reference, self::srt(self::lines('English')));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        self::assertStringContainsString('about 1.4 seconds late against the English subtitle file for the hearing impaired beside the video', $this->readRow());
+
+        file_put_contents($reference, self::srt(self::lines('English', 1_300)));
+        touch($reference, time() + 60);
+
+        $drawn = $this->pageRow();
+        self::assertStringContainsString('Timing check waiting', $drawn, 'The kept answer no longer holds once its reference changed.');
+        self::assertStringNotContainsString('About 1.4 seconds late', $drawn);
+        self::assertStringContainsString('The lines of this subtitle start within about 0.1 seconds of the English subtitle file for the hearing impaired beside the video', $this->readRow());
+    }
+
+    /**
+     * A subtitle another program rewrote in place, such as a sync that moved its lines, keeps its
+     * row's hash until the next scan, so its kept answer is not shown, and it is compared again
+     * as it is now.
+     */
+    public function testASubtitleRewrittenInPlaceIsComparedAgainBeforeTheNextScan(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $reference = $this->libraryPath . '/Example/episode.en.hi.srt';
+        file_put_contents($reference, self::srt(self::lines('English')));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        $subject = $this->libraryPath . '/Example/episode.en.srt';
+        clearstatcache(true, $subject);
+        $this->db->exec('UPDATE media_files SET file_size = ' . (int) filesize($subject) . ', file_mtime = ' . (int) filemtime($subject) . ' WHERE id = 4');
+        self::assertStringContainsString('about 1.4 seconds late against the English subtitle file for the hearing impaired beside the video', $this->readRow());
+
+        file_put_contents($subject, self::srt(self::lines('English', 100)));
+        touch($subject, time() + 60);
+
+        $drawn = $this->pageRow();
+        self::assertStringContainsString('Tabularr has not read the cues of this subtitle yet.', $drawn, 'What was kept is of the old text, so the row asks to be read again.');
+        self::assertStringContainsString('data-unread', $drawn);
+        self::assertStringNotContainsString('1.4 s', $drawn);
+        self::assertStringContainsString('The lines of this subtitle start within about 0.1 seconds of the English subtitle file for the hearing impaired beside the video', $this->readRow());
+    }
+
+    /** A reference file that is gone, renamed or deleted, is no longer the reference, and the row names the one it compares with now. */
+    public function testAReferenceFileThatIsGoneIsReplacedByTheNextOneByItsCurrentName(): void
+    {
+        $this->db->exec('DELETE FROM mediainfo_text_tracks WHERE media_file_id = 1');
+        $first = $this->libraryPath . '/Example/episode.en.hi.srt';
+        file_put_contents($first, self::srt(self::lines('English')));
+        $this->listFile('episode.en.srt', self::lines('English', 1_400));
+        self::assertStringContainsString('against the English subtitle file for the hearing impaired beside the video', $this->readRow());
+
+        unlink($first);
+        file_put_contents($this->libraryPath . '/Example/episode.fr.srt', self::srt(self::lines('Francais', -600)));
+
+        self::assertStringContainsString('Timing check waiting', $this->pageRow());
+        self::assertStringContainsString('about 2 seconds late against the French subtitle file beside the video', $this->readRow());
+    }
+
+    /**
+     * Forty spoken lines a second and a half long, with gaps of three to nine seconds drawn
+     * from `$step`, inside the episode's four and a half minutes, with text that names `$word` and
+     * the line's number, moved by `$shift` milliseconds. Gaps in a pattern, even ones or ones
+     * that grow by a fixed step, would let another offset or speed fit almost as well as the
+     * true one, which the comparison rightly calls unclear.
+     *
+     * @return list<array{int, int, string}>
+     */
+    private static function lines(string $word, int $shift = 0, int $step = 7_919): array
+    {
+        $lines = [];
+        $start = 5_000;
+        for ($i = 0; $i < 40; $i++) {
+            $lines[] = [$start + $shift, $start + $shift + 1_500, $word . ' line number ' . $i . '.'];
+            $start += 3_000 + crc32($step . ':' . $i) % 6_000;
+        }
+
+        return $lines;
+    }
+
+    /** @param list<array{int, int, string}> $lines */
+    private static function srt(array $lines): string
+    {
+        $time = static fn(int $ms): string => sprintf('%02d:%02d:%02d,%03d', intdiv($ms, 3_600_000), intdiv($ms, 60_000) % 60, intdiv($ms, 1_000) % 60, $ms % 1_000);
+        $srt = '';
+        foreach ($lines as $i => [$start, $end, $text]) {
+            $srt .= ($i + 1) . "\n" . $time($start) . ' --> ' . $time($end) . "\n" . $text . "\n\n";
+        }
+
+        return $srt;
+    }
+
+    /** @param list<array{int, int, string}> $lines */
+    private function track(array $lines): EmbeddedSubtitleAnalysis
+    {
+        $dialogue = array_map(static fn(array $line): array => ['start' => $line[0], 'end' => $line[1], 'text' => hash('sha256', DialogueCues::visibleText($line[2]))], $lines);
+
+        return new EmbeddedSubtitleAnalysis('text:order:2', 'srt', 'signature', array_column($dialogue, 'end'), $dialogue, true, true, false, null);
+    }
+
+    /**
+     * An image subtitle's analysis, whose images show while each of `$lines` is spoken.
+     *
+     * @param list<array{int, int, string}> $lines
+     */
+    private function images(string $key, array $lines): EmbeddedSubtitleAnalysis
+    {
+        $images = array_map(static fn(array $line): array => [$line[0], $line[1]], $lines);
+
+        return new EmbeddedSubtitleAnalysis($key, 'sup', '', array_column($images, 1), [], false, false, false, null, $images);
+    }
+
+    /**
+     * Writes a subtitle file beside the episode and lists it on New Subtitles as row 1.
+     *
+     * @param list<array{int, int, string}> $lines
+     */
+    private function listFile(string $name, array $lines, string $language = 'EN'): void
+    {
+        $content = self::srt($lines);
+        file_put_contents($this->libraryPath . '/Example/' . $name, $content);
+        $this->seedFile(4, 1, $this->libraryPath . '/Example/' . $name);
+        $this->db->exec('UPDATE media_files SET library_id = 1');
+        $this->insert('media_new_subtitles', [
+            'id' => self::ROW, 'media_item_id' => 10, 'media_file_id' => 4, 'track_number' => null,
+            'subtitle_hash' => SubtitleContentHash::ofBytes($content), 'source_kind' => 'scan',
+            'reason_kind' => 'new', 'listed_at' => '2026-11-30 10:00:00', 'language' => $language,
+        ]);
+    }
+
+    /** The row as the request that reads the rows not read yet answers it. */
+    private function readRow(): string
+    {
+        return $this->row($this->controller()->facts(new Request('POST', '/ui/new-subtitles/facts', body: ['ids' => [(string) self::ROW]]))->getBody());
+    }
+
+    /** The row as the page draws it. */
+    private function pageRow(): string
+    {
+        return $this->row($this->controller()->content(new Request('GET', '/partials/new-subtitles', ['status' => 'waiting']))->getBody());
+    }
+
+    private function row(string $html): string
+    {
+        self::assertSame(1, preg_match('/<div class="ns-row[^"]*" id="new-subtitle-' . self::ROW . '".*?(?=<div class="ns-row|$)/s', $html, $match), 'The response draws the row.');
+
+        return $match[0] ?? '';
+    }
+
+    private function controller(): NewSubtitlesController
+    {
+        return $this->service(NewSubtitlesController::class);
+    }
+}

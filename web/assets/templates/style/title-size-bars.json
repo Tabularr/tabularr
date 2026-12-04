@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Title Size Bars",
+  "category": "Files",
+  "description": "Fills the cell behind a title's total size, full at 60 GB for a movie, 300 GB for a series, and 2 GB for an album.",
+  "keywords": [
+    "disk",
+    "space",
+    "series size",
+    "album size",
+    "chart",
+    "GB"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "tsb_movie",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "total_file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "movie"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "contrast",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "behind",
+            "number": true,
+            "from": "0",
+            "to": "60GB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "tsb_series",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "total_file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "series"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "contrast",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "behind",
+            "number": true,
+            "from": "0",
+            "to": "300GB",
+            "color": "style-teal"
+          }
+        }
+      },
+      {
+        "id": "tsb_album",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "total_file_size"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [
+          {
+            "id": "kind",
+            "source": "title",
+            "field": "kind",
+            "operator": "eq",
+            "values": [
+              "album"
+            ],
+            "enabled": true,
+            "connector": "and"
+          }
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "contrast",
+          "iconOnly": false,
+          "display": {
+            "as": "bar",
+            "form": "behind",
+            "number": true,
+            "from": "0",
+            "to": "2GB",
+            "color": "style-teal"
+          }
+        }
+      }
+    ]
+  }
+}

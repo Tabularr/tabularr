@@ -1,0 +1,298 @@
+/* The kind picker: a page of kind cards, then a page of service tiles, ahead of a dialog's
+   form. `partials/kind-picker.php` renders it and `app/kind-picker` turns its pages.
+
+   A `.kind-card` is a button holding its services' logos overlapped, the kind's name and a
+   line on what it does, and an arrow. A `.service-tile` is a button holding a logo, the
+   service's name and an optional note. Both follow the choice card's hover and focus
+   treatments, and stay a component of their own because a choice card holds an input and
+   these advance on a click. `.kind-picker-logo` is a logo, or a service's initials or icon on
+   an accent square, at 48px, or 30px with `--sm` and 32px with `--head` for a dialog header.
+
+   `.kind-picker--fill` spreads a kind's tiles across the dialog in equal columns, one to a
+   service, with 64px logos, for a dialog whose kinds hold a few services each.
+
+   `.kind-picker--rows` is the picker for a long list, such as the task types: the cards sit
+   in two columns with a count, a search sits above them, and each service is a `.service-row`
+   holding its icon on an `.icon-tile--sm`, its name and its description, spaced as the Run
+   Task dialog spaces a task. */
+
+.kind-picker[hidden],
+.kind-picker__page[hidden],
+.kind-picker__cards[hidden],
+.kind-picker__results[hidden],
+.service-row[hidden],
+.kind-picker-logo[hidden] {
+    display: none;
+}
+
+/* The stacked cards share their columns, so each card's name starts where the others' do,
+   however many logos it holds. A card in the two-column list keeps columns of its own. */
+.kind-picker__cards {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-4);
+}
+
+.kind-card,
+.service-tile {
+    box-sizing: border-box;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.kind-card:hover,
+.service-tile:hover {
+    border-color: var(--border-hover);
+    background: var(--bg-hover);
+}
+
+.kind-card:focus-visible,
+.service-tile:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 1px;
+}
+
+.kind-card {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-6);
+    text-align: left;
+}
+
+.kind-card__logos {
+    display: flex;
+}
+
+.kind-card__logos > .kind-picker-logo + .kind-picker-logo {
+    margin-left: -8px;
+}
+
+.kind-card__text {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.kind-card__name {
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.kind-card__line {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.45;
+}
+
+.kind-card__arrow {
+    color: var(--text-muted);
+}
+
+/* The tiles fill rows of at least 160px, so two to five services take one or two rows. */
+.kind-picker__tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+}
+
+/* One equal column to a service, wall to wall at any width. */
+.kind-picker--fill .kind-picker__tiles {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+}
+
+.kind-picker--fill .service-tile .kind-picker-logo {
+    width: 64px;
+    height: 64px;
+}
+
+.service-tile {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-2);
+    min-height: 150px;
+    padding: var(--space-5) var(--space-3);
+}
+
+.service-tile__name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.service-tile__note {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.kind-picker-logo {
+    display: block;
+    flex: none;
+    box-sizing: border-box;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-md);
+    object-fit: contain;
+}
+
+.kind-picker-logo--sm {
+    width: 30px;
+    height: 30px;
+    border: 2px solid var(--bg-surface);
+    background: var(--bg-surface);
+}
+
+.kind-picker-logo--head {
+    width: 32px;
+    height: 32px;
+}
+
+.kind-picker-logo--initials,
+.kind-picker-logo--icon {
+    display: grid;
+    place-items: center;
+    background: var(--accent-bg);
+    color: var(--accent-text-emphasis);
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
+    font-weight: 700;
+}
+
+.kind-picker-logo--sm.kind-picker-logo--initials {
+    font-size: var(--text-micro);
+}
+
+.kind-picker-logo--head.kind-picker-logo--initials {
+    font-size: var(--text-sm);
+}
+
+.kind-picker-logo--icon > i {
+    font-size: var(--text-lg);
+}
+
+.kind-picker-logo--sm.kind-picker-logo--icon > i {
+    font-size: var(--text-caption);
+}
+
+.kind-picker-logo--head.kind-picker-logo--icon > i {
+    font-size: var(--text-sm);
+}
+
+/* Ten types in two columns. The line takes the arrow's room, since the whole card is the
+   button. */
+.kind-picker__cards--columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.kind-picker__cards--columns .kind-card {
+    grid-column: auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-4);
+    padding: var(--space-5);
+}
+
+.kind-picker__cards--columns .kind-card__arrow {
+    display: none;
+}
+
+.kind-card__count {
+    margin-left: var(--space-3);
+    vertical-align: 1px;
+}
+
+.kind-picker__search {
+    margin: var(--space-4) 0;
+}
+
+.kind-picker__found {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.kind-picker__rows {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.kind-picker__results .kind-picker__rows {
+    margin-top: 0;
+}
+
+/* The Run Task row's spacing and type, as a button that advances. */
+.service-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.service-row:hover {
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+    border-color: var(--border-hover);
+}
+
+.service-row:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 1px;
+}
+
+.service-row__text {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.service-row__name {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.service-row__desc {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text);
+    font-size: var(--text-label);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.service-row__kind,
+.service-row__arrow {
+    flex-shrink: 0;
+}
+
+.service-row__arrow {
+    color: var(--text-muted);
+}

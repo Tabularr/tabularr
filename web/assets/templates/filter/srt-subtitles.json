@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "SRT Subtitles",
+  "category": "Subtitles",
+  "description": "Finds subtitle tracks with the SRT format.",
+  "keywords": ["SubRip", "captions", "text"],
+  "config": {
+    "rules": [
+      {
+        "source": "text",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "SRT"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

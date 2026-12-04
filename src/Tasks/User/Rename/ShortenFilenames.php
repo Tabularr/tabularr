@@ -1,0 +1,656 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Rename;
+
+use App\Config\Config;
+use App\Core\Files\FileNameTitleKind;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\FittedFileName;
+use App\Core\Files\LongNameMode;
+use App\Core\Files\TitleCutRules;
+use App\Core\Files\WholeWordFit;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\MountMapResolver;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Access\LibraryPathGuard;
+use App\Library\Rename\RenamedNameFitter;
+use App\Library\Rename\SidecarFiles;
+use App\Library\Rename\SidecarFolderListing;
+use App\Library\Rename\SidecarMove;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\OutputFile;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\User\Manage\MovedAlong;
+
+/** @return Result<ProcessOutcome> */
+#[Task(
+    key          : '180674e4',
+    label        : 'Shorten Long Filenames',
+    writesFiles  : true,
+    schedulable  : Schedulable::Yes,
+    triggerable  : Triggerable::Yes,
+    renamesOnly  : true,
+    description  : 'A file whose path is longer than Maximum Path Length gets a shorter name, so that a Windows computer without long-path support can open it. Words are cut from the end of the episode title or the movie\'s title, the cut title ends after a whole word, or after a whole character in a title without spaces, with three dots, and the show\'s title is cut only when Shorten the Show\'s Title is on. The episode number, the part number of a video that is split into parts, the year, the quality, the tags in brackets or braces, the release group, the extension, and the folders are never cut. A file that cannot fit with the fewest words kept fails, and its result says how much shorter its folder\'s name would have to be. A file whose shorter name another file in its folder already has, or would get from this run too, keeps its name and fails too, and so does that other file. A subtitle or another file beside a video is renamed with its video.',
+    changeVerb   : 'renamed',
+    icon         : 'fa-scissors',
+    category     : 'rename',
+    defaults     : [
+        'target_path_length'      => self::DEFAULT_TARGET_PATH_LENGTH,
+        'fewest_title_words'      => self::DEFAULT_FEWEST_TITLE_WORDS,
+        'shorten_show_title'      => self::DEFAULT_SHORTEN_SHOW_TITLE,
+        'fewest_show_title_words' => self::DEFAULT_FEWEST_SHOW_TITLE_WORDS,
+    ],
+    optionsSchema: [
+        [
+            'key'         => 'target_path_length',
+            'type'        => 'number',
+            'label'       => 'Maximum Path Length',
+            'description' => 'A file whose path, counted as a Windows computer sees it, is longer than this gets a shorter name, with room kept for a subtitle such as .en.forced.srt beside it. Only the episode title or the movie\'s title is cut, and the show\'s title only when Shorten the Show\'s Title is on, so a file that still cannot fit fails with a recommendation to shorten its folder. The default of 259 suits a Windows computer without long-path support.',
+            'min'         => 64,
+            'max'         => 32767,
+            'unit'        => 'characters',
+        ],
+        [
+            'key'         => 'fewest_title_words',
+            'type'        => 'number',
+            'label'       => 'Fewest Words Kept in the Title',
+            'description' => 'The episode title, or the movie\'s title, keeps at least this many of its first words, and a title with no more words than this is never cut. A word ends at a space, the wide space of Japanese text, a dot, or an underscore, so a dash on its own is not a word. A title with none of these, as a Japanese or Thai title often has, is cut after a whole character instead, and this number then counts its characters. The quality, the source, the codec, and the release group of a name are no part of its title, so no cut drops them. A file that does not fit with this many words kept fails rather than losing more.',
+            'min'         => TitleCutRules::FEWEST_WORDS_MIN,
+            'max'         => TitleCutRules::FEWEST_WORDS_MAX,
+            'unit'        => 'words',
+        ],
+        [
+            'key'         => 'shorten_show_title',
+            'type'        => 'checkbox',
+            'label'       => 'Shorten the Show\'s Title',
+            'description' => 'The show\'s title in an episode\'s name also loses words from its end, at whole words, once the episode title is down to its fewest words. When this is off, the show\'s title is never cut, and only the episode title is.',
+        ],
+        [
+            'key'         => 'fewest_show_title_words',
+            'type'        => 'number',
+            'label'       => 'Fewest Words Kept in the Show\'s Title',
+            'description' => 'The show\'s title keeps at least this many of its first words, and a show\'s title with no more words than this is never cut.',
+            'min'         => TitleCutRules::FEWEST_WORDS_MIN,
+            'max'         => TitleCutRules::FEWEST_WORDS_MAX,
+            'unit'        => 'words',
+            'depends_on'  => 'shorten_show_title',
+        ],
+    ],
+    mutatesFiles : true,
+    hiddenSharedOptions: ['update_version_tag'],
+    leavesDiscTreesWhole: true,
+)]
+class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecarsInterface, ClosingNoteInterface
+{
+    #[SkipReason(when: 'The full path, counted as the media server sees it, is no longer than *Maximum Path Length*.')]
+    private const string WITHIN_TARGET = 'The path is {length}, within the limit of {target}';
+
+    /** What a file that cannot fit says under its name, which groups such files in the task monitor. */
+    public const string TOO_LONG = 'The path is too long, and the name cannot be shortened enough';
+
+    /** The same in a dry run, which renames nothing. */
+    public const string WOULD_BE_TOO_LONG = 'Would fail, because the path is too long and the name cannot be shortened enough';
+
+    /** What a file says under its name when another file in its folder already has the name it would be shortened to. */
+    public const string NAME_TAKEN = 'Another file already has the shorter name, so the file keeps its name';
+
+    /** The same in a dry run, where the other file may be one this run would shorten first. */
+    public const string WOULD_BE_NAME_TAKEN = 'Would fail, because another file would have the shorter name';
+
+    /**
+     * What a file says under its name when another file of its folder would be shortened to the
+     * same name, so neither is renamed and neither loses the words that tell it from the other.
+     */
+    public const string SAME_SHORTER_NAME = 'Another file would get the same shorter name, so the file keeps its name';
+
+    /** The same in a dry run. */
+    public const string WOULD_BE_SAME_SHORTER_NAME = 'Would fail, because another file would get the same shorter name';
+
+    /** Windows MAX_PATH less its terminating NUL, the target unless a run asks for another. */
+    public const int DEFAULT_TARGET_PATH_LENGTH = WindowsLongPath::MAX_USABLE_LENGTH;
+
+    public const int DEFAULT_FEWEST_TITLE_WORDS = 3;
+
+    public const bool DEFAULT_SHORTEN_SHOW_TITLE = false;
+
+    public const int DEFAULT_FEWEST_SHOW_TITLE_WORDS = 3;
+
+    /**
+     * The shorter name each file of a folder would get, by the {@see PathNormalizer::onDiskKey()}
+     * of the folder and then of the shorter path, with the names of the files that would get it.
+     * A folder is measured once, before this run renames any of its files, so two files whose
+     * shorter names are the same both fail, whichever of them the run reaches first.
+     *
+     * @var array<string, array<string, list<string>>>
+     */
+    private array $shorterNamesByFolder = [];
+
+    /**
+     * The name each file this run shortened had, or in a dry run would have had, by the key of
+     * the path it got, so a second file whose name would be cut to the same one fails before
+     * its rename rather than at it.
+     *
+     * @var array<string, string>
+     */
+    private array $shortenedTo = [];
+
+    /**
+     * The folders this run recommends shortening, by name, with the most characters any of
+     * their files needs them to lose, and whether a shorter name can make room at all.
+     *
+     * @var array<string, array{loss: int, enough: bool}>
+     */
+    private array $foldersToShorten = [];
+
+    /** How many files of this run could not be shortened enough. */
+    private int $tooLongCount = 0;
+
+    public function __construct(
+        Config               $config,
+        LoggerInterface      $logger,
+        ResultHandler        $resultHandler,
+        private readonly RenamedNameFitter $renamedNameFitter,
+        private readonly MountMapResolver  $mountMapResolver,
+        private readonly SidecarFiles      $sidecarFiles,
+        private readonly TaskRunOptions    $taskRunOptions,
+        private readonly FileTransfer      $fileTransfer,
+        private readonly LibraryPathGuard  $libraryPathGuard,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /** @return Result<null> */
+    #[\Override]
+    public function prepareDiscovery(): Result
+    {
+        // The task object outlives a run, so each run starts without the renames of the last.
+        $this->shorterNamesByFolder = [];
+        $this->shortenedTo = [];
+        $this->foldersToShorten = [];
+        $this->tooLongCount = 0;
+
+        return parent::prepareDiscovery();
+    }
+
+    /**
+     * Shortens the file's titles at whole words so its client path fits the target with room
+     * for its sidecars, and renames the sidecars with it, which the run lists as no files of
+     * their own. A name that cannot fit fails, with a recommendation to shorten its folder, and
+     * a name another file of the folder has or would get fails too.
+     *
+     * @param TaskRunFile $taskRunFile
+     * @return Result<ProcessOutcome>
+     */
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $this->logger->debug('processItem: ' . $taskRunFile->getRealPath(), LogCategory::forClass(self::class));
+        $realPath = $taskRunFile->getRealPath();
+
+        $targetLength = Cast::toInt(
+            $this->taskRunOptions->get('target_path_length', self::DEFAULT_TARGET_PATH_LENGTH),
+            self::DEFAULT_TARGET_PATH_LENGTH,
+        );
+        $rules = $this->rules();
+        $fit = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules);
+        if ($fit->fittedName === null) {
+            return $this->tooLongOutcome($realPath, $fit, $rules, $targetLength);
+        }
+        if (!$fit->shortened()) {
+            $length = $this->mountMapResolver->clientPathLength($realPath);
+            return ItemResult::unchanged(TaskSkip::of(
+                self::WITHIN_TARGET,
+                length: CountFormatter::withNoun($length, 'character', 'characters'),
+                target: $targetLength,
+            ));
+        }
+        $newFile = substr($realPath, 0, strlen($realPath) - strlen(basename($realPath))) . $fit->fittedName;
+
+        $this->logger->info('Old Name: ' . $realPath);
+        $this->logger->info('New Name: ' . $newFile);
+
+        $same = $this->sameShorterNameOutcome($realPath, $newFile, $targetLength, $rules);
+        if ($same !== null) {
+            return $same;
+        }
+        $taken = $this->nameTakenOutcome($realPath, $newFile);
+        if ($taken !== null) {
+            return $taken;
+        }
+        $planned = $this->sidecarFiles->plan($realPath, basename($newFile))->log($this->resultHandler, __METHOD__);
+        $sidecarMoves = array_values(array_filter(
+            $planned->isSuccess() ? $planned->getValue() : [],
+            fn(SidecarMove $move): bool => !$this->sidecarFiles->isTaken($move),
+        ));
+
+        if ($this->runOptions->isDryRun()) {
+            $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
+
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markWouldChange()
+                    ->report(RenameReport::withSidecars($this->shortenedReport($fit, true), $sidecarMoves))
+                    ->build(),
+                'Dry run: the filename would be shortened.',
+                LogLevel::Verbose,
+            );
+        }
+
+        // The rename happens from here, so the file is claimed now rather than during the
+        // check above, with each sidecar the rename takes along.
+        $claim = $this->claimFileForMutation($taskRunFile, MovedAlong::ofSidecars($sidecarMoves));
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        // The fit reserved room for every sidecar at the target, so the sidecars are checked
+        // against the name limit only. The setting's own Windows limit can be below the target.
+        // They are written down before the video moves, so a run stopped in between leaves them
+        // for the next run to move rather than at a name no video has.
+        $owed = $this->sidecarFiles->writeDown($realPath, $newFile, LongNameMode::FitFileNames)->log($this->resultHandler, __METHOD__);
+        if ($owed->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
+        }
+        $renamed = $this->fileTransfer->rename($realPath, $newFile)->log($this->resultHandler, __METHOD__);
+        if ($renamed->isFailure()) {
+            $this->sidecarFiles->settle($owed->getValue());
+
+            return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+        }
+        $this->shortenedTo[PathNormalizer::onDiskKey($newFile)] = basename($realPath);
+
+        $this->logger->verbose('The task succeeds.');
+
+        $sidecars = $this->sidecarFiles->renameWith($realPath, $newFile, LongNameMode::FitFileNames)->log($this->resultHandler, __METHOD__);
+        $this->sidecarFiles->followed($owed->getValue());
+        $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->markNeedsUpdate()
+                ->withOutputs([
+                    new OutputFile($newFile, OutputKind::Move),
+                    ...OutputFile::movedSidecars($moved),
+                ])
+                ->report(RenameReport::withSidecars($this->shortenedReport($fit, false), $moved))
+                ->build(),
+        );
+    }
+
+    /**
+     * The run's closing sentence about the files that could not be shortened enough, naming
+     * each folder to shorten once, or '' when every file fit.
+     */
+    #[\Override]
+    public function closingNote(): string
+    {
+        if ($this->tooLongCount === 0) {
+            return '';
+        }
+        $files = CountFormatter::withNoun($this->tooLongCount, 'file', 'files');
+        $sentence = $this->runOptions->isDryRun()
+            ? sprintf('%s would fail, because %s cannot be shortened enough.', $files, $this->tooLongCount === 1 ? 'its name' : 'their names')
+            : sprintf('%s failed, because %s could not be shortened enough.', $files, $this->tooLongCount === 1 ? 'its name' : 'their names');
+
+        $enough = [];
+        $notEnough = [];
+        foreach ($this->foldersToShorten as $folder => $need) {
+            if ($need['enough']) {
+                $enough[] = sprintf('"%s" by at least %s', $folder, CountFormatter::withNoun($need['loss'], 'character', 'characters'));
+            } else {
+                $notEnough[] = '"' . $folder . '"';
+            }
+        }
+        if ($enough !== []) {
+            $sentence .= ' Shorten the name of the folder ' . self::listed($enough) . '.';
+        }
+        if ($notEnough !== []) {
+            $sentence .= sprintf(
+                ' A shorter name for the folder %s does not make enough room on its own, because %s file names are too long even with the fewest words kept.',
+                self::listed($notEnough),
+                count($notEnough) === 1 ? 'its' : 'their',
+            );
+        }
+
+        return $sentence;
+    }
+
+    /** The cut rules of this run, from its options. */
+    private function rules(): TitleCutRules
+    {
+        return new TitleCutRules(
+            Cast::toInt($this->taskRunOptions->get('fewest_title_words', self::DEFAULT_FEWEST_TITLE_WORDS), self::DEFAULT_FEWEST_TITLE_WORDS),
+            Cast::toBool($this->taskRunOptions->get('shorten_show_title', self::DEFAULT_SHORTEN_SHOW_TITLE), self::DEFAULT_SHORTEN_SHOW_TITLE),
+            Cast::toInt($this->taskRunOptions->get('fewest_show_title_words', self::DEFAULT_FEWEST_SHOW_TITLE_WORDS), self::DEFAULT_FEWEST_SHOW_TITLE_WORDS),
+        );
+    }
+
+    /**
+     * The failed outcome of a file whose shorter name another file of its folder would get from
+     * this run too, or null when no other file would. Both files fail, because the first to be
+     * renamed would lose the words that tell it from the other and the second would then fail
+     * on a name already taken. The other file's own row says the same of this one.
+     *
+     * @return Result<ProcessOutcome>|null
+     */
+    private function sameShorterNameOutcome(string $realPath, string $newFile, int $targetLength, TitleCutRules $rules): ?Result
+    {
+        $folder = PathNormalizer::onDiskKey(dirname($realPath));
+        $this->shorterNamesByFolder[$folder] ??= $this->shorterNamesIn(dirname($realPath), $targetLength, $rules);
+        $others = array_values(array_filter(
+            $this->shorterNamesByFolder[$folder][PathNormalizer::onDiskKey($newFile)] ?? [],
+            static fn(string $name): bool => PathNormalizer::onDiskKey(PathNormalizer::join(dirname($realPath), $name)) !== PathNormalizer::onDiskKey($realPath),
+        ));
+        if ($others === []) {
+            return null;
+        }
+
+        $dryRun = $this->runOptions->isDryRun();
+        $report = FileReport::summary($dryRun ? self::WOULD_BE_SAME_SHORTER_NAME : self::SAME_SHORTER_NAME)
+            ->withDetail(FileReportDetail::text(sprintf(
+                'Its shorter name would be "%s", which is also the shorter name of "%s" in the same folder, so neither file %s renamed. Shorten one of the two names by hand, so that the words that tell them apart stay.',
+                basename($newFile),
+                $others[0],
+                $dryRun ? 'would be' : 'is',
+            )));
+
+        return Result::successWithObject(
+            ProcessOutcome::failed()->withReport($report),
+            $report->toLogLine(),
+            LogLevel::Info,
+        );
+    }
+
+    /**
+     * The shorter name each file of the folder would get under this run's limit and rules, with
+     * the names of the files that would get it, keyed by the shorter path's on-disk key. A
+     * sidecar of a video follows its video, so only the files the run lists as its own are
+     * measured, and a file that fits already or cannot fit gets no shorter name.
+     *
+     * @return array<string, list<string>>
+     */
+    private function shorterNamesIn(string $folder, int $targetLength, TitleCutRules $rules): array
+    {
+        $listed = $this->sidecarFiles->folderNames($folder)->log($this->resultHandler, __METHOD__);
+        if ($listed->isFailure()) {
+            return [];
+        }
+        $listing = new SidecarFolderListing();
+        $listing->remember($folder, $listed->getValue());
+        $names = [];
+        $paths = array_map(static fn(string $name): string => PathNormalizer::join($folder, $name), $listed->getValue());
+        foreach (SidecarFiles::withoutSidecars($paths) as $path) {
+            $fit = $this->renamedNameFitter->shorten($path, $targetLength, $rules, $listing);
+            if ($fit->fittedName !== null && $fit->shortened()) {
+                $names[PathNormalizer::onDiskKey(PathNormalizer::join($folder, $fit->fittedName))][] = basename($path);
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * The failed outcome of a file whose shorter name another file already has, on the disk or
+     * earlier in this run, or null when the name is free. The file keeps its name, and so do its
+     * sidecars, because a rename onto that name would fail or replace the other file. The report
+     * says only that, because the folder advice for a name that is too long does not apply.
+     *
+     * @return Result<ProcessOutcome>|null
+     */
+    private function nameTakenOutcome(string $realPath, string $newFile): ?Result
+    {
+        $key = PathNormalizer::onDiskKey($newFile);
+        if ($key === PathNormalizer::onDiskKey($realPath)) {
+            return null;
+        }
+        $shortenedFrom = $this->shortenedTo[$key] ?? null;
+        $onDisk = file_exists(WindowsLongPath::forPhp($newFile)) || is_link(WindowsLongPath::forPhp($newFile));
+        if ($shortenedFrom === null && !$onDisk) {
+            return null;
+        }
+
+        $dryRun = $this->runOptions->isDryRun();
+        $reason = $dryRun && $shortenedFrom !== null && !$onDisk
+            ? sprintf('Its shorter name would be "%s", which this run would give the file "%s" first, so this file would keep its name.', basename($newFile), $shortenedFrom)
+            : sprintf('Its shorter name would be "%s", which another file in the same folder already has, so this file keeps its name.', basename($newFile));
+        $report = FileReport::summary($dryRun ? self::WOULD_BE_NAME_TAKEN : self::NAME_TAKEN)
+            ->withDetail(FileReportDetail::text($reason));
+
+        return Result::successWithObject(
+            ProcessOutcome::failed()->withReport($report),
+            $report->toLogLine(),
+            LogLevel::Info,
+        );
+    }
+
+    /**
+     * What the shortened name kept and the path it now fits, for the task monitor, which
+     * shows the whole new name with the cut words marked.
+     */
+    private function shortenedReport(WholeWordFit $fit, bool $dryRun): FileReport
+    {
+        $keep = $dryRun ? 'would keep' : 'keeps';
+        $parts = [];
+        if ($fit->titleWords > 0) {
+            $parts[] = self::keptWords($fit->titleKind->phrase(), $keep, $fit->titleWordsKept, $fit->titleWords, $fit->titleUnit());
+        }
+        if ($fit->showWordsKept < $fit->showWords) {
+            $parts[] = self::keptWords(FileNameTitleKind::Show->phrase(), $keep, $fit->showWordsKept, $fit->showWords, $fit->showUnit());
+        }
+        $parts[] = sprintf('the path %s %s, within the limit of %d', $dryRun ? 'would be' : 'is', CountFormatter::withNoun($fit->fittedPathUnits, 'character', 'characters'), $fit->pathLimit);
+        $last = array_pop($parts);
+        $report = FileReport::summary(ucfirst(implode(', ', [...$parts, 'and ' . $last])) . '.')->withCode(FileReport::CODE_WHOLE_NAME);
+
+        return RenameReport::withNewName($report, $dryRun, (string) $fit->fittedName);
+    }
+
+    /**
+     * "the episode title keeps 4 of its 15 words", or "keeps all 2 of its words" when nothing was
+     * cut, and "characters" for a title cut after a character.
+     */
+    private static function keptWords(string $title, string $keep, int $kept, int $total, string $unit): string
+    {
+        if ($kept >= $total) {
+            return sprintf('%s %s %s', $title, $keep, $total === 1 ? 'its one ' . $unit : sprintf('all %d of its %ss', $total, $unit));
+        }
+
+        return sprintf('%s %s %d of its %s', $title, $keep, $kept, CountFormatter::withNoun($total, $unit, $unit . 's'));
+    }
+
+    /**
+     * The failed outcome of a file that cannot fit, whose report says how long its path is,
+     * how long it would have to be, and how much the folders take, and recommends shortening
+     * the longest folder under the library's root. The task monitor shows these lines under
+     * the file's whole current name.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    private function tooLongOutcome(string $realPath, WholeWordFit $fit, TitleCutRules $rules, int $targetLength): Result
+    {
+        $this->tooLongCount++;
+
+        $lines = [sprintf(
+            'The path is %s, and it has to be %d or fewer%s. The folders take %d of its characters.',
+            CountFormatter::withNoun($fit->pathUnits, 'character', 'characters'),
+            $fit->allowedPathUnits(),
+            $fit->reserveUnits > 0 ? sprintf(', so that a file ending in %s beside it also fits within %d', $fit->reserveSuffix, $fit->pathLimit) : '',
+            $fit->folderUnits,
+        )];
+        $title = $fit->titleKind->phrase();
+        if ($fit->notUtf8) {
+            $lines[] = 'The name is not UTF-8 text, so it is never shortened.';
+        } elseif ($fit->neverCut) {
+            $lines[] = 'A subtitle is never shortened on its own, because a shorter name would no longer pair it with its video.';
+        } elseif ($fit->fewestWouldNotBeShorter) {
+            $lines[] = sprintf(
+                'A cut of %s after its first %s would not make the name shorter, because the three dots that mark it are as long as what it drops, so the title is never cut.',
+                $title,
+                CountFormatter::withNoun($rules->fewestTitleWords, $fit->titleUnit(), $fit->titleUnit() . 's'),
+            );
+        } elseif ($fit->titleWords > 0 && !$fit->titleCanBeCut()) {
+            $lines[] = $fit->titleInCharacters
+                ? sprintf(
+                    '%s has no space, dot, or underscore between words, so Fewest Words Kept in the Title counts its characters, and its %s are no more than that, so it is never cut.',
+                    ucfirst($title),
+                    CountFormatter::withNoun($fit->titleWords, 'character', 'characters'),
+                )
+                : sprintf(
+                    '%s has %s, no more than Fewest Words Kept in the Title, so it is never cut.',
+                    ucfirst($title),
+                    CountFormatter::withNoun($fit->titleWords, 'word', 'words'),
+                );
+        }
+
+        if ($fit->pastNameLimit()) {
+            $lines[] = sprintf(
+                'Even with the fewest words kept, the name needs %s, past the %d a file name can hold, so a shorter folder does not help.',
+                FittedFileName::measure($fit->fewestNameLength, $fit->unit),
+                FittedFileName::MAX_LENGTH,
+            );
+        } else {
+            $lines = [...$lines, ...$this->folderAdvice($realPath, $fit)];
+        }
+
+        if (!$rules->shortenShowTitle && $fit->showWords > $rules->fewestShowTitleWords) {
+            $withShow = $this->renamedNameFitter->shorten($realPath, $targetLength, $rules->withShowTitleCut());
+            if ($withShow->fits()) {
+                $lines[] = sprintf(
+                    'With Shorten the Show\'s Title turned on, the name would fit, because the show\'s title would keep %d of its %s.',
+                    $withShow->showWordsKept,
+                    CountFormatter::withNoun($withShow->showWords, 'word', 'words'),
+                );
+            } elseif (!$withShow->pastNameLimit() && $withShow->lossForFewestWords() < $fit->lossForFewestWords()) {
+                $lines[] = sprintf(
+                    'With Shorten the Show\'s Title turned on, the show\'s title could lose words too, and the folder would then have to lose only %s.',
+                    CountFormatter::withNoun($withShow->lossForFewestWords(), 'character', 'characters'),
+                );
+            }
+        }
+
+        $report = FileReport::summary($this->runOptions->isDryRun() ? self::WOULD_BE_TOO_LONG : self::TOO_LONG)->withCode(FileReport::CODE_WHOLE_NAME);
+        foreach ($lines as $line) {
+            $report = $report->withDetail(FileReportDetail::text($line));
+        }
+
+        return Result::successWithObject(
+            ProcessOutcome::failed()->withReport($report),
+            $report->toLogLine(),
+            LogLevel::Info,
+        );
+    }
+
+    /**
+     * The sentences that recommend shortening the longest folder under the library's root,
+     * with how much it would have to lose to keep the fewest words and the whole title, and
+     * that note the folder for the run's closing sentence.
+     *
+     * @return list<string>
+     */
+    private function folderAdvice(string $realPath, WholeWordFit $fit): array
+    {
+        $folder = $this->longestFolder(dirname($realPath));
+        if ($folder === null) {
+            return [];
+        }
+        $length = MountMapResolver::utf16Length($folder);
+        $title = $fit->titleKind->phrase();
+        $cut = $fit->titleCanBeCut() || $fit->showWordsKept < $fit->showWords;
+        $need = $cut ? $fit->lossForFewestWords() : $fit->lossForWholeName();
+        $previous = $this->foldersToShorten[$folder] ?? null;
+        $this->foldersToShorten[$folder] = [
+            'loss'   => max($need, $previous['loss'] ?? 0),
+            'enough' => ($previous['enough'] ?? true) && $need < $length,
+        ];
+
+        $lines = [sprintf('Shorten the name of the folder "%s", whose name is %s long.', $folder, CountFormatter::withNoun($length, 'character', 'characters'))];
+        if ($cut) {
+            $kept = [];
+            if ($fit->titleCanBeCut()) {
+                $kept[] = sprintf('the first %d %ss of %s', $fit->titleWordsKept, $fit->titleUnit(), $title);
+            }
+            if ($fit->showWordsKept < $fit->showWords) {
+                $kept[] = sprintf('the first %d %ss of the show\'s title', $fit->showWordsKept, $fit->showUnit());
+            }
+            $lines[] = self::lossSentence('To keep ' . self::listed($kept), $need, $length);
+        }
+        $whole = $fit->neverCut || $fit->titleWords === 0 ? 'the whole name' : $fit->titleKind->wholePhrase();
+        $lines[] = self::lossSentence('To keep ' . $whole, $fit->lossForWholeName(), $length);
+
+        return $lines;
+    }
+
+    /** How many characters a folder of `$length` would have to lose for what `$toKeep` names, and whether its name has that many. */
+    private static function lossSentence(string $toKeep, int $loss, int $length): string
+    {
+        return sprintf(
+            '%s, it would have to lose %s%s.',
+            $toKeep,
+            CountFormatter::withNoun($loss, 'character', 'characters'),
+            $loss < $length ? '' : ', which is more than its name has',
+        );
+    }
+
+    /**
+     * The name of the longest folder between the library's root and `$folder`, which is
+     * usually the show's or the movie's folder. A folder in no library offers each of its
+     * folders.
+     */
+    private function longestFolder(string $folder): ?string
+    {
+        $folder = PathNormalizer::normalize($folder);
+        $root = '';
+        foreach ($this->libraryPathGuard->configuredLibraryRoots() as $candidate) {
+            $candidate = PathNormalizer::normalize($candidate);
+            if (strlen($candidate) > strlen($root) && PathNormalizer::isAncestorOrEqualOnDisk($candidate, $folder)) {
+                $root = $candidate;
+            }
+        }
+        $longest = null;
+        foreach (explode('/', ltrim(substr($folder, strlen($root)), '/')) as $name) {
+            if ($name !== '' && ($longest === null || MountMapResolver::utf16Length($name) > MountMapResolver::utf16Length($longest))) {
+                $longest = $name;
+            }
+        }
+
+        return $longest;
+    }
+
+    /**
+     * The parts joined as a sentence lists them: "a", "a and b", or "a, b, and c".
+     *
+     * @param list<string> $parts
+     */
+    private static function listed(array $parts): string
+    {
+        $last = array_pop($parts);
+        if ($parts === []) {
+            return (string) $last;
+        }
+
+        return implode(', ', $parts) . (count($parts) > 1 ? ',' : '') . ' and ' . $last;
+    }
+}

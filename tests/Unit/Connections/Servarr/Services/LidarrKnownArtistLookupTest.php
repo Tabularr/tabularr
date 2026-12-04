@@ -1,0 +1,660 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Connections\Servarr\Services;
+
+use App\Connections\Servarr\Clients\LidarrAlbumClient;
+use App\Connections\Servarr\Clients\LidarrTrackClient;
+use App\Connections\Servarr\Clients\LidarrTrackFileClient;
+use App\Connections\Servarr\Clients\ServarrBulkClient;
+use App\Connections\Servarr\Clients\ServarrCustomFormatClient;
+use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
+use App\Connections\Servarr\Clients\ServarrFilesClient;
+use App\Connections\Servarr\Clients\ServarrHistoryClient;
+use App\Connections\Servarr\Clients\ServarrItemClient;
+use App\Connections\Servarr\Clients\ServarrLookupClient;
+use App\Connections\Servarr\Clients\ServarrQualityProfileClient;
+use App\Connections\Servarr\Clients\ServarrTagClient;
+use App\Connections\Servarr\Clients\SonarrEpisodeClient;
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Repositories\MediaManagerArtistFolderRepository;
+use App\Connections\Servarr\Resolution\LidarrArtistResolver;
+use App\Connections\Servarr\Services\ServarrContextProcessor;
+use App\Connections\Servarr\Services\ServarrHistoryLookup;
+use App\Connections\Servarr\Services\ServarrRootFolderRecorder;
+use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Connections\Servarr\Updates\ServarrOwedPathSender;
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Library\Exclusions\ScanExclusionPolicy;
+use App\Library\Exclusions\ScanExclusionPolicyFactory;
+use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\AbsoluteEpisodeLinks;
+use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Merge\MetadataMergeService;
+use App\Library\Scanner\ScanFence;
+use App\Library\TitleNames\TitleNameRepository;
+use App\MediaManager\MediaManagerOwedReads;
+use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
+use App\MediaManager\Repositories\MediaManagerTitleRepository;
+use Tests\Support\Contracts\RecordedSyncDatabaseTest;
+use Tests\Support\Logging\SpyLogger;
+
+/**
+ * Verifies that a scan pass walks an album under the artist already known for it, the artist an
+ * earlier read stored for the album or the artist the import in Lidarr's history names, without
+ * Lidarr's whole artist list, and that every album those artists do not settle goes to the full
+ * walk, over a fake Lidarr built from recorded answers and SQLite.
+ */
+final class LidarrKnownArtistLookupTest extends RecordedSyncDatabaseTest
+{
+    private const string MUSIC = '/lib/Music';
+    private const string ARTIST_LIST_URL = 'http://lidarr.fixture/api/v1/artist';
+
+    /** The tables a pass writes an album's media manager rows to. */
+    private const array WRITTEN_TABLES = [
+        'mediamanager_titles', 'mediamanager_files', 'mediamanager_volumes', 'mediamanager_entries', 'mediamanager_title_absences',
+    ];
+
+    /** @var array<int, string> Lidarr artist id to the artist's folder */
+    private const array ARTISTS = [1 => self::MUSIC . '/Alpha', 2 => self::MUSIC . '/Beta'];
+
+    /** @var array<int, array{artist: int, album: int, folder: string}> media title id to its album in Lidarr */
+    private const array ALBUMS = [
+        1 => ['artist' => 1, 'album' => 100, 'folder' => self::MUSIC . '/Alpha/First Album (2026)'],
+        2 => ['artist' => 2, 'album' => 200, 'folder' => self::MUSIC . '/Beta/Second Album (2026)'],
+    ];
+
+    private SpyLogger $spy;
+
+    /** @var list<array<string, mixed>> The history records Lidarr answers */
+    private array $history = [];
+
+    /** The request from which Lidarr answers nothing but 503, counted from 1, or 0 for never. */
+    private int $unansweredFrom = 0;
+
+    /** The request at which the pass is stopped, as a killed worker is, counted from 1, or 0 for never. */
+    private int $stoppedAt = 0;
+
+    /** Adds the Lidarr connection and the two album titles, each with one track file. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->execute('INSERT INTO connections (id, config_key, name, type) VALUES (1, \'lidarr\', \'Music\', \'lidarr\')');
+        foreach (self::ALBUMS as $titleId => $album) {
+            $this->seedTrackedFile($titleId, self::trackPath($titleId), basename($album['folder']), 'album');
+        }
+    }
+
+    /** Two new albums the history places are walked under their artists alone, without the artist list. */
+    public function testAlbumsTheHistoryPlacesAreWalkedWithoutTheArtistList(): void
+    {
+        $this->imported(1, 1);
+        $this->imported(2, 2);
+
+        $stats = $this->service()->syncChangedTitles('lidarr', $this->folders());
+
+        self::assertSame(2, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $stats->getFailed());
+        self::assertSame(0, $this->artistListDownloads());
+        self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+        self::assertContains(
+            'Found 2 album titles of Music under 2 artists, 2 by the artist named in its history, so the artist list was not downloaded.',
+            $this->spy->messagesAt(LogLevel::Verbose),
+        );
+    }
+
+    /** An album the history does not name goes to the full walk, which downloads the artist list once. */
+    public function testAnAlbumTheHistoryDoesNotNameKeepsTheFullWalk(): void
+    {
+        $this->imported(1, 1);
+
+        $stats = $this->service()->syncChangedTitles('lidarr', $this->folders());
+
+        self::assertSame(2, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(1, $this->artistListDownloads());
+        self::assertSame(2, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+        self::assertSame(1, $this->trackFileReads(1), 'The full walk does not read again the artist the history walked.');
+    }
+
+    /**
+     * A scan over selected paths downloads no artist list, so the album the history does not name
+     * is left for the next scan of its library, and nothing records that Lidarr does not hold it.
+     */
+    public function testAScanOverSelectedPathsLeavesAnAlbumTheHistoryDoesNotNameOwed(): void
+    {
+        $this->imported(1, 1);
+
+        $fence = ScanFence::selected([self::MUSIC]);
+        $stats = $this->service()->syncChangedTitlesForScan('lidarr', $fence->select($this->folders()));
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $this->artistListDownloads());
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+        self::assertContains(
+            'Left 1 album for the next scan of their library, because a scan over selected paths downloads no artist list.',
+            $this->spy->messagesAt(LogLevel::Verbose),
+        );
+    }
+
+    /**
+     * A history that names the wrong artist for an album, as a misfiled import does, leaves the
+     * album unwritten by that artist's walk and records nothing about it, so the full walk
+     * finds it under its own artist.
+     */
+    public function testAnAlbumTheNamedArtistsWalkMissesKeepsTheFullWalk(): void
+    {
+        $this->imported(1, 2);
+
+        $stats = $this->service()->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(1, $this->artistListDownloads());
+        self::assertSame('1', $this->db->querySingle('SELECT artist_remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+    }
+
+    /** An album whose folder the history names under two artists goes to the full walk. */
+    public function testAnAlbumUnderTwoArtistsInTheHistoryKeepsTheFullWalk(): void
+    {
+        $this->imported(1, 1);
+        $this->imported(1, 2);
+
+        $this->service()->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+
+        self::assertSame(1, $this->artistListDownloads());
+        self::assertSame(1, $this->db->querySingle('SELECT count(*) FROM mediamanager_titles'));
+    }
+
+    /** An album found in the history is written with the same rows the full walk gives it. */
+    public function testAnAlbumFoundInTheHistoryGetsTheRowsTheFullWalkGivesIt(): void
+    {
+        $this->imported(1, 1);
+        $this->imported(2, 2);
+
+        $this->service()->syncChangedTitles('lidarr', $this->folders());
+        self::assertSame(0, $this->artistListDownloads());
+        $throughHistory = $this->writtenRows();
+
+        $this->forgetWrittenRows();
+        $this->history = [];
+        $this->requests = [];
+        $this->service()->syncChangedTitles('lidarr', $this->folders());
+        self::assertSame(1, $this->artistListDownloads());
+
+        self::assertCount(2, $throughHistory['mediamanager_titles']);
+        self::assertNotSame([], $throughHistory['mediamanager_files']);
+        self::assertSame($this->writtenRows(), $throughHistory);
+    }
+
+    /** A history that cannot be read leaves every album to the full walk. */
+    public function testAFailedHistoryReadKeepsTheFullWalk(): void
+    {
+        $this->history = [['unreadable' => true]];
+
+        $stats = $this->service(historyFails: true)->syncChangedTitles('lidarr', $this->folders());
+
+        self::assertSame(2, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(1, $this->artistListDownloads());
+    }
+
+    /** A whole-library pass that prefers the catalog walks every artist from the list and reads no history. */
+    public function testAWholeLibraryPassReadsNoHistory(): void
+    {
+        $this->imported(1, 1);
+
+        $this->service()->syncForce(preferBulkPathLookup: true);
+
+        self::assertSame(1, $this->artistListDownloads());
+        self::assertSame([], array_values(array_filter($this->requests, static fn(string $url): bool => str_contains($url, '/history'))));
+    }
+
+    /**
+     * An owed read of albums whose Lidarr row an earlier read stored with their artist walks each
+     * album under that artist, read by its id, and downloads neither the artist list nor the
+     * history, which is the read production's job 15 spent 28 seconds of its 48 on.
+     */
+    public function testAnOwedReadOfAlbumsWithAStoredArtistSkipsTheArtistListAndTheHistory(): void
+    {
+        $this->stored(1, 1);
+        $this->stored(2, 2);
+        $service = $this->service(owedReads: true);
+        $this->oweReads($this->folders());
+
+        $stats = $service->syncOwedTitles('lidarr', ScanFence::everyLibrary());
+
+        self::assertSame(2, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $stats->getFailed());
+        self::assertSame(0, $this->artistListDownloads());
+        self::assertSame(0, $this->historyReads());
+        self::assertSame(['http://lidarr.fixture/api/v1/artist/1', 'http://lidarr.fixture/api/v1/artist/2'], $this->artistReads());
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+        self::assertSame('', $this->owedReadRows(), 'The read answered for both albums, so neither is owed again.');
+        self::assertContains(
+            'Found 2 album titles of Music under 2 artists, 2 by the artist an earlier read stored for the album, so the artist list was not downloaded.',
+            $this->spy->messagesAt(LogLevel::Verbose),
+        );
+    }
+
+    /**
+     * An album walked under its stored artist gets the same rows, compared row by row over every
+     * table the pass writes, as the same album found through the artist list, from the same rows
+     * an earlier read left but for the artist id.
+     */
+    public function testAnAlbumFoundByItsStoredArtistGetsTheRowsTheFullWalkGivesIt(): void
+    {
+        $this->stored(1, 1);
+        $this->stored(2, 2);
+        $this->service()->syncChangedTitles('lidarr', $this->folders());
+        self::assertSame(0, $this->artistListDownloads());
+        $throughStoredArtist = $this->writtenRows();
+
+        $this->forgetWrittenRows();
+        $this->stored(1, null);
+        $this->stored(2, null);
+        $this->requests = [];
+        $this->service()->syncChangedTitles('lidarr', $this->folders());
+        self::assertSame(1, $this->artistListDownloads());
+
+        self::assertCount(2, $throughStoredArtist['mediamanager_titles']);
+        self::assertNotSame([], $throughStoredArtist['mediamanager_files']);
+        self::assertSame($this->writtenRows(), $throughStoredArtist);
+    }
+
+    /**
+     * An album whose stored artist Lidarr no longer holds goes to the full walk, which finds it
+     * under the artist that holds it now and records no absence.
+     */
+    public function testAnAlbumWhoseStoredArtistLidarrNoLongerHoldsKeepsTheFullWalk(): void
+    {
+        $this->stored(1, 9);
+
+        $stats = $this->service()->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $stats->getFailed());
+        self::assertSame(1, $this->artistListDownloads());
+        self::assertSame('1', $this->db->querySingle('SELECT artist_remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+    }
+
+    /**
+     * An album whose stored artist Lidarr holds with its track files at another folder, as after
+     * Lidarr moved the album to another artist, is not written by that artist's walk, so the full
+     * walk finds it under its artist now.
+     */
+    public function testAnAlbumWhoseStoredArtistHoldsItsFilesAtAnotherFolderKeepsTheFullWalk(): void
+    {
+        $this->stored(1, 2);
+
+        $stats = $this->service()->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(1, $this->artistListDownloads());
+        self::assertSame('1', $this->db->querySingle('SELECT artist_remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+        self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_title_absences'));
+        self::assertContains(
+            'The 1 artist known for 1 album title of Music did not hold it, so the artist list is downloaded for it.',
+            $this->spy->messagesAt(LogLevel::Verbose),
+        );
+    }
+
+    /** An artist id another Lidarr connection stored names an artist on that server, so it is not used. */
+    public function testAnArtistIdAnotherConnectionStoredIsNotUsed(): void
+    {
+        $this->execute('INSERT INTO connections (id, config_key, name, type) VALUES (0, \'lidarr-old\', \'Old Music\', \'lidarr\')');
+        $this->stored(1, 1, connectionId: 0);
+
+        $this->service()->syncChangedTitles('lidarr', [self::ALBUMS[1]['folder']]);
+
+        self::assertSame([], $this->artistReads());
+        self::assertSame(1, $this->artistListDownloads());
+    }
+
+    /**
+     * An album with a stored artist and a new album the history places are walked together, the
+     * history is read once for the album without a stored artist, and no artist list is downloaded.
+     */
+    public function testAStoredArtistAndTheHistoryShareOneWalk(): void
+    {
+        $this->stored(1, 1);
+        $this->imported(2, 2);
+
+        $stats = $this->service()->syncChangedTitles('lidarr', $this->folders());
+
+        self::assertSame(2, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame(0, $this->artistListDownloads());
+        self::assertSame(1, $this->historyReads());
+        self::assertContains(
+            'Found 2 album titles of Music under 2 artists, 1 by the artist an earlier read stored for the album and 1 by the artist named in its history, so the artist list was not downloaded.',
+            $this->spy->messagesAt(LogLevel::Verbose),
+        );
+    }
+
+    /**
+     * A pass that Lidarr stops answering in the middle, and a pass that is stopped in the middle
+     * as a killed worker is, each leave a state from which the next scan's owed read writes the
+     * rows a pass nobody disturbed writes. The fault is placed at every request of the pass in
+     * turn, for an album with a stored artist beside a new album the history places, and no
+     * disturbed pass records that Lidarr does not hold an album.
+     */
+    public function testAPassDisturbedAtAnyRequestIsCompletedByTheNextOwedRead(): void
+    {
+        $this->imported(2, 2);
+        $start = function (): void {
+            $this->forgetWrittenRows();
+            $this->stored(1, 1);
+            $this->db->exec('DELETE FROM runtime.mediamanager_owed_reads');
+            $this->oweReads($this->folders());
+            $this->requests = [];
+            $this->unansweredFrom = 0;
+            $this->stoppedAt = 0;
+        };
+        $service = $this->service(owedReads: true);
+        $start();
+        $service->syncOwedTitles('lidarr', ScanFence::everyLibrary());
+        $undisturbed = $this->writtenRows();
+        $requests = count($this->requests);
+        self::assertCount(2, $undisturbed['mediamanager_titles']);
+        self::assertGreaterThan(6, $requests);
+        self::assertSame('', $this->owedReadRows());
+
+        $stopped = 0;
+        foreach (['unansweredFrom', 'stoppedAt'] as $fault) {
+            for ($request = 1; $request <= $requests; $request++) {
+                $start();
+                $this->{$fault} = $request;
+                try {
+                    $this->service(owedReads: true)->syncOwedTitles('lidarr', ScanFence::everyLibrary());
+                    // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this request)
+                } catch (\RuntimeException) {
+                    $stopped++;
+                }
+                $where = sprintf('with %s at request %d of %d, %s', $fault, $request, $requests, $this->requests[$request - 1] ?? '');
+                self::assertSame([], $this->writtenRows()['mediamanager_title_absences'], 'A disturbed pass recorded an album as not in Lidarr, ' . $where);
+
+                $this->unansweredFrom = 0;
+                $this->stoppedAt = 0;
+                $this->service(owedReads: true)->syncOwedTitles('lidarr', ScanFence::everyLibrary());
+
+                self::assertSame($undisturbed, $this->writtenRows(), 'The next owed read did not complete the pass, ' . $where);
+                self::assertSame('', $this->owedReadRows(), 'A read stayed owed after the next owed read, ' . $where);
+            }
+        }
+        self::assertSame($requests, $stopped, 'Every request of the pass was the place of one stop.');
+    }
+
+    /**
+     * Writes the Lidarr row an earlier read leaves for the album title, with this artist id, as a
+     * row whose read is complete. A null artist id leaves the row as a read that stored none.
+     */
+    private function stored(int $titleId, ?int $artistId, int $connectionId = 1): void
+    {
+        $this->execute('DELETE FROM mediamanager_titles WHERE media_title_id = :title', [':title' => $titleId]);
+        $this->execute(
+            'INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, artist_remote_id, remote_updated_at, created_at, updated_at)
+             VALUES (:title, :connection, \'lidarr\', :album, ' . ($artistId === null ? 'NULL' : ':artist') . ', \'2000-01-01 00:00:00\', \'2000-01-01 00:00:00\', \'2000-01-01 00:00:00\')',
+            [':title' => $titleId, ':connection' => $connectionId, ':album' => (string) self::ALBUMS[$titleId]['album']]
+                + ($artistId === null ? [] : [':artist' => (string) $artistId]),
+        );
+    }
+
+    /** Records Lidarr's import of the album title's track file under this artist, an hour ago. */
+    private function imported(int $titleId, int $artistId): void
+    {
+        $this->history[] = [
+            'id' => count($this->history) + 1,
+            'artistId' => $artistId,
+            'albumId' => self::ALBUMS[$titleId]['album'],
+            'trackId' => 1,
+            'eventType' => 'trackFileImported',
+            'date' => gmdate('Y-m-d\TH:i:s\Z', time() - 3600),
+            'sourceTitle' => 'Release',
+            'data' => ['importedPath' => self::trackPath($titleId), 'droppedPath' => '/downloads/01.flac'],
+        ];
+    }
+
+    private static function trackPath(int $titleId): string
+    {
+        return self::ALBUMS[$titleId]['folder'] . '/01 - Opening.flac';
+    }
+
+    /** @return list<string> */
+    private function folders(): array
+    {
+        return array_values(array_map(static fn(array $album): string => $album['folder'], self::ALBUMS));
+    }
+
+    private function artistListDownloads(): int
+    {
+        return count(array_keys($this->requests, self::ARTIST_LIST_URL, true));
+    }
+
+    private function historyReads(): int
+    {
+        return count(array_filter($this->requests, static fn(string $url): bool => str_contains($url, '/history')));
+    }
+
+    /**
+     * The page of the history a paged read asks for, newest first, as the manager answers it.
+     *
+     * @param list<array<string, mixed>> $records the history, oldest first
+     */
+    private static function historyPage(string $url, array $records): string
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $page = max(1, Cast::toInt($query['page'] ?? 1));
+        $size = max(1, Cast::toInt($query['pageSize'] ?? 10));
+
+        return json_encode([
+            'page' => $page,
+            'pageSize' => $size,
+            'sortKey' => 'date',
+            'sortDirection' => 'descending',
+            'totalRecords' => count($records),
+            'records' => array_slice(array_reverse($records), ($page - 1) * $size, $size),
+        ], JSON_THROW_ON_ERROR);
+    }
+
+    /** @return list<string> Every read of one artist by its id, in the order sent. */
+    private function artistReads(): array
+    {
+        return array_values(array_filter($this->requests, static fn(string $url): bool => preg_match('#/api/v1/artist/\d+$#', $url) === 1));
+    }
+
+    private function trackFileReads(int $artistId): int
+    {
+        return count(array_keys($this->requests, 'http://lidarr.fixture/api/v1/trackfile?artistId=' . $artistId, true));
+    }
+
+    /**
+     * Every row the pass wrote to the media manager tables, without the moments it wrote them.
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function writtenRows(): array
+    {
+        $rows = [];
+        foreach (self::WRITTEN_TABLES as $table) {
+            $rows[$table] = [];
+            $result = $this->db->query('SELECT * FROM ' . $table . ' ORDER BY 2, 3');
+            self::assertNotFalse($result);
+            while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+                $rows[$table][] = array_filter(
+                    $row,
+                    static fn(string $column): bool => $column !== 'id' && !str_ends_with($column, '_at'),
+                    ARRAY_FILTER_USE_KEY,
+                );
+            }
+        }
+
+        return $rows;
+    }
+
+    private function forgetWrittenRows(): void
+    {
+        foreach (array_reverse(self::WRITTEN_TABLES) as $table) {
+            $this->execute('DELETE FROM ' . $table);
+        }
+    }
+
+    /** @return array<array-key, mixed> The recorded artist, as Lidarr holds the one with this id. */
+    private static function artist(int $artistId): array
+    {
+        $artist = self::fixture('lidarr', 'item-detail')->bodyArray();
+        $artist['id'] = $artistId;
+        $artist['path'] = self::ARTISTS[$artistId];
+        $artist['artistName'] = basename(self::ARTISTS[$artistId]);
+        $artist['foreignArtistId'] = 'artist-' . $artistId;
+        $artist['tags'] = [];
+
+        return $artist;
+    }
+
+    /** @return list<array<array-key, mixed>> The recorded track file of each album of this artist. */
+    private static function trackFiles(int $artistId): array
+    {
+        $files = [];
+        $recorded = self::recordedRows('lidarr', 'files')[0];
+        foreach (self::ALBUMS as $titleId => $album) {
+            if ($album['artist'] !== $artistId) {
+                continue;
+            }
+            $files[] = ['id' => 10 * $titleId, 'artistId' => $artistId, 'albumId' => $album['album'], 'path' => self::trackPath($titleId)] + $recorded;
+        }
+
+        return $files;
+    }
+
+    /** @return array<array-key, mixed>|null The recorded album, as Lidarr holds the one with this id. */
+    private static function album(int $albumId): ?array
+    {
+        foreach (self::ALBUMS as $titleId => $album) {
+            if ($album['album'] === $albumId) {
+                $record = self::recordedRows('lidarr', 'albums-by-ids')[0];
+                $record['id'] = $albumId;
+                $record['artistId'] = $album['artist'];
+                $record['title'] = basename($album['folder']);
+                $record['foreignAlbumId'] = 'album-' . $titleId;
+                unset($record['artist']);
+
+                return $record;
+            }
+        }
+
+        return null;
+    }
+
+    /** Builds real clients, the real resolver, and repositories around the fake Lidarr. */
+    private function service(bool $historyFails = false, bool $owedReads = false): ServarrSyncService
+    {
+        $this->spy = new SpyLogger();
+        $this->logger = $this->spy;
+        $factory = new SqliteRunnerFactory();
+        $owed = $owedReads ? $this->owedReads($factory) : self::createStub(MediaManagerOwedReads::class);
+        $http = $this->http(function (string $url) use ($historyFails): array {
+            $api = 'http://lidarr.fixture/api/v1';
+            if ($this->stoppedAt > 0 && count($this->requests) === $this->stoppedAt) {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this request)
+                throw new \RuntimeException('The pass was stopped at request ' . $this->stoppedAt . '.');
+            }
+            if ($this->unansweredFrom > 0 && count($this->requests) >= $this->unansweredFrom) {
+                return [503, ''];
+            }
+            if ($url === self::ARTIST_LIST_URL) {
+                return [200, json_encode(array_map(self::artist(...), array_keys(self::ARTISTS)), JSON_THROW_ON_ERROR)];
+            }
+            if (preg_match('#^' . preg_quote($api, '#') . '/artist/(\d+)$#', $url, $match) === 1) {
+                $id = (int) $match[1];
+                return isset(self::ARTISTS[$id]) ? [200, json_encode(self::artist($id), JSON_THROW_ON_ERROR)] : [404, ''];
+            }
+            if (preg_match('#/trackfile\?artistId=(\d+)$#', $url, $match) === 1) {
+                return [200, json_encode(self::trackFiles((int) $match[1]), JSON_THROW_ON_ERROR)];
+            }
+            if (str_contains($url, '/album?albumIds=')) {
+                preg_match_all('#albumIds=(\d+)#', $url, $matches);
+                $albums = array_values(array_filter(array_map(static fn(string $id): ?array => self::album((int) $id), $matches[1])));
+                return [200, json_encode($albums, JSON_THROW_ON_ERROR)];
+            }
+            if (preg_match('#/track\?albumId=(\d+)$#', $url, $match) === 1) {
+                $tracks = self::recordedRows('lidarr', 'tracks-by-album');
+                $track = ['id' => (int) $match[1] + 1, 'albumId' => (int) $match[1], 'trackFileId' => (int) $match[1] / 10] + $tracks[0];
+                return [200, json_encode([$track], JSON_THROW_ON_ERROR)];
+            }
+            if (str_contains($url, '/history?')) {
+                return $historyFails ? [503, ''] : [200, self::historyPage($url, $this->history)];
+            }
+            if (str_ends_with($url, '/system/status')) {
+                return [200, '{"appName":"Lidarr"}'];
+            }
+            return [200, '[]'];
+        });
+
+        $repository = new MediaManagerSatelliteRepository($this->main, $this->logger, $factory, self::createStub(VersionedCache::class), new MediaIdentityRepository($this->main, $this->logger, $factory), resultHandler: new ResultHandler($this->logger));
+        $meta = ServarrTypeMeta::forType('lidarr');
+        if ($meta === null) {
+            self::fail('Lidarr has no Servarr type.');
+        }
+        $contexts = self::createStub(ServarrContextProcessor::class);
+        $contexts->method('create')->willReturnCallback(static fn(string $path): ServarrContext => new ServarrContext($meta, $path, 'http://lidarr.fixture', 'fixture-token', 1, 'Music'));
+        $contexts->method('extractExternalId')->willReturn(null);
+        $contexts->method('coveredLibraryPaths')->willReturn([self::MUSIC]);
+        $merge = self::createStub(MetadataMergeService::class);
+        $merge->method('mergeTitles')->willReturn(Result::successWithInt(0));
+        $failures = new ServarrFetchFailureTracker();
+        $policy = self::createStub(ScanExclusionPolicyFactory::class);
+        $policy->method('current')->willReturn(ScanExclusionPolicy::fromLists([], [], [], []));
+        $itemClient = new ServarrItemClient($this->logger, $http, $failures);
+        $trackFiles = new LidarrTrackFileClient($this->logger, $http, $failures);
+        $albums = new LidarrAlbumClient($this->logger, $http, $failures);
+        $transaction = new MediaWriteTransaction($this->main, $this->logger, $factory);
+        $resolver = new LidarrArtistResolver(
+            new MediaManagerArtistFolderRepository($this->main, $this->logger, $factory),
+            $repository,
+            $trackFiles,
+            $transaction,
+            new ResultHandler($this->logger),
+            $this->logger,
+            $albums,
+        );
+
+        return new ServarrSyncService(
+            $this->logger,
+            $contexts,
+            new ServarrBulkClient($this->logger, $http, $failures),
+            $itemClient,
+            new ServarrLookupClient($this->logger, $http, $failures, $itemClient),
+            new ServarrTagClient($this->logger, $http, $failures),
+            new SonarrEpisodeClient($this->logger, $http, $failures),
+            $albums,
+            new LidarrTrackClient($this->logger, $http, $failures),
+            $trackFiles,
+            new ServarrFilesClient($this->logger, $http, $failures),
+            $repository,
+            new MediaManagerTitleRepository($this->main, $this->logger, $factory, new TitleNameRepository($this->main, $this->logger, $factory)),
+            new MediaManagerTitleAbsenceRepository($this->main, $this->logger, $factory),
+            new ServarrQualityProfileClient($this->logger, $http, $failures),
+            $merge,
+            $transaction,
+            new ResultHandler($this->logger),
+            $failures,
+            $resolver,
+            $policy,
+            new ServarrCustomFormatClient($http, $this->logger),
+            self::createStub(ServarrRootFolderRecorder::class),
+            self::createStub(ServarrOwedPathSender::class),
+            $owed,
+            self::createConfiguredStub(AbsoluteEpisodeLinks::class, ['linkTitle' => Result::successWithArray([])]),
+            new ServarrHistoryLookup(new ServarrHistoryClient($this->logger, $http, $failures), $this->logger),
+        );
+    }
+}

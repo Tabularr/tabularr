@@ -1,0 +1,505 @@
+{
+  "uniform": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"release_group": "NTb", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all from NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all from NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all from NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all from NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all from NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all from NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "mixed": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2."
+      ]
+    }
+  },
+  "unknown-on": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.3."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.3."
+      ]
+    }
+  },
+  "unknown-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER, Unknown"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 3 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 3 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group Unknown, one of 3 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.3."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER, Unknown"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 3 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 3 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group Unknown, one of 3 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.3."
+      ]
+    }
+  },
+  "pair-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known release groups are all NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known release groups are all NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known release groups are all NTb", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No release group in the filename, so Ignore Unknown Release Groups leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "pair-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, Unknown"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group Unknown, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, Unknown"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group Unknown, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.2."
+      ]
+    }
+  },
+  "all-unknown-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"release_group": "Unknown", "platform": "N/A"}],
+        ["file", 2, null, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "all-unknown-off": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"release_group": "Unknown", "platform": "N/A"}],
+        ["file", 2, null, {"release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no release group in their filenames", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "majority": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 3, 41, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "NTb, the most common release group in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "NTb, the most common release group in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "OTHER, unlike the most common release group NTb in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.3."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 3, 41, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "NTb, the most common release group in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "NTb, the most common release group in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "OTHER, unlike the most common release group NTb in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.3."
+      ]
+    }
+  },
+  "missing-metadata": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2."
+      ]
+    }
+  },
+  "missing-identity": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode NULL.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode NULL."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode NULL.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode NULL."
+      ]
+    }
+  },
+  "recorder-failure": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, null, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2.",
+        "recordFile failed: File write unavailable"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_release_groups": "NTb, OTHER"}],
+        ["file", 1, null, {"release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group NTb, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "NTb", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Release group OTHER, one of 2 release groups in the season", "details": [{"kind": "tags", "label": "Release group", "items": [{"text": "OTHER", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season release groups", "items": [{"text": "NTb", "title": ""}, {"text": "OTHER", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF belongs to episode 1.1.",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF belongs to episode 1.2.",
+        "recordFile failed: File write unavailable"
+      ]
+    }
+  }
+}

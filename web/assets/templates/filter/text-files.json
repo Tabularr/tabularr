@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Text Files",
+  "category": "Files",
+  "description": "Finds NFO files, logs, and the other text files, which are the files whose extension is in the Text group of the Extension Groups section on the Scanning settings page.",
+  "keywords": [
+    "NFO",
+    "TXT",
+    "logs",
+    "sidecar"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "file",
+        "field": "file_extension",
+        "operator": "eq",
+        "values": [
+          "@text"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

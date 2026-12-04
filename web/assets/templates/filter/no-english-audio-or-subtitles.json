@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "No English Audio or Subtitles",
+  "category": "Subtitles",
+  "description": "Finds video with no English audio track and no English subtitle track that is not forced. Every English tag counts, such as en-US and en-GB, and a subtitle track whose Forced field is empty counts as English subtitles, but a forced track does not, because it only covers the lines spoken in another language.",
+  "keywords": [
+    "EN",
+    "captions",
+    "foreign",
+    "missing",
+    "language"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "audio_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "language_normalized",
+        "operator": "eq",
+        "values": [
+          "EN"
+        ],
+        "track": "none"
+      },
+      {
+        "source": "text",
+        "field": "language_normalized",
+        "operator": "eq",
+        "values": [
+          "EN"
+        ],
+        "track": "none"
+      },
+      {
+        "source": "text",
+        "field": "forced",
+        "operator": "neq",
+        "values": [
+          "1"
+        ],
+        "track": "none"
+      }
+    ],
+    "additional_files": ""
+  }
+}

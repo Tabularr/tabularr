@@ -1,0 +1,270 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Subtitles;
+
+use App\Config\Config;
+use App\Core\Database\BuiltQuery;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ExternalTool;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
+use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
+use App\MediaProcessing\Subtitles\SubtitleTrack;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
+use App\MediaProcessing\Subtitles\Timing\SubtitleRetiming;
+use App\Tasks\Batch\Models\SearchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Contracts\Schedulable;
+use App\Tasks\Contracts\Task;
+use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskRunOptions;
+use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\VideoSubtitlePlan;
+use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
+use App\Tasks\SubtitleApply\SkipsMovedPlanTracks;
+use App\Tasks\SubtitleApply\VideoSubtitlePlanAdmission;
+use App\Tasks\TrackSelection\SubtitleTrackSelectionFactory;
+use App\Tasks\TrackSelection\TrackTaskOption;
+
+/**
+ * Retime Subtitle Files for the SRT tracks inside a video: each track is extracted, retimed
+ * and put back in its own position with its own properties in one rewrite.
+ *
+ * The options are Retime Subtitle Files' schema and defaults, so a preset or a preview means
+ * the same for a sidecar and an embedded track.
+ */
+#[Task(
+    key: 'b3fc5052',
+    label: 'Retime Embedded Subtitles',
+    writesFiles: true,
+    schedulable: Schedulable::NeedsAJudgment,
+    triggerable : Triggerable::NeedsAJudgment,
+    stagesOutput: true,
+    description: 'Every cue of the SRT tracks inside a video moves by an offset, and their timing can be stretched to another frame rate.',
+    changeVerb: 'synced',
+    icon: 'fa-stopwatch',
+    category: 'subtitles',
+    defaults: [
+        ...TrackTaskOption::DEFAULTS,
+        'include_extensions' => ContainerFormat::EXTENSIONS,
+        'skip_processed' => false,
+        'check_file_use' => true,
+        ...SubtitleSyncTaskOption::DEFAULTS,
+    ],
+    planClass: VideoSubtitlePlan::class,
+    mutatesFiles: true,
+    leavesDiscTreesWhole: true,
+    optionsSchema: [...TrackTaskOption::FIELDS, ...SubtitleSyncTaskOption::FIELDS],
+    toolsFor: [
+        ToolFiles::MKV => [ExternalTool::MkvMerge, ExternalTool::MkvExtract],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+    ],
+)]
+class SyncEmbeddedSubtitles extends AbstractBatchProcessor
+{
+    use SkipsFilesOffThePlan;
+    use SkipsMovedPlanTracks;
+    use SkipsStaleMediaInfo;
+
+    private const string CATEGORY = self::class;
+
+    #[SkipReason(when: 'The *Subtitle Time Offset* is 0 and the *Subtitle Speed Change* is No Change, so every cue would stay where it is.')]
+    private const string NO_CHANGE = 'No timing change';
+
+    #[SkipReason(when: 'The video holds no subtitle track, as mkvmerge reads a Matroska file or ffprobe reads any other container.')]
+    private const string NO_SUBTITLE_TRACK = 'No subtitle track';
+
+    #[SkipReason(when: 'No SRT track of the video passes the *Tracks* options, or a run from Edit Subtitles planned none. The details list why each track was left out.')]
+    private const string NO_TRACK_MATCHES = 'No subtitle track matches the Tracks options';
+
+    #[SkipReason(when: 'None of the selected tracks is an SRT track the task can extract, such as a video whose only subtitles are ASS or PGS.')]
+    private const string NO_SRT_TRACK = 'No SRT subtitle track';
+
+    #[SkipReason(when: 'No selected SRT track holds a cue time, as an empty track does.')]
+    private const string NO_TIMING = 'No cue timing';
+
+    public function __construct(
+        Config $config,
+        LoggerInterface $logger,
+        ResultHandler $resultHandler,
+        private readonly SubtitlesWorkflow $subtitlesWorkflow,
+        private readonly SubtitleTrackProvider $subtitleTrackProvider,
+        private readonly MkvMergeProvider $mkvMergeProvider,
+        private readonly SubtitleHelper $subtitleHelper,
+        private readonly ContainerSubtitleTracks $containerTracks,
+        private readonly LiveFileQuery $liveFileQuery,
+        private readonly SubtitleRetimer $retimer,
+        private readonly TaskRunOptions $taskOptions,
+        private readonly VideoSubtitlePlanAdmission $planAdmission,
+        private readonly SubtitleTrackSelectionFactory $trackSelection,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    #[\Override]
+    public function getDefaultSearchMode(): string
+    {
+        return SearchMode::QUERY;
+    }
+
+    /** Every live video holding an SRT text track, as the extension resolver names one. */
+    #[\Override]
+    public function getSearchQuery(): ?BuiltQuery
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $where = SqlFragment::raw(<<<SQL
+            (
+                mt.codec_id IN ('S_TEXT/UTF8', 'S_TEXT/ASCII')
+                OR UPPER(mt.codec_id) = 'TX3G'
+                OR UPPER(mt.format) IN ('UTF-8', 'SUBRIP', 'TIMED TEXT')
+              )
+            SQL);
+
+        return $this->liveFileQuery->select($this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', $where), $allocator);
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $realPath = $taskRunFile->getRealPath();
+        $this->logger->debug('processItem: ' . $realPath, LogCategory::forClass(self::CATEGORY));
+
+        $refusal = $this->planAdmission->refusal($realPath);
+        if ($refusal !== null) {
+            return $this->planSkip($refusal, $realPath, LogCategory::forClass(self::CATEGORY));
+        }
+        $changeResult = SubtitleSyncTaskOption::change($this->taskOptions)->log($this->resultHandler, __METHOD__);
+        if ($changeResult->isFailure()) {
+            return Result::invalidArgumentFailure('The sync options are not valid', LogLevel::Error)->withCause($changeResult);
+        }
+        $change = $changeResult->getValue();
+        if ($change->isNoChange()) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_CHANGE))->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+
+        $tracksResult = $this->tracks($taskRunFile);
+        $staleSkip = $this->staleMediaInfoSkip($tracksResult, $realPath, LogCategory::forClass(self::CATEGORY));
+        if ($staleSkip !== null) {
+            return $staleSkip;
+        }
+        if ($tracksResult->isFailure()) {
+            return Result::dependencyFailure('Could not read the subtitle tracks')->withCause($tracksResult);
+        }
+        $tracks = $tracksResult->getValue();
+        if ($tracks->isEmpty()) {
+            return ItemResult::skipped(TaskSkip::of(self::NO_SUBTITLE_TRACK))->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+
+        if ($this->planAdmission->tracksMoved($realPath, $tracks)) {
+            return $this->trackMovedSkip($realPath, LogCategory::forClass(self::CATEGORY));
+        }
+        $planned = $this->planAdmission->plannedTracks($realPath);
+        $selection = $this->trackSelection->select($tracks, $planned, [], ['srt']);
+        $tracks = $selection->tracks;
+        if ($tracks->isEmpty()) {
+            return ItemResult::unchanged($selection->skip(TaskSkip::of(self::NO_TRACK_MATCHES)));
+        }
+
+        $taskRunFile->setItemDataValue('tracks', $tracks);
+
+        // The workflow extracts, retimes and re-muxes the video from here on, so it is
+        // claimed for the whole duration. A dry run never claims.
+        $claim = $this->claimFileForMutation($taskRunFile);
+        if ($claim->isFailureOrNoOp()) {
+            return $claim;
+        }
+
+        /** @var list<SubtitleRetiming> $retimings */
+        $retimings = [];
+        $result = $this->subtitlesWorkflow->extractFixEmbed(
+            $taskRunFile,
+            $tracks,
+            $planned,
+            function (SubtitleTrack $track, string $text) use ($change, &$retimings): Result {
+                $retimed = $this->retimer->retime($text, 'srt', $change)->log($this->resultHandler, __METHOD__);
+                $written = SubtitleRetimer::trackResult($retimed);
+                if ($written->isSuccess() && $retimed->isSuccess()) {
+                    $retimings[] = $retimed->getValue();
+                }
+
+                return $written;
+            },
+            retimes: true,
+        )->log($this->resultHandler, __METHOD__);
+        if ($result->isFailure()) {
+            return Result::commandFailure('Could not sync the subtitles')->withCause($result);
+        }
+
+        $outcome = $result->getValue();
+        foreach ($outcome->unchanged as $left) {
+            $this->logger->verbose('Track ' . $left['track']->trackId . ' left as it is: ' . $left['reason'], LogCategory::forClass(self::CATEGORY));
+        }
+        $report = $selection->report(SubtitleSyncReport::of($change, $retimings, $outcome->isDryRun(), $outcome->unchanged));
+
+        if ($outcome->fixed === [] && in_array(SubtitleRetimer::EVERY_CUE_REMOVED, array_column($outcome->unchanged, 'reason'), true)) {
+            return Result::invalidArgumentFailure(SubtitleRetimer::TOO_MANY_REMOVED . "\n" . SubtitleRetiming::EMPTIED, LogLevel::Error)->withCategory(LogCategory::forClass(self::CATEGORY));
+        }
+        if ($outcome->fixed === []) {
+            $skip = $outcome->unchanged === [] ? TaskSkip::of(self::NO_SRT_TRACK) : TaskSkip::of(self::NO_TIMING);
+            return ItemResult::skipped($selection->skip($skip));
+        }
+        if ($outcome->isDryRun()) {
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build(),
+                $result->getMessage(),
+                LogLevel::Verbose,
+            );
+        }
+
+        // The workflow installed the new version through the install choke point, which
+        // recorded the replacement on the item, so no path is declared.
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build(),
+        );
+    }
+
+    #[\Override]
+    public function processItemCleanup(TaskRunFile $taskRunFile): void
+    {
+        /** @var SubtitleTrackCollection|array<int, SubtitleTrack>|null $tracks */
+        $tracks = $taskRunFile->getItemDataValue('tracks');
+        $this->subtitleHelper->deleteTempFiles($taskRunFile, $tracks);
+    }
+
+    /**
+     * The video's subtitle tracks: mkvmerge's for Matroska, and ffprobe's subtitle streams named
+     * by the stored MediaInfo for any other container, numbered as each extractor numbers them.
+     *
+     * @return Result<SubtitleTrackCollection>
+     */
+    private function tracks(TaskRunFile $taskRunFile): Result
+    {
+        if (strtolower($taskRunFile->getExtension()) === 'mkv') {
+            /** @var array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>} $data */
+            $data = $this->mkvMergeProvider->getMetadata($taskRunFile);
+
+            return $this->subtitleTrackProvider->getTrackCollection($taskRunFile->getRealPath(), $data)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        return $this->containerTracks->read($taskRunFile)->log($this->resultHandler, __METHOD__);
+    }
+}

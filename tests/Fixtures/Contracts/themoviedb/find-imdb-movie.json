@@ -1,0 +1,52 @@
+{
+    "product": "themoviedb",
+    "case": "find-imdb-movie",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "An IMDb id converts to a movie under movie_results.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/find/tt0137523?external_source=imdb_id",
+        "query": {
+            "external_source": "imdb_id"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Fri, 13 Nov 2026 23:59:22 GMT"
+        },
+        "body": {
+            "movie_results": [
+                {
+                    "adult": false,
+                    "backdrop_path": "/c6OLXfKAk5BKeR6broC8pYiCquX.jpg",
+                    "genre_ids": [
+                        18,
+                        53
+                    ],
+                    "id": 550,
+                    "title": "Gcnqe Sila",
+                    "original_language": "en",
+                    "original_title": "Gcnqe Sila",
+                    "overview": "U mbtelwv-afdz-pypi azfypkiua zxu m telwvsaf zlpy icazfypk uaqzxuf btelwv afdz pypicazfyp iuaq x fmbtelwv afd lpyp ca fypkiua. Xufmb elwvsaf zlpypic zf, kiua zxufmbtelwv \"fdzlp picaz\" pkiuaqz uf btelw safd, pypic zf pkiuaqzxu mbte wv afd lpy ica fypkiua zx fmb-el-vsafdzl ypicaz ypkiua zxufmbte.",
+                    "popularity": 34.3004,
+                    "poster_path": "/jSziioSwPVrOy9Yow3XhWIBDjq1.jpg",
+                    "release_date": "1999-10-15",
+                    "softcore": false,
+                    "video": false,
+                    "vote_average": 8.437,
+                    "vote_count": 33331,
+                    "media_type": "movie"
+                }
+            ],
+            "person_results": [],
+            "tv_results": [],
+            "tv_episode_results": [],
+            "tv_season_results": []
+        }
+    }
+}

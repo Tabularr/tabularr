@@ -1,0 +1,85 @@
+---
+title: Retime Embedded Subtitles
+description: Retime Embedded Subtitles moves every cue of the SRT tracks inside a video earlier or later, and can stretch their timing to another frame rate, then puts each track back where it was.
+order: 21
+covers:
+  - task:b3fc5052
+  - src/Tasks/User/Subtitles/SyncEmbeddedSubtitles.php
+help:
+  - task:b3fc5052
+---
+
+## When to use it
+
+Reach for it when the SRT subtitles inside a video are early, late, or drift further out as the video plays. It changes the timing as {task:e4fe9391} does, whose page explains the offset and the speeds, and writes the tracks back into the video in one pass. It is the task behind *Basic Sync* in [Edit Subtitles](/manual/media-table/edit-subtitles) for an embedded track. Many players and apps call this a subtitle sync. You set the offset and the speed yourself, and the task finds no timing on its own.
+
+## What it does
+
+For each selected SRT track, the task:
+
+1. Takes the track out of the video.
+2. Changes its cue times.
+3. Puts it back in its own position, with its own name, language, and flags.
+
+The text of every cue stays as it was.
+
+## How it works
+
+<!-- task:summary b3fc5052 -->
+
+1. It finds every video whose media information lists an SRT or MP4 timed text track. The run's file types, MKV and the MP4 family by default, narrow that list.
+2. It reads the options. With an offset of 0 and the speed at *No Change*, the video is skipped with "No timing change" before any track is read.
+3. It reads the video's subtitle tracks and keeps the SRT tracks the *Tracks* options select. A Matroska file is read with mkvmerge. An MP4 is read from ffprobe's subtitle streams, with the track names from the stored media information.
+4. It extracts each selected track and changes its cue times. A track with no cue time in it stays as it is. So does a track that would lose every cue, such as a forced track of one early cue, and the video's other tracks are synced.
+5. It refuses a change that would keep some but less than half the cues of a track of more than 10 cues, and the video then fails with nothing written. A video whose every track would lose all its cues fails too.
+6. It writes every changed track back in one pass and checks the new video before it goes further, then keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
+
+The task monitor's line says "Synced" and the change, with a row that counts the cues it moved. A track left as it was is listed under its reason, such as *Would lose every cue* or *No cue timing*.
+
+### Undo
+
+With *Auto-accept Output* off, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs it, and *Reject* moves it to the trash.
+
+With *Auto-accept Output* on, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it.
+
+## What it needs
+
+<!-- task:needs b3fc5052 -->
+
+It needs mkvmerge and mkvextract for a Matroska file, and ffmpeg for an MP4. Each video needs only the tools of its own container, so a video whose tool cannot run is skipped with "A tool it needs cannot run", and the run goes on. {page:Settings.Tools} shows where Tabularr finds each tool.
+
+It needs the media information of each video, which a library scan reads, both to find the video and, for an MP4, to read its tracks.
+
+## Options
+
+<!-- task:options b3fc5052 -->
+
+The *Tracks* options choose which SRT tracks of a video are synced. Left blank, every SRT track is. The *Sync* options are those of {task:e4fe9391}, so one preset means the same for a file and a track.
+
+## What it skips
+
+<!-- task:skips b3fc5052 -->
+
+A video left with a reason keeps every track as it was.
+
+## What overrides it
+
+<!-- task:overrides b3fc5052 -->
+
+*Skip Processed Files* starts off, because a video synced once can need another offset. *Skip Files in Use* starts on, because the task rewrites the whole video.
+
+## Pitfalls and quirks
+
+### Only SRT tracks are synced
+
+An ASS, WebVTT, or picture-based track inside a video keeps its timing, and *Edit Subtitles* lists it under "Can't be processed". Extract it with {task:df956d14}, sync the file, and embed it again with {task:22da6dcb}.
+
+### A second run moves the tracks again
+
+The task does not remember what it did, so a second run with the same offset moves the cues twice as far.
+
+## Examples
+
+### One second early in an MKV
+
+`Movie (2019).mkv` holds an English SRT track that shows every line a second before it is spoken. With *Subtitle Time Offset* at 1000, its cue at `00:12:04,500` moves to `00:12:05,500`, and the video's other tracks, its chapters, and its attachments stay as they were.

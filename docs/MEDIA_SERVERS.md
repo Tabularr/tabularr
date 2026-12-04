@@ -1,0 +1,1359 @@
+---
+covers:
+  - src/MediaServer
+  - src/Connections/Plex
+  - src/Connections/Jellyfin
+  - src/Config/Migration/LibraryMediaServersMigration.php
+  - src/Web/Services/MediaServerFolderCheck.php
+  - src/Tasks/User/Manage/AskConnectionsToRescan.php
+  - task:035ebe58
+  - task:73a56416
+  - task:b299c95a
+  - task:e2c0a608
+  - task:506e6fc9
+  - task:17fdcb5c
+  - task:eb7dd9e5
+  - task:eaed39c0
+  - task:56b77da5
+  - task:79e7bc1a
+  - task:1708a5da
+  - task:7338df0c
+  - task:20c92dd9
+  - task:f716a4f8
+  - setting:library.media_server_notify_gap_ms
+---
+
+# Media servers
+
+A media server plays the library: Plex, Jellyfin, and Emby. The app reads each server's view of
+the titles it already tracks into satellite rows, merges them into the canonical title by
+precedence, and tells a server when this app changed files it serves. Plex speaks its own
+adapter, `App\Connections\Plex`, and Jellyfin and Emby share `App\Connections\Jellyfin`.
+[CONNECTIONS.md](CONNECTIONS.md) has the ports, and
+[LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) says which scan reads which server when.
+
+## The key a connection holds
+
+Every media server connection holds one key, and never a password. The user gets it either way,
+in the connection dialog and in Setup's Connections step alike, and the requests send it the same
+way whichever way it came.
+
+| Server | Sign-in | Pasted key | Sent as |
+|---|---|---|---|
+| Plex | Sign In with Plex, which finds the server's own token on plex.tv | A Plex token | `X-Plex-Token` |
+| Jellyfin | An administrator's username and password, or Quick Connect | A key from Dashboard → API Keys | `Authorization: MediaBrowser Token="<key>"` and `X-Emby-Token`, of which Jellyfin 12.0 and later reads only the first |
+| Emby | An administrator's username and password | A key from Settings → API Keys | The same two headers, both of which Emby reads |
+
+A Jellyfin or Emby sign-in holds the server's session until the connection is saved, and the save
+creates an API key named Tabularr from it and signs the session out, so the key is the only thing
+left on the server. A connection edited without a new sign-in keeps its key. One that signs in
+again stores the new key and deletes the key it held before from the server's list of API keys,
+when the connection's record says that a sign-in created that key and no other connection holds
+it, so a pasted key always stays. A server that keeps the earlier key leaves the save standing,
+and the save's message and the Events page say where the user deletes it.
+[CONNECTIONS.md "Filling the dialog"](CONNECTIONS.md#filling-the-dialog)
+has the mechanics, and [SECURITY.md](SECURITY.md#stored-secrets-are-absent-until-an-explicit-reveal)
+the rule that no session outlives the dialog.
+
+## The satellite tables
+
+| Table | One row per | Holds |
+|---|---|---|
+| `mediaserver_titles` | Remote item and connection, `UNIQUE(connection_id, remote_id)` | The server's title, IDs, ratings, genres, labels, and collections, and its library |
+| `mediaserver_volumes` | Remote season or disc | Its title, summary, and `volume_number`, the season or disc number the server shows |
+| `mediaserver_entries` | Remote episode or track | Its title, numbers, rating, and markers, an episode's TMDB, TheTVDB, and IMDb IDs, and how the server shows it wrong |
+| `mediaserver_files` | Remote part, `UNIQUE(connection_id, remote_file_id)` | Whether the server finds the file, its edition and its preview thumbnails |
+| `mediaserver_libraries` | Library and connection | The library's title and type, its freshness stamps, and its incremental baseline |
+| `mediaserver_labels`, `mediaserver_collections` | Tag and connection | The names behind the IDs in `labels_json` and `collections_json` |
+
+- A library scan leaves Plex's `file_exists`, `file_accessible`, and markers null. Sync Plex
+  Metadata fills the two file checks with Check Files on Disk on, for episodes and tracks only
+  with Fetch Episode Details on as well, and the markers with Fetch Episode Details. Plex sends
+  `hasThumbnail` only on a part that has preview thumbnails, in a listing and in full metadata
+  alike, measured against Plex Media Server 1.43 on 2026-11-17. An empty
+  `has_preview_thumbnails` on a Plex row therefore means none, and the Missing Plex Thumbnails
+  template reads it that way. A Plex marker is a fact only on a server with Plex Pass, because
+  without it Plex detects no intro and no credits, and every marker reads false. Measured on
+  lab guest 688 with Plex 1.43.5 on 2026-12-01, both options filled 1,567 of 1,717 episodes, and
+  the other 150 were in three batches whose request ran past the 30 second limit while Plex
+  read their files over NFS the first time. A batch of 50 episodes that Plex did not answer
+  within the limit is therefore asked again once in the same run in batches of 10,
+  `SettingsRegistry::PLEX_METADATA_RETRY_BATCH_SIZE`, and `PlexApiClient` marks such a failure
+  with `PlexRequestFailure::TimedOut`. A batch that failed in another way waits for the next run.
+  The first batch of 10 that times out as well ends the smaller batches of that run, because a
+  Plex that answers ten episodes no sooner than fifty has stopped answering, and every later
+  batch would otherwise wait six time limits in place of one.
+  On lab guest 692 on 2026-12-01, with three batches of 50 held past the limit, the retry asked
+  them again as 15 batches of 10, and Fetch Episode Details filled the markers of all 1,717 Plex
+  episodes.
+- Jellyfin's markers come from its media segments: Has Intro Marker is an `Intro` segment and Has
+  Credits Marker an `Outro` one, which `/MediaSegments/{id}` answers one episode at a time.
+  Jellyfin makes segments only through a plugin, such as Chapter Segments Provider from its own
+  plugin catalog, which turns chapters named like an intro or credits into segments. Tabularr
+  asks only a server whose `/Libraries/AvailableOptions` lists a media segment provider, because a
+  false from a server that never looked would be wrong. A pass asks about each episode of the TV
+  libraries it walked, or of the titles it read by ID, whose markers no read has answered yet,
+  and a listing keeps an answered marker, because it says nothing about markers, so each
+  episode costs one request once. A plain scan's pass asks only about the episodes of the titles
+  it may update, which are the titles the scan found or changed, and leaves every other
+  episode's empty markers to Scan & Update, so one new episode in a library whose markers were
+  never read costs the requests of its own show and not one for every episode of the library.
+  Jellyfin makes an episode's segments when its Media Segment Scan reaches the episode, which can
+  be after Tabularr asked, so a pass that refreshes, which is Scan & Update, also asks again about
+  each episode answered with neither segment, and keeps an episode answered with a segment. A
+  pass whose segment requests fail 5 times in a row asks about no more episodes, and they keep
+  their empty markers for the next pass. On lab guest 692 with
+  Jellyfin 12.4 and Chapter Segments Provider 5.0 on 2026-12-01, Jellyfin's segment scan gave 360
+  of 2,037 episodes an intro and 418 an outro, and the first Library Scan of a new data root then
+  asked 1,717 segment requests, one for each episode of the scanned TV libraries, which answered
+  the markers of 1,704 episodes, 296 with an intro and 319 with credits. The second plain scan
+  asked none. Emby marks an intro only through its Premiere intro
+  detection, so every chapter of an Emby episode on lab guest 687 was of type `Chapter`, and its
+  markers stay null. Emby omits `LocationType`, so its `file_exists` stays null as well, and
+  neither server answers `file_accessible`.
+- `mediaserver_volumes.volume_number` is the season's `index` on Plex and its `IndexNumber` on
+  Jellyfin and Emby. A season an episode names that the season listing leaves out is read by its
+  ID in the same pass, so it gets its number as well. Jellyfin 12.4 can file an episode under one
+  series item while its season belongs to another: on lab guest 692 on 2026-12-01 the episodes of
+  "007 - Road to a Million" and "100 Cooks" sat under the series item of another folder, and those
+  of "801 T.T.S. AIRBATS" under a stray series item, so a listing of seasons under the episodes'
+  series left out the three seasons their episodes name, as three of 112 seasons on guest 687.
+  Jellyfin answered one of those three by ID with nothing, so a season that has no number after
+  that read takes the `ParentIndexNumber` its episodes give, and a read by ID that answers none of
+  its seasons is no failed page, because a failed page would keep the library's sweep and first
+  fill waiting on a season Jellyfin never answers.
+- Jellyfin and Emby rate a title with `CommunityRating` and `CriticRating` and answer no IMDb or
+  TMDB rating, so the per source rating columns stay empty for them.
+- One family serves every media server, told apart by `service`. The expensive part of a
+  source is not its sync but the plumbing: the media table's joins, filter and column groups,
+  the merge joins, and the statistics. One family gives a new server every column, filter, and
+  statistic with no new plumbing.
+- `service` is stored on every row although `connections.type` derives it, so a filter or a
+  winning-row query says `service = 'plex'` with no join. A deleted key that is added again as
+  another type first loses its rows through `MediaServerSweepRepository`, and a live connection whose
+  type changes keeps its row and gives up its key, so `service` never disagrees with it.
+- A column holding the server's own value starts `remote_`. No column carries a service prefix,
+  even one only Plex fills today, because a prefix would force a schema rename the day another
+  server can fill it.
+- Every remote ID is `TEXT`, which holds Plex's integers and Jellyfin's GUIDs alike. A site
+  that orders by one casts it to `INTEGER` first, and the text tiebreak keeps a GUID ordering
+  deterministic.
+- A satellite row exists only for something the app tracks. A library whose folders do not
+  overlap a library path the server serves is never walked, and an item that matches no title
+  is never stored. A mirror of a server's whole database is the failure this rule prevents.
+- The rows hold no per-user data, such as view counts or user ratings, because those are the
+  token holder's values. They hold no artwork URL either. Artwork reaches the browser through
+  the app's proxy, and a server token never does.
+- An episode row keeps the IDs the server sends for that episode, and a change of one is a
+  change the sync writes. Plex sends all three, Jellyfin no TMDB ID, and Emby a TMDB ID for few,
+  measured on 2026-11-23. A Plex episode with a `local://` GUID is unmatched and still carries
+  the IDs of the match it lost, so it stores none. The IDs come with the listings every walk
+  reads, so a walk sends no request for them. They say what the server matched, which can be
+  another episode than the file holds.
+- `PlexItemMapper::extractExternalIds()` keeps the IDs a Plex item's own agent sent. In a library
+  on NFO files, an episode or season whose file names no ID carries its show's IDs, under a GUID
+  that is the show's with the season and episode behind it, and it stores none. In a custom
+  agent the second provider's IDs follow the first's, with its GUID as a child. Of two IDs of one
+  kind the one the item's GUID names is kept, else the first when one other provider sent the
+  second. IDs of the other kinds are then dropped, because two providers that disagree may name two
+  episodes. An episode whose own agent is not Plex's keeps only the IDs its GUID names or that
+  come first of two, because a second provider finds an episode by its number. Measured on
+  2026-11-23, Plex 1.43.3.
+- `mediaserver_titles.remote_episode_order` holds the ID of the episode order a show sets for
+  itself, `remote_episode_order_name` the server's own name for it, and `episode_order` the order
+  in the app's `EpisodeOrder` vocabulary. `episode_order_group` is the TMDB episode group's ID
+  when the order is one. All four are NULL when the show follows its library's default. Plex's
+  IDs are an open list: `tmdbAiring`, `tmdbGroup-<id>`, and an ID per TheTVDB order, and one ID
+  carries different names on different shows. Jellyfin and Emby answer the order as a series'
+  `DisplayOrder`, which Emby returns in a listing only when its `Fields` names it, so
+  `JellyfinFamilyApiClient` names it in a listing of series alone, because naming it in every
+  listing would change the URL of every recorded request. Emby answers `Aired` for a series that sets
+  no order, so `JellyfinFamilyItemMapper::episodeOrder()` stores an Emby `Aired` as no order.
+- `mediaserver_titles.remote_episode_orders_json` holds every order the server offers for the show,
+  each with its ID, its name, and the TMDB order it stands for, in the shape `ShowOrder::listJson()`
+  writes. It is NULL where the server offers none, as Jellyfin and Emby do. A scan writes it when it
+  fills a show, and `EpisodeOrderPlanner::shows()` writes it again whenever the Set Episode Order in
+  Plex dialog or its task reads the show, because Plex adds TMDB's episode groups of a show only when
+  it refreshes the show, and a plain scan writes the list again only for a show it found new or
+  changed, or one in a folder the scan was asked to scan, as `MediaServerUpdateScope` says. Scan &
+  Update writes it for every show. An answer with no order keeps the list.
+- `mediaserver_entries.shown_episode` says how the server shows a file wrong: `another` episode, or
+  `unmatched`. A merge writes it, and a sync keeps it. The Media Table shows it as the Episode Match
+  column, whose values are Shows Another Episode and Not Matched.
+  [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#the-wrong-episode-guard) has the rule.
+- Plex answers the order among a show's `Preferences`, which `includePreferences=1` adds to a full
+  metadata read, and `PlexItemMapper::episodeOrder()` maps it. The `showOrdering` attribute of an
+  item is never read, because a change made through another library of the server leaves it
+  stale. A walk asks for it in the batch that already reads its shows in full, so the order costs
+  no request. On Plex 1.43.3 a batch of 50 shows answered each show's order as a single request
+  did, 18 ms and 270 KB over the plain batch. An order change does not always move the show's
+  `updatedAt`, so the change feed cannot say whose order to read. A listing carries no preferences, so a listing write keeps the stored order.
+  [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md#episode-orders) says which provider follows it.
+- Jellyfin sends `0001-01-01T07:53:00.0000000Z` as the `PremiereDate` of an album track with no
+  date. `JellyfinFamilyItemMapper` stores a `PremiereDate` or `ProductionYear` whose year is below
+  1000 as no date, for Jellyfin and Emby alike, as the Lidarr reader does with Lidarr's
+  placeholder.
+- Jellyfin and Emby answer a `PremiereDate` as midnight of the day where the server runs, stored in
+  UTC. `MediaServerCalendarDay` reads the day out of it for the Originally Available columns and
+  the detail panel, so the day is the same for every reader and every server.
+- The classes that speak a server's wire protocol keep its name, such as `PlexApiClient` and
+  `JellyfinFamilyApiClient`. Classes that hold the shape every server shares live in
+  `App\MediaServer`.
+
+## A title in several libraries
+
+A title can have several rows on one server, because a file can live in several libraries.
+Plex holds a documentary series in TV Shows and in Documentary Shows as two items. On the second
+purge's database 900 Plex titles sit in two sections and 12,000 Plex files have two rows.
+
+- `MediaServerWinningRow` picks the title's row per service: the lowest `connection_id`, then a
+  library whose type matches the title's kind, then the lowest `remote_library_id` as a number
+  and then as text, then the lowest `id`. A row that matched another work never wins. The
+  choice between servers belongs to the merge, which [METADATA_SOURCES.md](METADATA_SOURCES.md)
+  describes.
+- The winning row reads only a connection in use, so a row of a connection that is off or
+  deleted never wins in the merge, the Media Table, a rename, the statistics, or matching, and
+  `inUsePredicate()` holds the same rule for a season, episode, or file row. A read of a
+  connection's own rows, as the Sources tab makes, passes `everyConnection`. The rows stay stored, and the detail panel shows the row of a connection in use when
+  the title has one and the off row otherwise, as METADATA_SOURCES.md
+  [A connection that is off](METADATA_SOURCES.md#a-connection-that-is-off) describes.
+- A season, episode, or file row follows its title. `subRowWinningIdSubquery()` ranks each row
+  by the title row of its connection and library in the same order, so the Media Table, the
+  merge, and artwork read every grain of a title from the one item that wins it. A row of a
+  library with no used title row ranks last.
+- A lone row wins without the ranking. Over the 144,000 files of the second purge's database the
+  file grain's join costs about 0.9 s with that shortcut and about 1.6 s when every file is ranked.
+- The cast comes from the same item. The sync writes people only from the item that wins the
+  title, and a targeted fetch holds a title's people until every item of the title is written.
+- The Library column lists every library of the title or file, joined by a comma in library
+  order, at the title and file grains and in the detail panel. A Library filter matches a title
+  or file any of whose libraries satisfies it. A negated one matches when none does, so
+  "Library is not TV Shows" leaves out a title held in TV Shows and Documentary Shows and keeps
+  one the server does not hold.
+- A count per library can therefore sum to more than the total, and a breakdown that shows one
+  says so in its heading. No page breaks media server items down by library yet.
+
+## An item that repeats an NFO file
+
+A server that reads an NFO file Tabularr wrote sends Tabularr's own values back. `echoes_nfo` of
+`mediaserver_titles`, `mediaserver_volumes`, and `mediaserver_entries` marks such a row, and no value of
+it reaches the merge. The library walk stores whether a Jellyfin or Emby library reads NFO files in
+`mediaserver_libraries.reads_nfo`. Of an album, only a server whose descriptor says `readsAlbumNfo` reads
+the file, which Jellyfin does and Emby and Plex do not. The same holds for a tag Fill Missing Tags added to an
+album's file, which `NfoFilledMask` masks on Jellyfin's album row alone. [NFO_FILES.md "The loop"](NFO_FILES.md#the-loop) has the rule.
+
+## An item that repeats the Tabularr Metadata Provider
+
+Plex shows in a library whose agent holds Tabularr's metadata provider the text the provider sent, so
+that text read back is no source of Plex's own. The sync keeps the IDs of those libraries on the
+connection as `mediaserver.provider_agent_libraries`, and in them the merge reads none of the fields
+`MediaServerProviderEcho` lists from Plex's rows, while the row's IDs and ratings still count. The row
+itself stays, unlike an `echoes_nfo` row, because Plex Series or Plex Movie matched the item and its IDs
+are Plex's own. `TitleCastEcho` treats Plex's cast there as an echo too, and a read of Plex keeps a
+metadata provider's credits of a title whose every Plex item is an echo, in such a library or read
+from an NFO file Tabularr wrote. Only the items of a Plex connection that is on count there, because
+a Plex that is off gives the title no cast.
+[METADATA_PROVIDERS.md "What it answers"](METADATA_PROVIDERS.md#what-it-answers) has the rest.
+
+## An item that matched another work
+
+A server item whose IDs disagree with the title's media manager and its metadata providers
+matched another work, and no reader uses it. `MediaServerAnotherWork` states the rule as SQL,
+and `mediaserver_titles.matched_another_work` stores the answer.
+
+- The references are the title's media manager rows and its metadata provider rows. A provider
+  row found by a search no person confirmed is no reference. A provider row fetched by this
+  server's own ID is none either, because it repeats the server's answer, and neither is one fetched by
+  an NFO file's ID, because a file takes nothing from a server.
+- TMDB and TheTVDB IDs are compared. A kind is compared when the item and a reference both
+  hold it. The item matched another work when some kind is compared and no ID agrees, so one ID
+  that agrees keeps the item.
+- An IMDb ID that agrees with a reference's keeps the item too, and one that differs flags
+  nothing. A server can hold a second TMDB entry for the same film, as Plex does for 24:
+  Redemption (2008), while both sides name its one IMDb ID.
+- The sync judges each item it writes, so a Plex item that matched another work writes no cast
+  and clears the cast Plex wrote before. Provider credits stay. A title Plex holds in two
+  sections takes its cast from the item that wins it, which is never one that matched another
+  work. Each credit names the Plex connection whose sync wrote it, so a Plex that is off gives a
+  title no cast, and a provider's cast stored beside it shows instead, as CAST_PHOTOS.md
+  [Stored credits](CAST_PHOTOS.md#stored-credits) describes.
+- Every merge judges the items of the titles it merges again, because a manager or a provider
+  may have changed the references. It deletes the season and episode rows of an item that
+  matched another work, since they carry the other work's names and dates. A walk writes none
+  of them for an item already set aside, because `MediaServerEntryRepository` and
+  `MediaServerVolumeRepository` insert a row only when `MediaServerAnotherWork::setsAside()`, the
+  test the judge's delete uses, is false, so a walk of an unchanged library writes no row the
+  judge then deletes. It also deletes the
+  Plex cast of a title whose every Plex item matched another work, as the sync does, and the
+  people only that cast named. A first
+  scan writes Plex's cast while the media managers run beside it and before the providers, so
+  the sync can judge an item before the IDs that decide it exist. A plain walk's new season or
+  episode row of a title outside its scope sends the title to the merge too.
+- An item newly judged another work owes its title a merge after its data went, written with the
+  verdict in one transaction, as METADATA_SOURCES.md "A source's data goes away" describes. A
+  title may hold an ID, a year, or a name only that item gave while nothing contradicted it, and
+  a plain merge keeps such a value, so the title would keep the other work's TMDB ID.
+- An item judged another work and later judged the same work again feeds the merge again, and
+  its season and episode rows come back at the next plain sync. The judge empties
+  `mediaserver_libraries.last_walked_at` of the item's library in the write that turns it back,
+  and the incremental baseline with it, so the freshness gate reads the library as one the app's
+  scope outgrew and walks it in full. The stamp trio stays, because the follow-up reads compare a
+  file's time with it. An item that names no library marks every library of its connection. The
+  cost is one walk of that library. Until then the episodes hold what the other sources give.
+- The winning row, the merge, artwork, the detail panel, the Media Table, and its filters skip a
+  flagged row. Its server column reads Another Work in the Linked filter, which counts as
+  Missing elsewhere, and the "Media Server Matched Another Work" filter preset lists the
+  titles. The fix belongs in the server, through its own Fix Match.
+
+On the third purge's database the rule flags 76 items: Plex 56, Jellyfin 15, and Emby 5. Without
+the IMDb ID it flagged 135, and 59 of those held the manager's or a provider's IMDb ID. Judging
+the whole table takes about 1.4 s.
+
+A Plex item newly judged another work owes its title a fetch with credits from every usable
+metadata provider connection, through `runtime.metadataprovider_owed_fetches.credits`. The
+provider's stored answer can be current and hold no credits, because a title with a Plex cast
+asks for none. The next provider pass that covers the title fetches it with credits even so, so the
+title shows the provider's cast. A judgment from the sync, one from the merge, and a
+clear of a Plex connection's data owe it.
+Jellyfin and Emby write no cast, so their items owe nothing.
+
+## Which servers serve a path
+
+Each library path names the media servers that serve it in `media_servers`, a list of
+connection keys, the way it names its media manager. An empty list is None, and no reader takes
+it to mean every server. `MediaServerPathPolicy` answers which paths a connection serves, and
+the sync, the notifier, the owed reads, the folder watch status, and the no-match health
+check all read it.
+
+A check mark is the user's permission. The server's own library folders still narrow it, because one
+path can be held only in part by a server: a library path `Videos` can hold `Videos/Movies` on
+Jellyfin while only Plex holds `Videos/Chinese`. The sync's overlap gate and the owed-read
+folder check keep that narrowing.
+
+- A scan of some folders leaves out each server type that no library path over them names, see
+  LIBRARY_SCAN_CONTRACT.md
+  [A scan asks only the media servers its folders name](LIBRARY_SCAN_CONTRACT.md#a-scan-asks-only-the-media-servers-its-folders-name).
+- A scan over selected paths reads, on each server it asks, only the titles in its paths, through
+  `MediaServerSyncPipeline::syncInsideFence()`: by the server's ID, else by an ID the change feed
+  gave, else, on Jellyfin and Emby, by its TheTVDB or TMDB ID through `AnyProviderIdEquals`,
+  else by its name in the libraries that hold its folder. It never walks, counts, or proves a
+  library complete, see LIBRARY_SCAN_CONTRACT.md
+  [A scan over selected paths stays inside them](LIBRARY_SCAN_CONTRACT.md#a-scan-over-selected-paths-stays-inside-them).
+  A library whose every path the scan holds is the exception: `syncFencedConnection()` reads the
+  server libraries over it as a scan of every library does, through `syncDispatched()`, see
+  [A scan of a whole library](LIBRARY_SCAN_CONTRACT.md#a-scan-of-a-whole-library).
+- When a path is entered or changed in the library dialog, `MediaServerFolderCheck` asks every
+  usable server at once which folders it holds, through `ConnectionRootFolderProbe`, and checks
+  the servers that hold the path or part of it. An existing path opened unchanged shows the
+  results and keeps its check marks. A server that cannot be reached is not checked.
+- A media server added later joins no path by itself. Its connection dialog shows a Library
+  paths step with the same check, and Add writes it into each checked path. Add also queues
+  Get Latest from that server over the libraries of those paths, and the next plain scan that asks
+  the server reads a library it has not settled from that server alone, see LIBRARY_SCAN_CONTRACT.md
+  [A connection added after a library's first scan](LIBRARY_SCAN_CONTRACT.md#a-connection-added-after-a-librarys-first-scan).
+- `LibraryMediaServersMigration` set every path from the files each server already listed
+  when the explicit list replaced Automatic. A path with no evidence became None with an Events
+  warning, because a boot-time request to a server that is down would stall every process.
+
+## How the app reads a server
+
+`MediaServerSync` calls the adapter's `MediaServerSyncAdapter` for the scan, the parallel lanes,
+and the sync tasks, and `MediaServerSyncPipeline` holds what every server shares.
+
+A plain walk passes the freshness gate. `mediaserver_libraries` stores each library's
+`remote_updated_at`, `remote_scanned_at`, and `remote_content_changed_at`, opaque stamps the
+server reports, and `MediaServerLibraryState::isFreshAgainst()` compares them for equality with
+the stamps it reports now. Any difference, a stamp that moved back after a restore included,
+or a different `uuid`, walks the library. A library that has not changed costs one listing
+request and no walk.
+
+- A new file Plex has not ingested yet leaves the stamps alone, so the walk waits until Plex
+  reports the change, rather than re-walking for a gap only Plex can fill. A gap gate on
+  missing satellite rows was rejected for that reason, and for files a server never indexes,
+  which would walk every time.
+- The stamps advance only after a complete walk of that library, with no failed page.
+- Plex fills all three stamps. Jellyfin and Emby report no library version, so their stamp is
+  the newest item's `DateCreated` from a one-item probe. Their walk can resume from an
+  incremental baseline, `remote_saved_watermark` with `walked_entry_total`, which is why their
+  Get Latest action forces a full walk.
+- A walk that sweeps records the baseline. A full walk that does not sweep, as a first scan's
+  pass or a read of Get Recent Changes from Managers and Servers, records it in place of an
+  absent or a stored one when it saw as many distinct items as the server counts, no page failed, and the
+  library holds no row this run did not see, which is a row a sweep would delete. A stored count
+  that once fell behind the server therefore heals at the next full walk, rather than sending
+  the library to a full walk on every run. A walk whose count differs from the server's logs
+  both numbers at info, because that library is then walked whole again.
+- The filtered walk counts an item as added when its `DateCreated` is after the baseline, and
+  Jellyfin and Emby take `DateCreated` from the file's modified time, which an import keeps. An
+  item older than the baseline also counts as added when Tabularr first stored its rows after the
+  baseline, so a movie moved in with an old file time no longer sends the library to a full walk.
+  LIBRARY_SCAN_CONTRACT.md
+  [A plain scan removes the stale rows of a library its count check walked in
+  full](LIBRARY_SCAN_CONTRACT.md#a-plain-scan-removes-the-stale-rows-of-a-library-its-count-check-walked-in-full)
+  holds the rule.
+- Emby shows a request that names a user only one of the items that share a
+  `PresentationUniqueKey`, while the count of a library names no user and counts each of them. On a
+  lab clone of Emby 4.9.5 on 2026-11-29, eight episodes of one show that Emby had all numbered
+  S01E01 shared a key, and two copies of one movie with the same TMDB ID shared another, so Emby
+  counted 1,186 episodes and 113 movies and listed 1,179 and 112 to the administrator. A walk that named the user saw fewer items than the count after every change of
+  the count, recorded nothing, and walked the library in full on every later pass, and it never
+  read the folded items. So on Emby every listing of movies, episodes, and tracks, the walk, the
+  filtered walk, the episodes of one series, a batch of movies fetched by ID, and the read of
+  saved items of Get Recent Changes from Managers and Servers with its counts, names no user, as
+  the count does. Emby applies `MinDateLastSaved` before it folds, so the read of saved items for
+  the administrator missed a change only when two items that share a key were saved since the
+  last read, as when Emby refreshes a show or a movie, and it was given one of the two. On lab
+  guest 616 on 2026-11-29 it was given one of two copies of a movie saved again, and a read with
+  no user was given both. Only series, seasons, and albums name the administrator for their
+  `ChildCount` and `RecursiveItemCount`, which a movie, an episode, or a track does not carry.
+  Jellyfin 10.11.11 listed and counted the same items with or without a user, so its requests
+  name the user. A deletion still shows, because when Emby deleted the one episode of the eight it
+  showed the user, the count with no user fell by one while the user's count did not move.
+- A TV library whose count check fails is checked show by show in place of a full walk, through
+  `JellyfinFamilySyncService::checkEachShow()`. One listing names every show with its
+  `RecursiveItemCount`, which needs the administrator as the user, and each count is compared with
+  the episodes Tabularr holds a file row of for the show, which
+  `MediaServerTargetRepository::showEpisodeRows()` counts. Only a show whose count differs is read
+  again, by its ID, in the three requests of a targeted show, and the pass removes its stale rows
+  when it may remove rows. A show that changed in the last five minutes waits, and the library's
+  count is recorded only when every show adds up. LIBRARY_SCAN_CONTRACT.md
+  [A differing count reads only the shows that differ](LIBRARY_SCAN_CONTRACT.md#a-differing-count-reads-only-the-shows-that-differ)
+  holds the rule, the measurements, and when the library is walked in full instead.
+- A Jellyfin movie or music library whose count check fails only because of items Jellyfin
+  created and has not saved yet waits for the next run in place of a full walk, through
+  `JellyfinFamilySyncService::awaitsUnsavedItems()`. Jellyfin writes a new item's row before its
+  first metadata refresh stamps `DateLastSaved`, so the count holds the item while the filtered
+  walk does not return it, and one listing of the newest items by `DateCreated` names the items
+  created after the filtered walk's bound that the filtered walk did not return. The library
+  waits when they are at least as many as the items the count holds over. The same section of
+  LIBRARY_SCAN_CONTRACT.md holds the rule and the measurement.
+- A plain scan of a Plex TV section whose stamps moved checks it show by show the same way, through
+  `PlexSyncService::checkEachShow()`, from each show's `leafCount` and the episodes Plex updated
+  since the section's stored `updatedAt`, and reads again by rating key only a show whose count went
+  up, that Plex updated later than the `updatedAt` Tabularr stored for the show or the episode when
+  it last read it, or that holds a file no row of Plex names yet. The episodes are asked for with
+  a margin of five minutes before the newest change the last check saw, and without it when the
+  section's stamps did not move since, so a scan's second check reads no show its first check read. The list of shows carries
+  no folder, so one batch read of the shows Plex added or changed since gives the folders of the
+  shows Tabularr holds no row of. It stores the section's
+  stamps through `MediaServerLibraryWalk::checked()`, which leaves the time of the last full walk
+  as it was. Scan & Update, a section that holds a title the change feed named, and a section
+  whose changed shows cost more to read one at a time than a walk are still walked in full. The
+  same section of LIBRARY_SCAN_CONTRACT.md holds the rule.
+- A full walk that the count check started, and that saw every item the server counts but left
+  rows of items the server removed, may remove those rows of that one library on a pass that
+  does not sweep, when the pass asks for it, and then records the count. A plain library scan and
+  Get Recent Changes from Managers and Servers both ask for it, because those rows are the
+  server's own listing rather than media identity and the walk proved it saw every item. A
+  library the pass did not walk in full keeps its rows. LIBRARY_SCAN_CONTRACT.md
+  [A plain scan removes the stale rows of a library its count check walked in
+  full](LIBRARY_SCAN_CONTRACT.md#a-plain-scan-removes-the-stale-rows-of-a-library-its-count-check-walked-in-full)
+  holds the rule.
+- A filtered walk whose listing is longer than one page and holds more than half of the
+  library's items goes to the full walk after its first page, because the full walk reads the
+  whole library in about the time the filtered walk reads that part of it, and the count check
+  would send it there afterwards. While a server saved its whole library again, a filtered walk
+  of 60,000 of 92,783 episodes took 6 minutes before the full walk read them all.
+- An unfiltered music walk counts each album's tracks itself and asks for album pages without
+  `ChildCount` and `RecursiveItemCount`. Emby 4.9.5.0 took 30.7 s for an album page of 500
+  with them and 0.6 s without. A walk that lost a track page asks for them as before.
+- The merge covers only the titles the run touched or swept, so a walk that changed three
+  titles does not merge the whole connection, and a run that touched none merges nothing.
+- A page that fails, or that comes back with no items while its total says more follow, is asked
+  for once more after `SettingsRegistry::MEDIASERVER_PAGE_RETRY_WAIT_SECONDS`, on Plex,
+  Jellyfin, and Emby, through `MediaServerSatelliteWriter::timedFetch()`. The first failure is
+  logged at info with the page's offset, and only a page that fails twice counts as failed.
+- A walk with a failed page skips the stale sweep, so a partial read never deletes rows.
+- A walk places each page it failed in the library it was reading, through
+  `MediaServerSyncStats::placeFailedPages()`, so a plain scan that reads a server's libraries for
+  their first fill keeps open only the library whose read failed and closes the others, and the
+  next scan reads that one library again and not the whole server. A failed page outside a
+  library walk, such as the list of libraries or a fetch of titles by ID, keeps every library of
+  the connection open. See LIBRARY_SCAN_CONTRACT.md
+  [A connection added after a library's first scan](LIBRARY_SCAN_CONTRACT.md#a-connection-added-after-a-librarys-first-scan).
+- A library the server no longer lists loses its row in `mediaserver_libraries` on every pass
+  that is not fenced, and its rows in the satellite tables on a pass that sweeps, because no pass
+  walks it again and so none of its rows is seen. `MediaServerSweepRepository::removedLibraryIds()`
+  names those libraries from the satellite rows. A server that lists no library at all is more
+  likely starting than emptied, so its empty list removes neither a satellite row nor a row in
+  `mediaserver_libraries`, whose stamps the next pass needs to read changes only.
+- Paging is by offset, so an item the server removes or adds between two pages moves the later
+  items one place, and an item at the page boundary can be passed over. Every walk and every
+  read of one show's or one artist's items, on Plex, Jellyfin, and Emby, starts each page after
+  the first on the last item it already read, and a page that does not start with that item's
+  ID, Plex's rating key or Jellyfin's and Emby's `Id`, means the listing moved. That catches one
+  item removed before the boundary while another joins after it, which leaves the total as it
+  was and which a check of the total misses. A page that holds fewer items than asked and ends
+  before the total it sends disagrees with its own count, and counts as a move too, because a
+  walk that ended on it would pass over the rest of the listing.
+- An item the read has read already counts as a move too. With no order asked, Jellyfin, Emby,
+  and Plex list a movie library by sort name, and Jellyfin and Emby move a renamed item at once,
+  measured on a lab clone of Jellyfin 10.11.11 and Emby 4.9.5 on 2026-11-29. One rename across
+  the page boundary moves the item at the boundary, which the walk sees. Two renames between two
+  pages, one of an item already read that now sorts after the place and one of an item not yet
+  read that now sorts before it, leave the item at the boundary where it was, so the walk reads
+  the first item twice, passes over the second, and still reads as many items as the server
+  counts. Only the item read twice shows that the listing moved. Plex kept its paged order
+  through such renames for the whole read. The count check counts each item once as well, so a
+  walk that passed over an item never adds up to the server's count.
+- A Jellyfin or Emby library walk asks for its items by sort name, `SortName` on Jellyfin and
+  `SortName,Id` on Emby, and checks each page by the run of items at the end of the page before
+  that share the last item's sort name, folded to lower case. Jellyfin 10.11 sorts by sort name
+  and then by name and ignores `Id`, and it returns the items that share both in another order on
+  each page, because its database keeps only the first items of the sort that a page reaches. A
+  music library in which many tracks share a sort name therefore put another track at the page
+  boundary on every walk, at the same offset in every run, so a walk that started each page on
+  the last item read saw a move there and never finished the library, measured on a lab clone of
+  Jellyfin 10.11.11 on 2026-11-29 with 1,201 tracks of one sort name. Each page after the first
+  starts at the first item of that run, and the run comes back on the next page as a set, in
+  any order, followed by the items that sort higher. A page the run fills is asked again from the
+  same place with twice as many items, up to 32 times the page size, and a longer run counts as a
+  failed page. The listing moved when the next page does not open with as many items of that
+  sort name as the run held, when the page on which the run ends lacks an item of the run read
+  before, or when it lists an item outside the run that the walk read already. Emby kept its order
+  for movies, episodes, and tracks with or without an order asked, and Jellyfin kept it for movies
+  and episodes, but every library walk on both servers pages this way, because the check passes
+  on a server that keeps its order and costs only the run's items read a second time, which are
+  a few per page when sort names rarely repeat. Each page after the first also asks for the item
+  before the run, and the listing moved when that item no longer sorts where the walk left it, so
+  an item removed before the page boundary cannot move an unread item of the run off the next
+  page with every other check passing. A walk that ends also compares the distinct items it read
+  with the listing's total, and reads the library again when they differ. The other reads of one
+  series and every Plex read start each page on the last item read, as above.
+- A read ends on a page that holds fewer items than asked and reaches its total, or that brings
+  nothing new. A full page that reaches the total is followed by one more request, because a
+  server that counts fewer items than it lists would otherwise end the read at its count, and
+  when that count fell on the end of a page the read would have seen exactly as many items as
+  the server counts and passed as a read of the whole library, whose unread items would then
+  lose their rows. The items past the count are read like any others, so the count check sees
+  that the walk read more items than the server counted, and records and removes nothing.
+- A moved listing stops that read and is no failed page. A Jellyfin or Emby library walk reads
+  the library once more: the filtered walk goes to the full walk, a full walk walks the library
+  again, and only a second move in one library counts as a failed page. Every other read goes
+  through `MediaServerSatelliteWriter::eachListedItem()`, which reads the one listing that moved
+  once more from its start, and a second move of that listing counts as one failed page. That is
+  each Plex section listing, of which a show section has three, its episodes, seasons, and
+  shows, the episodes of one Plex show, the tracks under one artist folder of Plex, and the
+  episodes and the seasons of one Jellyfin or Emby series. An item the first read applied is
+  applied again by the second, which finds the row it wrote the first time.
+- The second read does not stop at a second move. It goes on to the end of the listing from the
+  page where the move showed, through `eachPage()` with `readsOnPastMoves`, so every item it
+  reaches is read, and the passes after it run too, such as a show library's seasons and series
+  and a music library's albums. Each page then starts after the last item read when that item is
+  still on it, and is applied whole when it is not, which can apply an item twice or pass over one
+  that moved, so the read still counts one failed page, removes nothing from that library, and
+  does not mark it as read, and the next run reads it again. A music walk whose track listing
+  moved asks the server for each album's track counts, because its own count of the tracks it
+  read may be off. Before this rule the read stopped at the second move, and the rest of the
+  library waited for the next run.
+- A property test in `MediaServerSatelliteWriterTest` reads 3,000 listings through
+  `eachListedItem()` while items join and leave between any two pages, and every read went on
+  until a page reached the end of the listing as the server then counted it.
+- A property test in `MediaServerSatelliteWriterTest` pages 3,000 listings while items join and
+  leave at random places, through both the walk and `eachListedItem()`, and every item that
+  stayed in a listing was read or the move was reported. `PlexSyncServiceTest` runs the same
+  property over the walk of a Plex movie section with a sweep, and no seed removed the row of a
+  movie that stayed in the section, where the walk before this rule removed one in seed 5. In the
+  production run of 2026-11-28, twelve episodes removed between two pages made the whole run
+  Completed with errors.
+- Every paged read names its items' keys, because `MediaServerSatelliteWriter::eachPage()` takes
+  no read without them, so an item added or removed before a page's end shows by the overlap as a
+  moved listing, whatever the total does, and an empty page short of its own total counts as moved
+  too. A page at another offset than asked counts as a failed page, because its items repeat
+  another page's. Plex reports `offset` and Jellyfin `StartIndex`, and Emby reports none, so a
+  page at another offset than asked counts as failed on Plex and Jellyfin.
+- A Plex listing with no `totalSize` has no total, because `size` counts the page alone. The walk
+  reads on until a page holds fewer items than asked and counts as partial, so its sweep deletes
+  nothing. A watch history save fails on such a list, and the other readers page on to a short page.
+  `PlexApiClient::hasMore()` decides it.
+- The libraries an account sees on Jellyfin or Emby are believed only as a whole list.
+  `JellyfinFamilyApiClient::getUserViews()` fails on an answer with no `Items` list and on one with
+  fewer rows than its `TotalRecordCount`, because a watch history save takes an account with no
+  library for one that watched nothing.
+- A walk writes a satellite row only when a value differs, and records an unchanged row as seen
+  in a TEMP table for the sweep. A sweep whose record is gone deletes nothing.
+  [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-pass-writes-only-what-changed) has the
+  mechanism.
+- A plain scan's walk updates only the titles the scan found or changed, inserts any new row,
+  and leaves every other title's stored rows to Scan & Update. Plex reads full metadata only
+  for the titles it updates.
+- A Plex listing names at most two genres, so a listing write keeps the stored genre list, and
+  the enrichment batch writes the whole list.
+- `last_walked_at` says when the library was last read in full, and the app-scope staleness
+  check compares it with the files the app added since.
+- A filtered walk that adds up still goes to the full walk when a media file Tabularr started
+  tracking since `last_walked_at` holds no row of the server and may be an item the server
+  saved before the stored watermark, because the filtered listing never returns such an item.
+  `MediaServerTargetRepository::hasUndecoratedFilesAddedSince()` answers that. It leaves out a
+  file that accompanies media, such as a subtitle, an NFO file, or an image, because none of
+  them ever gets a server row. It also leaves out a file whose mtime is newer than the stored
+  watermark by more than `SettingsRegistry::MEDIASERVER_WALK_NEW_FILE_CLOCK_MARGIN_SECONDS`,
+  an hour, because a file written after the watermark cannot be an item the server saved
+  before it, and the filtered listing holds every item saved since. The watermark is the
+  server's clock and the mtime is the writer's, which the hour covers. The mtime is when the
+  file was written, not when it reached the folder, so a file moved in with an old mtime keeps
+  the full walk, and so does one dated later than now. A file changed in place after the
+  watermark is taken as new, and the server saves its item again when it next scans the file,
+  which the next filtered walk lists. A proven filtered walk whose listing started after Tabularr
+  tracked such a file, which a file ID no greater than the newest one read before the listing
+  says, and found no item for it keeps the file in `runtime.mediaserver_file_absences`
+  with the watermark it read from, through `MediaServerTargetRepository::recordFileAbsences()`,
+  and the check measures the file against that watermark until the server lists it, so the
+  next walk, whose watermark the first one moved past the file's mtime, does not read the
+  library in full for a file the server still has not scanned. The row goes when the server
+  lists the file or the file is no longer live, and the no-match check ends every row of its
+  connection. Before 2026-11-29 every new file counted, so the 9 files
+  of a small scan, which Jellyfin had not scanned yet, sent four libraries of 200,000 items to
+  a full walk that could not find them.
+- On a server whose change feed the scan read up to the present, the run carries a
+  `MediaServerWalkCover`, and both that check and the stamp gate's check for files Tabularr
+  tracked since `last_walked_at` leave out a new file whose title the feed did not name,
+  whatever its mtime, because the server has not scanned it yet. The cover keeps a file under a
+  title the feed named, a file under a title the pass walks without having asked the server
+  about it by an ID or a name search, and every file of a library the scan fills for the first
+  time on that server. The stamp gate is shared, so the rule holds for Plex as well, and Plex
+  has no filtered walk of its own to check. A scan's lanes, a feed read that stopped early, a
+  server that saved most of its items again, a failed feed, and a server with no feed carry no
+  cover. See docs/LIBRARY_SCAN_CONTRACT.md "A file the feed does not name is not on the server
+  yet".
+- `ScanFeedFollowUpDuty` in the background runner starts Get Recent Changes from Managers and
+  Servers about 60 and 300 seconds after a scan that left files waiting for a server whose feed
+  Tabularr reads, `SettingsRegistry::SCAN_FEED_FOLLOW_UP_DELAYS_SECONDS`, and skips a run when
+  nothing waits, when a scan or the task is queued or at work, or when its time passed more than
+  `SettingsRegistry::SCAN_FEED_FOLLOW_UP_WINDOW_SECONDS` ago. It keeps nothing between ticks and
+  reads the last finished scan and the waiting rows each time.
+- A plain pass searches for the titles it holds no item ID for, and for those whose stored item
+  is gone, by name, in batches of `SettingsRegistry::MEDIASERVER_MAX_LOCATED_TITLES`, 25. It
+  walks their libraries instead only when more than one batch is priced at a walk of those
+  libraries or above, each title at two fetched items, or when the titles number more than
+  half of `MEDIASERVER_MAX_TARGETED_ITEMS`. A title is searched for under the name Tabularr
+  stores for it, and a title with no stored name under its folder's name. When the full name
+  finds no folder, the part before its first colon or spaced dash and then its two longest
+  words are searched for, because Jellyfin and Plex match a term as a substring of their own
+  name, and a folder name has lost the colons, slashes, and apostrophes the server's name holds.
+  On Emby a title with a TMDB ID is first asked for by that ID with `AnyProviderIdEquals`, and the
+  names are searched only when that places nothing. Jellyfin ignores that filter, so it is asked
+  by name alone.
+  A title with no path, or no movie or series kind, is left out alone and keeps the walk for
+  itself. A movie a search finds is placed by its file's folder or by the file itself, through
+  `MediaServerTitleLocation::moviePlaces()`, because a film kept loose in a movie path has its
+  file as its title path and no folder of its own. Plex is asked about the folder first and the
+  file only when no folder matches. LIBRARY_SCAN_CONTRACT.md
+  [A scan that dies owes the next scan its files](LIBRARY_SCAN_CONTRACT.md#a-scan-that-dies-owes-the-next-scan-its-files)
+  holds the rule, where it lists the three read paths of a plain pass.
+- A library path that newly names a server which already serves its library forgets that
+  server's fill record of the library, through `LibraryConnectionServing`, so the next plain
+  scan reads the library on that server as a first fill.
+- An owed read that waits on a library compares the same stamps, read by
+  `MediaServerSyncPipeline::libraryMarks()` through the adapter's `libraryState()` with no walk
+  opened. Plex's come with the listing, and the Jellyfin family's cost its probe. The adapter's
+  `libraryScannedThrough()` reads one stamp as a time, Plex's `scannedAt` or the Jellyfin
+  family's newest `DateCreated`, which a first fill compares with a file's mtime. It is the one
+  place a stamp is compared other than for equality. The marks also give the mark of the state
+  the library's last complete walk stored, which a first-fill file newer than that walk waits on. The adapter's `libraryScanStamp()` gives
+  the stamp that moves when the server scans its folders. Plex's is `scannedAt`. The Jellyfin
+  family's joins the end of the last completed `RefreshLibrary` run from `/ScheduledTasks`, read
+  once per listing, with the library's newest `DateCreated` and item count from the probe, read
+  once per library, because a refresh of one library and the path scan Sonarr and Radarr ask for
+  run no task and move only the items. A move of any part both stamps give counts as a library
+  scan, so a scan that changed nothing in the library is counted only when it ran the task. A failed Jellyfin family probe gives no
+  library state, which an owed read takes as no answer. On a connection whose change feed the scan
+  read up to the present, the feed rather than the mark decides whether such a row is read: a row
+  joins the scope when the feed named its title, and a row whose mark moved but whose title the feed
+  did not name only counts the server's scan, in `MediaServerOwedReads::heedFeeds()`.
+  [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-server-that-is-not-watching-waits-on-its-librarys-next-scan)
+  covers the rows.
+
+A scoped pass fetches the titles it knows by remote ID when that costs less than walking their
+libraries, which `MediaServerScopeDispatch::decide()` weighs from the descriptor's
+`scopeCosts`. A scan over selected paths walks only the libraries it holds whole, so the weighing
+decides the passes of a scan of every library, of the libraries a scan holds whole, and of the
+tasks that read changed titles. The unit of fetch is the remote item, not the title, because a title in two
+libraries costs two fetches.
+
+- A title is fetched only when every remote item it has is a movie or a series,
+  `MediaServerSyncPipeline::TARGETABLE_KINDS`. A title with any other item is walked, because a
+  partial fetch must not look complete.
+- A music library in scope is read by artist instead of walked. Jellyfin and Emby then check
+  that every album Tabularr holds under those artists came back, and walk the library when one
+  did not, except an album whose files are all newer than the server's last scan of the
+  library, because the server cannot list it yet. Its files wait for the server's next scan, so
+  a new album does not cost a walk of the whole library. A new album whose folder the server's
+  change feed named is one the server has scanned, so it must come back, and the library is
+  walked when it does not, because the server then credits it to another artist. An album that comes back short of a
+  track Tabularr tracked since the library's last full walk is read once more, because Emby
+  leaves a track with a guest artist out of the listing by album artist. The read is of the
+  server's album that holds a track the server listed in the same folder, and the library is
+  walked when the album is still short. Plex reads a music section by artist
+  folder: it lists the tracks Plex holds under each folder's path, because Plex files a folder
+  under the artist its tags name, which need not be the folder's name. It never walks the
+  section for an album Plex did not list.
+  [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#fetching-less-is-only-allowed-when-the-pass-can-prove-it-fetched-enough)
+  states the rule.
+- The forced fetch sweeps the rows it did not see only for the pairs of title and library it fetched, so
+  a title held by two libraries keeps the other library's rows. A row with no library is never
+  swept, and any failed request skips the sweep.
+- A fetch whose server answers that it no longer holds a stored ID removes that one title row at
+  once, in a plain pass too, through `MediaServerSweepRepository::removeGoneTitleRows()`, so the
+  next read of the title does not ask for the gone ID again. Only an answer counts: a 404 from
+  Plex that a request for its identity then confirms, and a read by IDs on Jellyfin and Emby that
+  succeeds and leaves the ID out. A failed request, a timeout, and a server that is down remove
+  nothing. The title's row of the same server in another library stays, because only its own ID
+  was answered as gone, and its volume, entry, and file rows stay for a full pass's sweep. Lab
+  guest 626 showed the row removed on Plex, Jellyfin, and Emby on 2026-11-29, and kept while
+  Plex's read timed out and while Plex was down.
+- The merge runs over exactly the fetched titles, and a fetch never advances a library's stamps.
+- A scan and Get Recent Changes from Managers and Servers hand the pass the titles each
+  connection's change feed named, in `MediaServerSyncRequest::$feedTitles`, with every item ID
+  the feed gave each title, and they join that connection's scope alone. A walk reads
+  a library that holds one of them whatever its stamp says, because Jellyfin and Emby stamp a
+  library with its newest item, which an edit of an item already there leaves as it was.
+- A title the name search would look for, because it has no stored ID or the server no longer
+  holds the one stored, is fetched by the item IDs the change feed gave for it instead, a movie's
+  own ID or an episode's series ID, from the one library of the title's kind whose folders hold
+  it. A movie folder that holds two release files gives two IDs, because Jellyfin and Emby list
+  it as two movie items, and both are fetched, which a name search cannot do, because it finds two
+  items for one folder and stops as ambiguous. A title with two such libraries, and one whose ID the server no longer holds either, is
+  searched for by name as before. A title with no kind, which a library path with no media type
+  and no media manager gives, takes the kind of the one server library that holds its folder, so it
+  is fetched by the feed's ID as well, but when two libraries hold the folder, or none does, or the
+  one that does holds music or no kind, the title is walked, because the search by name needs a
+  kind too. Plex's change feed gives a movie's own rating key and an episode's show, its
+  `grandparentRatingKey`, so a movie whose file Plex replaced under a new rating key is fetched by
+  that key rather than by a walk of its section. LIBRARY_SCAN_CONTRACT.md
+  [A scan reads what each media server says changed before it reads the
+  server](LIBRARY_SCAN_CONTRACT.md#a-scan-reads-what-each-media-server-says-changed-before-it-reads-the-server)
+  holds the rule.
+- A caller with a time limit gives the pass a `MediaServerSyncRequest::$mayGoOn` check. The fetch
+  asks it between batches of about `MEDIASERVER_TARGETED_STOP_BATCH_SECONDS`, 15 seconds, of items
+  at the descriptor's cost, and a walk asks it between libraries. A pass told to stop fetches or
+  walks nothing more, marks its stats as stopped early, and leaves the caller to read those
+  titles again, as Get Recent Changes from Managers and Servers does with the part it stopped in.
+
+Setup's First Scan step reads no item. `ConnectionLibraryFileCounts` asks each library for its
+totals: Plex's `totalSize` on a one-item page per item type, and Jellyfin's and Emby's
+`TotalRecordCount` with `Limit=0`. A movie library costs one request, and a series or music
+library two, its files and its titles. A library with a folder outside the folders that wait for
+their first scan costs none, and the servers are asked one after another only while a folder is
+uncounted. The step names every server it asked. On the lab's 20 libraries Jellyfin answered all 33
+requests in 1.9 s cold and 0.26 s warm, and Emby in 0.86 s and 0.26 s.
+
+### An episode or a track the server numbers differently
+
+A server's episode or track row attaches to the entry its numbers name when the file's item
+already sits on that entry. `MediaServerSatelliteWriter::selectCanonicalEntry()` never creates
+or links identity, and it never attaches a row to an entry that does not hold the file the row
+describes, so no episode carries another episode's name.
+
+- An episode or a track whose item sits alone on one entry, which holds no other item, attaches
+  there whatever number either side gives it, because that entry is the episode or the song the
+  server describes. The row keeps the server's own numbers, so the server's Season Number,
+  Episode Number, and name columns in the Media table show what the server shows. A server
+  numbers a file differently from its name when an episode NFO file gives other numbers, or when
+  it sorts an anime series kept under absolute numbers into seasons.
+- A file of several episodes, or an episode whose entry holds a second item, such as the second
+  part of a split episode, is skipped when the server's numbers name no entry of its item,
+  because the row could name only one of the episodes.
+- Plex lists a file of two episodes, such as `S01E01E02`, as two leaves that share the file, and
+  when the app reads that name as one episode, the second leaf's numbers name no entry of the
+  file, which has a single entry. That leaf attaches there only while no row of the same connection on the
+  entry names the entry's own number, and the leaf that names it by its number removes the other
+  leaf's row when it arrives later, so the order of the leaves never puts the second episode's name
+  or watch state on the first. A read of those rows that fails attaches nothing.
+- A track's disc counts as part of its number when the server gives one, so a song stored on
+  disc 1 that the server lists on disc 2 is numbered differently.
+- A track's album is then decided again by `MusicTagIdentityRefiner::refineTitles()` once the
+  walk ends, with the server's numbers in hand, before the merge. The rule is in
+  [METADATA_SOURCES.md](METADATA_SOURCES.md#a-songs-disc-and-track). An episode's numbers change
+  nothing, because a series is numbered by its file names and by Sonarr.
+- A skipped row is counted, and the walk logs one INFO line per library with the count.
+
+[Get Latest from Plex](../site/content/manual/system-tasks/get-latest-from-plex.md), Jellyfin, or Emby walks every library in scope that overlaps the app, ignores
+the freshness gate, sweeps what it walked, and advances the stamps. It runs no file discovery
+and no MediaInfo. The Get Latest from All Libraries task of each server pulls from every enabled connection of its type
+and reapplies the metadata priority.
+
+## Scan requests
+
+When this app changes files, the servers that serve them hear about exactly what changed.
+Bulk discovery is the servers' own job, because the app cannot know what a server has
+already ingested. [CONNECTIONS.md](CONNECTIONS.md) "Scan requests" has the connection choice
+and which events each choice permits.
+
+`MediaServerNotifier` takes each changed path, finds the connections its library path names,
+keeps those whose choice covers the event, coalesces the paths to one request per directory
+and connection, and maps each through the connection's `PathMapper`. A move tells both ends,
+the old parent as deleted and the new place as created. It also names the folder files left with
+the folders they went to, and marks a folder the app moved or renamed as arrived.
+
+| Server | Request |
+|---|---|
+| Plex | `PlexNotifyClient` refreshes each section whose location contains the directory, with the directory as its path. The list of sections is read again after five minutes, and at once for a path no section contains, once in those five minutes. A read that fails keeps the list until it is ten minutes old. A request checks that its section is still listed before it leaves. A path no section contains is skipped with a warning, never widened to a whole section. A folder that goes with its files while another location of the section holds a copy of one is not asked for there, and the whole section is, once, at the end of the run. An arrived folder is refreshed with `force=1`, unless it is or holds a section's location. A folder files left is refreshed only in a section that holds none of the folders they went to, and after them. |
+| Jellyfin, Emby | `JellyfinFamilyNotifyClient` posts every path of one connection in one `POST /Library/Media/Updated`, as `Created`, `Modified`, or `Deleted`. |
+
+- A renamed folder keeps its modified time, so Plex's plain scan finds the videos and leaves the
+  subtitles beside them at the old path. They answer 404 and playing with one burned in answers
+  500 until the items are refreshed, which a forced scan of the new folder does. A move that makes
+  the new folder and moves each file into it broke none in the lab.
+- Plex empties its trash after every scan by default. A scan of the folder files left, or of a
+  folder above it, before the one they went to, removes the title and adds it again: new rating
+  keys and added dates, and its collections gone. When Plex listed the files at both places, as
+  while a move between two disks runs, a scan of the old folder alone removes the title even after
+  the new one was scanned, and the new files are missing until they are scanned again.
+- So a changed title folder that is gone while its library folder answers is marked `gone`, and Plex
+  is asked for neither it nor the folder above it. A follow-up read asks no server about one. The
+  scan that finds where the files went tells them.
+- A scan that reads a folder as gone removes each movie or episode Plex listed a file of there, with
+  its copies under the section's other locations: the rating key, watched marks, added date, and
+  collections go, and the copy is missing until it is scanned again. With Plex's *Empty trash
+  automatically* off, the next Empty Trash removes a show so and keeps a movie. The scan of the folder
+  itself, the folder above it, or the location does this. Nothing is lost when the folder still exists,
+  when the copy is under the same location, or when the item has no copy.
+- So `MediaServerNotifier::withRemovedFolders()` names the folders that go with a run's deleted files
+  and the folders of the copies `MediaServerItemCopyRepository` finds. Such a folder is gone, as
+  after [Delete Title](../site/content/manual/manage-tasks/delete-title.md), or holds no file where a
+  media manager is asked to rescan it, because Sonarr and Radarr can be set to delete it before Plex
+  reads it. When the copies cannot be read, each section of several locations is scanned whole.
+- A scan of the whole section keeps the copy and drops the deleted files. It also keeps everything
+  under a location that is missing or empty at the time. On 7,000 movies it took 2 to 6 s on a local
+  disk and 4 to 7 s over NFS. A scan of the kept copy's folder alone keeps it too, and leaves the deleted
+  files listed.
+- A run's deletions may name one section many times, so the scan is held until the run ends. A run that
+  fails partway sends what it held, and the requests for the files of the title it failed in.
+- A canceled run is ended with its process, so a `RemovalLedger` says what it removed and what it held,
+  in a file under `runtime/media-server-owed/` that the run holds the lock of. The operating system gives
+  the lock up when the process ends, however it ends. `OwedScanDuty` takes each ledger whose lock is free
+  and sends what it owes, one request a pass, within the gap of `RequestPacer` and without waiting for it.
+  A file is written down before it moves and a request once it left, so what a process is killed in the
+  middle of is asked for again. A scan asked for twice changes nothing. A server that does not answer
+  what its requests are made from, as when the whole machine was stopped, is asked again every five
+  minutes for an hour. A request the server refuses is not sent again. The files of the title the run was stopped in are told to the clients that answer
+  `asksDifferentlyBesideACopy()`, which is Plex. Jellyfin and Emby are sent nothing for a stopped run.
+- The folders files went to are named through the mappings of every connection to the same server,
+  because two connections may each map one folder of one Plex library.
+- A folder whose files went to two Plex libraries is not asked for in the one some of them stayed
+  in. Plex drops the rest from it at its own next scan.
+- Jellyfin gives a moved title a new ID in any order, because the ID is the hash of the path, and
+  reads its subtitles afresh. It ignores the kind of change.
+- Each server counts a scan's changed-title ledger over the folders of the libraries of every
+  connection to it, against `SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP`, 25 folders. The
+  server is the one `ServerKeys` names below, so two connections to one Plex, one for each
+  library root, share one cap, and so do two connections that reach one server by two addresses.
+  A server whose folders with a changed video, audio, or subtitle file pass the
+  cap is sent nothing on any of its connections, and one log line names them all. Skipping beats
+  truncating, because a server told part of a batch is worse off than one told nothing. A task's
+  own changes are exact and have no cap.
+- A folder whose only changed files are NFO files or images, `ScanState::sidecarOnlyTitlePaths()`,
+  takes no room under that cap. A folder that files moved out of counts the same way, by the
+  files that left it, so a moved NFO file or image is NFO-only at both ends and a moved video is
+  changed media at both. So a scan that found NFO files beside many series still tells
+  each server of the new episodes. Jellyfin and Emby read those folders, and they have a cap of
+  their own on each server, past which they are left out while the folders with changed media
+  are sent. A connection whose own folders are all of that kind is then sent nothing, and the
+  log names it at Info.
+- Plex is never asked about those folders, because a Plex scan reads no NFO file or image. Its
+  type's `changedFileCategories` names neither text nor images, which is the test for any type.
+  The log says so: at Info when that leaves a connection asked nothing, and at Verbose beside the
+  folders it was asked about.
+- `RequestPacer` holds `library.media_server_notify_gap_ms`, 1,000 ms by default and at most
+  10 s, between requests to one server, keyed on the server rather than the connection, since
+  one server is often configured twice. It is not a debounce: the first request never waits,
+  and nothing is merged or dropped.
+- `ServerKeys` says which server each connection reaches, for the cap, the gap, and the requests
+  that two connections to one server send once. An address does not say it, because one Plex can
+  be added by its IP address and by its plex.direct name, or with HTTPS and without. The ID the
+  server answered with, which `ConnectionProperty::PlexMachineIdentifier` and
+  `ConnectionProperty::MediaServerId` record for each connection, does. Two connections are one
+  server when they share a recorded ID or an address, so a connection whose ID is not recorded
+  yet joins the server at its address, and two servers on one host with different ports stay two.
+  `ServerKeyReader` reads the IDs at each notify and at each pass of `NfoReadDuty`, so the NFO
+  reads and the notify requests to one server keep one gap.
+- The gap spans task workers. The last finish time lives in a file under the data root's
+  `runtime/pacing/`, and the wait and the request run under an exclusive `flock()` on it, so one
+  request per server is in flight on the machine. A gap of 0 takes no lock. A lock file that
+  cannot be opened paces within the process and warns once. The stored time is wall clock,
+  because a monotonic clock means nothing to another process.
+- Pacing waits synchronously, so nothing on the web request path may send a scan request.
+  `PacingStaysOffTheWebRequestPathTest` follows every controller's constructor parameters to
+  the classes behind them to prove it. [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) is a task for that reason.
+- Write NFO Files asks nothing while it runs. Its titles go to `NfoReadDuty` in the background runner,
+  which asks each server once per title through `MediaServerNfoReader` and `RequestPacer::paceNow()`.
+  [NFO_FILES.md "Media servers read the files"](NFO_FILES.md#media-servers-read-the-files) has the rest.
+- A server scans after the app does, so its satellite rows for a just-changed title stay
+  stale until the next read, which the follow-up reads in
+  [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) cover.
+
+## What belongs to a server
+
+A connection is an address, and the server there can change: the connection is pointed at another one,
+Plex is installed anew at the address, or a backup of the app is restored on a machine where the address
+reaches another server. Each record of what the app did on a server names that server by its own ID,
+Plex's `machineIdentifier` or the `Id` of Jellyfin and Emby, and nothing acts on it at another one.
+
+| Record | Kept by | At another server |
+|---|---|---|
+| `mediaserver_field_locks` | connection, server, item, field | Undo Lock and Unlock leave it and say why |
+| `mediaserver_order_changes` | connection, server, GUID | Undo sends nothing and says why |
+| A watch history save | the save's `server_id` | Clearing is refused, adding still works, by file path |
+| The put back ledger | its saves | The task waits as for a server that is away |
+| `WatchWriteLog` | connection and server | The other server's file is another log |
+| `runtime.connection_change_cursors` | the feed's `server` state | The read starts over |
+| `plexmatch_files` | the folder | The file is the folder's, and every server reads it |
+
+Pin to TheTVDB keeps no record of its own: it is an order change. A `.plexmatch` run that owes a read puts
+back the save made before its file only where that save is of the server the connection reaches now.
+
+## Another server at the address
+
+A connection that answers as another server than the one its stored rows came from is paused until a
+person clears or keeps that data on Settings → Connections. The rows name the earlier server's items, and
+the new server has items of the same IDs. `ConnectionRepository::recordServerId()` marks the connection,
+and `MediaServerPause` says why it waits wherever something would read or write.
+
+| What | While paused |
+|---|---|
+| `MediaServerSyncPipeline` | Asks the server's ID first, through each adapter's `confirmServer()`, and walks, fetches, sweeps, and renames no library. The stats carry `pausedBecause()` and count as partial |
+| Owed reads | `libraryMarks()` answers null, so they wait |
+| Get Recent Changes from Managers and Servers | Reads no change, keeps the cursor, and names the connection in its closing line |
+| Tag pushes and tag reads | A push waits for its next try without spending an attempt, and the snapshot is not read |
+| Lock Metadata and Unlock | `LockServers::withdrawn()` ends the run before its next request |
+| Set Episode Order in Plex and Restore Watch History | Refused, or ended before the next write. A dry run reads |
+| A rename's watch history | Nothing is renamed, and an owed put back waits |
+| `.plexmatch` runs | `PlexmatchPlaces` answers the reason, so no file is written |
+| NFO read requests | Asked again later, as from a server that did not answer |
+
+A failed read of the mark pauses too. A scan request names paths, not items, and Add to Plex lists the
+server's own libraries, so neither waits. *Keep Data* drops the mark, *Clear Data* drops it with the data,
+and a connection that answers as the earlier server again drops it by itself.
+
+### Forget Earlier Server
+
+`EarlierServers` lists the servers a connection reached before the one its last read named, with what the
+app keeps of each, and forgets one: `EarlierServerRepository::forget()` deletes its rows of
+`mediaserver_field_locks`, `mediaserver_order_changes`, and `runtime.connection_change_cursors` in one
+transaction, and the store deletes its watch history saves and its write log. It changes nothing on any
+server. The server of now is refused, and a connection with no server ID offers none.
+`ForgottenServer` lists the rows for the dialog, and `ForgetEarlierServerConfirmTest` holds it to the writes.
+
+## Watch history
+
+`App\MediaServer\WatchHistory` saves what each account of a server has watched and puts it back.
+The manual's [Save Watch History](../site/content/manual/system-tasks/save-watch-history.md) and
+[Restore Watch History](../site/content/manual/system-tasks/restore-watch-history.md) say what a
+user sees. `MediaServerWatchHistory` is the port, and Plex and the Jellyfin family implement it.
+
+| Class | Does |
+|---|---|
+| `WatchHistorySaver` | Reads each account's marks and writes a save. |
+| `WatchHistoryStore` | Lists, finds, prunes, and deletes the saves under `AppDataRoot::watchHistoryDir()`, and keeps the preview and the write log. |
+| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. |
+| `WatchWriteLog` | Notes each write of the app before and after it, per connection, so a later run knows its own plays and ratings. |
+| `WatchHistoryServers` | Names the connections that can be saved. |
+
+### What a save is
+
+A folder of 0700 with `marks.jsonl.gz`, `manifest.json`, and after a dry run `preview.json`, each 0600
+before its first byte. The manifest is written last, so a listed save is whole, and a restore fails
+when the marks do not read to the count the manifest names. It holds the server's ID and clock, the
+accounts with the libraries each was read in, who was not read, and the `WatchDatabaseIdentity` of the
+library database it was made from.
+
+- A save's folder is named by the second it was made in UTC, and a second save of that second adds a
+  number, `-2` and up. The writer takes one more than the highest number of that second among the
+  folders there and the name in `last-save-name.txt`, which it writes after each save that finishes,
+  so a save made after prune deleted the newest of that second never takes its name. A save that was
+  discarded was never listed, so its name may be given again. Saves of one second list newest first
+  by that number.
+- A `WatchAccount` holds its access for the run. `__debugInfo()` and `__serialize()` leave it out, and
+  its parameter is sensitive.
+- Task logs and closing lines hold counts and account names, and the task monitor's rows counts alone. What was watched is in the save alone.
+- `prune()` counts the saves of everything per server, by the save's server ID, and per choice of accounts.
+  A save of titles never counts, and the newest save that holds an account stays. So does the fullest save
+  of an account, the one with the most of its marks, while a newer save that stays holds less than half of
+  them, because a server that lost its watch history would otherwise push out the last full save with
+  saves of almost nothing.
+- A mark names its title and its items by the numbers of the library database, so a save keeps the
+  installation's name and the newest items of that database with the time each was made.
+  `WatchDatabaseIdentityRepository::holds()` says the database is still the save's when the name is the
+  same, no remembered item is numbered again with another time, the database has numbered as far as the
+  save remembers, and one of the items is still there. A new database fails the name, an older backup put
+  back by hand fails one of the other two, and a backup put back through Tabularr, which numbers past the
+  replaced database, holds none of the items. A save that names no database does not match either.
+- `WatchWriteLog` is kept per connection and server, because another server at the address has items
+  of the same IDs, which the app did not write. A restore asks the server's ID first.
+
+### What a restore may change
+
+- It adds. `exact`, the dialog's Clear Marks Not in the Save, also clears and lowers.
+- A play or a rating after the save's `serverTime` is newer and stays. That is the server's own clock,
+  from its `Date` header, because a play's time is the server's. What `WatchWriteLog` says the app
+  wrote is not newer, so a run that was cut off is finished by the next one.
+- `exact` takes nothing away outside the libraries the save read in full. `staysWithin()` is asked
+  first wherever the account sees another library, because a server may share one state.
+- `exact` is refused when the server's ID is not the save's. Another server's library or series may have
+  an ID the save holds.
+- What no mark was put on is never cleared: a file or an item whose mark was left out, a file of a title the
+  run was not asked for that the save holds under another, and an item with no file.
+- Jellyfin 10.11 names an item's state by its own ID in one read and by an ID of a provider in the next, so
+  what a run put back is known by the item too, and clearing passes it by. The second key says nothing
+  of another library's item, so `staysWithin()` asks for the version and takes such a key for a shared
+  state before 10.11 alone.
+- Two marks that meet on one item add up to one, `WatchState::with()`.
+- One item of a file of several episodes takes only a mark of all of them. A server that splits the file is
+  seen with one item too while the app does not know the others.
+- A Plex connection's own account has the ID 1 on every server, so a save holds the plex.tv ID of the person,
+  and another person's account takes nothing. While plex.tv does not answer, the account carries
+  `WatchAccount::$unchecked`, and a save that names a person puts nothing on it, because the token may be
+  another person's by now. A save made while the account carries it records `unchecked` for that account,
+  because its marks name nobody, and `WatchHistoryRestorer` puts none of them on any account, so they never
+  reach whoever signs in later. An answer that names no account is no answer. plex.tv refusing the token is an
+  answer, and leaves the account unnamed as before.
+- On another library database the request may not choose titles, because their numbers name other titles,
+  and the dialog offers none. Each mark takes the title of the file at its saved path and no item numbers,
+  so it is found by its path and its episode alone.
+- A restore that writes asks `Connection::allows(ConnectionChange::WatchHistory)`, and asks again before each
+  batch. A connection that was turned off or pointed elsewhere ends the run too. A dry run needs no permission.
+- On Plex, a restore that writes reads the server's libraries first and refuses while any library's agent has
+  the app as its primary provider, naming the library, because Plex matches every item again when the
+  library moves back and a mark restored meanwhile counts twice. `ProviderPrimaryLibraries` records the
+  titles it finds, and [METADATA_PROVIDERS.md](METADATA_PROVIDERS.md) "A library with the app as its primary
+  provider" says the rest. A read that fails refuses the restore too, because the task then cannot tell
+  whether a library is in that state. A dry run still reads.
+- A dry run keeps what would be taken away apart from the other changes, in `WatchRestorePreview::LOSE`, up to
+  5,000 lines, because it is what a person reads before anything goes.
+
+### Putting back after a rename
+
+A server keeps what was watched by the episode, so a file that takes another number takes the marks
+of that number. A run that gives files other numbers saves the series' history before its first
+rename, and Restore Watch History After Renames makes each file's marks those of the save.
+
+- `WatchPutBackLedger` is a file under `watch-history-owed` in the runtime folder that names the
+  saves and, before each rename, its two paths. The run holds its lock, and the operating system
+  gives the lock up when the run ends, however it ends. The background runner queues the task for a
+  ledger whose lock is free. A run that cannot write its ledger renames nothing.
+- A last rename whose new name is not on disk did not happen.
+- The task waits until the server lists every file it listed before, where the file is now, and
+  several answers in a row are alike. A server that shows no change is asked once to scan. Emby acts
+  90 s after the last request, and Jellyfin reads a series again a minute later and gives its
+  episodes other keys, so the marks are compared again after `WATCH_PUT_BACK_SETTLE_SECONDS`.
+  Measured on 2026-11-25.
+- A server that goes by an NFO file with the old number may show two files as one episode and list one
+  of them. After `WATCH_PUT_BACK_PARTIAL_SECONDS` it is enough that it lists no name the files left, and
+  the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.
+- A mark goes to its own file, by the paths alone, and the restore is exact within the series of the
+  save. A play since the save is left alone.
+- A run that takes history along saves it whole: where an account that can be read was not, as when
+  plex.tv is away, nothing is saved or changed. An account no run can read is named. A series an account
+  cannot see has nothing of it. Plex and Jellyfin answer 404 for one, and Emby 500 with an empty listing
+  of it.
+- Set Episode Order in Plex saves only the series of `OrderRequest::$preserve`, which the dialog fills with
+  those whose change can move watch marks, as `OrderPreview::preservesWatchHistory()` decides: an episode
+  changes season, a file's marks would mix, or the series is in a second library. It sets the rest without
+  a save. It puts its own save back after each series and keeps a ledger meanwhile, with a line
+  before each order it sends. It leaves the ledger where a server went away, an account was not put
+  back, or the run was stopped or killed. A run that meets an open ledger of its series changes nothing.
+- A series a server holds and lists no episode of stops a rename. One it does not hold for any account,
+  `holdsSeries()`, has nothing to save there.
+- The task reads a series as the first account that sees any of it, and waits up to
+  `WATCH_PUT_BACK_WAIT_SECONDS` for a server that does not answer.
+- A rename that begins while a ledger of its series is open takes that ledger over and saves nothing
+  again, because the server shows the marks between the two runs on the wrong files. A ledger a task
+  works with refuses the run.
+- A run over several series reads the marks of each again right before its first change, with
+  `WatchHistorySaver::saveAgain()`. The digest a save keeps of each series says whether a mark is another by
+  now. Where one is, the series gets a save of its own, which the ledger's `again` line puts in the place of
+  the run's. A read that fails leaves the series as it is, and the run goes on with the next.
+- Restore Watch History After Renames works one server at a time. It puts back every save of the server, then waits for
+  the server to settle once, and its closing line names each server once.
+- Nothing is put back without the connection's permission, and then no ledger is kept.
+- A save names its server. Where the connection answers as another one, the task asks it nothing and waits
+  for the first as for a server that is away, up to `WATCH_PUT_BACK_WAIT_SECONDS`, and that counts as a try.
+- Three tries end it, and so does a person who cancels the task. The save stays.
+
+### One writer for a series
+
+Set Episode Order in Plex, the two .plexmatch tasks, Rename to Episode Order, and its undo all save marks, change
+the numbers a server shows, and put the marks back by file. `App\MediaServer\SeriesWriters` keeps two of them
+from one series at a time. The second one leaves the series and says which task has it.
+
+- A claim is a file under `series-writers` in the runtime folder that names the task and the series' folders.
+  Its process holds the lock of a file beside it, so the claim of a run that was killed is void, and the next
+  run takes the file away.
+- A series is every folder a server holds as the same show, by its GUID, because Plex keeps one set of marks
+  for a show in two libraries.
+- Set Episode Order in Plex and the .plexmatch tasks hold a series for its turn. A rename holds each from its turn to
+  the end of the run, because the servers are told then.
+- An open put-back ledger of a series counts as its writer. A dry run claims nothing.
+- Lock Titles and Summaries in Plex claims a series too, and Unlock does not. On 2026-11-25 a lock half a second after a
+  change of order kept the old titles of 9 of 22 episodes, which Plex had not changed yet. Alone before the
+  change it keeps all 22, and after it none, because the episodes are others than the last sync read.
+
+### What the servers do
+
+Plex 1.43.3, Jellyfin 12.0.0, and Emby 4.9.5, measured 2026-11-24.
+
+| Fact | Plex | Jellyfin | Emby |
+|---|---|---|---|
+| One state for a title in two libraries | Yes, by GUID | No | Yes, by one provider ID of the movie, or of the series with the episode's numbers |
+| Takes the date of a play | No | Yes | Yes |
+| Count of plays | One request a play | Written | Written |
+| Star rating | Yes, with when it was given | Yes, without when | None |
+| Clearing a date or a rating | Unscrobble, and a rating of -1 | A request of its own, because a null leaves what is there | As Jellyfin |
+| A title marked by hand | Dated now | Keeps the date it was begun at, else dated now | As Jellyfin |
+| Every marked item | `lastViewedAt>>=0` and `userRating>>=0` | `Filters` per kind of mark, and a walk by date | As Jellyfin, and `Fields` must name the count and the date |
+
+On Plex, `PlexWatchHistory::accounts()` reads the account that owns the server, every Home user, and
+every friend who accepted the share, the others with the token plex.tv's `shared_servers` gives for each.
+Measured 2026-11-24 with one friend: marks, counts, positions, and ratings are read and written as for the
+server's own account, whose own stay as they were, and an order change moves a friend's marks as it moves
+that account's. A friend's token cannot set an order (400) or refresh (403).
+
+Emby's answer to `AnyProviderIdEquals` names more titles than share a state, because it compares any ID and
+Emby one. Clearing less than it might is the safe side.
+
+## Episode orders
+
+`App\MediaServer\EpisodeOrders` reads which order a show follows on a media server, previews another,
+sets it, and takes it back. The manual's
+[Set Episode Order in Plex](../site/content/manual/system-tasks/set-episode-order-in-plex.md) says what a user sees.
+`MediaServerShowOrders` is the port, and Plex implements it.
+
+| Class | Does |
+|---|---|
+| `OrderTargetRepository` | Names the server's items of the app's series, and the TMDB order that fits each best. |
+| `EpisodeOrderPlanner` | Reads the show in every library, answers an `OrderWish` with one of its orders, and plans the change. |
+| `WatchMarkMoves` | Says where the watch marks go in a change. |
+| `OrderMarkReader` | Reads the marks every account has on a series, for the preview. |
+| `EpisodeOrderRunner` | Saves, sets, waits, compares, and puts back, one series after another. |
+| `OrderSettler` | Reads a series until it shows the new order. |
+| `OrderChangeRepository` | Keeps the last change of each show in `mediaserver_order_changes`, which Undo writes back. |
+| `KeptOrderRepository` | Keeps what the dialog read of each series, and each metadata service listing, in `runtime.db`. |
+| `KeptShowOrders` | Answers the port from a series' kept read, and asks the server only for what the read lacks. |
+
+- The order is read from the show's `Preferences`. The item's own `showOrdering` is stale after a change
+  made through another library.
+- Only an ID of the show's own list, read right before the request, is sent. Plex stores any text and
+  unmatches every episode by one it does not offer.
+- Plex keeps an order by GUID for the whole server, so the plan covers every library that holds the GUID,
+  synced by the app or not. Plex refreshes the item the request named. The runner asks for the others.
+- A Plex server ignores `episodeOrder` on its own routes. `PlexMetadataClient` asks
+  `metadata.provider.plex.tv` for the seasons of the order and the episodes of each, 100 rows a request,
+  with the connection's token. A request names the server's ID and the IDs of the show and its seasons.
+- `ShownAs` judges a file by what the media manager and the sure matches of the episode map say it holds. The merged
+  name is no evidence, because the media server may have given it.
+- Plex can show an episode under an older GUID than its service lists. `ServerEpisode::isSameAs()`
+  compares the provider IDs then.
+- Plex carries a mark by GUID, season by season, lowest first. A file that takes a GUID a file of a later season
+  still holds leaves its marks there. `WatchMarkMoves` carries them the same way. Every mark that changed
+  in 9 order changes of 3 shows was among those it named (Plex 1.43.3, 2026-11-24).
+- The comparison after a change is a restore with `exact` and `seriesIds`, so it clears what the change
+  moved, in these series, and leaves what was played or rated since the save.
+- The change is kept before it is sent. A request that failed is checked with the server before the kept
+  row is taken back.
+- The dialog keeps each series' read in `runtime.mediaserver_order_reads`, by connection and title: the server's
+  ID, the shows, their episodes, the watch marks, the accounts, the time of the read, and a fingerprint of
+  what one `getMetadataBatch` request with `includePreferences` answers for each show (its GUID, library,
+  `updatedAt`, episode and season counts, the connection account's viewed count and last view, and
+  `showOrdering` with its offered values). Each metadata service listing is kept in
+  `runtime.mediaserver_order_listings` by show, order, and time. An open draws the shown page from the kept
+  reads, asks the fingerprints of the page in one request, and the accounts when a read holds marks, and
+  forgets every read whose fingerprint, server, or accounts changed, and every read whose shows are not
+  the shows Plex holds of the IDs Tabularr names for the series now, which the same request answers, so a
+  copy of the show that a scan found in another library, or one that left the series, reads it again. `OrderMarkReader` keeps the account
+  list of each connection in the process for `SettingsRegistry::SET_EPISODE_ORDER_ACCOUNTS_SECONDS`, two
+  minutes, by a hash of the address and the key. An open lists the accounts fresh, so a later page or check
+  of the same open asks plex.tv nothing, Read Again forgets the list, and a failed list is never kept. A kept read that lacks the listing
+  of the order asked for, or the marks it needs, is read with the series read from Plex. A listing is
+  used only when it is no older than the read, so Read Again reads the listings too.
+- A kept read older than `SettingsRegistry::EPISODE_ORDER_READ_STALE_SECONDS`, a week, shows as out of
+  date, because the fingerprint cannot see another account's marks, a listing of an order the series
+  does not follow, or a copy of the show added to another library that no scan has found yet. Reads and
+  listings older than `EPISODE_ORDER_READ_KEEP_SECONDS` are pruned when a read is kept. The run never
+  reads the kept reads: `EpisodeOrderRunner` reads every series from the server before it writes, and
+  `KeptShowOrders` refuses `setOrder()` and `refresh()`. The run forgets the kept read of each series
+  right before it asks the server to change its order, because the dialog sends the order a kept summary
+  names for a series on a page it does not show.
+- A kept summary is what the dialog drew of a series in one order, which counts its filters and sends a
+  series from a page it does not show. A summary of Best Fit is kept under the order Tabularr counted as
+  the best fit when it was drawn (`OrderTarget::summaryKey()`), so a summary drawn before a provider fetch
+  changed the best fit is never used: the dialog counts the series as not read yet and sends Best Fit
+  for it, which the run works out from what Tabularr holds then.
+- A change is kept by connection, server, and GUID, because another server at the address holds the same
+  GUIDs. A run asks the server's ID once, and Undo of a show whose change is another server's sends
+  nothing and says so (`EpisodeOrderPlanner::ELSEWHERE`). A row from before schema 239 that named no
+  server takes the one the connection noted its data came from, else the first server a run reaches.
+
+## Metadata locks
+
+`App\MediaServer\MetadataLocks` locks the titles and summaries a server shows now, and unlocks them.
+[Lock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-plex.md) and
+[Unlock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-plex.md) run it, one
+series or movie a row. `MediaServerMetadataLocks` is the port, and Plex implements it.
+
+| Class | Does |
+|---|---|
+| `LockTargetRepository` | Reads which items the chosen files are, and which are wrong, as of the last sync: an episode's item from `mediaserver_entries`, and a movie's from `mediaserver_titles`. |
+| `LockPlanner` | Reads the items' pages and says which fields are locked, and what is left and why. |
+| `UnlockPlanner` | Says which locks go: the app's own, one run's, or all. |
+| `LockWriter` | Keeps, sets, and takes away locks, and reads the items again. |
+| `FieldLockRepository` | Keeps `mediaserver_field_locks`: each field the app locked, the hash of its text, the server, and the run. |
+| `LockServers` | Opens the servers, and says whether the run may still write to one. |
+| `MetadataLockRun` | Runs one series or movie after another over every server that holds it, and counts what it did by kind of item. |
+
+- An item is locked only while its page is an episode or a movie with the GUID the sync read and holds the
+  chosen file. A run that carries out a dry run also needs the GUID, title, and summary the dry run showed.
+  The dry run keeps a signature of each item in its run's results.
+- A movie is one item, which is its own series in the record: `show_remote_id` is the movie's own ID, so
+  Unlock and Undo Lock find its locks as they find a series'. It has no seasons, so Lock Seasons and Series
+  and Unlock Seasons and Series change nothing of it.
+- A wrong episode, one with no match, a movie with no match, a field that is locked, and one that is empty
+  are left. A title Plex makes up, such as Episode 5, counts as empty.
+- A result counts what it did by kind of item, as "the titles and summaries of 1 series and 13 episodes",
+  because the fields alone read as 14 titles. Where a field was not changed of every item, the result counts
+  each field, as "14 titles and 13 summaries of 1 series and 13 episodes".
+- Each request is preceded by a look at its items, and takes only the fields that are still as planned. A
+  refresh or a person may have changed one since.
+- A lock is kept before the server is asked, and kept again once it is seen. One the server did not take is
+  forgotten after, unless the request was not answered. A run that is killed leaves a lock too many in the
+  record and never one too few.
+- A text that changed between the look and the request is kept as it is then, so Undo Lock reaches it, and the
+  result says so. One that went empty is unlocked again.
+- Each keeping is a new row, and a run forgets the rows it read. So a Lock and an Unlock of one series at the
+  same time leave no lock the app does not know.
+- A row of a run stands for the chosen files of its series or movie. A run keeps the files of a series or
+  movie it could not finish, and what its dry run showed, so a retry of failed rows takes the same.
+- Unlock takes the seasons and the series of the chosen episodes with them only while Unlock Seasons and
+  Series is on, which it is unless a person turns it off. With Keep Other Locks on, a season's or the
+  series' lock of the app's goes once no episode of the series keeps one. With it off, every lock of the
+  seasons and the series goes once the chosen files are every episode Plex has of the series.
+- Plex may show two folders as one series, which the sync gives to one of their titles alone. The episodes
+  then say which locks are the other's.
+- A kept lock whose text differs was changed by a person or another app, because a refresh and a change of order
+  leave a locked text. It stays locked, and the app forgets it. The GUID is no test, since an order change replaces it.
+- A lock is kept by connection, server, item, and field. Another server at the address, by `machineIdentifier`,
+  has items of the same numbers, so its locks are rows of their own, and Undo Lock and Unlock leave them with
+  `LockRefusal::AnotherServer`. They are reached again once that server answers at the connection.
+- A connection that changes, is turned off, or loses its permission ends the run before its next request, and
+  so do three series or movies in a row that fail.
+
+### What Plex does with a lock
+
+Plex 1.43.3, measured 2026-11-25.
+
+- Only an item's own page names its locked fields, in `Field`. No list does, with any parameter, and no
+  filter finds a locked one. `/library/metadata/{k1,k2,…}` gives many pages in one request.
+- `skipRefresh=1` has Plex answer from its database: 100 pages take 30 ms, and 450 ms without it.
+  `excludeElements` leaves out two thirds of the bytes. A lock shows at once.
+- So a dry run costs a request for each 100 chosen episodes that are not wrong, one request after another, with one more
+  for the seasons and the series when they are asked for. 4,120 episodes are 42 requests and about 1.3 s of Plex's time.
+- `PUT /library/sections/{key}/all?type=4&id=…&title.locked=1` locks every item named. It answers 200 and
+  changes nothing for an item of another section or type, or one that is gone. Without `id` it edits the
+  whole section.
+- The title of an item that has none is made up, in the language that is asked for: "Episode 5" in English
+  and "エピソード 5" in Japanese, and the same for a season. A lock keeps the empty title, and no refresh
+  replaces it. Nothing else on the page tells such a title from a real one, so the pages that show one are
+  read in both languages.
+- A refresh that goes on writes a text between two requests 100 ms apart: 9 to 11 of 622 episodes changed
+  between the look and the request. What is locked once a request is answered, it leaves.
+- A request that times out while Plex's database is busy is carried out when it is free, after a read that
+  says the item is not locked. A restart answers 503 and no 404.
+- A lock is the item's. The same show in another library shares its GUID, its order, and its watch marks, and
+  none of its locks.
+- A refresh and a change of order keep a locked title and summary. The GUID, the IDs, Plex's own
+  images, the cast, and the directors change.
+
+## The .plexmatch files
+
+`App\MediaServer\Plexmatch` writes one `.plexmatch` into a series folder, which tells Plex the TMDB
+number of each file so the files keep their names.
+[Write .plexmatch Files](../site/content/manual/metadata-tasks/write-plexmatch-files.md) and
+[Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) are the only
+things that write one, and a scan never does. `PlexmatchReader` is the port, and Plex implements it.
+
+| Class | Does |
+|---|---|
+| `PlexmatchDecider` | Says whether a series gets a file, in which order's numbers, and why not. |
+| `PlexmatchPlanner` | Plans the lines from the episode map and the order's members. |
+| `PlexmatchDisk` | Says whose the file is, and writes, empties, and deletes it through `FileTransfer`. |
+| `PlexmatchRepository` | Keeps `plexmatch_files`: the folder and the hash of the file, its lines, its order, and whether Plex was seen to read it. |
+| `PlexmatchFinder` | Finds the app's file in a folder, also where it came along with a folder something else moved. |
+| `PlexmatchRun` | Writes or removes one series after another, has Plex read each, and puts the watch history back. |
+| `PlexmatchUpkeep` | Rewrites the lines of the files the app renames itself, with their numbers where a rename to an order changes those. |
+| `PlexmatchNumbers` | Says which numbers the app's file gives a series' files, and whether another one is there. |
+| `PlexmatchCarry` | Takes the file along when the app moves a whole series folder. |
+| `PlexmatchLeftovers` | Finds the app's files in folders that hold no video. |
+| `PlexmatchStatus` | Says which files have no line yet, with no server asked. |
+| `PlexmatchWarnings` | Names the media managers that replace the file. |
+
+### Which series gets one
+
+- Plex's own order of the series is read in the run, from its `Preferences`, with its library's
+  `showOrdering` where the series sets none. A line holds the number of that order.
+- A series whose files fit the order in use, or another order Plex lists, gets none. The stored
+  orders and their scores decide, so a listed order the app has not counted gives none either.
+- TheTVDB's Aired order counts as one that fits only for a series that ended. Plex gets no more of
+  TheTVDB's episodes, so the next one of a continuing series would not fit.
+- A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
+  line names. So do two libraries that show the series in different orders.
+- A run that finds a file the episode map has not judged merges the series first, because a trigger
+  after an import runs before the scan that does. It registers the files it was named as well.
+- A file gets a line where one match is sure or a person's, the order lists that episode once, and
+  the file's name says another number. A file that holds two episodes gets none.
+- A line never takes a number another episode's file keeps. Plex would make the two versions of one
+  episode.
+
+### Whose the file is
+
+- The hash of the whole file says. Other bytes are someone else's, and the app then forgets the file.
+  It is read again right before it is replaced, because saving the watch history of a run takes minutes, and
+  so is its record. A run that finds another run of the app wrote it meanwhile leaves it and fails the series.
+  While it is replaced the record holds both hashes, so a run that ends in between leaves the app's file
+  the app's. A link and a file over `PLEXMATCH_MAX_BYTES` are someone else's. The comment line is for people.
+- A removal empties the file, waits until Plex shows each file at its own number, and deletes it. A
+  file Plex was not seen to read stays empty with the state `emptied`, and the next run that refreshes
+  Plex deletes it. A run with *Refresh Series in Plex* off sees no read, so it leaves an emptied file
+  as it is and skips the series with a reason that names the run that deletes it.
+- With the watch history to save, a server that does not answer leaves the file as it is, because an
+  emptied file moves what people watched at Plex's next scan.
+- A written file Plex was not seen to read has `read_owed`, and the next run that asks Plex reads it. It
+  puts the watch history back from the save before the file, because Plex may have read it by itself since.
+- A purge of the title leaves the row with no title, because the file is still in its folder.
+
+### When the series moves
+
+- `MoveFiles` is what moves a series folder, a rename included, file by file. A whole series is one
+  whose every episode keeps its place under one new folder that holds no video. `PlexmatchCarry`
+  puts the file there before the first video arrives, and deletes the old one once no video is left,
+  before any media server is told. Both rows stand until then, so a run that stops partway leaves both
+  folders right, and the next run goes on from there.
+- Where the file cannot be put in the new folder, no file of the series moves. The new folder is looked at
+  again when the series' turn comes. A file someone else wrote there since stays, and the move goes on.
+- A folder that moves by its link takes its file along, and so does one Sonarr or a person moves. The
+  bytes say it is the same file, where the old folder is known to hold none anymore. A copy is someone
+  else's, and so is one while the disk of the original is away, which is when the folder above it is gone or
+  empty. The bytes of an emptied file say nothing, so the series there has to be the one it was emptied for.
+- A file that is not the app's, or holds other lines, stays, as every file the library does not hold does.
+- Where only some episodes move, the file stays and loses their lines.
+- Change Media Location rewrites the folders in `plexmatch_files`.
+- A file in a folder with no video, such as one whose episodes were moved by hand or deleted, is
+  deleted by Remove .plexmatch Files with no server asked. The run looks in its own folders, and for
+  what was left of the series it processes. A run narrowed by an option looks for the latter alone. A folder
+  that cannot be read counts as one with a video, and so do one with a link that leads nowhere and one the
+  library holds a video of, because its disk may be away and leave an empty folder.
+
+### What Plex does
+
+Plex 1.43.3, measured 2026-11-24.
+
+- A line that begins with `#` is skipped wherever it stands, with a hint or an ID in it too.
+- `GET /library/sections/{key}/refresh?path=&force=1` of the series folder takes added, changed, and
+  dropped lines and an emptied file, and refreshes what moved. An idle server shows the numbers within
+  about a second.
+- A file deleted without being emptied is not taken back by a forced scan.
+- A moved file is another item, so `mediaserver_files` is read again before the watch history is put back.
+- Two lines that trade their numbers put the watch state of both files on one. With the save and the
+  restore both files kept theirs.
+- A colon, a hash, quotes, brackets, two spaces, and letters of any script in a name need no escape. A
+  line break does not fit, so such a file gets none.
+- Two files of one episode hinted alike are two versions, and the parts of a split file stay its parts.

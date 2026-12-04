@@ -1,0 +1,16 @@
+#!/bin/sh
+#
+# The first program of the server's launch agent, for Homebrew and the Mac app. macOS names an
+# agent by its first program's file name in Login Items and in its background activity notice,
+# and without a Developer ID that name is all it shows, so this file is called Tabularr.
+#
+# It runs deploy/run-app.sh in its place, in the same process, with the arguments it was given.
+# The path keeps the folder this file was started from, Homebrew's opt link included, which is
+# how run-app.sh notices an upgrade. A start from a shell by a relative path, as `./Tabularr`,
+# resolves from the current folder.
+
+case "$0" in
+    */macos/*) exec "${0%/macos/*}/run-app.sh" "$@" ;;
+    */*) exec "${0%/*}/../run-app.sh" "$@" ;;
+    *) exec ../run-app.sh "$@" ;;
+esac

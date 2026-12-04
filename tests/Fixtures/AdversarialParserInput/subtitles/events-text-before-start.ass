@@ -1,0 +1,3 @@
+[Events]
+Format: Layer, Text, Start, End
+Dialogue: 0,Hello,0:00:01.00,0:00:02.00

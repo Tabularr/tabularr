@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Companion Files",
+  "category": "Files",
+  "description": "Finds files that accompany media, such as images and subtitles, and belong to no episode or track.",
+  "keywords": ["sidecar", "extras", "related"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_file",
+        "field": "parse_state",
+        "operator": "eq",
+        "values": [
+          "Companion"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

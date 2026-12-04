@@ -1,0 +1,226 @@
+/* The tag sync settings and preview dialogs of the Title tags page. Their rows sit on the
+   described modal form grid in modals.css, and the preview's table is a data table. */
+
+.ttag-sync-preview {
+    --ttag-sync-width: 880px;
+}
+
+.ttag-sync-appearance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    width: 100%;
+    margin-top: var(--space-3);
+}
+
+.ttag-sync-appearance > .ttag-custom-color {
+    justify-self: start;
+}
+
+.ttag-sync-appearance .icon-picker-actions {
+    margin-top: 0;
+}
+
+.ttag-sync-when {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+}
+
+.ttag-sync-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: var(--text-caption);
+}
+
+.ttag-sync-inline[hidden] {
+    display: none;
+}
+
+.ttag-sync-inline > [data-combo] {
+    flex: none;
+    width: 130px;
+}
+
+.ttag-sync-hint {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.ttag-sync-hint > p,
+p.ttag-sync-hint {
+    margin: 0;
+}
+
+/* The filter rows span the dialog, flush with the labels. The rows themselves
+   are the shared ones in title-tag-editor.css. */
+.ttag-sync-filters {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+.ttag-sync-filters[hidden] {
+    display: none;
+}
+
+.ttag-sync-summary-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-md);
+    font-size: var(--text-caption);
+    background: var(--bg-elevated);
+    color: var(--text);
+}
+
+.ttag-sync-summary-line > i:first-child {
+    color: var(--success-icon);
+}
+
+.ttag-sync-check {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.ttag-sync-check[hidden] {
+    display: none;
+}
+
+/* The abbreviation option stays enabled while Smart case is off so a save keeps its value.
+   It carries `is-inactive` then. */
+.ttag-sync-case > .ttag-sync-check.is-inactive {
+    opacity: var(--ctl-disabled-opacity);
+}
+
+/* A row whose control runs taller than its label and description keeps a gap under it, so
+   the next row's label does not sit against the end of this control. */
+.ttag-sync-tall-row {
+    margin-bottom: var(--space-6);
+}
+
+/* The Name Preview label sits on the first line inside the preview box, and the hint that
+   takes the box's place when the app has no tags starts on that same line. */
+.ttag-sync-names-row {
+    --modal-form-label-offset: calc(var(--space-4) + 1px);
+}
+
+.ttag-sync-names-row p.ttag-sync-hint {
+    padding-top: calc(var(--space-4) + 1px);
+}
+
+.ttag-sync-names {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+}
+
+.ttag-sync-name {
+    display: contents;
+}
+
+.ttag-sync-name-value {
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+}
+
+.ttag-sync-arrow {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.ttag-sync-name-label {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ttag-sync-example {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.ttag-sync-example .ttag-app-link {
+    margin-right: 0;
+}
+
+.ttag-sync-reapply-check {
+    margin-right: var(--space-4);
+}
+
+.ttag-sync-reapply-warning {
+    flex: 0 0 100%;
+    margin: 0;
+}
+
+.ttag-sync-reapply-warning[hidden] {
+    display: none;
+}
+
+.ttag-sync-caption {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The preview. */
+.ttag-preview-notice {
+    margin-bottom: var(--space-6);
+}
+
+.ttag-preview-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    margin: var(--space-7) 0 var(--space-4);
+}
+
+.ttag-preview-shows {
+    margin-bottom: var(--space-4);
+}
+
+/* The preview's table is a small data table in a bordered box. */
+
+
+.ttag-preview-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ttag-sync-row-note {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+input[data-ttag-preview-rename][type="text"] {
+    width: 220px;
+}
+
+.ttag-preview-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    white-space: nowrap;
+}

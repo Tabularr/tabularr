@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "PQ Transfer",
+  "category": "Video",
+  "description": "Finds video using the PQ transfer characteristic.",
+  "keywords": ["perceptual quantizer", "HDR", "ST2084"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "transfer_characteristics",
+        "operator": "eq",
+        "values": [
+          "PQ"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

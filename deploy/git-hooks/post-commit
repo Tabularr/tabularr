@@ -1,0 +1,8 @@
+#!/bin/sh
+#
+# Restamps the commit after HEAD moves to a new commit.
+#
+# Without it the stamp names whatever commit the tree was on when the hooks were installed,
+# which is a wrong answer rather than a missing one. It also fires for `git commit --amend`,
+# where the hash changes.
+exec sh "$(dirname "$0")/write-commit-stamp.sh"

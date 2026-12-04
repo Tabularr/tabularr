@@ -1,0 +1,114 @@
+{
+    "product": "sonarr",
+    "case": "item-lookup",
+    "product_version": "4.0.19.3007",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The lookup route the sync resolves an external id through. Answers a LIST; ServarrLookupClient reads element 0 and nothing else.",
+    "trimmed": {
+        "/0/images": 4,
+        "/0/genres": 6
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://sonarr.fixture/api/v3/series/lookup?term=tvdb:599293",
+        "query": {
+            "term": "tvdb:599293"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:48:40 GMT"
+        },
+        "body": [
+            {
+                "title": "44.70.91",
+                "sortTitle": "642786",
+                "status": "ended",
+                "ended": true,
+                "overview": "Gbbr Yupoql, ty eovldvse jfrq kmgbbr yupoqlt, yr ovldvsedj rqmk g bruyup ql ftyreo ldvsedj. Qmkm b ruyupoql ftyreo ldvse Jfrq kmg br yupoql ftyr ov dvse, fr mkmgb Ruyu oqlt t reovldv ed frq kmgb ruyupo lt tyre vl vsedjfrq: mgbbruyu oql ftyreovldvsed fr Mkmg B. Yupoqlt ty Eov. 72, 1963. Mgbb uyupoql ftyreo ldvs djf qmkm bbru upo ltft re vl vsedjfr, kmg bruy poq tftyreov dv edjfrq kmg bruyup ql ftyr…",
+                "network": "Ewbj",
+                "airTime": "00:00",
+                "images": [
+                    {
+                        "coverType": "banner",
+                        "url": "/MediaCover/1/banner.jpg?lastWrite=639083419281629895",
+                        "remoteUrl": "https://link.fixture/dortvyg/odyiyryst/599293-z.jpg"
+                    },
+                    {
+                        "coverType": "poster",
+                        "url": "/MediaCover/1/poster.jpg?lastWrite=639083419282229912",
+                        "remoteUrl": "https://link.fixture/uptclpy/kkpeuuy/599293-6.jpg"
+                    },
+                    {
+                        "coverType": "fanart",
+                        "url": "/MediaCover/1/fanart.jpg?lastWrite=639083419283109936",
+                        "remoteUrl": "https://link.fixture/daotsvr/vugvue/jnlvohtg/599293-3.jpg"
+                    }
+                ],
+                "originalLanguage": {
+                    "id": 1,
+                    "name": "English"
+                },
+                "remotePoster": "https://link.fixture/uptclpy/kkpeuuy/599293-6.jpg",
+                "seasons": [
+                    {
+                        "seasonNumber": 0,
+                        "monitored": false
+                    },
+                    {
+                        "seasonNumber": 1,
+                        "monitored": true
+                    }
+                ],
+                "year": 2016,
+                "path": "/fixtures/media/Hdeues/TV-MAIN/62.57.88 (2016) {tvdb-599293}",
+                "qualityProfileId": 7,
+                "seasonFolder": true,
+                "monitored": true,
+                "monitorNewItems": "all",
+                "useSceneNumbering": false,
+                "runtime": 55,
+                "tvdbId": 599293,
+                "tvRageId": 0,
+                "tvMazeId": 1320,
+                "tmdbId": 62881,
+                "firstAired": "2016-02-15T00:00:00Z",
+                "lastAired": "2016-04-04T00:00:00Z",
+                "seriesType": "standard",
+                "cleanTitle": "642786",
+                "imdbId": "tt8174959",
+                "titleSlug": "642786",
+                "folder": "62.57.88 (2016) {tvdb-599293}",
+                "certification": "TV-MA",
+                "genres": [
+                    "Drama",
+                    "Mini-Series",
+                    "Mystery"
+                ],
+                "tags": [
+                    72,
+                    153,
+                    53
+                ],
+                "added": "2022-02-22T13:38:48Z",
+                "ratings": {
+                    "votes": 125590,
+                    "value": 8
+                },
+                "statistics": {
+                    "seasonCount": 1,
+                    "episodeFileCount": 0,
+                    "episodeCount": 0,
+                    "totalEpisodeCount": 0,
+                    "sizeOnDisk": 0,
+                    "percentOfEpisodes": 0
+                },
+                "languageProfileId": 1,
+                "id": 1
+            }
+        ]
+    }
+}

@@ -1,0 +1,305 @@
+/* The selector strip, the selected rows, the action bar, modification states and history
+   actions. */
+
+/* The selector strip sits between the preset row and the list, outside the scroll host, so
+   it never scrolls away. track-editor-selector.js renders its chips and folds the ones that
+   do not fit into their facet's menu, so the facets stay on two lines. */
+.et-selector {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-7);
+    align-items: start;
+    padding: var(--space-4) var(--space-9);
+    border-bottom: 1px solid var(--border);
+}
+
+.et-selector[hidden] {
+    display: none;
+}
+
+/* The lead sits on the first line of chips, centered on a 24px chip. */
+.et-selector-lead {
+    padding-top: var(--space-2);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+/* The facets flow over the strip's whole width, and a facet never breaks. A facet's name sits
+   4px from its first chip and 20px from the facet before it, so each name reads with its own
+   chips. */
+.et-selector-facets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-9);
+    min-width: 0;
+}
+
+.et-selector-facet {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* A chip's type icon takes its own width, not the 18px slot it holds in a track row. */
+.et-selector .chip > .et-type {
+    width: auto;
+}
+
+.et-selector-facet-name {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+/* The Forced and Default icons take the colors a row's flags take when they are on, the gold
+   and the teal, until the chip is pressed. */
+.et-selector-icon--default {
+    color: var(--accent-icon);
+}
+
+.et-selector-icon--forced {
+    color: var(--accent2-icon);
+}
+
+.et-selector .chip[aria-pressed="true"] > :is(.et-type, .et-selector-icon--forced, .et-selector-icon--default) {
+    color: inherit;
+}
+
+/* The tally stands above Clear in a slot of one width, as wide as the longest tally, so a check
+   that turns "No tracks selected" into a count and shows Clear takes no width from the facets.
+   The facets fold their chips into menus to stay on two lines, so a slot that grew would fold
+   them again and move the chip under the pointer. The second row keeps Clear's height while
+   Clear is hidden, so showing it makes the strip no taller. */
+.et-selector-side {
+    display: grid;
+    grid-template-rows: auto var(--ctl-height-sm);
+    justify-items: end;
+    align-content: start;
+    gap: var(--space-1);
+    width: 11rem;
+    white-space: nowrap;
+}
+
+.et-selector-tally {
+    overflow: hidden;
+    max-width: 100%;
+    padding-top: var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    text-overflow: ellipsis;
+}
+
+.et-selector-tally.is-active {
+    color: var(--accent-text);
+    font-weight: 600;
+}
+
+.et-selector-guide,
+.et-selector-hint {
+    grid-column: 2 / 4;
+}
+
+.et-selector-hint {
+    margin: 0;
+}
+
+.et-selector-picks {
+    width: 260px;
+}
+
+/* Narrow gives the facets the whole width. The bar under the list shows the tally and clears
+   the selection, and the preset row's Bulk Select names the strip. */
+@media (width < 960px) {
+    .et-selector {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-6);
+    }
+
+    .et-selector-lead,
+    .et-selector-side {
+        display: none;
+    }
+
+    .et-selector-facets {
+        column-gap: var(--space-6);
+    }
+
+    .et-selector-guide,
+    .et-selector-hint {
+        grid-column: 1;
+    }
+}
+
+/* A selected row takes an accent edge and a faint accent wash. */
+.et-modal .et-track.is-selected {
+    border-color: var(--accent-border);
+    background-image: linear-gradient(var(--bg-selected), var(--bg-selected));
+}
+
+/* How many of a file's tracks are selected, in its heading. */
+.et-file-selected {
+    flex-shrink: 0;
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+    font-weight: 400;
+}
+
+/* A changed keep box takes the modified mark, a 1px border in `--modified`. A changed flag
+   or language field takes it from its component. A track's Modified badge marks the row,
+   so the row has no mark of its own. */
+.et-modal .et-track .et-keep.is-modified {
+    border-color: var(--modified);
+}
+
+/* The action bar sits outside the list's scroll clip so its shadow reaches the footer.
+   It is centered over the rows at the bottom of the scroll region. */
+.et-modal .et-actions {
+    position: absolute;
+    inset-inline: var(--space-9);
+    z-index: 3;
+    flex: none;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--space-9));
+    margin-inline: auto;
+}
+
+/* The buttons without their values fit one line. Each one's popover shows its value. */
+@media (width < 960px) {
+    .et-modal .et-actions {
+        inset-inline: var(--space-6);
+        max-width: calc(100% - 2 * var(--space-6));
+    }
+
+    .et-actions .et-action-value {
+        display: none;
+    }
+}
+
+/* The selection's value on a bar button, such as Japanese or Mixed. */
+.et-action-value {
+    max-width: 12em;
+    overflow: hidden;
+    opacity: 0.7;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The bar's language menu and its Title and Properties popover, on the body. */
+.et-action-languages {
+    width: 280px;
+}
+
+.et-action-panel[data-kind="title"] {
+    width: 380px;
+}
+
+.et-action-panel[data-kind="properties"] {
+    width: 360px;
+}
+
+/* The bar's Move menu. */
+.et-action-move {
+    width: 320px;
+}
+
+/* A row's Select similar tracks menu, opened from its ⋯ button or a right-click. */
+.et-like-entries {
+    width: 300px;
+}
+
+.et-like-guide {
+    margin: var(--space-3) var(--space-5);
+}
+
+.et-action-panel-body {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-6) var(--space-6);
+}
+
+/* The result list: each selected track's current title, struck through, and its new one. */
+.et-action-results {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-2) var(--space-5);
+    padding: 0 var(--space-6) var(--space-6);
+    font-size: var(--text-caption);
+}
+
+.et-action-results > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.et-action-from {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.et-action-to {
+    color: var(--accent-text);
+}
+
+.et-action-from--none,
+.et-action-to--none {
+    font-style: italic;
+    text-decoration: none;
+}
+
+.et-action-from--kept {
+    text-decoration: none;
+}
+
+.et-action-more {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+}
+
+/* The secondary buttons sit together at the start and the last button at the end. */
+.et-action-panel-foot {
+    display: flex;
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+    border-top: 1px solid var(--border);
+}
+
+.et-action-panel-foot > :last-child {
+    margin-left: auto;
+}
+
+/* One flag of the Properties popover: its icon, its name with how many tracks have it,
+   and Leave, On and Off. */
+.et-action-flags {
+    padding-bottom: var(--space-3);
+}
+
+.et-action-flag {
+    display: grid;
+    grid-template-columns: var(--space-9) minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+    padding: var(--space-2) var(--space-6);
+    font-size: var(--text-sm);
+}
+
+.et-action-flag-state {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.et-action-flag-note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-6) var(--space-3) calc(var(--space-6) + var(--space-9) + var(--space-4));
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    cursor: pointer;
+}

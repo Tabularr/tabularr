@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Plex Intro Markers",
+  "category": "Plex",
+  "description": "Finds episodes with Plex intro markers. Plex fills this in once Get Latest from All Plex Libraries runs with Fetch Episode Details on.",
+  "keywords": ["skip", "opening", "media server"],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_entry",
+        "field": "has_intro_marker",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

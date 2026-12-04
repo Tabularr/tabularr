@@ -1,0 +1,147 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\Json;
+use App\MetadataProvider\EpisodeMap\EpisodeMatchState;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderFit;
+use App\Web\Config\Icon;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\EpisodeCompareRow;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The side by side list: the order, the filter by how a file fits, and every file with its episode
+ * there. A file has a list of what it may be, which `app/episode-compare` fills with the order's
+ * episodes when it is opened, because every list would hold the same hundreds. The list of a sure
+ * match waits in a template until Change is chosen. A file a person answered has a list for each
+ * further episode it holds, and Add an Episode gives it one more, so a file that holds two episodes
+ * is answered with both. Each list sends the file's whole answer. A file's name and its proofs
+ * each stay on one line that ends in an ellipsis, with the whole text in the cell's tooltip,
+ * because a person needs to see that a file has proofs, and reads them only when they ask.
+ *
+ * @var int $titleId
+ * Set in Plex opens Set Episode Order in Plex for the series, in the order compared where Plex
+ * lists it, and shows only where a media server offers episode orders for the series.
+ *
+ * @var array{title: string, service: string, provider: string, value: string, lines: list<EpisodeOrderLine>, rows: list<EpisodeCompareRow>, free: list<array{value: string, label: string}>, held: list<array{value: string, label: string}>, answered: bool, setInPlex: bool, wish: string} $compared
+ */
+
+$counts = array_count_values(array_map(static fn(EpisodeCompareRow $row): string => $row->filter()->value ?? '', $compared['rows']));
+$filters = [['', 'All', count($compared['rows'])]];
+foreach ([EpisodeOrderFit::Other, EpisodeOrderFit::Review, EpisodeOrderFit::Missing] as $fit) {
+    $filters[] = [$fit->value, $fit->label(), $counts[$fit->value] ?? 0];
+}
+// A column no row fills gives its room to the rest.
+$shown = [
+    'date'      => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->date !== ''),
+    'orderDate' => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->orderDate !== ''),
+    'proofs'    => array_any($compared['rows'], static fn(EpisodeCompareRow $row): bool => $row->proofs !== []),
+];
+$query = http_build_query(['service' => $compared['service'], 'order' => $compared['value']], '', '&', PHP_QUERY_RFC3986);
+$vals = Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value']]) ?? '{}';
+$entryVals = static fn(int $entryId): string => Json::encodeValue(['service' => $compared['service'], 'order' => $compared['value'], 'entry_id' => $entryId]) ?? '{}';
+?>
+<div class="list-toolbar eo-toolbar">
+    <select class="control control--sm eo-order" name="pick" aria-label="Episode Order"
+            hx-get="/partials/title/<?= (int) $titleId ?>/episode-compare?body=1" hx-trigger="change" hx-target="#episode-compare-body" hx-swap="innerHTML">
+        <?php foreach ($compared['lines'] as $line): ?>
+            <option value="<?= ViewEscape::escape($line->service . '|' . $line->value) ?>"<?= $line->service === $compared['service'] && $line->value === $compared['value'] ? ' selected' : '' ?>><?= ViewEscape::escape($line->name() . ' · ' . $line->sentence()) ?></option>
+        <?php endforeach; ?>
+    </select>
+    <div class="segmented-control segmented-control--sm" role="group" aria-label="Episodes">
+        <?php foreach ($filters as $index => [$value, $label, $count]): ?>
+            <button type="button" class="segmented-control__item" aria-pressed="<?= $index === 0 ? 'true' : 'false' ?>" data-action="episode-compare.filter" data-fit="<?= ViewEscape::escape($value) ?>"><?= ViewEscape::escape($label) ?><span class="segmented-control__count"><?= ViewEscape::escape(CountFormatter::format($count)) ?></span></button>
+        <?php endforeach; ?>
+    </div>
+    <div class="list-toolbar__end">
+        <?php if ($compared['setInPlex']): ?>
+            <button type="button" class="btn btn--sm" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $titleId ?>" data-set-order-wish="<?= ViewEscape::escape($compared['wish']) ?>"
+                    title="Opens Set Episode Order in Plex for this series, with the compared order chosen if Plex has it."><?= Icon::EpisodeOrder->html() ?> Set in Plex…</button>
+        <?php endif; ?>
+        <a class="btn btn--sm" href="/ui/title/<?= (int) $titleId ?>/episode-compare.csv?<?= ViewEscape::escape($query) ?>" download="episodes-<?= (int) $titleId ?>.csv" data-action="episode-compare.export"><?= Icon::Export->html() ?> Export Table as CSV</a>
+    </div>
+</div>
+<?= InlineStatus::html('', attributes: ['id' => 'episode-compare-status', 'role' => 'alert']) ?>
+<div class="data-table-stack data-table-stack--wide">
+<table class="data-table data-table--sm data-table--sticky data-table--stack eo-compare">
+    <thead><tr>
+        <th>File</th>
+        <?php if ($shown['date']): ?><th>Aired</th><?php endif; ?>
+        <th><?= ViewEscape::escape($compared['provider']) ?></th>
+        <?php if ($shown['orderDate']): ?><th>Aired</th><?php endif; ?>
+        <th>State</th>
+        <?php if ($shown['proofs']): ?><th>Proofs</th><?php endif; ?>
+    </tr></thead>
+    <tbody>
+    <?php foreach ($compared['rows'] as $row): ?>
+        <tr data-fit="<?= ViewEscape::escape($row->filter()->value ?? '') ?>"<?= $row->note() !== '' ? ' class="is-warning"' : '' ?>>
+            <td class="data-table__main eo-name" title="<?= ViewEscape::escape(trim($row->number . ' ' . $row->name)) ?>"><span class="eo-clip"><span class="eo-number"><?= ViewEscape::escape($row->number) ?></span> <?= ViewEscape::escape($row->name) ?></span></td>
+            <?php if ($shown['date']): ?><td class="data-table__muted data-table__end eo-date<?= $row->date === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->date) ?></td><?php endif; ?>
+            <td class="eo-episode<?= $row->state === EpisodeMatchState::Sure ? '' : ' eo-episode--choice' ?>" data-label="<?= ViewEscape::escape($compared['provider']) ?>">
+                <?php if ($row->state === EpisodeMatchState::Sure): ?>
+                    <span class="eo-sure">
+                        <?= ViewEscape::escape(trim($row->orderNumber . ' ' . $row->orderName)) ?>
+                        <button type="button" class="btn btn--link" data-action="episode-compare.change" aria-label="<?= ViewEscape::escape('Change what ' . $row->number . ' is') ?>">Change</button>
+                    </span>
+                    <template>
+                <?php endif; ?>
+                    <div class="eo-answer">
+                        <select class="control control--sm eo-choice" name="provider_ids[]" aria-label="<?= ViewEscape::escape('What ' . $row->number . ' is') ?>"
+                            hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>">
+                            <?php foreach ($row->options as $option): ?>
+                                <option value="<?= ViewEscape::escape($option['value']) ?>"<?= $option['value'] === $row->chosen ? ' selected' : '' ?>><?= ViewEscape::escape($option['value'] === 'auto' && $row->state !== EpisodeMatchState::Person && $row->orderNumber !== '' ? 'Automatic: ' . trim($row->orderNumber . ' ' . $row->orderName) : $option['label']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?php foreach ($row->further as $index => $option): ?>
+                            <select class="control control--sm eo-choice" name="provider_ids[]" aria-label="<?= ViewEscape::escape('Episode ' . ($index + 2) . ' of ' . $row->number) ?>"
+                                hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>">
+                                <option value=""><?= ViewEscape::escape('Remove This Episode') ?></option>
+                                <option value="<?= ViewEscape::escape($option['value']) ?>" selected><?= ViewEscape::escape($option['label']) ?></option>
+                            </select>
+                        <?php endforeach; ?>
+                        <?php if ($row->canAdd()): ?>
+                            <button type="button" class="btn btn--link eo-add" data-action="episode-compare.add" aria-label="<?= ViewEscape::escape('Add an episode that ' . $row->number . ' holds too') ?>">Add an Episode</button>
+                            <template>
+                                <select class="control control--sm eo-choice" name="provider_ids[]" aria-label="<?= ViewEscape::escape('Episode ' . (count($row->further) + 2) . ' of ' . $row->number) ?>"
+                                    hx-post="/ui/title/<?= (int) $titleId ?>/episode-match" hx-trigger="change" hx-include="closest .eo-answer" hx-target="#episode-compare-body" hx-swap="innerHTML" hx-vals="<?= ViewEscape::escape($entryVals($row->entryId)) ?>">
+                                    <option value="" selected><?= ViewEscape::escape('Choose an Episode') ?></option>
+                                </select>
+                            </template>
+                        <?php endif; ?>
+                    </div>
+                <?php if ($row->state === EpisodeMatchState::Sure): ?>
+                    </template>
+                <?php endif; ?>
+            </td>
+            <?php if ($shown['orderDate']): ?><td class="data-table__muted eo-date<?= $row->orderDate === '' ? ' data-table__blank' : '' ?>" data-label="Aired"><?= ViewEscape::escape($row->orderDate) ?></td><?php endif; ?>
+            <td class="data-table__end"><?= Badge::html($row->stateLabel(), $row->stateTone(), small: true) ?><?php if ($row->note() !== ''): ?> <span class="eo-note"><?= ViewEscape::escape($row->note()) ?></span><?php endif; ?></td>
+            <?php if ($shown['proofs']): ?><td class="data-table__muted eo-proofs<?= $row->proofs === [] ? ' data-table__blank' : '' ?>" data-label="Proofs"<?php if ($row->proofs !== []): ?> title="<?= ViewEscape::escape(implode(', ', $row->proofs)) ?>"<?php endif; ?>><span class="eo-clip"><?= ViewEscape::escape(implode(', ', $row->proofs)) ?></span></td><?php endif; ?>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
+<template id="eo-free">
+    <?php foreach ($compared['free'] as $option): ?>
+        <option value="<?= ViewEscape::escape($option['value']) ?>"><?= ViewEscape::escape($option['label']) ?></option>
+    <?php endforeach; ?>
+    <?php if ($compared['held'] !== []): ?>
+        <optgroup label="Held by Another File">
+            <?php foreach ($compared['held'] as $option): ?>
+                <option value="<?= ViewEscape::escape($option['value']) ?>"><?= ViewEscape::escape($option['label']) ?></option>
+            <?php endforeach; ?>
+        </optgroup>
+    <?php endif; ?>
+</template>
+<p class="eo-hint">
+    An episode you choose here is yours and stands until you clear it. A file that held it is matched again.
+    When a file holds more than one episode, choose its first episode in its list, and then press <?= OptionName::html('Add an Episode') ?> for each of the others.
+    <?php if ($compared['answered']): ?>
+        <button type="button" class="btn btn--link" hx-post="/ui/title/<?= (int) $titleId ?>/episode-match/clear" hx-vals="<?= ViewEscape::escape($vals) ?>" hx-target="#episode-compare-body" hx-swap="innerHTML">Clear My Choices</button>
+    <?php endif; ?>
+</p>

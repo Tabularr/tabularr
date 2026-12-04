@@ -1,0 +1,2849 @@
+---
+covers:
+  - phpstan.neon
+  - tests/PHPStan/Rules
+  - .php-cs-fixer.dist.php
+  - tools/eslint-rules
+  - web/assets/js/app/css-named-colors.js
+  - web/assets/htmx
+---
+
+# Coding standards
+
+This document holds the engineering standards, which are the rules a human teammate follows
+too. The behavioral rules for an AI agent live in [`CLAUDE.md`](../CLAUDE.md) and
+[`AGENTS.md`](../AGENTS.md).
+
+Every rule here is binding, and most are machine-enforced. The Enforced line names the
+PHPStan rules or tests, and their mechanics, allowlists, and edge cases are documented on the
+rule and test classes themselves (`tests/PHPStan/Rules/*.php`) rather than repeated here. A
+section links a topic doc for depth and history. Section headings are stable anchors that
+code comments and other documents reference by name, so a heading changes only together with
+every reference to it, in one commit.
+`TopicDocReferencesTest` fails the build on a reference to a heading of any topic doc that
+does not exist, and `NoPlanReferencesTest` on a public file that names a plan or a record.
+
+Read this header, then the sections the table below names for what your change touches.
+
+| A change that touches | Reads |
+|---|---|
+| Any code | [Follow the Happy Path](#follow-the-happy-path), [Result Class](#result-class-no-exceptions), [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs) |
+| The schema or a table | [Schema changes](#schema-changes), [SQL & Database Handling](#sql--database-handling), [Schema naming](#schema-naming), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
+| A repository or a query | [SQL & Database Handling](#sql--database-handling), [Database row models](#database-row-models--final-readonly--fromrow), [Casting `mixed` Values](#casting-mixed-values-phpstan) |
+| A setting | [Settings storage](#settings-storage--one-owner-per-key), ["Automatic" settings](#automatic-settings--the-app-sizes-it-for-this-machine), [Caching](#caching--cross-worker-invalidation-appcorecache) |
+| A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
+| The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
+| A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
+| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
+| A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
+| A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
+| A long-lived service | [Caching](#caching--cross-worker-invalidation-appcorecache), [Dependency Injection](#dependency-injection-php-di), [Layers](#layers), [Logging](#logging), [Time measurement](#time-measurement) |
+| A test | [Testing](#testing) |
+| Behavior a website page or a topic doc covers | [Docs that follow the code](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp) |
+
+These rules hold for every change.
+
+- LF line endings, which `.gitattributes` holds. A checkout with CRLF endings breaks the
+  shebang line of every shell script.
+- Type hints on every parameter, return type, and property, and `declare(strict_types=1)` at
+  the top of every PHP file, so a value of the wrong type fails at the call instead of being
+  converted.
+- Class, interface, trait, and enum constants declare the narrowest type their value has.
+  Enforced: `ClassConstantMustDeclareTypeRule`. Global constants have no type declaration.
+- A docblock says what the signature does not, such as a guarantee, a unit, a failure, or a
+  side effect. A docblock that repeats the signature is deleted, and
+  [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs) says how one
+  reads.
+- No full-stack framework. The app is a long-lived worker over SQLite alone, wired by an
+  explicit container, and each need a framework would bundle takes a single library instead,
+  such as PHP-DI for the container and htmx for partial swaps.
+- Output goes through an injected `App\Core\Logging\LoggerInterface`, never through `echo`,
+  `print`, or `var_dump`. Enforced: `NoEchoForLoggingRule`. See [Logging](#logging).
+- Best-effort side work, such as a cache write, a Mercure publish, or a queue-file write,
+  never throws and never interrupts the main task. It is wrapped and logged.
+- A parameter that carries a credential, such as a password, an API key, a JWT, or a bearer
+  token, takes `#[\SensitiveParameter]`, so the value never appears in a stack trace.
+  Enforced: `SensitiveParameterMustBeAttributedRule`. See
+  [Secrets](#secrets--sensitiveparameter).
+
+## Contents
+
+- [No backward-compatibility code](#no-backward-compatibility-code)
+- [Schema changes](#schema-changes)
+- [Follow the Happy Path](#follow-the-happy-path)
+- [Result Class (No Exceptions)](#result-class-no-exceptions)
+- [Casting `mixed` Values (PHPStan)](#casting-mixed-values-phpstan)
+- [SQL & Database Handling](#sql--database-handling)
+  - [Schema naming](#schema-naming)
+  - [Database row models — `final readonly` + `fromRow()`](#database-row-models--final-readonly--fromrow)
+- [Paths — `PathNormalizer` is the single normalizer](#paths--pathnormalizer-is-the-single-normalizer)
+- [Media identity is durable — never auto-delete it](#media-identity-is-durable--never-auto-delete-it)
+- [A library scan fills what it finds — refreshes belong to Scan & Update](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update)
+- [Dependency Injection (PHP-DI)](#dependency-injection-php-di)
+- [Frontend: HTMX and Mercure first](#frontend-htmx-and-mercure-first)
+  - [JavaScript structure (when you must write JS)](#javascript-structure-when-you-must-write-js)
+  - [The browser floor](#the-browser-floor)
+- [Displaying dates & times — `DateFormatter` is the single authority](#displaying-dates--times--dateformatter-is-the-single-authority)
+- [Displaying sizes — `ByteFormatter` is the single authority](#displaying-sizes--byteformatter-is-the-single-authority)
+- [Displaying counts](#displaying-counts)
+- [Mercure (Real-Time Push)](#mercure-real-time-push)
+- [HTMX/API Error Responses Must Be Logged](#htmxapi-error-responses-must-be-logged)
+- [Naming & Structure](#naming--structure)
+  - [Folder boundaries](#folder-boundaries)
+  - [Layers](#layers)
+- [Code style — PER Coding Style 3.0](#code-style--per-coding-style-30)
+- [Spelling — American, identifiers, and prose](#spelling--american-identifiers-and-prose)
+- [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs)
+- [Prose — text the user reads](#prose--text-the-user-reads)
+  - [Alert labels](#alert-labels)
+  - [A confirm that destroys data](#a-confirm-that-destroys-data)
+- [Docs that follow the code — `covers` and `tools/docs-affected.php`](#docs-that-follow-the-code--covers-and-toolsdocs-affectedphp)
+- [Time measurement](#time-measurement)
+- [Testing](#testing)
+  - [Never let the development machine decide what a test covers](#never-let-the-development-machine-decide-what-a-test-covers)
+  - [A gate proves it inspected something](#a-gate-proves-it-inspected-something)
+  - [Mutation testing](#mutation-testing)
+- [External triggers use the HTTP API — never a cross-user CLI shell-out](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out)
+  - [One source of truth for Servarr connections](#one-source-of-truth-for-servarr-connections--never-getenvradarr_sonarr_servarr_)
+- [The public API — `/api/v1` is a contract](#the-public-api--apiv1-is-a-contract)
+- [Commands are argv lists — never `escapeshellarg()`](#commands-are-argv-lists--never-escapeshellarg)
+- [The process environment](#the-process-environment)
+- [The host platform](#the-host-platform)
+- [Media kinds](#media-kinds)
+- [SQLite connections go through `SqliteConnectionFactory`](#sqlite-connections-go-through-sqliteconnectionfactory)
+- [Caching & cross-worker invalidation (`App\Core\Cache`)](#caching--cross-worker-invalidation-appcorecache)
+- [Settings storage — one owner per key](#settings-storage--one-owner-per-key)
+  - ["Automatic" settings — the app sizes it for this machine](#automatic-settings--the-app-sizes-it-for-this-machine)
+- [Task options — three tiers, one owner](#task-options--three-tiers-one-owner)
+- [Task identity](#task-identity)
+  - [Task names](#task-names)
+- [Script tasks — the public set](#script-tasks--the-public-set)
+- [Media Table control state (`MediaControlRegistry`)](#media-table-control-state-mediacontrolregistry)
+- [ProcessOutcome — one resolution + orthogonal effects](#processoutcome--one-resolution--orthogonal-effects)
+  - [File reports — every result says what happened to the file](#file-reports--every-result-says-what-happened-to-the-file)
+  - [Skip reasons — declared on the task](#skip-reasons--declared-on-the-task)
+- [Output-file identity — install through `FileInstaller`, never declare a replacement](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement)
+- [Moving a media file — `FileTransfer` owns every byte](#moving-a-media-file--filetransfer-owns-every-byte)
+- [Scheduling — the scheduler enqueues, it never executes](#scheduling--the-scheduler-enqueues-it-never-executes)
+- [Logging](#logging)
+- [Secrets — `#[\SensitiveParameter]`](#secrets--sensitiveparameter)
+- [Versioning](#versioning)
+- [Custom PHPStan rules index](#custom-phpstan-rules-index)
+
+## No backward-compatibility code
+
+Code carries one way to do a thing: no legacy shim, no deprecated alias, no dual-format reader. A
+`@deprecated` alias, a `LEGACY_*` constant, or a kept-in-case branch is the same debt under another
+name, so delete it and update the callers in the same change.
+
+What an install stores is converted rather than read two ways. "Old rows still carry it" is a
+migration rather than a branch. A reader that accepts two spellings of one value while the old one
+drains never sees it drain, because the branch teaches the old spelling and nothing stops the next
+writer producing it. Convert the rows in a `MigrationStep` and narrow every reader to one value in
+the same change.
+
+From the first public release, people update from an earlier version, and these hold as well:
+
+- A step that shipped in a release is a promise. It is never edited, and a mistake in one is repaired
+  by a new step.
+- No step that a public version needs is deleted, so `MIN_SUPPORTED_VERSION` never rises above the
+  first public release's schema.
+- What other people write against keeps the promises of VERSIONING.md
+  [What a user is promised](VERSIONING.md#what-a-user-is-promised): `/api/v1`, `/hooks/`,
+  `/api/health`, the script tasks' public set, backups, and settings files. A break of one, or of a
+  name the command line takes for a task, is the maintainer's decision and is named under Before You
+  Update.
+- A second version of such a contract, such as `/api/v2` beside `/api/v1`, is the one case where two
+  ways of doing a thing stand together.
+
+Enforced: `ReleasedSchemasTest`, which reads `tools/released-schemas.json`.
+
+## Schema changes
+
+A schema change is a migration, and the recipe has three parts, all in one change:
+
+1. Bump `SchemaMigrator::SCHEMA_VERSION`.
+2. Edit `CurrentSchema` so a fresh database builds directly to the new shape.
+3. Add one versioned `MigrationStep` to `SchemaMigrator::migrationSteps()` so an existing
+   database walks forward.
+
+Steps 2 and 3 are both required, because a fresh install runs only `CurrentSchema` and an
+existing install runs only the steps. Enforced: `SchemaMigrationChainTest` for the gaps,
+`SchemaConvergenceTest` for migrated matching fresh. runtime.db follows the same recipe with
+`RuntimeSchemaMigrator::SCHEMA_VERSION`, `RuntimeSchema`, and a `RuntimeMigrationStep`, and
+`RuntimeSchemaMigratorTest` enforces both halves. The steps and the migration runtime live in
+`App\Core\Database\Migration`, and the schema classes in `App\Core\Database\Schema`.
+
+A step's `describe()` names what Tabularr is doing while the step runs, because the Updating the
+Database page shows it after "Step N of M:" and after "Failed while". It starts with the -ing
+form of a verb and has no closing period, such as "Recording the files a scan could not read",
+and the rest of it follows "Prose — text the user reads". Enforced: `MigrationStepNamesTest`,
+for the steps of both databases and the backup before the first step.
+
+A step that changes the shape of a column, filter, or style preset calls
+`PresetShapeMigration::apply()` with a `PresetShapeChange` class, which every import of a preset file
+calls too. See [PRESET_TEMPLATES.md "A change of shape"](PRESET_TEMPLATES.md#a-change-of-shape).
+
+A step that leaves data for a later run to fill, such as a column that arrives empty, also
+implements `LeavesRefreshOwed`. Each `OwedRefresh` it declares names the run that fills the
+data and says what the data is for. The migrator records it for the libraries it affects, and
+Settings → Libraries offers that run to the user. `OwedRefreshCatalogTest` holds every
+declared preset to `ScanGates`. See
+[HEALTH.md "Owed refreshes"](HEALTH.md#owed-refreshes).
+
+`media_files` is the one table a migration may not widen. It is the append-only backbone,
+where no row is ever hard deleted and a rename or replacement inserts a new row, so a column
+is paid for on every row of a table that only grows. Twelve columns is the shape. A fact
+true of a subset of rows goes in a side table keyed by `media_file_id`, as
+`media_file_trash_entries` does. What happened to a file goes in `media_file_events`, and
+regenerable data goes in the `mediainfo_*` tables or a cache. Enforced:
+`MediaFilesBackboneMustNotGrowRule` on the ALTER, at the line that writes it, and
+`MediaFilesBackboneColumnsTest` on the resulting column list.
+
+A row records one version of a file, so an UPDATE never rewrites its path, name, size,
+modification time, edge hash, or creation time. A file that changes at its own path gets a new
+row, and the old row is soft-deleted as `changed`. An UPDATE writes only `deleted_at`,
+`deleted_reason`, `media_item_id`, and `library_id`, with one exception. A scan or a restore
+fills an edge hash that is NULL, because a file that could not be read when its row was written
+has none, and a stored hash is never rewritten. Enforced:
+`MediaFilesVersionColumnsAreWriteOnceRule`, which allowlists V123's path repair and lets
+`MediaFileLifecycleRepository` fill the hash where it is NULL.
+
+A stored path changes in place in three cases, and each changes how the path is spelled
+rather than which file it names. V63 changed every separator to `/`, V123 repaired paths a
+trim had damaged, and `MediaLocationMover` moves every path under one location to another.
+A rename by a task or the file dialog still inserts a new row.
+
+## Follow the Happy Path
+
+Handle the failure, empty, and edge cases first with early-return guard clauses, then let the
+real work run flat at the top level. Never bury the happy path inside
+`if ($result->isSuccess()) { … }`, and never stack nested `if`s that could each be an early
+return. This is not a never-nest rule, and a loop, real branching, and a single conditional
+are all fine. Consuming a failure into a default (`return [];`) is allowed only after the
+Result was logged, as below.
+
+Enforced: `ResultHappyPathBuriedRule`, `DeepNestingGuardClauseRule`.
+
+---
+
+## Result Class (No Exceptions)
+
+Errors are values. Full patterns, examples, and the enforcement architecture (including why
+auto-logging from `__destruct()` is rejected): [`RESULT_FLOW.md`](./RESULT_FLOW.md).
+
+- Every `Result` is logged before it dies. Log at the point where you inspect it, with
+  `$this->resultHandler->log($result, __METHOD__)`, which is idempotent, so log-then-propagate
+  is safe and normal. Whoever finally consumes a result logs it before discarding it. Never
+  drop one on the floor, and never swallow a failure into a default without logging first.
+  When translating across layers, `->withCause($inner)` folds the inner message into the outer
+  log line.
+- Never throw, and return `Result` up the chain. A third-party or engine exception is caught
+  at the adapter class that wraps the library and translated to a `Result::*Failure()`. An
+  exception never crosses one of this project's layer boundaries, and a `catch` never
+  swallows one. Three kinds of `throw` are sanctioned, each on the rule's allowlist with its
+  reason:
+  - A fatal bootstrap failure, such as an unreadable `config.json`.
+  - A `LogicException` tripwire on a path a test or a rule already keeps unreachable, such
+    as `SettingsRegistry::default*()` on an unregistered key.
+  - The SQLite wrapper classes, which keep the throwing contract of the extension they
+    replace, and `MainDatabasePermit`, which refuses an open as an unopenable file does.
+- Use the subtype factories (`Result::databaseFailure()`, `::commandFailure()`, …) rather than
+  the generic `failure()`. Build a success with the typed factories
+  (`successWithArray/Int/Object`).
+- `Result` is generic, so always annotate the payload: `@return Result<T>`, or `Result<null>`
+  when there is no payload. A failure is `Result<never>` and fits any producer. One unwrap
+  method exists, `getValue()`, and there are never per-type getters.
+- Check `isFailure()` or `isSuccess()` before `getValue()`, and never use a `Result` in a
+  boolean context. `getValue()` on a failure fires an `E_USER_WARNING` tripwire.
+- Log levels are the `App\Core\Models\LogLevel` enum rather than strings, and the factory
+  defaults cover almost every call.
+- A severe failure surfaces to the user at an output boundary, meaning a task, a controller, or
+  a command, and is never dropped.
+
+JSON data uses `Json::encodeValue()`, and an encoding failure stops the write with a failure
+Result. Log text and every answer, header, and notification use `Json::encodeDisplayValue()`,
+which writes a byte that is not UTF-8 as U+FFFD. A path the app reads back, in a column, a file of
+its own, or a message to its own child, uses `Json::encodeStored()` and `Json::decodeStored()`,
+which keep its bytes. Those bytes never leave the app as JSON, and a path that names a file never
+uses replacement encoding. JSON decoding uses `Json::decodeValue()` and checks its error text, and malformed
+JSON we stored ourselves is logged before a caller uses an empty fallback.
+Enforced: `JsonEncodeMustUseJsonRule` and `JsonDecodeMustUseJsonRule`, with the reasoned
+adapter boundaries and frozen migration steps listed on each rule class.
+
+JSON that a request carries inside a form field, a query parameter, or a pasted file is decoded
+with `App\Core\Http\RequestJson`, which holds that second decode to the memory and member limits
+of the request body it came in, so a route or the service it hands the text to never decodes it
+with `Json` itself. docs/SECURITY.md "Request bodies" has the limits.
+Enforced: `RequestInputMustUseRequestJsonRule`, which follows a value read from a request through
+variables, lists taken apart into variables, calls, arguments given by name, text properties, text
+return values, and `strtr()` and its kin, and whose class docblock says what it does not follow.
+
+Enforced: `ResultMustBeHandledRule`, `ResultMarkHandledOutsideHandlerRule`,
+`ResultGetValueRequiresSuccessCheckRule`, `ResultNotUnwrappedInBooleanContextRule`,
+`ResultNotCheckedAfterAssignRule`, `ResultFailureMustUseSubtypeHelperRule`,
+`NoThrowOutsideBootstrapRule`, `NoCatchWithoutResultTranslationRule`, plus `#[\NoDiscard]` on
+every factory.
+
+---
+
+## Casting `mixed` Values (PHPStan)
+
+PHPStan flags bare `(int)`/`(string)` on `mixed`. Fix order:
+
+1. When the shape is known, which covers this project's API contracts, DTOs, and value
+   objects, fix the type at the source with a precise annotation
+   (`array{id: int, name: string}`), and no cast is needed.
+2. When the value is unknown or untrusted, such as a raw `json_decode` or an
+   external payload, use `App\Core\Utils\Cast` (`toInt`, `toString`,
+   `toPositiveIntOrNull`, …).
+
+Never replace a flagged cast with another bare cast. `Cast` is for untrusted input alone, and
+a value from this project's own SQLite rows uses `RowCast` inside `fromRow()` or a Builder,
+never at a call site.
+For request parameters use the typed `Request` accessors (`getIntQuery()`, `getStringInput()`,
+`getRouteId()`, `*OrNull` variants) instead of hand-wrapping `Cast`.
+
+---
+
+## SQL & Database Handling
+
+Datetime storage is UTC instants with local presentation. A DB column that represents an
+instant (`created_at`, `queued_at`, `last_run_at`, …) uses canonical naive-UTC text
+`Y-m-d H:i:s`, which matches `CURRENT_TIMESTAMP`, and is written via
+`App\Core\Utils\DbClock::now()` or `fromTimestamp()` rather than `date()` or a local-time
+`DateTimeImmutable`. Never mix text shapes, meaning naive, `...Z`, and offset, in one column,
+because that breaks lexical chronological ordering. Normalize an external instant with
+`DbClock::normalize()` at the adapter boundary. A calendar date (`release_date`) and a
+source-owned string (`encoded_date`) keep their source representation. A log timestamp is
+different, and uses the configured timezone with an explicit offset (see
+[Logging](#logging)).
+
+A statement error is never swallowed.
+
+- `prepare() === false` means the SQL is invalid. Log at error level with `lastErrorMsg()` and
+  return `Result::databaseFailure(...)`, never `null` or `[]` as if it were "no rows".
+  Enforced: `SqlitePrepareErrorMustBeLoggedRule`.
+- Distinguish the error classes. `SQLITE_BUSY` and `LOCKED` retry with backoff via
+  `SqliteStatementRunner` and `SqliteRetryPolicy`, and a retry loop is never hand-rolled.
+  `SQLITE_READONLY` and a permissions error are permanent and surface
+  `SqliteBusyRetry::formatUserError()`. Anything else is a bug and a loud
+  `databaseFailure`.
+- Always use prepared and bound statements, and never `query()` or `exec()` with an
+  interpolated value, however trusted. An `IN (...)` test is `SqlFragment::inList()`, and a
+  bare run of placeholders is `SqlFragment::placeholders()`, or `SqlFragment::positional()`
+  for `?`. One `SqlPlaceholderAllocator` serves every run in a statement, because two
+  allocators both start at `:v1` and one binding replaces the other with no error. A
+  placeholder loop is never hand-built.
+- `finalize()` every `SqliteResultSet` and free the statements, because a long-running worker
+  otherwise leaks handles and WAL locks.
+- Schema changes go through `SchemaMigrator` alone, per the recipe at the top, with no ad-hoc
+  `ALTER TABLE`. An idempotent `CREATE TABLE IF NOT EXISTS` is sanctioned only for a cache
+  table.
+- `VACUUM` is weekly and never opportunistic. It exclusive-locks the whole database file, so
+  it runs from the Optimize Databases schedule and from the Settings → Database button, and
+  never after a library add or remove, a scan, a purge, or a large ingest. See
+  [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes).
+- Multi-statement writes go in a transaction (`SqliteTransactionRunner`).
+- Repository reads go through `SqliteStatementRunner`, with no hand-rolled `fetchArray()` loop.
+  Enforced: `NoRawFetchArrayInRepositoryRule`.
+- `fetchOne()` owns the `LIMIT` on the statement it runs. It appends its own `LIMIT 1`,
+  so SQL that arrives with a top-level one is refused with a `databaseFailure` naming the
+  rule, before anything is prepared. Two of them is `LIMIT 1 LIMIT 1`, which SQLite reports
+  at prepare time only, and a caller that answers a read failure by declining to act then
+  holds a guard that never fires. A `LIMIT` inside a subquery is untouched.
+  Enforced: `FetchOneMustNotIncludeLimitRule` statically, `SqlLimitClause` at runtime.
+- A pre-flight that protects data fails closed. A guard deciding whether a destructive
+  or bulk action proceeds refuses that scope when its query fails, and logs the failure at
+  error level. A database that cannot answer is not an answer of "small enough". The guard
+  also gets an integration test running its real query against SQLite, because every caller
+  stubs the repository and a stub proves nothing about the SQL.
+- A read over a library-sized table is bounded, and binding its parameters is not what
+  bounds it. `fetchAll()` and `fetchColumnList()` materialize every row, and over
+  `media_files` and friends (see `SettingsRegistry::LIBRARY_SCALED_TABLES`) that is
+  hundreds of thousands of rows against a 256 MB web tier. Bound it with a top-level
+  `LIMIT`, an `=` or `IN` on a column `SettingsRegistry::ROW_IDENTIFYING_COLUMNS` lists, or a
+  bare-aggregate projection. `library_id` and `connection_id` are not on that list, because
+  one library or one connection holds a large share of the rows. Otherwise stream it
+  with `fetchUntil()` and keep only what you need. A read that is bounded by
+  something the SQL cannot show, such as a PHP-side count guard or a projection so narrow the
+  whole library fits, says so with `/* bulk-read-allow */` and the number.
+  Enforced: `BulkReadMustBeBoundedRule`. This rule is about the size of a result, and
+  `QueryPlanAuditor` is about the shape of a plan. Both out-of-memory failures seen in
+  production planned as clean index seeks.
+- The media-table query builder is parameterized: value-carrying conditions are
+  `SqlFragment`s, `build*` returns `BuiltQuery` (sql + bindings). Never reintroduce
+  hand-quoting, and only a validated list of integer IDs stays inlined, for the
+  bound-parameter limit.
+  Enforced: `MediaQueryMustBindValuesRule`.
+- A media table field key such as `general.extra` is stored user data, and it never follows
+  its column. Presets, tag rules, sort links, filter URLs, and rename templates store it. A
+  column rename adds one entry to `MediaFieldColumns`, and every SQL generator a field key
+  drives reads the column through `MediaColumnReferenceCatalog::physicalColumn()`, qualified
+  by its table or alias. SQL that names a column itself, such as a calculated field, a
+  writer, or the query builder's own joins, changes with the rename step as before.
+  Enforced: `MediaFieldColumnsTest` for the published keys and the schema,
+  `MediaFieldColumnsRenameDrillTest` for the generators.
+- A value is bound and an identifier is quoted, and nothing else is interpolated into a
+  statement. `str_replace("'", "''", ...)` is the fingerprint of the third thing, which
+  is hand-escaping a value into a literal, and it is refused anywhere in `App\`.
+  A table, column, alias, or index name cannot be bound, because SQLite has no
+  placeholder for a name, so it goes through `SqlIdentifier::quote()`. That returns a
+  `SqlIdentifier`, so a name quoted once carries the guarantee in its type wherever the
+  SQL is assembled, and a name it refuses becomes an identifier no schema can hold,
+  which fails the `prepare()` with `no such table: sql identifier refused` rather than
+  running.
+  Enforced: `MediaQueryMustBindValuesRule` for the escape and
+  `SqlInterpolationMustBeIdentifierOrFragmentRule` for the hole. The second reads the
+  SQL argument of every statement-runner and `SqliteConnection` call, and a placeholder
+  run built through `SqlFragment` is a hole it accepts. A statement it cannot read through,
+  which is one assembled in a variable, says why at the site with
+  `/* sql-identifier: <where it was validated> */`. That is a comment to SQLite as well
+  as to a reader, in the idiom `/* bulk-read-allow */` already uses.
+
+### Schema naming
+
+App-owned table names are plural snake_case nouns. Name a table for its rows, including
+side tables and runtime tables. `people` is an irregular plural. SQLite's internal tables
+and generated full-text search tables follow SQLite's naming instead.
+
+A table's name starts with its family, the entity its rows belong to, and then says what a
+row is. A family is the singular of its parent table, such as `media_title` for
+`media_titles`, or a name `SchemaNamingTest` lists with one sentence.
+
+An entity of two words is written as one word, as `mediamanager`, `mediaserver`,
+`mediainfo`, and `metadataprovider` are. The separator marks a subtype, so `media_manager`
+would read as a part of media.
+
+A family is never a service or a brand, because another service may join it. A file format
+is an entity of its own, as `nfo` and `plexmatch` are. A family may span both files, and
+what a loss costs decides the file, as DATABASE.md "Two files" says.
+
+| A row is | The name |
+|---|---|
+| Work that must still be done | `<family>_owed_<what>`, as `mediaserver_owed_reads` |
+| A source's answer that it holds nothing | `<family>_absences` |
+| A person's decision | `<family>_choices` |
+| A stored answer the app can make again | `cache_<what>` |
+| Part of one run | `job_<what>`, gone with the run |
+| Kept past the run | `task_<what>` |
+
+`jobs` holds the runs, `job_listed_files` every file of a run, and `job_files` the files
+with details. A column that holds another service's ID starts with `remote_`. The IDs every
+service issues, `tmdb_id` and `tvdb_id`, keep their names. A column that names another
+table's key is that table's singular and the key's name, as `connection_id` and
+`connection_config_key` are.
+
+A soft-deleted row has a nullable `deleted_at` instant. `is_archived` and `revoked_at`
+describe different states and keep those names. Columns that store JSON end in `_json`,
+including encoded arrays and objects. A column holding comma-separated text or a setting
+value that may have several formats is not a JSON column.
+
+An app-owned enumerated value uses `kind`, or a qualified name ending in `_kind` when the
+subject needs to be explicit. A column that mirrors a `config.json` key keeps that key's
+spelling. A column that mirrors a field or vocabulary owned by an outside format keeps
+the source name when translation would hide the field it represents. Examples are
+`connections.type`, `library_paths.media_type`, and MediaInfo's `scan_type` and
+`release_type`. A source value copied into a canonical app field does not exempt that
+canonical field.
+
+`SchemaNamingTest` builds both fresh database schemas and inventories the names against
+these rules. It fails a table outside every family, a family no table uses, a retired word
+such as `pending` or `probes`, and a service's name in a table or column. It reads the
+JSON columns from the schema, and fails a column that code writes `Json::encode*()` output
+into without the suffix. Its violation list is empty, so a step that adds a name outside
+these rules fails the test.
+
+### Database row models — `final readonly` + `fromRow()`
+
+A row that crosses the repository boundary becomes a typed model, which is the single place casting happens:
+
+- `final readonly` class, promoted constructor properties, static `fromRow(array $row): self`
+  casting each column via `RowCast`. No getters that just `return $this->x`.
+- Incremental assembly uses a dedicated mutable `*Builder` whose `build()` returns the
+  immutable model, so the object that escapes is never mutable.
+- No `(int)` or `Cast::` on a DB-row value at a call site, because a caller reads typed
+  properties.
+- Do not pay for a model you do not use. An existence check, a count, a scalar, an ID list,
+  and a narrow repo-internal projection stay model-free, as a `Result<int>` or an annotated
+  shape.
+- Sanctioned mutable exceptions (documented, not converted): key-value stores (`app_settings`),
+  `MediaTableRow`'s dynamic bag, processing-pipeline state (e.g. `SrtLine`, `ScanState`),
+  accumulators.
+- MediaInfo is read as a typed `MediaInfoRecord`, through `MediaInfoService` for a task's
+  file or `MediaInfoRepository::findRecordByMediaFileId()` by ID, and never decoded from
+  stored JSON at a call site. The raw row readers on `MediaInfoRepository` serve the file's
+  MediaInfo dialog alone.
+
+
+---
+
+## Paths — `PathNormalizer` is the single normalizer
+
+Path identity decides the `title_path` natural key, the per-path locks, and scan
+reconciliation, so `App\Core\Utils\PathNormalizer` is the only normalizer. It has two
+intents, kept separate:
+
+- The canonical storage form is `normalize($path)`: forward slashes, trailing slash
+  stripped, and case-preserving. It is what the DB stores, so a normalized string equals the
+  stored one. `isDescendantOrSelf()` and `pathsOverlap()` build on it.
+- A path that names something on disk is used exactly as given. A name may begin or end with
+  a space or end with a dot, so no layer between the walk and the database trims one, and
+  `normalize()` does not either. Text a person typed into a field is trimmed by the code that
+  reads the field. `isBlank()` is the test for an entry that names nothing, which is the one
+  case `normalize()` answers with the empty string.
+- Filesystem equality is `equalsOnDisk()`, `isAncestorOrEqualOnDisk()` and `onDiskKey()`, which
+  also case-fold on a case-insensitive filesystem. They answer "same file on disk?" and key a
+  path-keyed map, and are never used for a stored value, because the fold is lossy.
+- Presentation is `forDisplay()` and `displaySeparator()`, which give one separator style
+  throughout, decided by the path's own root, so a drive letter or a `\\` UNC takes `\` and
+  anything else takes `/`, and never by the host. The canonical form joins with `/`, so a
+  Windows path reaches a view spelled two ways at once
+  (`C:\ProgramData\Tabularr/logs`). The rewrite is one-way, because `\` is a legal POSIX
+  filename character, so a `/`-rooted path is never touched. It is display only: what is shown
+  never becomes what is stored, compared, submitted, or put in a `data-*`.
+
+No view formats a path itself. Views take one of two helpers from
+`partials/_path-display.php`: `$showPath()` for a media path, which goes through
+`Web\Presenters\PathDisplay`, applying the `ui.path_display` choice and then `forDisplay()`,
+or `$showHostPath()` for a path on the machine running the app, meaning a log, database, or
+backup directory, which is never mount-translated and takes `forDisplay()` alone.
+`client-paths.js` mirrors both for the JS-built surfaces.
+
+Mount topology is configuration, not code: `path_mappings.client_mounts` plus the explicit
+`path_mappings.client_filesystem` in config.json, which becomes a `MountMap` applied through
+the injectable `MountMapResolver`. Never infer the client filesystem from slash direction: Windows accepts
+both separators and canonical storage uses `/`. Never a compiled-in mount constant.
+
+Enforced: `SinglePathNormalizerRule` reserves `normalize(string $path)` and rejects the
+canonical trim and slash expression, with or without the whitespace `trim()`, wherever it
+appears: an aliased helper, a closure, a view partial, and top-level code alike.
+
+---
+
+## Media identity is durable — never auto-delete it
+
+The identity chain (`media_titles → media_volumes → media_entries` + `media_entry_items` →
+`media_items`) is kept indefinitely, because file records come and go and identity does not. That is what
+makes history and self-healing (a returning file reconnects to the *same* item ID) work.
+
+- Never delete an identity row as a side effect of a scan, a missing file, or a library or
+  path removal. Those soft-delete `media_files` and keep `media_item_id`, and only the
+  regenerable `mediainfo_*` and `mediamanager_files` data is purged.
+- One path deletes identity, and that is the explicit user-confirmed purge in
+  `LibraryDataPurger`: `purgeByPath` and `purgeByLibrary`, and the narrower sets
+  MEDIA_IDENTITY.md lists under "The one destructive path".
+- Resolve identity rather than recreating it. A new file goes through `resolveMediaItemId()`,
+  which finds or creates by `title_path` plus season and episode.
+- The mkvmerge metadata cache in `runtime.db` is disposable and touches no identity.
+
+Enforced: `IdentityDeleteMustUsePurgerRule` (the `deleteOrphaned*()` methods are callable only
+from `LibraryDataPurger`), `MediaFileRepositoryCleanupTest` (no per-scan purge of
+orphaned titles exists).
+
+[`MEDIA_IDENTITY.md`](./MEDIA_IDENTITY.md) has the full model, the cleanup-path matrix, and the
+self-healing walkthrough. Read it before changing scanner, cleanup, or purge code.
+
+---
+
+## A library scan fills what it finds — refreshes belong to Scan & Update
+
+A plain `library-scan` fills in everything the items it finds need, from every source,
+and asks no source again about what that source already answered. A scan that finds nothing
+new and holds no unanswered record does no remote work at all, not a little and not one cheap
+query per library path.
+
+- Fill a new item in the scan that finds it: media managers, media servers, Lidarr, metadata
+  providers, and name matching. Leaving any of it to Scan & Update is the violation.
+- Scope that work to `ScanState`'s changed-title ledger (`noteChangedTitlePath()` and
+  `getChangedTitlePaths()`) and to records of earlier fills that got no answer, never to the
+  scanned directories. A fast-path hit writes nothing to the ledger.
+- A fill that cannot finish, because a service is down, a server has not scanned yet, or the
+  matcher is waiting on another source, writes a record that the next scan covering its title
+  works and the answer deletes.
+- A scan over selected paths reads nothing outside them, from any media server, media manager,
+  or metadata provider, in any pass, and moves no bookmark that stands for more than its own
+  titles, except that it reads each library whose every path it holds as a scan of every library
+  does. Hand scan work to a server, a manager, a provider, or the change feed only through the
+  scan's `ScanFence` or a `ScanPaths` it selected, never as plain paths, and build a fence over
+  selected paths only in scan code. Enforced: `ScanWorkStaysInsideItsPathsRule`,
+  `ScopedScanStaysInsideItsPathsTest`. See LIBRARY_SCAN_CONTRACT.md "A scan over selected paths
+  stays inside them".
+- Only the `force*` gates ask a source again about what it answered, which is what makes
+  [Scan & Update](../site/content/manual/system-tasks/scan-update.md) the refresh. Adding
+  library-wide work behind a `populate*` gate is the violation.
+- An empty scope skips the work and never a planned phase bracket. The runtime `ScanPlan`
+  predicts phases from the gates plus usable connection availability. A connected phase
+  missing its `beginPhase()` and `endPhase()` pair strands the bar short of 100%, and an
+  unavailable provider is omitted from both the plan and the execution.
+
+The tell for a violation is a query scoped to the scanned directories rather than to what
+changed. `findTitlesNeedingSync($dir)` reads like "titles that need work here", but a title
+that can never sync stays in its result set permanently, so it means "every title that has
+ever failed, again, every run". On a library of 136,000 files with no changes, a scan then
+takes about 10 minutes instead of about 12 seconds.
+
+Enforced: `ScanEnrichmentRunnerTest`, `LidarrArtistResolverTest`. Full rationale, the measured
+breakdown, and the "am I allowed to add this?" checklist:
+[`LIBRARY_SCAN_CONTRACT.md`](./LIBRARY_SCAN_CONTRACT.md). Read it before adding work to the
+scan path.
+
+---
+
+## Dependency Injection (PHP-DI)
+
+- Never write `new ClassName()` for anything with injectable dependencies, and use
+  constructor injection through the container. `new` is fine for a value, meaning a class
+  whose instance properties are all readonly and whose class-typed constructor parameters
+  are values too, and for an enum or an engine object such as `SQLite3`. An interface or a
+  class holding mutable state is a service. Enforced: `NoNewOfInjectableClassRule`, with
+  `*Factory` classes and the composition code allowlisted, because building products is
+  their job.
+- `Bootstrap` is the composition root, and only the entry-point scripts (`bin/*.php`,
+  `web/index.php`) and `WebKernel` may touch it. Anywhere else it is a service locator.
+  Enforced: `NoBootstrapUsageOutsideEntrypointRule`.
+- Definitions live in per-domain providers (`App\Kernel\Definitions\*Definitions`), grouped
+  mechanically by the defined class's top-level namespace. Prefer autowiring, meaning no entry
+  at all, and write an explicit entry only for a scalar, an interface choice, a
+  factory-produced value, or a deliberate singleton memo. Write that as
+  `X::class => DI\autowire()` rather than a constructor-mirror closure. Never memoize
+  `definitions()`, because the closures carry `static` singleton memos that have to be fresh
+  per container build. `__DIR__` in a moved closure resolves to the new file, so verify a
+  path-derived definition in the browser. Enforced: `DefinitionProvidersTest` for the committed
+  key fixture and the absence of duplicate keys, and `ContainerDefinitionsResolveTest`.
+- A factory is stateless with explicit dependencies. Collaborators are injected
+  `private readonly`, and a per-call value is a `create*()` argument rather than `set*()`
+  state. Never inject the container (`NoServiceLocatorInjectionRule`). The one exception,
+  runtime class resolution from a registry, holds PSR-11, is confined to one adapter, and is
+  added to the rule's allowlist with a comment rather than an inline ignore.
+- A task is a thin wrapper that injects the core service and delegates to it.
+
+---
+
+## Frontend: HTMX and Mercure first
+
+- Default to HTMX for data loading, forms, and partial refreshes, and prefer a server-rendered
+  HTML partial over JSON with client-side rendering. Ask whether HTMX can do this before
+  writing JS.
+- Nothing polls, and Mercure pushes instead. There are three sanctioned exceptions:
+  1. The hub-down fallback, a slow poll gated on `isMercureLive()` being false, as in
+     `media-table-scan.js` and `task-monitor.js`. A new fallback follows that pattern and
+     never polls while push is delivering.
+  2. The log tail (`log-tail.js`, driven by `settings-logs.js` and `task-log.js`), which
+     polls while Follow is on and the tab is visible, stops on a 404, and backs off on errors. The data it follows
+     is the log itself, and `MercurePublisher` logs its own failures, so a push per append
+     would be a feedback loop. Do not turn it into a push.
+  3. The memory panel (`widgets.js`), which refreshes every 5 seconds while it is open and
+     the tab is visible. The topbar figure arrives through Mercure when the total moves by
+     1 MB, and a push for the full breakdown would cost a producer running while nobody
+     looks, so a closed panel costs nothing.
+- JS is reserved for what HTMX/Mercure can't do (column-resize math, virtual scroll,
+  range-select, modal lifecycle).
+- An HTMX response handler acts only on the request its own element issued. Lifecycle
+  events bubble, and `hx-target`/`hx-indicator` are inherited, so a handler on a form or a
+  modal hears every `hx-*` element nested inside it. Ask `isOwnHtmxRequest(elt, event)`
+  (`app/htmx-origin`, the single authority) before settling anything. Skipping it never
+  errors, and acts on someone else's response instead, such as a dialog closing on its own
+  live validation probe. A modal form's save goes through the `settings.settle-modal-form`
+  action (`app/settings-editor-core`), never a hand-rolled response handler, and
+  `tests/js/settings-modal-lifecycle-contract.test.js` fails the build on both. When a
+  nested control must not inherit the form's own wiring, say so with `hx-disinherit`.
+- Escape belongs to `app/escape-layers`, the single authority. A surface Escape backs out
+  of, such as a modal, a popover, a menu, an inline edit, or the detail panel, calls
+  `pushLayer({element, dismiss, returnFocus})` when it opens and releases the layer in the
+  one function that closes it. One `window` capture listener closes the topmost layer and
+  consumes the press, so a module never listens for the key, never checks whether a confirm
+  dialog is up and never stops propagation to protect the surface underneath. A layer whose
+  close asks first, as a discard prompt does, keeps its layer until it really closes. A state
+  of the page such as quick select mode is a `background` layer, under every surface, and a
+  surface nobody asked for, such as a hover tooltip, is `passive` and never takes the press.
+  A test of a layer presses the key on the focused element with a competing `document`
+  listener in each phase, because an isolated test passes while the real page fails.
+  `tests/js/escape-ownership-contract.test.js` fails the build on any other module that
+  names the key.
+- A control's behavior is never an `on*=` or an `hx-on` attribute. Both are refused by the
+  Content Security Policy, and the grants that would admit them admit an injected script too.
+  Give the control `data-action="namespace.verb"` and register the behavior with
+  `registerActions()` in the module that owns the partial. `app/actions` has the attribute
+  per event, and the action reads what it needs off the element through `data-*` rather than
+  from arguments in markup. `ViewsCarryTheCspNonceTest` fails the build on an attribute and
+  `ViewActionsAreRegisteredTest` on a name nobody registered, which is the failure worth
+  catching: an unregistered action renders, takes the click, and does nothing.
+- A partial never carries an executable inline `<script>`, whatever nonce it is given. The
+  nonce is minted per request and the page's policy names the one that page was served with,
+  so a script inside a partial fetched later carries one the policy has never heard of and is
+  refused. Put the code in the module that owns the partial and start it with a
+  `data-on-mount` action. A `type="application/json"` data block is fine, because the browser
+  never runs one. Read it with `JSON.parse(element.textContent)`. A page or a layout may
+  carry an inline script, because it is rendered as one document with its own nonce.
+  `ViewsCarryTheCspNonceTest` enforces the split.
+- The same holds for HTML a controller builds. A response is not a document, so the policy
+  refuses a script in it as it refuses a partial's, and the request still reports success.
+  Send the value as data on an element swapped out of band, and let the module that owns it
+  apply it, the way `#settings-applied-theme` and `app/theme-switch` carry the theme.
+  Enforced: `ResponsesCarryNoInlineScriptTest` (tokenizes the PHP outside `src/Web/Views`).
+- An `hx-include` names a container, never a bare input. htmx resolves the selector against
+  the whole document rather than the element's subtree, so `input[name='page_size']` also matches
+  the identically-named input on the page behind an open modal or in another swapped-in
+  partial, and the request goes out carrying the parameter twice, reading correctly only by
+  the accident of which duplicate the parser keeps. Scope it, as in
+  `#tmr-per-page-combo input[name='page_size']`. Every comma-separated component starts with
+  an ID, a class, or one of htmx's element-relative keywords
+  (`closest`/`find`/`next`/`previous`/`this`), and an attribute selector may follow an
+  anchor as a descendant but never lead. Prefer naming the bar itself and letting htmx
+  collect what is inside it, because a list of siblings by ID has to grow with every new
+  filter, and a forgotten one drops that filter from the request.
+  Enforced: `HxIncludeMustTargetAContainerTest` (scans the view sources).
+
+### JavaScript structure (when you must write JS)
+
+JS is native ES modules under `web/assets/js/app/`, loaded through the PHP-generated import
+map in `layout.php` and cache-busted with `filemtime`. There is no bundler and no build step.
+
+- One concern per module, named for its domain, and never a catch-all file. Length is a
+  prompt to look for a second concern rather than a limit. A module past about 600 lines
+  is checked for one, and a module whose single concern is large stays whole.
+- `import` and `export` only, with no implicit global. Only `main.js` publishes the
+  `window.mediaUi` bridge, and a module keeps its own functions in module scope rather than
+  on `window`. The other `window` globals are diagnostics hooks (`mediaUiDiagnostics`,
+  `mediaUiLiveLogs`, `mediaUiTablePerf`), the `appState` handle, and the fetch guard, and a
+  new one needs the same kind of reason. There are no circular imports, and a shared piece goes
+  in a base module. A module whose actions need two others that cannot import each other gets
+  an `*-actions.js` of its own, which is what `builder-actions.js` and
+  `task-monitor-actions.js` are.
+- The CSRF token is read through `csrfToken()` in `app/csrf`, which looks in appState, then
+  `window.mediaUiBootstrap`, then the `<meta name="csrf-token">` tag. A form POST goes
+  through its `postForm()`, and any other request (a JSON body, another method, an upload
+  chunk) takes its header from `csrfHeaders()`. `parseBootstrap()` alone prefers a newly
+  delivered bootstrap token over appState, because that is how a fresh token replaces a
+  stale one. A request refused for a stale token is renewed and sent again once by
+  `app/csrf-recovery`, so a call site handles no `csrf` refusal of its own, and a new copy of
+  the token is written through `applyCsrfToken()`.
+  Enforced: `tabularr/no-direct-csrf`, with RuleTester cases in
+  `tests/js/eslint-no-direct-csrf.test.js`.
+- A dialog or a request that carries a selection of IDs sends them in a POST body, never in its
+  address, because an address past about 20 KB is refused with `431`. An HTMX form or request
+  that may carry more than 1,000 fields takes `hx-ext="json-body"`, from `app/htmx-json-body`,
+  which sends its fields as JSON in the shape PHP parses a form into, because PHP keeps only the
+  first 1,000 fields of a form post. `loadCtxDialog()` posts a dialog's selection to the dialog's
+  `/open` route this way, and its server side is `Router::getWithPostedQuery()`.
+- A JSON request goes through `requestJson()` from `app/json-request`, which never throws. It
+  answers `{ok, data, message, status}`, with the endpoint's payload on success. A non-2xx, a
+  body that is not JSON, `{ok: false}` and a network failure all answer `ok: false`, the message
+  `extractErrorMessage()` reads and the HTTP status, or 0 when no response came. A failure keeps
+  any parsed body in `data`, so a site with its own fallback text passes `data` and that text
+  to `extractErrorMessage()`. A request that needs the raw response, such as a stream or an
+  HTML swap, is on the rule's function allowlist with its reason.
+  Enforced: `tabularr/no-response-json`, with RuleTester cases in
+  `tests/js/eslint-no-response-json.test.js`.
+- DOM IDs and selectors come from the `dom.js` registry, and Mercure event and topic names
+  from `window.mediaUiBootstrap.mercure`, and neither is re-declared in JS.
+- Page identity is `<body data-page="...">` from `$activeNav`. A module registers its init
+  through `registerPageInit("page", fn)` in `page-init.js`, and a page guard derives from
+  `getPageId()` rather than from element sniffing.
+- A menu or a popover opens through `openMenu()` from `app/menu-controller`, the single
+  authority, and releases the handle in the one function that closes it. Opening one closes
+  every other open menu except the one it opens from, and one `window` capture listener closes
+  a menu on a click outside it and its anchor, so a trigger that stops its click hides nothing.
+  The controller pushes the menu's escape layer itself. A click in a dialog raised over the
+  menu, such as a confirm one of its items asks, is not outside it.
+  `tests/js/menu-controller-contract.test.js` fails the build on any other module that asks
+  `isOutsideClick()` without a listed reason.
+- A surface that is not a menu and closes on a click outside it asks `isOutsideClick()` from
+  `app/outside-click` rather than testing the click target. A drag that selects text inside a
+  popover and releases past its edge fires its click outside, and only the recorded press
+  tells the two apart. A modal backdrop keeps its own rule, that the press and the click both
+  hit the backdrop.
+- A new module is registered in both `layout.php`'s import map, where `$mods` is hardcoded,
+  and `main.js`. The Vitest alias resolves either way, so only a live page load proves
+  registration.
+
+The module catalog is the directory itself (a copied list goes stale).
+
+#### A value interpolated into HTML is escaped, or its name says it is HTML
+
+PHP delivery code escapes scalar or null text with
+`App\Web\Presenters\ViewEscape::escape()`, and a count with
+`ViewEscape::escape(CountFormatter::format($count))`. A byte that is not UTF-8 becomes U+FFFD. A
+path the page sends back goes through `ViewEscape::path()`, which is empty for one that is not
+UTF-8, because U+FFFD in it would name another file. A JSON value in a double-quoted attribute goes through `ViewEscape::jsonAttribute()`, which
+encodes through `Json::encodeValue()` with the attribute's flags and replaces invalid UTF-8
+with U+FFFD. A value JSON cannot hold writes an error through `BootError`, because a view has
+no injected logger, and the attribute holds `null`. Three subtitle partials keep a raw
+`htmlspecialchars()` with `ENT_SUBSTITUTE`, because they replace invalid bytes in text.
+`ViewsUseViewEscapeTest` pins those calls and refuses any other raw call in a view or a
+presenter. It also inspects every other PHP file under `src/`, with call-pinned exceptions
+for the helper, those subtitle boundaries, MediaInfo XML attributes, and `DateFormatter::eventHtml()`.
+The date formatter owns its event HTML API in Foundation and cannot import a delivery presenter.
+`ViewEchoesAreEscapedOrDocumentedTest` counts both helper methods as escaped.
+It reports a direct `jsonAttribute()` echo outside double-quoted attributes when adjacent literal markup establishes the context.
+
+JSON data blocks use `ViewEscape::jsonElement()`, and executable inline script values use
+`ViewEscape::jsonScript()`. Both enforce hex flags that keep strings from closing the element.
+`ViewsUseViewEscapeTest` rejects raw `json_encode()` calls in views, with call-pinned exceptions
+that each require a reason.
+
+Web code calls `ViewEscape::escape()` directly. `ViewsUseViewEscapeTest` also rejects a view
+closure whose body only calls that method, and a method or closure elsewhere in Web whose body
+only forwards its argument to it, with a reason required for each exception.
+
+The server renders this app's HTML. Where a module builds markup instead, it does so by
+assigning a template literal to `innerHTML` or `outerHTML` or by handing one to
+`insertAdjacentHTML`, and every `${…}` in one of those is parsed as markup. A value that came
+from a response or out of the DOM and arrived there unescaped is stored XSS in one step.
+
+So a value at one of those sinks is one of:
+
+- `escapeHtml(value)`, from `app/core`.
+- a call to a function whose name ends in `Html`, which is what a function returning built
+  markup is called here: `iconHtml`, `tagChipHtml`, `stepsHtml`.
+- a value whose name ends in `Html`, for the same reason: `warningHtml`, `state.bodyHtml`.
+- a value whose type cannot carry markup, such as a row index.
+
+The naming half is worth more than the escaping half, because it is what lets a reader of the
+interpolation see that a value is markup without following it to where it was built.
+
+Better than either is not building markup at all. When a color changes, `style-builder.js`
+sets `.style.color` on the symbol span rather than writing the color into a `style=`
+attribute, which puts the value somewhere it can never be parsed as markup.
+
+Enforced by `tabularr/no-unescaped-html-interpolation`, in `tools/eslint-rules/`, with
+its fixtures in `tests/js/eslint-no-unescaped-html-interpolation.test.js`. It reads types
+where the parser has them, which is what clears a row index without an escaper that would say
+something untrue about where the value came from, and it keeps reporting where it has none.
+
+It sees one template literal at a time, so a helper that builds markup out of its own
+arguments is trusted on its name. That is the limit of the rule and the reason the convention
+is the rule's larger half: a function called `*Html` is asserting that it escapes what it
+interpolates.
+
+### The browser floor
+
+The web UI needs Chrome or Edge 123, Firefox 128, or Safari 17, or a later version. On an
+iPhone or an iPad, Safari's version is the iOS or iPadOS version, so the floor there is 17.
+Every feature the app's CSS, JavaScript, and markup use is in all four from there, or has a
+fallback. `tools/browser-floor.json` holds the versions and the fallbacks, and
+`App\Web\Config\BrowserFloor` holds the versions for the pages.
+
+A browser below the floor gets a message on every full page, drawn by
+`partials/old-browser.php` from its `User-Agent`. The message is a `<details>` in the system's
+colors, because such a browser may read no stylesheet and run no script.
+
+Chrome's number is the newest first version, in MDN's browser compatibility data, of any
+feature the CSS uses. Firefox's and Safari's are the highest of a feature whose absence breaks
+the UI.
+
+| Feature | Chrome and Edge | Firefox | Safari | What a browser without it shows |
+|---|---|---|---|---|
+| A working `Document.parseHTMLUnsafe()`, which htmx calls whenever it exists | Any | 128 | Any | Every htmx swap failing, because Firefox 123 to 127 has one that throws |
+| Relative colors, such as `oklch(from var(--accent) l c h)` | 122 | 128 | 16.4 | Accent and status text in the plain text color, and no fill on a primary button's hover or a tag chip |
+| `scrollbar-color` and `scrollbar-width` | 121 | 64 | 18.2 | Scrollbars in the browser's own look |
+| `field-sizing: content` | 123 | 152 | 26.2 | Fixed-size fields where the field would grow with its text |
+| `grid-template-columns: subgrid` | 117 | 71 | 16 | Staged Files and task monitor rows stacked in one column |
+| The Popover API, which `combobox.js` calls without a test | 114 | 125 | 17 | A dropdown that throws instead of opening |
+| The import map in `layout.php` | 89 | 108 | 16.4 | No app script, because no `app/` specifier resolves |
+| Lookbehind in a regular expression literal | 62 | 78 | 16.4 | No app script, because the module fails to parse |
+
+A feature above the floor takes a fallback, and its line in `tools/browser-floor.json` says what
+a browser without it shows. A script tests for the feature first, as `media-grid.js` tests
+`requestIdleCallback`. A stylesheet states the older value first or a `-webkit-` twin, or puts
+the rule under `@supports`. With no fallback, the feature raises the floor here, in
+`BrowserFloor`, in that file, in `README.md`, and on the website's Your first hour page, in the
+same branch.
+
+A browser of the floor can also have a feature and draw it wrong. `tools/browser-floor.json` lists
+each such fault found, and the styles the app takes back from a browser of its own.
+
+| Fault | Where | Written instead |
+|---|---|---|
+| `replaceChildren()` given one fragment shows nothing | Safari 17.0 | The fragment's `childNodes`, spread |
+| A mix in oklch with `transparent` or a gray turns to another hue | Safari 17, and Chrome 123 for a gray | A mix in oklab, which is the same color in today's browsers |
+| A mix in oklab or sRGB reads a hue of `none` as a lack of blue | Chrome 123 | The ground's `-mix` token, whose hue is a number |
+| A `<summary>` laid out as a flex or grid box keeps its triangle | Safari | `::-webkit-details-marker { display: none; }` on one of its classes |
+| A flex or grid `<button>` does not stretch its content | Safari 17, Chrome 123 | `button { align-items: normal; }` in `base.css` |
+| A search field has the system's box and ring under the app's | WebKit on Linux | `input[type="search"] { appearance: none; }` in `base.css` |
+| The thumb of a long list is a sliver | Safari before 18.2 | A `min-height` on `::-webkit-scrollbar-thumb` in `base.css` |
+| A placeholder is faded | Firefox | `::placeholder { opacity: 1; }` in `base.css` |
+
+Enforced: `browser-floor.test.js`, which reads every stylesheet, module, and view against MDN's
+data and the faults through `tools/browser-floor.mjs`, and `BrowserFloorTest`, which holds the
+places that state the versions to one another. Neither reads a vendored library, a color a script
+writes, or the website. No guard sees a fault nobody has measured, so a change to the floor is
+looked at in the floor's own browsers.
+
+`user-select` and `backdrop-filter` carry their `-webkit-` twin first, because Safari reads
+`user-select` by that name alone until 27.3 and `backdrop-filter` until 18. Stylelint's
+`property-no-vendor-prefix` allows these two prefixes and no others.
+
+A hue a relative color adds to has a twin in degrees under `@supports not`, because Safari 17
+takes the hue as an angle. The series colors in `tokens.css` are the one use. A product, such as
+`calc(h * 1)`, needs none.
+
+A module imports data from another module, never a JSON file `with {type: "json"}`. Import
+attributes need Firefox 138 and Safari 17.2. `app/css-named-colors` exports its palette as a
+JSON object, which `CssNamedColor` reads on the server.
+Enforced: `ImportMapCoversEveryModuleTest`.
+
+---
+
+## Displaying dates & times — `DateFormatter` is the single authority
+
+Every user-visible date/time goes through `App\Core\Utils\DateFormatter` (configured from
+`general.date_format` + `general.timezone`). Views use the `$dateFormatter` template global,
+which `WebRuntimeBootstrapper::beginRequest()` rebuilds from each request's `Accept-Language`
+through `DateFormatterFactory::forBrowser()`. Everything else injects `DateFormatterFactory`
+and calls `create()` per use, for the fixed forms such as `absolute()` and `periodLabel()`. A
+time in `event()` form is written for one response, so it goes through the template global.
+Never construct one directly, and never cache an instance on a long-lived object, because it
+can carry one browser's language.
+
+A call site names its intent rather than a format:
+
+- `eventHtml()` for an event timestamp in a view. Its `<time>` element is already escaped, so
+  it is echoed as it is and never through `ViewEscape::escape()`. `event()` is the same text
+  without the element.
+- `absolute()` for an absolute time in the configured timezone.
+- `logLine()` for a log line, in the configured timezone with an explicit offset and never
+  forced to UTC.
+- `styled()` for a media table column's own date style.
+- `periodLabel()` for a chart bucket.
+- `calendarPeriod()` for a library growth period, cut in UTC.
+
+- Never `date()`/`gmdate()`/`strftime()` or hand-rolled "N minutes ago" in `App\Web\Views` /
+  `App\Web\Presenters`; never echo a raw DB datetime. Enforced: `DateDisplayMustUseFormatterRule`.
+- A duration or an ETA is a span rather than a date, and bypasses DateFormatter.
+- JS never formats an event timestamp, because a date arrives pre-rendered in an HTMX
+  fragment.
+- Machine-facing output (JSON APIs, exports, filenames) uses explicit UTC (`gmdate(DATE_ATOM)`)
+  and is out of scope.
+
+---
+
+## Displaying sizes — `ByteFormatter` is the single authority
+
+Every byte count a person reads goes through `App\Core\Utils\ByteFormatter` on the server and
+`app/byte-formatter` in the browser, which write the same text for the same number: "512 B",
+"1.50 KB", "3.20 GB". Views use the `$byteFormatter` template global. `formatRounded()` is the
+whole-unit size for a stat tile, and `formatStaged()` the Staged Files page's size difference.
+Both test suites read `tests/Fixtures/byte-formats.json`, so the two languages cannot drift.
+
+- No size is built from 1024 math and a unit literal anywhere else. Enforced:
+  `DisplaySizeOwnershipTest` and `tests/js/display-size-ownership.test.js`.
+- A memory figure (`memory_get_usage()`, a memory limit, an ini value) is not a file size and
+  keeps its own MB integer.
+
+---
+
+## Displaying counts
+
+Every displayed integer count uses `App\Core\Utils\CountFormatter` in PHP and
+`app/count-formatter` in JavaScript. Both format US thousands separators regardless of the
+browser's locale. `format()` and `formatCount()` format the number alone. `withNoun()` and
+`countText()` append the caller's explicit singular or plural form, choosing singular only for 1.
+The shared fixture is `tests/Fixtures/count-formats.json`.
+
+`DisplayCountOwnershipTest` and `tests/js/display-count-ownership.test.js` guard noun ternaries
+and browser locale formatting. Their noun-only allowlists preserve separate markup and vocabulary.
+Versions, IDs, ports, and measurements retain their own formats.
+
+---
+
+## Mercure (Real-Time Push)
+
+All real-time push lives in `App\Realtime\Mercure` with one source of truth per concern.
+Event catalog + JS handler contract: [`MERCURE_HTMX.md`](./MERCURE_HTMX.md).
+
+1. Connection settings resolve once in `MercureSettingsFactory`, from the environment then
+   config.json, into an immutable `MercureSettings`. There is no `app_settings` layer, so a DB
+   restore cannot resurrect another deployment's hub. No other class reads `getenv('MERCURE_*')`
+   or signs a JWT. `propagateToEnvironment()` exists only for a spawned subprocess. A browser
+   subscribe URL comes from `MercureSettings::subscribeUrl()`. Enforced:
+   `NoMercureEnvAccessRule`.
+2. Topics come only from the static methods on `MercureTopics`, which is the catalog.
+   Enforced: `NoMercureTopicLiteralRule`.
+3. Payloads come only from the typed event factories in `App\Realtime\Mercure\Events`, with
+   `MercureEvents` constants, and never from an inline `['event_type' => …]` array. Enforced:
+   `NoMercureInlinePayloadRule`.
+4. Publishing goes through `MercurePublisher`, and `MercureTransport`, which owns the JWT, the
+   hub URL, curl, and the retry, is internal to it. `publishTaskEvent($jobId, $event)` handles
+   the `/tasks` and `/tasks/{id}` pair. Enforced: `NoDirectMercureTransportAccessRule`.
+5. A payload two topics share is one update naming both, never one update per topic. The hub
+   delivers an update once to a subscriber however many of its topics match, so a page that
+   holds both topics reads one publish per topic as one frame per topic. See
+   `MERCURE_HTMX.md` § 4.
+
+Publishing is best-effort. Every publish returns a `Result`, logged exactly once at the
+boundary, and a hub outage degrades to no live update rather than a failed task. Diagnostics
+go through `[MercureDiag]`. A server-side publish targets the hub over loopback, and a browser
+subscribe URL is same-origin and relative, never `localhost` for a remote browser.
+
+A new event takes a constant in `MercureEvents`, a typed factory in `Events/`, a topic in
+`MercureTopics`, a JS handler using the shared contract, and an entry in `MERCURE_HTMX.md`.
+
+---
+
+## HTMX/API Error Responses Must Be Logged
+
+Every error sent via `ApiResponder::error()` or `Response::json(['ok' => false, …])` must be
+preceded, earlier in the method body, by a server-side log call describing the specific
+failing condition and its inputs, in the same guard branch rather than a generic "start" line
+that games the position check. A controller injects `LoggerInterface` to satisfy this.
+
+Refused input logs at `notice`, never at `warning` or `error`. Each warning and error is a row
+on Events, and whoever sent the input already reads the refusal in the answer.
+
+- Refused input is a 4xx other than 401, 403, and 429. Those refuse access, and they keep the
+  level they chose. So does a sign-in or token line that fail2ban reads, as
+  [SECURITY.md](./SECURITY.md#addresses-in-logs) lists.
+- A server-side failure, a 5xx or a broken invariant, logs at `error`.
+- `Result::invalidArgumentFailure()` defaults to `notice`. Code with a caller nobody waits for,
+  such as a schedule or a scan, states a higher level, so that refusal keeps its row. A
+  controller that answers such a Result logs it with `->asAnswer()->log(...)`, which drops a
+  refusal to `notice` and leaves every other failure as it is.
+- A controller's own line after a logged Result is a `notice`, because the Result's level decides
+  the row.
+
+A reader sees a Result's message through `ReaderMessage::of($result)`. A database failure's
+message is SQLite's own text and stays in the log, and the reader gets one shared sentence. A
+full disk, a busy database, and a read-only one each have a sentence of their own, because the
+reader can act on them. A database failure whose message is a sentence for the reader carries
+`->withFailureReason(MessageAudience::Reader)`. A failure made from another one names its text
+with `ReaderMessage::of()` and keeps it with `->withCause()`, so the log has the reason.
+
+Enforced: `ErrorPayloadMustBeLoggedRule`, which is position-based, so treat a placeholder log
+as a violation in review, `RefusedInputMustLogAtNoticeRule`, and `ReaderMessageMustBeUsedRule`.
+
+---
+
+## Naming & Structure
+
+- PHP source lives in `src/` under the `App\` namespace, so `App\Web\Foo` is
+  `src/Web/Foo.php`. Tests live in `tests/` under `Tests\`.
+- Folders are domain-first (`App\Library`, `App\Connections\Servarr`, …), so new code
+  goes in its domain rather than a generic bucket. There is one class per file, and the filename is the
+  class name.
+- Suffix by role: `*Repository` for the DB, `*Service` for orchestration, `*Processor` for
+  batch work, `*Task` for a thin entrypoint, and a plain name for a value object.
+- Constructor-injected dependencies are `private readonly`.
+- A typed instance property written only in `__construct()` is `readonly`, which is how the
+  sentence above stays true. A write anywhere else, from a setter, a subclass, another class,
+  or a test seam, leaves the property mutable. Enforced:
+  `ConstructorOnlyPropertyMustBeReadonlyRule`.
+- If a method needs section comments to be understood, it wants splitting.
+
+### Folder boundaries
+
+A new or reorganized folder names a domain concern shared by at least three classes.
+Place a single class or a pair in the nearest concern folder. `Models`, `ValueObjects`,
+`Support`, `Utils`, and `Services` describe class roles, so they do not add a layer beneath
+a concern. Place those classes beside the other classes for that concern. A distinct
+strategy family can have its own concern folder at the domain level.
+
+### Layers
+
+Every namespace under `App\` sits in one layer, and code names only its own layer and the
+layers below it. The longest namespace that contains a class decides its layer, so
+`App\Library\Watch` sits above the rest of `App\Library`. A row ending in `\*` is a
+wildcard: each direct child of that namespace is its own unit, and an explicit row of the same
+length wins. So `App\Connections\Registry` is Foundation, and every other child of
+`App\Connections` is an adapter.
+
+| Layer | Namespaces | What it holds |
+|---|---|---|
+| Composition | `App\Kernel` | The composition root and the DI providers. |
+| Delivery | `App\Web` | Routing, controllers, presenters, views, and the HTTP API. |
+| Application | `App\Tasks`, `App\Scheduling`, `App\Backup`, `App\Library\Watch` | What runs work: the task engine, the scheduler, backups, and the watcher that queues scans. |
+| Adapter | `App\Connections\*` | One external API each. An adapter implements a role's ports and never names another adapter. |
+| Domain | `App\Library`, `App\MediaInfo`, `App\MediaProcessing`, `App\MediaManager`, `App\MediaServer`, `App\MediaTable`, `App\Streaming`, `App\MetadataProvider`, `App\Nfo` | The library, its roles, and the media table's catalog. These name each other freely. |
+| Platform | `App\Realtime`, `App\Notifications`, `App\Auth`, `App\Tools`, `App\Updates`, `App\ImageCache` | Services any domain uses: real-time push, notifications, credentials, managed tools, updates, and the image caches. |
+| Foundation | `App\Core`, `App\Config`, `App\Connections\Registry` | The database, process, HTTP, and logging primitives, the configuration they read, and the connection type catalog. |
+
+A lower layer that needs an answer from a higher one declares a port that the higher one
+implements, and the kernel binds it. `WritePolicy`, `ConnectionTypeChangePurge`,
+`JobCancelRequests`, `TaskFileHistoryPurge`, `NotificationPayloads`, and the `RemoteTagGateway`
+family are the worked examples. A task reads its own options and hands a processing service plain values,
+so `App\MediaProcessing` never learns that a run exists.
+
+An adapter is reached the same way. Its module lists the services implementing its role's
+ports, the DI providers build a registry per port from the installed modules, and domain code
+asks the registry for the connection's type. [CONNECTIONS.md](./CONNECTIONS.md) has the ports
+and the steps that add a connection type.
+
+Two exceptions are data on the rule class, so each is visible and reviewed.
+
+| Exception | What it allows | Current members |
+|---|---|---|
+| `VOCABULARY` | Any layer may name the type. The type imports nothing from `App\`, which the rule checks. | None |
+| `ALLOWED_EDGES` | One class may name one class above it, with a one-sentence reason. | `WebKernel` builds the container. |
+
+A new namespace fails the rule until it has a row in the table above and in `LAYERS`.
+Enforced: `LayerDependencyMustPointDownRule`, with `LayerDependencyMustPointDownRuleTest`
+checking that every `App\` directory has a layer and that every allowed edge is still used.
+
+---
+
+## Code style — PER Coding Style 3.0
+
+PHP source follows [PER Coding Style 3.0](https://www.php-fig.org/per/coding-style/), the
+successor to PSR-12. PHP CS Fixer applies it with the `@PER-CS3x0` rule set in
+`.php-cs-fixer.dist.php`, and only the non-risky rules run, so a fix never changes behavior.
+Both the source and template scopes sort imports alphabetically and remove unused imports.
+
+- `composer cs` lists every violation as a diff, and `composer cs:fix` rewrites the files.
+  Each runs the source tree first and the templates second, and stops at the first run
+  that fails.
+- PhpStorm formats the same way when PHP CS Fixer is its external formatter, under Settings,
+  PHP, Quality Tools. Its own presets stop at PER Coding Style 2.0, which differs in operator
+  line breaks, union type order, and the spaces in a multi-catch, so the fixer is the authority.
+- View templates under `src/Web/Views/` follow a reduced set, because the fixer indents
+  their PHP without seeing the HTML around it. A run that names templates together with
+  other PHP stops. The docblock of `.php-cs-fixer.dist.php` has the mechanics.
+- A template imports every class it names with a `use` line and refers to it by its short
+  name. The template set's import rules rewrite an inline `\App\` name, so `composer cs`
+  reports one.
+- Fixtures under `tests/` are out of scope, because tests assert on their exact bytes and
+  line numbers.
+- A reformat is a commit of its own and never rides along with a code change, because it
+  hides the change from review.
+
+Enforced: `CodeStyleTest`.
+
+---
+
+## Spelling — American, identifiers, and prose
+
+American English is used everywhere: `color`, `normalize`, `analyze`, `behavior`, `catalog`,
+`center`, `gray`, `labeled`, `acknowledgment`. That covers identifiers and the words around
+them, meaning a class, a method, a property, a CSS class, a test-method name, a docblock, a
+comment, and markdown.
+
+Enforced: `AmericanSpellingTest`. It splits every identifier on case and underscore
+boundaries and checks the pieces, so a banned word counts only as a whole piece of a name,
+and `recentResult` and `optimistic` are not hits.
+
+Some words look British and stay, because something outside this repository chose them, and
+respelling one breaks a column, a file format, or a saved row:
+
+| Kept spelling | Owner |
+|---|---|
+| `colour_range`, `colour_primaries`, `colour_description_present` (+ `*_source`, the `MediaInfoVideo` properties, the display labels) | mediainfo emits these keys; the columns mirror them |
+| `PrimaryColour`, `SecondaryColour`, `OutlineColour`, `BackColour` | SSA/ASS style fields, as written in subtitle files |
+| `analyse`, `Analyser` | PHPStan's CLI verb, `PHPStan\Analyser\Scope`, `RuleTestCase::analyse()` |
+| `labelledby` | the `aria-labelledby` HTML attribute |
+| `dialogue` | not British here: American keeps the long form for spoken lines and reserves `dialog` for a UI box. Every use is subtitle dialogue, incl. the ASS `Dialogue:` keyword |
+| the `web/assets/js/jassub*` scripts | vendored JASSUB, which `tools/build-jassub.mjs` writes |
+
+Add to `AmericanSpellingTest::EXEMPT_TOKENS` only when an outside authority owns the
+spelling, with the reason. Never add one to quiet a word this repository is free to rename.
+
+A spelling sweep changes spelling alone. A reformat, a default, or a reworded sentence goes in
+another commit, because a 600-file diff cannot be reviewed and an unrelated change hides
+inside it. If an editor reformats on save, turn it off before the
+sweep, and verify the result by rebuilding it from the parent with the substitutions applied
+and diffing that rather than by reading it.
+
+---
+
+## Prose — comments, docblocks and docs
+
+The first rule of every comment, docblock, and doc is to be understandable. Its reader, a
+developer who has not seen the code yet, understands the text on first reading, and this rule
+comes before every other rule in this section, so a count of words, sentences, or lines below
+is a guide that gives way to it. A comment serves that reader while they have the code open
+and want one thing: what the code does, or the constraint that the code does not show.
+
+- Lead with the fact. The first sentence of a docblock says what the code does or
+  guarantees, and any reason follows it.
+- Write whole sentences, with their articles and prepositions. Never cut words to make a text
+  shorter, because a longer text that is understood beats a shorter one that is not. A text is
+  not made longer either unless that makes it clearer.
+- A sentence joins a fact and its reason, or a rule and its exception, with "because", "so",
+  "which", "when", or "but", so the reader sees how the two connect. One thought split into
+  short sentences that the reader has to put back together is wrong, and each sentence of a
+  paragraph follows from the one before it. A semicolon or a dash leaves the reader to guess
+  how two clauses connect, so a joining word takes its place. A sentence that carries two
+  separate thoughts is split between them, and never inside one.
+
+  Wrong, from `docs/NFO_FILES.md`:
+
+  > A file never changes identity. No title folds or splits because of one. A block joins the
+  > episode of its video with its season and episode number. One whose numbers are not the
+  > video's own joins none, and is marked.
+
+  Right:
+
+  > An NFO file never changes which title a video belongs to, so no title is merged with
+  > another or split in two because of what a file says. A block in the file beside an
+  > episode's video joins that episode when its season and episode numbers are the video's
+  > own, but when they are not, it joins no episode and `numbers_fit` records the mismatch.
+
+- No em dashes, parentheticals, arrows, bold, emoji, or capitalized NEVER and ALWAYS, because
+  a constraint stated plainly is stronger than one shouted. Backticks around identifiers are
+  fine.
+- A list of three or more in a new or rewritten comment takes the serial comma, and spelling
+  is American.
+- Present tense, about the code as it is. History belongs in `CHANGELOG.md` and git, apart
+  from a date that pins a measurement.
+- A measurement is one line of quantity, unit, and condition, as in "0.76 s per 200-row chunk
+  on a 136k-row library".
+- One reason per constraint. A reason that needs a paragraph goes in a topic doc under
+  `docs/`, and the comment names its heading.
+- No narration of how the writer worked, and none of "silently", "quietly", "genuinely",
+  "exactly", "the whole point", "load-bearing", "this is the fix for", "note that", or "it is
+  worth noting".
+- A docblock of about five lines is a guide, and a docblock takes the lines its reader needs
+  to understand the code. One that states an invariant also says its failure mode. A comment
+  that restates the code is deleted, and a file header longer than a screen becomes a topic
+  doc.
+- A mechanism is called by its identifier. One that needs a name needs a class or a doc
+  heading.
+
+A doc adds four rules: headings are nouns, a section opens with its conclusion, a list holds
+parallel items, and a table replaces a paragraph that compares more than two things. A heading is an anchor and keeps its spelling, dash included. A
+`CHANGELOG.md` bullet and a merge subject follow COMMIT_GUIDELINES, whose bold lead and dash
+`ChangelogFormatTest` parses.
+
+`ProseRulesPutUnderstandingFirstTest` checks that this section opens with its first rule and
+that the rules it retired stay out of every tracked document, but no rule checks the prose
+itself. A rewrite of existing comments is measured against this section, and it goes in a
+commit apart from any code change.
+
+---
+
+## Prose — text the user reads
+
+The first rule of every text a person reads is to be understandable. A person who has never
+seen Tabularr understands the text on first reading. This covers the views, the messages, the
+manual, the guides, and the websites, and it comes before every other rule in this section.
+
+- Write whole sentences, with their articles and prepositions. "Episode ordering, under
+  Advanced of a library or a show" is wrong. "Episode ordering, in the Advanced section of a
+  library's or a show's settings" is right.
+- When the reader has to find something, say what it is: the page, the section, the tab, the
+  menu, or the button.
+- Never cut words to make a text shorter. A longer text that is understood beats a shorter one
+  that is not, and a text gets as many sentences as its reader needs. A text is not made longer
+  either unless that makes it clearer.
+- A count of sentences, words, or characters in this section or in STYLE_GUIDELINES is a guide
+  that gives way to understanding. A limit the code stores, such as the length of a hover, moves
+  a longer text to a place that holds it, such as a help icon, and never cuts its words.
+- Names stay short because they are names. Options, buttons, field labels, and titles keep
+  their limits, unless the name itself is misread.
+
+Inline links to app pages use `AppLink::html()` with a `SettingsDestination` or `AppDestination` case.
+Settings references show the navigation path and share their labels and markup.
+Custom action labels use the same renderer, such as Add Trigger.
+Navigation controls use an escaped `AppLink::url()` to keep their own layout.
+Query parameters and section fragments pass through the helper so encoding stays consistent.
+Enforced: `AppPageHrefMustUseAppLinkRule` flags literal page hrefs in Web markup.
+Endpoint URLs and dynamic expressions are outside this syntax rule.
+
+```php
+<?= AppLink::html(SettingsDestination::Status, setting: 'status.health', section: 'health') ?>
+<?= AppLink::html(AppDestination::Staged) ?>
+```
+
+A person looking at the application reads labels, descriptions, buttons, and messages rather
+than the code. Write for that reader. `UiOptionLabelsAreNamesTest` keeps the option names
+and the banned-word list true, and the rest of this section is the standard every rewrite
+of existing UI copy is measured against.
+
+Put the bottom line up front (BLUF). The first words of a description, a message, or a
+tooltip say what happens, and the details that qualify it come after. "A search from the top
+bar clears all filters" comes before the list of which filters those are. A reader who stops
+after the first sentence still knows the outcome.
+
+Capitalization follows what the text is. A name or a command takes title case, and text read
+as a phrase takes sentence case. A name is something a person clicks, sets, or goes to, such
+as a page, a dialog, a tab, a menu item, a button, a task, a setting, or an option. Other text
+can name it, so its capitals mark it as a name wherever it appears. Everything else is read.
+
+| Title case | Sentence case |
+|---|---|
+| Page, section, and dialog titles | Descriptions, hints, tooltips, aria-labels, toasts, and messages |
+| Navigation, tabs, and menu items | Filter chips, badges, and status text |
+| Buttons and links styled as buttons | Placeholders |
+| Column headers | A label that is a sentence, such as a report's lead-in `This installation took` |
+| Field labels, checkbox labels, and setting names | A heading or a dialog title that is a sentence or a question, such as `Discard changes?` |
+| Dropdown, radio, and segmented-control options | |
+| Task, feature, preset, and library names | |
+
+Title case follows the Chicago Manual of Style, through `TitleCase::apply()`. Every word takes
+a capital except the small words in `TitleCase::SMALL_WORDS`, which stay lowercase unless they
+come first or last: `Copy to Clipboard`, `Load from File…`, `Show in Library`, and `Used By`.
+A word that belongs to the verb takes a capital, as in `Set Up`, `Log In`, and `Turn On`. Each
+part of a hyphenated word follows the same rules, as in `Write-Ahead Log` and `Burn-in`, and
+the part after a prefix that cannot stand alone keeps its case, as in `Re-read` and
+`Non-English`. A spelling
+with its own capitals or a digit keeps it, as in `MediaInfo`, `API`, `x265`, and `1080p`, and so does
+a name of a file that begins with a dot, as in `.plexmatch`.
+
+A name keeps its capitals inside sentence-case text, as in "Run Scan & Update to fill the
+gaps" and "Group Sources When Full combines each app's tags into one chip." A word is a name
+when the UI shows it as the title of a page, a task, a panel, a command, a setting, or an
+option. An ordinary noun stays lowercase in a sentence, so "Scans every library" keeps its
+lowercase library.
+
+Enforced: `UiCapitalizationTest` holds buttons, dialog titles, headings, column headers, menu
+items, field labels, and options to title case, and filter chips to sentence case.
+
+An option is a name. A dropdown, a radio group, or a segmented control lists names of at
+most four words, with no parenthesis, no colon, no dash, no example, no sentence, and no
+"recommended". What an option does is said once, in the field's description, and only when
+the names do not already say it. `Relative  (3 hours ago)` is wrong. `Relative` is right,
+with the description carrying "Relative shows 3 hours ago; Absolute shows
+2026-05-31 14:22:00".
+
+A field label is a noun phrase of two to four words in title case, such as
+`Backup Directory` or `Retention Count`. It is not a question, not a sentence, and carries
+no trailing colon.
+
+A checkbox that turns on an action is labeled with that action as a verb phrase of at most
+four words in title case, such as `Skip Files in Use` or `Ask Connections to Rescan`.
+The same words name the option wherever it appears: a dialog, the Run Task panel,
+Settings → Tasks, and the task monitor. A field that holds a value keeps a noun phrase.
+
+A master switch, which other options depend on and fold away under while it is off, may
+instead be named after the feature it turns on, such as `Subtitle Cleaning` or
+`Advertisements`, because it turns a group of steps on and off rather than doing one action.
+
+Enforced: `TaskOptionSchemaContractTest` holds every task and master checkbox to a verb
+phrase, except a master switch, and holds a Settings toggle that seeds a master default to
+that option's label.
+
+A switch or checkbox that grants a permission is an exception to the label rules above.
+Its label starts with Allow and names what it allows as a gerund, such as
+`Allow Writing Watch History`, because a bare verb such as `Write Watch History` reads as an
+action that writes. Its group heading names permissions, such as `Plex Permissions`, and not
+changes. A refusal for want of one says which permission is off in which of Tabularr's
+connections and where it is turned on, so it never reads as the service refusing.
+`ConnectionChange::label()`, `heading()`, and `isOffIn()` hold these words for the
+connections.
+
+A field description usually takes one or two sentences. The first states the effect in the
+present tense, leading with the thing that changes rather than with the control: "Backups older
+than this are deleted", not "Controls how many backups are kept" and not "Choose how
+many". The next says what the default does or what a blank means. A setting whose reader needs
+more gets more sentences, and an explanation longer than a row holds goes in a help panel.
+
+A value hint is about the value in the control rather than about the field. "Include `http://` or `https://`" and "A key is saved. Leave this blank to keep it"
+are hints. STYLE_GUIDELINES "Where a field's text goes" defines what a hint and a
+description each carry and where each one sits.
+
+A section description is absent when the fields already say it. "Choose where backups are
+written and how they are retained" is absent, because the fields say it. A section whose fields
+leave the reader asking what it is for gets a description of the sentences the reader needs.
+
+Leave placeholders empty when the visible label already explains the field. Use short,
+neutral cues for search or compact controls, never invented sample values. Placeholders
+do not replace labels. Format examples and instructions belong in persistent hints.
+Hints showing the actual default used when blank, including resolved paths, are valid.
+An empty select's placeholder is `Choose…`.
+
+A button is a verb of one or two words in title case, such as `Save`, `Run Scan`, or
+`Delete Library`. A destructive button names what it destroys.
+
+A link that stands alone and leads to a website reads `Visit` and the site's host, such as
+`Visit themoviedb.org`, in the app, the manual, and the guides. `Open` names opening a
+connected app, such as `Open in Sonarr`, and a link inside a sentence is the name of what it
+links to.
+
+A confirmation says the consequence first and the buttons carry the verbs: "This deletes the
+library's 12,431 entries. The files on disk stay." with `Delete` and `Cancel`. It never says
+"Are you sure?".
+
+A status, a toast, or an empty-state message states what is true and, when there is one, the
+next action: "No tags have been indexed for this source yet. Run a sync first." One sentence
+for each is a guide, and a message the reader would not understand in one gets another.
+
+The typography rules are no em dash, no bold for emphasis, no exclamation mark, no emoji, and
+no ALL CAPS for emphasis. The name of an option or a control, of the app or of a connected app,
+is set with `option-name`, in a medium weight and the brighter text color, because it is a name
+and not emphasis. A long text of
+Tabularr, one of 40 words or more such as a long setting description, and each step of a step
+list mark only the names a person must find or type, such as the control the sentence
+asks the person to choose or the name it asks them to type, because a dozen marked names in one
+text hide the one or two a person looks for. Every other name in such a text is plain, while a
+short text marks every name, and so does a guide or a manual page, because a person reads it to
+find each control it names. An arrow is
+used only in a navigation path, such as `Settings → Libraries`. A number carries its unit with
+a space, as `7 days` and `600 px`.
+Enforced: `SettingsPathArrowsTest` holds the app's strings to that arrow, and
+`SiteNavigationPathsTest` holds the site's text to it. Neither reads a code comment.
+
+A text writes a name's mark through `App\Web\Presenters\OptionName::html()` in PHP, through
+`optionNameHtml()` from `app/core` in a script, and as `*Name*` in a help page, with the name
+spelled as the control shows it. The names come from the code rather than from a list kept by
+hand, because `Tests\Support\Prose\UiNameList` reads them from where the code declares them:
+the title of every setting row and of every field of a dialog or a builder, the options of
+every select, segmented control, and radio group, every button, menu item, heading, tab, task,
+page, section, and dialog, every Settings
+path that `SettingsPath` builds, every path in another app that a text writes with
+`SettingsPath::of()`, and every name that a text already marks, such as Sonarr's On File Import. Two
+controls that show one name spell it with the same capitals, because a text that names the
+control then matches each of them, and `UiNamesAreMarkedTest` fails on a name the list holds in
+two spellings. A help page can also mark a control that the code does not hold as a whole
+string, such as a menu item of Plex or a name the code builds from parts, because
+`Site\Content\OtherControls` lists each one with where a person finds it. It
+leaves out the names of Tabularr, of the connected apps, of the media tools, and of the
+operating systems, which a text writes plain. A text that can show markup is a view's text
+outside its PHP, a PHP or script literal that holds a tag or that a script shows as HTML, the
+description of a Settings section, which the shell escapes except for the marks that
+`OptionName::html()` wrote into it through `OptionName::keepMarks()`, and a help page. A tooltip, an `aria-label`, a placeholder, a native select's option, a toast shown as
+plain text, a log line, an Events message, the command line, and the API show no markup, so they
+name a control without the mark, and so does a heading or a title, which is a name of its own.
+Enforced: `UiNamesAreMarkedTest` fails when any text that can show markup writes a name of the
+list without its mark, except in a long text and in a step of an `<ol>` whose class names its
+steps, such as `modal-steps`, where choosing the names is the author's. A view's text that an `if`
+or an `else` splits counts the words of its longest piece, because a page never shows the
+branches together, but the test reads pieces that a script shows one at a time, such as the
+choices of a setting in a preset builder, as one text, so such a piece marks every name when it
+is short on the page. A few uses are not held, because the test cannot tell a name there from a
+plain word: a name of one word that opens a sentence, which is capitalized as every first word
+is, a name inside a quotation, which copies another text, and a name that a capitalized word, a
+number, an ampersand, or an arrow joins, which is part of a longer name, such as Media Server in
+Plex Media Server or Groups in Users & Groups. Every other plain use of a name is an entry of
+`tests/Unit/Web/Views/data/ui-name-exceptions.php`, which gives the words of the sentence that
+allow the name, or the one help page about another app that names that app's controls plain,
+and why. An entry that allows nothing fails the test.
+
+A text names a Settings page through `App\Core\Utils\SettingsPath`, such as
+`SettingsPath::Libraries->value` or `SettingsPath::Tools->then('Custom Executable Paths')`, and
+another app's menu through `SettingsPath::of()`, because a browser may end a line at any plain
+space and leave "Settings →" alone at the end of a line. The path joins "Settings", the arrow,
+and the page's name with no-break spaces, lets a later step start a new line only before its
+own arrow, and keeps the spaces of a step longer than 24 characters, so a long name still wraps.
+A JavaScript module writes the same text with `settingsPath()`, `settingsLinkHtml()`, and
+`navigationPath()` from `app/core`, the desktop shell with `text::settings_path()`, and the
+website holds each path in a page's Markdown as it renders it. A view's link through
+`AppLink::html()` is held already.
+Enforced: `SettingsPathOnOneLineTest` refuses a "Settings →" written anywhere else in the app's
+PHP, JavaScript, and Rust, and in the website's code and templates.
+
+There is one name per thing across the whole UI: library, title, file, task, connection,
+scan, trash. Never write "media", "item", or "entry" for a file, never "service" for a
+connection, and never "job" for a task in user-facing text.
+
+Text a person reads calls Tabularr by its name, never "the app", "this app", or "the
+application". "Allow this app to write" is "Allow Tabularr to write", and "the app restarts" is
+"Tabularr restarts". Where "the app" means another program, the text names that program, such
+as Sonarr, or says which one, such as the calling app or the linked app. This covers the views,
+the scripts, messages, task text, Events rows and their log lines, notifications, the
+installers, the desktop shell, the manual, and the guides. Code comments and developer docs
+are not covered.
+Enforced: `UserTextNamesTabularrTest` fails on such a phrase in text a person reads, and lists
+each phrase that stays beside its reason.
+
+Spelling is American, and `AmericanSpellingTest` scans the views.
+
+A list of three or more takes the serial comma before its last item, as in "Sonarr, Radarr,
+and Lidarr" and "a path, a host, or a token". `SerialCommaTest` fails a list made only of app,
+service, or format names that lacks it, in the website, the topic docs, the README files, the
+API description, the preset templates, the brand guide, and the app's strings. A list built at
+run time is joined by `ListWords::joined()` in PHP and `joinedList()` from `app/list-words` in
+JavaScript.
+
+A list of more than a few words is a bulleted list, or a numbered one when the order of its
+items matters. A sentence of three or more long parts joined by commas and a last "and" or "or"
+is a list the reader does not know they are reading, so a text that has one lists its parts
+after a lead-in that ends in a colon. A short list of a few words each stays in its sentence.
+
+A text states what Tabularr does and how it works, as a fact, and gives a result as an example
+of it. It never reports what someone once tried, as in "on the test server" or "in a test",
+because that reads as unsure of itself.
+
+A text says a thing once. A paragraph never says the first sentence of its section again, and a
+page's body never opens with the sentence its description shows above it.
+
+A service is named by its short form alone, as in TMDB, and never spelled out beside it. TVDB is
+written TVDB, and TheTVDB stays only in the credit that TVDB's terms ask for by that name, as
+site/README.md "Prose on the site" sets out. Names in code, file names, and addresses keep their
+spelling.
+
+These words are banned in a UI sentence: simply, just, actually, genuinely, please, note
+that, basically, easily, powerful, seamless.
+
+A guide or manual page also follows site/README.md "Explain for a newcomer", which says what a
+reader new to Linux gets explained, what goes in a fold and what is left out.
+
+### Alert labels
+
+An alert label is the few words a row shows for something that asks for a look, such as a
+label in the Alerts column of New Subtitles. It names the problem, with the noun the problem
+is about first where the label has one, in sentence case, in at most three words and at most
+20 characters, such as `Timing unclear`, `Too few lines`, `Ends early`, and `Ads found`.
+An amount with its unit counts as one word, as in `Ends 4 min 4 s late`, and so does the pair
+of frame rates in `Speed 23.976 to 25`. The whole sentence, with its counts, its reference,
+and what to do, goes in the label's tooltip and nowhere else, so the label never grows to hold
+it. A label is a name of the problem, which is why this limit holds where the rule against
+cutting words holds for the sentence. A column of alert labels wraps its labels inside the
+column, so a row with many alerts grows taller and never draws over the next column.
+
+Enforced: `NewSubtitleAlertLabelRuleTest` holds every label the Alerts column of New Subtitles
+can show to the limits, over the spans, the speeds, and the language names a label can carry.
+
+### A confirm that destroys data
+
+A confirm whose wrong text would cost the reader data lists what its action takes, and the list
+and the writes that make it true are declared in one place. A change to the action then fails a
+test until the declaration follows, and the line sits beside the write it describes.
+
+- An enum in `App\Web\Confirm` implements `Consequence`. Each case is one line of the dialog,
+  with `text()` and the `writes()` behind it: `table` for deleted rows, `table.column` for an
+  overwritten column, and `config.<key>` for a key of config.json, which the test compares
+  itself.
+- The dialog prints `ConfirmLines::of()`. A page prints it in its `confirm-lines` script element
+  for `app/confirm-lines`, an `hx-confirm` in `data-confirm-list`, and a confirm the server
+  writes puts it in the options.
+- A test in `tests/Integration/Web/Confirm` extends `ControllerDatabaseTest`, runs the action under `WriteRecorder::during()` and
+  passes what it recorded to `AssertsConsequences::assertConfirmListsTheWrites()`. A write no
+  line declares fails, and so does a declared write the action no longer makes. The test says
+  why for each write it excuses.
+- The seed reaches every step of the action, because a step an empty list skips records nothing.
+- What the confirm says is kept is asserted in the same test, as rows and files still there
+  after the run. `WriteRecorder` reads statements rather than rows, so it cannot see which rows
+  a statement spares, and it does not record an insert.
+- The test never pins the wording.
+
+A confirm about sending, or about files on disk, is held the same way by asserting what the run
+sent or what is left on disk.
+
+`LibraryPurgeConfirmTest` is the pattern, and `HistoryConfirmsTest` holds three more dialogs to it. Enforced: `ConfirmLinesDeclarationTest` fails a
+`confirmLines()` name no page declares, and an enum no test runs.
+
+---
+
+## Docs that follow the code — `covers` and `tools/docs-affected.php`
+
+A change to behavior a page covers updates or reviews every page `tools/docs-affected.php`
+lists for it. A guide or manual page under `site/content/`, a topic doc under `docs/`, and
+`site/README.md`, `presets/README.md`, and `feedback/README.md` declare what they cover in a `covers` header, and the merge gate refuses a
+merge that leaves a listed page unread.
+
+- A `covers` entry is a path under the repository, a file or a folder, or an ID:
+  `setting:<key>`, `task:<key>`, `page:<id>` or `route:<path>` of `api/openapi.json`. A page
+  also covers every ID it references in its text.
+- `php tools/docs-affected.php master` lists the pages and topic docs a branch covers, each
+  with the entries that matched.
+- `tools/gate.php land` reads that list before it waits for its turn. A listed page the
+  branch did not edit needs `--docs-reviewed=<page>`, which says it still reads true and
+  which the merge message records as `Docs-reviewed: <page>`.
+- A new or rewritten page follows site/README.md "Explain for a newcomer".
+- A page names a setting, a task, or a page of the app by its ID, such as
+  `{setting:library_read_only}`, and the site renders the app's current name.
+  `php tools/export-site-names.php` rewrites `site/data/app-names.json` after a rename.
+- A `*UI Name*` on a page is a whole string the app's code shows, so renaming a button
+  fails the page that names it.
+
+Enforced: `SitePagesTest` fails a guide or manual page with no `covers`, an entry that names
+nothing, an unknown reference, and an unknown UI name. `DocsCoversTest` fails a topic doc or
+`site/README.md` entry that names nothing. `SiteAppNamesTest` fails a stale names file.
+`DocsAffectedTest` holds the list.
+
+---
+
+## Time measurement
+
+In-process durations, timeouts, throttles, and budgets use an injected `MonotonicClock`.
+Dependency-free bootstrap utilities and static utilities use `hrtime(true)`. Calendar
+timestamps and values shared through a database, file, session, or another process use wall
+time. A shared deadline stays in that clock domain.
+
+`WallClockElapsedRule` rejects `microtime(true) - ...` and `time() - ...` in `src/`. Its
+allowlist names each retained wall-clock expression and the persisted timestamp it compares.
+
+---
+
+## Testing
+
+[`TESTING.md`](./TESTING.md) describes the suites, the shapes of a test that proves nothing,
+and the visual suite.
+
+Two frameworks, both mirroring the source tree:
+
+- PHPUnit 13, where `tests/Unit/` and `tests/Integration/` mirror `App\`, run through
+  `composer test`. Build a double with `self::createStub()` unless the test sets an
+  expectation on it, in which case use `$this->createMock()`. `with()` only chains off
+  `expects(...)` and never off a bare `method()`, and the suite reports zero "no expectations
+  were configured" notices, so a new one is a signal rather than noise. Test the Result
+  outcome, meaning success or failure and the subtype, rather than the internal calls. A
+  setup call made for its side effect is wrapped in `AssertsResults::assertSucceeded()`
+  rather than having its Result suppressed. A repository test uses in-memory or temp SQLite
+  and never the live DB.
+- Vitest on jsdom, where `tests/js/` mirrors `web/assets/js/app/`, run through `npm test`.
+  There is one test file per module, and the global setup in `tests/js/setup.js` mocks
+  `window.mediaUiBootstrap` and `appState`.
+- Contract fixtures for the external integrations. Sonarr, Radarr, Lidarr, Plex, Jellyfin, and
+  Emby answer shapes this project does not control, and a hand-written payload says only what
+  its author believed. Recorded responses live in `tests/Fixtures/Contracts/` and are replayed
+  through the real clients and mappers by `tests/Integration/Contracts/`. Re-record after
+  upgrading a product, so shape drift arrives as a fixture diff rather than a null column, and
+  never hand-edit a recording.
+  The workflow, the redaction, and anonymization rules, and what each field of the envelope
+  means: [`tests/Fixtures/Contracts/README.md`](../tests/Fixtures/Contracts/README.md).
+
+### Never let the development machine decide what a test covers
+
+When an outcome depends on something the machine supplies, such as a reachable service, a
+binary's version, an env flag, or a captured stream, a test written against the local answer
+freezes that machine's answer. The branch that machine cannot enter never runs, and its
+assertions go meaningless while staying green. A characterization golden is the most
+exposed. Inject the environment-dependent collaborator, mock it, and pin both answers. Two
+questions catch it:
+
+1. What does this assertion depend on that I did not write?
+2. Which branch can this machine never enter? (That one most needs the test.)
+
+Then prove the gap by mutation: break the production line the test claims to cover, and if it
+stays green it never covered it. Where a real environment disagrees with the machine that
+wrote the test, diff against that environment.
+
+### A gate proves it inspected something
+
+A test that collects a population, filters it for offenders, and asserts the list is empty
+passes when the population is empty. In this repository that is how a gate stops working:
+a glob with no `**` support, a directory that moved, or a constant the bug itself empties.
+Such a gate asserts a floor on what it collected and asserts that its detector still fires
+on a planted offender, which are two different failures. It enumerates the live source
+rather than a hand-kept mirror, because a mirror fails only when someone remembers to
+update it. A rise in the PHPUnit warning or skip count is read as a gate losing its input.
+
+### Mutation testing
+
+A test that has never been watched to fail is evidence of nothing. `composer mutate` runs
+Infection over a change, and a test is proved by capturing a run before it and after it and
+comparing them by named mutant. [`MUTATION_TESTING.md`](./MUTATION_TESTING.md) is the guide,
+and [`TESTING.md`](./TESTING.md) "Mutation testing traps" lists every way a run can report
+a result the code did not earn.
+
+---
+
+## External triggers use the HTTP API — never a cross-user CLI shell-out
+
+The SQLite databases have exactly one writing OS user, the FrankenPHP web user. An external
+app, such as a Servarr Connect script or cron, triggers a task through the authenticated HTTP
+API at `/api/v1/*` or a hook at `/hooks/*` so the work runs in-process as that user, because a shell-out to
+`bin/run.php` as another user produces an unfixable `SQLITE_READONLY` on the WAL sidecars.
+Background: `docs/API.md`.
+
+- Token auth: every `/api/v1/*` endpoint calls `V1Auth::authorize($request, $scope)` first,
+  which hands a Bearer token to `ApiAuthGuard::authenticate()`, and every `/hooks/*` URL calls
+  `ApiAuthGuard::authenticate()` itself. Tokens are scoped
+  (listed in `ApiTokenService::SCOPES`), revocable, and managed in Settings, on the Sonarr and
+  Plex API-key model, where the plaintext token is itself the indexed lookup key, which
+  `docs/SECURITY.md` covers. A missing or invalid token answers 401 and a wrong scope answers
+  403. A request carrying its own token is the only POST that skips CSRF.
+- One lifecycle owner: launch, cancel, and retry live in `TaskLifecycleService`, and
+  `TasksController`, the v1 `JobsController`, and `TriggerHookController` delegate to it. Never
+  re-implement cancel or retry in a controller.
+- Responses via `V1Responder`, whose refusals are RFC 9457 problems with an `ErrorCode`.
+
+### One source of truth for Servarr connections — never `getenv('RADARR_*'/'SONARR_*'/'SERVARR_*')`
+
+Connection settings normalize once, through `ConfigNormalizer` into typed `Connection`
+models, and are read through `ConnectionRegistry`, which is VersionedCache-backed, so a save
+refreshes every worker. Resolve by ID via `ConnectionRepository::resolveById()`. Enforced:
+`NoServarrEnvAccessRule`, whose allowlist is empty, so nothing may read these.
+
+`App\Connections\Registry\ConnectionRole` says which connection types are media managers, media
+servers, or processing. Code that needs such a list reads `ConnectionRole::MediaManager->types()`
+or `ConnectionRole::forType()` rather than spelling out `['radarr', 'sonarr', 'lidarr']`.
+`ConnectionRoleTest` holds every `service` CHECK in the schema to one role's types.
+
+Outside its adapter, code does not name a connection type. A string literal whose whole value
+is a type, such as `'plex'`, and a call of `ServarrTypeMeta::forType()` each decide something
+per type, so a new type would edit that file. Read the type's descriptor from
+`ConnectionTypes`, or call the port its module registers, as [CONNECTIONS.md](./CONNECTIONS.md)
+describes. Enforced: `ConnectionTypeMustNotBeSwitchedOnRule`. It reads the types from the
+modules and exempts the adapters and the migration steps. Its allowlist names each file that
+still does it, with its row in
+[CONNECTIONS.md "What a new type does not get"](CONNECTIONS.md#what-a-new-type-does-not-get).
+
+Outside `App\Connections` and `App\Kernel`, code does not name a class of an adapter folder,
+such as `App\Connections\Servarr\Updates\ServarrProcessor`. A caller that imports, extends, or
+constructs one would need rewriting for a type its adapter does not speak, so it calls the
+port the module registers, through the port's registry. `App\Connections\Registry` is no
+adapter, and a `{@see}` in a docblock is no name. Enforced: `ConnectionAdapterMustNotBeNamedRule`.
+Its allowlist names each file that still names one, with its row in
+[CONNECTIONS.md "What a new type does not get"](CONNECTIONS.md#what-a-new-type-does-not-get).
+
+---
+
+## The public API — `/api/v1` is a contract
+
+`/api/v1` is the app's public API, described by `api/openapi.yaml` and by [API.md](API.md).
+Read its [Conventions](API.md#conventions) before adding an endpoint.
+
+- A v1 controller lives in `App\Web\Api\V1\Controllers` and answers only through
+  `V1Responder`, so every response has the `data`, `page`, or problem details shape and
+  `X-Request-Id`. Enforced: `V1ControllerMustUseV1ResponderRule`.
+- Every log line a web request writes names its ID as `[req=…]`, because the kernel opens
+  `RequestLogContext` for the request and closes it in a `finally`. Nothing else opens it,
+  and nothing reads the ID from it except the logger.
+- Every v1 endpoint calls `V1Auth::authorize()` with its scope first. A Bearer token is
+  checked by `ApiAuthGuard`. Any other request is the browser session, which the kernel has
+  already passed through `AuthGuard` and the CSRF check. The scope is the operation's
+  `x-required-scope`. Enforced: `V1HandlersAuthorizeFirstTest`, which dispatches every v1
+  route against controllers holding nothing but a refusing `V1Auth`.
+- The description is written first. An endpoint lands with its operation in
+  `api/openapi.yaml`, the `api/openapi.json` that `php tools/openapi-build.php` writes from
+  it, and a test that validates a real response through `OpenApiResponseValidator`.
+  Enforced: `OpenApiRouteInventoryTest` and `OpenApiDocumentTest`.
+- JSON field names and query parameters are camelCase. Enum values and error codes are
+  lowercase snake_case. Timestamps are RFC 3339 in UTC.
+- A collection pages by cursor through `PageRequest` and `Page`, sorts through `SortSpec`, and
+  embeds related resources through `IncludeSpec`. No collection offers an offset.
+- An error is a `Problem` carrying an `ErrorCode`. A new code is a new case and a new value
+  in the description's `ErrorCode` schema.
+
+---
+
+## Commands are argv lists — never `escapeshellarg()`
+
+Build every external command as an `App\Core\Process\CommandLine` and let
+`CommandRunner` hand its `argv()` to `proc_open()`. Do not concatenate a command string,
+and do not reach for `escapeshellarg()`, because `ShellArgumentMustUseCommandLineRule` fails
+the build on it. A class that starts a media tool itself takes `spawnArgv()`, which names the formats
+ffmpeg and ffprobe may read a file as.
+
+On Windows `escapeshellarg()` does not quote `%`, `!` and `"`, and replaces each with a
+space, because the string is bound for `cmd.exe` where no quoting suppresses `%` expansion.
+PHP on Windows gives:
+
+```
+escapeshellarg('C:\media\Airplane!.srt')  →  "C:\media\Airplane .srt"
+escapeshellarg('Movie 100%.mkv')          →  "Movie 100 .mkv"
+```
+
+Both characters are legal in filenames and common in media titles, so such a command
+addresses a path that does not exist, and the run reports success with the file skipped.
+`proc_open()`'s array form bypasses `cmd.exe` entirely, so there is nothing to defend
+against.
+
+- One argv element per token. `-i` and the path are two elements, and `--file=<path>` and
+  `title=<value>` are one each. An option and its value are never one string.
+- Shell syntax stops being syntax. `2>&1`, `2>NUL`, `|`, and `&&` would reach the program as
+  literal arguments. Nothing needs them, because `CommandRunner` already merges stderr into
+  `output()`, so remove them rather than translating them.
+- Start a media tool's command with `ToolPathResolver::commandLine()`. It knows its tool by the setting
+  it came from, so a wrapper script of any name is treated as the tool, and
+  `WrapperScriptToolTest` fails on a command started from `path()`. A caller that rebuilds a command
+  starts from `withoutArguments()`. `command()` returns an
+  `escapeshellarg()`-wrapped token for the one remaining shell-string builder, and as an argv
+  element its quotes would become part of the filename. All of them go through the resolver and never
+  through `tools.*_path` directly, because a blank key means "find it for me" and the answer
+  is frequently a path the OS cannot resolve from the bare name, such as the app's own
+  `<data root>/tools/` install. A setting read directly reports a tool as found that will
+  not spawn, and skips `ToolPathTrust`. When nothing will run, the resolver returns the bare tool
+  name rather than the setting.
+- `render()` is for logs, and for the two launchers that need a string: the POSIX
+  `nohup … & echo $!` background spawn, and Windows `bypass_shell`. It quotes per platform.
+  Never hand its Windows form to `exec()`, `shell_exec()` or `popen()`, which go through
+  `cmd.exe`, and use `argv()` there.
+
+The allowlist in `phpstan.neon` names the few classes that must build a string, each with
+its reason on the class. None of them puts a media path on a Windows command line.
+
+`Tests\Integration\Core\Process\CommandLineArgumentFidelityTest` proves a real child
+receives `Airplane!.srt` and `Movie 100%.mkv` byte for byte, and pins the hazard itself so
+a green run means argv avoided a problem that is demonstrably present.
+
+---
+
+## The process environment
+
+The environment carries a child's identity and nothing about a run. Every spawned process
+inherits it, and a task worker keeps it from one job to the next, so a value set for one run
+reaches the next run's children unless something clears it. A run's options, targets, and
+gates travel through its job row and `TaskRunOptions`.
+
+- `putenv()` in `App\` belongs to the classes that own the environment, each named on the
+  rule's allowlist with its reason. `TaskWorkerService` publishes the running job's
+  `TASK_JOB_ID` and `TASK_ID` for its subprocesses and clears them in a `finally`.
+- A child's environment is built through `ProcessEnvironment::forChild()` rather than handed
+  over from `getenv()`. A variable named with digits alone breaks the `getenv()` shape, and
+  Windows copies the block into a fixed buffer, and the method fails on either rather than
+  spawning.
+- A test that sets a variable restores it in `tearDown()`, because the next test in the same
+  process reads it.
+
+Enforced: `ProcessEnvironmentWriteMustBeOwnedRule`.
+
+---
+
+## The host platform
+
+`App\Core\Platform\HostPlatform` is the one place that reads which operating system this
+process runs on. Its cases are `Windows`, `Linux`, `MacOs`, and `Other`, and
+`HostPlatform::current()` maps `PHP_OS_FAMILY` onto them, so a platform such as macOS is
+decided once rather than at every branch.
+
+- Every branch in `src/` and `bin/` asks the enum. `PHP_OS_FAMILY`, `PHP_OS`, and a
+  `DIRECTORY_SEPARATOR` compared with a string are other ways to ask the same question, and
+  none of them is used. `DIRECTORY_SEPARATOR` that joins or splits a path stays.
+- `isWindows()` and `isPosix()` cover the two-way branches. A branch that means Linux alone
+  compares with `HostPlatform::Linux`, so a Mac takes the side it takes today until macOS
+  work gives it its own.
+- A class whose platform branch a test must reach takes a `?HostPlatform` constructor
+  argument that defaults to `HostPlatform::current()`. A test passes a case, or
+  `HostPlatform::fromFamily()` for a family the enum folds into `Other`, as
+  [Never let the development machine decide what a test covers](#never-let-the-development-machine-decide-what-a-test-covers)
+  asks.
+
+Enforced: `HostPlatformMustBeAskedRule`.
+
+---
+
+## Media kinds
+
+`App\Config\Model\MediaKind` names the three kinds of media: `Movie`, `Series`, and `Music`.
+Each layer's spelling of a kind is a case's value or the answer of one of its methods, such as
+the path type, `titleKind()` and `entrySearchType()`.
+
+Code outside the enum does not decide by a spelling. A spelling compared with `===` or `!==`,
+used as a `match` arm, listed in an `in_array()` haystack or compared with a kind column in
+SQL becomes a comparison with a `MediaKind` case or a question to the enum, so a rule that
+differs by kind lives in one place. The adapters keep their remotes' own words, and the
+migration steps and the current schema spell the stored values.
+
+A decision every kind must answer is a `match` on `MediaKind` with no `default` arm, so a new
+case fails PHPStan until each one is answered. [MEDIA_KINDS.md](./MEDIA_KINDS.md) is the
+contract: what the enum owns, where a per-kind rule lives, and the steps that add a kind.
+
+Enforced: `MediaKindMustNotBeSpelledRule`. It reads the spellings from the enum and allows no
+file. Its `NOT_A_KIND` names each method where a spelling is another word.
+
+---
+
+## SQLite connections go through `SqliteConnectionFactory`
+
+Opening a connection (busy timeout + WAL/synchronous/cache_size PRAGMAs + writability probe) is
+centralized in `SqliteConnectionFactory::open()` and `configure()`. Never hand-roll a
+`new SqliteConnection(...)` with PRAGMAs in a DB class, because two connections with different
+busy timeouts give up on a lock at different times. Verify writability with `probeWritable()`, which checks the file, its directory, and the `-wal`
+and `-shm` sidecars, because a `CREATE TEMP TABLE` write cannot detect a read-only main DB.
+`SQLITE_READONLY`
+maps to `Result::databaseReadOnlyFailure()` (warning level, actionable message) so best-effort
+writes degrade cleanly.
+
+---
+
+## Caching & cross-worker invalidation (`App\Core\Cache`)
+
+FrankenPHP worker mode = multiple long-lived processes, each with its own container; instance
+caches survive across requests, so a config write in worker A is invisible to B/C/D.
+
+- All config caches go through `VersionedCache`. The version counters live in the
+  `cache_versions` table, in the main DB, with one row per namespace in `CacheNamespace`, and
+  the payloads live only in per-worker memory and are never persisted, so do not "optimize"
+  them into the DB. A consumer calls `get(namespace, key, loader)`, and a writer calls
+  `bump(namespace)` after every successful config write, best-effort, so it logs and never
+  fails the write. `beginRequest()` refreshes the version memo at the top of every web request
+  and CLI iteration.
+- Both of `Config`'s overlays are versioned: `APP_SETTINGS`, bumped by
+  `AppSettingsRepository::upsert*`, and `CONFIG_GLOBAL`, bumped by `ConfigJsonStore::mutate()`,
+  the single config.json write choke point. `ConfigSettingsHydrator::hydrate()` refreshes both
+  on every request, and a failed document load skips the refresh rather than resetting a live
+  worker to defaults. The boot-only values are not refreshed and need a restart by design:
+  `data_dir`, `log_dir`, `db_dir`, `main_log_filename`, and the data root itself, which is
+  `App\Config\AppDataRoot`, the single authority for where user data lives (see
+  docs/DATA_DIRECTORY.md). Template globals rebuild in
+  `WebRuntimeBootstrapper::beginRequest()`, and a per-save re-sync is never re-added, because
+  it only ever fixes the saving worker.
+- Version storage is `CacheVersionRepository`: one atomic
+  `INSERT … ON CONFLICT DO UPDATE SET version = version + 1 … RETURNING version`, run through
+  `SqliteStatementRunner::executeReturning()`, which returns the value that write produced.
+- Never bump from a per-row write funnel, and invalidate where the data changes wholesale. A
+  bump is an upsert on the shared library DB, so one per scanned file is a write storm that
+  contends for the writer lock the scan needs, and `field_population` reached 2.1M on a
+  700k-file library that way. A coalescing `bumpDeferred()` does not help, because
+  `beginRequest()` flushes unconditionally and every worker-loop iteration calls it, so during
+  background work it collapses back to about one write per iteration. Bump at a coarse
+  boundary instead, such as a completed unscoped library scan that changed something or a
+  settings save, and give the namespace a TTL through `CacheNamespace::ttlSeconds()` as the
+  backstop. Reach for a TTL only when staleness is cheap, meaning a decorative hint rather than
+  anything a user would notice being wrong, and when a namespace carries one, pass
+  `$shouldStore` to `get()` so a transient failure is not pinned for the whole window.
+- Cache-table DDL lives in `CacheSchema` (idempotent, and with no `SCHEMA_VERSION` bump, the sanctioned
+  exception, cache tables are discardable). Tables are named `cache_*`, live in the main DB
+  so backup/restore stays coherent.
+- A materialized computation is not a `VersionedCache` candidate. A task-warmed,
+  restart-surviving result such as `runtime.cache_library_statistics` is DB-persisted by design, with every
+  staleness rule in one dedicated `*Cache` class. TTL and freshness are a per-call argument
+  rather than a setter on a long-lived object.
+- A cache keyed by what you walk is bounded. Use `LruMemoryCache` with a capacity sized to the
+  working set, declared in `SettingsRegistry`, rather than to the walk, because an unbounded
+  per-item map on a library-sized walk is a copy of the remote API growing until the process
+  dies. Hold only the projection you read rather than the raw API records. Stream a
+  library-sized response body with `HttpClient::getToStream()` and `JsonArrayStream`, so
+  resident bytes track the largest element rather than the response. A chunked scanner rescans
+  from the offset after a refill, tested at read sizes 1 to N. The numbers are in
+  [PROCESS_LIFECYCLE.md "Memory in a long-lived process"](PROCESS_LIFECYCLE.md#memory-in-a-long-lived-process).
+- A backup restore needs no restart. `SqliteFileSwap` swaps the file, the `DatabaseEpoch`
+  token tells every process to reopen, and `VersionedCache` drops what it cached from the old
+  file. On Windows the swap waits for the next start. DATABASE_RESTORE.md has the steps.
+
+- Never memoize request-scoped or run-scoped state on a container-lifetime object. The
+  container is built once per process, a worker then serves thousands of requests and a task
+  worker drains many jobs, so the first one through pins its answer for every later one. It
+  says nothing, happens only under load, and differs per worker, which is why it reproduces on
+  a production server and not under `php -S`, which boots per request. Write the `Request`
+  nowhere, and read a superglobal into a local. The per-run options are the subtle half and cut
+  the other way: holding `RunOptions` or `TaskRunOptions` is required, because they are DI
+  singletons meant to be asked live, while `$this->dryRun = $options->isDryRun()` is the bug.
+
+- A class that memoizes itself into a `static …Memo` is a constant-folded catalog, and it
+  reads no request, config, clock, or filesystem, because the memo answers every later caller
+  with the first one's world.
+
+Enforced: `ConfigWriteMustBumpCacheRule`, which recognizes a write by its marker, so a new
+persistence mechanism in a writer class needs its marker added to the rule.
+`NoInstanceConfigCacheRule`, which refuses an instance-level `$cached*` or `$*Cache`
+property in a service or repository. `NoRequestStateOnLongLivedServiceRule`, which refuses
+the object for a per-request type and only the frozen value for a per-run singleton.
+`ConstantFoldedCatalogMustStayPureRule` for the static memos.
+
+---
+
+## Settings storage — one owner per key
+
+Every setting key has exactly one writable store. [SETTINGS.md](SETTINGS.md) describes the
+registry and the two stores.
+
+- config.json owns the deployment-shaped keys, such as directories, Mercure, and
+  `minimum_log_level`, and writes go through `ConfigJsonStore::mutate()`. A boot-only key
+  requires a worker restart by design.
+- `app_settings` owns user preferences (`general.*`, `ui.*`, `tasks.*`, `backups.*`,
+  `media_table.last_*`, …) and operational state, and writes go through
+  `AppSettingsRepository`.
+- `SettingsRegistry` is the go-to file for app defaults, and declares the key, the type, the
+  default, the bounds, and the owning store. Its scope is every user-configurable default
+  rather than the user-exposed settings alone, so a curated value with no UI lives as a plain
+  typed `public const` member. A new tunable-shaped constant, meaning a timeout, a TTL, a page
+  size, a threshold, a batch size, or a curated map, is declared here rather than buried in a
+  service, and `TunableConstOwnershipTest` fails the build otherwise, with its allowlist
+  recording the deliberate exceptions. Three things stay out: a tier-3 task option default,
+  which the precedence chain owns, an `App\MediaProcessing` value-object default, which
+  layering owns, and a true invariant.
+- Never dual-write a key, dual-read one, or add a DB overlay for a config.json key. The
+  registry owns every default. Read an `app_settings` key via `Config::settingString()`,
+  `Int()` or `Bool()`, with no default parameter, or through a repo read falling back to
+  `SettingsRegistry::default*($key)`. Never restate a default inline, which
+  `SettingReadMustUseRegistryDefaultRule` enforces. Its exemptions are `Config`'s own
+  wrappers and `LogClock`'s `''` timezone sentinel. `default*()` throws on an unregistered
+  key.
+- Web scalar preferences read the hydrated overlay through `WebSettingsReader`, which
+  preserves their string, boolean, and integer normalization. Registered defaults still
+  come from the registry. `SettingReadMustUseRegistryDefaultRule` rejects registered
+  scalar `getByKey()` reads under `App\Web`. Its named allowlist covers
+  `MediaDetailController`, `LibraryStatsController`, the worker bootstrap's persisted
+  version comparison, `ListenScopeMoveEvent`, `StarterPresetSeeder`, and the two copy
+  upgrades, `TrackTemplateCopyUpgrade` and `StarterRuleCopyUpgrade`, which each read the
+  version their own last run reached. JSON reads stay repository-backed.
+- Read a config.json key, one whose registry row says `store=file`, via
+  `Config::fileSettingString()`, `Int()` or `Bool()`. `setting*()` on such a key returns the
+  registry default whatever the file says, so a read through the wrong store looks right
+  until someone changes the value. `SettingReadMustMatchItsStoreRule` enforces the match.
+- To add a setting, write the registry row, then the reader, then the UI field on its settings
+  page and the page's `$keys` list, and then see `SettingsKeyOwnershipTest` go green. It fails
+  in both directions: a key read nowhere, or a key read with no row.
+- Ownership is two-armed. A key is file-backed when the registry says so, or when the live
+  document already carries the key. The second arm covers global keys with no registry row,
+  such as `log_dir`, `db_dir`, and the `mercure_*` set, which a settings import rejects
+  through `SettingsStoreReader::fileBackedKeyLookup()`. The single-key `/settings/save`
+  route accepts only a registered `app_settings` key that is not `internal`.
+- A key that decides what code the install runs or trusts goes in
+  `SettingsRegistry::HAND_EDITED_KEYS`. `ConfigJsonStore::mutate()` keeps each as the file has it,
+  so only a person editing config.json changes one.
+- Form reads go through `SettingsStoreReader` and read the raw configured value, never a
+  `Config` getter with fallbacks, because a resolved value makes "use the default" look
+  explicitly configured and saves it back as such.
+- Never seed a config-owned key into `app_settings`, on a page load or an import, because an
+  import skips file-backed keys. A DB restore restores preferences, and the infrastructure
+  stays with the deployment's config.json. That split is intentional.
+
+- `advanced => true` is a visibility hint rather than a behavior change. It marks a key the
+  settings pages hide until the "Show advanced" switch is on. The row still renders, a change
+  to it still posts, and Reset still covers it, and the hiding is one CSS rule keyed on
+  `data-hide-advanced`. Never remove an advanced row from the DOM, because the dirty tracker
+  and Reset read the form, and a key missing from it can be neither saved nor reset. The flag
+  is the single curation point, and a view marks the row with the `$adv('the.key')` helper
+  from `partials/settings/_advanced.php`, spelling the key as a literal. A section whose every
+  row is advanced carries the marker on its `<section>`, because hidden rows do not hide
+  their section. Details and the reasoning:
+  [SETTINGS_UI.md, "Show advanced"](./SETTINGS_UI.md#show-advanced).
+- A settings page save sends only the settings changed on that page since it loaded or last
+  saved, plus every setting a Reset loaded. The page form carries
+  `data-settings-form-post="changed"`, `app/settings-form` drops the rest in
+  `htmx:configRequest`, and the save writes the keys a request carries and no others. A tab
+  left open therefore never writes its stale values over a change made in another tab or
+  through `/settings/save`.
+
+Enforced: `SettingDefaultsStoreTest`, `SettingsSaveControllerStoreRoutingTest`,
+`SettingsKeyOwnershipTest`, `SettingReadMustUseRegistryDefaultRule`,
+`SettingReadMustMatchItsStoreRule`, `TunableConstOwnershipTest`,
+`SettingsPageTest` (registry↔view advanced markers, both directions, and the changed-settings
+form attribute), `AdvancedSettingsVisibilityTest` (a section left standing over hidden rows,
+and a payload that changes with the switch).
+
+### "Automatic" settings — the app sizes it for this machine
+
+A key whose registry row carries `auto => true` may store the string `SettingsRegistry::AUTO`
+instead of a value, meaning derive this here. It is used for the settings whose right answer
+depends on the box or the library rather than on taste: `mediainfo_workers`,
+`library_cache_size_mb`, `scan.parallel_enrichment_processes`, `tasks.max_parallel_workers`,
+`general.timezone`, and `library.long_names`.
+
+- There is one resolver, `App\Config\Automatic\AutomaticSettings`. It is the only place the
+  sentinel becomes a value, and the settings page resolves through it too. A page that
+  computed its own "currently N" would be a second implementation of the rule, free to drift,
+  with the drift invisible because the page is the only place anyone checks.
+- The sentinel is checked before the type, everywhere. `Cast::toInt('auto')` is `0`, and 0 is
+  a plausible worker count and cache size that every clamp downstream accepts, so a missed
+  guard says nothing. It is guarded in `Config::applyGlobalRuntimeSettings()`, in
+  `SettingsRegistry::intBoundError()`, in
+  `SettingsSaveController::normalizeSettingValueForConfig()`, and in both bundle sections'
+  `coerceForConfig()`. `SettingsRegistry::defaultInt()` throws on an auto-capable key rather
+  than answering 0.
+- It survives a settings bundle verbatim, which is why it is a word rather than the number it
+  resolved to. A bundle carrying `mediainfo_workers: 8` from a 32-core server pins 8 workers
+  onto a 2-core NAS, and one carrying `"auto"` re-derives on arrival.
+- Absent means the registry default, which for these keys is the sentinel, so an install that
+  never configured the key gets Automatic, including on upgrade. A read site that uses an
+  empty-string sentinel, such as `LogClock`, treats `''` as Automatic too, or one setting
+  produces local times on screen and UTC in the log.
+- It is bound at both ends, and the common case is the historical default. An automatic
+  setting that can run away is worse than a fixed one, because nobody chose the value it ran
+  away to. The bounds and coefficients live on `SettingsRegistry` with the measurements that
+  produced them.
+- Show the derivation rather than the value alone. "Automatic" with a bare number looks the
+  same as a hardcoded default the user cannot see. `AutomaticValue` carries a sentence, such
+  as "32 CPU cores ÷ 2, capped at 8", and the UI prints it.
+- Size against `HostResources::effectiveCpuCount()` rather than `cpuCount()`, because the
+  latter is a host figure and a container pinned to 2 CPUs still reports all 48.
+- A `db`-backed `int` key can never be auto-capable, because
+  `AppSettingsRepository::castValue()` casts on read, so the sentinel would become 0 before
+  any reader saw it. `AutoCapableSettingTest` fails the build on that combination.
+- The form control is a hidden sentinel and a number input sharing one `name`, with exactly
+  one enabled. JavaScript reads and writes it through `automaticFieldOf()`,
+  `automaticFieldEffectiveValue()` and `applyAutomaticFieldValue()` in
+  `settings-automatic.js`. A plain `{name: value}` map keeps whichever input came last and
+  reports a difference that is not there, and `input[type=number].value = "auto"` is
+  sanitized to `""`, which posts an empty setting.
+- A derived value is derived from a measured input, and an input that changes while a
+  process runs is measured again rather than latched at boot, because these processes live
+  for weeks. `library_cache_size_mb` follows the machine's memory and stops at 64 MB rather
+  than following library size, because the folder view touches 55.8 MB of one index on a
+  large library and no ceiling from 16 MB to 400 MB moves its timing. An input that does
+  depend on library size counts the rows. `sqlite_stat1` is the wrong source, because it
+  records how many rows an index sampled for the planner.
+- A small machine is served by these Automatic values and never by a low-power switch. A
+  switch that overrides other settings gives each of them a second owner. Each Automatic
+  value reads the effective CPU count and memory, cgroup limits included, and a change to
+  one is proven on a machine with 2 cores and 2 GB of memory.
+
+Enforced: `AutoCapableSettingTest`, `AutomaticSettingsTest`, `HostTimezoneTest`,
+`MainDatabasePageCacheSizingTest`, `tests/js/settings-automatic.test.js`,
+`tests/js/settings-defaults.test.js`.
+
+---
+
+## Task options — three tiers, one owner
+
+A task's knobs are options, declared on the task and set per run. They are not constants in a
+method body, not `config.json` keys and not `app_settings` keys. See
+[TASK_ENGINE.md "Task options"](TASK_ENGINE.md#task-options).
+
+There are two kinds. A master option means the same for nearly every batch task (`dry_run`,
+`skip_processed`, `delay_seconds`, `include_extensions`), is declared in `MasterOptions::SCHEMA` with an
+`OptionSpecRegistry` spec, and reaches a run through the `App\Config\Cli\RunOptions` getters.
+Adding one is a real decision, because it appears on every task's panel, and a master field
+with no `OptionSpec` renders and does nothing. A task option belongs to one task or family, is
+declared in the task's own `#[Task(optionsSchema: …)]`, and reaches the task only through
+`TaskRunOptions::get()`.
+
+The precedence chain runs lowest to highest, and a tier only ever overrides the tiers below
+it:
+
+1. Engine baseline (`CliOptions` initializers)
+2. Master defaults (`app_settings` `tasks.default_*`), applied at hydration and never in a
+   getter, because a getter-time overlay lets a lower tier beat the Start-Task panel
+3. Task attribute (`#[Task(defaults: …)]`)
+4. Preset options (merged by `TaskHandler`)
+5. Per-run options (the panel, the API, a webhook, the CLI `--option`), where an explicit CLI
+   flag beats everything through `cliOverrides`.
+
+Never invent a default for a tier the task did not speak to, because a fabricated tier-3
+default overrides the user's tier-2 setting, and tier 1 already answers what happens when the
+task says nothing. Enforced: `TaskOptionPrecedenceTest`, `TaskOptionSchemaContractTest`.
+
+`TaskOptionApplier` is the single merge point used by both front doors. `RunOptions`, the
+master options, and `TaskRunOptions`, the task options, are both DI singletons holding per-run
+state, so read them live at use time and never latch a value in a constructor. A task gets
+`RunOptions` as `$this->runOptions` from `ProvidesCommonServices`, and anything else injects
+it. `Config` is the installation's config and does not answer about a run.
+
+To add a task option, write a `public const` default on the task referenced by both the
+`#[Task(defaults: …)]` entry and the read (one source or they drift; hardcoded system tasks
+hang their numeric defaults on named `SettingsRegistry` consts rather than a bare literal in
+the `TaskRegistry` registration body). Then add an `optionsSchema` entry with an explicit
+`type`, `label`, and `description`, plus `min`, `max`, and `unit` where they apply. A list
+option is a `tag-input`, or an `ordered-list` when its order matters, and the Run Task panel
+draws either as a chip field. A calendar date is a `date`, which the panel draws as a date
+picker and a launch keeps as `YYYY-MM-DD` or blank. An option is never keyed `files` or
+`directories`, because the run reads those as the paths to process, and
+`TaskOptionSchemaContractTest` refuses one. A list drawn from a known vocabulary, such as languages,
+subtitle formats, or extensions, also names its value catalog with
+`'suggest' => ValueCatalog::SubtitleLanguage`, so the field offers those values from a menu.
+A new vocabulary takes a case in `App\Core\ValueCatalog` and a provider in
+`App\Web\ValueCatalogs`, and `TaskOptionSchemaContractTest` refuses a language or extension
+list that names none. An option that holds row IDs of this installation declares what they are IDs of
+with `RowReference::KEY => RowReference::Library`, so a settings file carries what they name, and the
+same test refuses one that does not. A person then picks by name, one row for a `number` and several
+for a list, and a page shows the names. A `number` of row IDs is 0 where it names none, so it declares
+no `min` above 0. Then read the option through `TaskRunOptions`, injected into the
+task. Then write a pinning test plus one mutation-checked behavioral test per option. A field
+whose choice has a consequence a reader must see before choosing states it in `warning`, one
+sentence that every reader of the description shows after it, behind the warning icon. A field
+whose choice raises a question a help page answers names it in `help`, as
+`['topic' => 'subject:rename-keeps-watch-history', 'label' => 'Why keep watch history?']`, and the
+Run Task panel ends the description with that question as a link, while a page claims the topic at
+the heading that answers it, as docs/HELP_PAGES.md says of `LearnMore::html()`. A field
+may name a `heading` to be grouped under in the Run Task panel, and `folded: true` puts it in
+the panel's closed Advanced fold of options most runs leave alone. A required field never folds.
+A field another step of the launch already decides, such as a scan's library scope that the
+folder step sets, declares `showInTaskPicker: false`. The panel leaves it out, while the API
+lists it and a launch still accepts it. A number whose 0 means something of its own names that
+meaning in `zero_label`, as every time limit declares `MasterOptions::UNLIMITED_LABEL`, so the Task
+Monitor, Run Task's summary line, and the field's unit chip say No Limit rather than 0 seconds.
+A field whose value is not for a person to read, such as Export Table View as CSV's query string,
+names in `shown_as` the option that holds it in words, and the Task Monitor shows those words in
+its row when the run carries them and gives the named option no row of its own.
+
+Layering: `App\MediaProcessing` has zero imports of `App\Tasks`, so a task reads its own options
+and hands the pipeline a plain value object. Never inject `TaskRunOptions` into a processing
+service. The first import upward is usually a small helper that lives under `App\Tasks`
+only because its first caller did, and once the namespace is imported the option object
+follows. A shared helper moves down to the lowest layer that uses it. Enforced: `LayerDependencyMustPointDownRule`, which puts `App\MediaProcessing` in a layer
+below `App\Tasks`. See [Layers](#layers).
+
+- A task never reads a time-limit option or calls `set_time_limit()`. `TaskDeadline` owns
+  the clocks, command budgets, and stop reasons. See [Task engine time limits](TASK_ENGINE.md#time-limits).
+
+These traps catch a new option:
+
+- A `number` field is `Cast::toInt()`d unless it declares a fractional `step`, so a `0.025`
+  default with no step runs as `0`. Declare the step whenever fractions are meaningful.
+- `getStringList()` falls back to the default when the result is empty, and lowercases, so if
+  "cleared" is a real answer or the values are case-sensitive, use `get()` and normalize
+  yourself.
+- `Result::dryRunNoOp()` carries status `NoOp`, so a dry-run test asserting only `isNoOp()`
+  asserts nothing. Also assert `assertFalse($result->isDryRunNoOp())` where relevant.
+- Attribute arguments are constant expressions, so `self::CONST` works and a function call does
+  not.
+- Match a track language against a language option with `LanguageMatcher`, never
+  `in_array`, `str_starts_with`, or `substr($lang, 0, 2)`. `matches()` answers for a track
+  and `sqlCondition()` builds the same test for a query-mode prefilter, so the two agree.
+  `en` covers `eng`, `en-US`, and `en-GB`, `en-US` covers only itself, and a blank tag reads
+  as `und`.
+
+---
+
+## Task identity
+
+A task is identified by its key in storage and on the wire, by its class in code, and by its
+label for people. The key is eight lowercase hexadecimal characters with at least one letter.
+The database, the webhooks, the API, and the real-time payloads carry it, and nothing else
+names a task there. The handle is the label in kebab case, which the command line and the log
+file names take.
+
+A key is minted with `php tools/new-task-key.php "<task name>"` and never edited.
+`tools/task-keys.json` records every key ever issued, and a retired key is never issued again.
+A user task declares its key in `#[Task(key: …)]`, a system task in its `TaskDefinition` in
+`TaskRegistry`, and a media server's two Get Latest tasks in `updateTaskKey` and
+`syncTaskKey` on the type's `ConnectionTypeDescriptor`.
+
+Code never spells a key, a handle, or a retired ID. PHP asks `TaskRegistry::keyFor()` with the
+task's class, and a scan task through `scanKeyFor()` with its scan preset. JavaScript reads a
+key from the `#task-keys` map the layout renders from `TaskKeyRoles`, through `taskKey(role)`,
+and a role names a concept rather than a task. A behavior that depends on which task runs is
+a field on the task's definition, never a test of its name. A rename then changes one label
+and nothing else. [TASK_ENGINE.md](./TASK_ENGINE.md#task-identity) lists every task's label,
+handle, key, and class.
+
+Enforced: `TaskKeyMustNotBeSpelledRule`, which reads the keys from the lock and allows only
+the three declarations, `TaskRegistry::RETIRED_KEYS`, the migration steps, and the schema. `NoRetiredTaskIdLiteralsTest`
+fails on a quoted retired ID in `src/` or `web/assets/js/`, apart from the literals on its
+allowlist that are other words. `TaskKeysLockTest` holds the registry and the lock to each
+other.
+
+### Task names
+
+A task's name says the problem it fixes or the thing it finds, not the area it works in. Fix
+AAC 5.1 Channel Layout names its problem, and Fix Audio would claim every audio fix the
+catalog will ever hold. A name that still fits a task nobody has written stays until that
+task is added, and the branch that adds it narrows the older name.
+
+A name starts with a verb from the table, and a verb has one meaning. A task that does a new
+kind of thing adds its verb with that meaning. A verb that means what a listed one means is
+not added, and the task takes the listed one.
+
+| Verb | Means |
+|---|---|
+| Accept | Installs output a person approved in Staged Files |
+| Add | Gives a service or a file something it lacks |
+| Ask | Asks a connection to act on its own data |
+| Back Up | Copies the app's own data to keep it safe |
+| Change | Changes where the library is, and every stored path follows |
+| Check | Decodes or reads a file's content to test it, and lists the files that fail |
+| Check for | Asks whether something new is available |
+| Clean | Takes unwanted text out of subtitles |
+| Clean Up | Deletes what the app or a task left behind |
+| Clear | Deletes what a connection supplied |
+| Convert | Writes media in another format or container |
+| Copy | Copies files into another folder |
+| Cover | Hides part of the picture under an overlay |
+| Delete | Takes a title out of the library |
+| Edit | Changes a file's tracks to a plan |
+| Embed | Puts separate files into a video as tracks |
+| Empty | Deletes trash copies for good |
+| Export | Writes a file to take out of the app |
+| Extract | Copies tracks out of a video into files of their own |
+| Find | Lists files by what the library knows of them, and changes none |
+| Finish | Completes the work an earlier run left owed |
+| Fix | Changes a working file so a player handles it |
+| Get Latest | Reads a service again for every title in scope |
+| Get Recent Changes | Reads only what a service says changed since the last run |
+| Import | Brings files from outside the library into it |
+| Install | Downloads and installs a program |
+| Join | Joins the parts of one film or episode into one file |
+| Keep | Holds two folders as one title |
+| List | Lists the files the library holds or held, from its history, without judging them |
+| Lock | Holds a value on a media server against its refresh |
+| Mark | Records a person's decision on what a page of Tabularr lists for review |
+| Measure | Records the sizes of folders |
+| Move | Moves files into another folder or the trash |
+| Optimize | Compacts the databases |
+| Prune | Deletes history past its retention |
+| Re-read | Reads what the library already holds again, from scratch |
+| Read | Reads what the library lacks |
+| Rebuild | Works out stored statistics or metadata again from their source |
+| Record | Writes the records the app owes |
+| Remove | Takes tracks, tags, or files out |
+| Remux | Writes a file again in its own container without re-encoding |
+| Rename | Changes the names of files or folders |
+| Repair | Makes a damaged file whole, so a tool reads it right |
+| Replace | Puts other characters in place of some in a name |
+| Restore | Puts a saved copy or state back |
+| Retime | Moves or stretches subtitle cues in time |
+| Save | Writes state to a file the app reads back |
+| Set | Sets a value on a media server or a media manager |
+| Shorten | Shortens names |
+| Show | Shows a value for every file, without judging it |
+| Split | Splits one file into several |
+| Sync | Exchanges changes in both directions with a service |
+| Trim | Cuts what runs past the video |
+| Unlock | Releases a value Lock held |
+| Update | Works out a figure the app keeps again |
+| Upload | Receives files a browser sends |
+| Write | Writes a file beside the media for another program to read |
+
+The names of one family say how its members differ. A task on the tracks inside a video says
+Embedded, and its twin on separate files says Files, as Fix Embedded Subtitles and Fix
+Subtitle Files do. A task that works on one service names it, as Rename Files in Media
+Manager does.
+
+A category holds the tasks a reader looks for under it. A task that changes one kind of track
+sits in that kind's category, Audio or Subtitles, a task that removes or edits tracks of
+several kinds sits in Edit, and Fix holds the fixes to a whole file.
+
+Enforced: `TaskNameVerbsTest` reads the table, and fails on a label that starts with no verb in
+it, on a verb no task uses, and on two labels that differ only in case or spacing. The names
+that are not verb phrases are on its list, each with its reason.
+
+---
+
+## Script tasks — the public set
+
+A script task is one file the user puts in the data root's `tasks/` folder, and it names only
+PHP built-ins and the classes marked `#[ScriptTaskApi]`. That set is the public set. A class
+joins it with the attribute and a one-sentence reason a script author needs it, in the same
+commit. Until the first release the set changes freely, and from then on as
+[SCRIPT_TASKS.md](SCRIPT_TASKS.md#the-public-set) says.
+
+`ScriptTaskFileShape` checks a script's tokens on the user's machine before anything loads
+it, because PHPStan never runs there. A folder of the repository that holds to the same set
+is listed on `ScriptTaskApiOnlyRule`: `examples/script-tasks` and `src/Tasks/User/Find`. The
+Find tasks reach the library, the media managers, release names, and MediaInfo conditions
+through the narrow services in `App\Tasks\Facts`, which are in the set.
+
+Enforced: `ScriptTaskApiOnlyRule` over its folders, and `ScriptTaskApiInventoryTest`, which
+holds the marked classes to its list.
+
+---
+
+## Media Table control state (`MediaControlRegistry`)
+
+Every Media Table control (view mode, presets, library, search, path, page, …) is declared
+once in `MediaControlRegistry::descriptors()`; persistence is DB-only (`media_table.last_*` in
+`app_settings`, with no cookie layer, and do not reintroduce one). Server and JS iterate the registry:
+adding a control = one descriptor (+ a `MediaQueryState` arm if it maps to a query property),
+never new load/save plumbing. Full reference (scopes, state flow, checklist, gotchas):
+[`MEDIA_CONTROL_REGISTRY.md`](./MEDIA_CONTROL_REGISTRY.md). Read it before changing state code.
+
+Every control is a place, a lens, or a view setting. A place says where the table looks, a
+lens says what it looks for, and a view setting says how the result is shown. Clearing
+treats each kind by its own rule, so a lens never clears a place and no filter action clears
+a view setting. Read
+[`MEDIA_CONTROL_REGISTRY.md` "Places, lenses and view settings"](./MEDIA_CONTROL_REGISTRY.md#places-lenses-and-view-settings)
+before changing what any control clears.
+
+Ad-hoc filtering goes through `temp_filters` (preset-shaped rules, decoded by
+`TempFilterRuleParser`, AND-merged by `MediaFilterRuleResolver` into the single
+`MediaQueryState::$filterRules` list every consumer already reads). Never a parallel
+"temporary rules" field. See [FILTERS.md "Temporary filter"](FILTERS.md#temporary-filter).
+
+Enforced: `MediaTableStateMustUseRegistryRule`.
+
+---
+
+## ProcessOutcome — one resolution + orthogonal effects
+
+`ProcessOutcome` answers two independent questions, which
+[TASK_OUTCOMES.md "Resolution and effects"](TASK_OUTCOMES.md#resolution-and-effects) covers:
+
+1. The execution resolution, which is exactly one `ItemResolution` per return path:
+   `Evaluated` when the task logic ran, `Skipped` when it was intentionally not evaluated
+   after entering the task, and `Failed` for an item-level error, which usually means
+   returning a failure `Result` and letting the orchestrator record it. The terminal accounting
+   invariant is `total = evaluated + skipped + failed`. Discovery scope sits outside it:
+   `jobs.scope_file_count` counts the files found before the input rules, and `result_total`
+   starts after them, so a file rejected before candidacy has no `ProcessOutcome` and did not
+   match the input rules rather than being `Skipped`.
+2. The effects, of which there are zero or more, valid only on `Evaluated`: `changed` when the
+   task's intended durable change was accomplished, `matched` when a finder condition was true,
+   `wouldChange` on a dry run, which is mutually exclusive with `changed`, and `needsUpdate`,
+   which rides with `changed` and means a Servarr rescan should follow. The absence of any
+   effect on `Evaluated` is worded by the task's result profile, and the file's report says
+   why, as [File reports](#file-reports--every-result-says-what-happened-to-the-file) requires.
+
+   `changed` requires evidence, and the evidence says where the change landed. Either a
+   recorded `FileReplacement` / declared `OutputFile` (the output-identity contract), or at
+   least one `MetadataChangeFact`, meaning a Servarr tag, a corrected field, or a written
+   sidecar, recorded via `ProcessOutcomeBuilder::recordMetadataChange()`, which sets `changed`
+   on an evaluated outcome. Facts survive a failed outcome without effects because an
+   accepted change remains true after a later failure. A skipped outcome drops its facts.
+   There is no second effect flag for non-file work, because whether the task accomplished
+   its intended change is one question, and splitting it would make every consumer ask whether
+   a file changed, or the other thing happened, or both. A fact is written as one durable
+   `media_file_events` row per change (`kind` = the `MetadataChangeKind` value), so
+   file history can still say what happened after the job row is pruned. Never record a fact
+   for a dry run (use `wouldChange`), an already-satisfied state, or a failed attempt.
+
+Prefer the named constructors (`::unchanged()`, `::changed()`, `::matched()`, `::wouldChange()`,
+`::skipped()`, `::failed()`) or `ProcessOutcomeBuilder` for accumulation, each with its report.
+
+- The result profile is declared rather than inferred. Each task declares a
+  `TaskResultProfile` (`Mutation`, `Finder`, `Metadata`, `Inspection`, or `System`) through
+  `#[Task(resultProfile: …)]`, and `mutatesFiles` is only the file-concurrency classification.
+  `Inspection` means strictly read-only. A task that writes anything, a tag, a Servarr field,
+  or a sidecar, is `Metadata`, and declares the participle its result is worded with, so
+  `#[Task(changeVerb: 'tagged')]` gives "3 files tagged". `changeVerb` is optional, and an
+  empty one resolves to `modified` for Mutation and `updated` for Metadata. Set it when the
+  generic word would mislead, as with `copied`, `moved`, or `renamed`. A Finder declares
+  `resultWords` instead, as `['match' => 'Untracked', 'not_match' => 'Tracked']`, and those
+  words name its rows in the Result column and count them in "12 untracked of 3,600
+  checked". An omitted word is Found, Related, or Not a match. A Finder whose match word is a
+  noun also declares `none`, as `'none' => 'No skips'`, because a run that found nothing
+  otherwise reads "None skips", and the singular and plural it counts in, as
+  `'noun' => 'skip', 'nouns' => 'skips'`, because its count otherwise reads "1 skips". The optional `processedVerb`,
+  which defaults to `checked` on a Finder and `processed` elsewhere, is only the
+  examined-but-not-accomplished half, and never the accomplishment verb, or a running copy
+  would claim files it has not copied yet. A wrong profile reads as a no-op, as when an
+  Inspection-profiled run that wrote Servarr tags reports "1 file processed".
+  `TaskRegistryTest` fences the Metadata set and the Mutation tasks that override the verb,
+  and `TaskResultWordsContractTest` keeps `changeVerb` off a Finder.
+- Terminal status has one owner. `TaskWorkerService` derives the terminal `JobLifecycle` from
+  the returned `TaskRunSummary`, as `completed` or as `completed_with_errors` when items
+  failed, and calls `markFinished()` exactly once, where the first terminal write wins. A run
+  that finalized normally is never wholly `failed` for a few item failures. `BatchTaskFinalizer`
+  only flushes logs and returns the summary, persisting no counts and marking nothing finished.
+- The run's closing sentence rides on that same payload, and the worker emits it. `execute()`
+  returns a `TaskOutcome`, which is a counts-derived `TaskRunSummary` or a `SystemTaskOutcome`
+  carrying a system task's own sentence. The worker publishes one terminal progress event
+  carrying `terminalMessage()`, which is what `jobs.latest_log_line` and the dashboard show. A
+  task does not emit its own terminal event, because the worker's lands after it and overwrites
+  the task's message. Returning a payload-less `Result` leaves the user "Task completed."
+  instead of what the task did.
+- The persisted `jobs.result_*` columns are the canonical counts, and a count that matters gets
+  its own column through `SchemaMigrator` rather than being folded into another bucket.
+
+Enforced: `ProcessOutcomeEffectInvariantsRule`.
+
+### File reports — every result says what happened to the file
+
+Every per-file result carries a `FileReport`, and the task monitor shows its summary under
+the file. A file the task looked at and left alone says why, so no result is a silent
+default. [TASK_FILE_REPORTS.md "The contract"](TASK_FILE_REPORTS.md#the-contract) holds the
+contract.
+
+| Result | The report says | Built with |
+|---|---|---|
+| Evaluated with no effect ("No change", "Checked") | Why nothing changed, or what the check measured | `ItemResult::unchanged()` |
+| Changed, metadata changed | What changed: the tracks, the container, the sizes, the cues, the rule behind a rename, the fields written | `ProcessOutcomeBuilder::report()` |
+| Matched | What matched and the measured value against the threshold. A Check task names the problem it found | `ProcessOutcomeBuilder::report()` |
+| Would change | The report a real run would write, worded with "Would" | `markWouldChange()->report()`, never `Result::dryRunNoOp()` |
+| Staged, rejected | The task's report, which Staged Files shows. Accept keeps it and adds the decision, and Reject leads with the decision | `StagedDecisionReport` |
+| Skipped | The reason, one of `FileReport::REASON_*` or the task's own | `ItemResult::skipped()`, `skippedItem()` |
+| Skipped read only, deferred | The refusal, or the program that holds the file | The engine |
+| Failed | The cause on the first line, and a path, an ID, or a tool's output after it | A failure `Result`, which `FileReport::failure()` reads |
+
+- A no-op from shared code never reaches the monitor bare. The shared code returns a typed
+  outcome naming what it left and why, as `SubtitleConversionOutcome::$left` does, and the
+  task words it. A shared failure is wrapped in the task's own cause with `->withCause()`,
+  and the report shows the cause chain as output.
+- The engine words its own refusals: the mutation claim, the file-in-use check, the read
+  only check, and the time limits. A task returns those Results as they are.
+- A failure's first line is fixed text, so the failures box groups files by it. "Could not
+  read the subtitle tracks" groups, and "Failed to read /tv/Show/ep1.mkv" never does.
+
+The wording follows [Prose — text the user reads](#prose--text-the-user-reads). A summary is
+one fact in sentence case, with no trailing period, no path, and no log voice such as
+"Skipping.", "Successfully", or "Failed to". It leads with what happened, or with the fact
+that stopped it: "Converted 2 ASS subtitles to SRT", "No English ASS subtitle", "2 ASS
+subtitles are styled; Convert Styled ASS Tracks is off". A count carries its noun through
+`CountFormatter`. An option is named by its label in the Run Task panel, followed by "is
+off" or "is on". A tag label is a short phrase such as "Converted", "Styled", or "Already
+clean", and each tag names one thing, a track, a tag, or a field. A dry run says "Would" with
+the same words. A Find report puts the measured value beside its threshold, as "Bitrate
+2.1 Mb/s, under 3 Mb/s".
+
+A tag row names its `FileReportTagTone`, which `FileReportDetail::tags()` requires, and the
+tone sets how the task monitor and the Staged Files changes view draw it. `Removed` and
+`Added` are what the run took out or put in, `Changed` is what it rewrote, renamed,
+converted, or cleaned, `Kept` is what it looked at and left under the row's reason, `Found`
+is a problem a Check flagged or the value a Find matched, and `Fact` is context such as the
+languages a file holds or the rule behind a rename.
+
+Enforced: `TaskResultMustCarryReportRule`, whose allowlist in `phpstan.neon` names the
+tasks that have not adopted yet and shrinks as they do.
+
+### Skip reasons — declared on the task
+
+A task's own reason for leaving a file as it was is a string constant on the task, so its
+manual page lists every reason the task monitor can show. The constant carries `#[SkipReason]`
+with one Markdown sentence that says when the task gives it, and the task builds the reason
+for one file with `TaskSkip::of()`. A value the reason names, such as a track number or a
+language, is a `{name}` placeholder filled by the named argument of the same name, so the
+report stays specific.
+
+```php
+#[SkipReason(when: 'The file holds fewer than two episodes, as the library scan recorded them.')]
+private const string TOO_FEW_EPISODES = 'The file holds {episodes}';
+
+return ItemResult::unchanged(TaskSkip::of(
+    self::TOO_FEW_EPISODES,
+    episodes: CountFormatter::withNoun($count, 'episode', 'episodes'),
+));
+```
+
+- `ItemResult::unchanged()`, `skipped()`, `skippedReason()` and `skippedFile()`,
+  `ProcessOutcome::unchanged()` and `withReport()`, and `skippedItem()` take a `TaskSkip`
+  wherever they take a report. A `TaskSkip` carries details through `withDetail()`.
+- A reason the task gives because something stopped the work it would have done, such as a name
+  that is taken or a container it cannot write, says `blocked: true`. A reason that comes from an
+  option the person set, or for a file that needed nothing, says nothing. A fault found in the file
+  and left says `blocked: true` either way. The task monitor and the table's rows draw the two apart.
+- The reason follows "File reports" above: sentence case, no trailing period, one fact. An
+  int value prints as a count, and a count with its noun goes through `CountFormatter`.
+- The constant sits on the task, on a parent the task extends, or in a trait it uses,
+  because `tools/export-task-catalog.php` reads the class and its parents with their trait
+  constants. A reason a shared service gives, such as the subtitle cleaner's no-op, is
+  declared by the task that turns it into a result. A service shared by many tasks answers
+  with a value instead, and a trait declares the reasons and turns the value into the
+  result, as `SkipsFilesOffThePlan` does for the Edit Subtitles plan admissions.
+- The engine's own reasons stay `FileReport::REASON_*`, and the export lists the ones a
+  task's declarations make possible. A script task may still pass text.
+
+Enforced: `TaskSkipReasonMustBeDeclaredRule`, with no pending list, so any task that gives a
+reason as text fails the build. The engine words its own reasons as `FileReport::REASON_*`
+and is the one exception.
+
+---
+
+## Output-file identity — install through `FileInstaller`, never declare a replacement
+
+When a `mutatesFiles: true` task rewrites a file, the file may be renamed.
+`TaskRunFile::realPath` is the immutable input identity, used by the locks and the history keys,
+and the post-install path is captured or the rename is lost, leaving a dead DB path and
+chained tasks that discover 0 files. See
+[FILE_TRANSFER.md "The install and the output identity contract"](FILE_TRANSFER.md#the-install-and-the-output-identity-contract).
+
+- Content replacement, meaning an install or a rename, is never declared. Every install and
+  rename goes through the single choke point `FileInstaller`, with `installNewVersion()` and
+  `renameInPlace()`, which performs the safe swap, renames the sidecars, and records a
+  write-once typed `FileReplacement` on the `TaskRunFile`, where a second write is allowed only
+  when chaining from the current installed path. `OutputFileReconciler` derives the DB lineage
+  from that record.
+- Move, Trash, Add, and AddIndependent are declared through `OutputFile`, because the task knows
+  the destination: `::Move` when the path changed in-library, `::Trash` when it was removed to
+  trash, `::Add` for a produced sidecar sharing the source's identity, and `::AddIndependent`
+  for distinct media that resolves its own identity through `LiveFileRegistrar`, such as a
+  split episode. Pick between Add and AddIndependent by asking whether the new file shares the
+  source's identity. `::MoveAuxiliary` carries a sidecar the rename took along, with its old
+  path in `fromPath`, and the reconciler moves that sidecar's row when it has one.
+  The outputs of a batch are written to the library when the batch ends. A task that renames many
+  files in one batch calls `BatchContext::reconcileItem()` from `afterItemSuccess()`, so a run that is
+  ended with its process leaves no renamed file the library does not know of.
+  `OutputKind::Replace` does not exist.
+- The runtime contract marks an item `errored` with "output-identity contract violated" when it
+  is marked `changed` without a recorded replacement, a declared fate output, or a
+  `MetadataChangeFact`, and likewise when a declared path does not exist on disk. A downstream
+  no-op then becomes a visible, attributable error. The metadata clause is not a loophole, and
+  is the same evidence rule as above: a Servarr tag or a written sidecar leaves the file's
+  identity untouched, so there is nothing for the reconciler to transition, and demanding file
+  evidence turned every tagged file into a run error.
+- Readers use `TaskRunFile::getEffectivePath()` for the current on-disk location, and
+  `getRealPath()` stays the immutable input path.
+- A `mutatesFiles` task with its own `processItem()` calls `claimFileForMutation()` at the
+  point it has decided a change will happen. The engine takes no per-file lock up front, so
+  a task without the call runs its writes unserialized against other workers. A change that
+  moves other files with the item passes them as `$alsoChanges`, so the claim holds them too,
+  as TASK_ENGINE.md "Files that move along" says.
+
+Enforced: `FileMutationMustUseInstallerRule`, which keeps the installer primitives inside
+`FileInstaller` with the runtime check as the backstop, `MutatingTaskMustClaimRule`, and
+`FileTransferMustBeUsedRule` one layer down (see below).
+
+---
+
+## Moving a media file — `FileTransfer` owns every byte
+
+`App\Core\Files\FileTransfer` is the single owner of media-file moves, copies, trash hops,
+and installs. `rename()` and `copy()` are not callable in `App\` outside an allowlist of
+callers that do not move media files.
+
+It is a rule rather than a convention because across filesystems `rename()` returns `EXDEV`
+and PHP hides it, through its own copy in the plain-files wrapper on Linux and through
+`MOVEFILE_COPY_ALLOWED` on Windows. A line that reads as an atomic directory-entry swap can
+therefore be a 30 GB copy that nothing verified, nothing retried, and that leaves a partial
+file under a real name when it dies.
+
+- `move()` is the ladder: same-device detection first, never "try `rename()` and see", then
+  either an atomic rename or a streamed copy into the destination folder's `.tmp/`, an
+  `fsync`, verification, an atomic rename into place, and the source unlinked last.
+- `copy()` is the same, staged and verified, with the source untouched.
+- `rename()` is same-device only. A different device is a failure rather than a fallback,
+  because this is for the renames where a copy would be the bug: the version-tag bump, a
+  sidecar rename, an in-place edit's rename.
+- `installNewVersion()` is the two-hop swap, ordered so the library never holds two live copies
+  under real names and never holds none. It is callable only from `FileInstaller`, and so is
+  `placeNewVersion()`, which places a join's output beside part 1 so that part 1 can go to the
+  trash as the join's last move.
+- `createDirectory()` makes every folder the app creates in a library, such as a move's
+  destination, the trash, and `.tmp/`. A bare `mkdir()` there leaves the folder at the
+  service's umask.
+- `writeFile()` puts bytes the app produced into a file, staged in the folder's `.tmp/`,
+  synced, and renamed into place. A bare `file_put_contents()` or `fopen()` beside a library
+  file leaves it at the service's umask.
+- `removeEmptyFile()` deletes a file the app emptied, and refuses one that holds anything.
+- `rewriteInPlace()` writes over an existing file where it stands, for a file whose hard links must
+  keep, and puts back what it held when the write fails.
+- What lands outside the data root takes the permissions its folder implies, through
+  `InheritedPermissions`: the folder's group, the folder's mode for a folder and that mode
+  without the execute bits for a file, or the mode and group of the file it replaces. A
+  library file that is only renamed keeps its own. A group or mode that cannot be set is named
+  in the outcome and never fails the write.
+
+Verification is one rule for every caller, with a cost proportional to the bytes moved rather
+than to the task. A rename moves none and is verified by its own outcome. A stream copy hashes
+the source as it streams past, which is free because it read every byte anyway, and re-reads
+at most 8 MiB of the destination in sampled windows. `transfer.verify_full_hash` upgrades that
+to a full second read and is off by default, and the sampled default's limit, a flipped byte
+outside every window, is pinned by a test so nobody "fixes" it into a full read of every
+file.
+
+The allowlist in `phpstan.neon` does not mean "this call is fine", it means "this is not a
+media file": config documents, log archives, downloaded tools, database staging. Each entry
+carries its reason. `SqliteFileSwap` is the one to read first, because it depends on `rename()`
+never becoming a copy.
+
+The same holds for creating a file or a folder. `FileCreationMustUseFileTransferRule` keeps
+`file_put_contents()`, a writing `fopen()`, `touch()`, `mkdir()`, `tempnam()`, `link()` and
+`symlink()` out of `App\` except in callers that never create anything in a library. Each
+allowlist entry says where its files go instead: the data root, the temp directory, a
+library's `.tmp/` that `FileTransfer` places from, or a file rewritten in place. An external
+tool's output path is outside the rule's reach, and it goes into an output temp folder.
+
+Whether the app may write a folder is asked by a write. `DirectoryWriteProbe` creates a file,
+syncs it, reads it back, and deletes it, because `is_writable()` answers from what the platform
+believes: no for a folder on a Windows SMB share that takes writes, and yes for a read-only
+mount that reported otherwise. `IsWritableMustNotDecideRule` keeps `is_writable()` out of `App\`
+except where a no is tried again by a write, so that check only grows stricter.
+
+Enforced: `FileTransferMustBeUsedRule`, `FileCreationMustUseFileTransferRule`, and
+`IsWritableMustNotDecideRule`. See [FILE_TRANSFER.md](FILE_TRANSFER.md).
+
+---
+
+## Scheduling — the scheduler enqueues, it never executes
+
+- `AutomaticScheduleInterval` is the only resolver for automatic schedule intervals. The
+  scheduler, seeder, schedule page, and bundle importer use its value and derivation.
+  Automatic changes the day count and preserves the reference time. See
+  [SCHEDULING.md "Automatic intervals"](SCHEDULING.md#automatic-intervals).
+- `SchedulingDuty` (inside `bin/background-runner.php`) only reads due rows and fires
+  `TaskHandler::launch()` (`trigger_source: 'schedule'`); the work runs in the normal
+  task-worker subprocess. Never add task work into the scheduling tick.
+- Every scheduled thing is a registered task, so to make something schedulable, add a system
+  task rather than teaching the scheduler the work.
+- There is one implementation of next-occurrence math, `ScheduleCadence`, whose catch-up-once
+  semantics collapse an outage to a single run. Never compute "next due" elsewhere.
+- Optimize Databases is a weekly schedule rather than a side effect. `optimize-databases`
+  (`VACUUM` of every SQLite file the app maintains) runs from the seeded Optimize Databases
+  schedule, every Monday at 00:30 before the overnight schedules, and from the Settings → Database
+  button. It is never chained off adding or removing a library, a scan, a purge, or a large
+  ingest, because those are the moments an exclusive lock on the whole file hurts most.
+  Enforced: `DatabaseOptimizeLaunchSitesTest`.
+
+One background runner at a time via the atomic `ProcessLeaseRepository` claim (role
+`background`); `BackgroundSupervisor` relaunches a stale one. Scheduling shares that process
+with the filesystem watcher. Each is a `BackgroundDuty`, and a duty goes dormant rather than
+exiting, so neither can end the other. See
+[SCHEDULING.md "The background runner"](SCHEDULING.md#the-background-runner).
+
+---
+
+## Logging
+
+The logger is decomposed along its seams under `App\Core\Logging`: `Logger` gates on
+`LogThreshold`, stamps an immutable `LogRecord`, and dispatches to the sinks: `ConsoleSink` (sole
+stdout owner), `FileLogSink` (per-script log + source-tagged `app.log`, size-cap rotation;
+`LogArchive` owns the archive naming *and* the predicate that recognizes it, so pruning only
+ever deletes files we created), `TaskLogCapture` (per-job/per-file task-log buffers, scope
+tokens through `beginFileScope()`, with an idempotent, `finally`-safe `close()`). `LoggerFactory` resolves
+the threshold (config, overridden by `--debug`/`--log-reasoning`/`--silent`) and assembles the
+once-per-worker `Logger`; the constructor does no I/O.
+
+A process's log file is boot-only, with exactly one sanctioned exception. `Config`
+resolves `$scriptName`/`$logFile` once, in its constructor, because the sinks open against
+them; `bin/run.php --run <task>` (task name from argv) and a scan's lane children (inherited
+`TASK_ID`) therefore already write `<task>.log`. The task worker cannot: it is spawned before
+a job is picked and then drains many jobs on one process. So the per-script sink is reached
+through `ProcessLogRouter`, and `LoggerFactory::beginTaskLogScope($taskId)` redirects it to
+`<task id>.log` for one job. It is a redirect rather than an added destination, so line volume is unchanged
+and the task file is never opened twice in one process. `TaskWorkerService` closes the
+`ProcessLogScope` in a `finally`; a redirection that outlived its job would misfile the next
+one. Do not reach for this anywhere else, and never make `Config::$logFile` mutable instead.
+
+- Inject `LoggerInterface` rather than `Logger`. The interface is the message API
+  (`debug()` through `error()`, `echo()`, `logThrowable()`, `detail()`), and the control surface stays on
+  the concrete `final Logger`, injected only at a composition point. In a test, mock
+  `LoggerInterface`, or build a real Silent-threshold `Logger` with a `CollectingLogSink`, and
+  never mock the final class.
+- Logging never throws, and a broken sink degrades in place. `NoEchoForLoggingRule` forbids
+  `echo` and `print` in `App\` outside its allowlisted output boundaries.
+- `error_log()` is banned, and so is the rest of the diagnostic-output family.
+  `error_log()` writes to whatever the SAPI decided its error log is, which is the server's
+  own stream under FrankenPHP, stderr under `php -S`, and possibly nowhere under a CLI worker,
+  so the line
+  reaches neither `logs/` nor `minimum_log_level`, `--silent`, or the per-task log redirect.
+  Pre-boot failures, before a Logger exists, use `bootError()`. `trigger_error()`/`user_error()`
+  hand the message to whichever error handler happens to be installed (and `E_USER_ERROR` is not
+  catchable); `var_dump()`, `debug_print_backtrace()` and output-mode `print_r()` and
+  `var_export()` write into the response body. `print_r($x, true)` / `var_export($x, true)`
+  *return* a string and are the normal way to render a value into a log message.
+  Enforced: `NoDiagnosticOutputRule` (sole exemption: `Result`'s documented
+  `getValue()`-on-a-failure `E_USER_WARNING` tripwire, which must fire regardless of threshold).
+- `echo()` is the raw stdout channel, for command output and `--list`. It bypasses the
+  threshold, including silent, goes only to `ConsoleSink`, and is never captured to a task log.
+  Anything that has to appear in the stored task log is logged at `info` or above.
+- Levels are the `LogLevel` enum, including `Notice` for an expected 4xx condition. A log
+  timestamp follows `general.timezone` with an explicit numeric offset and is never forced to
+  UTC, because a self-hosted log is read by the user, and the file logs and the UI log viewer
+  share the convention.
+- A message never starts with a `[Category]` prefix. The category is the logger's own
+  argument, or `withCategory()` on a Result, and the sinks print it. Enforced:
+  `NoBracketPrefixInLogMessageRule`.
+- A category is the producing class's short name, or a channel several classes share. Derive
+  the first with `LogCategory::forClass(self::class)`, and use `static::class` in a parent
+  method that logs for its concrete subclass. A class identity constant holds `self::class` and
+  goes through `LogCategory::forClass()` too, so no short name is typed by hand. A channel is a
+  typed constant in `App\Core\Logging\LogChannel`, which owns its spelling. The logger stays one
+  injected `LoggerInterface`, because it is a process singleton, so the category travels as an
+  argument. The rule covers `Result::withCategory()`, the SQL runner's category, and the other
+  forwarding APIs. Console presentation labels are typed constants in `App\Core\Logging\ConsoleLabel`.
+  They use the same argument and are accepted at the same boundaries.
+  Omitted, null, and forwarded categories keep their meaning. Enforced:
+  `LogCategoryMustBeDeclaredRule`.
+- Every line passes through `AddressRedactor` before any sink sees it, so a message may name
+  an address or a path as it is. Public addresses, the user's own host names, and home folder
+  names are masked. A line that has to keep a client address whole starts with one of the
+  redactor's phrase constants, which only the failed sign-in lines do. See
+  [SECURITY.md](./SECURITY.md#addresses-in-logs).
+- Batch presentation, meaning the banners and the item counters, lives in `BatchLogPresenter`.
+  `Logger` imports nothing from Tasks or MediaProcessing and exposes only the pending-preamble
+  and line-prefix primitives the presenter drives. Banner visibility is per-run state a task
+  sets in `beforeBatch()` rather than a constructor side effect. The presenter is a process
+  singleton, so a `setShowItemPath(false)` in a constructor silences the per-file banner for
+  every later run on that process, whatever task it belongs to.
+  (Enforced: `BannerVisibilityOwnershipTest`.)
+- A running job's records also go to its live file, `<runtime dir>/live/job-<id>.log`,
+  through `LiveLogSink`, at `task_log_level`. The task log viewer follows that file rather
+  than the shared `<task>.log`. While a viewer has Debug lines on, each poll touches
+  `job-<id>.watch`, and every process of the job adds debug to the live file alone for ten
+  seconds after the touch. `detail()` writes a line only that viewer receives, such as a
+  tool's progress, so nothing durable fills with it. The job's owner removes the file through
+  `TaskJobLifecycle::endLiveLog()` after its last line and its last saved-log flush, because
+  the viewer reads the saved log the moment the file is gone.
+
+---
+
+## Secrets — `#[\SensitiveParameter]`
+
+A parameter that carries a credential is marked `#[\SensitiveParameter]`. PHP then
+replaces the value with `(Sensitive Parameter)` in exception traces,
+`debug_backtrace()`, and `debug_print_backtrace()`. A URL or a command interpolated into a
+log line or a Result failure goes through `UrlRedactor::redact()` or
+`CommandRedactor::redact()`, which covers the log-line leak. The attribute closes the
+other one, which is the stack dump `logThrowable()` or an uncaught exception writes.
+
+Name the parameter after what it is: `$password`, `$apiKey`, `$jwt`, `$publisherKey`,
+`$token` for a Plex/Jellyfin/API bearer, `$passwordHash`, `$plaintext`, and any
+compound `*Token` (`$sessionToken`, `$refreshToken`, `$csrfToken`). A boolean named
+after a secret (`$hasApiKey`, `$settingPassword`) is a flag, not a value, and is
+not marked. A `$token` / `$instanceToken` / `$processToken` that is a lease, a path
+segment, or a search-query atom is not a credential either, and those methods are
+allowlisted on the rule.
+
+Two shapes that are not a secret *name* still carry one, and are marked by hand:
+
+- `HttpClient` request `$headers`, because every Servarr, Plex, and Jellyfin call puts the
+  live key in that array (`X-Api-Key`, `X-Plex-Token`, `Authorization`), and this is the
+  deepest frame of every outbound request. The rule special-cases that class.
+- `$urlWithKey`, the only URL parameter that may contain `?apikey=`, which today is
+  `ServarrCoverClient::httpFetch()` after `appendApiKeyToUrl()`. The name is the signal that
+  this one URL is not like the others.
+
+```php
+public function login(string $username, #[\SensitiveParameter] string $password): Result
+{
+    // ...
+}
+
+final readonly class Connection
+{
+    public function __construct(
+        public string $id,
+        #[\SensitiveParameter] public string $apiKey,
+    ) {}
+}
+```
+
+Do not put a credential in a generic `$key` / `$hash` parameter: most `$key`s are
+settings keys and most `$hash`es are content hashes, so the rule cannot see them.
+Call it `$jwtKey` or `$passwordHash` so the name is the signal.
+
+Enforced: `SensitiveParameterMustBeAttributedRule`, `LoggedUrlMustBeRedactedRule`,
+`LoggedCommandMustBeRedactedRule`.
+
+---
+
+## Versioning
+
+`App\Core\AppVersion` is the single authority for the app's version identity, which is the
+SemVer core plus the release channel, such as `0.1.0-beta`, and the literal is never restated.
+The DB schema version (`SchemaMigrator`) and the config schema version (`ConfigJsonStore`) are
+independent machine gates. The standard, the release procedure, and where the version has to
+appear, in backup filenames, the Status page, the API, and the CLI, are in
+[`VERSIONING.md`](./VERSIONING.md). PHPStan folds `AppVersion` constant literals, because
+`treatPhpDocTypesAsCertain: false` means `@var` cannot widen them, so build a version string
+branch-free and never branch on `CHANNEL === ''`.
+
+---
+
+## Custom PHPStan rules index
+
+All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data/`), are
+registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
+allowlists are documented on the rule classes. When adding a rule, document it in the relevant
+section above and add a row here. This table is the completeness check, and it lists exactly
+the classes in `tests/PHPStan/Rules/` (72 as of 2026-11; EntryPointScope and SourceTree are helpers, not
+rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
+registration, the `*RuleTest`, this table and a mention in a section above against each
+other in both directions, plus the count above.
+
+| Rule | Enforces |
+|---|---|
+| `ResultMustBeHandledRule` | A `Result`-valued statement is returned, assigned, or `->log()`'d, never dropped |
+| `ResultMarkHandledOutsideHandlerRule` | Only `ResultHandler` calls `Result::markHandled()`, so a result is logged rather than stamped |
+| `ResultGetValueRequiresSuccessCheckRule` | No `getValue()` before an `isSuccess()` or `isFailure()` check on the same variable |
+| `ResultNotUnwrappedInBooleanContextRule` | No `Result` used directly in `if`, `!`, `&&`, or a ternary, where an object is always truthy |
+| `ResultNotCheckedAfterAssignRule` | An assigned `Result` is inspected, returned, passed on, or logged |
+| `ResultFailureMustUseSubtypeHelperRule` | A failure uses `Result::databaseFailure()` and its siblings, not the generic `Result::failure()` |
+| `ResultHappyPathBuriedRule` | The happy path is not buried inside `if ($result->isSuccess())` |
+| `DeepNestingGuardClauseRule` | No chain of three or more sole-statement nested `if`s, which guard clauses replace |
+| `NoThrowOutsideBootstrapRule` | `throw` only in the bootstrap, tripwire, and SQLite-wrapper allowlist and in exception classes |
+| `NoCatchWithoutResultTranslationRule` | A `catch` logs, rethrows, or produces a `Result::*Failure()` |
+| `SqlitePrepareErrorMustBeLoggedRule` | A `prepare() === false` branch logs, throws, or returns a failure |
+| `NoRawFetchArrayInRepositoryRule` | No hand-rolled `fetchArray()` loop, because reads go through `SqliteStatementRunner` |
+| `ErrorPayloadMustBeLoggedRule` | A client error response is preceded by a server-side log call |
+| `RefusedInputMustLogAtNoticeRule` | Input a 4xx refuses is not logged as a warning or an error |
+| `ReaderMessageMustBeUsedRule` | A reader sees a Result's message through `ReaderMessage::of()`, which keeps a raw database error in the log |
+| `ShellArgumentMustUseCommandLineRule` | No `escapeshellarg()` or `escapeshellcmd()`, because a command is a `CommandLine` passed as argv |
+| `NoBootstrapUsageOutsideEntrypointRule` | `Bootstrap` is referenced only at the composition root |
+| `NoServiceLocatorInjectionRule` | No container (`DI\Container` or PSR-11) injection outside the allowlist |
+| `NoNewOfInjectableClassRule` | No `new` on a class whose constructor takes a service, meaning an interface or a class holding mutable state |
+| `NoMercureEnvAccessRule` | No `getenv('MERCURE_*')` outside `MercureSettingsFactory` |
+| `NoMercureTopicLiteralRule` | Mercure topics come only from `MercureTopics` |
+| `NoMercureInlinePayloadRule` | Mercure payloads come only from the typed event factories |
+| `NoDirectMercureTransportAccessRule` | Only `MercurePublisher` injects `MercureTransport` |
+| `V1ControllerMustUseV1ResponderRule` | A v1 controller answers only through `V1Responder` |
+| `NoServarrEnvAccessRule` | No `getenv('RADARR_*'/'SONARR_*'/'SERVARR_*')` anywhere |
+| `ConfigWriteMustBumpCacheRule` | A config write bumps its `VersionedCache` namespace |
+| `NoInstanceConfigCacheRule` | No instance-level `$cached*` or `$*Cache` property in a service or repository |
+| `MediaTableStateMustUseRegistryRule` | `media_table.*` setting literals appear only inside `MediaControlRegistry` |
+| `ProcessOutcomeEffectInvariantsRule` | `ProcessOutcomeBuilder` sets effects only on an evaluated resolution, and never `changed` with `wouldChange` |
+| `FileMutationMustUseInstallerRule` | `installNewVersion()` and `getNewVersionPath()` are called only inside `FileInstaller` |
+| `FileTransferMustBeUsedRule` | No `rename()` or `copy()` in `App\` outside an allowlist of non-media callers, because media bytes move through `FileTransfer` |
+| `FileCreationMustUseFileTransferRule` | No `file_put_contents()`, writing `fopen()`, `touch()`, `mkdir()`, `tempnam()`, `link()` or `symlink()` in `App\` outside an allowlist of callers that never create anything in a library, because what lands there takes its folder's permissions through `FileTransfer` |
+| `IsWritableMustNotDecideRule` | No `is_writable()` in `App\` outside an allowlist that tries a no again by a write, because `DirectoryWriteProbe` answers by a write |
+| `DateDisplayMustUseFormatterRule` | No `date()`, `gmdate()` or `strftime()` in `App\Web\Views` or `App\Web\Presenters`, which use `DateFormatter` |
+| `AppPageHrefMustUseAppLinkRule` | A literal settings, Dashboard, or Staged Files href in Web markup goes through `AppLink` |
+| `MediaQueryMustBindValuesRule` | No quote-doubling `str_replace` escape in `App\`, and a `build*Condition` method returns `SqlFragment` rather than `string` |
+| `SqlInterpolationMustBeIdentifierOrFragmentRule` | Every hole in a statement's SQL is an identifier, an integer, or a fragment, never a value |
+| `SinglePathNormalizerRule` | No reserved signature or inline copy of canonical path normalization outside `PathNormalizer` |
+| `NoEchoForLoggingRule` | No `echo` or `print` in `App\` outside the allowlisted output boundaries, because messages go through `LoggerInterface` |
+| `SettingReadMustUseRegistryDefaultRule` | No inline default restated for a registered settings key, because the registry owns defaults |
+| `FetchOneMustNotIncludeLimitRule` | No `LIMIT` in SQL handed to `fetchOne()`, which appends its own and refuses a second |
+| `BulkReadMustBeBoundedRule` | `fetchAll()` or `fetchColumnList()` over a library-sized table carries a bound (`LIMIT`, `=` or `IN` on a row-identifying column, a bare aggregate) or `/* bulk-read-allow */` |
+| `MutatingTaskMustClaimRule` | A `mutatesFiles` task with its own `processItem()` calls `claimFileForMutation()` |
+| `TaskResultMustCarryReportRule` | A user task's results carry a `FileReport`: no bare no-op, dry-run no-op, reportless outcome, or passed-up failure, and a failure's first line is fixed text |
+| `TaskSkipReasonMustBeDeclaredRule` | A task's own reason for leaving a file as it was is a `TaskSkip` built from a constant carrying `#[SkipReason]` on the task, with every placeholder filled |
+| `LoggedUrlMustBeRedactedRule` | A URL interpolated into a log line or a Result failure goes through `UrlRedactor::redact()` |
+| `LoggedCommandMustBeRedactedRule` | A shell command interpolated into a log line or a Result failure goes through `CommandRedactor::redact()` |
+| `ConstantFoldedCatalogMustStayPureRule` | A class that memoizes itself into a `static …Memo` reads no request, config, clock, or filesystem |
+| `SettingReadMustMatchItsStoreRule` | A registered key is read through the store it is declared against, `setting*()` or `fileSetting*()` |
+| `SensitiveParameterMustBeAttributedRule` | A parameter named for a credential (password, API key, JWT, bearer token) carries `#[\SensitiveParameter]` |
+| `NoBracketPrefixInLogMessageRule` | No `[Category]` prefix inside a log message, because the category is its own argument |
+| `IdentityDeleteMustUsePurgerRule` | `MediaIdentityPurgeRepository`'s `deleteOrphaned*()` methods, and a raw `DELETE FROM` an identity table, are called only from `LibraryDataPurger` |
+| `MediaFilesBackboneMustNotGrowRule` | No `ALTER TABLE media_files ADD COLUMN` or `addColumnIfMissing('media_files', …)`, because new facts go in a side table |
+| `MediaFilesVersionColumnsAreWriteOnceRule` | No `UPDATE media_files` that sets a path, name, size, mtime, edge hash, or creation time, because a changed file gets a new row, except a fill of a NULL edge hash |
+| `NoRequestStateOnLongLivedServiceRule` | No `Request`, superglobal, or per-run option value written onto an instance property, while holding the per-run options object is required |
+| `NoDiagnosticOutputRule` | No `error_log()`, `trigger_error()`, `user_error()`, `var_dump()`, `debug_print_backtrace()`, or output-mode `print_r()` or `var_export()` |
+| `LayerDependencyMustPointDownRule` | A name in `App\` points at its own layer or a lower one, apart from the vocabulary types and allowed edges on the rule |
+| `ClassConstantMustDeclareTypeRule` | Every class, interface, trait, and enum constant declares its type |
+| `ProcessEnvironmentWriteMustBeOwnedRule` | `putenv()` in `App\` only in the classes that own the process environment |
+| `HostPlatformMustBeAskedRule` | No `PHP_OS_FAMILY`, `PHP_OS`, or `DIRECTORY_SEPARATOR` compared with a string in `src/` or `bin/` outside `HostPlatform`, which every platform branch asks |
+| `ConnectionTypeMustNotBeSwitchedOnRule` | No connection type named in `App\` outside its adapter and the migration steps, apart from the files on the rule's allowlist |
+| `ConnectionAdapterMustNotBeNamedRule` | No class of an adapter folder named in `App\` outside `App\Connections` and `App\Kernel`, apart from the files on the rule's allowlist |
+| `MediaKindMustNotBeSpelledRule` | No media kind spelling compared, matched, listed in `in_array()` or compared with a kind column in SQL in `App\` outside `MediaKind`, the adapters, and the schema, apart from the methods on its `NOT_A_KIND` list |
+| `ConstructorOnlyPropertyMustBeReadonlyRule` | A typed instance property written only in `__construct()` is `readonly` |
+| `LogCategoryMustBeDeclaredRule` | Log categories derive from class identity or use the central channel catalog |
+| `WallClockElapsedRule` | Wall-clock subtraction appears only in reasoned shared-timestamp and calendar cases |
+| `JsonEncodeMustUseJsonRule` | Source JSON encoding uses `Json`, apart from reasoned adapter boundaries and an immutable migration |
+| `JsonDecodeMustUseJsonRule` | Source JSON decoding uses `Json`, apart from named HTTP adapters and frozen migration steps |
+| `RequestInputMustUseRequestJsonRule` | JSON read from a request is decoded only by `RequestJson`, under the limits of a request body, wherever the value is handed |
+| `TaskKeyMustNotBeSpelledRule` | No issued task key in a string in `src/` or `bin/` outside its `#[Task]`, system `TaskDefinition`, or media server descriptor, apart from the migration steps and the schema |
+| `ScanWorkStaysInsideItsPathsRule` | Scan code hands a media server, a media manager, a metadata provider, or the change feed only the scan's `ScanFence` or the `ScanPaths` it selected, never plain paths, and only scan code builds a fence over selected paths |
+| `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

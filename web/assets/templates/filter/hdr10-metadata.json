@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "HDR10 Metadata",
+  "category": "Video",
+  "description": "Finds video with SMPTE ST 2086 metadata and no Dolby Vision format.",
+  "keywords": ["HDR10", "static metadata", "dynamic range"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "hdr_format",
+        "operator": "contains",
+        "values": [
+          "2086"
+        ]
+      },
+      {
+        "source": "video",
+        "field": "hdr_format",
+        "operator": "not_contains",
+        "values": [
+          "Dolby Vision"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

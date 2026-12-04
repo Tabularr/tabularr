@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Shorter Than Title",
+  "category": "Field Comparisons",
+  "description": "Finds movie and episode videos, extras included, with a duration at least 10% below the title duration.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "runtime",
+    "short",
+    "incomplete"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "neq",
+        "values": [
+          "album"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "duration",
+        "operator": "percent_below_gte",
+        "values": [],
+        "compare_to": {
+          "source": "title",
+          "field": "duration"
+        },
+        "percent": "10"
+      }
+    ],
+    "additional_files": ""
+  }
+}

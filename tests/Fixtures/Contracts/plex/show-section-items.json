@@ -1,0 +1,306 @@
+{
+    "product": "plex",
+    "case": "show-section-items",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "One page of a show section, to get a series ratingKey for the leaf walk.",
+    "trimmed": {
+        "/MediaContainer/Metadata": 300,
+        "/MediaContainer/Metadata/0/Image": 4,
+        "/MediaContainer/Metadata/1/Image": 4,
+        "/MediaContainer/Metadata/2/Image": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/sections/6/all?type=2&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=300",
+        "query": {
+            "type": "2",
+            "includeGuids": "1",
+            "X-Plex-Container-Start": "0",
+            "X-Plex-Container-Size": "300"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:09 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 300,
+                "totalSize": 2419,
+                "offset": 0,
+                "allowSync": true,
+                "art": "/:/resources/show-fanart.jpg",
+                "identifier": "com.plexapp.plugins.library",
+                "librarySectionID": 6,
+                "librarySectionTitle": "Pkjtt Nfojm",
+                "librarySectionUUID": "09f6bd42-2a2c-d245-7c5c-14391ee3df00",
+                "mediaTagPrefix": "/system/bundle/media/flags/",
+                "mediaTagVersion": 1786540085,
+                "nocache": true,
+                "thumb": "/:/resources/show.png",
+                "title1": "Pkjtt Nfojm",
+                "title2": "Wvo Wpjtp",
+                "viewGroup": "show",
+                "viewMode": 65592,
+                "Metadata": [
+                    {
+                        "ratingKey": "376318",
+                        "key": "/library/metadata/376318/children",
+                        "guid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "slug": "gjmd-kt-nl",
+                        "studio": "Xqee Amnh",
+                        "type": "show",
+                        "title": "まQVJG FP UYや",
+                        "originalTitle": "は空川やさ海",
+                        "contentRating": "TV-14",
+                        "contentRatingAge": 15,
+                        "summary": "D oaubnr ink gxs fuevzfjc-hrbbpodz aubnrqi kcg shfuev fj qhrbb od o ubnrqi Kcgxshfu vzfjcqh bbpo zoa bnrqinkc xsh uevzf cqh bbpo zo ubn Qinkcgxs fuevzfjcqhrbb odzoaubn qi kcgx hfue zf cqhrbbpo zoaubnr inkcg shfue.",
+                        "index": 1,
+                        "audienceRating": 8.3,
+                        "skipCount": 1,
+                        "year": 2023,
+                        "thumb": "/library/metadata/376318/thumb/1783615334",
+                        "art": "/library/metadata/376318/art/1783615334",
+                        "theme": "/library/metadata/376318/theme/1783615334",
+                        "duration": 1440000,
+                        "originallyAvailableAt": "2023-04-12",
+                        "leafCount": 35,
+                        "viewedLeafCount": 0,
+                        "childCount": 3,
+                        "addedAt": 1685679669,
+                        "updatedAt": 1783615334,
+                        "audienceRatingImage": "themoviedb://image.rating",
+                        "Image": [
+                            {
+                                "alt": "まQVJG FP UYや",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/376318/thumb/1783615334"
+                            },
+                            {
+                                "alt": "まQVJG FP UYや",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1783615334"
+                            },
+                            {
+                                "alt": "まQVJG FP UYや",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/376318/clearLogo/1783615334"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "111c40",
+                            "topRight": "3e47b8",
+                            "bottomRight": "262257",
+                            "bottomLeft": "242799"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt74614810"
+                            },
+                            {
+                                "id": "tmdb://383667"
+                            },
+                            {
+                                "id": "tvdb://557370"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Drama"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Ghpcd Hrkxzx"
+                            },
+                            {
+                                "tag": "Baqol Fgvnq"
+                            },
+                            {
+                                "tag": "Uvetsd Uoc"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "1579793",
+                        "key": "/library/metadata/1579793/children",
+                        "guid": "plex://show/564f098d4e2b7edde6fecfdb",
+                        "slug": "zujjtse9-9-cmefszlrh-auzbmcv",
+                        "studio": "Cvu-vnfs",
+                        "type": "show",
+                        "title": "#CQIRVTW5.6 LSWMGVAPV UIEXIFX",
+                        "originalTitle": "#らさ空木5.6 ま石はまわ木石海な山",
+                        "contentRating": "TV-14",
+                        "summary": "Mn lkc exnore jcktschpcb nrmvbkdm mlkche, \"REIJCKT2.1,\" knrmvb dmnmlk hexnoreij ktsch cbknrmvb dm m kchexnore jckts. Pcb nrmvbk mnml ch xnor ijcktsch cb nrmvbkd nmlkch xnorei ck schp bkn mvbkdm mlkchex. Rei ckts hpcbk 14 bk m mlkchexnorei ckt chpcbkn mv kdmn l chexnor. Jckt 61 cb nrmvbk mnmlkc exn, e jck schpcb nrmvb Dmn lkchex or ijck sch. Bkn mvbk mnmlk hexno ei ckt chpcb nr #BKDMNML0.9?",
+                        "index": 1,
+                        "audienceRating": 4.8,
+                        "year": 2025,
+                        "thumb": "/library/metadata/1579793/thumb/1779610755",
+                        "art": "/library/metadata/1579793/art/1779610755",
+                        "duration": 1440000,
+                        "originallyAvailableAt": "2025-04-08",
+                        "leafCount": 12,
+                        "viewedLeafCount": 0,
+                        "childCount": 1,
+                        "addedAt": 1744399475,
+                        "updatedAt": 1779610755,
+                        "audienceRatingImage": "themoviedb://image.rating",
+                        "Image": [
+                            {
+                                "alt": "#CQIRVTW5.6 LSWMGVAPV UIEXIFX",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1579793/thumb/1779610755"
+                            },
+                            {
+                                "alt": "#CQIRVTW5.6 LSWMGVAPV UIEXIFX",
+                                "type": "background",
+                                "url": "/library/metadata/1579793/art/1779610755"
+                            },
+                            {
+                                "alt": "#CQIRVTW5.6 LSWMGVAPV UIEXIFX",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1579793/clearLogo/1779610755"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "52151f",
+                            "topRight": "3a5b9c",
+                            "bottomRight": "3631f0",
+                            "bottomLeft": "3c35e9"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt90438732"
+                            },
+                            {
+                                "id": "tmdb://979963"
+                            },
+                            {
+                                "id": "tvdb://972296"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Action"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Izkzuzq Ihi"
+                            },
+                            {
+                                "tag": "Ovqa Kpdvcxi"
+                            },
+                            {
+                                "tag": "Bpkn Shygx"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "1413787",
+                        "key": "/library/metadata/1413787/children",
+                        "guid": "plex://show/8cf3a4cf2d23ce7ca16fbdaa",
+                        "slug": "1-4-rwhrrnbdzjl-vqlnvpxme",
+                        "studio": "Z.A.AKFSQ",
+                        "type": "show",
+                        "title": "9.1 Qfobccdfwsi Jehtnmtce",
+                        "originalTitle": "4.8た木あ空た",
+                        "contentRating": "TV-14",
+                        "summary": "Tmqblz rrmit v qopozwc nadm, opntmqblzb Rmitkva op zwcmna mgr pntmqblzbrrm. Kva opozwcmn dmgro ntmqblzbr mitkvaqo ozw mnadmgr, ntmqblzbr mitkva-opozwcmn dmgropn.",
+                        "index": 1,
+                        "audienceRating": 8.2,
+                        "year": 2024,
+                        "thumb": "/library/metadata/1413787/thumb/1782204902",
+                        "art": "/library/metadata/1413787/art/1782204902",
+                        "duration": 1440000,
+                        "originallyAvailableAt": "2024-07-05",
+                        "leafCount": 24,
+                        "viewedLeafCount": 0,
+                        "childCount": 1,
+                        "addedAt": 1720661170,
+                        "updatedAt": 1782204902,
+                        "audienceRatingImage": "themoviedb://image.rating",
+                        "Image": [
+                            {
+                                "alt": "9.1 Qfobccdfwsi Jehtnmtce",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1413787/thumb/1782204902"
+                            },
+                            {
+                                "alt": "9.1 Qfobccdfwsi Jehtnmtce",
+                                "type": "background",
+                                "url": "/library/metadata/1413787/art/1782204902"
+                            },
+                            {
+                                "alt": "9.1 Qfobccdfwsi Jehtnmtce",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1413787/clearLogo/1782204902"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "4e1a1c",
+                            "topRight": "2a5841",
+                            "bottomRight": "4258a1",
+                            "bottomLeft": "8f3871"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt82229319"
+                            },
+                            {
+                                "id": "tmdb://689772"
+                            },
+                            {
+                                "id": "tvdb://974564"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Comedy"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Rrsut Kkkds"
+                            },
+                            {
+                                "tag": "Pqfqi Wrsha"
+                            },
+                            {
+                                "tag": "Tewin Cxoj"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

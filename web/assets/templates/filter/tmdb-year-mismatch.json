@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "TMDB Year Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds titles whose release year differs from the TMDB year.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "year",
+    "sources",
+    "metadata provider"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "themoviedb_title",
+          "field": "year"
+        }
+      },
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "themoviedb_title",
+        "field": "year",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

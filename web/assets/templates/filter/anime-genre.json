@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Anime Genre",
+  "category": "Metadata",
+  "description": "Finds titles whose genres include Anime.",
+  "keywords": ["animation", "Japanese", "genre"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "genres",
+        "operator": "contains",
+        "values": [
+          "Anime"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

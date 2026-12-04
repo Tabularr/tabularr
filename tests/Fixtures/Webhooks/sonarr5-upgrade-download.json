@@ -1,0 +1,133 @@
+{
+  "series": {
+    "id": 16,
+    "title": "28 Days Distant",
+    "titleSlug": "28-days-distant",
+    "path": "/media/Series/TV-MAIN/28 Days Distant (2022) {tvdb-900144}",
+    "tvdbId": 900144,
+    "tvMazeId": 64322,
+    "tmdbId": 210922,
+    "imdbId": "tt22227040",
+    "malIds": [],
+    "aniListIds": [],
+    "type": "standard",
+    "year": 2022,
+    "genres": [
+      "Horror",
+      "Reality"
+    ],
+    "images": [
+      {
+        "coverType": "banner",
+        "url": "/MediaCover/16/banner.jpg?h=531fa10a9d31117b51d1",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900144/banners/6471e545f082b.jpg"
+      },
+      {
+        "coverType": "poster",
+        "url": "/MediaCover/16/poster.jpg?h=b650ca72cb3c81c653a3",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900144/posters/63332991e4972.jpg"
+      },
+      {
+        "coverType": "fanart",
+        "url": "/MediaCover/16/fanart.jpg?h=c6dc3661337ff50a4f90",
+        "remoteUrl": "https://artworks.thetvdb.com/banners/v4/series/900144/backgrounds/633327b537b57.jpg"
+      }
+    ],
+    "tags": [],
+    "originalLanguage": {
+      "id": 1,
+      "name": "English"
+    },
+    "originalCountry": "usa"
+  },
+  "episodes": [
+    {
+      "id": 1172,
+      "episodeNumber": 3,
+      "seasonNumber": 1,
+      "title": "I'm Done",
+      "overview": "An invented synopsis.",
+      "airDate": "2022-10-21",
+      "airDateUtc": "2022-10-21T07:00:00Z",
+      "seriesId": 16,
+      "tvdbId": 9412226
+    }
+  ],
+  "episodeFile": {
+    "id": 2026,
+    "relativePath": "Season 01/28 Days Distant (2022) - S01E03 - [WEBDL-2160p][EAC3 5.1][x265] - Im Done -LAB.mkv",
+    "path": "/media/Series/TV-MAIN/28 Days Distant (2022) {tvdb-900144}/Season 01/28 Days Distant (2022) - S01E03 - [WEBDL-2160p][EAC3 5.1][x265] - Im Done -LAB.mkv",
+    "quality": "WEBDL-2160p",
+    "qualityVersion": 1,
+    "releaseGroup": "LAB",
+    "size": 729343995,
+    "dateAdded": "2026-11-13T22:40:05.7148717Z",
+    "languages": [
+      {
+        "id": 1,
+        "name": "English"
+      }
+    ],
+    "mediaInfo": {
+      "audioChannels": 5.1,
+      "audioCodec": "EAC3",
+      "audioLanguages": [
+        "eng"
+      ],
+      "height": 1080,
+      "width": 1920,
+      "subtitles": [
+        "eng"
+      ],
+      "videoCodec": "x265",
+      "videoDynamicRange": "",
+      "videoDynamicRangeType": ""
+    },
+    "sourcePath": "/media/Downloads/28.Days.Haunted.S01E03.2160p.WEB-DL.EAC3.5.1.x265-LAB.mkv"
+  },
+  "isUpgrade": true,
+  "deletedFiles": [
+    {
+      "id": 766,
+      "relativePath": "Season 01/28 Days Distant (2022) - S01E03 - [NF][WEBDL-1080p][EAC3 5.1][x265] - Im Done -GROUP.mkv",
+      "path": "/media/Series/TV-MAIN/28 Days Distant (2022) {tvdb-900144}/Season 01/28 Days Distant (2022) - S01E03 - [NF][WEBDL-1080p][EAC3 5.1][x265] - Im Done -GROUP.mkv",
+      "quality": "WEBDL-1080p",
+      "qualityVersion": 1,
+      "releaseGroup": "GROUP",
+      "size": 729343995,
+      "dateAdded": "2026-09-05T17:59:54.2996624Z",
+      "languages": [
+        {
+          "id": 1,
+          "name": "English"
+        }
+      ],
+      "mediaInfo": {
+        "audioChannels": 5.1,
+        "audioCodec": "EAC3",
+        "audioLanguages": [
+          "eng"
+        ],
+        "height": 1080,
+        "width": 1920,
+        "subtitles": [
+          "eng"
+        ],
+        "videoCodec": "x265",
+        "videoDynamicRange": "",
+        "videoDynamicRangeType": ""
+      }
+    }
+  ],
+  "customFormatInfo": {
+    "customFormats": [],
+    "customFormatScore": 0
+  },
+  "release": {
+    "indexerFlags": [],
+    "releaseType": "singleEpisode"
+  },
+  "eventType": "Download",
+  "instanceName": "Sonarr",
+  "applicationUrl": ""
+}

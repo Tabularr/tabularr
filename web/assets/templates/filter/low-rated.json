@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Low Rated",
+  "category": "Metadata",
+  "description": "Finds titles with an IMDb rating below five.",
+  "keywords": [
+    "poor",
+    "bad",
+    "scores",
+    "reviews",
+    "IMDb",
+    "cleanup"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "rating_imdb",
+        "operator": "gt",
+        "values": [
+          "0"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "rating_imdb",
+        "operator": "lt",
+        "values": [
+          "5"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

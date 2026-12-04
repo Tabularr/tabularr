@@ -1,0 +1,328 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Tasks\Execution;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Config\Loading\ConfigSettingsHydrator;
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\ReplaceableDatabase;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Events\EventBuffer;
+use App\Core\Events\EventFlusher;
+use App\Core\Events\EventRecorder;
+use App\Core\Files\PathAnswerWait;
+use App\Core\Logging\LoggerFactory;
+use App\Core\Logging\ProcessLogRouter;
+use App\Core\Logging\TaskLogCapture;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Access\LibraryPathGuard;
+use App\Library\FileUse\WriterHandoverRegistry;
+use App\Library\Libraries\LibraryRepository;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\Presence\CachedMercurePresence;
+use App\Realtime\Mercure\Presence\MercurePresenceProbe;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\ExecutableTaskFactory;
+use App\Tasks\Execution\History\JobSettingsRepository;
+use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\QueuedJobGate;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\Support\TaskProgressReporterFactory;
+use App\Tasks\Execution\Support\TaskRunEventRecorder;
+use App\Tasks\Execution\Support\TaskTargetWait;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskJobLifecycle;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskWorkerService;
+use App\Tasks\Execution\WorkerMemoryLimit;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Logging\TaskLogRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Files\HeldPathAnswerProbe;
+use Tests\Support\FileUse\CompletenessInspectors;
+use Tests\Support\Tasks\CreatesMigratedJobDatabase;
+
+/** Runs worker lifecycle boundaries in process with disposable migrated job rows. */
+final class TaskWorkerServiceCoverageTest extends TestCase
+{
+    use CreatesMigratedJobDatabase;
+
+    /** @var array<string, string|false> */
+    private array $environment = [];
+    private string $memoryLimit;
+    private TaskJobLifecycleRepository $lifecycle;
+    private TaskWorkerService $worker;
+    private ProcessLogRouter $router;
+    private TaskDeadline $deadline;
+    private int $executions = 0;
+    /** @var list<string> */
+    private array $progress = [];
+    /** @var list<string> Each progress line, with `validate` where the task's validate() ran. */
+    private array $messages = [];
+    private HeldPathAnswerProbe $probe;
+
+    protected function setUp(): void
+    {
+        foreach (['TASK_JOB_ID', 'TASK_ID', 'TASK_TRIGGER_SOURCE', 'TASK_STARTED_AT'] as $key) {
+            $this->environment[$key] = getenv($key);
+            putenv($key);
+        }
+        $this->memoryLimit = (string) ini_get('memory_limit');
+        $this->probe = new HeldPathAnswerProbe();
+        $this->createJobDatabase();
+        $this->db->exec("UPDATE jobs SET task_key = 'coverage-task', status = 'starting' WHERE id = 1");
+        // The run lists a queued, a processing and an unchanged file.
+        $this->db->exec('INSERT INTO runtime.job_listed_files (job_id, seq, media_file_id, state) VALUES (1, 1, 10, 0), (1, 2, 11, 1), (1, 3, 12, 3)');
+    }
+
+    protected function tearDown(): void
+    {
+        $this->closeJobDatabase();
+        foreach ($this->environment as $key => $value) {
+            putenv($value === false ? $key : $key . '=' . $value);
+        }
+        ini_set('memory_limit', $this->memoryLimit);
+    }
+
+    /** Builds the service with a local task callback and a queue that starts no processes. */
+    private function buildWorker(string $scenario): void
+    {
+        $runners = new SqliteRunnerFactory();
+        $queue = new TaskQueueRepository($this->library, $runners, $this->logger, new TaskRegistry(), resultHandler: new \App\Core\Utils\ResultHandler($this->logger), sameFile: new \App\Core\Files\SameFileOnDisk(null));
+        $this->lifecycle = new TaskJobLifecycleRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, $runners, $this->logger, $queue, new \App\Tasks\Execution\History\JobListedFileRepository($this->library, $runners, $this->logger), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), \Tests\Support\Tasks\StoppedRunLogs::inDirectory(), self::createStub(\App\Tasks\Execution\Support\StoppedRunEvent::class), self::createStub(\App\Tasks\Execution\Support\ClosingRunUpdate::class), self::createStub(\App\Tasks\Jobs\UnfinishedFirstScans::class));
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn($scenario === 'unknown' ? null : new TaskDefinition('coverage-task', 'CoverageTask', 'Coverage task', 'Test task', false, false, 1, TaskDefinition::SCOPE_USER, [], []));
+        $task = self::createStub(ExecutableTask::class);
+        $task->method('validate')->willReturnCallback(function () use ($scenario): Result {
+            $this->messages[] = 'validate';
+
+            return $scenario === 'invalid' ? Result::invalidArgumentFailure('Invalid target.') : Result::success();
+        });
+        $task->method('execute')->willReturnCallback(function () use ($scenario): Result {
+            $this->executions++;
+            if ($scenario === 'disappears') {
+                $this->db->exec('DELETE FROM jobs WHERE id = 1');
+            } elseif (str_starts_with($scenario, 'cancel-during')) {
+                $this->db->exec("UPDATE jobs SET cancel_requested_at = '2026-01-01 00:00:00' WHERE id = 1");
+            }
+            return $scenario === 'cancel-during-failure' ? Result::commandFailure('Task failed after cancel.') : Result::success();
+        });
+        $factory = self::createStub(ExecutableTaskFactory::class);
+        $factory->method('create')->willReturn(match ($scenario) {
+            'factory-failure' => Result::commandFailure('Factory unavailable.'),
+            'invalid-instance' => Result::successWithArray(['task' => new \stdClass()]),
+            default => Result::successWithArray(['task' => $task]),
+        });
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(function (string $status, int $percent, string $message): void {
+            $this->progress[] = $status;
+            $this->messages[] = $message;
+        });
+        $reporters = self::createStub(TaskProgressReporterFactory::class);
+        $reporters->method('create')->willReturn($reporter);
+        $gate = self::createStub(QueuedJobGate::class);
+        $gate->method('claimNextEligible')->willReturn(null);
+        $probe = self::createStub(MercurePresenceProbe::class);
+        $probe->method('hasSubscribers')->willReturn(Result::runtimeFailure('No network in this test.'));
+        $handler = new ResultHandler($this->logger);
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('listPathStrings')->willReturn(Result::successWithArray([]));
+        $options = self::createStub(RunOptions::class);
+        $config = self::createStub(Config::class);
+        $config->method('runOptions')->willReturn($options);
+        $config->method('getLogDir')->willReturn($this->directory . '/logs');
+        $config->method('getLogFile')->willReturn($this->directory . '/logs/worker.log');
+        $hydrator = self::createStub(ConfigSettingsHydrator::class);
+        $hydrator->method('hydrate')->willReturn(Result::success());
+        $this->router = new ProcessLogRouter();
+        $events = new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class));
+        $this->deadline = new TaskDeadline(new SettableMonotonicClock());
+        $this->worker = new TaskWorkerService(
+            new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, $runners, $this->logger, taskRegistry: new TaskRegistry(), resultHandler: new \App\Core\Utils\ResultHandler($this->logger), ),
+            $this->lifecycle,
+            $registry,
+            $factory,
+            $handler,
+            $this->logger,
+            $reporters,
+            $gate,
+            new CachedMercurePresence($probe, new SettableMonotonicClock(), $handler, $this->logger),
+            $config,
+            $options,
+            new WorkerMemoryLimit($this->logger, new \App\Core\Diagnostics\HostResources('', '')),
+            self::createStub(VersionedCache::class),
+            $hydrator,
+            self::createStub(ReplaceableDatabase::class),
+            new LoggerFactory(new \App\Core\Utils\SystemMonotonicClock(), $config, $options, new TaskLogCapture(), $this->router, new EventBuffer(), new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), new \App\Core\Net\AddressRedactor(), new \App\Core\Logging\RequestLogContext()),
+            new TaskLogCapture(),
+            self::createStub(TaskLogRepository::class),
+            new WriterHandoverRegistry(),
+            CompletenessInspectors::silent(),
+            new EventBuffer(),
+            self::createStub(EventFlusher::class),
+            $events,
+            new TaskJobLifecycle($this->lifecycle, self::createStub(MercurePublisher::class), $handler, $this->logger, $registry, $events, new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test')),
+            self::createStub(JobSettingsRepository::class),
+            self::createStub(LibraryRepository::class),
+            $this->deadline,
+            new TaskTargetWait(
+                new PathAnswerWait($this->probe, $this->logger),
+                new LibraryPathGuard($libraries, $this->logger, $handler),
+            ),
+            self::createStub(\App\Tasks\Execution\TaskHandler::class),
+            self::createStub(MercurePublisher::class),
+            new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), [new class (function (): void {
+                $this->messages[] = 'shared counts counted again';
+            }) implements \App\Core\Database\Changes\SharedCountSource {
+                public function __construct(private readonly \Closure $counted) {}
+
+                public function refreshSharedCounts(): void
+                {
+                    ($this->counted)();
+                }
+            }]),
+        );
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function startupFailures(): iterable
+    {
+        yield 'unknown task' => ['unknown', 'Unknown task key: coverage-task', 'invalid_argument_failure'];
+        yield 'factory failure' => ['factory-failure', 'Factory unavailable.', 'command_failure'];
+        yield 'invalid instance' => ['invalid-instance', 'Executable instance is invalid.', 'logic_failure'];
+        yield 'validation failure' => ['invalid', 'Invalid target.', 'command_failure'];
+    }
+
+    #[DataProvider('startupFailures')]
+    public function testStartupFailuresCloseTheJobAndRunScope(string $scenario, string $message, string $subtype): void
+    {
+        $this->buildWorker($scenario);
+        $result = $this->worker->runJob(1);
+        self::assertSame(['failure', $subtype, $message, 'failed', $message, 0, [false, false, false, false]], [
+            $result->getStatus()->value, $result->getSubtype()?->value, $result->getMessage(),
+            $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'), $this->db->querySingle('SELECT error_message FROM jobs WHERE id = 1'),
+            $this->executions, $this->runEnvironment(),
+        ]);
+    }
+
+    public function testAMissingJobNeverExecutes(): void
+    {
+        $this->buildWorker('missing');
+        $this->db->exec('DELETE FROM jobs WHERE id = 1');
+        $result = $this->worker->runJob(1);
+        self::assertSame(['failure', 'command_failure', 0, [], 0], [
+            $result->getStatus()->value, $result->getSubtype()?->value, $this->executions, $this->progress,
+            $this->db->querySingle('SELECT COUNT(*) FROM jobs WHERE id = 1'),
+        ]);
+    }
+
+    public function testAJobThatDisappearsDuringExecutionIsNotRecreated(): void
+    {
+        $this->buildWorker('disappears');
+        $result = $this->worker->runJob(1);
+        self::assertSame(['success', 1, ['running', 'completed'], 0, [false, false, false, false]], [
+            $result->getStatus()->value, $this->executions, $this->progress,
+            $this->db->querySingle('SELECT COUNT(*) FROM jobs WHERE id = 1'), $this->runEnvironment(),
+        ]);
+    }
+
+    /** @return iterable<string, array{string, int, list<string>, string}> */
+    public static function cancellations(): iterable
+    {
+        yield 'before execution' => ['cancel-before', 0, [], 'The task is canceled before execution.'];
+        yield 'during successful execution' => ['cancel-during-success', 1, ['running', 'canceled'], 'The task is canceled.'];
+        yield 'during failed execution' => ['cancel-during-failure', 1, ['running', 'canceled'], 'The task is canceled.'];
+    }
+
+    /** @param list<string> $progress */
+    #[DataProvider('cancellations')]
+    public function testCancellationWinsAndSweepsOnlyUnresolvedFiles(string $scenario, int $executions, array $progress, string $message): void
+    {
+        $this->buildWorker($scenario);
+        if ($scenario === 'cancel-before') {
+            $this->db->exec("UPDATE jobs SET cancel_requested_at = '2026-01-01 00:00:00' WHERE id = 1");
+        }
+        $result = $this->worker->runJob(1);
+        self::assertSame(['no_op', $message, 'canceled', $executions, $progress, $scenario === 'cancel-before' ? '0:,1:,3:' : '4:Not reached before the run was canceled,4:Not reached before the run was canceled,3:', [false, false, false, false]], [
+            $result->getStatus()->value, $result->getMessage(), $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'),
+            $this->executions, $this->progress,
+            $this->db->querySingle("SELECT group_concat(l.state || ':' || COALESCE(r.summary, '')) FROM runtime.job_listed_files l
+                LEFT JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = 1"),
+            $this->runEnvironment(),
+        ]);
+    }
+
+    /**
+     * A task whose target sits on a share that does not answer says it is waiting after the
+     * job is marked running and before validate(), the task's first touch of its targets, and
+     * goes on once the share answers.
+     */
+    public function testATargetOnASilentShareIsWaitedForBeforeTheTaskTouchesIt(): void
+    {
+        $target = '/media/silent-share/Show/episode.mkv';
+        $this->db->exec("UPDATE jobs SET target_paths_json = '" . json_encode([$target]) . "' WHERE id = 1");
+        $this->probe = new HeldPathAnswerProbe([$target => 2]);
+        $this->buildWorker('waits');
+
+        self::assertTrue($this->worker->runJob(1)->isSuccess());
+
+        $started = $this->firstMessageStartingWith('Worker started');
+        $waiting = $this->firstMessageStartingWith('Waiting for ' . $target . ' to answer');
+        $answered = array_search('Every folder answered. The task goes on.', $this->messages, true);
+        $validated = array_search('validate', $this->messages, true);
+        self::assertIsInt($answered);
+        self::assertIsInt($validated);
+        self::assertTrue($started < $waiting && $waiting < $answered && $answered < $validated, implode(' | ', $this->messages));
+        self::assertSame(1, $this->executions);
+        self::assertSame([$target], $this->probe->answered);
+    }
+
+    /** @return iterable<string, array{string, int}> */
+    public static function endings(): iterable
+    {
+        yield 'a run that succeeded' => ['success', 1];
+        yield 'a run that failed after it was stopped' => ['cancel-during-failure', 1];
+        yield 'a run that never reached its task' => ['invalid', 0];
+    }
+
+    /**
+     * The worker counts the stored counts every page shows again as its task ends, before the
+     * run's row ends and the open pages refresh their top bar, also for a run that failed or was
+     * stopped after its task wrote, and never for one that did not reach its task.
+     */
+    #[DataProvider('endings')]
+    public function testTheWorkerCountsTheSharedCountsAgainAsItsTaskEnds(string $scenario, int $times): void
+    {
+        $this->buildWorker($scenario);
+        $this->worker->runJob(1)->log(new ResultHandler($this->logger), __METHOD__);
+        self::assertSame($times, count(array_keys($this->messages, 'shared counts counted again', true)), implode(' | ', $this->messages));
+        if ($times === 1) {
+            $counted = array_search('shared counts counted again', $this->messages, true);
+            self::assertTrue(array_search('validate', $this->messages, true) < $counted && $counted < count($this->messages) - 1, implode(' | ', $this->messages));
+        }
+    }
+
+    private function firstMessageStartingWith(string $prefix): int
+    {
+        foreach ($this->messages as $index => $message) {
+            if (str_starts_with($message, $prefix)) {
+                return $index;
+            }
+        }
+        self::fail('No progress line starts with "' . $prefix . '": ' . implode(' | ', $this->messages));
+    }
+
+    /** @return list<string|false> */
+    private function runEnvironment(): array
+    {
+        return array_map(static fn(string $key): string|false => getenv($key), array_keys($this->environment));
+    }
+}

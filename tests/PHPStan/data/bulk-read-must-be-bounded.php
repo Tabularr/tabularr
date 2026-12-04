@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\PHPStan\data;
+
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteStatementRunner;
+
+/**
+ * Fixtures for {@see \Tests\PHPStan\Rules\BulkReadMustBeBoundedRule}.
+ *
+ * The first two methods are the SQL of the two production OOMs as it was written
+ * when they shipped, character for character. They are the reason the rule exists,
+ * so they are the first thing it has to catch. And an earlier draft of the rule
+ * caught neither, because both build their WHERE by concatenating a scope fragment
+ * and so resolve to no constant string at all.
+ */
+final class BulkReadOffenders
+{
+    public function __construct(
+        private readonly SqliteStatementRunner $runner,
+    ) {
+    }
+
+    /**
+     * Flagged: the folder-growth read over a path range.
+     * 264 MB on a large folder.
+     */
+    public function folderGrowth(SqlFragment $scope): void
+    {
+        $this->runner->fetchAll(
+            'SELECT file_size, created_at, deleted_at FROM media_files WHERE (' . $scope->sql . ')',
+            $scope->bindings,
+            '[fixture] folder growth'
+        );
+    }
+
+    /**
+     * Flagged: the folder expansion, every live row under a path range.
+     * 402 MB on a large music folder.
+     */
+    public function liveFilesByFolderPaths(SqlFragment $scope): void
+    {
+        $this->runner->fetchAll(
+            'SELECT * FROM media_files WHERE deleted_at IS NULL AND (' . $scope->sql . ')',
+            $scope->bindings,
+            '[fixture] folder expansion'
+        );
+    }
+
+    /** Flagged: a constant path range. A prefix scan is not a lookup. */
+    public function constantPathRange(string $lo, string $hi): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files WHERE file_path >= :lo AND file_path < :hi',
+            [':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            '[fixture] range'
+        );
+    }
+
+    /**
+     * Flagged: the full PathScopeCondition directory predicate, spelled out. It DOES
+     * carry `file_path = :eq` on a row-identifying column. And that equality bounds
+     * nothing, because it is OR'd with the range that sweeps the subtree.
+     */
+    public function scopePredicateWithEqualityBranch(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files
+             WHERE deleted_at IS NULL
+               AND ((file_path >= :v1 AND file_path < :v2) OR file_path = :v3)',
+            [],
+            '[fixture] scope predicate'
+        );
+    }
+
+    /** Flagged: a LIMIT that only bounds a subquery does not bound the result. */
+    public function limitOnlyInSubquery(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files
+             WHERE deleted_at IS NULL
+               AND file_size > (SELECT AVG(file_size) FROM media_files LIMIT 1)',
+            [],
+            '[fixture] subquery limit'
+        );
+    }
+
+    /** Flagged: fetchColumnList materializes a list just as fetchAll materializes rows. */
+    public function everyLiveId(): void
+    {
+        $this->runner->fetchColumnList(
+            'SELECT id FROM media_files WHERE deleted_at IS NULL',
+            [],
+            '[fixture] every live id'
+        );
+    }
+
+    /** Flagged: GROUP BY is not a bound. One group per path is one row per row. */
+    public function groupedByHighCardinalityColumn(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT file_path, COUNT(*) AS c FROM media_files GROUP BY file_path',
+            [],
+            '[fixture] grouped'
+        );
+    }
+
+    //  Allowed 
+
+    /** Allowed: `=` on a row-identifying column. At most 23 audio streams per file. */
+    public function streamsForOneFile(int $mediaFileId): void
+    {
+        $this->runner->fetchAll(
+            'SELECT * FROM mediainfo_audio_tracks WHERE media_file_id = :id ORDER BY id ASC',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            '[fixture] one file'
+        );
+    }
+
+    /** Allowed: an IN list is bounded by the caller's id list. */
+    public function rowsForIds(string $placeholders): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files WHERE id IN (' . $placeholders . ')',
+            [],
+            '[fixture] in list'
+        );
+    }
+
+    /** Allowed: a top-level LIMIT. */
+    public function firstPage(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files WHERE deleted_at IS NULL ORDER BY id LIMIT 50',
+            [],
+            '[fixture] page'
+        );
+    }
+
+    /** Allowed: keyset pagination. A range, but capped. */
+    public function keysetPage(int $cursor): void
+    {
+        $this->runner->fetchAll(
+            'SELECT id, file_path FROM media_files WHERE id > :cursor ORDER BY id LIMIT 50',
+            [':cursor' => [$cursor, SQLITE3_INTEGER]],
+            '[fixture] keyset'
+        );
+    }
+
+    /** Allowed: the projection is nothing but aggregates, so it is one row. */
+    public function libraryTotals(): void
+    {
+        $this->runner->fetchAll(
+            'SELECT COUNT(*) AS n, SUM(file_size) AS bytes FROM media_files WHERE deleted_at IS NULL',
+            [],
+            '[fixture] totals'
+        );
+    }
+
+    /** Allowed: no library-scaled table is involved. */
+    public function everyLibrary(): void
+    {
+        $this->runner->fetchAll('SELECT id, name FROM libraries', [], '[fixture] libraries');
+    }
+
+    /** Allowed: the statement says what bounds it. */
+    public function deliberateWholeTableRead(): void
+    {
+        // Compact int list, not rows: ~16 bytes per entry, ~2 MB at 137k files, and
+        // the caller needs every id. Marked rather than streamed for that reason.
+        $this->runner->fetchColumnList(
+            'SELECT /* bulk-read-allow */ id FROM media_files WHERE deleted_at IS NULL',
+            [],
+            '[fixture] marked'
+        );
+    }
+
+    /** Allowed: a word ending in the keyword is not the keyword. */
+    public function columnNamedAfterAKeyword(int $mediaFileId): void
+    {
+        $this->runner->fetchAll(
+            'SELECT rate_limit, id FROM mediainfo_video_tracks WHERE media_file_id = :id',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            '[fixture] keyword-ish column'
+        );
+    }
+
+    /** Allowed: fetchUntil() streams. Never this rule's business. */
+    public function streamed(): void
+    {
+        $this->runner->fetchUntil(
+            'SELECT id, file_path FROM media_files WHERE deleted_at IS NULL',
+            [],
+            '[fixture] streamed',
+            static fn(array $row): bool => true,
+        );
+    }
+}

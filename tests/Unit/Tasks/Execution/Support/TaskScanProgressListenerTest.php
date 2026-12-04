@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution\Support;
+
+use App\Library\ValueObjects\ScanPhase;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\Support\TaskScanProgressListenerFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Scanner\ScanPhases;
+
+/** The scan adapter preserves scope and phase while bounding percentages. */
+final class TaskScanProgressListenerTest extends TestCase
+{
+    #[DataProvider('percentages')]
+    public function testFactoryBindsTheReporterAndScope(int $input, int $expected): void
+    {
+        $reporter = $this->createMock(TaskProgressReporter::class);
+        $reporter->expects($this->once())->method('emit')
+            ->with('running', $expected, 'Scanning', '/scope', 'info', ['scan_phase' => 'sonarr']);
+        $listener = new TaskScanProgressListenerFactory()->create($reporter, '/scope');
+
+        $listener->onScanProgress(ScanPhases::of('sonarr'), $input, 'Scanning');
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function percentages(): iterable
+    {
+        yield 'below zero' => [-1, 0];
+        yield 'zero' => [0, 0];
+        yield 'middle' => [37, 37];
+        yield 'complete' => [100, 100];
+        yield 'above complete' => [101, 100];
+    }
+
+    public function testFactoryDefaultScopeAndInstancesStayIndependent(): void
+    {
+        $first = $this->createMock(TaskProgressReporter::class);
+        $first->expects($this->once())->method('emit')->with('running', 5, 'First', null, 'info', ['scan_phase' => 'reconcile']);
+        $second = $this->createMock(TaskProgressReporter::class);
+        $second->expects($this->once())->method('emit')->with('running', 10, 'Second', '/second', 'info', ['scan_phase' => 'plex']);
+        $factory = new TaskScanProgressListenerFactory();
+        $a = $factory->create($first);
+        $b = $factory->create($second, '/second');
+
+        self::assertNotSame($a, $b);
+        $a->onScanProgress(ScanPhase::reconcile(), 5, 'First');
+        $b->onScanProgress(ScanPhases::of('plex'), 10, 'Second');
+    }
+}

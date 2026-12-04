@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Backup\BackupService;
+use App\Backup\LibraryList\LibraryListExport;
+use App\Backup\LibraryList\LibraryListExporter;
+use App\Backup\LibraryList\LibraryListRequest;
+use App\Backup\LibraryList\LibraryListTrigger;
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\System\BackUpDatabaseSystemTask;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * The scheduled Back Up Database task is a thin wrapper over
+ * BackupService::createBackup() (which itself applies retention via the
+ * backups.retention_count setting). These tests lock in the contract that
+ * matters at the task boundary: a backup failure is a REAL task failure
+ * (job to failed), never best-effort swallowed, and a success reports clean.
+ *
+ * Retention pruning lives in BackupService::pruneOldBackups() and is exercised
+ * against a real SQLite DB + filesystem, not from this thin runner.
+ */
+final class BackUpDatabaseSystemTaskTest extends TestCase
+{
+    /** @return iterable<string, array{array<string, mixed>, string}> */
+    public static function archiveSizes(): iterable
+    {
+        yield 'one byte' => [['backup_size_bytes' => 1], ' (1 B)'];
+        yield 'megabyte' => [['backup_size_bytes' => 1048576, 'compressed' => false], ' (1.00 MB)'];
+        yield 'gigabyte boundary' => [['backup_size_bytes' => 1073741824, 'compressed' => true], ' (1.00 GB, compressed)'];
+        yield 'numeric flag is not compression' => [['backup_size_bytes' => 1048576, 'compressed' => 1], ' (1.00 MB)'];
+        yield 'missing size' => [[], ''];
+        yield 'negative size' => [['backup_size_bytes' => -1, 'compressed' => true], ''];
+    }
+
+    /** @param array<string, mixed> $facts */
+    #[\PHPUnit\Framework\Attributes\DataProvider('archiveSizes')]
+    public function testBackupFactsReachTheOutcomeAndOpeningProgress(array $facts, string $size): void
+    {
+        $service = self::createStub(BackupService::class);
+        $service->method('createBackup')->willReturn(Result::successWithArray($facts));
+        $events = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message, ?string $file, string $level) use (&$events): void {
+            $events[] = [$status, $percent, $message, $file, $level];
+        });
+        $result = $this->createTask($service)->execute($this->context(), $reporter);
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Database backup created' . $size . '; retention applied.', $outcome->terminalMessage());
+        self::assertSame([['running', 20, 'Creating database backup.', null, 'info']], $events);
+    }
+
+    private function context(): TaskExecutionContext
+    {
+        return new TaskExecutionContext(
+            jobId      : 11,
+            taskKey     : TaskKeys::of(BackUpDatabaseSystemTask::class),
+            config     : [],
+            targetPaths: [],
+            mediaFileId: null,
+        );
+    }
+
+    private function createTask(
+        BackupService $backupService,
+        bool $exportLibraryList = false,
+        ?LibraryListExporter $exporter = null,
+        ?LoggerInterface $logger = null,
+    ): BackUpDatabaseSystemTask {
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'backups.export_library_list' && $exportLibraryList);
+        if ($exporter === null) {
+            $exporter = self::createStub(LibraryListExporter::class);
+            $exporter->method('timezone')->willReturn(new \DateTimeZone('UTC'));
+        }
+
+        return new BackUpDatabaseSystemTask(
+            $backupService,
+            $logger ?? self::createStub(LoggerInterface::class),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            new ByteFormatter(),
+            $exporter,
+            $config,
+        );
+    }
+
+    public function testNoLibraryListIsWrittenWhileTheSettingIsOff(): void
+    {
+        $service = self::createStub(BackupService::class);
+        $service->method('createBackup')->willReturn(Result::successWithArray(['backup_id' => 1]));
+        $exporter = $this->createMock(LibraryListExporter::class);
+        $exporter->expects(self::never())->method('export');
+
+        $result = $this->createTask($service, false, $exporter)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+    }
+
+    public function testTheSettingWritesTodaysListAfterTheBackupAndTheOutcomeSaysSo(): void
+    {
+        $service = self::createStub(BackupService::class);
+        $service->method('createBackup')->willReturn(Result::successWithArray(['backup_id' => 1]));
+        $exporter = $this->createMock(LibraryListExporter::class);
+        $exporter->method('timezone')->willReturn(new \DateTimeZone('UTC'));
+        $exporter->expects(self::once())->method('export')
+            ->with(self::callback(static fn(LibraryListRequest $request): bool => $request->trigger === LibraryListTrigger::Backup && !$request->removedOnly))
+            ->willReturn(Result::successWithObject(new LibraryListExport('library-list-20261115-120000', '/lists/library-list-20261115-120000', 1794772800, '2026-11-15', false, LibraryListTrigger::Backup, 2, 3, 2048, [])));
+
+        $result = $this->createTask($service, true, $exporter)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'Database backup created; retention applied. Library list for 2026-11-15 written to /lists/library-list-20261115-120000: 2 titles and 3 files, 2.00 KB.',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /** A list that fails is a warning on the Events page and a sentence in the outcome, never a failed backup. */
+    public function testAFailedListNeverFailsTheBackup(): void
+    {
+        $service = self::createStub(BackupService::class);
+        $service->method('createBackup')->willReturn(Result::successWithArray(['backup_id' => 1]));
+        $exporter = self::createStub(LibraryListExporter::class);
+        $exporter->method('timezone')->willReturn(new \DateTimeZone('UTC'));
+        $exporter->method('export')->willReturn(Result::fileSystemFailure('The Library List Folder /gone does not exist.', LogLevel::Notice));
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('warning')->with('The library list after the backup was not written: The Library List Folder /gone does not exist.');
+
+        $result = $this->createTask($service, true, $exporter, $logger)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'Database backup created; retention applied. The library list was not written: The Library List Folder /gone does not exist.',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    public function testValidateAlwaysSucceeds(): void
+    {
+        $result = $this->createTask(self::createStub(BackupService::class))->validate($this->context());
+        self::assertTrue($result->isSuccess());
+    }
+
+    public function testExecuteSucceedsWhenBackupSucceeds(): void
+    {
+        $backupService = $this->createMock(BackupService::class);
+        $backupService->expects(self::once())->method('createBackup')->with(null)
+            ->willReturn(Result::successWithArray(['backup_id' => 1], 'created.')->withCategory('test'));
+
+        $result = $this->createTask($backupService)->execute(
+            $this->context(),
+            self::createStub(TaskProgressReporter::class),
+        );
+
+        self::assertTrue($result->isSuccess());
+    }
+
+    /**
+ * The closing line is where a user sees `backups.compress` doing something. It must
+ * carry the archive's size and say the size is the compressed one. It lives on the
+ * returned {@see SystemTaskOutcome}, which is what the worker publishes as the run's
+ * one terminal event and writes to `jobs.latest_log_line`.
+ */
+    public function testCompletionMessageReportsTheArchiveSizeAndCompression(): void
+    {
+        $backupService = self::createStub(BackupService::class);
+        $backupService->method('createBackup')->willReturn(Result::successWithArray([
+            'backup_id'         => 1,
+            'backup_size_bytes' => 1181116006, // 1.10 GB. The GB branch of the formatter
+            'compressed'        => true,
+        ], 'created.')->withCategory('test'));
+
+        $result = $this->createTask($backupService)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(
+            'Database backup created (1.10 GB, compressed); retention applied.',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /** A result without size facts (older shape, or a mocked service) degrades to the plain line. */
+    public function testCompletionMessageOmitsSizeWhenTheResultCarriesNone(): void
+    {
+        $backupService = self::createStub(BackupService::class);
+        $backupService->method('createBackup')
+            ->willReturn(Result::successWithArray(['backup_id' => 1], 'created.')->withCategory('test'));
+
+        $result = $this->createTask($backupService)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($result->isSuccess());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Database backup created; retention applied.', $outcome->terminalMessage());
+    }
+
+    public function testExecuteFailsAndEmitsFailedWhenBackupFails(): void
+    {
+        $backupService = self::createStub(BackupService::class);
+        $backupService->method('createBackup')->willReturn(Result::databaseFailure('database or disk is full'));
+
+        $emitted = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(
+            function (string $status, int $percent, string $message, ?string $file = null, string $level = 'info', array $extra = []) use (&$emitted): void {
+                $emitted[] = [$status, $percent, $message, $file, $level];
+            },
+        );
+
+        $result = $this->createTask($backupService)->execute($this->context(), $reporter);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([
+            ['running', 20, 'Creating database backup.', null, 'info'],
+            ['failed', 100, 'Backup failed: ' . ReaderMessage::DATABASE_DISK_FULL, null, 'error'],
+        ], $emitted, 'a backup failure must surface as a failed job, not best-effort');
+        self::assertSame('database or disk is full', $result->getCause()?->getMessage());
+    }
+}

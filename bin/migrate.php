@@ -1,0 +1,100 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Background\BackgroundSupervisor;
+use App\Core\Database\Migration\MigrationLock;
+use App\Core\Database\Migration\MigrationState;
+use App\Core\Logging\BootError;
+use App\Core\Utils\ResultHandler;
+
+require_once __DIR__ . '/_cli_bootstrap.php';
+
+/**
+ * Applies pending schema migrations, out of band from the web tier.
+ *
+ * Spawned detached by {@see \App\Core\Database\Migration\MigrationRunnerLauncher} so the app
+ * serves an honest progress page while the work runs. Under FrankenPHP worker mode a
+ * migration inside web boot runs before the process accepts connections, which hangs the
+ * user's browser and risks the worker-startup grace kill.
+ *
+ * The lock is taken here, before anything else. Every gated web request may ask for a
+ * runner, so several spawns can race. The first to take {@see MigrationLock} does the
+ * migration and the rest exit at once. It is acquired before `cli_boot()` because booting
+ * the container opens the database, and the losers would do real work before discovering
+ * they had lost.
+ *
+ * Nothing here calls the migrator directly. `cli_boot()` runs `Bootstrap::initialize()`
+ * with `deferMigrations` left false, which only the web tier sets, so this script is an
+ * ordinary boot that exists for its side effect. That keeps one migration path in the
+ * codebase rather than two that can drift.
+ *
+ * A migrated database gets its background runner from here. The web boot holds the runner
+ * while a migration is pending, because the lease it reads is one of the tables a migration
+ * may reshape, and a server that receives no request would otherwise start none.
+ */
+
+$lock = MigrationLock::atDefaultPath();
+if ($lock->isHeldByAnother()) {
+    BootError::log('Another migration runner holds the lock; exiting.', 'migrate', 'INFO');
+    exit(0);
+}
+
+if (!$lock->acquire()) {
+    // The lock file could not be opened at all, which is a broken data root rather than
+    // contention. It carries on regardless, because refusing to migrate over an
+    // unavailable lock file would leave the app gated forever.
+    BootError::log('Could not take the migration lock; continuing without it.', 'migrate', 'WARNING');
+}
+
+try {
+    BootError::log('Starting schema migration.', 'migrate', 'INFO');
+
+    // The migration happens inside this call, via SchemaMigrator::migrate().
+    [$bootstrap, $container] = cli_boot([
+        'write-log-file' => true,
+        'formatting' => false,  // no terminal in a detached process
+    ]);
+
+    $snapshot = MigrationState::atDefaultPath()->read();
+    if ($snapshot->status->retriesAfterHold()) {
+        // Kept separate from the success line below so the exit code and the log agree.
+        BootError::log(
+            'Migration FAILED at ' . $snapshot->stepLabel . ': ' . $snapshot->error,
+            'migrate',
+            'ERROR',
+        );
+        $lock->release();
+        exit(1);
+    }
+
+    // The state file only carries a version when steps actually ran; a fresh database is
+    // built directly to current shape without touching it, and "finished at v0" would
+    // read as a database stamped to nothing.
+    BootError::log(
+        $snapshot->currentVersion > 0
+            ? 'Schema migration finished at v' . $snapshot->currentVersion . '.'
+            : 'Schema migration finished (nothing was pending).',
+        'migrate',
+        'INFO',
+    );
+    $lock->release();
+
+    // The runner belongs to the server that started this process, which the launcher named
+    // in this process's environment. A refused database gets none, as at the web boot.
+    if (!$bootstrap->databaseRefused()) {
+        /** @var BackgroundSupervisor $backgroundSupervisor */
+        $backgroundSupervisor = $container->get(BackgroundSupervisor::class);
+        /** @var ResultHandler $resultHandler */
+        $resultHandler = $container->get(ResultHandler::class);
+        $backgroundSupervisor->ensureRunning(true)->log($resultHandler, 'migrate');
+    }
+    exit(0);
+} catch (Throwable $throwable) {
+    // BootError::capture() is the report, because this process is detached and a throw
+    // here would otherwise vanish. The lock is released so the next attempt is not
+    // blocked, though the OS releases it on exit anyway.
+    BootError::capture($throwable, 'migrate');
+    $lock->release();
+    exit(1);
+}

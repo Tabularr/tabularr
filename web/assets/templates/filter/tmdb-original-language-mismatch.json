@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "TMDB Original Language Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds titles whose media manager names a different original language than TMDB.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "language",
+    "Sonarr",
+    "Radarr",
+    "metadata provider"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "mediamanager_title",
+        "field": "original_language",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "themoviedb_title",
+          "field": "original_language"
+        }
+      },
+      {
+        "source": "mediamanager_title",
+        "field": "original_language",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "themoviedb_title",
+        "field": "original_language",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

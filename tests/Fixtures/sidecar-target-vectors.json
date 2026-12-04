@@ -1,0 +1,7 @@
+[
+    {"name": "subtitle tags stay", "sidecar": "Movie.en.forced.srt", "video": "Movie.mkv", "newVideo": "Film (2020).mp4", "expected": "Film (2020).en.forced.srt"},
+    {"name": "a dash remainder", "sidecar": "Movie.1080p-poster.jpg", "video": "Movie.1080p.mkv", "newVideo": "Film.mkv", "expected": "Film-poster.jpg"},
+    {"name": "a space remainder", "sidecar": "Show S01E01 thumb.jpg", "video": "Show S01E01.mkv", "newVideo": "Show - S01E01 - Pilot.mkv", "expected": "Show - S01E01 - Pilot thumb.jpg"},
+    {"name": "a case change", "sidecar": "movie.nfo", "video": "movie.mkv", "newVideo": "Movie.mkv", "expected": "Movie.nfo"},
+    {"name": "multibyte stems", "sidecar": "日本語.ja.srt", "video": "日本語.mkv", "newVideo": "Résumé.mkv", "expected": "Résumé.ja.srt"}
+]

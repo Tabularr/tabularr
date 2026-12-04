@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Large Audio Tracks",
+  "category": "Audio",
+  "description": "Finds video with an audio track over 200 MB, where the video stream is at most 70% of the file.",
+  "keywords": [
+    "oversized",
+    "audio share",
+    "stream size",
+    "lossless",
+    "space"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "stream_size",
+        "operator": "gt",
+        "values": [
+          "200MiB"
+        ]
+      },
+      {
+        "source": "calc_video",
+        "field": "total_stream_size",
+        "operator": "percent_below_gte",
+        "values": [],
+        "compare_to": {
+          "source": "file",
+          "field": "file_size"
+        },
+        "percent": "30"
+      }
+    ],
+    "additional_files": ""
+  }
+}

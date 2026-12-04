@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Unmonitored Episodes",
+  "category": "Series",
+  "description": "Finds episodes marked unmonitored by the media manager.",
+  "keywords": [
+    "Sonarr",
+    "monitoring",
+    "disabled"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "series"
+        ]
+      },
+      {
+        "source": "mediamanager_entry",
+        "field": "monitored",
+        "operator": "eq",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

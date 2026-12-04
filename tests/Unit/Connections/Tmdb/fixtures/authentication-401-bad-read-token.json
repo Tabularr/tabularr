@@ -1,0 +1,11 @@
+{
+    "source": "recorded",
+    "recorded_at": "2026-10-28T07:29:02+00:00",
+    "why": "TMDB answers a refused read access token, sent as a bearer header, with the same 401 as no key.",
+    "request": "GET https://api.themoviedb.org/3/authentication with Authorization: Bearer",
+    "response": {
+        "status": 401,
+        "headers": {"content-type": "application/json; charset=utf-8"},
+        "body": {"status_code": 7, "status_message": "Invalid API key: You must be granted a valid key.", "success": false}
+    }
+}

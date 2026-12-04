@@ -1,0 +1,223 @@
+/*
+ * Logos: a service's or a site's mark, drawn from `web/assets/img/logos`.
+ *
+ * `App\Web\Presenters\Logo` and app/logo write `<span class="logo" data-logo="plex">`, and
+ * the context sizes it, 1em square by default. Each logo has three files: `plex.svg` for a
+ * light ground, `plex-on-dark.svg` for a dark one, and `plex-mono.svg`, a one-color
+ * silhouette. The theme's `--logo-light-display` and `--logo-dark-display` show one of the
+ * first two, each in a pseudo-element of its own, and a hidden one is never fetched.
+ * `logo--mono` paints the silhouette in the current text color instead, for a ground the
+ * color files do not suit, such as the teal header. A logo whose publisher forbids a changed
+ * mark, listed in `Logo::PUBLISHER_FILE_ONLY_KEYS`, has the publisher's one file, drawn on every
+ * ground and in place of the silhouette. The base size has no weight, so the class
+ * of the place a logo sits in, such as `kind-picker-logo`, sizes it whatever the order.
+ */
+:where(.logo) {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+}
+
+.logo::before,
+.logo::after {
+    position: absolute;
+    inset: 0;
+    background: center / contain no-repeat;
+    content: "";
+}
+
+.logo::before {
+    display: var(--logo-light-display, block);
+    background-image: var(--logo-on-light);
+}
+
+.logo::after {
+    display: var(--logo-dark-display, none);
+    background-image: var(--logo-on-dark);
+}
+
+.logo--mono::before {
+    display: block;
+    background: currentcolor;
+    mask: var(--logo-mono) center / contain no-repeat;
+}
+
+.logo--mono::after {
+    display: none;
+}
+
+.logo[data-logo="apprise"] {
+    --logo-on-light: url("../../img/logos/apprise.svg");
+    --logo-on-dark: url("../../img/logos/apprise-on-dark.svg");
+    --logo-mono: url("../../img/logos/apprise-mono.svg");
+}
+
+.logo[data-logo="bazarr"] {
+    --logo-on-light: url("../../img/logos/bazarr.svg");
+    --logo-on-dark: url("../../img/logos/bazarr-on-dark.svg");
+    --logo-mono: url("../../img/logos/bazarr-mono.svg");
+}
+
+.logo[data-logo="discord"] {
+    --logo-on-light: url("../../img/logos/discord.svg");
+    --logo-on-dark: url("../../img/logos/discord-on-dark.svg");
+    --logo-mono: url("../../img/logos/discord-mono.svg");
+}
+
+.logo[data-logo="emby"] {
+    --logo-on-light: url("../../img/logos/emby.svg");
+    --logo-on-dark: url("../../img/logos/emby-on-dark.svg");
+    --logo-mono: url("../../img/logos/emby-mono.svg");
+}
+
+.logo[data-logo="ffmpeg"] {
+    --logo-on-light: url("../../img/logos/ffmpeg.svg");
+    --logo-on-dark: url("../../img/logos/ffmpeg-on-dark.svg");
+    --logo-mono: url("../../img/logos/ffmpeg-mono.svg");
+}
+
+.logo[data-logo="fileflows"] {
+    --logo-on-light: url("../../img/logos/fileflows.svg");
+    --logo-on-dark: url("../../img/logos/fileflows-on-dark.svg");
+    --logo-mono: url("../../img/logos/fileflows-mono.svg");
+}
+
+.logo[data-logo="imdb"] {
+    --logo-on-light: url("../../img/logos/imdb.svg");
+    --logo-on-dark: url("../../img/logos/imdb-on-dark.svg");
+    --logo-mono: url("../../img/logos/imdb-mono.svg");
+}
+
+.logo[data-logo="jellyfin"] {
+    --logo-on-light: url("../../img/logos/jellyfin.svg");
+    --logo-on-dark: url("../../img/logos/jellyfin-on-dark.svg");
+    --logo-mono: url("../../img/logos/jellyfin-mono.svg");
+}
+
+.logo[data-logo="letterboxd"] {
+    --logo-on-light: url("../../img/logos/letterboxd.svg");
+    --logo-on-dark: url("../../img/logos/letterboxd-on-dark.svg");
+    --logo-mono: url("../../img/logos/letterboxd-mono.svg");
+}
+
+.logo[data-logo="lidarr"] {
+    --logo-on-light: url("../../img/logos/lidarr.svg");
+    --logo-on-dark: url("../../img/logos/lidarr-on-dark.svg");
+    --logo-mono: url("../../img/logos/lidarr-mono.svg");
+}
+
+.logo[data-logo="mdblist"] {
+    --logo-on-light: url("../../img/logos/mdblist.svg");
+    --logo-on-dark: url("../../img/logos/mdblist-on-dark.svg");
+    --logo-mono: url("../../img/logos/mdblist-mono.svg");
+}
+
+.logo[data-logo="mediainfo"] {
+    --logo-on-light: url("../../img/logos/mediainfo.svg");
+    --logo-on-dark: url("../../img/logos/mediainfo-on-dark.svg");
+    --logo-mono: url("../../img/logos/mediainfo-mono.svg");
+}
+
+.logo[data-logo="metacritic"] {
+    --logo-on-light: url("../../img/logos/metacritic.svg");
+    --logo-on-dark: url("../../img/logos/metacritic-on-dark.svg");
+    --logo-mono: url("../../img/logos/metacritic-mono.svg");
+}
+
+.logo[data-logo="mkvtoolnix"] {
+    --logo-on-light: url("../../img/logos/mkvtoolnix.svg");
+    --logo-on-dark: url("../../img/logos/mkvtoolnix-on-dark.svg");
+    --logo-mono: url("../../img/logos/mkvtoolnix-mono.svg");
+}
+
+.logo[data-logo="musicbrainz"] {
+    --logo-on-light: url("../../img/logos/musicbrainz.svg");
+    --logo-on-dark: url("../../img/logos/musicbrainz-on-dark.svg");
+    --logo-mono: url("../../img/logos/musicbrainz-mono.svg");
+}
+
+.logo[data-logo="ntfy"] {
+    --logo-on-light: url("../../img/logos/ntfy.svg");
+    --logo-on-dark: url("../../img/logos/ntfy-on-dark.svg");
+    --logo-mono: url("../../img/logos/ntfy-mono.svg");
+}
+
+.logo[data-logo="plex"] {
+    --logo-on-light: url("../../img/logos/plex.svg");
+    --logo-on-dark: url("../../img/logos/plex-on-dark.svg");
+    --logo-mono: url("../../img/logos/plex-mono.svg");
+}
+
+.logo[data-logo="radarr"] {
+    --logo-on-light: url("../../img/logos/radarr.svg");
+    --logo-on-dark: url("../../img/logos/radarr-on-dark.svg");
+    --logo-mono: url("../../img/logos/radarr-mono.svg");
+}
+
+.logo[data-logo="rottentomatoes"] {
+    --logo-on-light: url("../../img/logos/rottentomatoes.svg");
+    --logo-on-dark: url("../../img/logos/rottentomatoes-on-dark.svg");
+    --logo-mono: url("../../img/logos/rottentomatoes-mono.svg");
+}
+
+.logo[data-logo="rottentomatoes-audience"] {
+    --logo-on-light: url("../../img/logos/rottentomatoes-audience.svg");
+    --logo-on-dark: url("../../img/logos/rottentomatoes-audience-on-dark.svg");
+    --logo-mono: url("../../img/logos/rottentomatoes-audience-mono.svg");
+}
+
+.logo[data-logo="servarr"] {
+    --logo-on-light: url("../../img/logos/servarr.svg");
+    --logo-on-dark: url("../../img/logos/servarr-on-dark.svg");
+    --logo-mono: url("../../img/logos/servarr-mono.svg");
+}
+
+.logo[data-logo="sonarr"] {
+    --logo-on-light: url("../../img/logos/sonarr.svg");
+    --logo-on-dark: url("../../img/logos/sonarr-on-dark.svg");
+    --logo-mono: url("../../img/logos/sonarr-mono.svg");
+}
+
+.logo[data-logo="tdarr"] {
+    --logo-on-light: url("../../img/logos/tdarr.svg");
+    --logo-on-dark: url("../../img/logos/tdarr-on-dark.svg");
+    --logo-mono: url("../../img/logos/tdarr-mono.svg");
+}
+
+/* TMDB's terms forbid changing its logo, so its one file serves every ground. */
+.logo[data-logo="tmdb"] {
+    --logo-on-light: url("../../img/logos/tmdb.svg");
+    --logo-on-dark: url("../../img/logos/tmdb.svg");
+}
+
+.logo--mono[data-logo="tmdb"]::before {
+    background: var(--logo-on-light) center / contain no-repeat;
+    mask: none;
+}
+
+.logo[data-logo="trakt"] {
+    --logo-on-light: url("../../img/logos/trakt.svg");
+    --logo-on-dark: url("../../img/logos/trakt-on-dark.svg");
+    --logo-mono: url("../../img/logos/trakt-mono.svg");
+}
+
+.logo[data-logo="tvdb"] {
+    --logo-on-light: url("../../img/logos/tvdb.svg");
+    --logo-on-dark: url("../../img/logos/tvdb-on-dark.svg");
+    --logo-mono: url("../../img/logos/tvdb-mono.svg");
+}
+
+.logo[data-logo="tvmaze"] {
+    --logo-on-light: url("../../img/logos/tvmaze.svg");
+    --logo-on-dark: url("../../img/logos/tvmaze-on-dark.svg");
+    --logo-mono: url("../../img/logos/tvmaze-mono.svg");
+}
+
+.logo[data-logo="unmanic"] {
+    --logo-on-light: url("../../img/logos/unmanic.svg");
+    --logo-on-dark: url("../../img/logos/unmanic-on-dark.svg");
+    --logo-mono: url("../../img/logos/unmanic-mono.svg");
+}

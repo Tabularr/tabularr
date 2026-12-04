@@ -1,0 +1,1020 @@
+/* The Title tags page shell: the app cards, the tag area's left nav, and the pane frame.
+   The panes' own tables are data tables. The rules for the catalog,
+   rules, policies and mappings sections stay in settings-title-tags.css. */
+
+/* The app cards, each a `card card--sm`, in columns of one width on every line, so one or two
+   cards do not stretch across the page. Its edge takes the color of the sync mode. */
+.ttag-apps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--space-5);
+    margin-bottom: var(--space-7);
+    padding-bottom: var(--space-6);
+    border-bottom: 1px solid var(--border);
+}
+
+/* With no connection, an info callout stands in for the row of app cards, across the whole row. */
+.ttag-apps__none {
+    grid-column: 1 / -1;
+}
+
+.ttag-sync-app {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.ttag-sync-app--automatic {
+    border-color: var(--success-border);
+}
+
+.ttag-sync-app--review {
+    border-color: var(--info-border);
+}
+
+.ttag-sync-app--error {
+    border-color: var(--warning-border);
+}
+
+.ttag-sync-app--off .settings-mark {
+    opacity: 0.7;
+    filter: grayscale(0.7);
+}
+
+/* The mark, the state dot, and the buttons stand on the first line of the name, which can
+   wrap to two. The dot is shorter than the line, so it takes the difference above it. */
+.ttag-sync-app-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    min-height: 24px;
+}
+
+.ttag-sync-app-head > .state-dot {
+    margin-block-start: var(--space-3);
+}
+
+/* A name too long for the card wraps to a second line rather than losing its end, so Radarr
+   Main never reads as Radarr M…. A word longer than the card breaks. */
+.ttag-sync-app-name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ttag-sync-app-mode {
+    width: 100%;
+}
+
+.ttag-sync-app-mode > .segmented-control__item {
+    flex: 1;
+}
+
+/* When the last sync does not fit beside the count, it wraps to a line of its own, since
+   the date format setting can make it as long as a full timestamp. */
+.ttag-sync-app-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.ttag-sync-app-count {
+    white-space: nowrap;
+}
+
+.ttag-sync-app-when {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--text-muted);
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+a.ttag-sync-app-when--review {
+    color: var(--info-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+a.ttag-sync-app-when--review:hover {
+    text-decoration: underline;
+}
+
+.ttag-sync-app-error {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--warning-text);
+    font-size: var(--text-caption);
+    line-height: 1.35;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* The tag area: the nav on the left and the pane beside it, in one flush card. */
+.ttag-browser {
+    display: flex;
+    min-height: 560px;
+    margin-bottom: var(--space-10);
+}
+
+.ttag-nav {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 1px;
+    width: 230px;
+    padding: var(--space-4);
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+}
+
+.ttag-nav-heading {
+    padding: var(--space-10) var(--space-5) var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ttag-nav-item .settings-mark--sm {
+    width: 16px;
+    height: 16px;
+}
+
+.ttag-nav-item.is-off .settings-mark {
+    opacity: 0.7;
+    filter: grayscale(0.7);
+}
+
+.ttag-nav-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ttag-nav-count {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+}
+
+/* A group's color as a small square in the nav. A dashed square stands for Ungrouped. */
+.ttag-group-dot {
+    display: inline-block;
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-inline: 3px;
+    border-radius: var(--radius-xs);
+    background: var(--ttag-group-color, var(--neutral));
+}
+
+.ttag-group-dot--none {
+    background: transparent;
+    border: 1px dashed var(--border-emphasis);
+}
+
+/* The pane: a header naming the view, then its table. */
+.ttag-main {
+    flex: 1;
+    min-width: 0;
+    padding: var(--space-8) var(--space-9) var(--space-9);
+}
+
+.ttag-pane-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-7);
+    margin-bottom: var(--space-7);
+}
+
+.ttag-pane-head > .settings-mark {
+    width: 40px;
+    height: 40px;
+}
+
+.ttag-pane-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.ttag-pane-title > h2 {
+    margin: 0 0 2px;
+    color: var(--text-emphasis);
+    font-size: var(--text-md);
+}
+
+.ttag-pane-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.ttag-pane-actions {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.ttag-table-wrap {
+    overflow: auto hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.ttag-cell-tag > .badge {
+    margin-left: var(--space-3);
+}
+
+.ttag-cell-links-list {
+    line-height: 1.9;
+}
+
+.ttag-app-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-right: var(--space-6);
+    white-space: nowrap;
+}
+
+.ttag-app-link .settings-mark--sm {
+    width: 16px;
+    height: 16px;
+}
+
+/* An app tag is named in plain text beside its app's mark, so the row holds one chip, the
+   tag's own, rather than a box beside it. */
+.ttag-app-link-name {
+    color: var(--text);
+    font-size: var(--text-xs);
+}
+
+/* A held link keeps its name and trades its direction mark for the warning, whose title says
+   what the app names the tag now. */
+.ttag-app-link--held .ttag-app-link-name {
+    color: var(--warning-text);
+}
+
+.ttag-app-link-held {
+    color: var(--warning-icon);
+}
+
+/* The Off to on preview dialog. */
+.ttag-dialog-lead {
+    margin: 0 0 var(--space-7);
+}
+
+.ttag-dialog-tiles {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.ttag-dialog-note {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The linked tags column keeps room for its heading and a chip. Without a floor the fill
+   column gives up all its width in a narrow pane. */
+.settings-page .ttag-list .data-table__fill {
+    min-width: 8rem;
+}
+
+/* A chip in a column that fills the row shrinks with the cell, so a long label is cut
+   inside the chip's own edge rather than by the next column. */
+.settings-page .ttag-list .data-table__fill .title-tag-chip {
+    max-width: 100%;
+}
+
+/* A rule's or a policy's name keeps its room beside a wide list of tags. */
+.settings-page .ttag-list .ttag-col-name {
+    min-width: 14rem;
+}
+
+/* The links of one tag wrap onto a second line rather than clipping. */
+.settings-page .ttag-list .ttag-cell-links-list {
+    display: block;
+    white-space: normal;
+}
+
+/* The pane's toolbar: the search on the left, a view's own button on the right. */
+.ttag-tool {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    margin-bottom: var(--space-5);
+}
+
+.ttag-tool-spacer {
+    flex: 1;
+}
+
+.ttag-pane-notice {
+    margin-bottom: var(--space-5);
+}
+
+.ttag-pane-results .app-pagination {
+    margin-top: var(--space-5);
+}
+
+.ttag-list--select .ttag-tag-open[draggable="true"] {
+    cursor: grab;
+}
+
+.ttag-list--select .ttag-tag-open[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+.ttag-title-count {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.ttag-title-count:hover {
+    color: var(--accent-text-emphasis);
+}
+
+.ttag-title-link {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.ttag-title-link:hover,
+.ttag-title-link:focus-visible {
+    color: var(--accent-text);
+    text-decoration: none;
+}
+
+.ttag-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-6);
+    font-size: var(--text-sm);
+}
+
+.ttag-bulk[hidden] {
+    display: none;
+}
+
+.ttag-bulk-count {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.ttag-bulk-caret {
+    font-size: var(--text-micro);
+    opacity: 0.7;
+}
+
+/* The Set group popup, a `menu--fixed` under its button, because the table card clips what
+   overflows it. */
+.ttag-bulk .menu {
+    width: 270px;
+    max-width: none;
+}
+
+/* The group cell, a link's direction, and an app's deletion on an archived row. */
+.ttag-group-ref,
+.ttag-archive-why {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    white-space: nowrap;
+}
+
+.ttag-group-ref > .ttag-group-dot {
+    margin-inline: 0;
+}
+
+.ttag-archive-why .settings-mark--sm {
+    width: 16px;
+    height: 16px;
+}
+
+.ttag-link-direction {
+    margin-left: var(--space-2);
+}
+
+/* The letters stand for the group's name where the column has no room for it, and the name opens
+   from them on a hover, a focus, and a tap. The button covers the dot beside it. */
+.ttag-group-ref {
+    position: relative;
+}
+
+.ttag-group-peek {
+    display: none;
+    min-width: 24px;
+    min-height: 24px;
+    margin-inline-start: -13px;
+    padding: 0 var(--space-1) 0 13px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-caption);
+    cursor: pointer;
+}
+
+.ttag-group-peek:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+}
+
+/* A long list of links shows three until the button beside them opens the rest. */
+.ttag-cell-links-list.is-long > .ttag-app-link:nth-child(n + 4) {
+    display: none;
+}
+
+.ttag-cell-links-list.is-open > .ttag-app-link:nth-child(n + 4) {
+    display: inline-flex;
+}
+
+/* A tag list without room for its columns keeps them at fixed widths, a linked tag on a line of
+   its own, and the group's letters instead of its name. */
+@container data-table-stack (width < 860px) {
+    .ttag-list--tags .ttag-col-tag {
+        width: 40%;
+    }
+
+    .ttag-list--tags .ttag-col-group {
+        width: 120px;
+    }
+
+    .ttag-list--tags .ttag-col-titles {
+        width: 84px;
+    }
+
+    .ttag-list--tags .ttag-col-menu {
+        width: 56px;
+    }
+
+    .settings-page .ttag-list--tags .data-table__fill {
+        min-width: 0;
+        max-width: none;
+    }
+
+    .ttag-list--tags .ttag-cell-tag {
+        overflow: hidden;
+    }
+
+    .ttag-list--tags .ttag-cell-tag > .badge {
+        margin-left: 0;
+    }
+
+    .ttag-list--tags .ttag-tag-open,
+    .ttag-list--tags .ttag-cell-tag .title-tag-chip {
+        max-width: 100%;
+    }
+
+    .ttag-list--tags .ttag-app-link {
+        display: flex;
+        margin: 0;
+        min-width: 0;
+    }
+
+    .ttag-list--tags .ttag-app-link-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ttag-cell-links-list.is-open > .ttag-app-link:nth-child(n + 4) {
+        display: flex;
+    }
+
+    .ttag-group-ref {
+        max-width: 100%;
+    }
+
+    .ttag-group-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+@container data-table-stack (width < 720px) {
+    .ttag-list--tags .ttag-col-tag {
+        width: 34%;
+    }
+
+    .ttag-list--tags .ttag-col-group {
+        width: 72px;
+    }
+
+    .ttag-group-name {
+        display: none;
+    }
+
+    .ttag-group-peek {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+@container data-table-stack (width < 560px) {
+    .ttag-list--tags .ttag-col-group {
+        width: 64px;
+    }
+
+    .ttag-list--tags .ttag-col-titles {
+        width: 72px;
+    }
+
+    .ttag-list--tags .ttag-col-menu {
+        width: 44px;
+    }
+}
+
+/* The app and review panes: the count on each switch item, the row actions, the reason a
+   row is left out, the tag a review row becomes, and the bulk actions above To review. */
+/* A switch item is a flex box, which drops the space before its count, so the margin is
+   the whole gap. */
+.ttag-state-count {
+    margin-left: var(--space-3);
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+}
+
+.ttag-row-actions > .btn + .btn {
+    margin-left: var(--space-2);
+}
+
+.ttag-why {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ttag-row--error > td {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+}
+
+.ttag-becomes {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    white-space: nowrap;
+}
+
+.ttag-bulk-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+}
+
+/* The card of an Off connection, which turns it on. */
+/* An app whose sync is off says so in an info callout over its pane. */
+.ttag-sync-off {
+    margin-bottom: var(--space-7);
+}
+
+.ttag-sync-off > .settings-mark {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.ttag-sync-off-text {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.ttag-sync-off-sub {
+    margin-left: var(--space-2);
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+.ttag-sync-off-actions {
+    display: flex;
+    gap: var(--space-4);
+}
+
+/* Below 960px the views are a menu under a button that names the one on show, and the bulk bar
+   takes the search line's place once something is selected, so no row moves. */
+.ttag-pane {
+    position: relative;
+}
+
+.ttag-views-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ttag-views-icon {
+    display: inline-flex;
+}
+
+@media (width < 1200px) {
+    .ttag-nav {
+        width: 180px;
+    }
+
+    .ttag-main {
+        padding-inline: var(--space-6);
+    }
+}
+
+@media (width >= 960px) {
+    .ttag-views {
+        display: none;
+    }
+}
+
+@media (width < 960px) {
+    .ttag-browser {
+        position: relative;
+        display: block;
+        min-height: 0;
+        overflow: visible;
+    }
+
+    .ttag-views {
+        width: 260px;
+        max-width: 100%;
+    }
+
+    .ttag-pane-head {
+        flex-wrap: wrap;
+        gap: var(--space-4) var(--space-7);
+        margin-bottom: var(--space-6);
+    }
+
+    .ttag-pane-head > :is(.icon-tile, .settings-mark) {
+        display: none;
+    }
+
+    .ttag-pane-title {
+        flex: 1 1 200px;
+    }
+
+    .ttag-pane-title > h2 {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .ttag-nav {
+        position: absolute;
+        top: calc(var(--space-8) + var(--ctl-height) + var(--space-2));
+        left: var(--space-6);
+        z-index: var(--z-popover);
+        display: none;
+        width: 260px;
+        max-height: min(440px, 60vh);
+        overflow-y: auto;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        background: var(--bg-elevated);
+        box-shadow: 0 var(--radius-lg) 24px var(--shadow);
+    }
+
+    .ttag-browser.is-views-open .ttag-nav {
+        display: flex;
+    }
+
+    .ttag-nav-heading {
+        margin-top: var(--space-4);
+        padding-top: var(--space-5);
+        border-top: 1px solid var(--border);
+    }
+
+    .ttag-tool {
+        min-height: var(--ctl-height-sm);
+    }
+
+    .ttag-pane-results {
+        position: relative;
+    }
+
+    .ttag-bulk {
+        display: none;
+    }
+
+    .ttag-pane.is-selecting .ttag-tool {
+        visibility: hidden;
+    }
+
+    .ttag-pane.is-selecting .ttag-bulk {
+        position: absolute;
+        inset-inline: 0;
+        bottom: calc(100% + var(--space-5));
+        display: flex;
+        flex-wrap: nowrap;
+        gap: var(--space-2);
+        padding: 0;
+    }
+
+    .ttag-list--select .ttag-tag-open[draggable="true"] {
+        cursor: pointer;
+    }
+}
+
+/* The rule dialog's Send to Apps list: one line per output tag and app, its box and names,
+   and the note under it. A send the app's own rule stops keeps its note in the warning tone. */
+.ttag-rule-sends {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ttag-rule-send {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.ttag-rule-send-check {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    color: var(--text-emphasis);
+}
+
+.ttag-rule-send-tag {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.ttag-rule-send-arrow {
+    color: var(--text-muted);
+}
+
+.ttag-rule-send-note {
+    padding-inline-start: calc(1rem + var(--space-2));
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.ttag-rule-send.is-blocked .ttag-rule-send-note {
+    color: var(--text);
+}
+
+.ttag-rule-send-warn {
+    margin-inline-end: var(--space-1);
+    color: var(--warning-icon);
+}
+
+/* The Starter Rules dialog: a line under the title, then one group per category, each starter
+   with its name, the tag it gives, what it does, and Add at the end of its row. */
+.ttag-starters-lead {
+    margin: 0 0 var(--space-6);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.ttag-starters-group + .ttag-starters-group {
+    margin-top: var(--space-8);
+}
+
+.ttag-starters-heading {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ttag-starters-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ttag-starter {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-6);
+}
+
+.ttag-starter-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+}
+
+.ttag-starter-name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.ttag-starter-desc {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+/* The Tag Sets view: the preset browser, as tall as the window leaves room for. */
+.ttag-sets {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    height: clamp(440px, calc(100vh - 340px), 820px);
+    min-height: 0;
+}
+
+.ttag-sets-section + .ttag-sets-section {
+    margin-top: var(--space-7);
+}
+
+.ttag-sets-section h4 {
+    margin: 0 0 var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.ttag-sets-section p {
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.ttag-sets-group {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+    padding: var(--space-2) 0;
+}
+
+.ttag-sets-group-name {
+    flex: 0 0 7rem;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.ttag-sets-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    min-width: 0;
+}
+
+.ttag-sets-mark {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.ttag-sets-rules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ttag-sets-rule {
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+}
+
+.ttag-sets-rule-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ttag-sets-rule p {
+    margin-top: var(--space-2);
+}
+
+.ttag-sets-when {
+    color: var(--text);
+}
+
+.ttag-sets-mode {
+    color: var(--text-muted);
+}
+
+/* The review of a tag set before it is added: the counts of what arrives as stat tiles in one row,
+   a line on what nothing does yet, the choices for names here already, the tags, and the origin. */
+.ttag-set-review-counts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space-4);
+    margin: 0 0 var(--space-4);
+}
+
+.ttag-set-review-lead {
+    margin: 0 0 var(--space-6);
+    color: var(--text-muted);
+}
+
+.ttag-set-review-tags {
+    margin-bottom: var(--space-6);
+}
+
+.ttag-set-taken {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-5) var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.ttag-set-taken legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: 0 var(--space-2);
+    font-size: var(--text-sm);
+}
+
+.ttag-set-taken-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    font-size: var(--text-sm);
+}
+
+.ttag-set-taken-choice label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 7rem;
+}
+
+.ttag-set-taken-note {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.ttag-set-taken-choice .control {
+    width: 16rem;
+    max-width: 100%;
+}
+
+/* Export Tag Set's rules. */
+.ttag-set-export-rules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+.ttag-set-export-rule {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+}

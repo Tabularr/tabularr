@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tools\Provisioning;
+
+/**
+ * A package the host's package manager installs for this app, named as every covered
+ * distribution names it.
+ *
+ * {@see ToolPackage} is the vocabulary of the managed Windows downloads, and its case values
+ * are directory names under the data root. This enum adds inotify-tools, which only a Linux
+ * package manager provides, and fswatch, the macOS watcher Homebrew provides. The case value is the package name on Debian, Ubuntu, Fedora and
+ * EL9 alike, and `nameOn()` is the name a given host installs, which `HostPackageTest` pins.
+ */
+enum HostPackage: string
+{
+    case Ffmpeg       = 'ffmpeg';
+    case MediaInfo    = 'mediainfo';
+    case MkvToolNix   = 'mkvtoolnix';
+    case InotifyTools = 'inotify-tools';
+    case Fswatch      = 'fswatch';
+
+    /** The package name this distribution's package manager installs. */
+    public function nameOn(HostDistribution $distribution): string
+    {
+        return match (true) {
+            $distribution === HostDistribution::Arch && $this === self::MkvToolNix => 'mkvtoolnix-cli',
+            $distribution === HostDistribution::Homebrew && $this === self::MediaInfo => 'media-info',
+            default => $this->value,
+        };
+    }
+
+    /** The binary on PATH that says the package is installed. */
+    public function binary(): string
+    {
+        return match ($this) {
+            self::Ffmpeg       => 'ffmpeg',
+            self::MediaInfo    => 'mediainfo',
+            self::MkvToolNix   => 'mkvmerge',
+            self::InotifyTools => 'inotifywait',
+            self::Fswatch      => 'fswatch',
+        };
+    }
+
+    /** The package that carries one of the media tools a managed Windows download installs. */
+    public static function forToolPackage(ToolPackage $package): self
+    {
+        return match ($package) {
+            ToolPackage::Ffmpeg     => self::Ffmpeg,
+            ToolPackage::MediaInfo  => self::MediaInfo,
+            ToolPackage::MkvToolNix => self::MkvToolNix,
+        };
+    }
+
+    /**
+     * The three media tools, the set Settings → Media Tools offers.
+     *
+     * @return list<self>
+     */
+    public static function mediaTools(): array
+    {
+        return array_map(self::forToolPackage(...), ToolPackage::cases());
+    }
+
+    /**
+     * These packages in case order, each once.
+     *
+     * @param list<self> $packages
+     * @return list<self>
+     */
+    public static function ordered(array $packages): array
+    {
+        return array_values(array_filter(
+            self::cases(),
+            static fn(self $case): bool => in_array($case, $packages, true),
+        ));
+    }
+}

@@ -1,0 +1,25 @@
+/* The Edit title dialog of the media detail panel. Its rows sit on the described form of
+   modals.css, and these rules lay out the Path and Tags rows, whose controls are not inputs. */
+
+/* The app's path fills the control column and ends in an ellipsis, and its title holds the
+   whole path. The column is a flex column that sizes a block to its content otherwise. */
+.title-edit-path {
+    align-self: stretch;
+    max-width: 100%;
+}
+
+/* The app's tags wrap inside the control column, above the Edit title tags button. */
+.title-edit-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    align-items: center;
+}
+
+/* The result lines of a Save stack above the first row, apart from it. */
+.title-edit-results:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}

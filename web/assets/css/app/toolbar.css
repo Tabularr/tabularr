@@ -1,0 +1,275 @@
+/* Toolbar structure and Media Table controls */
+.toolbar {
+    display: flex;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.filter-preset-library-warning {
+    color: var(--warning-icon);
+}
+
+/* The Additional files menu is attached to the right edge of the filter preset dropdown, so
+   the two read as one control. app/filters shows the menu while a filter narrows the table and
+   marks the group `has-additional-files`, and until then the dropdown keeps its own corners. The menu's edge overlaps the dropdown's
+   by a pixel, so the seam is one line. */
+.filter-preset-group {
+    display: inline-flex;
+    align-items: center;
+}
+
+.filter-preset-group.has-additional-files .combobox--flat {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+.filter-preset-additional-files .combobox--icon-menu .combobox-icon {
+    margin-left: -1px;
+    border-color: var(--ctl-border);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background: var(--ctl-bg);
+    color: var(--ctl-text);
+}
+
+.filter-preset-additional-files .combobox--icon-menu:hover .combobox-icon,
+.filter-preset-additional-files .combobox--icon-menu.is-open .combobox-icon {
+    border-color: var(--ctl-border-hover);
+    background: var(--ctl-bg-hover);
+    color: var(--ctl-text-hover);
+}
+
+/* The menu in any mode but Only Matching Files takes the solid teal of the selected view
+   toggle in the same toolbar, because a wash on a button this small is faint in the dark
+   theme. It draws no gold, as a toggle does not. The combobox sets `is-active` from its
+   `neutralValue`. */
+.filter-preset-additional-files .combobox--icon-menu.is-active {
+    --ctl-bg: var(--ctl-active-bg);
+    --ctl-text: var(--ctl-active-text);
+    --ctl-border: var(--ctl-active-border);
+    --ctl-bg-hover: var(--ctl-active-bg-hover);
+    --ctl-text-hover: var(--ctl-active-text-hover);
+    --ctl-border-hover: var(--ctl-active-border-hover);
+}
+
+/* A narrowing preset's highlight edge runs around the menu too, so the pair keeps one
+   outline. The combobox marks its host `data-combo-narrowing` beside the wrapper's
+   `is-active`. */
+.filter-preset-group > [data-combo-narrowing] ~ .filter-preset-additional-files .combobox-icon {
+    border-color: var(--modified);
+}
+
+/* The page header that holds the toolbar. It sticks to the top of the content column. */
+.content-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: var(--z-content-header);
+    background: var(--bg-main);
+    padding: var(--space-5) 0;
+}
+
+/* When toolbar-right is the only child, let it fill the header so the spacer
+   can push controls to the right edge. */
+.content-header > .toolbar-right:only-child {
+    flex: 1;
+}
+
+/* The toolbar holds one line from the icon-only width up. Past that line's room the dropdowns
+   shrink and ellipsize their values, where a wrap would drop the last control, the help
+   button, onto a row of its own. */
+@media (width >= 960px) {
+    .content-header > .toolbar-right:only-child {
+        flex-wrap: nowrap;
+        min-width: 0;
+    }
+
+    .toolbar-right > :where(:not(.toolbar-spacer)) {
+        flex-shrink: 0;
+    }
+
+    .toolbar-right > :where(#style-preset-combo, #column-preset-combo, #library-preset-combo, .filter-preset-group),
+    .filter-preset-group > :where(#filter-preset-combo) {
+        flex-shrink: 1;
+        min-width: 0;
+    }
+
+    .toolbar-right .combobox--flat {
+        max-width: 100%;
+    }
+}
+
+.toolbar-spacer {
+    flex: 1;
+    min-width: var(--space-4);
+}
+
+/* Compact: drop the combobox's leading title, keeping the selected value. */
+@media (width < 1200px) {
+    .toolbar-right .combobox-title {
+        display: none;
+    }
+}
+
+/* Narrow: the toolbar comboboxes go icon-only so the table keeps the width.
+   Each trigger retains its accessible name, so this is a display shed, not a
+   loss of function (STYLE_GUIDELINES §12 invariant 6). */
+@media (width < 960px) {
+    .toolbar-right .combobox-input,
+    .toolbar-right .combobox-toggle {
+        display: none;
+    }
+
+    /* `.combobox--flat` in the selector outranks the icon's gap to its value in combobox.css,
+       which loads after this file in the same layer. */
+    .toolbar-right .combobox--flat .combobox-icon {
+        margin-right: 0;
+    }
+}
+
+/* View toggle buttons */
+.view-toggle-btn {
+    width: 34px;
+    font-size: var(--text-base);
+    padding: 0;
+}
+
+.toolbar-panel-toggle-btn {
+    width: var(--ctl-height);
+    height: var(--ctl-height);
+}
+
+.toolbar-panel-toggle-btn i {
+    /* An icon-only button, with no text label. */
+    width: 14px;
+}
+
+.toolbar-right .combobox {
+    height: var(--ctl-height);
+}
+
+/* The work folder a `work_folder_id` view shows, in the place of the library dropdown.
+   It is a label with a way out rather than a control, so it keeps the control's size and
+   drops its hover. */
+.toolbar-scope-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: var(--ctl-height);
+    box-sizing: border-box;
+    padding: 0 var(--space-3) 0 var(--space-5);
+    background: var(--ctl-bg);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    min-width: 0;
+    max-width: 100%;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+.toolbar-scope-chip > i {
+    color: var(--accent-icon);
+}
+
+/* A long folder name truncates, and its title holds the whole name. */
+.toolbar-scope-chip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Scan split button
+   Two halves of one control: the HTMX-polled primary "Scan Libraries" button, and a
+   caret menu of the library-wide scan variants. The seam is a shared border, so the
+   pair reads as a single button rather than two that happen to touch.
+
+   Scope is what separates this menu from the path-nav one it mirrors: everything here
+   acts on every library, everything there acts on the current path. */
+.toolbar-scan-split {
+    display: inline-flex;
+    align-items: stretch;
+}
+
+/* The HTMX swap target. It is flex so that the primary button fills it, which makes
+   the button the only thing setting the split's height. The caret then stretches to
+   match whatever .btn resolves to rather than pinning its own. */
+.toolbar-scan-split > span {
+    display: inline-flex;
+}
+
+.toolbar-scan-split .btn {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+/* Both wrappers have to be flex for the caret to inherit the button's height: the split
+   stretches this container, this container stretches the combobox, and only then does the
+   icon's height:100% have a definite box to resolve against. */
+.toolbar-scan-menu {
+    display: flex;
+}
+
+.toolbar-scan-split .combobox {
+    height: auto;
+    align-self: stretch;
+}
+
+/* Reaches through the modifier class: the shared 30px sizing rule has the same specificity
+   as a plain `.toolbar-scan-split .combobox-icon` and loads later, so it would win. */
+.toolbar-scan-split .combobox--icon-menu .combobox-icon {
+    width: 26px;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--ctl-primary-border);
+    border-left-color: var(--ctl-primary-divider);
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    background: var(--ctl-primary-bg);
+    color: var(--ctl-primary-text);
+    font-size: var(--text-caption);
+    line-height: 1;
+    pointer-events: none;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.toolbar-scan-split .combobox--icon-menu .combobox-input {
+    width: 26px;
+}
+
+/* A split beside compact buttons, such as a library's Scan in its detail head. */
+.toolbar-scan-split--sm .combobox--icon-menu .combobox-icon {
+    height: var(--ctl-height-sm);
+}
+
+:where(.toolbar-scan-split) .combobox .combobox-input:hover ~ .combobox-icon,
+:where(.toolbar-scan-split) .combobox.is-open .combobox-icon {
+    border-color: var(--ctl-primary-border-hover);
+    background: var(--ctl-primary-bg-hover);
+    color: var(--ctl-primary-text-hover);
+}
+
+:where(.toolbar-scan-split) .combobox .combobox-input:focus-visible ~ .combobox-icon {
+    border-color: var(--ctl-focus-border);
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+/* The primary half already falls back to the neutral disabled button surface.
+   Do not leave the inert caret carrying the accent fill beside it. */
+.toolbar-scan-split .combobox--disabled .combobox-icon {
+    background: transparent;
+}
+
+.toolbar-scan-split .combobox-menu {
+    min-width: 240px;
+}

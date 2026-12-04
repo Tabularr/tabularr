@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\TrackEdit;
+
+use App\Core\Utils\LanguageUtils;
+
+/**
+ * Reduces a track language, a list item or a title's original language to one comparable
+ * form: a lowercase ISO 639-1 code such as `en`.
+ *
+ * A two-letter code, a three-letter code, a regional tag and a language name all reduce to
+ * the same code, so `EN`, `eng`, `en-US` and `English` compare equal. A blank value, `und`,
+ * and a code the map does not know, such as `zxx` or `mul`, reduce to null.
+ */
+final class TrackLanguageNormalizer
+{
+    /** The language each written form of it belongs to. Files are mostly tagged with the form, and titles with the language. */
+    private const array WRITTEN_FORMS = ['nb' => 'no', 'nn' => 'no'];
+
+    public function __construct(private readonly LanguageUtils $languageUtils) {}
+
+    /** Preserves explicit script and region subtags for diagnostic comparisons. */
+    public function comparisonTag(?string $value): ?string
+    {
+        $tag = strtolower(trim((string) $value));
+        $normalized = $this->normalize($tag);
+        if ($normalized === null) {
+            return null;
+        }
+        if (preg_match('/^[a-z]{2,3}((?:-[a-z0-9]{2,8})+)$/', $tag, $match) === 1) {
+            return $normalized . $match[1];
+        }
+        return $normalized;
+    }
+
+    /** The whole tag of a track language, as {@see LanguageUtils::wholeTag()} reduces it. */
+    public function wholeTag(?string $value): ?string
+    {
+        return $this->languageUtils->wholeTag($value);
+    }
+
+    /**
+     * The whole tag of a value that states a region or a script, such as `pt-br` for `pt-BR`, or
+     * null for a language alone.
+     */
+    public function regionalTag(string $value): ?string
+    {
+        $tag = str_replace('_', '-', strtolower(trim($value)));
+
+        return preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{1,8})+$/', $tag) === 1 ? $this->wholeTag($tag) : null;
+    }
+
+    /** The lowercase ISO 639-1 code of a value, or null when it names no known language. */
+    public function normalize(?string $value): ?string
+    {
+        $iso2 = $this->languageUtils->normalizeToIso2($value);
+
+        return $iso2 === null ? null : strtolower($iso2);
+    }
+
+    /**
+     * Whether a track's language is the one a list or a rule names. A language holds its written
+     * forms, so `no` names `nb` and `nn` as well, and `nb` names no other.
+     */
+    public function isNamedBy(string $code, string $named): bool
+    {
+        return $code === $named || $this->wholeLanguageOf($code) === $named;
+    }
+
+    /**
+     * The written forms a language holds, such as `nb` and `nn` for `no`.
+     *
+     * @return list<string>
+     */
+    public function writtenFormsOf(string $code): array
+    {
+        return array_map(strval(...), array_keys(self::WRITTEN_FORMS, $code, true));
+    }
+
+    /** The language a code is a written form of, or the code itself. */
+    public function wholeLanguageOf(string $code): string
+    {
+        return self::WRITTEN_FORMS[$code] ?? $code;
+    }
+
+    /** Whether a track's language is the title's original one, whichever of them is the written form. */
+    public function isOriginal(string $code, string $original): bool
+    {
+        return $this->wholeLanguageOf($code) === $this->wholeLanguageOf($original);
+    }
+
+    /**
+     * The form of a lowercase ISO 639-1 code that a container stores. An MP4 keeps a track
+     * language only as three letters, so `en` becomes `eng` there, and a Matroska file keeps
+     * the code as it is.
+     */
+    public function forContainer(string $code, string $container): string
+    {
+        if (!in_array(strtolower(trim($container)), ['mp4', 'm4v'], true)) {
+            return $code;
+        }
+
+        return $this->languageUtils->iso639Code($code) ?? $code;
+    }
+
+    /** The language an MP4 track is given for a tag, or null when the tag names no known one. */
+    public function mp4Code(string $language): ?string
+    {
+        return $this->languageUtils->mp4Code($language);
+    }
+
+    /**
+     * Whether a track carries no language at all: a blank tag or `und`.
+     *
+     * A tag that does not normalize, such as `zxx` or `mul`, is a language this map does not
+     * know rather than a missing one, so Missing Languages leaves it alone.
+     */
+    public function isMissing(?string $value): bool
+    {
+        $language = strtolower(trim((string) $value));
+
+        return $language === '' || $language === 'und';
+    }
+}

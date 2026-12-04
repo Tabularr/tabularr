@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "HEVC Badge",
+  "category": "Video",
+  "description": "Shows HEVC video formats in a green badge with a green border.",
+  "keywords": [
+    "H.265",
+    "h265",
+    "codec",
+    "background"
+  ],
+  "config": {
+    "styles": [
+      {
+        "columns": [
+          {
+            "source": "video",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "HEVC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "style-green",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true
+        },
+        "enabled": true,
+        "when": []
+      }
+    ],
+    "version": 2
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "DTS-HD Audio",
+  "category": "Audio",
+  "description": "Finds DTS audio with the XLL lossless extension.",
+  "keywords": ["DTS-HD MA", "master audio", "lossless"],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "track": "same",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "DTS"
+        ]
+      },
+      {
+        "source": "audio",
+        "track": "same",
+        "field": "format_additional_features",
+        "operator": "contains",
+        "values": [
+          "XLL"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

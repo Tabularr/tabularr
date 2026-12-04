@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MetadataProvider\EpisodeRename;
+
+use App\Connections\Registry\ConnectionTypes;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\EpisodeOrderChain;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\EpisodeOrder;
+use App\MetadataProvider\Models\EpisodeOrderSource;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\ResolvedEpisodeOrder;
+
+/**
+ * Finds the episodes of the order a series is renamed to, among what TMDB's passes stored.
+ *
+ * It sends no request. An order that was not fetched, or that TMDB does not offer, is none, and
+ * no other order takes its place.
+ */
+class EpisodeRenameOrders
+{
+    /** The choice that takes each series' own order. */
+    public const string EACH_SERIES = 'series';
+
+    public function __construct(
+        private readonly EpisodeRenameRepository $repository,
+        private readonly EpisodeOrderRepository $orders,
+        private readonly EpisodeOrderChain $chain,
+        private readonly EpisodeMapRepository $map,
+        private readonly MetadataProviderTitlesRegistry $titles,
+    ) {}
+
+    /** TMDB's connection type, or '' where none is installed. */
+    public function service(): string
+    {
+        return array_find($this->titles->types(), fn(string $type): bool => $this->titles->forType($type)?->idScheme() === ExternalIdScheme::Tmdb) ?? '';
+    }
+
+    /**
+     * The order with its name, or why there is none.
+     *
+     * @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string}>
+     */
+    public function of(int $titleId, string $choice): Result
+    {
+        $service = $this->service();
+        $provider = ConnectionTypes::find($service)->label ?? 'TMDB';
+        $list = $this->repository->providerList($titleId, $service);
+        if ($list->isFailure()) {
+            return $list;
+        }
+        if ($service === '' || $list->getValue() === []) {
+            return self::none($provider . ' has no episodes of this series');
+        }
+        $wanted = $this->wanted($titleId, $service, $choice);
+        if ($wanted->isFailure()) {
+            return $wanted;
+        }
+        $order = $wanted->getValue();
+        $stored = $this->orders->ordersOf([$titleId], $service, members: true);
+        if ($stored->isFailure()) {
+            return $stored;
+        }
+        $found = array_find($stored->getValue(), static fn(StoredEpisodeOrder $candidate): bool => self::isIt($candidate, $order));
+        if ($found !== null) {
+            return self::found($provider . ' ' . $found->label(), $found->members());
+        }
+        $own = $list->getValue();
+        if (($own['request'] ?? '') !== $order->requestKey() || ($own['fellBack'] ?? false)) {
+            return self::none(sprintf('%s\'s %s order was not fetched for this series', $provider, $order->name !== '' ? $order->name : $order->order->label()));
+        }
+        $episodes = $this->map->episodes($titleId, $own['connectionId'] ?? 0);
+        if ($episodes->isFailure()) {
+            return $episodes;
+        }
+        $name = $own['name'] ?? '';
+
+        return self::found(
+            $provider . ' ' . ($order->order === EpisodeOrder::Alternate && $name !== '' ? $name : $order->order->label()),
+            EpisodeOrderMembers::of($order->order, $episodes->getValue()),
+        );
+    }
+
+    /** @return Result<ResolvedEpisodeOrder> */
+    private function wanted(int $titleId, string $service, string $choice): Result
+    {
+        $named = EpisodeOrder::tryFrom($choice);
+        if ($named !== null) {
+            return Result::successWithObject(new ResolvedEpisodeOrder($named, EpisodeOrderSource::User), 'Order named.', LogLevel::Debug);
+        }
+        $resolved = $this->chain->resolve($service, [$titleId]);
+
+        return $resolved->isFailure() ? $resolved : Result::successWithObject(
+            $resolved->getValue()[$titleId] ?? new ResolvedEpisodeOrder(EpisodeOrder::Aired, EpisodeOrderSource::Default),
+            'Order resolved.',
+            LogLevel::Debug,
+        );
+    }
+
+    private static function isIt(StoredEpisodeOrder $candidate, ResolvedEpisodeOrder $wanted): bool
+    {
+        return match (true) {
+            $wanted->providerOrderId !== '' => $candidate->orderId === $wanted->providerOrderId,
+            $wanted->order === EpisodeOrder::Alternate => $candidate->order === EpisodeOrder::Alternate && strcasecmp($candidate->name, $wanted->name) === 0,
+            // TMDB's own Aired and Absolute stand before a group of that kind.
+            $wanted->order === EpisodeOrder::Dvd => $candidate->order === EpisodeOrder::Dvd,
+            default => $candidate->order === $wanted->order && $candidate->orderId === '',
+        };
+    }
+
+    /** @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string}> */
+    private static function found(string $label, EpisodeOrderMembers $members): Result
+    {
+        return Result::successWithArray(['label' => $label, 'members' => $members, 'reason' => ''], 'Order found.', LogLevel::Debug);
+    }
+
+    /** @return Result<array{label: string, members: EpisodeOrderMembers|null, reason: string}> */
+    private static function none(string $reason): Result
+    {
+        return Result::successWithArray(['label' => '', 'members' => null, 'reason' => $reason], 'No such order.', LogLevel::Debug);
+    }
+}

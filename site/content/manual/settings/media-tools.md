@@ -1,0 +1,73 @@
+---
+title: Media Tools
+description: Media Tools shows whether FFmpeg, MediaInfo, and MKVToolNix run, and installs Tabularr's own copies.
+order: 19
+where:
+  - Settings → Media Tools
+covers:
+  - page:Settings.Tools
+  - src/Web/Views/pages/settings/tools.php
+  - src/Web/Views/partials/settings/tools
+  - web/assets/js/app/settings-tools.js
+  - setting:tools.ffmpeg_path
+  - setting:tools.ffprobe_path
+  - setting:tools.mediainfo_path
+  - setting:tools.mkvmerge_path
+  - setting:tools.mkvextract_path
+  - setting:tools.mkvpropedit_path
+  - src/Core/Process/ToolPathTrust.php
+  - task:34c8eda0
+help:
+  - page:Settings.Tools
+---
+
+Come here when a task cannot start, or skips files with "A tool it needs cannot run", because a tool is missing. Every task that reads or changes media runs one of these tools, and a scan reads every file with MediaInfo.
+
+## Tool Status
+
+Each tool shows whether the copy Tabularr found works, and whether it is the system's copy or Tabularr's own.
+
+| Tool | What Tabularr does with it |
+|---|---|
+| FFmpeg | Converts, remuxes, encodes, plays files the browser can't, and burns in subtitles. FFprobe, which comes with it, reads streams and keyframes. |
+| MediaInfo | Reads every codec, track, and duration the table shows. |
+| MKVToolNix | Edits MKV tracks, flags, titles, and languages, and extracts tracks without re-encoding. |
+
+On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact version Tabularr is built for and uses it instead of the system's copy. A link beside it opens the tool's website. Each tool's line names the copy that actually runs, so a custom path shows *Ready, your own copy* even when Tabularr's own copy is installed too. When a Tabularr update calls for a newer version, {page:Settings.Status} says so and the tool's button here says *Update*. Nothing is downloaded until you press it. On Linux and in Docker the package manager provides the tools.
+
+## Custom Executable Paths
+
+Every setting here is advanced. Each one takes the full path of one program, for a tool Tabularr doesn't find by itself, or a build of your own. When blank, Tabularr finds the tool itself: its own copy first, then the system's.
+
+| Setting | Program |
+|---|---|
+| {setting:tools.ffmpeg_path} | `ffmpeg` |
+| {setting:tools.ffprobe_path} | `ffprobe`. Without it, seeking in the player jumps in fixed steps instead of to keyframes. |
+| {setting:tools.mediainfo_path} | `mediainfo` |
+| {setting:tools.mkvmerge_path} | `mkvmerge` |
+| {setting:tools.mkvextract_path} | `mkvextract` |
+| {setting:tools.mkvpropedit_path} | `mkvpropedit` |
+
+Tabularr only starts a program named here when it can tell an administrator chose it, because anyone who can reach this page can type a path, and a task can put a file in a library. The file must have the tool's name, such as `ffmpeg`, `ffmpeg-7.1`, or `ffmpeg.exe`, and be in one of these places.
+
+| Install | Where a custom tool works |
+|---|---|
+| Linux package and Docker | A folder Tabularr's account cannot change, such as one owned by root, or a Docker volume mounted read only |
+| Windows | `C:\Program Files`, `C:\Program Files (x86)`, or Chocolatey's folder |
+| Any | Directly in a folder on the system's PATH |
+
+For anywhere else, or a program with a different name, add its folder to `config.json` on the server as shown below, with your folder instead of `D:/Tools`, and restart Tabularr. Any program in a listed folder can run, whatever its name, so keep the folder out of your libraries. A script that starts the tool is treated as the tool, so it must pass on every argument it gets. Tabularr refuses a library that contains a listed folder.
+
+```json
+"global_config": { "tools.trusted_folders": ["[[D:/Tools]]"] }
+```
+
+## Pitfalls
+
+### The field says Tabularr will not start a file
+
+The file is there, but nothing shows an administrator chose it, so Tabularr hasn't run it. Move it to one of the places above, or list its folder in `config.json`.
+
+### A task says a command failed with code 127
+
+The tool it needs isn't where Tabularr looked. *Tool Status* names the one that doesn't work, and {page:Settings.Status} lists it too.

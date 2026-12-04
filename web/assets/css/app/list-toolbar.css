@@ -1,0 +1,60 @@
+/* The list toolbar: the strip of filters, searches and actions over a list.
+
+   `.list-toolbar` is a wrapping row of controls 8px apart over a rule, padded 12px below
+   its last control on a page. `--inset` pads it inside a flush card at the card gutter,
+   or at `--list-toolbar-inset` where its container's content keeps another gutter, as the
+   task monitor and the task log do. `.list-toolbar__end` pushes a group to the end of the
+   row. `--dense` lets the end group's controls share the lines of the others in the Narrow
+   tier. A choice in the row is a combobox of 170px, and a search field 242px, and both give
+   up width before the row wraps. */
+
+/* A toolbar in a flex column keeps its height rather than shrinking under the list. */
+.list-toolbar {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    padding: 0 0 var(--space-6);
+    border-bottom: 1px solid var(--border);
+}
+
+.list-toolbar--inset {
+    padding: var(--space-5) var(--list-toolbar-inset, var(--space-10));
+}
+
+/* The basis is the narrowest a control reads at, because a row wraps by its bases. */
+.list-toolbar > [data-combo] {
+    flex: 1 1 120px;
+    min-width: 0;
+    max-width: 170px;
+}
+
+.list-toolbar > .search-field {
+    flex: 1 1 150px;
+    max-width: 242px;
+}
+
+.list-toolbar__end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin-inline-start: auto;
+}
+
+/* The end group keeps its controls at their size and wraps under the row instead. */
+.list-toolbar__end > * {
+    flex-shrink: 0;
+}
+
+@media (width < 960px) {
+    .list-toolbar--dense {
+        gap: var(--space-3);
+        padding-block: var(--space-4);
+    }
+
+    .list-toolbar--dense > .list-toolbar__end {
+        display: contents;
+    }
+}

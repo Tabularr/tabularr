@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Proper Releases",
+  "category": "Releases",
+  "description": "Finds releases marked proper.",
+  "keywords": ["corrected", "reissue", "flags"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "proper",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

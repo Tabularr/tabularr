@@ -1,0 +1,75 @@
+# Start the Tabularr container at boot.
+#
+#     sudo cp tabularr-docker.service /etc/systemd/system/
+#     sudo systemctl enable --now tabularr-docker
+#
+# If all you have is the image archive, the file is inside the image:
+#
+#     docker cp tabularr:/app/deploy/docker/tabularr-docker.service .
+#
+# This unit is not the answer to a container that does not come back after a reboot. The
+# reference deployment uses `restart: unless-stopped`, which starts at boot, and keeps the
+# in-app Shut down button honest a level up. The supervisor records a deliberate shutdown in
+# the data root, the policy brings the container back, and the entrypoint consumes that
+# record once and parks without serving. See deploy/docker/compose.yaml and
+# deploy/docker/entrypoint.sh.
+#
+# `--restart on-failure` does not start a container when the Docker daemon starts. Measured
+# on Ubuntu 24.04 with docker 29.1.3, and again on OpenMediaVault and TrueNAS SCALE: after a
+# host reboot the container's `StartedAt` predated `uptime -s`, with `RestartCount 0`.
+#
+# What this unit is good for:
+#
+#   * A container created with no restart policy, such as a `docker run` without
+#     `--restart`, which is easy to do and says nothing about it.
+#   * An operator who wants the container's lifecycle to belong to systemd alongside
+#     everything else on the box, with `systemctl start` and `systemctl stop` as the handle
+#     rather than `docker`.
+#
+# It is harmless beside `unless-stopped`, because `docker start` on an already-running
+# container does nothing.
+#
+# It starts an existing container and does not create one. Create it once:
+#
+#     docker run -d --name tabularr -p 7676:7676 -v tabularr-data:/data \
+#         --restart unless-stopped -e TABULARR_STAY_DOWN=1 --stop-timeout 45 tabularr:dev
+#
+# An absent container makes `docker start` fail with "No such container" and this unit fail
+# with it, which is the diagnosable outcome. Crash restarts stay with Docker and boot starts
+# belong here, so nothing supervises the container twice.
+#
+# An in-app shutdown leaves this unit active under RemainAfterExit over a stopped container.
+# That matches the .deb, where a shutdown lasts until the next explicit start or the next
+# boot. `systemctl restart tabularr-docker` is the way back.
+
+[Unit]
+Description=Tabularr (Docker container)
+Documentation=file:/etc/systemd/system/tabularr-docker.service
+# Requires rather than Wants, because without the daemon there is nothing to start and a
+# plain failure beats a unit that succeeded against a docker that was not listening yet.
+Requires=docker.service
+After=docker.service
+
+[Service]
+# oneshot with RemainAfterExit, because `docker start` returns as soon as the container is
+# running and there is no process for systemd to follow. The container's lifecycle belongs
+# to Docker, and this unit's job is to have asked.
+Type=oneshot
+RemainAfterExit=yes
+
+# Absolute paths are mandatory in a unit file. `/usr/bin/docker` is where both Docker's own
+# packages and the distributions' `docker.io` put it. Adjust it if `command -v docker` says
+# otherwise.
+ExecStart=/usr/bin/docker start tabularr
+ExecStop=/usr/bin/docker stop --timeout 45 tabularr
+
+# Not the default 10 s, which is the trap the compose file and the quadlet each document.
+# run-app.sh waits up to 30 s for FrankenPHP to drain in-flight requests, and a shorter
+# budget SIGKILLs it mid-drain, which cannot be told from a clean stop until a half-finished
+# job turns up. The 45 above is `docker stop`'s own budget. The 60 below is systemd's
+# patience with `docker stop` and has to be the larger of the two, or systemd kills the
+# thing doing the waiting.
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

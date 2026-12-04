@@ -1,0 +1,157 @@
+[
+  {
+    "name": "a one-letter sentence start joins the word after it",
+    "html": "Inside each library, moving a file to trash is instant. A directory on a different drive makes every move a full copy.",
+    "expected": "Inside each library, moving a file to trash is instant. A&nbsp;directory on a different drive makes every move a full copy."
+  },
+  {
+    "name": "a short word the start joined joins onward once",
+    "html": "So Audio and Japanese picks the Japanese audio. Check a row to add it, or Shift+click a range.",
+    "expected": "So Audio and Japanese picks the Japanese audio. Check&nbsp;a&nbsp;row to add it, or Shift+click a range."
+  },
+  {
+    "name": "a number joins its unit",
+    "html": "the folder view’s measured working set is 55.8 MB, which 64 MB holds whole",
+    "expected": "the folder view’s measured working set is 55.8&nbsp;MB, which 64&nbsp;MB holds whole"
+  },
+  {
+    "name": "a count joins its noun, and a symbol before a number joins nothing",
+    "html": "32 CPU cores ÷ 2, capped at 8",
+    "expected": "32&nbsp;CPU cores ÷ 2, capped at 8"
+  },
+  {
+    "name": "a number with thousands separators joins its unit",
+    "html": "It holds 1,024.5 GB on disk.",
+    "expected": "It holds 1,024.5&nbsp;GB on disk."
+  },
+  {
+    "name": "a sentence that starts with a number",
+    "html": "Two files were skipped. 3 files remain.",
+    "expected": "Two files were skipped. 3&nbsp;files remain."
+  },
+  {
+    "name": "a sentence that starts with a number and its unit",
+    "html": "The scan finished. 12 GB is free.",
+    "expected": "The scan finished. 12&nbsp;GB&nbsp;is free."
+  },
+  {
+    "name": "an entity counts as one character and joins onward",
+    "html": "Scan reads only what changed on disk. Scan &amp; Update reads every title again.",
+    "expected": "Scan reads only what changed on disk. Scan&nbsp;&amp;&nbsp;Update reads every title again."
+  },
+  {
+    "name": "a numeric entity inside a word",
+    "html": "It&#039;s done. A file moved.",
+    "expected": "It&#039;s done. A&nbsp;file moved."
+  },
+  {
+    "name": "a closing quote entity after the full stop",
+    "html": "Pick &quot;Keep.&quot; A copy stays.",
+    "expected": "Pick &quot;Keep.&quot; A&nbsp;copy stays."
+  },
+  {
+    "name": "a closing quote character after the full stop",
+    "html": "The button reads “Stop.” A pause follows.",
+    "expected": "The button reads “Stop.” A&nbsp;pause follows."
+  },
+  {
+    "name": "an existing no-break space is kept, and a second pass changes nothing",
+    "html": "Done. A&nbsp;file stays. Check&nbsp;a&nbsp;row to add 55.8&nbsp;MB.",
+    "expected": "Done. A&nbsp;file stays. Check&nbsp;a&nbsp;row to add 55.8&nbsp;MB."
+  },
+  {
+    "name": "a no-break space character counts as part of the word",
+    "html": "Done. A file stays.",
+    "expected": "Done. A file stays."
+  },
+  {
+    "name": "a long sentence start is left to wrap",
+    "html": "It failed. Everything else ran.",
+    "expected": "It failed. Everything else ran."
+  },
+  {
+    "name": "a six-letter start is past the limit",
+    "html": "Drag the box to move it. Before hides the box.",
+    "expected": "Drag the box to move it. Before hides the box."
+  },
+  {
+    "name": "a start inside inline tags joins across them",
+    "html": "<strong>Note.</strong> <span class=\"option-name\">Off</span> keeps the file.",
+    "expected": "<strong>Note.</strong> <span class=\"option-name\">Off</span>&nbsp;keeps the file."
+  },
+  {
+    "name": "an attribute is never changed",
+    "html": "<a href=\"/x\" title=\"Done. A b 5 MB\">Done. A link</a> here",
+    "expected": "<a href=\"/x\" title=\"Done. A b 5 MB\">Done. A&nbsp;link</a> here"
+  },
+  {
+    "name": "the text of code is kept exactly",
+    "html": "Run <code>php 1 MB. A b</code> first. A note follows.",
+    "expected": "Run <code>php 1 MB. A b</code> first. A&nbsp;note follows."
+  },
+  {
+    "name": "a block element ends the run",
+    "html": "<p>Saved.</p><p>A copy stays.</p>",
+    "expected": "<p>Saved.</p><p>A copy stays.</p>"
+  },
+  {
+    "name": "a line break ends the run",
+    "html": "Saved.<br>A copy stays.",
+    "expected": "Saved.<br>A copy stays."
+  },
+  {
+    "name": "a run of white space with a newline becomes one no-break space",
+    "html": "picks\n    the Japanese audio. Check\n    a row to add it.",
+    "expected": "picks\n    the Japanese audio. Check&nbsp;a&nbsp;row to add it."
+  },
+  {
+    "name": "the spaces on both sides of a tag become one no-break space",
+    "html": "Currently 64 <strong> MB</strong> here",
+    "expected": "Currently 64&nbsp;<strong>MB</strong> here"
+  },
+  {
+    "name": "a start that ends its own sentence joins nothing",
+    "html": "Done. OK. Next step follows.",
+    "expected": "Done. OK. Next&nbsp;step follows."
+  },
+  {
+    "name": "a decimal that ends a sentence",
+    "html": "It is 1.5. Then it stops.",
+    "expected": "It is 1.5. Then&nbsp;it&nbsp;stops."
+  },
+  {
+    "name": "a question mark ends a sentence",
+    "html": "Ready? Go now.",
+    "expected": "Ready? Go&nbsp;now."
+  },
+  {
+    "name": "a letter outside ASCII counts as one character",
+    "html": "Fertig. Öffne die Datei.",
+    "expected": "Fertig. Öffne&nbsp;die Datei."
+  },
+  {
+    "name": "the first word of the text is not a sentence start",
+    "html": "A directory on another drive.",
+    "expected": "A directory on another drive."
+  },
+  {
+    "name": "an empty string",
+    "html": "",
+    "expected": ""
+  },
+  {
+    "name": "one word",
+    "html": "Saved.",
+    "expected": "Saved."
+  },
+  {
+    "name": "an icon between two words keeps the space on each side",
+    "html": "F1 opens it. The <i class=\"fa-solid fa-circle-question\" aria-hidden=\"true\"></i> button opens the same help.",
+    "expected": "F1 opens it. The&nbsp;<i class=\"fa-solid fa-circle-question\" aria-hidden=\"true\"></i>&nbsp;button opens the same help."
+  },
+  {
+    "name": "an icon glued to a word is part of that word",
+    "html": "Go on. A <i class=\"fa-solid fa-star\"></i>star marks it.",
+    "expected": "Go on. A&nbsp;<i class=\"fa-solid fa-star\"></i>star marks it."
+  }
+]

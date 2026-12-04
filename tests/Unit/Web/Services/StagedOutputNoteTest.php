@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Services;
+
+use App\Config\Config;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\SubtitleApply\SubtitleApplyAction;
+use App\Tasks\SubtitleApply\SubtitleApplyRoute;
+use App\Tasks\User\Convert\EditTracks;
+use App\Web\Services\StagedOutputNote;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+
+final class StagedOutputNoteTest extends TestCase
+{
+    /**
+     * Which files each action's own tasks hold, so a task that starts or stops staging fails here.
+     *
+     * @return iterable<string, array{SubtitleApplyAction, list<SubtitleOrigin>, list<string>, string}>
+     */
+    public static function applies(): iterable
+    {
+        $file = SubtitleOrigin::External;
+        $track = SubtitleOrigin::Embedded;
+        yield 'clean files, written in place' => [SubtitleApplyAction::Clean, [$file], [], ''];
+        yield 'clean tracks' => [SubtitleApplyAction::Clean, [$track], ['mkv'], 'video'];
+        yield 'clean both' => [SubtitleApplyAction::Clean, [$file, $track], ['mkv'], 'video'];
+        yield 'fix files' => [SubtitleApplyAction::Fix, [$file], [], 'file'];
+        yield 'fix both' => [SubtitleApplyAction::Fix, [$file, $track], ['mkv'], 'file'];
+        yield 'sync files' => [SubtitleApplyAction::Sync, [$file], [], 'file'];
+        yield 'sync tracks' => [SubtitleApplyAction::Sync, [$track], ['mp4'], 'video'];
+        yield 'convert files' => [SubtitleApplyAction::Convert, [$file], [], 'file'];
+        yield 'convert tracks' => [SubtitleApplyAction::Convert, [$track], ['mkv'], 'video'];
+        yield 'cover' => [SubtitleApplyAction::Cover, [$file], [], ''];
+        yield 'extract' => [SubtitleApplyAction::Extract, [$track], ['mkv'], ''];
+        yield 'embed' => [SubtitleApplyAction::Embed, [$file], [], ''];
+        yield 'label files' => [SubtitleApplyAction::Name, [$file], [], ''];
+        yield 'label tracks of an MKV, changed in place' => [SubtitleApplyAction::Name, [$track], ['mkv'], ''];
+        yield 'label tracks of an MP4' => [SubtitleApplyAction::Name, [$track], ['mkv', 'mp4'], 'video'];
+        yield 'label tracks of an M4V' => [SubtitleApplyAction::Name, [$track], ['m4v'], 'video'];
+        yield 'trash files' => [SubtitleApplyAction::Trash, [$file], [], ''];
+        yield 'trash tracks of an MKV' => [SubtitleApplyAction::Trash, [$track], ['mkv'], 'video'];
+        yield 'nothing' => [SubtitleApplyAction::Fix, [], [], ''];
+    }
+
+    /**
+     * @param list<SubtitleOrigin> $kinds
+     * @param list<string> $containers
+     */
+    #[DataProvider('applies')]
+    public function testTheNounNamesWhatWaits(SubtitleApplyAction $action, array $kinds, array $containers, string $expected): void
+    {
+        $routes = array_map(static fn(SubtitleOrigin $kind): SubtitleApplyRoute => new SubtitleApplyRoute(
+            $kind,
+            TaskKeys::of($action->taskClass($kind)),
+            'Task',
+            ['key'],
+            1,
+            $kind === SubtitleOrigin::Embedded ? ['entries' => array_map(static fn(string $container): array => ['container' => $container], $containers)] : [],
+        ), $kinds);
+
+        self::assertSame($expected, self::note(false)->noun($action, $routes));
+        self::assertSame('', self::note(true)->noun($action, $routes), 'With Auto-accept Output on nothing waits.');
+    }
+
+    public function testEditTracksCanStage(): void
+    {
+        self::assertTrue((new TaskRegistry())->forClass(EditTracks::class)?->stagesOutput());
+        self::assertSame([true, false], [self::note(false)->isOn(), self::note(true)->isOn()]);
+    }
+
+    public function testTheSentenceNamesThePageAndTheOption(): void
+    {
+        self::assertSame(
+            'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Auto-accept Output</span> is off.',
+            (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'video']),
+        );
+    }
+
+    private static function note(bool $autoAccept): StagedOutputNote
+    {
+        $config = self::createStub(Config::class);
+        $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'tasks.default_auto_accept' && $autoAccept);
+
+        return new StagedOutputNote($config, new TaskRegistry());
+    }
+}

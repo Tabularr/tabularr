@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "1080p Video",
+  "category": "Video",
+  "description": "Finds video with a recorded resolution of 1080p.",
+  "keywords": ["Full HD", "FHD", "resolution"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "resolution",
+        "operator": "eq",
+        "values": [
+          "1080p"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

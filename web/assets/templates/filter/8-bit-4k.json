@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "8-Bit 4K",
+  "category": "Video",
+  "description": "Finds 4K video with an 8-bit depth, leaving out cover images stored as video tracks.",
+  "keywords": ["UHD", "2160p", "color"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "bit_depth",
+        "operator": "eq",
+        "values": [
+          "8"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "video",
+        "field": "resolution",
+        "operator": "eq",
+        "values": [
+          "4K"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "video",
+        "field": "format",
+        "operator": "neq",
+        "values": [
+          "PNG",
+          "V_MJPEG",
+          "JPEG"
+        ],
+        "track": "same"
+      }
+    ],
+    "additional_files": ""
+  }
+}

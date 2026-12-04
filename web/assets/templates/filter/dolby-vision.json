@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Dolby Vision",
+  "category": "Video",
+  "description": "Finds video files with Dolby Vision metadata.",
+  "keywords": ["DV", "HDR", "dynamic metadata"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "hdr_format",
+        "operator": "contains",
+        "values": [
+          "Dolby Vision"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

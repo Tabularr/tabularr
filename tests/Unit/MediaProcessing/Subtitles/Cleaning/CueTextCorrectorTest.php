@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Subtitles\Cleaning;
+
+use App\MediaProcessing\Subtitles\Cleaning\CueTextCorrection;
+use App\MediaProcessing\Subtitles\Cleaning\CueTextCorrector;
+use App\MediaProcessing\Subtitles\Parsing\SubtitleLineFactory;
+use App\MediaProcessing\Subtitles\SubtitleChangeReason;
+use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
+use App\MediaProcessing\Subtitles\SubtitleFile;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
+
+/**
+ * Covers {@see CueTextCorrector}. With every correction on, each expected text is what
+ * `SrtParsingRule` produced when it made these repairs as it parsed.
+ */
+final class CueTextCorrectorTest extends TestCase
+{
+    private CueTextCorrector $corrector;
+
+    protected function setUp(): void
+    {
+        $this->corrector = new CueTextCorrector(FileTransferFactory::silentLogger());
+    }
+
+    /**
+     * @param list<CueTextCorrection> $applied
+     */
+    #[DataProvider('everyCorrectionProvider')]
+    public function testEveryCorrectionOnGivesTheTextTheParserGave(string $text, string $expected, array $applied): void
+    {
+        $corrected = $this->corrector->correctText($text, 10, CueTextCorrection::cases());
+
+        self::assertSame($expected, $corrected['text']);
+        self::assertSame($applied, $corrected['applied']);
+    }
+
+    /** @return array<string, array{string, string, list<CueTextCorrection>}> */
+    public static function everyCorrectionProvider(): array
+    {
+        return [
+            'music note mojibake' => ['Hello â™ª world', 'Hello ♪ world', [CueTextCorrection::BrokenCharacters]],
+            'replacement character note' => ['�™? la', '♪ la', [CueTextCorrection::BrokenCharacters]],
+            'question mark note' => ['â™? la', '♪ la', [CueTextCorrection::BrokenCharacters]],
+            'short note mojibake' => ['â™ la', '♪ la', [CueTextCorrection::BrokenCharacters]],
+            'pilcrow' => ['¶ Sing ¶', '♪ Sing ♪', [CueTextCorrection::MusicNotes]],
+            'the s m tag' => ['<s m/> tune', '♪ tune', [CueTextCorrection::MusicNotes]],
+            'a cue wrapped in hashes' => ['#La la la#', '♪La la la♪', [CueTextCorrection::MusicNotes]],
+            'hashes across two rows' => ["# La\nla #", "♪ La\nla ♪", [CueTextCorrection::MusicNotes]],
+            'apostrophe mojibake' => ['It\'s â€™ok', 'It\'s \'ok', [CueTextCorrection::BrokenCharacters]],
+            'e acute mojibake' => ['CafΓ© and CafГ©', 'Café and Café', [CueTextCorrection::BrokenCharacters]],
+            'hard spaces' => ['a\\hb\\h', 'a b', [CueTextCorrection::EscapeCodes]],
+            'hard spaces in a row between words' => ['ten\\h\\hpast', 'ten past', [CueTextCorrection::EscapeCodes]],
+            'a hard space at the edge of a line' => ["\\hHello\\h\nthere", "Hello\nthere", [CueTextCorrection::EscapeCodes]],
+            'escaped quotes' => ['say \\"hi\\"', 'say "hi"', [CueTextCorrection::EscapeCodes]],
+            'several at once' => ["#¶ mixed â€™ \\h#\n10", "#♪ mixed ' #", [
+                CueTextCorrection::MusicNotes,
+                CueTextCorrection::BrokenCharacters,
+                CueTextCorrection::EscapeCodes,
+                CueTextCorrection::StrayCueNumbers,
+            ]],
+            'plain text' => ['Plain', 'Plain', []],
+        ];
+    }
+
+    /**
+     * A stray cue number is one near the cue's own, give or take two, on the last row.
+     *
+     * @param non-empty-string $trailing
+     */
+    #[DataProvider('strayNumberProvider')]
+    public function testATrailingNumberNearTheCuesOwnNumberIsRemoved(string $trailing, string $expected): void
+    {
+        $corrected = $this->corrector->correctText("Hello\n" . $trailing, 10, [CueTextCorrection::StrayCueNumbers]);
+
+        self::assertSame($expected, $corrected['text']);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function strayNumberProvider(): array
+    {
+        return [
+            'two below' => ['8', 'Hello'],
+            'one below' => ['9', 'Hello'],
+            'the number' => ['10', 'Hello'],
+            'one above' => ['11', 'Hello'],
+            'two above' => ['12', 'Hello'],
+            'three below is kept' => ['7', "Hello\n7"],
+            'three above is kept' => ['13', "Hello\n13"],
+            'a longer number is kept' => ['101', "Hello\n101"],
+        ];
+    }
+
+    public function testTheStrayNumberWindowFloorsAtZero(): void
+    {
+        self::assertSame('Hello', $this->corrector->correctText("Hello\n0", 1, [CueTextCorrection::StrayCueNumbers])['text']);
+    }
+
+    /** Each correction runs alone, and leaves what the others repair. */
+    public function testACorrectionThatIsOffLeavesItsPatternAlone(): void
+    {
+        $text = "¶ â€™ \\h\n10";
+
+        self::assertSame("♪ â€™ \\h\n10", $this->corrector->correctText($text, 10, [CueTextCorrection::MusicNotes])['text']);
+        self::assertSame("¶ ' \\h\n10", $this->corrector->correctText($text, 10, [CueTextCorrection::BrokenCharacters])['text']);
+        self::assertSame("¶ â€™ \n10", $this->corrector->correctText($text, 10, [CueTextCorrection::EscapeCodes])['text']);
+        self::assertSame('¶ â€™ \\h', $this->corrector->correctText($text, 10, [CueTextCorrection::StrayCueNumbers])['text']);
+        self::assertSame(['text' => $text, 'applied' => []], $this->corrector->correctText($text, 10, []));
+    }
+
+    /** PCRE refuses a `/u` pattern on invalid UTF-8, and the cue keeps its text rather than emptying. */
+    public function testTextThatIsNotUtf8IsKept(): void
+    {
+        $text = "Caf\xE9 \\h";
+
+        self::assertSame(['text' => $text, 'applied' => []], $this->corrector->correctText($text, 1, [CueTextCorrection::EscapeCodes]));
+    }
+
+    public function testCorrectingAFileRecordsEachLineAndMarksTheFile(): void
+    {
+        $file = self::file('a.srt', ['¶ Sing ¶', 'Plain']);
+
+        $this->corrector->correctFile($file, CueTextCorrection::cases());
+
+        [$sung, $plain] = $file->getLines();
+        self::assertSame('♪ Sing ♪', $sung->getText());
+        self::assertSame('¶ Sing ¶', $sung->getCleanerData()->getTextBeforeCorrections());
+        self::assertSame([CueTextCorrection::MusicNotes], $sung->getCleanerData()->getCorrections());
+        self::assertTrue($plain->getCleanerData()->isCorrected(), 'A line the pass left alone still counts as corrected.');
+        self::assertSame([], $plain->getCleanerData()->getCorrections());
+        self::assertSame([SubtitleChangeReason::CueTextCorrected], $file->getChangeReasons());
+        self::assertTrue($file->hasSubstantiveChange());
+    }
+
+    public function testAFileNothingChangedStaysUnmodified(): void
+    {
+        $file = self::file('a.srt', ['¶ Sing ¶']);
+
+        $this->corrector->correctFile($file, [CueTextCorrection::EscapeCodes]);
+
+        self::assertSame('¶ Sing ¶', $file->getLines()[0]->getText());
+        self::assertFalse($file->isModified());
+    }
+
+    /** A converted subtitle that is then cleaned keeps the converter's pass. */
+    public function testALineIsCorrectedOnce(): void
+    {
+        $file = self::file('a.srt', ["Hello\n2\n3"]);
+
+        $this->corrector->correctFile($file, CueTextCorrection::cases());
+        $this->corrector->correctFile($file, CueTextCorrection::cases());
+
+        self::assertSame("Hello\n2", $file->getLines()[0]->getText(), 'A second pass would remove the 2 as well.');
+        self::assertSame("Hello\n2\n3", $file->getLines()[0]->getCleanerData()->getTextBeforeCorrections());
+    }
+
+    /** `\h` is the hard space of an ASS file, whose text the corrections never touched. */
+    public function testAnAssFileIsRecordedWithNothingApplied(): void
+    {
+        $file = self::file('a.ass', ['Hello\\hworld ¶']);
+
+        $this->corrector->correctFile($file, CueTextCorrection::cases());
+
+        self::assertSame('Hello\\hworld ¶', $file->getLines()[0]->getText());
+        self::assertTrue($file->getLines()[0]->getCleanerData()->isCorrected());
+        self::assertFalse($file->isModified());
+    }
+
+    public function testTheSentenceNamesEachCorrection(): void
+    {
+        self::assertSame('', CueTextCorrection::sentence([]));
+        self::assertSame('Corrects music notes.', CueTextCorrection::sentence([CueTextCorrection::MusicNotes]));
+        self::assertSame(
+            'Corrects broken characters, escape codes, and a stray cue number.',
+            CueTextCorrection::sentence([CueTextCorrection::BrokenCharacters, CueTextCorrection::EscapeCodes, CueTextCorrection::StrayCueNumbers]),
+        );
+    }
+
+    /** @param list<string> $texts */
+    private static function file(string $name, array $texts): SubtitleFile
+    {
+        $file = new SubtitleFile('/subs/' . $name, new SubtitleCleanerFileData());
+        $factory = new SubtitleLineFactory();
+        $lines = [];
+        foreach ($texts as $index => $text) {
+            $line = $factory->create();
+            $line->setIndex($index + 1);
+            $line->setText($text);
+            $lines[] = $line;
+        }
+        $file->setLines($lines);
+
+        return $file;
+    }
+}

@@ -1,0 +1,12 @@
+# The gate
+
+The gate records the test and static analysis results on both sides of a merge.
+
+Capture the baseline before the merge:
+
+```bash
+php tools/gate.php capture after --clear-phpstan-cache
+php tools/gate.php compare before after
+```
+
+Exit 1 is a regression.

@@ -1,0 +1,427 @@
+/* The preview column of Edit Subtitles: heading, coverage, player and cue table.
+   Rendered by partials/subtitle-preview.php and driven by app/subtitle-preview. */
+
+.subtitle-preview {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    background: var(--bg-surface);
+}
+
+.sp-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.sp-rail {
+    display: none;
+}
+
+.subtitle-preview.is-collapsed .sp-body {
+    display: none;
+}
+
+.subtitle-preview.is-collapsed .sp-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-5) 0;
+    color: var(--text-muted);
+}
+
+.sp-rail-label {
+    writing-mode: vertical-rl;
+    font-size: var(--text-caption);
+    letter-spacing: 0.05em;
+}
+
+/* Heading */
+
+.sp-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-7) var(--space-4);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.sp-title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.sp-heading {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    min-width: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sp-code,
+.sp-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sp-code {
+    flex: 0 1 auto;
+    min-width: 3em;
+}
+
+.sp-name {
+    flex: none;
+    max-width: 60%;
+    font-weight: 500;
+}
+
+.sp-name--suffix {
+    color: inherit;
+}
+
+.sp-track {
+    flex: none;
+}
+
+.sp-spacer {
+    flex: 1 1 auto;
+}
+
+/* Raw file, Download and Open in player. The column sets them in its title row and the split
+   layout over the cues. */
+.sp-actions {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.sp-origin--embedded {
+    color: var(--accent-icon);
+}
+
+.sp-file {
+    font: 0.72rem var(--font-ui);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* Coverage bar */
+
+.sp-cov {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-5);
+    align-items: center;
+}
+
+.sp-range {
+    font: 0.68rem var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.sp-coverage {
+    position: relative;
+    height: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-sm);
+    background: var(--bg-main);
+    cursor: pointer;
+}
+
+.sp-coverage b {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    border-radius: var(--radius-xs);
+    background: var(--accent);
+}
+
+.sp-coverage .sp-cov--level1 {
+    opacity: 0.25;
+}
+
+.sp-coverage .sp-cov--level2 {
+    opacity: 0.45;
+}
+
+.sp-coverage .sp-cov--level3 {
+    opacity: 0.65;
+}
+
+.sp-coverage .sp-cov--level4 {
+    opacity: 0.85;
+}
+
+.sp-cov-end,
+.sp-cov-head {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+}
+
+.sp-cov-end {
+    background: var(--warning);
+}
+
+.sp-cov-head {
+    background: var(--text-emphasis);
+    pointer-events: none;
+}
+
+.sp-cov-head[hidden] {
+    display: none;
+}
+
+/* Player. The mount carries the preview modal's sizing, which a column overrides. */
+
+.sp-player {
+    padding: var(--space-5) var(--space-7) var(--space-4);
+}
+
+.sp-player .preview-player-wrap {
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+}
+
+.sp-player .preview-shaka-host,
+.sp-player .preview-shaka-host.shaka-video-container {
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: 16 / 9;
+}
+
+.sp-player .preview-shaka-host video,
+.sp-player .preview-video {
+    max-height: none;
+    object-fit: contain;
+}
+
+.sp-player .preview-consent {
+    padding: var(--space-6);
+}
+
+.sp-player-note {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+/* Cue tools */
+
+.sp-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-3) var(--space-7);
+    border-top: 1px solid var(--border-muted);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+/* Cue table */
+
+/* It has no top padding, so the cues' head sticks at its top edge. */
+.sp-cues-scroll {
+    --sticky-top: 0px;
+
+    flex: 1 0 120px;
+    min-height: 120px;
+    overflow: auto;
+}
+
+.sp-cues tr.is-playing td {
+    background: var(--bg-selected);
+}
+
+.sp-cues tr.is-playing td:first-child {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* The columns are #, Start, End, Length and Text. The four times and counts are number
+   cells, and the rows carry no classes of their own. */
+.sp-cues tr.is-playing td:nth-child(1) {
+    color: var(--accent-text);
+}
+
+.sp-cues:not(.is-timing) :is(th, td):is(:nth-child(3), :nth-child(4)) {
+    display: none;
+}
+
+.sp-cue-line {
+    display: block;
+    position: relative;
+    padding-left: 1.2em;
+    overflow-wrap: anywhere;
+}
+
+.sp-cue-line + .sp-cue-line::before {
+    position: absolute;
+    left: 0;
+    color: var(--text-muted);
+    content: "↵";
+}
+
+.sp-text.is-italic {
+    font-style: italic;
+}
+
+.sp-text.is-sound,
+.sp-picture {
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+.sp-text.is-lyrics {
+    font-style: italic;
+    color: var(--accent-text);
+}
+
+/* Messages and the raw view */
+
+.subtitle-preview.is-raw .sp-tools,
+.subtitle-preview.is-raw .sp-cues-scroll {
+    display: none;
+}
+
+.sp-raw {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.sp-raw[hidden] {
+    display: none;
+}
+
+.sp-raw-note {
+    margin: 0;
+    padding: var(--space-4) var(--space-7) 0;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.sp-raw-text {
+    margin: 0;
+    padding: var(--space-5) var(--space-7);
+    font: 0.74rem/1.5 var(--font-mono);
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+
+/* Split layout, for a preview inside a list that already names the file and the track. A small
+   player and the coverage bar fill the left column and set the height. The cue tools, the
+   actions and the cues fill the right column, and the cues scroll within it, so a long track
+   never grows the list. */
+
+.subtitle-preview--split {
+    height: auto;
+    container-type: inline-size;
+}
+
+.subtitle-preview--split .sp-body {
+    display: grid;
+    grid-template:
+        "player tools" auto
+        "player cues" minmax(0, 1fr)
+        "cov cues" auto / minmax(15rem, 20rem) minmax(0, 1fr);
+    min-height: 13rem;
+}
+
+/* A source that is gone has only its message, which takes the whole card. */
+.subtitle-preview--split .sp-body > :only-child {
+    grid-column: 1 / -1;
+}
+
+.subtitle-preview--split .sp-player {
+    grid-area: player;
+    padding: var(--space-4) var(--space-4) 0;
+}
+
+.subtitle-preview--split .sp-player .preview-player-wrap {
+    border-radius: var(--radius-md);
+}
+
+.subtitle-preview--split .sp-player-note {
+    margin-bottom: 0;
+}
+
+.subtitle-preview--split .sp-cov {
+    grid-area: cov;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.subtitle-preview--split .sp-tools {
+    grid-area: tools;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
+    border-top: 0;
+}
+
+.subtitle-preview--split .sp-actions {
+    margin-left: auto;
+}
+
+.subtitle-preview--split :is(.sp-tools, .sp-cues-scroll, .sp-raw) {
+    border-left: 1px solid var(--border-muted);
+}
+
+/* Size containment keeps the cues out of the row heights, so the left column alone sets them. */
+.subtitle-preview--split .sp-cues-scroll {
+    grid-area: cues;
+    contain: size;
+}
+
+.subtitle-preview--split .sp-raw {
+    grid-area: cues;
+    contain: size;
+}
+
+/* The raw view keeps the toolbar for its actions, which turn the raw view back off. */
+.subtitle-preview--split.is-raw .sp-tools {
+    display: flex;
+}
+
+.subtitle-preview--split.is-raw .sp-tools > :not(.sp-actions) {
+    visibility: hidden;
+}
+
+/* A narrow list stacks the columns and gives the cues a height of their own. */
+@container (width < 40rem) {
+    .subtitle-preview--split .sp-body {
+        grid-template: "player" "cov" "tools" "cues" / minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .subtitle-preview--split :is(.sp-cues-scroll, .sp-raw) {
+        height: 14rem;
+    }
+
+    .subtitle-preview--split :is(.sp-player .preview-player-wrap, .sp-cov) {
+        max-width: 20rem;
+    }
+
+    .subtitle-preview--split :is(.sp-tools, .sp-cues-scroll, .sp-raw) {
+        border-left: 0;
+    }
+
+    .subtitle-preview--split .sp-tools {
+        border-top: 1px solid var(--border-muted);
+    }
+}

@@ -1,0 +1,120 @@
+{
+    "product": "lidarr",
+    "case": "files",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "File records for one title. ServarrFilesClient compares every key against ServarrTypeMeta::fileKeys and warns on drift, and this is the payload that check runs on. On Lidarr the SAME URL is the join the whole music sync rests on: a track file's absolute `path` resolves to a media_file, and its `albumId` groups the files into albums. GET /trackfile with no params is a 400, so it is always per-artist, which is why LidarrTrackFileClient asks for exactly this.",
+    "trimmed": {
+        "/": 262
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/trackfile?artistId=1",
+        "query": {
+            "artistId": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:02 GMT"
+        },
+        "body": [
+            {
+                "artistId": 1,
+                "albumId": 76929,
+                "path": "/fixtures/media/Todip/Rzbdnm Eezgh/Dsoso Ejx (Wekeea'k mlylpqy) (2023)/634 - Vjcunsal Wqejz (Mbxwod't pnjyqzz) (unsa Qwq Jzhom).mp3",
+                "size": 10730998,
+                "dateAdded": "2025-09-04T03:42:40Z",
+                "quality": {
+                    "quality": {
+                        "id": 4,
+                        "name": "MP3-320"
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "qualityWeight": 21,
+                "customFormats": [],
+                "customFormatScore": 0,
+                "indexerFlags": 0,
+                "mediaInfo": {
+                    "audioChannels": 2,
+                    "audioBitRate": "320 kbps",
+                    "audioCodec": "MP3",
+                    "audioBits": "",
+                    "audioSampleRate": "44.1kHz"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 929791
+            },
+            {
+                "artistId": 1,
+                "albumId": 14,
+                "path": "/fixtures/media/Todip/Rzbdnm Eezgh/Rkv (Rwigoh'm ivzyvgs) (Wtnakbin) (2021)/208 - Cfjpp jr Mttst (Npkszw'p msuanmi).mp3",
+                "size": 9978497,
+                "dateAdded": "2025-09-04T03:45:45Z",
+                "quality": {
+                    "quality": {
+                        "id": 2,
+                        "name": "MP3-VBR-V0"
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "qualityWeight": 20,
+                "customFormats": [],
+                "customFormatScore": 0,
+                "indexerFlags": 0,
+                "mediaInfo": {
+                    "audioChannels": 2,
+                    "audioBitRate": "268 kbps",
+                    "audioCodec": "MP3",
+                    "audioBits": "",
+                    "audioSampleRate": "44.1kHz"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 931065
+            },
+            {
+                "artistId": 1,
+                "albumId": 76929,
+                "path": "/fixtures/media/Todip/Rzbdnm Eezgh/Dsoso Ejx (Wekeea'k mlylpqy) (2023)/467 - Vrip (Dnwsrv'e bzglcmx).mp3",
+                "size": 9339949,
+                "dateAdded": "2025-09-04T03:48:55Z",
+                "quality": {
+                    "quality": {
+                        "id": 4,
+                        "name": "MP3-320"
+                    },
+                    "revision": {
+                        "version": 1,
+                        "real": 0,
+                        "isRepack": false
+                    }
+                },
+                "qualityWeight": 21,
+                "customFormats": [],
+                "customFormatScore": 0,
+                "indexerFlags": 0,
+                "mediaInfo": {
+                    "audioChannels": 2,
+                    "audioBitRate": "320 kbps",
+                    "audioCodec": "MP3",
+                    "audioBits": "",
+                    "audioSampleRate": "44.1kHz"
+                },
+                "qualityCutoffNotMet": false,
+                "id": 932291
+            }
+        ]
+    }
+}

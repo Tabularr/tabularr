@@ -1,0 +1,159 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Subtitles\Facts;
+
+use App\Config\Config;
+use App\Core\Utils\DisplayUtils;
+use App\MediaProcessing\Subtitles\Facts\AlertSpan;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentFinding;
+use App\MediaProcessing\Subtitles\Facts\SubtitleFixChecks;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Subtitles\FixPreviewFactory;
+
+/**
+ * The Long lines check of New Subtitles counts a cue only when one of its lines is longer than
+ * the wrap length of Fix Subtitles, with the real fixer. A cue whose lines fit keeps its line
+ * breaks and does not count, because a check that counted every cue the fixer would balance
+ * would raise the alert on nearly every subtitle. The Text errors check counts a cue only when
+ * it holds a mistake no correct subtitle holds, so a subtitle from a disc or a streaming service
+ * raises none.
+ */
+final class SubtitleFixChecksTest extends TestCase
+{
+    private const string LONG = 'This single line of dialogue runs on far past any length that a subtitle line should ever have on a screen.';
+
+    private function checks(): SubtitleFixChecks
+    {
+        $config = self::createStub(Config::class);
+        $config->method('getAppDir')->willReturn(dirname(__DIR__, 5));
+
+        return new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview);
+    }
+
+    /** @param list<string> $texts the text of each cue, ten seconds apart */
+    private static function srt(array $texts): string
+    {
+        $srt = '';
+        foreach ($texts as $i => $text) {
+            $start = 10 + $i * 10;
+            $srt .= ($i + 1) . "\n" . sprintf('00:%02d:%02d,000 --> 00:%02d:%02d,000', intdiv($start, 60), $start % 60, intdiv($start + 3, 60), ($start + 3) % 60) . "\n" . $text . "\n\n";
+        }
+
+        return $srt;
+    }
+
+    public function testACueWithALineLongerThanTheWrapLengthCounts(): void
+    {
+        $findings = $this->checks()->findings(self::srt(['Where were you last night?', self::LONG, "I was at home.\nYou know that.", self::LONG . ' And then some.']), 'srt');
+
+        self::assertCount(1, $findings);
+        self::assertSame(SubtitleContentCheck::LongLines, $findings[0]->check);
+        self::assertSame(2, $findings[0]->count);
+        self::assertSame(SubtitleContentFinding::of(SubtitleContentCheck::LongLines, 2, self::LONG)->example, $findings[0]->example);
+        self::assertLessThanOrEqual(SubtitleContentFinding::EXAMPLE_LENGTH, mb_strlen($findings[0]->example));
+    }
+
+    /** Cues whose lines fit keep their breaks, uneven or not, so the fixer changes none of them and the check finds nothing. */
+    public function testCuesWhoseLinesFitRaiseNoFinding(): void
+    {
+        $texts = ['Where were you last night?', "I was at home.\nYou know that, you were there with me.", "No.\nI really was not there with you.", '- Are you sure?' . "\n" . '- Yes.'];
+
+        self::assertSame([], $this->checks()->findings(self::srt($texts), 'srt'));
+    }
+
+    /**
+     * A cue with a mistake no correct subtitle holds, such as an escape code that the fixer
+     * repairs or a broken character that the cleaner corrects, is a text error, and a cue that
+     * holds both a long line and a text error counts once for each check.
+     */
+    public function testACueWithAMistakeNoCorrectSubtitleHoldsIsATextError(): void
+    {
+        $findings = $this->checks()->findings(self::srt(['Tom &amp; Jerry', 'Where were you last night?', 'â™ª Sing along â™ª', self::LONG . ' &amp; more']), 'srt');
+
+        self::assertSame([SubtitleContentCheck::LongLines, SubtitleContentCheck::TextErrors], array_map(static fn(SubtitleContentFinding $finding): SubtitleContentCheck => $finding->check, $findings));
+        self::assertSame(1, $findings[0]->count);
+        self::assertSame(3, $findings[1]->count);
+        self::assertSame('Tom &amp; Jerry', $findings[1]->example);
+    }
+
+    /**
+     * Correct text in the habits of a subtitle from a disc or a streaming service raises no text
+     * error, and neither does an ad, which the cleaner's own count reports.
+     */
+    public function testCorrectTextAndAnAdRaiseNoTextError(): void
+    {
+        $texts = ['“I’m here,” she said.', '[chuckling] See you.', 'He read, "Dear John,', '...is that true?', 'Subtitles downloaded from www.example-subs.com'];
+
+        self::assertSame([], $this->checks()->findings(self::srt($texts), 'srt'));
+    }
+
+    /** The fixer's preview reads SRT alone, and a text it cannot read has no finding, so the reader never fails on it. */
+    public function testAnotherFormatOrAnUnreadableTextHasNoFinding(): void
+    {
+        self::assertSame([], $this->checks()->findings(self::srt([self::LONG]), 'ass'));
+        self::assertSame([], $this->checks()->findings('', 'srt'));
+        self::assertSame([], $this->checks()->findings("not a subtitle\n", 'srt'));
+    }
+
+    public function testTheFormatIsReadInAnyCase(): void
+    {
+        self::assertCount(1, $this->checks()->findings(self::srt([self::LONG]), 'SRT'));
+    }
+
+    /** A finding's sentence gives the count, the example, and the step that changes it, and reads right for one cue. */
+    public function testAFindingsSentenceGivesTheCountAndTheExample(): void
+    {
+        self::assertSame(
+            '1 cue holds a line that is longer than the wrap length as Fix measures it, leaving out brackets, quotation marks, and music notes, such as "A long line.". Fix in Edit Subtitles wraps it when Wrap Long Lines is on.',
+            (new SubtitleContentFinding(SubtitleContentCheck::LongLines, 1, 'A long line.'))->sentence(),
+        );
+        self::assertSame(
+            '2 cues hold a text error, such as a character that a wrong encoding broke or an escape code, as in "Tom &amp; Jerry". Fix in Edit Subtitles repairs them when Repair Text Errors is on.',
+            (new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, 'Tom &amp; Jerry'))->sentence(),
+        );
+        self::assertSame(
+            'The cleaner would remove 1,234 cues as advertisements. Clean in Edit Subtitles removes them.',
+            (new SubtitleContentFinding(SubtitleContentCheck::Ads, 1234, ''))->sentence(),
+        );
+    }
+
+    /** A kept row gives back the findings it was saved with, and leaves out what this version cannot read. */
+    public function testFindingsRoundTripThroughTheirJson(): void
+    {
+        $findings = [new SubtitleContentFinding(SubtitleContentCheck::Ads, 2, 'Subtitles by "someone" & co.'), new SubtitleContentFinding(SubtitleContentCheck::LongLines, 7, 'Ça va très bien')];
+
+        self::assertEquals($findings, SubtitleContentFinding::listFromJson(SubtitleContentFinding::toJson($findings)));
+        self::assertSame([], SubtitleContentFinding::listFromJson(null));
+        self::assertSame([], SubtitleContentFinding::listFromJson('not json'));
+        self::assertEquals(
+            [new SubtitleContentFinding(SubtitleContentCheck::LongLines, 1, '')],
+            SubtitleContentFinding::listFromJson('[{"check":"a_later_check","count":4,"example":"x"},{"check":"long_lines","count":0},{"check":"long_lines","count":1},"text",{"check":"ads","count":"3"}]'),
+        );
+    }
+
+    /** An example is one line without markup, cut to its length with an ellipsis. */
+    public function testAnExampleIsOneLineWithoutMarkup(): void
+    {
+        self::assertSame('A line and its second line.', SubtitleContentFinding::of(SubtitleContentCheck::Ads, 1, "<i>A line</i>\n  and its   second line.")->example);
+        $cut = SubtitleContentFinding::of(SubtitleContentCheck::Ads, 1, str_repeat('word ', 40))->example;
+        self::assertSame(SubtitleContentFinding::EXAMPLE_LENGTH, mb_strlen($cut));
+        self::assertStringEndsWith('…', $cut);
+    }
+
+    /** A span in a label is short: seconds under a minute, minutes and seconds under ten minutes, and whole minutes above. */
+    public function testASpanInALabelIsShort(): void
+    {
+        self::assertSame('41 s', AlertSpan::of(41_400));
+        self::assertSame('1.4 s', AlertSpan::of(-1_400, true));
+        self::assertSame('2 s', AlertSpan::of(2_000, true));
+        self::assertSame('4 min 4 s', AlertSpan::of(244_000));
+        self::assertSame('5 min', AlertSpan::of(300_000));
+        self::assertSame('1 min', AlertSpan::of(59_970, true));
+        self::assertSame('41 min', AlertSpan::of(41 * 60_000 + 20_000));
+        self::assertSame('10 min', AlertSpan::coarse(599_000));
+        self::assertSame('59.9 s', AlertSpan::coarse(59_900, true));
+    }
+}

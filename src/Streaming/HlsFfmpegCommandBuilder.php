@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Streaming;
+
+use App\Core\Process\CommandLine;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Process\WindowsLongPath;
+
+/**
+ * Builds the ffmpeg command line that drives an HLS session's background encode.
+ *
+ * It is a pure function of its arguments and the probed ffmpeg capabilities, with no
+ * filesystem, no processes and no state. HlsSessionManager decides when to encode, and
+ * this decides how.
+ *
+ * Option order is part of the contract, because -ss before -i is input seeking and after
+ * it is output seeking. The tests freeze the command as an exact argv rather than
+ * sampling it with substring assertions. The comments in build() give the reason for
+ * each option.
+ *
+ * Returns a {@see CommandLine} rather than a string, because the segment-filename
+ * template `seg_%05d.ts` has to keep a literal `%`, and so does any media path holding
+ * one. An argv element needs no quoting for that.
+ */
+final class HlsFfmpegCommandBuilder
+{
+    public const string BITMAP_BURN_FULL = 'full';
+    public const string BITMAP_BURN_PREVIEW = 'preview';
+
+    /**
+     * The height {@see self::BITMAP_BURN_PREVIEW} caps its output at.
+     *
+     * The preview profile exists to make a burn-in cheap enough to scrub through, and
+     * most of that saving is in the pixel count rather than in the preset, so the cap is
+     * the profile rather than a decoration on it.
+     */
+    private const int BURN_PREVIEW_MAX_HEIGHT = 480;
+
+    /**
+     * How far past a layout keyframe a stream-copy restart puts `-ss`.
+     *
+     * ffmpeg seeks 3/23 s before `-ss` when the video has B-frames, which lands on the
+     * keyframe before the one the restart names and shifts every segment number by one.
+     */
+    private const float LAYOUT_SEEK_MARGIN = 0.131;
+
+    /**
+     * The `-hls_time` that cuts at every keyframe.
+     *
+     * The muxer cuts at a keyframe once the time since the first packet reaches this value
+     * times the segment count. Any real keyframe gap exceeds it.
+     */
+    private const string EVERY_KEYFRAME_HLS_TIME = '0.01';
+
+    public function __construct(
+        private readonly FfmpegCapabilities $ffmpegCapabilities,
+        private readonly ToolPathResolver $toolPaths,
+    ) {}
+
+    /**
+     * Builds the ffmpeg command used by HLS background workers. A given subtitle track
+     * is burned into the video, whether it is bitmap or text.
+     *
+     * With $followsLayout the session serves a {@see HlsSegmentLayout}. The encode cuts
+     * at every keyframe, a re-encode places its keyframes on the layout's grid, and a
+     * stream-copy restart's $seekTime names the layout keyframe it starts at.
+     */
+    public function build(
+        string $realFilePath,
+        int    $audioTrackIndex,
+        string $hlsDir,
+        string $playlistPath,
+        ?int   $subtitleTrackIndex,
+        string $subtitleBurnProfile,
+        int    $startNumber = 0,
+        ?float $seekTime = null,
+        HlsVideoMode $videoMode = HlsVideoMode::Copy,
+        bool $followsLayout = false,
+    ): CommandLine {
+        $reencodes = $subtitleTrackIndex !== null || $videoMode->reencodes();
+        $parts = ['-nostdin'];
+        // Pace the encode at a bounded multiple of realtime rather than flat out.
+        // Unthrottled, -c:v copy runs at about 100x realtime and saturates the media
+        // array for the whole encode. Every filesystem touch blocks during that window,
+        // so every segment request does too, the player's request timeouts expire, and
+        // playback dies with a network error. 8x realtime keeps the buffer ahead of
+        // playback at negligible IO.
+        $parts[] = '-readrate';
+        $parts[] = '8.0';
+        if ($this->ffmpegCapabilities->supportsReadrateInitialBurst()) {
+            // Encode the first 40 seconds of content unthrottled, so a fresh start or
+            // restart fills the player's buffer within a second or two before settling
+            // into the paced rate. Without it a long-GOP source needs several seconds
+            // per segment after a seek, longer than the player and the segment-wait
+            // loop tolerate.
+            $parts[] = '-readrate_initial_burst';
+            $parts[] = '40';
+        }
+        if ($seekTime !== null && $seekTime > 0) {
+            if (!$reencodes) {
+                // Without -noaccurate_seek, ffmpeg trims the decoded audio stream
+                // forward to the exact requested timestamp while the stream-copied
+                // video track can only start at the preceding keyframe. The gap
+                // between the two, up to a full GOP length, plays out as video leading
+                // audio after every seek. Disabling accurate seek lands both streams on
+                // the same real position.
+                //
+                // Only the -c:v copy path below needs it. When the video is re-encoded,
+                // for a burned-in subtitle or for a codec the browser cannot decode,
+                // accurate seek already trims both streams to the same timestamp.
+                $parts[] = '-noaccurate_seek';
+            }
+            $parts[] = '-ss';
+            $parts[] = number_format($followsLayout && !$reencodes ? $seekTime + self::LAYOUT_SEEK_MARGIN : $seekTime, 3, '.', '');
+        }
+        $parts[] = '-i';
+        $parts[] = WindowsLongPath::forToolArgument($realFilePath);
+
+        if ($subtitleTrackIndex !== null) {
+            // Burn the selected subtitle stream onto the video, which is what makes a
+            // bitmap subtitle displayable.
+            $parts[] = '-filter_complex';
+            $overlayFilter = '[0:v:0][0:s:' . $subtitleTrackIndex . ']overlay';
+            // The video mode's cap applies here as well as on the pass-through branch
+            // below. Burning subtitles already re-encodes the video, so without the cap
+            // a session that asked for 720p and then turned a PGS track on gets a
+            // full-size encode under a directory name promising otherwise. That is the
+            // most expensive thing this app can do, on the HEVC-with-PGS files most
+            // likely to need burning.
+            $burnMaxHeight = $this->effectiveMaxHeight(
+                $subtitleBurnProfile === self::BITMAP_BURN_PREVIEW,
+                $videoMode,
+            );
+            if ($burnMaxHeight !== null) {
+                // The comma before `scale` separates two filters and stays bare. The
+                // one inside `min()` is an argument and has to be escaped, or the
+                // filtergraph parser splits the expression in half.
+                $overlayFilter .= ',' . $this->scaleFilter($burnMaxHeight);
+            }
+            $parts[] = $overlayFilter . '[vsub]';
+            $parts[] = '-map';
+            $parts[] = '[vsub]';
+            $parts[] = '-map';
+            $parts[] = '0:a:' . $audioTrackIndex;
+            $parts[] = '-c:v';
+            $parts[] = 'libx264';
+            $parts[] = '-preset';
+            $parts[] = $subtitleBurnProfile === self::BITMAP_BURN_PREVIEW ? 'superfast' : 'veryfast';
+            $parts[] = '-crf';
+            $parts[] = $subtitleBurnProfile === self::BITMAP_BURN_PREVIEW ? '29' : '23';
+            $parts[] = '-pix_fmt';
+            $parts[] = 'yuv420p';
+            if ($followsLayout) {
+                array_push($parts, ...$this->gridKeyframeOptions());
+            }
+            $parts[] = '-c:a';
+            $parts[] = 'aac';
+            $parts[] = '-b:a';
+            $parts[] = '192k';
+            $parts[] = '-ac';
+            $parts[] = '2';
+        } else {
+            $parts[] = '-map';
+            $parts[] = '0:v:0?';
+            $parts[] = '-map';
+            $parts[] = '0:a:' . $audioTrackIndex;
+            if ($videoMode->reencodes()) {
+                // The browser reported that it cannot decode the source codec. See
+                // HlsVideoMode. The encoder settings match the burn-in branch above for
+                // the same reasons: veryfast keeps a 1080p encode near realtime, and
+                // yuv420p is what browsers decode. This path exists mostly for 10-bit
+                // HEVC, and H.264 High 10 is no more playable than HEVC was, so the
+                // pixel format matters here rather than being incidental.
+                //
+                // Color is left alone. A 10-bit HDR source flattened to 8-bit SDR looks
+                // washed out, and tone mapping costs more than the encode itself.
+                $maxHeight = $this->effectiveMaxHeight(false, $videoMode);
+                if ($maxHeight !== null) {
+                    $parts[] = '-vf';
+                    $parts[] = $this->scaleFilter($maxHeight);
+                }
+                $parts[] = '-c:v';
+                $parts[] = 'libx264';
+                $parts[] = '-preset';
+                $parts[] = 'veryfast';
+                $parts[] = '-crf';
+                $parts[] = '23';
+                $parts[] = '-pix_fmt';
+                $parts[] = 'yuv420p';
+                if ($followsLayout) {
+                    array_push($parts, ...$this->gridKeyframeOptions());
+                }
+            } else {
+                $parts[] = '-c:v';
+                $parts[] = 'copy';
+            }
+            $parts[] = '-c:a';
+            $parts[] = 'aac';
+            $parts[] = '-b:a';
+            $parts[] = '192k';
+            $parts[] = '-ac';
+            $parts[] = '2';
+            $parts[] = '-sn';
+        }
+
+        // -copyts preserves the source's absolute timestamps in the output segments,
+        // and dropping the mpegts muxer's default 1.4 s mux delay makes segment PTS
+        // equal source time. That holds for the initial encode, which starts near 0, and
+        // for a seek restart, which starts at the seeked-to keyframe's real position.
+        // Subtitle cues live on the source's absolute timeline and the player runs with
+        // hls.sequenceMode=false, so MSE places content by these PTS and the media
+        // timestamps rather than playlist EXTINF arithmetic are the authority for sync.
+        //
+        // Without -copyts, `-ss` before `-i` rebases output to near 0, which pins a
+        // seek-restarted encode's content to the playlist's naive 4 s grid position. That
+        // is up to a GOP away from the real keyframe landing point, and the subtitles
+        // desync after a seek.
+        $parts[] = '-copyts';
+        $parts[] = '-muxdelay';
+        $parts[] = '0';
+        $parts[] = '-muxpreload';
+        $parts[] = '0';
+        $parts[] = '-af';
+        $parts[] = 'aresample=async=1';
+        $parts[] = '-f';
+        $parts[] = 'hls';
+        // A session with a layout cuts at every keyframe, which are the layout's starts.
+        // Without one the muxer groups keyframes into segments of at least 4 s.
+        $parts[] = '-hls_time';
+        $parts[] = $followsLayout ? self::EVERY_KEYFRAME_HLS_TIME : '4';
+        $parts[] = '-hls_list_size';
+        $parts[] = '0';
+        $parts[] = '-hls_flags';
+        $parts[] = 'independent_segments';
+        // An event playlist rather than a vod one. ffmpeg writes a vod-type playlist
+        // only when the encode finishes, so the sidecar does not exist while encoding
+        // and the merge that swaps the naive uniform 4 s duration guesses for real
+        // keyframe-aligned ones never runs. An event-type playlist is appended after
+        // every completed segment and ends with ENDLIST, which is what the per-request
+        // merge needs.
+        $parts[] = '-hls_playlist_type';
+        $parts[] = 'event';
+        if ($startNumber > 0) {
+            $parts[] = '-start_number';
+            $parts[] = (string) $startNumber;
+        }
+        $parts[] = '-hls_segment_filename';
+        $parts[] = $hlsDir . DIRECTORY_SEPARATOR . 'seg_%05d.ts';
+        $parts[] = $playlistPath;
+
+        return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->withAll($parts);
+    }
+
+    /**
+     * The encoder options that put a keyframe on the first frame of each grid step and
+     * nowhere else, so the cuts land on {@see HlsSegmentLayout::grid()}.
+     *
+     * The expression reads the absolute frame time, so a restart keeps the same grid.
+     *
+     * @return list<string>
+     */
+    private function gridKeyframeOptions(): array
+    {
+        $step = HlsSegmentLayout::GRID_SECONDS;
+
+        return [
+            '-force_key_frames',
+            'expr:if(isnan(prev_forced_t),1,gte(t,' . $step . '*floor(prev_forced_t/' . $step . ')+' . $step . '))',
+            '-sc_threshold',
+            '0',
+            '-g',
+            '100000',
+        ];
+    }
+
+    /**
+     * The height this encode's output is capped at, or null for "leave the resolution
+     * alone".
+     *
+     * A cap, never a target. `min(ih,N)` leaves anything already smaller alone, so a
+     * 360p source asked for at 480 is not upscaled into something that looks worse than
+     * it started.
+     *
+     * Two caps can be in force at once, the burn-in preview profile's and the one the
+     * viewer chose for the conversion, and the tighter of them wins. Both exist to spend
+     * less, so the smaller agrees with both, while the larger would overrule whichever
+     * one the person was looking at when they chose it.
+     */
+    private function effectiveMaxHeight(bool $burnsPreviewProfile, HlsVideoMode $videoMode): ?int
+    {
+        $caps = array_filter(
+            [$burnsPreviewProfile ? self::BURN_PREVIEW_MAX_HEIGHT : null, $videoMode->maxHeight()],
+            static fn(?int $cap): bool => $cap !== null,
+        );
+
+        return $caps === [] ? null : min($caps);
+    }
+
+    /**
+     * The scale filter that caps output height, shared by the burn-in filtergraph and
+     * the plain `-vf` path so the expression exists once.
+     *
+     * `-2` keeps the width even, which H.264 chroma requires, while holding the aspect
+     * ratio. The comma inside `min()` is escaped because a filtergraph is split on
+     * commas before its filters are parsed.
+     */
+    private function scaleFilter(int $maxHeight): string
+    {
+        return 'scale=-2:min(ih\,' . $maxHeight . ')';
+    }
+}

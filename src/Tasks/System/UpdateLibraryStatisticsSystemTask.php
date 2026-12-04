@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Progress\SimpleStageReporter;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Library\Libraries\LibraryRepository;
+use App\Library\Statistics\LibraryStatisticsService;
+use App\Realtime\Mercure\Events\LibraryStatsReadyEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * System task that computes and caches library header statistics in a background
+ * subprocess, so the web request never blocks on heavy aggregate queries against the
+ * media_files, media_items and mediainfo_* tables.
+ *
+ * It scopes itself with the declared `library_id` option, so a caller can request stats
+ * for a single library. {@see ALL_LIBRARIES} means every library.
+ */
+class UpdateLibraryStatisticsSystemTask implements ExecutableTask
+{
+    /**
+     * The option carrying the library this run is scoped to.
+     *
+     * It is a declared option rather than a target path. A path names a file the task
+     * works on, the launch guard refuses one that is outside every library root, and a
+     * library id is neither, so encoding it as a pseudo-path had every stats launch that
+     * named a library refused at the door.
+     */
+    public const string LIBRARY_ID_OPTION = 'library_id';
+
+    /** The `library_id` value that scopes a run to every library. */
+    public const int ALL_LIBRARIES = 0;
+
+    public function __construct(
+        private readonly LibraryStatisticsService $libraryStatisticsService,
+        private readonly LoggerInterface          $logger,
+        private readonly MercurePublisher         $mercurePublisher,
+        private readonly LibraryRepository        $libraryRepository,
+        private readonly TaskDeadline $deadline,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $libraryId = $this->resolveLibraryId($context);
+
+        $label = $libraryId !== null ? 'library #' . $libraryId : 'all libraries';
+        $this->logger->debug('execute: jobId=' . $context->getJobId() . ' target=' . $label, LogCategory::forClass(self::class));
+
+        $reporter->emit('running', 10, 'Starting library statistics computation for ' . $label . '.', null, 'info');
+
+        $onProgress = null;
+        if ($libraryId === null) {
+            // This is the second producer of a stage checklist, and the reason the contract
+            // lives in App\Core\Progress rather than in the scanner. This task's steps are
+            // a plain list, so it declares them with SimpleStageReporter instead of
+            // deriving them from a ScanPlan. Nothing about the column, the event key, the
+            // button gate or the monitor panel needed a change to accommodate it.
+            //
+            // There is one stage per library, named from the same `libraries` table the
+            // loop walks, so a run over eight libraries shows eight rows and checks them
+            // off, rather than one line whose numbers a reader has to watch to guess where
+            // it is.
+            $names = $this->libraryRepository->loadNameMap();
+            // Captured here and used both for the declaration and for the lookup below
+            // that decides which library is next. It is the same list in the same order the
+            // loop walks, so the row that lights up is the row being computed.
+            $libraryIds = $this->libraryStatisticsService->statisticsLibraryIds();
+            $stages = SimpleStageReporter::declare(array_map(
+                static fn(int $id): array => [
+                    'id'    => 'library-' . $id,
+                    'label' => Cast::toString($names[$id] ?? ('Library #' . $id)),
+                ],
+                $libraryIds,
+            ));
+            $reporter->setStageSnapshotProvider(static fn() => $stages->snapshot());
+
+            // Mark the first one running before the loop starts. A checklist that only ever
+            // completes rows shows the reader a list of check marks and a block of "waiting",
+            // with nothing saying which library is being worked, and the library that takes
+            // longest, at 138,000 files in the largest reference library, is the stretch
+            // where that question is being asked. The spinner is the answer, and it
+            // has to be on screen before the first library finishes rather than after.
+            if ($libraryIds !== []) {
+                $stages->activate('library-' . $libraryIds[0]);
+            }
+
+            // An all-libraries run loops through every library and reports progress after
+            // each one, so the task chip does not appear stuck.
+            $onProgress = static function (int $completed, int $total, ?int $currentLibraryId = null) use ($reporter, $stages, $libraryIds): void {
+                if ($currentLibraryId !== null) {
+                    $stages->complete('library-' . $currentLibraryId);
+                    // Hand the spinner straight to the next one. It is keyed off this
+                    // library's own position rather than $completed, so the pairing
+                    // survives any future change to what "completed" counts.
+                    $position = array_search($currentLibraryId, $libraryIds, true);
+                    $next = is_int($position) ? ($libraryIds[$position + 1] ?? null) : null;
+                    if ($next !== null) {
+                        $stages->activate('library-' . $next);
+                    }
+                }
+                $percent = 10 + (int) (($completed / $total) * 85);
+                $reporter->emit('running', min(95, $percent), sprintf(
+                    'Computing library statistics… %d / %s',
+                    $completed,
+                    CountFormatter::withNoun($total, 'library', 'libraries'),
+                ), null, 'info');
+            };
+        }
+
+        try {
+            $stats = $this->libraryStatisticsService->computeAndSave($libraryId, $onProgress, fn(): bool => $this->deadline->runLimitReached());
+        } catch (\Throwable $e) {
+            $this->logger->error('Computation threw: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $reporter->emit('failed', 0, 'Library statistics computation failed: ' . $e->getMessage(), null, 'error');
+            return Result::runtimeFailure($e->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+
+        $titleCount = Cast::toInt($stats['title_count'] ?? 0);
+        $fileCount = Cast::toInt($stats['file_count'] ?? 0);
+
+        // The digits are grouped. This sentence is read on the dashboard, where "137055" is
+        // a number the reader has to count the columns of.
+        $message = sprintf(
+            'Library statistics computed for %s: %s, %s.',
+            $label,
+            CountFormatter::withNoun($titleCount, 'title', 'titles'),
+            CountFormatter::withNoun($fileCount, 'file', 'files'),
+        );
+
+        $this->logger->debug($message, LogCategory::forClass(self::class));
+
+        // The Mercure publish is best-effort. A failure must not interrupt the task.
+        $publishResult = $this->mercurePublisher->publishEvent(
+            MercureTopics::libraryStats(),
+            LibraryStatsReadyEvent::forLibrary($libraryId),
+        );
+        $this->logger->debug('Mercure publish result: ' . ($publishResult->isSuccess() ? 'OK' : $publishResult->getMessage()), LogCategory::forClass(self::class));
+
+        // A recompute of a cached count. Nothing about the library changed because it
+        // ran, so it stays out of the event history.
+        return Result::successWithObject(new SystemTaskOutcome($message, false), $message)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The library this run is scoped to, or null for every library.
+     *
+     * A value that is not a positive id reads as every library, which is what the task's
+     * own default carries and what a launch that names no library sends.
+     */
+    private function resolveLibraryId(TaskExecutionContext $context): ?int
+    {
+        $libraryId = Cast::toInt($context->getConfig()[self::LIBRARY_ID_OPTION] ?? self::ALL_LIBRARIES);
+
+        return $libraryId > 0 ? $libraryId : null;
+    }
+}

@@ -1,0 +1,99 @@
+name: Bug report
+description: Something Tabularr does that it should not, or does not do that it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not report a security vulnerability here. Use private vulnerability
+        reporting instead, as described in SECURITY.md.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+      placeholder: |
+        1. Open Settings → Libraries
+        2. Add a path on a network share
+        3. The scan finishes reporting 0 files
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: >-
+        The full version string, including the build number. Settings → Status shows it. If
+        Tabularr does not open, the name of the file you installed holds it, and for a container the
+        image's tag.
+      placeholder: 0.1.0.1845-beta
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-shape
+    attributes:
+      label: How it is installed
+      options:
+        - Debian or Ubuntu package
+        - Fedora, RHEL, Alma or Rocky package
+        - openSUSE package
+        - Arch package
+        - Docker
+        - Rootless Podman
+        - Windows installer
+        - Mac app
+        - Homebrew
+        - From source
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system
+      placeholder: Debian 13, Windows 11, TrueNAS SCALE 24.10
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: >-
+        The relevant lines from the log, not the whole file. Settings → Logs shows each log file
+        and the folder they are in, and Support on that page makes an archive of the newest lines.
+        Remove any API keys or tokens before pasting. Anyone can read
+        what you post here, paths and titles included.
+      render: text
+
+  - type: input
+    id: services
+    attributes:
+      label: Browser and other apps
+      description: >-
+        For a problem in a page, the browser and its version. For a problem with Sonarr, Plex, or
+        another app, its version.
+      placeholder: Firefox 145, Sonarr 4.0.20
+
+  - type: textarea
+    id: media
+    attributes:
+      label: The file or library involved
+      description: >-
+        For a problem with one file, its container, the track layout, and whether it lives
+        on local disk, a network share or a NAS. Paths can be shortened.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you file
+      options:
+        - label: I am on the latest release.
+          required: true
+        - label: This happened on my own install, and the report says what I saw.
+          required: true
+        - label: I searched the existing issues, the closed ones too.
+          required: true

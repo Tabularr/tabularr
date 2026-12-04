@@ -1,0 +1,4 @@
+parameters:
+    bootstrapFiles:
+        - data/request-json/flagged.php
+        - data/request-json/allowed.php

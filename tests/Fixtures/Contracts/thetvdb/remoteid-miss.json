@@ -1,0 +1,47 @@
+{
+    "product": "thetvdb",
+    "case": "remoteid-miss",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "An id TheTVDB does not know answers 200 with an empty data list.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/search/remoteid/tt0000000",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:17 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": [
+                {
+                    "episode": {
+                        "id": 11715678,
+                        "seriesId": 70640,
+                        "name": null,
+                        "aired": "2026-04-05",
+                        "runtime": null,
+                        "nameTranslations": null,
+                        "overview": null,
+                        "overviewTranslations": null,
+                        "image": null,
+                        "imageType": null,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": null,
+                        "absoluteNumber": null,
+                        "seasonNumber": null,
+                        "lastUpdated": "2026-04-03 07:51:14",
+                        "finaleType": null
+                    }
+                }
+            ]
+        }
+    }
+}

@@ -1,0 +1,128 @@
+[
+    {
+        "name": "ntfy-title-added",
+        "service": "ntfy 2.37.2, its web app",
+        "shows": "A Title Added message with the title's poster, as the ntfy web app shows it",
+        "taken": "2026-11-04",
+        "text": "11/4/26, 10:16 AM\n\nℹ️ Title Added: Harbor Lights (2025)\n\nAdded Harbor Lights to TV Shows.\n\n\n\n\n\nKind: Series\n\n\nLibrary: TV Shows\n\n\n\nCOPY URL\nOPEN ATTACHMENT\nCOPY LINK\nOPEN LINK\nOPEN IN TABULARR"
+    },
+    {
+        "name": "ntfy-task-failed",
+        "service": "ntfy 2.37.2, its web app",
+        "shows": "A Task Failed message at high priority, as the ntfy web app shows it",
+        "taken": "2026-11-04",
+        "text": "11/4/26, 10:17 AM\n\n❌ Task Failed: Scan & Update\n\nNothing to scan. None of these paths could be opened: /media/Movies: The folder does not exist, though the folder above it (/media) does. Check the name. It was probably renamed, moved, or misspelled. No files were indexed and nothing was removed from the library.\n\n\n\n\n\nStarted By: Command Line\n\n\nDuration: Under 1 second\n\n\nTarget: Movies\n\n\n\nCOPY LINK\nOPEN LINK\nOPEN IN TABULARR"
+    },
+    {
+        "name": "discord-title-added",
+        "service": "Discord, its web app",
+        "shows": "A Title Added card with the title poster as its thumbnail, cropped to the card",
+        "taken": "2026-11-04",
+        "text": "Title Added: Harbor Lights (2025)\nAdded Harbor Lights to TV Shows.\nKind\nSeries\nLibrary\nTV Shows\nLinks\nOpen in Tabularr\nTabularr 0.1.0.9219-beta•Today at 2:15 AM"
+    },
+    {
+        "name": "discord-task-failed",
+        "service": "Discord, its web app",
+        "shows": "A Task Failed card in the failure color, cropped to the card",
+        "taken": "2026-11-04",
+        "text": "Task Failed: Scan & Update\nNothing to scan. None of these paths could be opened: /media/Movies: The folder does not exist, though the folder above it (/media) does. Check the name. It was probably renamed, moved, or misspelled. No files were indexed and nothing was removed from the library.\nStarted By\nCommand Line\nDuration\nUnder 1 second\nTarget\nMovies\nLinks\nOpen in Tabularr\nTabularr 0.1.0.9219-beta•Today at 2:17 AM"
+    },
+    {
+        "name": "mac-background-notice",
+        "service": "macOS 27.2.1, set to US English, Notification Center",
+        "shows": "The notification macOS shows when Tabularr's background service is set up, cropped to the notification",
+        "taken": "2026-12-02",
+        "text": "App Background Activity\n“Tabularr” can run in the background. You can manage background activity in Login Items & Extensions."
+    },
+    {
+        "name": "mac-notification-prompt",
+        "service": "macOS 27.2.1, set to US English, Notification Center",
+        "shows": "The question macOS asks the first time Tabularr opens, with its Options menu open, cropped to the notification",
+        "taken": "2026-12-02",
+        "text": "“Tabularr” Notifications\nNotifications may include alerts, sounds, and icon badges.\nOptions\nAllow\nDon’t Allow"
+    },
+    {
+        "name": "mac-login-items",
+        "service": "macOS 27.2.1, set to US English, System Settings",
+        "shows": "Background App Activity in Login Items, with the Mac's other entries blacked out and Tabularr running with its own icon",
+        "taken": "2026-12-02",
+        "text": "Background App Activity\nThese apps can automatically run in the background to do things like sync data and check for updates.\nTabularr\nRunning in background"
+    },
+    {
+        "name": "mac-folder-prompt",
+        "service": "macOS 27.2.1, set to US English, privacy prompt",
+        "shows": "The request to read the Documents folder, naming Tabularr, cropped to the request",
+        "taken": "2026-12-02",
+        "text": "“Tabularr” would like to access files in your Documents folder.\nTabularr reads and organizes the libraries you keep in Documents.\nDon’t Allow\nAllow"
+    },
+    {
+        "name": "mac-menu-bar",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19413",
+        "shows": "The menu bar icon's menu while the server runs, cropped to the icon and its menu, with the clock painted over",
+        "taken": "2026-12-02",
+        "text": "Running on port 7676\nOpen Tabularr\nNew Window\nStart Server\nStop Server\nOpen in the Menu Bar When I Sign In\nQuit"
+    },
+    {
+        "name": "mac-window",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19416",
+        "shows": "Tabularr's window alone on Settings → Desktop, with the theme following macOS, captured as a window with its own corners",
+        "taken": "2026-12-02",
+        "text": "Desktop Settings\nTabularr\nSearch files, titles, TVDB, TMDB, IMDb, MusicBrainz...\nMatches\nPages\nTasks\nSettings\nSETTINGS\nSetup\nMEDIA & LIBRARY\nTASKS & AUTOMATION\nSYSTEM\nGeneral\nKeyboard\nDesktop\nSecurity\nNotifications\nMedia Tools\nDatabase\nBackups\nSystem Schedules\nSTATUS & LOGS\nStatus\nEvents\nLogs\nAbout\nDesktop\nReset Defaults\nSave\nDefault Apps\nYour Apps\nWindow\nKeep Running When I Close the Window\nWindows and Linux only\nON THIS PAGE"
+    },
+    {
+        "name": "homepage-tile",
+        "service": "Homepage 2.8.0, a customapi widget",
+        "shows": "Tabularr's tile with its icon, response time and four values from the summary",
+        "taken": "2026-11-12",
+        "text": "27 MS\n\nTabularr\nLibrary manager\n\n25\nTITLES\n\n609 GB\nSIZE\n\n0\nRUNNING\n\nOK\nHEALTH"
+    },
+    {
+        "name": "dashy-tile",
+        "service": "Dashy 4.9.17, a customapi widget",
+        "shows": "A Media section with Tabularr's item, its status dot and four values from the summary",
+        "taken": "2026-11-12",
+        "text": "Media\n\nTitles\n25\nSize\n567 GB\nRunning\n0\nHealth\nOK\n\nTabularr\nLibrary manager"
+    },
+    {
+        "name": "homarr-tile",
+        "service": "Homarr 2.10.9, a custom widget",
+        "shows": "Tabularr's tile on a board with four values from the summary",
+        "taken": "2026-11-12",
+        "text": "Tabularr\n\nTitles\n25\nSize\n609 GB\nRunning\n0\nHealth\nOK"
+    },
+    {
+        "name": "mac-disk-image",
+        "service": "macOS 27.2.1, set to US English, Finder",
+        "shows": "The window of Tabularr's disk image as Finder opens it, with Tabularr on the left and the Applications shortcut on the right",
+        "taken": "2026-12-03",
+        "text": "Tabularr\nTabularr\nApplications"
+    },
+    {
+        "name": "mac-first-open",
+        "service": "macOS 27.2.1, set to US English, Gatekeeper",
+        "shows": "The question macOS asks on the first open of a downloaded, notarized Tabularr, cropped to the question",
+        "taken": "2026-12-02",
+        "text": "“Tabularr” is an app downloaded from the Internet. Are you sure you want to open it?\nSafari downloaded this file today. Apple checked it for malicious software and none was detected.\nCancel\nOpen"
+    },
+    {
+        "name": "mac-first-page",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19413",
+        "shows": "Tabularr's window on the first open of a new install, on the Welcome step of Setup",
+        "taken": "2026-12-02",
+        "text": "Setup\nTabularr\nWelcome\nConnections\nLibraries\nSecurity\nSafety\nAutomation\nFeatures\nFirst Scan\nSummary\nLet's set up Tabularr\nTheme\nLight\nDark\nAuto\nExit Setup\nStart Setup"
+    },
+    {
+        "name": "mac-stop-server",
+        "service": "macOS 27.2.1, set to US English, Tabularr's Mac app 0.1.0.19413",
+        "shows": "The question the menu bar icon's Stop Server asks, cropped to the question",
+        "taken": "2026-12-02",
+        "text": "Stop Server\nStop Tabularr Server?\nIt stays stopped until it is started again from this menu or at your next sign-in. If a task is running, stopping the server ends it.\nKeep Running\nStop Server"
+    },
+    {
+        "name": "mac-update-replace",
+        "service": "macOS 27.2.1, set to US English, Finder",
+        "shows": "Finder's question when a newer Tabularr is dragged onto Applications over the older one, cropped to the question",
+        "taken": "2026-12-02",
+        "text": "An older item named “Tabularr” already exists in this location. Do you want to replace it with the newer one you’re copying?\nKeep Both\nStop\nReplace"
+    }
+]

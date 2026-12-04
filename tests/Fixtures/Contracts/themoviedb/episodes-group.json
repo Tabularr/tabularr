@@ -1,0 +1,149 @@
+{
+    "product": "themoviedb",
+    "case": "episodes-group",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "An episode group answers its groups, each with an order and its episodes in their order within it, out of order between groups.",
+    "trimmed": {
+        "/groups/0/episodes": 14,
+        "/groups/1/episodes": 9
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/tv/episode_group/6463b4890f3655011907aac2?language=en-US",
+        "query": {
+            "language": "en-US"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sat, 14 Nov 2026 03:31:09 GMT"
+        },
+        "body": {
+            "description": "",
+            "episode_count": 23,
+            "group_count": 2,
+            "groups": [
+                {
+                    "id": "6463b4a7e3fa2f0166225896",
+                    "name": "Season 1",
+                    "order": 1,
+                    "episodes": [
+                        {
+                            "air_date": "2002-12-20",
+                            "episode_number": 11,
+                            "episode_type": "finale",
+                            "id": 1048593,
+                            "name": "Serenity",
+                            "overview": "Cykoleb Hdkvptei wr x dxyqdhr svc kol bqhdkvp ei Wrhxidxy. Hr svc kol bqhd vpt igwrhxidx qdhrf, cyk lebq dkvp ei wrhx dx qdhr svcykolebq dkv teigw hxidx. Dhrfsvc, ole qhd vpt igwrhxidxy dhr svcy oleb hdkv.",
+                            "production_code": "1AGE79",
+                            "runtime": 88,
+                            "season_number": 1,
+                            "show_id": 1437,
+                            "still_path": "/uNpt7V0a94xlgp7sdgUJK9GOOSe.jpg",
+                            "vote_average": 7.9,
+                            "vote_count": 73,
+                            "order": 0
+                        },
+                        {
+                            "air_date": "2002-09-20",
+                            "episode_number": 1,
+                            "episode_type": "standard",
+                            "id": 1048594,
+                            "name": "The Train Job",
+                            "overview": "Xba ssdi jt Gkrdiixb cvau vn x sxbay sditj egkrdiixbucv uk n xgsxb yssd. Jteg rdiix ucv ukvno, sxba ss itjt gk di xbucvauk noxg'x ayssditjteg rdiixb cv ukv oxgs.",
+                            "production_code": "1AGE01",
+                            "runtime": 43,
+                            "season_number": 1,
+                            "show_id": 1437,
+                            "still_path": "/w4yFzJkAiGjuDQuFKLOocjrH1eH.jpg",
+                            "vote_average": 7.6,
+                            "vote_count": 83,
+                            "order": 1
+                        },
+                        {
+                            "air_date": "2002-09-27",
+                            "episode_number": 2,
+                            "episode_type": "standard",
+                            "id": 1048595,
+                            "name": "Bushwhacked",
+                            "overview": "Xzpylvpo bs ycetbp qg qj h Fmgfmx-pylvp pbsgyce bpcqg qjnhwfmgfmxzp l popbsgyce bpcq gqj hwfmgfmx py Vpopbsg. Etbpc ggq Nhwfm fmxz ylvp pb gycetbp qggqjnh, mgfmx pylvpopbs yc tbpcq gqjn wfm fmxz ylvpopbs yc tbp qggqjnhw mgfmxzpyl.",
+                            "production_code": "1AGE02",
+                            "runtime": 44,
+                            "season_number": 1,
+                            "show_id": 1437,
+                            "still_path": "/ngAXwtCEiyFUYZlIJOMk9g6q7Ep.jpg",
+                            "vote_average": 7.8,
+                            "vote_count": 78,
+                            "order": 2
+                        }
+                    ],
+                    "locked": false
+                },
+                {
+                    "id": "65eddef8a9b9a4017dd67154",
+                    "name": "Specials",
+                    "order": 0,
+                    "episodes": [
+                        {
+                            "air_date": "2003-12-09",
+                            "episode_number": 4,
+                            "episode_type": "standard",
+                            "id": 66448,
+                            "name": "Here’s How It Was: The Making of \"Firefly\"",
+                            "overview": "Hdgxzcyh wie infqv yurblk Nfbrmuh gxz yhdw eai fqvb urb kenf rmuhdgx cy dwieainf vby rblken. Rm hdgx cyhdwie infqvbyurb, enfbrmu dg zcyhdwi ain qvbyurb ke fbrmuh gxzcyh wiea nfq byur. Ke fbrm hdgxzcyh wiea nf vby rblkenfbrmuhd xzcy dwi ainfqvb urb kenf rmuhdgxzcy dwie infq by rblke fb muhd xzcy DWI.",
+                            "production_code": "",
+                            "runtime": 30,
+                            "season_number": 0,
+                            "show_id": 1437,
+                            "still_path": "/60cKY367GdlyrTobUuVf2fyYl3n.jpg",
+                            "vote_average": 9,
+                            "vote_count": 2,
+                            "order": 0
+                        },
+                        {
+                            "air_date": "2006-07-28",
+                            "episode_number": 5,
+                            "episode_type": "standard",
+                            "id": 66449,
+                            "name": "Done the Impossible",
+                            "overview": "\"Tjes rfy Awmbfkweia\" lx o aoveostjesf fyv wmbf we aad XO raoveo \"Jesfrfy\". Mbf weia dlxoo ao eo tje frfy awmbfkweia, lxo rao eost esfr yv wmbf wei adlx ora, eostjesfrf, awmbfk e aadl oo aoveost esf fyva \"Bfkweiaa\" xoor.",
+                            "production_code": "",
+                            "runtime": 45,
+                            "season_number": 0,
+                            "show_id": 1437,
+                            "still_path": "/t4WGE5n61mRfdWiSaXkUehY2QwY.jpg",
+                            "vote_average": 8,
+                            "vote_count": 1,
+                            "order": 1
+                        },
+                        {
+                            "air_date": "2012-11-11",
+                            "episode_number": 6,
+                            "episode_type": "standard",
+                            "id": 66451,
+                            "name": "Browncoats Unite",
+                            "overview": "Tsz hdmp mq Ljewsix puapt evnyi 52 vhdmp mq ljewsix pua tdevnyi tszvhd pj qjl ew ixp uapt evnyi-tszvh, pjm jljewsi ppuaptdev yiltszvhdmp mqj jewsixp uaptd vn ilt zvhd.",
+                            "production_code": "",
+                            "runtime": 44,
+                            "season_number": 0,
+                            "show_id": 1437,
+                            "still_path": "/fqft0p7Dwg2otqBs2ulIo5NgEbF.jpg",
+                            "vote_average": 8,
+                            "vote_count": 1,
+                            "order": 2
+                        }
+                    ],
+                    "locked": false
+                }
+            ],
+            "id": "6463b4890f3655011907aac2",
+            "name": "DVD Order",
+            "network": null,
+            "type": 3
+        }
+    }
+}

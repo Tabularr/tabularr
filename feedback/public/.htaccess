@@ -1,0 +1,30 @@
+# The web root of the feedback website. Every path that is not a file goes to index.php.
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # A hidden file is never served. The host's certificate check alone reads a hidden folder.
+    RewriteRule (^|/)\.(?!well-known/) - [F]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L]
+</IfModule>
+
+# The headers of the static files Apache serves itself. index.php sends its own.
+<IfModule mod_headers.c>
+    # Apache's own answers, such as the redirect that adds a slash to a folder and the refusal of a
+    # hidden name, carry only the headers set with "always". Apache refuses an address with an encoded
+    # slash before it reads this file, so that answer carries neither header, and only the server's own
+    # configuration could add them.
+    # index.php sends these two itself, and a plain "unset" acts on the headers index.php sent, so it
+    # drops that copy first and no answer carries one of them twice.
+    Header unset Strict-Transport-Security
+    Header always set Strict-Transport-Security "max-age=31536000"
+    Header unset X-Content-Type-Options
+    Header always set X-Content-Type-Options "nosniff"
+
+    <FilesMatch "\.(css|js|svg|png|woff2|txt)$">
+        Header set Content-Security-Policy "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        Header set Referrer-Policy "strict-origin-when-cross-origin"
+    </FilesMatch>
+</IfModule>

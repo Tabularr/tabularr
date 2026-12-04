@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<!--
+  Task Scheduler manifest for Tabularr's Desktop shape, the twin of tabularr.xml.
+  Like that file it is a template, and every double-braced value is a per-machine fact.
+  Render and register it with deploy\windows\install-logon-task.ps1.
+
+  This task has no triggers, unconditionally.
+
+  When Windows starts the Server is a user's preference rather than a property of the
+  installation, and it is a per-user Startup shortcut they toggle in Settings > Desktop
+  without reinstalling anything. See docs/DESKTOP.md "Install shapes".
+
+  Nothing starts this task on its own. TabularrShell.exe starts it with `schtasks /Run`,
+  as do the Start Menu shortcut, the tray's Start item, and the Startup shortcut, which a
+  Desktop install writes unless the user has turned the sign-in start off.
+
+  A task with no triggers is a supported shape, and it is what running only when the user
+  starts it means in the Task Scheduler UI. The <Triggers> element still has to be present
+  and well formed, because Task Scheduler's schema places it between <RegistrationInfo> and
+  <Principals> and rejects the manifest when it is missing, which is why the self-closing
+  `<Triggers />` is below rather than nothing.
+
+  <AllowStartOnDemand>true</AllowStartOnDemand> is what makes a triggerless task startable.
+
+  The user-session shape exists because a Windows drive letter, and a virtual drive's UNC
+  name, lives in the DOS-device namespace of the logon session that created it. A service
+  logon is a different session, so `Z:` from RaiDrive, a user-run rclone mount or the Google
+  Drive client is invisible to the service whichever account it runs as. Running the app
+  inside the user's own session is the only fix, and it is what Plex does on Windows for the
+  same reason. docs/NETWORK_STORAGE.md has the measurements.
+
+  The trade is stated on the installer's shape page: the Server is down while nobody has
+  started it, and the chosen account gains access to the data root.
+
+  <RunLevel>LeastPrivilege</RunLevel> is the line this file turns on, and it cannot be raised
+  to HighestAvailable for convenience. UAC gives an administrator two tokens and drive
+  mappings belong to one of them, because the elevated token does not see the mappings made
+  by the unelevated one, which is what the EnableLinkedConnections registry value exists to
+  change. A task that ran elevated would be back to not seeing `Z:`, which defeats the
+  purpose of this shape, and only for administrators, which is most home installs.
+
+  The cost is that an unelevated app cannot start an installer that requires elevation, so
+  the in-app update button reports that and asks the user to run setup.exe themselves. See
+  App\Updates\UpdateInstaller.
+
+  Shape notes:
+
+  - The action is deploy\run-app.ps1, as the service's is. It owns the power-intent protocol
+    the in-app Restart button depends on (docs/PROCESS_LIFECYCLE.md), and pointing this at
+    frankenphp directly leaves that button doing nothing.
+  - {{TASK_COMMAND}} is TabularrRun.exe rather than powershell.exe, which is what stops
+    a console window flashing on the user's desktop every time the app starts.
+    powershell.exe is a console application, and Windows allocates and shows its console
+    before any argument is parsed, so `-WindowStyle Hidden` and run-app.ps1's own
+    -HideConsole shorten that and cannot prevent it. TabularrRun.exe is a GUI-subsystem
+    process, so no console is created, and it starts powershell with CREATE_NO_WINDOW and
+    waits for it. The wait matters, because Task Scheduler stops this task by terminating
+    the action's job object and the supervisor has to be inside it. See
+    deploy\windows\shell\TabularrRun.cs. install-logon-task.ps1 falls back to
+    powershell.exe when that exe has not been built, which is why this is a placeholder
+    rather than a hardcoded path.
+  - -HideConsole and -LogFile are what a user-session launch needs and a service does not,
+    because nothing here captures the supervisor's output the way WinSW's <logpath> does.
+    Both are kept with the launcher in place: -HideConsole does nothing against a console
+    that was never created, and both are correct on the powershell.exe fallback path and for
+    anyone running the action by hand. One argument string serves two possible commands.
+  - <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy> allows one supervisor. Two
+    would each mint a launch id and fight over the port. The tray's Start item is
+    `schtasks /Run`, which this makes do nothing while the app is up.
+  - <RestartOnFailure> is not the restart policy this shape has.
+    It does not fire when the ACTION exits non-zero. Measured with a probe task of this
+    shape whose action was `cmd /c exit 1`, with Interval PT1M and Count 3, Task Scheduler
+    restarted it zero times over eight minutes. The setting covers a task Windows could not start, such as one with
+    a missing account or a session it could not borrow a token from, rather than a program
+    that ran and returned a failure. Believing otherwise cost a whole install: the app hit a
+    transient PHP fatal, run-app.ps1 exited, and nothing tried again until the user's next
+    logon.
+
+    It is kept, because the case it covers is real and costs nothing. The restart policy
+    that matters is in deploy\run-app.ps1, which relaunches a server that died on its own
+    and is the one place that can tell an intended shutdown, exit 0 and stay down, from a
+    crash, because it is the thing that asked for the shutdown.
+  - <ExecutionTimeLimit>PT0S</ExecutionTimeLimit> means no limit. The default is three days,
+    after which Task Scheduler would terminate a healthy server.
+  - <Priority>4</Priority> is normal, and it is set because Task Scheduler's default is 7,
+    which is not. Measured with a probe task: at 7 the supervisor and the process it starts
+    both come out BelowNormal, and at 4 both are Normal. Priority is inherited by every
+    child, so 7 would run frankenphp, the task workers and every ffmpeg they spawn below
+    normal, in this shape alone while the service shape runs at Normal. Leaving the desktop
+    more responsive during a scan is a fair thing to want, and it is a decision to write
+    down rather than to inherit from a default aimed at nightly maintenance jobs.
+  - The element order inside <Settings> is the one Task Scheduler exports. The schema is not
+    as forgiving as it looks, and reordering these is how a manifest starts being rejected
+    as malformed.
+-->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <URI>\Tabularr</URI>
+    <Description>Runs Tabularr Server in your Windows account, so it sees every drive you see.</Description>
+  </RegistrationInfo>
+  <Triggers />
+  <Principals>
+    <Principal id="Author">
+      <UserId>{{TASK_USER}}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>false</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>4</Priority>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>3</Count>
+    </RestartOnFailure>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{{TASK_COMMAND}}</Command>
+      <Arguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "{{APP_ROOT}}\deploy\run-app.ps1" -FrankenPhp "{{FRANKENPHP_EXE}}" -Caddyfile "{{CADDYFILE}}" -DataDir "{{DATA_ROOT}}" -LogFile "{{SUPERVISOR_LOG}}" -InstallShape desktop -HideConsole</Arguments>
+      <WorkingDirectory>{{APP_ROOT}}</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>

@@ -1,0 +1,325 @@
+/* The Security settings page: the authentication form and API token management, and the
+   trigger wizard of the Triggers page, which shares the token reveal box. */
+
+/* The API token scope picker, grouped so that a new category fits.
+   The create-token form groups grantable scopes by category. Each group has a header
+   holding an icon, a label and a one-line description, and a responsive grid of
+   scope tiles. A tile is a labeled checkbox with the label above and the description
+   below, matching the labeled-field language in STYLE_GUIDELINES. The checkbox is
+   native, wearing the ctl-check accent, rather than hand-built. */
+.scope-groups {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    gap: var(--space-5);
+}
+
+/* The Permissions row opens with a group head rather than an input, so its label lines up
+   with that line of text. */
+.scope-row {
+    --modal-form-label-offset: var(--space-1);
+}
+
+.scope-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.scope-group-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.scope-group-head i {
+    color: var(--accent-icon);
+    font-size: var(--text-sm);
+    align-self: center;
+}
+
+.scope-group-head strong {
+    font-size: var(--text-label);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-emphasis);
+}
+
+.scope-group-desc {
+    font-size: var(--text-xs);
+    color: var(--text);
+}
+
+.scope-group-items {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: var(--space-3);
+}
+
+/* The API token reveal box is a `control-join` from forms.css: the token or the webhook URL
+   as a `control--static` or a read-only textarea, with its Show and Copy buttons as end caps.
+   A long token ends in an ellipsis, and Copy takes the whole value. */
+.api-token-reveal--sm {
+    margin-top: var(--space-2);
+}
+
+/* The API token card list.
+   There is one card per token, flat inside the settings container, following the
+   .library-detail recipe. STYLE_GUIDELINES §11 forbids a card inside a card. The cards
+   are separated by a hairline, and the body sits in a recessed well one tier below
+   the surface, as .library-detail-body does. */
+.api-token-list {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The head adds its own padding above the name, so the well keeps as much room below it. */
+.api-token-item {
+    padding: var(--space-6) 0 calc(var(--space-6) + var(--space-4));
+}
+
+.api-token-list > .api-token-item + .api-token-item {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* The header row is flat rather than an elevated band, with the name on the left and
+   the status and revoke on the right. It follows .library-detail-header. */
+.api-token-item-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    background: transparent;
+}
+
+.api-token-item-name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.api-token-item-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.api-token-item-name-icon {
+    color: var(--accent-icon);
+    font-size: var(--text-sm);
+    flex-shrink: 0;
+}
+
+.api-token-item-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* The body sits in a recessed well one tier below the surface container, the
+   treatment .library-detail-body uses. Each row is a fixed label column and a flexible
+   value column. The minmax(0, 1fr) is required, so that the reveal box can shrink
+   and ellipsize. */
+.api-token-item-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    background: var(--bg-main);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+}
+
+.api-token-item-row {
+    display: grid;
+    grid-template-columns: 5.5em minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.api-token-item-row-label {
+    font-size: var(--text-label);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+}
+
+.api-token-item-row-value {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* The token reveal box stretches to fill its row so the copy button parks at
+   the right edge of the card body. */
+.api-token-item-row-value .api-token-reveal {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.api-token-item-scopes {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* Per-token path mappings. Each badge carries two paths and an arrow, so it is the
+   wrapping badge, which breaks inside itself before it overflows the card. */
+.api-token-item-mappings {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.api-token-item-meta .api-token-item-row-value {
+    font-size: var(--text-sm);
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Revoked tokens: dim the whole card. The .api-token-row--hidden class is the
+   hook the JS show/hide-revoked toggle flips ([hidden]); kept for zero JS
+   change. */
+.api-token-item--revoked,
+.api-token-row--revoked {
+    opacity: 0.6;
+}
+
+/* "Show / hide revoked keys" toggle under the token table */
+.api-token-revoked-toggle {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-3) 0 var(--space-2);
+}
+
+.api-token-revoked-toggle-icon {
+    font-size: var(--text-sm);
+}
+
+/* The buttons above the setup steps that save a Bazarr trigger in a Bazarr connection, with the
+   line that says how the save went. */
+.wizard-set-webhook {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+}
+
+.wizard-set-webhook__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A check box for each Sonarr, Radarr, or Lidarr connection the webhook is added to, when there are several. */
+.wizard-set-webhook__connections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+}
+
+/* The mark beside a connection that holds the webhook Tabularr added for the trigger. */
+.wizard-set-webhook__added {
+    margin-left: var(--space-2);
+    color: var(--success-text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+}
+
+/* The lines left of Check Again and Done that say whether each connection reaches Tabularr, one
+   under another. They take the free width of the footer's row whatever their length, as the
+   footer's other status does, and a row too narrow for 16rem of them puts the lines on a row of
+   their own above the buttons. */
+.wizard-app-status {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 16rem;
+    contain: inline-size;
+    font-size: var(--text-sm);
+}
+
+/* The display above outranks the browser's bare `[hidden]`, which shows only the trigger's own
+   app's panel and hides the lines while there are none, so the loss is restated. */
+.wizard-set-webhook[hidden],
+.wizard-app-status[hidden] {
+    display: none;
+}
+
+/* The setup steps of the trigger wizard's last step. */
+.webhook-steps {
+    margin: var(--space-4) 0 0;
+    padding-left: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    line-height: 1.55;
+    counter-reset: webhook-step;
+}
+
+.webhook-steps > li {
+    padding: var(--space-2) 0;
+}
+
+/* Steps that contain a code/reveal box get extra breathing room above and
+   below, so multi-line steps aren't cramped against one-liners. */
+.webhook-steps > li.webhook-steps__step--reveal {
+    padding: var(--space-4) 0;
+}
+
+.webhook-steps strong {
+    color: var(--text-emphasis);
+}
+
+.webhook-steps code {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--text-emphasis);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-sm);
+    padding: 1px var(--space-2);
+}
+
+/* The create row of the wizard's access step is a described form of its own, revealed
+   by the Create token button under the token dropdown, which it then hides. */
+.wizard-create-token-row[hidden] {
+    display: none;
+}
+.wizard-step .modal-form-row[hidden] {
+    display: none;
+}
+
+.wizard-inline-control {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+}
+
+.wizard-inline-control > input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* New preset and Edit preset under the trigger wizard's preset field, closer to it than the
+   control column's gap sets them. They run past the row's description, so they keep the
+   description's own space before the next row. */
+.wizard-preset-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: calc(var(--space-2) - var(--space-3));
+    margin-bottom: var(--space-3);
+}

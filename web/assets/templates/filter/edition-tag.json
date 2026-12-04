@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Edition Tag",
+  "category": "Releases",
+  "description": "Finds releases with a recorded edition name.",
+  "keywords": ["cut", "version", "special"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "edition",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

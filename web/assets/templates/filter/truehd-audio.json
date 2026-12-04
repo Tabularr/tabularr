@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "TrueHD Audio",
+  "category": "Audio",
+  "description": "Finds audio tracks with the TrueHD format.",
+  "keywords": ["Dolby", "lossless", "sound"],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "TrueHD"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

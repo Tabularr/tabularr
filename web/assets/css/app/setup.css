@@ -1,0 +1,1238 @@
+/*
+ * The guided setup at /setup: a page in the app's frame without the settings sidebar, and the
+ * checklist that reads each part of the setup from the settings.
+ */
+
+/* The rail and the step are one body, as wide as every page's and centered in the window. */
+.setup-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: var(--page-body-width);
+    min-height: 100%;
+    margin-inline: auto;
+}
+
+.setup-page__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: var(--space-12) var(--space-12) 0;
+}
+
+.setup-page__body {
+    flex: 1;
+    width: 100%;
+    padding-bottom: var(--space-10);
+}
+
+/* A step's own heading: the question, then one line. */
+.setup-step-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-5);
+}
+
+.setup-step-head h2 {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.setup-step-head p {
+    margin: var(--space-2) 0 0;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.setup-step-head__text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* First Scan: the hard-drive robot on the left of what the scan covers and what shows first. */
+.setup-scan {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--space-9);
+    align-items: center;
+}
+
+.setup-scan--plain {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.setup-scan__robot {
+    width: 220px;
+    height: auto;
+}
+
+/* The hard-drive robot beside the heading of Summary. */
+.setup-step-head__robot {
+    flex: none;
+    width: 150px;
+    height: auto;
+}
+
+.setup-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+}
+
+/* The checklist: one line per part of the setup, its state, and the page that changes it. */
+.setup-checklist {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.setup-check {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 210px) minmax(0, 1fr) auto;
+    gap: var(--space-5);
+    align-items: center;
+    min-height: 52px;
+    padding: var(--space-4) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.setup-check:last-child {
+    border-bottom: 0;
+}
+
+.setup-check__mark {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--border-hover);
+    border-radius: 50%;
+    color: transparent;
+    font-size: var(--text-micro);
+}
+
+.setup-check.is-done .setup-check__mark {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--bg-surface);
+}
+
+.setup-check.is-warn .setup-check__mark {
+    border-color: var(--warning-icon);
+    color: var(--warning-icon);
+}
+
+.setup-check__name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.setup-check__state {
+    color: var(--text);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.setup-check__state small {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The page with its rail: the rail on the left, the step and its pinned foot on the right. */
+.setup-page--rail {
+    grid-template-columns: 260px minmax(0, 1fr);
+}
+
+/* The step rail, which is the checklist while you go. Each entry's second line is the
+   step's state, read from the settings. It sits on the canvas as the settings menu does, so
+   the centered body has no panel edge of its own. */
+.setup-rail {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-self: start;
+    min-height: calc(100vh - 56px);
+    padding: var(--space-8) var(--space-5) var(--space-8) var(--space-6);
+    border-right: 1px solid var(--border);
+}
+
+.setup-rail__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-6) var(--space-3);
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.setup-rail__step {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 0 var(--space-4);
+    padding: var(--space-4) var(--space-3);
+    border-radius: var(--radius-md);
+    color: var(--text);
+    text-decoration: none;
+}
+
+.setup-rail__step:hover {
+    background: var(--bg-hover);
+    color: var(--text-emphasis);
+}
+
+.setup-rail__step.is-active {
+    background: var(--bg-selected);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.setup-rail__num {
+    display: grid;
+    grid-row: span 2;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid var(--border-hover);
+    border-radius: 50%;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.setup-rail__step--icon .setup-rail__num {
+    font-size: var(--text-micro);
+}
+
+.setup-rail__step.is-done .setup-rail__num {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--bg-surface);
+}
+
+.setup-rail__step.is-active .setup-rail__num {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.setup-rail__step.is-active.is-done .setup-rail__num {
+    color: var(--bg-surface);
+}
+
+/* A step with unsaved changes takes the modified color the settings pages use. The active
+   step is the one that has them, so this outranks its set state's number. */
+.setup-rail__step.is-active.is-unsaved .setup-rail__num {
+    border-color: var(--modified);
+    background: transparent;
+    color: var(--modified-text);
+}
+
+.setup-rail__name {
+    font-weight: 600;
+    line-height: 24px;
+}
+
+.setup-rail__state {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+}
+
+.setup-rail__step.is-unsaved .setup-rail__state {
+    color: var(--modified-text);
+}
+
+.setup-rail__foot {
+    margin-top: auto;
+    padding: var(--space-6) var(--space-3) 0;
+}
+
+/* The pinned foot of a step: Back on the left, Skip and the commit on the right. */
+/* The First Scan step's buttons, which draw themselves again, sit in the foot as its own buttons do. */
+.setup-page__actions {
+    display: contents;
+}
+
+.setup-page__foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: 0 calc(-1 * var(--space-12));
+    padding: var(--space-6) var(--space-12);
+    border-top: 1px solid var(--border);
+    background: var(--bg-surface);
+}
+
+.setup-page__spacer {
+    flex: 1;
+}
+
+.setup-unsaved {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--modified-text);
+    font-size: var(--text-sm);
+}
+
+.setup-unsaved[hidden] {
+    display: none;
+}
+
+.setup-unsaved::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--modified);
+    content: "";
+}
+
+/* The step's count over its title. A place with no number renders it empty, so every title
+   stands at one height. */
+.setup-step-head__count {
+    display: block;
+    min-height: 1lh;
+    margin-bottom: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.setup-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.setup-section[hidden] {
+    display: none;
+}
+
+.setup-section__title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-lg);
+    font-weight: 600;
+}
+
+.setup-section__desc {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+/* The comparison of the apps' settings: one card per question, with a line for each app. */
+.setup-match {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-4) 0;
+}
+
+.setup-match__more {
+    align-self: flex-start;
+}
+
+.setup-match__question {
+    margin: 0 0 var(--space-3);
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.setup-match__apps {
+    margin: 0;
+}
+
+/* An app's line: its name in a column of one width in every card, then where it answers. */
+.setup-match__app {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border-muted);
+}
+
+.setup-match__app[hidden] {
+    display: none;
+}
+
+.setup-match__name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: 1lh;
+    color: var(--text-emphasis);
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.setup-match__where {
+    max-width: 78ch;
+    margin: 0;
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.setup-match__logo {
+    width: 18px;
+    height: 18px;
+}
+
+/* Tabularr is no connection type, so its mark is the app icon rather than a file of the logos. */
+.setup-match__logo--tabularr {
+    --logo-on-light: url("../../img/brand/tabularr-favicon.svg");
+    --logo-on-dark: url("../../img/brand/tabularr-favicon.svg");
+}
+
+/* Where the step's settings live afterward: one quiet line at the foot of the step. */
+.setup-later {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* Welcome: the heading, one line, and the theme as three cards with a small picture. */
+
+.setup-welcome__theme {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-12) 0 0;
+    padding: 0;
+    border: 0;
+}
+
+/* A legend takes no part in its fieldset's gap, so it carries the gap itself. */
+.setup-welcome__theme > .setup-section__title {
+    margin-bottom: var(--space-4);
+    padding: 0;
+}
+
+.setup-theme-cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+}
+
+/* A theme card is a choice card with the theme's picture across its top. The radio drops to
+   the line of the theme's name, and the picture reaches back over the radio's column. */
+.setup-theme-card > input {
+    width: 16px;
+    margin-top: calc(92px + var(--space-4) + 2px);
+}
+
+/* A theme's picture: its ground, a top bar and two lines of text, drawn in that theme's
+   colors whichever theme the page wears. */
+.setup-swatch {
+    --setup-swatch-ground: var(--swatch-light-ground);
+    --setup-swatch-bar: var(--swatch-light-bar);
+    --setup-swatch-line: var(--swatch-light-line);
+    --setup-swatch-edge: var(--swatch-light-edge);
+
+    display: flex;
+    flex: 0 0 calc(100% + 16px + var(--space-3));
+    flex-direction: column;
+    gap: 6px;
+    height: 92px;
+    margin: 0 0 var(--space-3) calc(-16px - var(--space-3));
+    padding: 0 0 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--setup-swatch-ground);
+}
+
+.setup-swatch--dark {
+    --setup-swatch-ground: var(--swatch-dark-ground);
+    --setup-swatch-bar: var(--swatch-dark-bar);
+    --setup-swatch-line: var(--swatch-dark-line);
+    --setup-swatch-edge: var(--swatch-dark-edge);
+}
+
+.setup-swatch--auto {
+    background: linear-gradient(90deg, var(--setup-swatch-ground) 50%, var(--swatch-dark-ground) 50%);
+}
+
+.setup-swatch__bar {
+    height: 16px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--setup-swatch-edge);
+    background: var(--setup-swatch-bar);
+}
+
+.setup-swatch--auto .setup-swatch__bar {
+    background: linear-gradient(90deg, var(--setup-swatch-bar) 50%, var(--swatch-dark-bar) 50%);
+}
+
+.setup-swatch__line {
+    width: 70%;
+    height: 7px;
+    margin-left: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--setup-swatch-line);
+}
+
+.setup-swatch--auto .setup-swatch__line {
+    background: linear-gradient(90deg, var(--setup-swatch-line) calc(50% - 6px), var(--swatch-dark-line) calc(50% - 6px));
+}
+
+.setup-swatch__line--short {
+    width: 40%;
+}
+
+/* First Scan: what the scan covers and what shows first. */
+.setup-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.setup-tiles--done {
+    display: block;
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.setup-order {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.setup-order li {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: var(--space-4);
+    line-height: 1.45;
+}
+
+.setup-order__when {
+    color: var(--accent-text);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+/* Step 2, Libraries: one library per roomy choice card, which draws the card's edge, its wash, and
+   the checked look of a checked library, and the disabled look of one that is a library already.
+   These rules lay out what sits inside the card: the checkbox on the head line, then in the body the
+   kind, the name, and the linked apps across the top, and the library's folders under its name,
+   each with its state and file count on the right. */
+.setup-libs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.setup-libs__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+/* A card that lists many folders is tall, so its checkbox stays on the head line, centered against
+   the kind's 28 pixel icon tile, whose middle is 14 pixels down, rather than in the middle of the
+   card. The box is 14 pixels tall, so it starts 7 pixels down. */
+.setup-lib > input {
+    align-self: flex-start;
+    margin-top: 7px;
+}
+
+/* The card's body holds this grid, which lays out the head line and the folders under the name. */
+.setup-lib__grid {
+    display: grid;
+    flex: 1;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+    min-width: 0;
+}
+
+/* The head is the checkbox's label, laid out as the body's first line, so a click anywhere on the line checks it. */
+.setup-lib__head {
+    display: contents;
+}
+
+.setup-lib__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.setup-lib__apps {
+    display: flex;
+    gap: var(--space-3);
+}
+
+.setup-lib__logo {
+    width: 22px;
+    height: 22px;
+}
+
+/* The folders sit under the name, and only the head line checks the box, so they keep the page's own
+   pointer. */
+.setup-lib__paths {
+    grid-column: 2 / 4;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    cursor: auto;
+}
+
+.setup-lib__note {
+    grid-column: 2 / 4;
+    margin: 0;
+}
+
+/* A folder's line: its mark, the path, and its file count or what is wrong. The check loads on
+   its own and places its two parts in the line. */
+.setup-path {
+    display: grid;
+    grid-template-areas: "icon value meta";
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: baseline;
+}
+
+.setup-path__check {
+    display: contents;
+}
+
+.setup-path__icon {
+    grid-area: icon;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.setup-path__icon.is-ok {
+    color: var(--success-icon);
+}
+
+.setup-path__icon.is-missing {
+    color: var(--warning-icon);
+}
+
+.setup-path__icon.is-refused {
+    color: var(--danger-icon);
+}
+
+.setup-path__value {
+    grid-area: value;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+.setup-path__meta {
+    grid-area: meta;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+.setup-path__meta.is-refused {
+    color: var(--danger-text);
+    white-space: normal;
+}
+
+/* In the Add Library dialog the check stands alone under the folder box, so its mark and its file
+   count share one line at every width. */
+.modal-form-control > .setup-path__check {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+}
+
+/* The path mapping inside a library row, flat on the row: the app's name for the folder, an
+   arrow, the same folder as this computer names it, and its check. */
+.setup-map {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.setup-map__title {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.setup-map__note {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.setup-map__row {
+    display: grid;
+    grid-template-areas: "icon from arrow field meta";
+    grid-template-columns: 18px auto auto minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-4);
+    align-items: center;
+    margin-top: var(--space-2);
+}
+
+.setup-map__from {
+    grid-area: from;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+}
+
+.setup-map__arrow {
+    grid-area: arrow;
+    color: var(--text-muted);
+}
+
+.setup-map__row > .control-join {
+    grid-area: field;
+    max-width: 420px;
+}
+
+/* Connections: the apps as one row each. A connected app's row holds its address and Edit,
+   and a found app's row holds its address, what it needs to connect, and Connect. The row is
+   a card, and these rules lay out what sits inside it. */
+.setup-stack--tight {
+    gap: var(--space-10);
+}
+
+.setup-conns {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.setup-conns__add {
+    margin-top: var(--space-4);
+}
+
+.setup-conn__head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+/* The state badge's column, which a row keeps when it has no badge, so every Edit lines up. */
+.setup-conn__state {
+    display: flex;
+    justify-content: flex-end;
+}
+
+/* The place a logo sits in sizes it. */
+.setup-conn__logo {
+    display: block;
+    width: 36px;
+    height: 36px;
+}
+
+.setup-conn__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.setup-conn__name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.setup-conn__line {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+.setup-conn__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    gap: var(--space-3) var(--space-5);
+    align-items: end;
+    margin-top: var(--space-6);
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--border-muted);
+}
+
+/* Plex, Jellyfin, and Emby show the address on a line of its own, because both ways need it,
+   then the sign-in on the next line, the OR line, and the API key with its Connect. */
+.setup-conn__fields--choice {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
+.setup-conn__fields--choice > .setup-conn__address,
+.setup-conn__fields--choice > .setup-conn__key {
+    grid-column: 1 / -2;
+}
+
+.setup-conn__fields--choice > .setup-conn__line-start {
+    grid-column-start: 1;
+}
+
+.setup-conn__fields--choice > .shared-builder-divider {
+    grid-column: 1 / -1;
+}
+
+.setup-conn__fields > .field {
+    margin: 0;
+}
+
+.setup-conn__go {
+    display: flex;
+    align-items: flex-end;
+}
+
+.setup-conn__help {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+/* The add line under a step's list: Add Library, or Add Another Connection. */
+.setup-add-more {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* A line that says why, its icon on the first line of the text. */
+.setup-why {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.setup-why[hidden] {
+    display: none;
+}
+
+/* The Security step's account fields, one per row in a narrow column. */
+.setup-fields {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    max-width: 400px;
+}
+
+.setup-fields .field {
+    margin: 0;
+}
+
+/* A choice as a big card, one per row or two side by side, its mark centered against its
+   text and kept off the edge. */
+.setup-options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.setup-options--two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.setup-option__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.setup-option__logo {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.setup-option__meta {
+    flex: none;
+}
+
+/* A row that waits for another choice, such as a tool Read Only does not use yet or a feature's
+   setting while the feature is off, dims as an unavailable choice card does. */
+.setup-tool.is-unavailable,
+.setup-row.is-unavailable,
+.setup-narrow.is-unavailable {
+    opacity: var(--ctl-disabled-opacity);
+}
+
+/* The Media Tools list where the system's package manager installs them: one row per tool
+   with its state on the right, drawn like a card without a box to check. */
+.setup-tools {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.setup-tool {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-7);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+.setup-tool__name {
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.setup-tool__desc {
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+}
+
+.setup-narrow {
+    max-width: 520px;
+}
+
+/* A setting as a row: its mark, its text on the left, and its control on the right, centered
+   against the text. */
+.setup-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-6);
+    align-items: center;
+    padding: var(--space-6) 0;
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.setup-row:last-child {
+    border-bottom: 0;
+}
+
+.setup-row__mark {
+    display: inline-flex;
+    justify-content: center;
+    width: 28px;
+    color: var(--text-muted);
+    font-size: var(--icon-lg);
+}
+
+.setup-row__logo {
+    display: block;
+    width: 28px;
+    height: 28px;
+}
+
+.setup-row__key {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.setup-row__label {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+.setup-row__desc {
+    max-width: 62ch;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+/* How the connections differ on a choice for every connection, under the choice's description. */
+.setup-row__differs {
+    max-width: 62ch;
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.setup-row__differs strong {
+    color: var(--text-emphasis);
+}
+
+/* The folder watching warning of the checked Scan Requests choice for every connection. */
+.setup-row__warning {
+    max-width: 62ch;
+    margin: 0;
+    color: var(--warning-text);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+}
+
+.setup-row__value {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 250px;
+}
+
+/* A row whose closed list, such as What Detailed Adds, opens under its description. The list
+   takes a grid line of its own under the text, so the control is centered against the name and
+   the description only and stays where it is while the list opens and closes. */
+.setup-row--adds {
+    row-gap: var(--space-1);
+}
+
+.setup-row__adds {
+    grid-row: 2;
+    grid-column: 2;
+}
+
+/* A step whose sections need more room between them, such as Automation. */
+.setup-stack--loose {
+    gap: 40px;
+}
+
+/* Rows of settings in one `card`, as Automation's schedules and the Connections step's choices
+   for every connection draw them. A row here carries no mark, so its text takes the first
+   column. */
+.setup-rows .setup-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-10);
+}
+
+.setup-rows .setup-row__value {
+    gap: var(--space-4);
+}
+
+.setup-time {
+    width: 136px;
+}
+
+.setup-select {
+    width: 180px;
+}
+
+/* The Features step's language list, a token field wide enough for a few languages. */
+.setup-languages {
+    width: 280px;
+}
+
+/* An app's logo in a setup option, as Automation's trigger cards draw it. */
+.setup-option .kind-picker-logo {
+    width: 32px;
+    max-height: 32px;
+}
+
+/* Automation: Tabularr Address with its check, one address per app, and what Setup adds in each
+   app, in a `card card--sm`. */
+.setup-address {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.setup-address__label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.setup-address__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+}
+
+.setup-address__app {
+    display: none;
+    grid-template-columns: 20px 72px minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    align-items: center;
+}
+
+.setup-address__app .kind-picker-logo {
+    width: 20px;
+    max-height: 20px;
+}
+
+.setup-address__name {
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.setup-address__help--split,
+.setup-address.is-split .setup-address__row,
+.setup-address.is-split .setup-address__help--one {
+    display: none;
+}
+
+.setup-address.is-split .setup-address__app {
+    display: grid;
+}
+
+.setup-address.is-split .setup-address__help--split {
+    display: block;
+}
+
+.setup-checks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+}
+
+.setup-checks:empty {
+    display: none;
+}
+
+.setup-checks__ok,
+.setup-checks__bad {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.setup-checks__ok {
+    color: var(--success-text);
+}
+
+.setup-checks__bad {
+    color: var(--danger-text);
+}
+
+.setup-checks .kind-picker-logo {
+    width: 16px;
+    max-height: 16px;
+}
+
+.setup-checks__detail {
+    display: block;
+    color: var(--text-muted);
+}
+
+.setup-adds {
+    margin: calc(-1 * var(--space-2)) 0 var(--space-2) var(--space-14);
+    padding-left: var(--space-6);
+    border-left: 2px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+.setup-adds summary {
+    color: var(--text);
+    cursor: pointer;
+}
+
+.setup-adds__list {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: var(--space-2) var(--space-5);
+    margin: var(--space-4) 0 0;
+}
+
+.setup-adds__list dt {
+    color: var(--text-muted);
+}
+
+.setup-adds__list dd {
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+/* Narrow: the step rail shows only its marks, as the settings menu does, and the step takes the
+   room. app/icon-names names each mark. */
+@media (width < 960px) {
+    .setup-page--rail {
+        grid-template-columns: 56px minmax(0, 1fr);
+    }
+
+    .setup-rail {
+        align-items: center;
+        padding: var(--space-6) 0;
+    }
+
+    .setup-rail__title {
+        margin: 0 0 var(--space-5);
+    }
+
+    .setup-rail__title > span,
+    .setup-rail__name,
+    .setup-rail__state,
+    .setup-rail__exit {
+        display: none;
+    }
+
+    .setup-rail__step {
+        grid-template-columns: 24px;
+        place-content: center;
+        width: 42px;
+        height: 42px;
+        padding: 0;
+    }
+
+    .setup-rail__foot {
+        padding: var(--space-4) 0 0;
+    }
+
+    .setup-conn__fields,
+    .setup-conn__fields--choice {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .setup-conn__go {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+
+    .setup-row__value {
+        min-width: 0;
+    }
+
+    .setup-rows .setup-row {
+        gap: var(--space-6);
+    }
+
+    .setup-address__row {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+    }
+
+    .setup-address__row > :first-child {
+        width: 100%;
+    }
+
+    .setup-check {
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        gap: var(--space-1) var(--space-5);
+    }
+
+    .setup-check__mark {
+        grid-row: 1 / span 2;
+    }
+
+    .setup-check__name,
+    .setup-check__state {
+        grid-column: 2;
+    }
+
+    .setup-check > :last-child {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+    }
+}

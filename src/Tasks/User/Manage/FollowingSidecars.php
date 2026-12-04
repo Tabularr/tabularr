@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Manage;
+
+use App\Core\Files\FileTransfer;
+use App\Core\Files\LongNamePolicy;
+use App\Core\Files\TransferOptions;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\SidecarFiles;
+use App\Library\Rename\SidecarMove;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\FileReportTagTone;
+use App\Tasks\Plans\PlanInterface;
+
+/**
+ * Takes a video's subtitles and other sidecars along when Move Files or Copy Files puts the
+ * video in another folder, as Sonarr and Radarr do.
+ *
+ * A sidecar the plan moves or copies on its own stays out, so no file is handled twice. One
+ * whose new name is taken stays where it is, because nothing is overwritten, and so does one
+ * whose new name {@see LongNamePolicy} refuses, because a sidecar's stem is never cut.
+ */
+final class FollowingSidecars
+{
+    /** The plan {@see $heldKeys} was built for. */
+    private ?PlanInterface $heldPlan = null;
+
+    /** @var array<string, true> */
+    private array $heldKeys = [];
+
+    public function __construct(
+        private readonly SidecarFiles $sidecarFiles,
+        private readonly FileTransfer $fileTransfer,
+        private readonly ResultHandler $resultHandler,
+        private readonly LongNamePolicy $longNamePolicy,
+    ) {}
+
+    /**
+     * The sidecars that follow the video at `$videoPath` to `$newVideoPath` and are free to.
+     *
+     * @return list<SidecarMove>
+     */
+    public function plan(string $videoPath, string $newVideoPath, PlanInterface $plan): array
+    {
+        if ($this->heldPlan !== $plan) {
+            $this->heldPlan = $plan;
+            $this->heldKeys = SidecarFiles::heldKeys($plan->targetPaths());
+        }
+        $planned = $this->sidecarFiles->planTo($videoPath, $newVideoPath, $this->heldKeys)->log($this->resultHandler, __METHOD__);
+        if ($planned->isFailure()) {
+            return [];
+        }
+
+        $free = [];
+        foreach ($planned->getValue() as $move) {
+            if ($this->sidecarFiles->isTaken($move)) {
+                $this->resultHandler->log(
+                    Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays, because ' . $move->newPath . ' is taken.', LogLevel::Warning)
+                        ->withCategory(LogCategory::forClass(self::class)),
+                    __METHOD__,
+                );
+                continue;
+            }
+            $fits = $this->longNamePolicy->fit($move->newPath, pairedSidecar: true);
+            if ($fits->isFailure()) {
+                $this->resultHandler->log(
+                    Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays. ' . $fits->getMessage(), LogLevel::Warning)
+                        ->withCategory(LogCategory::forClass(self::class)),
+                    __METHOD__,
+                );
+                continue;
+            }
+            $free[] = $move;
+        }
+
+        return $free;
+    }
+
+    /**
+     * Writes `$moves` down before the video moves from `$videoPath` to `$newVideoPath`, as
+     * {@see SidecarFiles::writeDownMoves()} does, so a run stopped after the video moved leaves
+     * the sidecars for the next run to move. The id goes to {@see settle()} once they moved.
+     *
+     * @param list<SidecarMove> $moves
+     * @return Result<int>
+     */
+    public function writeDown(string $videoPath, string $newVideoPath, array $moves): Result
+    {
+        return $this->sidecarFiles->writeDownMoves($videoPath, $newVideoPath, $moves);
+    }
+
+    /** Deletes what {@see writeDown()} wrote, once the video stayed. */
+    public function settle(int $owed): void
+    {
+        $this->sidecarFiles->settle($owed);
+    }
+
+    /**
+     * Deletes what {@see writeDown()} wrote once the video moved and its sidecars after it, or
+     * leaves a sidecar that could not move to the next run, as {@see SidecarFiles::followed()} does.
+     */
+    public function followed(int $owed): void
+    {
+        $this->sidecarFiles->followed($owed);
+    }
+
+    /**
+     * Moves each sidecar and returns the moves that landed. A move that fails is logged with
+     * its cause and the rest continue.
+     *
+     * @param list<SidecarMove> $moves
+     * @return list<SidecarMove>
+     */
+    public function move(array $moves): array
+    {
+        return $this->transfer($moves, false);
+    }
+
+    /**
+     * Copies each sidecar and returns the copies that landed. The source stays.
+     *
+     * @param list<SidecarMove> $moves
+     * @return list<SidecarMove>
+     */
+    public function copy(array $moves): array
+    {
+        return $this->transfer($moves, true);
+    }
+
+    /**
+     * The report with a row naming the sidecars that went along, under `$label`.
+     *
+     * @param list<SidecarMove> $moves
+     */
+    public static function reported(FileReport $report, string $label, array $moves): FileReport
+    {
+        if ($moves === []) {
+            return $report;
+        }
+
+        return $report->withDetail(FileReportDetail::tags(
+            $label,
+            array_map(static fn(SidecarMove $move): array => ['text' => basename($move->newPath), 'title' => $move->newPath], $moves),
+            FileReportTagTone::Changed,
+        ));
+    }
+
+    /**
+     * @param list<SidecarMove> $moves
+     * @return list<SidecarMove>
+     */
+    private function transfer(array $moves, bool $copy): array
+    {
+        $landed = [];
+        foreach ($moves as $move) {
+            $folder = $this->fileTransfer->createDirectory(dirname($move->newPath))->log($this->resultHandler, __METHOD__);
+            if ($folder->isFailure()) {
+                continue;
+            }
+            if ($move->isFolder) {
+                // A folder is renamed whole or stays, and no task copies one.
+                if (!$copy && $this->fileTransfer->renameFolder($move->oldPath, $move->newPath)->log($this->resultHandler, __METHOD__)->isSuccess()) {
+                    // Empty, it would keep the season folder the video left.
+                    $this->fileTransfer->removeCreatedFolders(array_filter([SidecarFiles::subsFolderOf($move)]));
+                    $landed[] = $move;
+                }
+                continue;
+            }
+            $options = new TransferOptions(preserveMtime: true, label: $copy ? 'copy-sidecar' : 'move-sidecar');
+            $done = $copy
+                ? $this->fileTransfer->copy($move->oldPath, $move->newPath, $options)
+                : $this->fileTransfer->move($move->oldPath, $move->newPath, $options);
+            if ($done->log($this->resultHandler, __METHOD__)->isSuccess()) {
+                $landed[] = $move;
+            }
+        }
+
+        return $landed;
+    }
+}

@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services;
+
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\ShownEpisodeSeries;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
+use App\Web\Presenters\MatchesArea;
+use App\Web\Presenters\MatchesFigures;
+use App\Web\Presenters\MatchesMenu;
+use App\Web\Presenters\MatchesOverviewModel;
+use App\Web\Presenters\ReviewMatchesQuery;
+
+/**
+ * The Metadata Matches overview, the Matches list, and the top bar's Matches link, all from what
+ * {@see ProviderMatchReview}, {@see EpisodeOrderReview}, {@see WrongEpisodeReview}, and
+ * {@see CompareProviders} count. Nothing in Compare Providers waits for the person, so the top bar
+ * never counts it.
+ *
+ * Every Metadata Matches page reads the figures once, for its list, its page, and the top bar,
+ * which it hands them to through the layout. Any other page's top bar reads only
+ * {@see self::waiting()}, which counts the areas in their order and stops at the first that has
+ * something waiting, and reads only the counts that can wait: the few counts of Title Matching, the stored
+ * groups of Episode Matching, and Media Server Episodes. Compare Providers waits for nothing, and the counts
+ * of the titles that need nothing are drawn only on the overview, so the top bar reads neither.
+ */
+class MatchesOverview
+{
+    public function __construct(
+        private readonly ProviderMatchReview $titles,
+        private readonly EpisodeOrderReview $orders,
+        private readonly WrongEpisodeReview $wrong,
+        private readonly CompareProviders $compare,
+        private readonly ResultHandler $resultHandler,
+    ) {}
+
+    /**
+     * Every count the overview and the Matches list draw.
+     *
+     * @return Result<MatchesFigures>
+     */
+    public function figures(): Result
+    {
+        $titles = $this->titles->titleFigures();
+        if ($titles->isFailure()) {
+            return $titles;
+        }
+        $episodes = $this->episodes();
+        if ($episodes->isFailure()) {
+            return $episodes;
+        }
+        ['on' => $episodesOn, 'groups' => $groups, 'servers' => $s] = $episodes->getValue();
+        $compare = $this->compare->figures();
+        if ($compare->isFailure()) {
+            return $compare;
+        }
+        $hiddenFiles = $this->wrong->hiddenCount();
+        if ($hiddenFiles->isFailure()) {
+            return $hiddenFiles;
+        }
+        $t = $titles->getValue();
+
+        return Result::successWithObject(new MatchesFigures(
+            matchingOn: $this->titles->matchingIsOn(),
+            episodesOn: $episodesOn,
+            serversOn: $s['servers'] !== [],
+            toDecide: $t['toDecide'],
+            notFound: $t['notFound'],
+            moved: $t['moved'],
+            hidden: $t['hidden'] + $hiddenFiles->getValue(),
+            missing: $t['missing'],
+            titles: $t['titles'],
+            lacking: $t['lacking'],
+            orderGroups: $groups,
+            wrongShown: $s['shown'],
+            wrongWaiting: $s['waiting'],
+            servers: $s['servers'],
+            compare: $compare->getValue(),
+            matched: $t['matched'],
+        ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The overview drawn from the figures, or null when they cannot be read. */
+    public function model(): ?MatchesOverviewModel
+    {
+        $figures = $this->figures()->log($this->resultHandler, __METHOD__);
+
+        return $figures->isSuccess() ? MatchesOverviewModel::of($figures->getValue()) : null;
+    }
+
+    /**
+     * The figures, the overview, and the Matches list with the page on screen marked, or null
+     * when the figures cannot be read.
+     *
+     * @return array{figures: MatchesFigures, overview: MatchesOverviewModel, menu: MatchesMenu}|null
+     */
+    public function page(?ReviewMatchesQuery $query): ?array
+    {
+        $figures = $this->figures()->log($this->resultHandler, __METHOD__);
+        if ($figures->isFailure()) {
+            return null;
+        }
+        $overview = MatchesOverviewModel::of($figures->getValue());
+
+        return ['figures' => $figures->getValue(), 'overview' => $overview, 'menu' => MatchesMenu::of($figures->getValue(), $overview, $query)];
+    }
+
+    /**
+     * The top bar's count, which is what waits in the Suggested area, and its name and tooltip.
+     * A Metadata Matches page hands over the figures it read, so the bar reads nothing more. A
+     * count that cannot be read counts 0.
+     *
+     * @return array{count: int, name: string}
+     */
+    public function waiting(?MatchesFigures $figures = null): array
+    {
+        $model = $figures === null ? $this->waitingModel() : MatchesOverviewModel::of($figures);
+
+        return $model === null
+            ? ['count' => 0, 'name' => MatchesOverviewModel::of(new MatchesFigures())->topbarName()]
+            : ['count' => $model->topbarCount(), 'name' => $model->topbarName()];
+    }
+
+    /**
+     * The overview drawn from the counts that can wait, which give the same Suggested area and top
+     * bar count as the whole figures, or null when they cannot be read.
+     */
+    private function waitingModel(): ?MatchesOverviewModel
+    {
+        // Titles comes first, so while something waits there its few counts settle the bar.
+        $titles = $this->titles->titleFigures(full: false)->log($this->resultHandler, __METHOD__);
+        if ($titles->isFailure()) {
+            return null;
+        }
+        $t = $titles->getValue();
+        $figures = new MatchesFigures(
+            matchingOn: $this->titles->matchingIsOn(),
+            toDecide: $t['toDecide'],
+            notFound: $t['notFound'],
+            moved: $t['moved'],
+            missing: $t['missing'],
+        );
+        $model = MatchesOverviewModel::of($figures);
+        if ($model->step(MatchesArea::Titles)->waiting() > 0) {
+            return $model;
+        }
+        $episodes = $this->episodes()->log($this->resultHandler, __METHOD__);
+        if ($episodes->isFailure()) {
+            return null;
+        }
+        ['on' => $episodesOn, 'groups' => $groups, 'servers' => $s] = $episodes->getValue();
+
+        return MatchesOverviewModel::of(new MatchesFigures(
+            matchingOn: $figures->matchingOn,
+            episodesOn: $episodesOn,
+            serversOn: $s['servers'] !== [],
+            toDecide: $figures->toDecide,
+            notFound: $figures->notFound,
+            moved: $figures->moved,
+            missing: $figures->missing,
+            orderGroups: $groups,
+            wrongShown: $s['shown'],
+            wrongWaiting: $s['waiting'],
+            servers: $s['servers'],
+        ));
+    }
+
+    /**
+     * Whether Episodes is on, how many series each of its groups holds, and the counts of
+     * Media Server Episodes, all from one read of the stored groups.
+     *
+     * @return Result<array{on: bool, groups: array<string, int>, servers: array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}}>
+     */
+    private function episodes(): Result
+    {
+        $on = $this->orders->available();
+        $snapshot = $on ? $this->orders->snapshot() : Result::successWithObject(new EpisodeOrderGroupSnapshot());
+        if ($snapshot->isFailure()) {
+            return $snapshot;
+        }
+        $groups = $on ? $this->orders->counts($snapshot->getValue()) : Result::successWithArray([]);
+        if ($groups->isFailure()) {
+            return $groups;
+        }
+        $servers = $this->servers($on, $snapshot->getValue());
+        if ($servers->isFailure()) {
+            return $servers;
+        }
+
+        return Result::successWithArray(['on' => $on, 'groups' => $groups->getValue(), 'servers' => $servers->getValue()], 'Episodes counted.', LogLevel::Debug);
+    }
+
+    /**
+     * The files shown wrong split by whether their series waits under Episode Matching, and each media
+     * server with its counts.
+     *
+     * @return Result<array{shown: int, waiting: int, servers: list<array{name: string, shown: int, wrong: int}>}>
+     */
+    private function servers(bool $episodesOn, EpisodeOrderGroupSnapshot $snapshot): Result
+    {
+        $servers = $this->wrong->servers();
+        if ($servers->isFailure()) {
+            return $servers;
+        }
+        $all = $this->wrong->counts();
+        if ($all->isFailure()) {
+            return $all;
+        }
+        $waiting = 0;
+        if ($episodesOn) {
+            $series = $this->orders->waitingSeries($snapshot);
+            if ($series->isFailure()) {
+                return $series;
+            }
+            $counts = $series->getValue() === [] ? Result::successWithArray([]) : $this->wrong->counts(null, null, ShownEpisodeSeries::only($series->getValue()));
+            if ($counts->isFailure()) {
+                return $counts;
+            }
+            $waiting = array_sum($counts->getValue());
+        }
+
+        return Result::successWithArray([
+            'shown'   => array_sum($all->getValue()) - $waiting,
+            'waiting' => $waiting,
+            'servers' => array_map(static fn(array $server): array => ['name' => $server['name'], 'shown' => $server['shown'], 'wrong' => $server['wrong']], $servers->getValue()),
+        ], 'Media servers counted.', LogLevel::Debug);
+    }
+}

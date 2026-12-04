@@ -1,0 +1,19 @@
+{
+    "program_version": "ffprobe 7.1.5",
+    "streams": "not a list",
+    "chapters": "not a list",
+    "format": {
+        "format_name": [
+            "matroska"
+        ],
+        "size": [
+            "big"
+        ],
+        "duration": "a while",
+        "bit_rate": [],
+        "tags": "not a map",
+        "filename": [
+            "x.mkv"
+        ]
+    }
+}

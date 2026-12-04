@@ -1,0 +1,222 @@
+/* The title tag chip: one recipe for every surface.
+
+   It renders on the settings page, in the media table's Tags column, in the details
+   panel's header lane and its hover panel, in the path bar's tags list, in the bulk
+   dialog, in the token picker and in the tag modal's live preview. It lives in the
+   components layer, because it is a component of every page rather than of the settings
+   page. So are the lane, the hover panel and the column the chips sit in on the media
+   page, which follow the chip below.
+
+   Two styles share one markup, and `ui.title_tag_style` picks one through `data-tag-style`
+   on the root element. Simple is the base rule: a neutral chip with no border, the tag's
+   color on its icon or on a dot. Colorful fills the chip with the color's fill token, a
+   pastel in light and a dark shade in dark, and keeps the ordinary label in both. A tag
+   with no color is the neutral chip in either style. A missing attribute reads as Simple.
+
+   A chip carries `--title-tag-color`, and a palette color also carries its
+   `--title-tag-fill`. The fill of any other color is derived below from the theme's fill
+   lightness and chroma.
+
+   The markup has one writer per language: App\Web\Presenters\TitleTagChip and
+   web/assets/js/app/tag-chip.js. */
+
+.title-tag-chip {
+    /* Unset here, so a chip with no color of its own never inherits one and its icon, dot
+       and fill fall back to the neutral values below. The writers set it inline. */
+    --title-tag-color: initial;
+    --title-tag-fill: oklch(from var(--title-tag-color) var(--title-tag-fill-l) min(c, var(--title-tag-fill-c)) h);
+    --title-tag-ink: var(--title-tag-color, var(--text-muted));
+
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    max-width: 14rem;
+    padding: 0.2rem 0.55rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--title-tag-neutral-fill);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+/* The tag's own color, on the icon or on the dot, is the one place Simple shows it. */
+.title-tag-chip > i {
+    flex: 0 0 auto;
+    color: var(--title-tag-ink, var(--text-muted));
+}
+
+/* A colored tag with no icon shows its color on this dot instead. */
+.title-tag-chip-dot {
+    flex: 0 0 auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--title-tag-ink, var(--text-muted));
+}
+
+/* Colorful: the fill carries the color, so the dot goes and the icon takes a deep shade of
+   the color in light and a bright one in dark. A chip with no color keeps the neutral fill,
+   because its fill and ink are unset and fall back. */
+[data-tag-style="colorful"] .title-tag-chip {
+    --title-tag-ink: oklch(from var(--title-tag-color) var(--title-tag-icon-l) calc(c * 1.1) h);
+
+    background: var(--title-tag-fill, var(--title-tag-neutral-fill));
+}
+
+[data-tag-style="colorful"] .title-tag-chip-dot {
+    display: none;
+}
+
+/* The label is the one part of the chip that gives way, so a chip narrower than its
+   label ends in an ellipsis and keeps its icon and wand. The chip itself is a flex
+   container, and `text-overflow` has no effect on one. */
+.title-tag-chip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A chip that ends in its remove control, as a token in the tag picker does. The ×
+   sits in the trailing padding, so that side is narrower. A token keeps its whole label up
+   to the width of its field, because the edit modal has the room. */
+.title-tag-chip--removable {
+    max-width: 100%;
+    padding: 0.2rem 0.2rem 0.2rem 0.55rem;
+}
+
+/* "A rule or a mapping put this here, so you cannot take it off." A trailing wand is a
+   mark, and it is the only marker: the tooltip names the source in words. */
+.title-tag-chip > .title-tag-chip-auto {
+    color: var(--text-muted);
+    /* Below the smallest chip's own font size, which is --text-caption in the
+       detail-panel lane: a marker the size of the label reads as a word. */
+    font-size: var(--text-micro);
+}
+
+/* The count and overflow chips open the same linked-tag panel. They carry no color, so
+   they are the neutral chip in both styles. */
+.title-tag-count-chip,
+.title-tag-lane .title-tag-overflow {
+    cursor: pointer;
+}
+
+/* The source chip stands for every automatic tag one app or the rules assigned, such as
+   "Plex 6". It is a neutral chip like the count and overflow chips, and its number sits
+   in a pill of its own so the name and the count read apart. */
+.title-tag-source-chip {
+    cursor: pointer;
+}
+
+.title-tag-source-count {
+    flex: 0 0 auto;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--neutral-bg-emphasis);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.title-tag-lane [data-title-tag-hover]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* The details panel's tag lane, from partials/tags/title-strip.php.
+   The lane continues the badge row on the header's title line. The panel is a fixed
+   122px band with overflow:hidden, so this placement is chosen precisely because it costs
+   no vertical space, and nothing here may add a row. The panel's mount wears the lane's
+   look until the lane replaces it.
+
+   The lane's flex basis is zero, so it takes only the width the title row has left and
+   never shrinks the title to make room for a tag. The minimum keeps room for one +N chip
+   when a long title fills the row. */
+.title-tag-lane {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 4.5rem;
+    overflow: hidden;
+}
+
+/* An untagged title shows nothing. */
+.title-tag-lane.is-empty {
+    display: none;
+}
+
+/* One chip mode. The lane is as wide as its chip, so the chip is never clipped and the
+   title gives up that much room. */
+.title-tag-lane--count {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+/* The lane sets the chip's size. A chip keeps its whole label up to the lane's cap, and a
+   chip that does not fit is hidden whole by title-tag-fit.js rather than shortened. Its
+   fill is opaque in both styles, so it reads on the artwork. */
+.title-tag-lane .title-tag-chip {
+    flex: 0 0 auto;
+    max-width: 12rem;
+    padding: 1px var(--space-4);
+    font-size: var(--text-caption);
+}
+
+/* `display: none` has to be said, because the chip's own `display` beats the `hidden`
+   attribute. */
+.title-tag-lane > [hidden] {
+    display: none;
+}
+
+/* Compact chips (`ui.title_tags_compact_in_detail`, on by default). An automatic chip
+   loses the wand and keeps everything else, `.is-automatic` included, so the tooltip
+   still names the rule or mapping that assigned it. The rule reaches the hover panel's
+   chips too, because that panel is a descendant of the lane even while it is pinned as
+   a fixed layer. `display: none` rather than `visibility`: a hidden box would still
+   hold the width it was hiding. */
+.title-tag-lane--sm .title-tag-chip-auto {
+    display: none;
+}
+
+/* The hover panel for the collapsed count and overflow chips is a
+   `chip-tooltip chip-tooltip--pinned`, the library stats header's hover panel, which the
+   script opens and pins rather than a CSS :hover rule. */
+.title-tag-tooltip-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    max-width: 22rem;
+}
+
+/* The panel hangs off the collapsed chip, so it is inside the lane and picks up the
+   lane's compressed sizing. It has the room for full-size chips, so it undoes exactly
+   that and nothing else. */
+.chip-tooltip .title-tag-chip {
+    max-width: 14rem;
+    padding: 0.2rem 0.55rem;
+    font-size: var(--text-sm);
+}
+
+/* The media table's Tags column. */
+.title-tag-column-chips {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    max-width: 100%;
+    overflow: hidden;
+    vertical-align: middle;
+}
+
+.title-tag-column-chips .title-tag-chip {
+    flex: 0 1 auto;
+}
+
+/* The count of the tags that did not fit is read whole or not at all. */
+.title-tag-column-chips .title-tag-overflow {
+    flex: 0 0 auto;
+}

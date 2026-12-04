@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "AAC Video",
+  "category": "Audio",
+  "description": "Finds video whose audio uses only the AAC format.",
+  "keywords": ["sound", "codec", "lossy"],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "audio",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "AAC"
+        ]
+      },
+      {
+        "source": "calc_audio",
+        "field": "format_count",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

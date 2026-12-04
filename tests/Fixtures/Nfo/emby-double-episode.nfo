@@ -1,0 +1,86 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <plot><![CDATA[NFO plot 1x2]]></plot>
+  <outline />
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-24 00:55:39</dateadded>
+  <title>Double one</title>
+  <year>2011</year>
+  <sorttitle>Double one,  Double two</sorttitle>
+  <tvdbid>99910003</tvdbid>
+  <runtime>20</runtime>
+  <uniqueid type="tvdb">99910003</uniqueid>
+  <episode>2</episode>
+  <season>1</season>
+  <aired>2011-01-02</aired>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>711</bitrate>
+        <width>128</width>
+        <height>72</height>
+        <aspect>16:9</aspect>
+        <aspectratio>16:9</aspectratio>
+        <framerate>0.2</framerate>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+        <duration>20</duration>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <micodec>aac</micodec>
+        <bitrate>192000</bitrate>
+        <scantype>progressive</scantype>
+        <channels>1</channels>
+        <samplingrate>8000</samplingrate>
+        <default>False</default>
+        <forced>False</forced>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+</episodedetails><episodedetails>
+  <plot><![CDATA[NFO plot 1x3 (edited)]]></plot>
+  <outline />
+  <lockdata>false</lockdata>
+  <dateadded>2026-11-24 00:55:39</dateadded>
+  <title>Double two</title>
+  <year>2011</year>
+  <sorttitle>Double one,  Double two</sorttitle>
+  <runtime>20</runtime>
+  <episode>3</episode>
+  <season>1</season>
+  <aired>2011-01-02</aired>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <micodec>h264</micodec>
+        <bitrate>711</bitrate>
+        <width>128</width>
+        <height>72</height>
+        <aspect>16:9</aspect>
+        <aspectratio>16:9</aspectratio>
+        <framerate>0.2</framerate>
+        <scantype>progressive</scantype>
+        <default>False</default>
+        <forced>False</forced>
+        <duration>20</duration>
+        <durationinseconds>1200</durationinseconds>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <micodec>aac</micodec>
+        <bitrate>192000</bitrate>
+        <scantype>progressive</scantype>
+        <channels>1</channels>
+        <samplingrate>8000</samplingrate>
+        <default>False</default>
+        <forced>False</forced>
+      </audio>
+    </streamdetails>
+  </fileinfo>
+</episodedetails>

@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MetadataProvider\EpisodeMap;
+
+use App\Connections\Registry\Connection;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\MetadataProvider\EpisodeMap\EpisodeIdConversions;
+use App\MetadataProvider\EpisodeMap\EpisodeMapBuilder;
+use App\MetadataProvider\EpisodeMap\EpisodeMapRepository;
+use App\MetadataProvider\MetadataProviderEpisodeIds;
+use App\MetadataProvider\MetadataProviderEpisodeIdsRegistry;
+use App\MetadataProvider\MetadataProviderSyncContext;
+use App\MetadataProvider\MetadataProviderTitles;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\MetadataProvider\Models\ExternalIdScheme;
+use App\MetadataProvider\Models\MetadataProviderLocale;
+use Tests\Support\LibraryMutationDatabaseTest;
+
+/**
+ * A pass asks a provider for the episode ids the map leaves open, once each, and the answer is a
+ * proof of the next map.
+ *
+ * The file S02E01 is sure on TheTVDB as episode 9. TMDB lists it under another name on another day,
+ * with an id the answer gives.
+ */
+final class EpisodeIdConversionsTest extends LibraryMutationDatabaseTest
+{
+    private const string NOW = '2026-11-23 12:00:00';
+
+    /** @var list<mixed> */
+    private array $asked = [];
+
+    private string $answer = '41';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'sonarr-1', 'Sonarr', 'sonarr'), (3, 'tmdb-3', 'TMDB', 'themoviedb'), (4, 'tvdb-4', 'TheTVDB', 'thetvdb')");
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Some Show', '/tv/Some Show', 'series', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (12, 1, 2, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (201, 12, 1, 1, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (201, 1, 'entry', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (201, 201, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (201, 201, '/tv/Some Show/S02E01.mkv', 'S02E01.mkv', 'mkv', 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, title, release_date, created_at, updated_at) VALUES (201, 1, 'sonarr', 'The Amber Gate', '2024-01-01', '" . self::NOW . "', '" . self::NOW . "')");
+        foreach ([[3, 'themoviedb', '1399', 1, 13, '41', 'Die Bernsteinpforte', '2024-01-01'], [4, 'thetvdb', '500', 2, 1, '9', 'The Amber Gate', '2024-01-01']] as [$connection, $service, $series, $season, $number, $id, $name, $date]) {
+            $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, created_at, updated_at)
+                VALUES (1, {$connection}, '{$service}', '{$series}', 'source_id', '" . self::NOW . "', 'aired', 'aired', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES (1, {$connection}, '{$service}', {$season}, {$number}, '{$id}', '{$name}', '{$date}', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+        // Another episode of the same day, so the date alone names neither.
+        $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+            VALUES (1, 3, 'themoviedb', 1, 14, '42', 'Salz und Kupfer', '2024-01-01', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+    }
+
+    public function testTheProvidersAnswerAndTheDateMatchTheFile(): void
+    {
+        $this->ask();
+
+        self::assertSame([['seriesId' => '1399', 'episodeId' => '9']], $this->asked);
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        $row = $this->rows("SELECT state, provider_id, proofs_json FROM metadataprovider_entry_matches WHERE service = 'themoviedb'")[0];
+        self::assertSame(['sure', '41', '["Converted ID","Date"]'], [$row['state'], $row['provider_id'], $row['proofs_json']]);
+    }
+
+    public function testAnAnswerIsAskedOnceUntilTheIdChangesOrItAges(): void
+    {
+        $this->answer = '';
+        $this->ask();
+        $this->ask();
+        self::assertCount(1, $this->asked);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET converted_at = '2025-01-01 00:00:00' WHERE service = 'themoviedb'");
+        $this->ask();
+        self::assertCount(2, $this->asked);
+
+        $this->exec("UPDATE metadataprovider_entry_matches SET converted_from = '8' WHERE service = 'themoviedb'");
+        $this->ask();
+        self::assertCount(3, $this->asked);
+    }
+
+    public function testNothingIsAskedOfAFileTheMapMatchesOrAnEntryWithNoFileOrATitleWithNoEpisodeFree(): void
+    {
+        $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "'");
+        $this->ask();
+        $this->exec('UPDATE media_files SET deleted_at = NULL');
+        $this->exec("UPDATE metadataprovider_entries SET name = 'The Amber Gate' WHERE provider_id = '41'");
+        $this->ask();
+        $this->exec("UPDATE metadataprovider_entries SET name = 'Die Bernsteinpforte' WHERE provider_id = '41'");
+        $this->exec("DELETE FROM metadataprovider_entries WHERE service = 'themoviedb'");
+        $this->ask();
+
+        self::assertSame([], $this->asked);
+    }
+
+    public function testASecondEpisodeAFileHoldsIsNotFree(): void
+    {
+        self::assertTrue($this->builder()->rebuild([1])->isSuccess());
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (202, 12, 1, 2, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, joined, created_at, updated_at)
+            VALUES (202, 'themoviedb', 'person', '41', '[\"41\",\"42\"]', 1, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->ask();
+
+        self::assertSame([], $this->asked);
+    }
+
+    private function ask(): void
+    {
+        $port = self::createStub(MetadataProviderEpisodeIds::class);
+        $port->method('convertsFrom')->willReturn(ExternalIdScheme::Tvdb);
+        $port->method('episodeIds')->willReturnCallback(function (Connection $connection, array $requests): array {
+            array_push($this->asked, ...array_values($requests));
+
+            return array_map(fn(): Result => Result::successWithString($this->answer), $requests);
+        });
+        $titles = [];
+        foreach (['themoviedb' => ExternalIdScheme::Tmdb, 'thetvdb' => ExternalIdScheme::Tvdb] as $type => $scheme) {
+            $titles[$type] = self::createStub(MetadataProviderTitles::class);
+            $titles[$type]->method('idScheme')->willReturn($scheme);
+        }
+        $context = new MetadataProviderSyncContext(
+            new Connection('tmdb-3', 'TMDB', 'themoviedb', true, '', 443, true, '', '', ''),
+            3,
+            new MetadataProviderLocale('en-US', 'US'),
+            [],
+            self::NOW,
+        );
+        (new EpisodeIdConversions(
+            new MetadataProviderEpisodeIdsRegistry(['themoviedb' => $port]),
+            new MetadataProviderTitlesRegistry($titles),
+            $this->builder(),
+            new EpisodeMapRepository($this->main, $this->logger, $this->factory),
+            new ResultHandler($this->logger),
+        ))->ask($context, [1]);
+    }
+
+    private function builder(): EpisodeMapBuilder
+    {
+        return new EpisodeMapBuilder(new EpisodeMapRepository($this->main, $this->logger, $this->factory));
+    }
+}

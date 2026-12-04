@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<movie>
+  <title>Lab &amp; Invented</title>
+  <originaltitle>Lab Invented</originaltitle>
+  <sorttitle>lab invented</sorttitle>
+  <ratings>
+    <rating name="imdb" max="10" default="true">
+      <value>8.4</value>
+      <votes>1083999</votes>
+    </rating>
+    <rating name="themoviedb" max="10">
+      <value>8.176</value>
+      <votes>17189</votes>
+    </rating>
+    <rating name="tomatometerallcritics" max="100">
+      <value>93</value>
+    </rating>
+  </ratings>
+  <rating>8.176</rating>
+  <criticrating>93</criticrating>
+  <userrating />
+  <top250 />
+  <outline />
+  <plot>An invented plot with an &amp; sign, a "quote", and a ’curly’ one – é.</plot>
+  <tagline />
+  <runtime>117</runtime>
+  <thumb aspect="poster" preview="https://image.tmdb.org/lab/image.jpg">https://image.tmdb.org/lab/image.jpg</thumb>
+  <fanart>
+    <thumb preview="https://image.tmdb.org/lab/image.jpg">https://image.tmdb.org/lab/image.jpg</thumb>
+  </fanart>
+  <mpaa>R</mpaa>
+  <playcount />
+  <lastplayed />
+  <id>99920001</id>
+  <uniqueid type="tmdb" default="true">99920001</uniqueid>
+  <uniqueid type="imdb">tt9992002</uniqueid>
+  <genre>Horror</genre>
+  <genre>Science Fiction</genre>
+  <country />
+  <set tmdbcolid="99930001">
+    <name>Lab Collection</name>
+    <overview />
+  </set>
+  <status>Released</status>
+  <credits>Wren Writer</credits>
+  <director>Dana Director</director>
+  <premiered>1979-05-28</premiered>
+  <year>1979</year>
+  <studio>Lab Studio</studio>
+  <trailer>plugin://plugin.video.youtube/play/?video_id=LAB</trailer>
+  <watched>false</watched>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <aspect>1.7777778</aspect>
+        <bitrate>0</bitrate>
+        <codec>h264</codec>
+        <framerate>1000</framerate>
+        <height>72</height>
+        <scantype>Progressive</scantype>
+        <width>128</width>
+        <duration>20.002133333333333</duration>
+        <durationinseconds>1200</durationinseconds>
+        <hdrtype></hdrtype>
+      </video>
+      <audio>
+        <bitrate>0</bitrate>
+        <channels>1</channels>
+        <codec>AAC</codec>
+        <language />
+      </audio>
+    </streamdetails>
+  </fileinfo>
+  <actor>
+    <name>Actor 1</name>
+    <role>Role 1</role>
+    <order>0</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 2</name>
+    <role>Role 2</role>
+    <order>1</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 3</name>
+    <role>Role 3</role>
+    <order>2</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 4</name>
+    <role>Role 4</role>
+    <order>3</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 5</name>
+    <role>Role 5</role>
+    <order>4</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 6</name>
+    <role>Role 6</role>
+    <order>5</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 7</name>
+    <role>Role 7</role>
+    <order>6</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 8</name>
+    <role>Role 8</role>
+    <order>7</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 9</name>
+    <role>Role 9</role>
+    <order>8</order>
+    <thumb>https://image.tmdb.org/lab/image.jpg</thumb>
+  </actor>
+</movie>
+https://www.themoviedb.org/movie/99920001
+https://www.imdb.com/title/tt9992002

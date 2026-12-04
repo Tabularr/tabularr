@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Controllers;
+
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\MediaManager\PlexmatchWarnings;
+use App\MediaServer\Plexmatch\PlexmatchDecider;
+use App\MediaServer\Plexmatch\PlexmatchLine;
+use App\MediaServer\Plexmatch\PlexmatchRecord;
+use App\MediaServer\Plexmatch\PlexmatchSeries;
+use App\MediaServer\Plexmatch\PlexmatchState;
+use App\MediaServer\Plexmatch\PlexmatchStatus;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\User\Metadata\RemovePlexmatchFiles;
+use App\Tasks\User\Metadata\WriteNfoFiles;
+use App\Tasks\User\Metadata\WritePlexmatchFiles;
+use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Web\Controllers\PlexmatchController;
+use App\Web\Http\Request;
+use App\Web\Services\NfoScheduleOffer;
+use App\Web\Services\TaskLiveNotices;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
+
+/** The Order tab's block and its two commands, over the real views. */
+final class PlexmatchControllerTest extends TestCase
+{
+    private bool $offered = false;
+
+    private int $added = 0;
+
+    private bool $addFails = false;
+
+    /** @var list<array<array-key, mixed>> */
+    private array $launched = [];
+
+    private bool $refuses = false;
+
+    public function testNothingShowsWhereTheAppWroteNoFile(): void
+    {
+        self::assertSame('', $this->controller(null)->block($this->get())->getBody());
+    }
+
+    public function testTheBlockSaysHowManyFilesItTellsPlexAndListsThem(): void
+    {
+        $body = $this->controller(self::record())->block($this->get())->getBody();
+
+        self::assertStringContainsString('tells Plex the TMDB number of 2 files.', $body);
+        self::assertStringContainsString('ep: S01E03: Season 02/&lt;b&gt;.mkv', $body);
+        self::assertStringContainsString('/ui/title/1/plexmatch/remove', $body);
+        self::assertStringNotContainsString('Write Again', $body);
+    }
+
+    public function testAFileWithNoLineYetOffersWriteAgain(): void
+    {
+        $body = $this->controller(self::record(), ['Season 02/new.mkv'])->block($this->get())->getBody();
+
+        self::assertStringContainsString('1 file has no line yet, because it is new or renamed', $body);
+        self::assertStringContainsString('/ui/title/1/plexmatch/write', $body);
+        self::assertStringContainsString('3 files have no line yet, because they are new or renamed', $this->controller(self::record(), ['a', 'b', 'c'])->block($this->get())->getBody());
+    }
+
+    public function testAnEmptiedFileSaysWhatItWaitsFor(): void
+    {
+        $body = $this->controller(new PlexmatchRecord('/tv/Show', 1, PlexmatchState::Emptied, 'h', [], 'tmdbAiring'))->block($this->get())->getBody();
+
+        self::assertStringContainsString('is empty and waits until Plex has read that.', $body);
+        self::assertStringNotContainsString('Show Files', $body);
+    }
+
+    public function testTheCommandsQueueTheTaskForTheSeriesFolder(): void
+    {
+        $controller = $this->controller(self::record());
+
+        self::assertStringContainsString('Write .plexmatch Files is queued for this series.', $controller->write($this->post())->getBody());
+        self::assertStringContainsString('Remove .plexmatch Files is queued for this series.', $controller->remove($this->post())->getBody());
+        $keys = new TaskRegistry();
+        self::assertSame([
+            ['task_key' => $keys->keyFor(WritePlexmatchFiles::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual'],
+            ['task_key' => $keys->keyFor(RemovePlexmatchFiles::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual'],
+        ], $this->launched);
+    }
+
+    public function testARefusedLaunchIsSaid(): void
+    {
+        $this->refuses = true;
+
+        self::assertStringContainsString('The library is read only.', $this->controller(self::record())->write($this->post())->getBody());
+        self::assertSame(400, $this->controller(self::record())->write(new Request('POST', '/x', [], [], [], []))->getStatusCode());
+    }
+
+    public function testAWayOutOfReviewMatchesQueuesItsTaskForTheSeriesFolder(): void
+    {
+        $controller = $this->controller(self::record());
+
+        $plexmatch = $controller->queueWay($this->way('write-plexmatch'));
+        $rename = $controller->queueWay($this->way('rename'));
+
+        self::assertStringContainsString('Write .plexmatch Files is queued for this series.', $plexmatch->getBody());
+        self::assertStringContainsString('role="status"', $plexmatch->getBody());
+        self::assertStringContainsString('Rename to Episode Order is queued for this series.', $rename->getBody());
+        $keys = new TaskRegistry();
+        self::assertSame([
+            ['task_key' => $keys->keyFor(WritePlexmatchFiles::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual'],
+            ['task_key' => $keys->keyFor(RenameToEpisodeOrder::class), 'target_paths' => ['/tv/Some Show'], 'trigger_source' => 'manual'],
+        ], $this->launched);
+    }
+
+    public function testAWayOutThatQueuesNothingIsRefused(): void
+    {
+        $controller = $this->controller(self::record());
+
+        self::assertSame(400, $controller->queueWay($this->way('use-order'))->getStatusCode(), 'Use is a request of its own, not a task.');
+        self::assertSame(400, $controller->queueWay($this->way('nothing'))->getStatusCode());
+        self::assertSame([], $this->launched);
+
+        $this->refuses = true;
+        self::assertStringContainsString('The library is read only.', $controller->queueWay($this->way('rename'))->getBody());
+    }
+
+    public function testTheLiveNoticesOfATaskAreDrawn(): void
+    {
+        $key = (new TaskRegistry())->keyFor(WritePlexmatchFiles::class);
+
+        self::assertStringContainsString('Sonarr &lt;i&gt; writes them too.', $this->controller(null)->liveNotices(new Request('GET', '/x', ['task_key' => $key], [], [], []))->getBody());
+        self::assertSame('', trim($this->controller(null)->liveNotices(new Request('GET', '/x', ['task_key' => 'ffffffff'], [], [], []))->getBody()));
+        self::assertTrue(TaskLiveNotices::has(WritePlexmatchFiles::class));
+        self::assertFalse(TaskLiveNotices::has(RemovePlexmatchFiles::class));
+    }
+
+    /** Write NFO Files offers its schedule once there are files to keep current, and adds it on a click alone. */
+    public function testWriteNfoFilesOffersTheScheduleThatKeepsItsFilesCurrent(): void
+    {
+        $key = (new TaskRegistry())->keyFor(WriteNfoFiles::class);
+        $request = new Request('GET', '/x', ['task_key' => $key], [], [], []);
+
+        $this->offered = false;
+        self::assertStringNotContainsString('Add Monthly Schedule', $this->controller(null)->liveNotices($request)->getBody());
+        $this->offered = true;
+        $offer = $this->controller(null)->liveNotices($request)->getBody();
+        self::assertStringContainsString('monthly run of Rewrite Own Files Only keeps it current.', $offer);
+        self::assertStringContainsString('hx-post="/ui/tasks/live-notices/nfo-schedule"', $offer);
+        self::assertSame(0, $this->added, 'Nothing is added by looking.');
+
+        $added = $this->controller(null)->addNfoSchedule(new Request('POST', '/x', [], [], [], []))->getBody();
+        self::assertSame(1, $this->added);
+        self::assertStringContainsString('Keep NFO Files Current is added, and it runs on the 15th of every month at 03:00.', $added);
+        self::assertStringContainsString('changes it.', $added);
+
+        $this->addFails = true;
+        self::assertStringContainsString('library holds a file Tabularr wrote yet.', $this->controller(null)->addNfoSchedule(new Request('POST', '/x', [], [], [], []))->getBody());
+    }
+
+    /** @param list<string> $missing */
+    private function controller(?PlexmatchRecord $record, array $missing = []): PlexmatchController
+    {
+        $logger = new SpyLogger();
+        $status = self::createStub(PlexmatchStatus::class);
+        $status->method('of')->willReturn($record === null ? Result::success() : Result::successWithArray(['record' => $record, 'missing' => $missing]));
+        $decider = self::createStub(PlexmatchDecider::class);
+        $decider->method('series')->willReturn(Result::successWithObject(new PlexmatchSeries(1, 'Some Show', '/tv/Some Show', false, false, true, false)));
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(function (array $launch): Result {
+            $this->launched[] = $launch;
+
+            return $this->refuses ? Result::invalidArgumentFailure('The library is read only.') : Result::successWithArray(['job_id' => 1]);
+        });
+        $warnings = self::createStub(PlexmatchWarnings::class);
+        $warnings->method('all')->willReturn(['Sonarr <i> writes them too.']);
+        $offer = self::createStub(NfoScheduleOffer::class);
+        $offer->method('isOffered')->willReturnCallback(fn(): bool => $this->offered);
+        $offer->method('add')->willReturnCallback(function (): Result {
+            $this->added++;
+
+            return $this->addFails ? Result::invalidArgumentFailure('No library holds a file Tabularr wrote yet.') : Result::successWithInt(5);
+        });
+
+        return new PlexmatchController(
+            $status,
+            $decider,
+            $handler,
+            new TaskRegistry(),
+            new TaskLiveNotices($warnings, $offer),
+            $offer,
+            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new ResultHandler($logger),
+            $logger,
+        );
+    }
+
+    private static function record(): PlexmatchRecord
+    {
+        return new PlexmatchRecord('/tv/Show', 1, PlexmatchState::Written, 'h', [new PlexmatchLine('Season 02/<b>.mkv', 1, 3), new PlexmatchLine('Season 02/c.mkv', 1, 4)], 'tmdbAiring', false, '2026-11-23 12:00:00');
+    }
+
+    private function get(): Request
+    {
+        return new Request('GET', '/partials/title/1/plexmatch', [], [], [], ['id' => '1']);
+    }
+
+    private function way(string $way): Request
+    {
+        return new Request('POST', '/ui/title/1/episode-ways/' . $way, [], [], [], ['id' => '1', 'way' => $way]);
+    }
+
+    private function post(): Request
+    {
+        return new Request('POST', '/ui/title/1/plexmatch/write', [], [], [], ['id' => '1']);
+    }
+}

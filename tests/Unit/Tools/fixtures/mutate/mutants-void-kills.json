@@ -1,0 +1,93 @@
+{
+    "stats": {
+        "totalMutantsCount": 6,
+        "killedCount": 5,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 0,
+        "escapedCount": 1,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 80,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 80
+    },
+    "escaped": [
+        {
+            "mutator": {
+                "mutatorName": "LogicalOr",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "|| second",
+                "originalFilePath": "/tree/src/Demo/SrtLine.php",
+                "originalStartLine": 333
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        if ($a || $b || $c) {\n+        if ($a || $b && $c) {\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\n.....                                                               5 / 5 (100%)\n\nTime: 00:00.003, Memory: 26.00 MB\n\nOK (5 tests, 16 assertions)"
+        }
+    ],
+    "timeouted": [],
+    "killed": [
+        {
+            "mutator": {
+                "mutatorName": "LogicalOr",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "&& first",
+                "originalFilePath": "/tree/src/Demo/SrtLine.php",
+                "originalStartLine": 333
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        if ($a || $b || $c) {\n+        if ($a && $b || $c) {\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nFFFFFFFFFFFFFFFFFFFFFFFFFFF                                        27 / 27 (100%)\n\nTime: 00:00.041, Memory: 28.00 MB\n\nTests: 27, Assertions: 27, Failures: 27."
+        },
+        {
+            "mutator": {
+                "mutatorName": "ProtectedVisibility",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "protected function printFileReport",
+                "originalFilePath": "/tree/src/Demo/ConsoleReportPrinter.php",
+                "originalStartLine": 118
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-    public function printFileReport(SubFixerStats $fileStats): void\n+    protected function printFileReport(SubFixerStats $fileStats): void\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRequired argument for option \"--filter\" is missing"
+        },
+        {
+            "mutator": {
+                "mutatorName": "IncrementInteger",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "$limit = 2;",
+                "originalFilePath": "/tree/src/Demo/ConsoleReportPrinter.php",
+                "originalStartLine": 140
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        $limit = 1;\n+        $limit = 2;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nUnknown option \"--filter=\""
+        },
+        {
+            "mutator": {
+                "mutatorName": "GreaterThan",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": ">= TOO_MANY_CHARS_BREAK",
+                "originalFilePath": "/tree/src/Demo/BreakLines.php",
+                "originalStartLine": 65
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-            if ($line->getCharCount() > $this->config->TOO_MANY_CHARS_BREAK) {\n+            if ($line->getCharCount() >= $this->config->TOO_MANY_CHARS_BREAK) {\n",
+            "processOutput": ""
+        },
+        {
+            "mutator": {
+                "mutatorName": "Decrement",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "--$depth;",
+                "originalFilePath": "/tree/src/Demo/SplitLines.php",
+                "originalStartLine": 77
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        ++$depth;\n+        --$depth;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nFatal error: Premature end of PHP process when running Tests\\Unit\\Demo\\SplitLinesTest::testSplits with data ('a', 'b')."
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

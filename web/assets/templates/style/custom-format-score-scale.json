@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Custom Format Score Scale",
+  "category": "Releases",
+  "description": "Colors custom format scores on a scale from red at -5,000 through gray at zero to green at 5,000.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "media manager",
+    "gradient",
+    "TRaSH"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "cfs",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_file",
+            "field": "custom_format_score"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "value",
+            "from": "-5000",
+            "to": "5000",
+            "scale": [
+              "style-red",
+              "style-slate",
+              "style-green"
+            ],
+            "on": "text"
+          }
+        }
+      }
+    ]
+  }
+}

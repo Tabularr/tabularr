@@ -1,0 +1,377 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\AppVersion;
+use App\Core\Lifecycle\InstallShape;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\MessageAudience;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\ReleaseFile;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\RunningTaskInspector;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Updates\Release;
+use App\Updates\UpdateInstaller;
+use App\Updates\UpdateService;
+use Override;
+
+/**
+ * Downloads the newest release's installer, verifies it, and starts it.
+ *
+ * The last thing this task does is launch a program that stops the service this task is
+ * running inside. Everything about its shape follows from that.
+ *
+ * The ordering matters. setup.exe checks the machine first, and a refusal there is this task's
+ * failure with Setup's reason. Once it has checked, it stops the service within seconds, so
+ * this process is killed mid-sentence. The final progress emit and the returned outcome
+ * therefore happen as soon as Setup says it checked and before anything else. An orphaned
+ * `running` job row is the failure mode here. Nothing is attempted after that except a
+ * best-effort prune.
+ *
+ * It refuses four things.
+ *
+ * It refuses to run on anything but Windows. Debian updates through apt and Docker by
+ * pulling a tag, so there is no setup.exe to run and pretending otherwise would fail late
+ * and confusingly.
+ *
+ * It refuses to install without a fresh hash. The release is re-read from the feed at press
+ * time rather than taken from the check's recorded state. See
+ * {@see UpdateService::releaseToApply()} for why the hash in particular must come from a
+ * live TLS response.
+ *
+ * It refuses to install something that is not newer. Between the check and the press the
+ * app may have been upgraded another way, and running an older installer over a newer
+ * install is a downgrade nobody asked for.
+ *
+ * It refuses to update while other work is running. See
+ * {@see refuseIfOtherTasksAreRunning()}. That one is not a policy preference. It is the
+ * difference between an upgrade and a half-copied installation. An install that hands Setup
+ * to its user is the exception, because the download replaces nothing, so it downloads and
+ * names the running tasks that Setup would end, which {@see tasksSetupWouldEnd()} words.
+ *
+ * It stops early on one path and calls that a success. On a Windows user-session install,
+ * {@see InstallShape::Desktop}, and on a service whose account is not an administrator, the
+ * last step is impossible: neither process holds an elevated token, and the installer needs
+ * one to install anything. The download and the hash check are
+ * unaffected, so the task does both and finishes by naming the verified file. A red task
+ * there would report a failure that is really a property of the install.
+ *
+ * It deliberately does not verify that the app came back. Proving a restart needs a process
+ * that outlives it, and the only thing in that position is the supervisor. A poll from here
+ * could not tell a completed restart from a service that never came up, because this
+ * process is gone either way. The job's closing sentence says the installer was launched,
+ * which is the last true thing it knows.
+ */
+class InstallUpdateSystemTask implements ExecutableTask
+{
+    public function __construct(
+        private readonly UpdateService       $updates,
+        private readonly UpdateInstaller     $installer,
+        private readonly ByteFormatter       $byteFormatter,
+        private readonly LoggerInterface     $logger,
+        private readonly ResultHandler       $resultHandler,
+        private readonly RunningTaskInspector $runningTasks,
+        private readonly TaskDeadline $deadline,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        if (!$this->installer->isSupportedOnThisPlatform()) {
+            return $this->installer->unsupportedPlatformFailure();
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        if (!$this->installer->isSupportedOnThisPlatform()) {
+            return $this->installer->unsupportedPlatformFailure();
+        }
+
+        $reporter->emit('running', 5, 'Re-reading the release feed...', null, 'info');
+
+        $found = $this->updates->releaseToApply();
+
+        if ($found->getStatus() === ResultStatus::NoOp) {
+            // Already current. That is a success and worth saying plainly, because the
+            // alternative is a red task on a machine where nothing is wrong.
+            $message = ReaderMessage::of($found);
+            $reporter->emit('running', 100, $message, null, 'info');
+
+            return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        if ($found->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($found), null, 'error');
+
+            return $found;
+        }
+
+        // Deliberately after the feed re-read rather than before it. Both are refusals, and
+        // when the app is already current and a scan is running, "you are already up to
+        // date" is the answer the user needs. Telling them to cancel a 50-minute scan
+        // first, only to say "nothing to install" when they come back, is a rotten sequence
+        // to sit through.
+        //
+        // An install that hands Setup to its user replaces nothing here, so it downloads while
+        // other tasks run and names them in its closing sentence instead.
+        $handOff = $this->installer->handOffReason();
+        if ($handOff === null) {
+            $busy = $this->refuseIfOtherTasksAreRunning($context);
+            if ($busy->isFailure()) {
+                $reporter->emit('failed', 100, ReaderMessage::of($busy), null, 'error');
+
+                return $busy;
+            }
+        }
+
+        /** @var Release $release */
+        $release = $found->getValue();
+        $artifact = $release->file(ReleaseFile::Windows);
+        if ($artifact === null) {
+            // releaseToApply() already excluded this. It is restated because the type says
+            // the value can be null and a null dereference here would happen on someone
+            // else's machine.
+            $message = 'Release ' . $release->version . ' publishes no Windows installer.';
+            $reporter->emit('failed', 100, $message, null, 'error');
+
+            return Result::unexpectedValueFailure($message)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $reporter->emit('running', 10, sprintf(
+            'Downloading %s (%s)...',
+            $release->version,
+            $this->byteFormatter->format($artifact->bytes),
+        ), null, 'info');
+
+        $downloaded = $this->installer
+            ->download($release, $artifact, $this->progressReporter($reporter, $release->version))
+            ->log($this->resultHandler, __METHOD__);
+
+        if ($downloaded->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($downloaded), null, 'error');
+
+            return $downloaded;
+        }
+
+        $installerPath = Cast::toString($downloaded->getValue());
+
+        // An install whose process holds no elevated token finishes here, successfully.
+        //
+        // The user-session modes' scheduled task runs unelevated on purpose, because an
+        // elevated token carries none of the drive mappings the logon mode exists to reach,
+        // and a service on a scoped share account is no administrator. Windows refuses to
+        // CreateProcess an installer manifested `requireAdministrator` from either. The last
+        // step therefore belongs to the user, and the work this task did, fetching 45 MB and
+        // proving its SHA-256, is worth as much either way.
+        //
+        // It is reported as a success with the path rather than as a failure. Falling
+        // through to launch() would produce a red task on a machine where everything worked
+        // as designed, which is what the already-current branch above refuses to do.
+        // launch() keeps its own refusal as the backstop for any caller that does not check
+        // first.
+        //
+        // pruneStaging() is not called on this path. On every other path the file has just
+        // been handed to Windows and is disposable, whereas here it is the deliverable and
+        // the sentence below is the only record of where it went.
+        if ($handOff !== null) {
+            $summary = sprintf(
+                'Downloaded and verified %s. %s, so it cannot start an installer that needs '
+                . 'administrator rights. %sRun it yourself from %s',
+                $release->version,
+                $handOff,
+                $this->tasksSetupWouldEnd($context),
+                $installerPath,
+            );
+            $reporter->emit('running', 100, $summary, null, 'info');
+            $this->logger->warning($summary, LogCategory::forClass(self::class));
+
+            return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+
+        $reporter->emit('running', 95, 'Verified. Starting the installer - Tabularr will restart.', null, 'info');
+
+        // The launch is never stopped partway, so no deadline may reach its command.
+        $this->deadline->endRun();
+        $launch = $this->installer->launch($installerPath)->log($this->resultHandler, __METHOD__);
+        if ($launch->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($launch), null, 'error');
+
+            return $launch;
+        }
+
+        $checked = $this->installer->awaitOutcome(Cast::toInt($launch->getValue()))->log($this->resultHandler, __METHOD__);
+        if ($checked->isFailure()) {
+            $reporter->emit('failed', 100, ReaderMessage::of($checked), null, 'error');
+
+            return $checked;
+        }
+
+        // Everything below runs on borrowed time. The installer is already stopping this
+        // service, so the closing state is written first and the housekeeping second.
+        $summary = sprintf(
+            'Installer for %s launched (was %s). Tabularr will restart on the new version; reload the page in a moment.',
+            $release->version,
+            AppVersion::full(),
+        );
+        $reporter->emit('running', 100, $summary, null, 'info');
+
+        $this->logger->warning($summary, LogCategory::forClass(self::class));
+
+        // Best-effort, and last. A stack of 45 MB installers in the data root is untidy,
+        // and failing an update over tidiness would be absurd.
+        $this->installer->pruneStaging($installerPath);
+
+        return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Refuse while any other task is running.
+     *
+     * An update cannot share the machine with a running job. The task worker is a separate,
+     * detached process. setup.exe's `PrepareToInstall` stops the service, which does not
+     * touch a worker draining the queue, so while Inno is replacing the program files
+     * another PHP process is still executing from them with the bundled `frankenphp.exe`
+     * and its DLLs held open. Windows will not replace a file that is mapped into a running
+     * process, and Inno's answer to that is to queue the replacement for the next reboot.
+     * `/VERYSILENT /NORESTART` means nobody is asked and nobody reboots. The install
+     * succeeds in name and leaves a tree that is half the old version and half the new one,
+     * which is a far worse outcome than a refusal.
+     *
+     * It therefore refuses rather than waits. Waiting would mean holding the update task
+     * open for however long a library scan takes, up to an hour, with no way for the user
+     * to see why, and a queue that may well feed it another job in the meantime.
+     *
+     * It fails closed. A database error here refuses too. Not finding out whether anything
+     * is running is not the same as nothing running, and the two outcomes are a retry
+     * against a corrupted installation.
+     *
+     * One race remains. A job that starts between this check and the service stop is not
+     * covered, because the scheduler could enqueue one a second later. Closing that would
+     * need a queue-wide pause the engine does not have, and the window is a few seconds
+     * against a check that catches every long-running job in practice. It is accepted rather
+     * than papered over.
+     *
+     * @return Result<null>
+     */
+    private function refuseIfOtherTasksAreRunning(TaskExecutionContext $context): Result
+    {
+        // This job is itself one of the running rows, because it is executing right now.
+        // Its id comes from the context rather than a literal, so this file holds no second
+        // copy of the id TaskRegistry owns.
+        $running = $this->runningTasks
+            ->runningLabels($context->getTaskKey())
+            ->log($this->resultHandler, __METHOD__);
+
+        if ($running->isFailure()) {
+            return Result::databaseFailure(
+                'Could not check whether other tasks are running, so the update '
+                . 'was not started. Replacing the program files while a task is executing from them '
+                . 'leaves a half-updated installation. Try again in a moment.',
+                LogLevel::Warning,
+            )->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var list<string> $labels */
+        $labels = $running->getValue();
+        if ($labels === []) {
+            return Result::success('Nothing else is running.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::commandFailure(sprintf(
+            '%s still running, so the update was not started. Updating replaces '
+            . 'the program files those tasks are executing from, which would leave the installation '
+            . 'half-updated. Let them finish (or cancel them) and press Update again.',
+            $this->runningTasks->describe($labels),
+        ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The sentence that tells a person who runs Setup by hand which tasks it would end.
+     *
+     * Setup stops every Tabularr process before it installs anything, the task worker
+     * included, so a scan that is still running ends with it. It is empty when nothing else
+     * runs, and also when the running tasks cannot be read, because the download is done and
+     * the file is safe to run either way.
+     */
+    private function tasksSetupWouldEnd(TaskExecutionContext $context): string
+    {
+        $running = $this->runningTasks
+            ->runningLabels($context->getTaskKey())
+            ->log($this->resultHandler, __METHOD__);
+        if ($running->isFailure()) {
+            return '';
+        }
+
+        /** @var list<string> $labels */
+        $labels = $running->getValue();
+        if ($labels === []) {
+            return '';
+        }
+
+        return sprintf(
+            '%s still running. Setup stops Tabularr before it installs anything, which ends every running task, '
+            . 'so wait until the Task Dashboard page shows no running task before you run Setup. ',
+            $this->runningTasks->describe($labels),
+        );
+    }
+
+    /**
+     * Byte counts turned into watchable progress without flooding the reporter.
+     *
+     * Every emit is a database write plus a Mercure publish, and cURL calls back on every
+     * buffer, so this reports only when the whole-number percent of the download's slice of
+     * the bar, which runs from 10 to 95, moves. A 45 MB download is a minute of silence
+     * otherwise, which reads as a hang at the moment the user is most nervous about
+     * what they pressed.
+     *
+     * @return callable(int, int): void
+     */
+    private function progressReporter(TaskProgressReporter $reporter, string $version): callable
+    {
+        $last = -1;
+
+        return function (int $received, int $expected) use ($reporter, $version, &$last): void {
+            if ($expected <= 0) {
+                return;
+            }
+
+            $percent = 10 + (int) (($received / $expected) * 85);
+            if ($percent <= $last) {
+                return;
+            }
+            $last = $percent;
+
+            $reporter->emit('running', min(94, max(10, $percent)), sprintf(
+                'Downloading %s - %s of %s.',
+                $version,
+                $this->byteFormatter->format($received),
+                $this->byteFormatter->format($expected),
+            ), null, 'debug');
+        };
+    }
+}

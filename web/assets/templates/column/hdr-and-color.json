@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "HDR and Color",
+  "category": "Video",
+  "description": "Shows resolution, HDR formats, bit depth, and color metadata.",
+  "keywords": ["Dolby Vision", "DV", "dynamic range"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.resolution",
+      "shows_for": "video",
+      "label": "Resolution",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.format",
+      "shows_for": "video",
+      "label": "Codec",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.bit_depth",
+      "shows_for": "video",
+      "label": "Bit depth",
+      "width": "90px",
+      "format": "raw",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.hdr_format",
+      "shows_for": "video",
+      "label": "HDR format",
+      "width": "200px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.hdr_format_compatibility",
+      "shows_for": "video",
+      "label": "HDR compatibility",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.color_space",
+      "shows_for": "video",
+      "label": "Color space",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.colour_primaries",
+      "shows_for": "video",
+      "label": "Primaries",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.transfer_characteristics",
+      "shows_for": "video",
+      "label": "Transfer",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.matrix_coefficients",
+      "shows_for": "video",
+      "label": "Matrix",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.colour_range",
+      "shows_for": "video",
+      "label": "Range",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "video.chroma_subsampling",
+      "shows_for": "video",
+      "label": "Chroma",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

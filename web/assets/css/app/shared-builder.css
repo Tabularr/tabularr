@@ -1,0 +1,974 @@
+/* The shared builder: the modal shell, the value cells, the hints, the autocomplete, the
+   drag handle, the row actions and the IO panels. The column-builder, filter-builder and
+   style-builder modals all use it. The tokens are token-field.css. */
+
+/* Modal shell */
+.shared-builder-modal-dialog {
+    max-height: 80vh;
+}
+
+.shared-builder-modal-dialog .shared-builder-body {
+    /* The scroll region is a flex child of .modal-content, or of the track-preset
+       <section>, that grows to fill the space above the pinned footer.
+
+       The basis stays `auto` rather than 0. The dialog's own height is auto, sized
+       to its content and capped at max-height, so its height is the sum of its
+       children's flex base sizes. A 0 basis here contributes nothing and the whole
+       modal collapses to its header and footer against `.modal-content`'s 120px
+       min-height. With `auto` the body contributes its content height, `min-height:
+       0` lets it shrink past that once the cap is hit, and `flex-grow: 1` fills the
+       extra room when the dialog is taller than its content, at the min-height floor
+       or in a dialog the user has resized. */
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-9);
+}
+
+/* Body */
+/* One column no wider than the body, so a header line wider than a narrow dialog shrinks its
+   fields rather than scrolling the body sideways. */
+.shared-builder-body {
+    padding: var(--space-6);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+}
+
+/* Header panel (preset selector row) */
+.shared-builder-header-panel {
+    gap: var(--space-5);
+    padding: var(--space-7) var(--space-8);
+}
+
+@media (width < 960px) {
+    .shared-builder-header-panel--compact-narrow {
+        padding: var(--space-4) var(--space-6);
+    }
+}
+
+.shared-builder-header-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.shared-builder-header-row--preset {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+}
+
+/* The preset, its menu, and its name stay on one line. The name is narrower than the preset's
+   list, and the two give way alike when the header is short of room, so the list still reads a
+   preset's name where the header also holds the description and Also Show. */
+.shared-builder-header-main {
+    display: flex;
+    flex: 1 1 500px;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.shared-builder-header-main > [data-combo] {
+    flex: 0 1 340px;
+    min-width: 160px;
+}
+
+.shared-builder-header-main > input.control {
+    flex: 0 1 var(--builder-name-width);
+    min-width: 120px;
+}
+
+/* The description takes the room the header has left after the name, as the Tracks Preset
+   Builder's does. */
+.shared-builder-header-main > input.shared-builder-description {
+    flex: 1 1 18rem;
+    max-width: 30rem;
+}
+
+/* A label and its control, which wrap as one. */
+.shared-builder-header-field {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+/* The first label shown on the line, so a dialog that hides a leading field, as the rule
+   dialog hides Start From when it edits, keeps the next label at the panel's edge. */
+.shared-builder-header-field > .shared-builder-field-label,
+.shared-builder-header-main > .shared-builder-field-label:nth-child(1 of :not([hidden])) {
+    margin-left: var(--space-4);
+}
+
+/* Column headers (grid row labels) */
+/* A builder's columns are its own, so each builder sets `--shared-builder-columns` on its
+   header and rows, and the header and the rows read the same tracks. */
+.shared-builder-col-headers {
+    display: grid;
+    grid-template-columns: var(--shared-builder-columns);
+    gap: var(--space-3);
+    align-items: center;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    padding: 0 var(--space-3);
+    margin: var(--space-8) 0 var(--space-4) 0;
+}
+
+.shared-builder-col-headers > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.shared-builder-col-headers > span:not(.shared-builder-head-cell-icon) {
+    margin-left: var(--space-4);
+}
+
+.shared-builder-head-cell {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.shared-builder-head-cell-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+/* Rows container */
+.shared-builder-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-bottom: 16px;
+}
+
+/* A builder's headers and rows. The contained one lays its rows out by its own width. It holds
+   the headers and the rows alone, because a container moves where a fixed menu in it opens. */
+.shared-builder-fold--contained {
+    container: shared-builder-fold / inline-size;
+}
+
+/* Row base (grid, padding, border, etc.) */
+.shared-builder-row {
+    display: grid;
+    grid-template-columns: var(--shared-builder-columns);
+    gap: var(--shared-builder-row-gap, var(--space-3)) var(--space-3);
+    align-items: var(--shared-builder-align, center);
+    border: 1px solid transparent;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-lg);
+    transition: background 0.1s;
+    padding: var(--space-2) var(--space-3);
+}
+
+.shared-builder-row:hover {
+    border-color: var(--border);
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+/* A row away from the screen, which `app/builder-rows` gives the height it takes when drawn. */
+.shared-builder-row--placeholder {
+    box-sizing: border-box;
+}
+
+/* Row state modifiers */
+.shared-builder-row.is-dragging {
+    opacity: 0.55;
+}
+
+.shared-builder-row.is-disabled {
+    opacity: 0.45;
+}
+
+.shared-builder-row.is-source-unavailable {
+    border-color: var(--warning-border);
+    background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated);
+}
+
+.shared-builder-row.is-invalid-drop-target {
+    cursor: not-allowed;
+    box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+
+.shared-builder-row.is-invalid-drop-target .shared-builder-drag-handle {
+    cursor: not-allowed;
+}
+
+/* Rows in groups: the filter builder's AND groups once an OR splits them, and the
+   Tracks preset builder's steps. Every row takes a leading stripe, and every other
+   group takes a stronger stripe and a tint. */
+.shared-builder-rows--grouped .shared-builder-row {
+    border-left: 2px solid var(--accent-border);
+}
+
+.shared-builder-rows--grouped .shared-builder-row--group-alt {
+    border-left-color: var(--accent);
+    background: var(--accent-bg-muted);
+}
+
+/* Consistent input/select sizing across all builders */
+/* `.combobox-input` is excluded: the combobox owns its own field chrome and,
+   crucially, its own right-hand padding that reserves room for the chevron
+   toggle (.combobox .combobox-input { padding-right: 34px }). This generic rule
+   is more specific, so without the exclusion it clobbers that padding and the
+   selected-value text runs under / into the chevron. `.condition-percent-input` is
+   excluded because condition-rows.css states its whole look. A `.control` select is excluded
+   too, because forms.css draws its chevron in the background and its cell in the padding, which
+   the shorthands here would replace, and the select would show no arrow at all. It still fills
+   its cell, as the rule below says. */
+.shared-builder-row select:where(:not(.control)),
+.shared-builder-row input:where([type="text"], :not([type])):not(.token-field-text, .token-field-edit, .combobox-input, .condition-percent-input) {
+    height: var(--ctl-height-sm);
+    width: 100%;
+    padding: 0 var(--ctl-padding-x-compact);
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    color: var(--ctl-text);
+    border-radius: var(--ctl-radius);
+    font-size: var(--ctl-font-size-compact);
+    box-sizing: border-box;
+    outline: none;
+}
+
+/* Every select of a row fills its cell, a `.control` select with the rest. */
+.shared-builder-row select {
+    width: 100%;
+}
+
+.shared-builder-row select:focus,
+.shared-builder-row input:where([type="text"], :not([type])):not(.token-field-text, .token-field-edit, .combobox-input, .condition-percent-input):focus {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+/* Preset selector combobox */
+.shared-builder-preset-select {
+    background: var(--bg-elevated);
+    color: var(--text-emphasis);
+    border-radius: var(--radius-md);
+    padding: 5px var(--space-4);
+    min-width: 120px;
+    max-width: 340px;
+    flex: 1;
+}
+
+.shared-builder-preset-select:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Override when applied to a combobox wrapper. The wrapper fills a host that sizes to its
+   content, so it names its own width, which a long descriptive preset name reads whole in. */
+.combobox.shared-builder-preset-select {
+    width: 340px;
+    max-width: 100%;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+}
+
+/* The same applies when the class sits on the host the combobox is built into
+   rather than on the .combobox wrapper. The column, filter and style builders hand
+   the class to the combobox through data-combo's `className`, so they land on the
+   rule above. Edit Tracks, under Apply presets, and the tracks preset builder, under
+   Preset, put it on the `data-combo` host instead, where the field chrome painted a second,
+   larger surface around a control that draws its own, which is the pale box reported
+   around the presets dropdown. The sizing, meaning min-width, max-width and flex,
+   applies either way, and only the surface is dropped. */
+.shared-builder-preset-select[data-combo] {
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+}
+
+/* As wide as the body, so a note above the rows wraps where it can be read. */
+.shared-builder-default-only {
+    min-width: 0;
+}
+
+.shared-builder-header-panel + .callout,
+.shared-builder-default-only > .callout + .callout {
+    margin-top: var(--space-3);
+}
+
+/* A row's values read at one size, whatever control holds them. */
+.shared-builder-row .combobox-input {
+    padding-left: var(--ctl-padding-x-compact);
+    font-size: var(--ctl-font-size-compact);
+}
+
+/* What a control is, inside it, where a row has no header above it. The row's layout shows it. */
+.shared-builder-labeled {
+    position: relative;
+    min-width: 0;
+}
+
+.shared-builder-row .shared-builder-labeled .combobox-input {
+    padding-left: var(--shared-builder-label-room, var(--ctl-padding-x-compact));
+}
+
+.shared-builder-cell-label {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: var(--space-4);
+    display: var(--shared-builder-label, none);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: var(--ctl-height-sm);
+    pointer-events: none;
+}
+
+/* Accent focus ring on all form controls inside builder modals */
+.shared-builder-modal-dialog input:focus,
+.shared-builder-modal-dialog select:focus,
+.shared-builder-modal-dialog textarea:focus {
+    outline: none;
+    border-color: var(--ctl-focus-border);
+}
+
+/* A token field: the field draws the focus border, not the inner <input>. */
+.shared-builder-modal-dialog .token-field-text:focus {
+    outline: none;
+}
+
+/* Combo box: this dense dialog keeps its fields shorter than the standard
+   --ctl-height. Colors, radius and the focus ring come from the base
+   .combobox-input rule. The chevron is positioned 2px in so it doesn't
+   overlap the focus ring. */
+.shared-builder-modal-dialog .combobox-input {
+    height: var(--ctl-height-sm);
+}
+
+.shared-builder-modal-dialog .combobox-toggle {
+    top: 2px;
+    right: 2px;
+    bottom: 2px;
+    height: auto;
+}
+
+/* Field label */
+.shared-builder-field-label {
+    font-size: var(--text-label);
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: var(--space-6);
+}
+
+.shared-builder-actions-right {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: nowrap;
+}
+
+/* Drag handle */
+.shared-builder-drag-handle {
+    width: 24px;
+    height: var(--ctl-height-sm);
+    border: 0;
+    background: transparent;
+    border-radius: var(--radius-lg);
+    cursor: grab;
+    color: var(--text);
+    font-size: var(--text-base);
+    padding: 0 var(--space-2);
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.shared-builder-drag-handle:active {
+    cursor: grabbing;
+}
+
+/* Row controls: checkbox + drag + number */
+.shared-builder-row-ctl {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-left: var(--space-3);
+    min-width: 0;
+}
+
+/* Icon buttons inside builder rows are squares of the small control height, as the row's
+   other controls are. */
+.shared-builder-row-ctl .btn--icon,
+.shared-builder-row .btn--icon {
+    width: var(--ctl-height-sm);
+    height: var(--ctl-height-sm);
+}
+
+.shared-builder-row .btn--icon[data-action="toggle-pin"] {
+    margin-right: var(--space-4);
+}
+
+.shared-builder-enabled-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+    flex-shrink: 0;
+}
+
+/* This overrides the global custom checkbox and uses native rendering with the
+   accent color. */
+input.shared-builder-enabled-check {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+    appearance: auto;
+    accent-color: var(--ctl-check-accent);
+}
+
+.shared-builder-row-num {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+/* Row action buttons (remove / add) */
+.shared-builder-row-action {
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    font-size: var(--text-lg);
+    padding: 0;
+    width: var(--ctl-height-sm);
+    height: var(--ctl-height-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-lg);
+    transition: background 0.12s ease, color 0.12s ease;
+    line-height: 1;
+}
+
+.shared-builder-row-actions {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+}
+
+.shared-builder-row-remove:hover,
+.shared-builder-row-remove:focus-visible {
+    background: var(--danger-bg-hover);
+    color: var(--danger-icon);
+}
+
+.shared-builder-row-add:hover,
+.shared-builder-row-add:focus-visible {
+    background: var(--accent-bg-hover);
+    color: var(--accent-text);
+}
+
+.shared-builder-row-duplicate:hover,
+.shared-builder-row-duplicate:focus-visible {
+    background: var(--accent-bg-hover);
+    color: var(--accent-text);
+}
+
+/* Row insert flash */
+@keyframes builder-row-flash {
+    0% {
+        box-shadow: inset 0 0 0 999px var(--accent-bg);
+    }
+    50% {
+        box-shadow: inset 0 0 0 999px var(--accent-bg);
+    }
+    100% {
+        box-shadow: inset 0 0 0 999px transparent;
+    }
+}
+
+.shared-builder-row--flash {
+    animation: builder-row-flash 2s ease-out;
+}
+
+/* Value cell */
+.shared-builder-value-cell {
+    min-width: 0;
+    padding-right: var(--space-4);
+}
+
+.shared-builder-value-cell--token {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* A date rule's value holds its calendar button on the same line, and its helper opens in a popover. */
+.shared-builder-value-cell--date {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.shared-builder-value-cell--date > [data-role="value-tokens"] {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* A token being edited in a builder dialog keeps the token's own frame. */
+.shared-builder-modal-dialog .token-field-edit:focus {
+    border: none;
+    box-shadow: none;
+}
+
+.shared-builder-io-textarea {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 120px;
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    background: var(--ctl-bg);
+    color: var(--ctl-text);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+    padding: var(--ctl-padding-y) var(--ctl-padding-x);
+    resize: vertical;
+    line-height: 1.45;
+    outline: none;
+}
+
+.shared-builder-io-textarea:focus {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+.shared-builder-io-status {
+    margin-top: var(--space-5);
+}
+
+/* Mode/view switching via data-view attribute */
+/* Default-only regions: hidden when data-view is anything but "default" */
+.shared-builder-modal:not([data-view="default"]) .shared-builder-default-only {
+    display: none;
+}
+
+/* Each of the other views pins its own footer, which the same rule hides outside it. One
+   attribute change swaps the footers, so no frame shows both or neither. */
+.shared-builder-modal:not([data-view="export"]) .shared-builder-export-only,
+.shared-builder-modal:not([data-view="import"]) .shared-builder-import-only,
+.shared-builder-modal:not([data-view="merge"]) .shared-builder-merge-only,
+.shared-builder-modal:not([data-view="templates"]) .shared-builder-templates-only {
+    display: none;
+}
+
+/* Mode regions: hidden by default, shown only when data-view matches */
+.shared-builder-export,
+.shared-builder-import,
+.shared-builder-merge,
+.shared-builder-templates {
+    display: none;
+    flex-direction: column;
+    gap: var(--space-5);
+    flex: 1;
+    min-height: 0;
+}
+
+.shared-builder-modal[data-view="export"] .shared-builder-export,
+.shared-builder-modal[data-view="import"] .shared-builder-import,
+.shared-builder-modal[data-view="merge"] .shared-builder-merge,
+.shared-builder-modal[data-view="templates"] .shared-builder-templates {
+    display: flex;
+}
+
+/* The templates, merge, and review views get extra width for the split pane */
+.shared-builder-modal[data-view="merge"] .shared-builder-modal-dialog,
+.shared-builder-modal[data-view="review"] .shared-builder-modal-dialog,
+.shared-builder-modal[data-view="templates"] .shared-builder-modal-dialog {
+    width: min(98vw, calc(var(--modal-builder) + 200px));
+    height: 80vh;
+}
+
+.shared-builder-modal[data-view="merge"] .shared-builder-body,
+.shared-builder-modal[data-view="review"] .shared-builder-body,
+.shared-builder-modal[data-view="templates"] .shared-builder-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* The preset browser draws its own edges, from the dialog's sides. */
+.shared-builder-modal[data-view="templates"] .shared-builder-body {
+    padding: 0;
+}
+
+/* Export / Import mode shared layout */
+.shared-builder-io-region-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-3);
+    font-size: var(--text-base);
+    color: var(--text-emphasis);
+}
+
+.shared-builder-io-region-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+/* "Load from file…" + the name of whatever was loaded, above the paste box. */
+.shared-builder-io-file-tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.shared-builder-io-file-name {
+    font-size: var(--text-sm);
+    color: var(--text);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Hamburger (☰) menu */
+.shared-builder-hamburger-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.shared-builder-hamburger-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    border-radius: var(--radius-md);
+    font-size: var(--text-base);
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+    flex-shrink: 0;
+    height: var(--ctl-height-sm);
+}
+
+.shared-builder-hamburger-btn:hover,
+.shared-builder-hamburger-btn:focus-visible {
+    background: var(--ctl-bg-hover);
+    color: var(--text-emphasis);
+}
+
+/* A bare icon button. Without this it falls back to the user agent's focus ring,
+   which is a thick dark outline that reads as a border. .modal-close:focus-visible
+   carries the same rule. */
+.shared-builder-hamburger-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+/* The Templates view's footer keeps its status, switch, and buttons on one line. A long status
+   takes the room that is left and wraps there, so it never pushes a button off the line. */
+.modal-footer__actions.shared-builder-templates-actions {
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.shared-builder-templates-actions > .inline-status {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.shared-builder-templates-layout {
+    display: flex;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.shared-builder-templates-list {
+    flex: 0 0 clamp(206px, 20vw, 240px);
+    min-height: 0;
+    background: var(--bg-elevated);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.shared-builder-templates-list .shared-builder-io-region-header,
+.shared-builder-templates-preview .shared-builder-io-region-header {
+    padding: var(--space-5) var(--space-6);
+    margin-bottom: 0;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.shared-builder-templates-list-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding: var(--space-4);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+.shared-builder-templates-controls {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.shared-builder-templates-category-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+}
+
+.shared-builder-templates-category {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: var(--space-4);
+    padding: var(--space-9) var(--space-4) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.shared-builder-templates-category:first-child {
+    padding-top: var(--space-4);
+}
+
+.shared-builder-templates-category::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+.shared-builder-templates-details {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.shared-builder-templates-details p {
+    margin: var(--space-2) 0 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    font-weight: 400;
+}
+
+.shared-builder-templates-details p:empty {
+    display: none;
+}
+
+.shared-builder-templates-preview {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* The scroller. It does not carry `inert`, because that attribute removes its whole
+   subtree from hit-testing, so an inert scroll box can be neither wheeled nor have
+   its scrollbar dragged. A tall template such as Language Flags drew a scrollbar
+   that did nothing. The read-only treatment lives one level in, on
+   .shared-builder-templates-preview-inner. */
+.shared-builder-templates-preview-rows {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--space-5);
+}
+
+/* The transparent veil blocks pointer interaction without fading the preview.
+   Inert blocks keyboard interaction. The veil covers all rows below the fold, and the preview
+   isolates its layers, so the veil's z-index covers the preview's rows and nothing outside it. */
+.shared-builder-templates-preview-inner {
+    position: relative;
+    isolation: isolate;
+    /* A row's frame is as wide as the row, where the pane is narrower and scrolls. */
+    min-width: min-content;
+}
+
+.shared-builder-templates-preview-inner::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: transparent;
+    cursor: default;
+}
+
+/* Template list items */
+.shared-builder-templates-choice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    flex: 0 0 auto;
+    border-radius: var(--radius-lg);
+    transition: background 0.1s;
+}
+
+.shared-builder-templates-choice--multiple {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-left: var(--space-4);
+}
+
+.shared-builder-templates-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex: 0 0 auto;
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text-emphasis);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    text-align: left;
+    cursor: pointer;
+    font-size: var(--text-sm);
+}
+
+/* An online preset's row, whose maker stands under its name. */
+.shared-builder-templates-item--stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+}
+
+.shared-builder-templates-choice:hover {
+    background: var(--bg-hover);
+}
+
+/* The previewed template's row, and in multiple selection each checked row. The previewed
+   row adds the gold bar of a selected section nav item, and a checked row has its check mark. */
+.shared-builder-templates-choice.is-selected,
+.shared-builder-templates-choice.is-checked {
+    background: var(--bg-selected);
+}
+
+.shared-builder-templates-choice:is(.is-selected, .is-checked):hover {
+    background: var(--bg-selected-hover);
+}
+
+.shared-builder-templates-choice.is-selected {
+    box-shadow: inset 3px 0 0 var(--accent2);
+}
+
+.shared-builder-templates-item--selected {
+    color: var(--accent-text);
+}
+
+/* The whole name shows, on as many lines as it takes. */
+.shared-builder-templates-item-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.shared-builder-templates-category-control[hidden],
+.shared-builder-templates-preview > [hidden] {
+    display: none;
+}
+
+/* Where the preset a builder edits came from. */
+.shared-builder-source {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    color: var(--text);
+    font-size: var(--text-caption);
+    overflow-wrap: anywhere;
+}
+
+.shared-builder-source[hidden] {
+    display: none;
+}
+
+.shared-builder-divider {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: var(--space-1) 0;
+    color: var(--accent-text);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+}
+
+/* The rule's own `display: flex` outranks the browser's bare `[hidden]`, so a divider hidden with
+   the attribute, as the connection dialog's is for a connection with an API key alone, would stay
+   on screen. */
+.shared-builder-divider[hidden] {
+    display: none;
+}
+
+.shared-builder-divider::before,
+.shared-builder-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--accent-border);
+}
+
+/* The divider between two ways of doing one thing, such as a media server's sign-in and its API
+   key, keeps a little more room from the text above and below it than a builder's rows need. */
+.shared-builder-divider--between {
+    margin: var(--space-3) 0;
+}
+
+/* A narrow window gives its height to the rows. A row of two lines shows a value's format hint
+   while the value has the focus, and `aria-describedby` names it to a screen reader always. */
+@media (width < 960px) {
+    .shared-builder-modal-dialog .shared-builder-body {
+        padding: var(--space-3) var(--space-8);
+    }
+
+    .shared-builder-default-only .shared-builder-header-panel {
+        padding: var(--space-3) var(--space-5);
+    }
+
+    .shared-builder-default-only .shared-builder-header-row--preset {
+        row-gap: var(--space-3);
+    }
+
+    .shared-builder-fold > .shared-builder-rows {
+        margin-top: var(--space-3);
+    }
+}
+
+@media (width < 1200px) {
+    .shared-builder-fold .shared-builder-value-cell {
+        padding-right: 0;
+    }
+
+    .shared-builder-fold .shared-builder-value-cell:not(:focus-within) > .field-help {
+        display: none;
+    }
+}

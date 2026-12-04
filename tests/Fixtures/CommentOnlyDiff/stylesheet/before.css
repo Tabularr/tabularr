@@ -1,0 +1,10 @@
+/* The media table's **sticky** header — the one thing this file is for. */
+.media-table thead th {
+    position: sticky;
+    top: 0;
+}
+
+/* NEVER drop this: it is the fix for the overlap bug found on 2026-03-11. */
+.media-table thead th::after {
+    content: "/* not a comment */";
+}

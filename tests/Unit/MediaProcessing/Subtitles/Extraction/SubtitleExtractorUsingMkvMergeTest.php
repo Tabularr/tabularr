@@ -1,0 +1,361 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Subtitles\Extraction;
+
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Extraction\SubtitleExtractorUsingMkvMerge;
+use App\MediaProcessing\Subtitles\SubtitleCleanerFileData;
+use App\MediaProcessing\Subtitles\SubtitleFile;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+use App\MediaProcessing\Subtitles\SubtitleTrack;
+use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Constraint\Callback;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\ToolPaths;
+
+#[AllowMockObjectsWithoutExpectations]
+final class SubtitleExtractorUsingMkvMergeTest extends TestCase
+{
+    /** @var ResultHandler&Stub */
+    private ResultHandler $resultHandler;
+
+    /** @var SubtitleHelper&MockObject */
+    private SubtitleHelper $subtitleHelper;
+
+    /** @var CommandRunner&MockObject */
+    private CommandRunner $execCommand;
+
+    private SubtitleExtractorUsingMkvMerge $extractor;
+
+    protected function setUp(): void
+    {
+        $this->resultHandler = self::createStub(ResultHandler::class);
+        $this->subtitleHelper = $this->createMock(SubtitleHelper::class);
+        $this->execCommand = $this->createMock(CommandRunner::class);
+        $this->extractor = new SubtitleExtractorUsingMkvMerge(
+            $this->resultHandler,
+            $this->subtitleHelper,
+            $this->execCommand,
+            ToolPaths::offPath(),
+        );
+    }
+
+    // Empty tracks
+
+    public function testExtractReturnsFailureForEmptyTracks(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $tracks = new SubtitleTrackCollection([]);
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, $tracks);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertTrue($result->isInvalidArgumentFailure());
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['S_TEXT/UTF8', 'This usually indicates a damaged file structure. The file will not be processed further.'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['D_WEBVTT/SUBTITLES', 'Error during demuxing: Input/output error'])]
+    public function testASourceThatCouldNotBeReadToItsEndIsAFailure(string $codec, string $output): void
+    {
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+        $this->execCommand->method('run')->willReturn(Result::success());
+        $this->execCommand->method('output')->willReturn($output);
+        $this->subtitleHelper->expects($this->once())->method('deleteTempFiles');
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, new SubtitleTrackCollection([$this->createTrack(1, $codec, '/tmp/sub')]));
+
+        $this->assertTrue($result->isFailure());
+        $this->assertStringContainsString('could not be read to its end', $result->getMessage());
+    }
+
+    // WebVTT codec routes to ffmpeg path
+
+    public function testExtractUsesFfmpegPathForWebVttCodec(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mp4');
+
+        $track = $this->createTrack(1, 'D_WEBVTT/SUBTITLES', '/tmp/sub.vtt');
+        $tracks = new SubtitleTrackCollection([$track]);
+
+        // ffmpeg path includes -map 0:s:... option, not mkvextract
+        $this->execCommand->expects($this->once())->method('run')
+            ->with($this->commandRunning('ffmpeg'))
+            ->willReturn(Result::success());
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, $tracks);
+
+        $this->assertTrue($result->isSuccess());
+    }
+
+    // Non-WebVTT codec routes to mkvextract path
+
+    public function testExtractUsesMkvExtractPathForNonWebVttCodec(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $track = $this->createTrack(1, 'S_TEXT/UTF8', '/tmp/sub.srt');
+        $tracks = new SubtitleTrackCollection([$track]);
+
+        $this->execCommand->expects($this->once())->method('run')
+            ->with($this->commandRunning('mkvextract'))
+            ->willReturn(Result::success());
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, $tracks);
+
+        $this->assertTrue($result->isSuccess());
+    }
+
+    // execCommand failure
+
+    public function testExtractReturnsFailureWhenExecFails(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $track = $this->createTrack(1, 'S_TEXT/UTF8', '/tmp/sub.srt');
+        $tracks = new SubtitleTrackCollection([$track]);
+
+        $this->execCommand->expects($this->once())->method('run')
+            ->willReturn(Result::commandFailure('extraction error'));
+        $this->execCommand->method('output')->willReturn('Error output');
+
+        $this->subtitleHelper->expects($this->once())->method('deleteTempFiles');
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, $tracks);
+
+        $this->assertTrue($result->isFailure());
+        $this->assertTrue($result->isCommandFailure());
+    }
+
+    // The argv, whole
+
+    /**
+     * mkvextract's argv, asserted as one list.
+     *
+     * `<id>:<path>` is a single argument built from three fragments, and every
+     * `ConcatOperandRemoval`/`Concat` mutant of it. `':' . $path`, `$id . ':'`,
+     * `$id . $path`. Survived a `program() === 'mkvextract'` check, which is all this
+     * file used to claim about the command.
+     */
+    public function testMkvExtractArgvNamesEachTrackByIdAndDestination(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $tracks = new SubtitleTrackCollection([
+            $this->createTrack(2, 'S_TEXT/UTF8', '/tmp/sub_en.srt'),
+            $this->createTrack(4, 'S_TEXT/ASS', '/tmp/sub_de.ass'),
+        ]);
+
+        $argv = $this->captureArgv($taskRunFile, $tracks);
+
+        $this->assertSame([
+            'mkvextract',
+            'tracks', '/media/video.mkv',
+            '2:/tmp/sub_en.srt',
+            '4:/tmp/sub_de.ass',
+        ], $argv);
+    }
+
+    /**
+     * The ffmpeg fallback addresses the stream by the track's own id.
+     *
+     * These tracks carry mkvmerge's container-global track id, and on Matroska that id IS
+     * ffmpeg's absolute stream index. Measured on a three-subtitle file whose subtitles
+     * are ids 2/3/4: `-map 0:3` yields the same track `mkvextract tracks 3:` does. Reading
+     * the loop position instead made the selector mean "the Nth subtitle stream", which is
+     * a different number the moment the collection has been filtered.
+     */
+    public function testFfmpegFallbackArgvMapsTheStreamTheTrackNames(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $tracks = new SubtitleTrackCollection([
+            $this->createTrack(2, 'D_WEBVTT/SUBTITLES', '/tmp/sub_en.vtt'),
+            $this->createTrack(4, 'D_WEBVTT/SUBTITLES', '/tmp/sub_de.vtt'),
+        ]);
+
+        $argv = $this->captureArgv($taskRunFile, $tracks);
+
+        $this->assertSame([
+            'ffmpeg',
+            '-y', '-i', '/media/video.mkv',
+            '-map', '0:2', '-c:s', 'copy', '/tmp/sub_en.vtt',
+            '-map', '0:4', '-c:s', 'copy', '/tmp/sub_de.vtt',
+        ], $argv);
+    }
+
+    /**
+     * The regression: `ExtractSubtitles` filters by language before extracting, and
+     * `SubtitleTrackCollection::filter()` reindexes. Position 0 then addressed the file's
+     * first subtitle stream while the filename said the third one's language.
+     */
+    public function testFfmpegFallbackArgvSurvivesAFilteredCollection(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $all = new SubtitleTrackCollection([
+            $this->createTrack(2, 'D_WEBVTT/SUBTITLES', '/tmp/sub_en.vtt', 'en'),
+            $this->createTrack(3, 'D_WEBVTT/SUBTITLES', '/tmp/sub_de.vtt', 'de'),
+            $this->createTrack(4, 'D_WEBVTT/SUBTITLES', '/tmp/sub_fr.vtt', 'fr'),
+        ]);
+        $french = $all->filter(static fn(SubtitleTrack $t): bool => $t->getLanguage() === 'fr');
+
+        $argv = $this->captureArgv($taskRunFile, $french);
+
+        $this->assertSame([
+            'ffmpeg',
+            '-y', '-i', '/media/video.mkv',
+            '-map', '0:4', '-c:s', 'copy', '/tmp/sub_fr.vtt',
+        ], $argv);
+    }
+
+    /**
+     * A mixed collection runs mkvextract over the non-WebVTT tracks and ffmpeg over the
+     * WebVTT ones. ffmpeg has no VobSub muxer, so routing the whole collection through it
+     * failed every extraction that also held an `.idx` track.
+     */
+    public function testAMixedCollectionRunsEachToolOverItsOwnTracks(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $tracks = new SubtitleTrackCollection([
+            $this->createTrack(2, 'S_VOBSUB', '/tmp/sub_en.idx'),
+            $this->createTrack(3, 'D_WEBVTT/SUBTITLES', '/tmp/sub_de.vtt'),
+            $this->createTrack(4, 'S_TEXT/UTF8', '/tmp/sub_fr.srt'),
+        ]);
+
+        $argvs = [];
+        $this->execCommand->expects($this->exactly(2))->method('run')
+            ->willReturnCallback(function (CommandLine $command) use (&$argvs): Result {
+                $argvs[] = $command->argv();
+                return Result::success();
+            });
+
+        $this->assertTrue($this->extractor->extractSubtitles($taskRunFile, $tracks)->isSuccess());
+        $this->assertSame([
+            [
+                'mkvextract',
+                'tracks', '/media/video.mkv',
+                '2:/tmp/sub_en.idx',
+                '4:/tmp/sub_fr.srt',
+            ],
+            [
+                'ffmpeg',
+                '-y', '-i', '/media/video.mkv',
+                '-map', '0:3', '-c:s', 'copy', '/tmp/sub_de.vtt',
+            ],
+        ], $argvs);
+    }
+
+    /** A failed first tool stops the second and removes every track's temp file. */
+    public function testAMixedCollectionStopsAfterTheFirstFailure(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $tracks = new SubtitleTrackCollection([
+            $this->createTrack(2, 'S_TEXT/UTF8', '/tmp/sub_en.srt'),
+            $this->createTrack(3, 'D_WEBVTT/SUBTITLES', '/tmp/sub_de.vtt'),
+        ]);
+
+        $this->execCommand->expects($this->once())->method('run')
+            ->with($this->commandRunning('mkvextract'))
+            ->willReturn(Result::commandFailure('boom'));
+        $this->execCommand->method('output')->willReturn('mkvextract said no');
+        $this->subtitleHelper->expects($this->once())->method('deleteTempFiles')
+            ->with($taskRunFile, $tracks);
+
+        $this->assertTrue($this->extractor->extractSubtitles($taskRunFile, $tracks)->isCommandFailure());
+    }
+
+    public function testFfmpegFallbackFailureDeletesTempFiles(): void
+    {
+        /** @var TaskRunFile&MockObject $taskRunFile */
+        $taskRunFile = self::createStub(TaskRunFile::class);
+        $taskRunFile->method('getRealPath')->willReturn('/media/video.mkv');
+
+        $tracks = new SubtitleTrackCollection([
+            $this->createTrack(2, 'D_WEBVTT/SUBTITLES', '/tmp/sub.vtt'),
+        ]);
+
+        $this->execCommand->method('run')->willReturn(Result::commandFailure('boom'));
+        $this->execCommand->method('output')->willReturn('ffmpeg said no');
+        $this->subtitleHelper->expects($this->once())->method('deleteTempFiles')
+            ->with($taskRunFile, $tracks);
+
+        $result = $this->extractor->extractSubtitles($taskRunFile, $tracks);
+
+        $this->assertTrue($result->isCommandFailure());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function captureArgv(TaskRunFile $taskRunFile, SubtitleTrackCollection $tracks): array
+    {
+        $argv = [];
+        $this->execCommand->expects($this->once())->method('run')
+            ->willReturnCallback(function (CommandLine $command) use (&$argv): Result {
+                $argv = $command->argv();
+                return Result::success();
+            });
+
+        $this->assertTrue($this->extractor->extractSubtitles($taskRunFile, $tracks)->isSuccess());
+
+        return $argv;
+    }
+
+    // Helpers
+
+    private function createTrack(int $id, string $codecId, string $subtitlePath, string $language = ''): SubtitleTrack
+    {
+        $track = new SubtitleTrack();
+        $track->setId($id);
+        $track->setCodecId($codecId);
+        $track->setLanguage($language);
+        $track->setSubtitleFile(new SubtitleFile($subtitlePath, new SubtitleCleanerFileData()));
+        return $track;
+    }
+
+    /**
+     * Matches a {@see CommandLine} whose program is $tool.
+     *
+     * Replaces `stringContains('mkvextract')` on the command string, which could no
+     * longer apply (the argument is a CommandLine) and was also the weaker claim: it
+     * matched the name appearing anywhere at all, including inside a file path.
+     *
+     * @return Callback<CommandLine>
+     */
+    private function commandRunning(string $tool): Callback
+    {
+        return self::callback(
+            static fn(CommandLine $command): bool => $command->program() === $tool,
+        );
+    }
+
+}

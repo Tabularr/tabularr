@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Writes site/data/app-names.json, the app's names a website page references by id.
+ *
+ * A page writes `{setting:library_read_only}`, `{task:180b9ff0}` or `{page:Settings.General}`,
+ * and the site renders the name this file holds, with the app's icon for a page or a task. A
+ * page's `help` header names a page by its id in the file's `help_pages`, a dialog in `dialogs`
+ * and a subject in `subjects`. Run this after renaming a setting, a task, a page, a button or a
+ * menu item, and commit the result. `SiteAppNamesTest` builds the file in memory and compares
+ * it, so a stale copy fails the build.
+ *
+ *     php tools/export-site-names.php
+ */
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+use App\Connections\Registry\ConnectionTypes;
+use App\Kernel\Definitions\ConnectionsDefinitions;
+use App\Tasks\Execution\TaskRegistry;
+use App\Web\Config\AppDestination;
+use App\Web\Config\Icon;
+use App\Web\Config\SettingsDestination;
+use App\Web\Help\HelpDialog;
+use App\Web\Help\HelpSubject;
+use App\Web\Help\HelpTopic;
+use App\Web\Services\SettingsSearchIndex;
+use Site\Content\OtherControls;
+use Site\Content\UiControls;
+
+/**
+ * The names file's contents: every setting a settings page shows, every task, page, dialog and subject.
+ *
+ * A setting carries its label, the page it is on and its description, and a task its name
+ * and description, so a changed description lists the pages that cover it. A page and a task
+ * carry the glyph the app draws for them. A dialog carries its title and a subject its name,
+ * for the `help` header that claims it. `help_pages` lists the pages whose header draws a help
+ * button, the only pages a `help` header may claim. `icons` maps each solid `Icon` case to its
+ * glyph, which a menu group's `icon` header names. `buttons` and `menu_items` list the names the
+ * app draws as a button and as a menu item, as `UiControls` reads them, `button_icons` the
+ * glyph of each button the app draws as an icon alone, and `other_controls` the controls that
+ * `OtherControls` lists, because the app's code does not hold them as a whole string.
+ *
+ * @return array{settings: array<string, array{label: string, page: string, description: string}>, tasks: array<string, array{label: string, description: string, icon: string}>, pages: array<string, array{label: string, icon: string}>, help_pages: array<string, array{label: string}>, dialogs: array<string, array{label: string}>, subjects: array<string, array{label: string}>, icons: array<string, string>, buttons: list<string>, button_icons: array<string, string>, menu_items: list<string>, either_buttons: list<string>, other_controls: list<string>}
+ */
+function site_app_names(string $repository): array
+{
+    $settings = [];
+    $storedLabels = [];
+    foreach ((new SettingsSearchIndex($repository . '/src/Web/Views'))->entries() as $entry) {
+        // A section's own entry is keyed by its element id, which several pages share.
+        if ($entry->key === $entry->section && !$entry->isStored()) {
+            continue;
+        }
+        // Only a stored setting's name tells a button apart. An action row is named after its
+        // own button, and a shortcut after the command a button runs.
+        if ($entry->isStored()) {
+            $storedLabels[] = $entry->label;
+        }
+        $settings[$entry->key] ??= [
+            'label'       => $entry->label,
+            'page'        => HelpTopic::pageId(SettingsDestination::from($entry->page)),
+            'description' => $entry->description,
+        ];
+    }
+    ksort($settings);
+
+    $tasks = [];
+    foreach ((new TaskRegistry())->all() as $key => $definition) {
+        $tasks[$key] = [
+            'label'       => $definition->getLabel(),
+            'description' => $definition->getDescription(),
+            'icon'        => $definition->getIcon(),
+        ];
+    }
+    ksort($tasks);
+
+    $pages = [];
+    foreach (SettingsDestination::cases() as $destination) {
+        $pages[HelpTopic::pageId($destination)] = [
+            'label' => $destination === SettingsDestination::Index ? 'Settings' : 'Settings → ' . $destination->label(),
+            'icon'  => $destination->icon()->glyph(),
+        ];
+    }
+    foreach (AppDestination::cases() as $destination) {
+        $pages[HelpTopic::pageId($destination)] = ['label' => $destination->label(), 'icon' => $destination->icon()->glyph()];
+    }
+    $pages[HelpTopic::MEDIA_TABLE] = ['label' => HelpTopic::MEDIA_TABLE_LABEL, 'icon' => HelpTopic::MEDIA_TABLE_ICON->glyph()];
+    ksort($pages);
+
+    $dialogs = [];
+    foreach (HelpDialog::cases() as $dialog) {
+        $dialogs[$dialog->value] = ['label' => $dialog->title()];
+    }
+    ksort($dialogs);
+
+    $helpPages = [];
+    foreach (HelpTopic::buttonPages() as $id => $label) {
+        $helpPages[$id] = ['label' => $label];
+    }
+    ksort($helpPages);
+
+    $subjects = [];
+    foreach (HelpSubject::cases() as $subject) {
+        $subjects[$subject->value] = ['label' => $subject->title()];
+    }
+    ksort($subjects);
+
+    $icons = [];
+    foreach (Icon::cases() as $icon) {
+        if ($icon->style() === 'fa-solid') {
+            $icons[$icon->value] = $icon->glyph();
+        }
+    }
+    ksort($icons);
+
+    $glyphs = [];
+    foreach (Icon::cases() as $icon) {
+        if ($icon->style() === 'fa-solid') {
+            $glyphs[$icon->name] = $icon->glyph();
+        }
+    }
+    $controls = UiControls::fromRepository($repository, $storedLabels, $glyphs, array_map(static fn(array $page): string => $page['label'], array_values($pages)));
+
+    return [
+        'settings'   => $settings,
+        'tasks'      => $tasks,
+        'pages'      => $pages,
+        'help_pages' => $helpPages,
+        'dialogs'    => $dialogs,
+        'subjects'   => $subjects,
+        'icons'      => $icons,
+        'buttons'      => $controls->buttons,
+        'button_icons' => $controls->iconButtons,
+        'menu_items'   => $controls->menuItems,
+        'either_buttons' => $controls->eitherButtons,
+        'other_controls' => array_keys(OtherControls::NAMES),
+    ];
+}
+
+/**
+ * The file's bytes: pretty JSON with LF endings and a final newline.
+ */
+function site_app_names_json(string $repository): string
+{
+    return json_encode(
+        site_app_names($repository),
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+    ) . "\n";
+}
+
+$invokedAs = $_SERVER['argv'] ?? [];
+$isDirectRun = PHP_SAPI === 'cli'
+    && is_array($invokedAs)
+    && isset($invokedAs[0])
+    && is_string($invokedAs[0])
+    && realpath($invokedAs[0]) === realpath(__FILE__);
+
+if ($isDirectRun) {
+    // This script boots no container, so it installs the connection types Bootstrap would.
+    ConnectionTypes::install(ConnectionsDefinitions::MODULES);
+    $repository = dirname(__DIR__);
+    $target     = $repository . '/site/data/app-names.json';
+    if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0o777, true) && !is_dir(dirname($target))) {
+        fwrite(STDERR, "Failed to create site/data\n");
+        exit(1);
+    }
+
+    $names = site_app_names($repository);
+    $bytes = file_put_contents($target, site_app_names_json($repository));
+    if ($bytes === false) {
+        fwrite(STDERR, "Failed to write {$target}\n");
+        exit(1);
+    }
+
+    printf(
+        "Wrote %d settings, %d tasks, %d pages, %d help pages, %d dialogs, %d subjects, %d icons, %d buttons and %d menu items to site/data/app-names.json (%d bytes)\n",
+        count($names['settings']),
+        count($names['tasks']),
+        count($names['pages']),
+        count($names['help_pages']),
+        count($names['dialogs']),
+        count($names['subjects']),
+        count($names['icons']),
+        count($names['buttons']),
+        count($names['menu_items']),
+        $bytes,
+    );
+}

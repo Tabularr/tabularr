@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Bitrate Colors",
+  "category": "Files",
+  "description": "Colors each overall bitrate by range.",
+  "keywords": [
+    "bandwidth",
+    "compression",
+    "quality"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "br_20",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "20000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "br_8",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "8000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "br_low",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "overall_bit_rate"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "2000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      }
+    ]
+  }
+}

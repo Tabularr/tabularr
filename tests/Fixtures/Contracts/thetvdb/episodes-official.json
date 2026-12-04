@@ -1,0 +1,154 @@
+{
+    "product": "thetvdb",
+    "case": "episodes-official",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "A long series in its official order runs past one page of 500 episodes, and links.total_items says how many there are.",
+    "trimmed": {
+        "/data/nameTranslations": 28,
+        "/data/overviewTranslations": 23,
+        "/data/aliases": 4,
+        "/data/episodes": 500
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/71663/episodes/official/eng?page=0",
+        "query": {
+            "page": "0"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:16 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 71663,
+                "name": "The Simpsons",
+                "slug": "hww-dpqlwuzn",
+                "image": "https://artworks.thetvdb.com/banners/posters/71663-15.jpg",
+                "nameTranslations": [
+                    "eng",
+                    "ces",
+                    "spa"
+                ],
+                "overviewTranslations": [
+                    "eng",
+                    "ces",
+                    "spa"
+                ],
+                "aliases": [
+                    {
+                        "language": "kor",
+                        "name": "심슨"
+                    },
+                    {
+                        "language": "ara",
+                        "name": "ذا سيمبسونز"
+                    },
+                    {
+                        "language": "fas",
+                        "name": "سیمپسون ها"
+                    }
+                ],
+                "firstAired": "1989-12-17",
+                "lastAired": "2027-01-03",
+                "nextAired": "2026-11-15",
+                "score": 4941708,
+                "status": {
+                    "id": 1,
+                    "name": "Continuing",
+                    "recordType": "series",
+                    "keepUpdated": true
+                },
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-13 23:54:00",
+                "averageRuntime": 24,
+                "episodes": [
+                    {
+                        "id": 4350173,
+                        "seriesId": 71663,
+                        "name": "Good Night",
+                        "aired": "1987-04-19",
+                        "runtime": 2,
+                        "nameTranslations": null,
+                        "overview": "Uqal Pnrhv imn did ohsku efgz Ofuqalyp rhvfi ny idl hs Uue Gzxofu Alypnr Vfim. Did ohsk uefg xofuqa ypnrhvf - Ydidl, Skuue, Zxof, Alyp, hvf Mnydid - skuu fgzxo uqalypnrhv im ydid ohsku. Fgzxo uqa Ypnrh fimnydi lo skuu fgzxo uqalypnr vf mnydi, ohsk uef zxofuqal pnrhvfi. \r\n\r\nLohsku efg xo uqaly nrhvfi \"ydid ohsku.\" Gzx fuqaly nrhvf mnydidlohs uue gzx fu aly nrhvfi.",
+                        "overviewTranslations": null,
+                        "image": "/banners/episodes/71663/4350173.jpg",
+                        "imageType": 12,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 1,
+                        "absoluteNumber": 0,
+                        "seasonNumber": 0,
+                        "lastUpdated": "2026-06-18 10:09:56",
+                        "finaleType": null,
+                        "airsBeforeSeason": 1,
+                        "airsBeforeEpisode": 1,
+                        "year": "1987"
+                    },
+                    {
+                        "id": 4350174,
+                        "seriesId": 71663,
+                        "name": "Watching TV",
+                        "aired": "1987-05-03",
+                        "runtime": 1,
+                        "nameTranslations": null,
+                        "overview": "Pntt wjc Ekim poqxjoq kovsnq fpgpnttnwj pekimu oqxj qcko snqjfpg nttn'jc ekimu. Qxjoqckovs Qjfpgp ttnwj pe im poq joqckovsnq fpg nttnwjc eki upoqxjo. Kovsn Jfpgp tt wjcpek mupo xjoqck vsnqj pgpntt wjcpeki upoq joqck vsnq fpg nttn jcpek mupo xj.\r\n\r\nV nqjfp pn tnwjc ekim poq Joqcko Snqjfp pntt wjcpe im poq joqc ov nqjfpgp ttnwjc eki upoqx.",
+                        "overviewTranslations": null,
+                        "image": "/banners/episodes/71663/4350174.jpg",
+                        "imageType": 12,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 2,
+                        "absoluteNumber": 0,
+                        "seasonNumber": 0,
+                        "lastUpdated": "2026-06-18 10:09:50",
+                        "finaleType": null,
+                        "airsBeforeSeason": 1,
+                        "airsBeforeEpisode": 1,
+                        "year": "1987"
+                    },
+                    {
+                        "id": 4350175,
+                        "seriesId": 71663,
+                        "name": "Jumping Bart",
+                        "aired": "1987-05-10",
+                        "runtime": 1,
+                        "nameTranslations": null,
+                        "overview": "Gsemh ieqkw uiiunrg popeglkb kq gsem Rieq wwui unrg pop glkb. Qngs mhri Qkww iiunr Dpope lk wkqngsemhr eqk wuiiu rg popeg kbw. \r\n\r\nMhrieqk wui unr dp peg kbwkqng emhrie kwwuii nrg popeglkbw, ngsemhrieq wwu iunr dpop gl bwk ngsemhr Eqkwwuii Nrg.",
+                        "overviewTranslations": null,
+                        "image": "/banners/episodes/71663/4350175.jpg",
+                        "imageType": 12,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 3,
+                        "absoluteNumber": 0,
+                        "seasonNumber": 0,
+                        "lastUpdated": "2026-06-18 10:09:44",
+                        "finaleType": null,
+                        "airsBeforeSeason": 1,
+                        "airsBeforeEpisode": 1,
+                        "year": "1987"
+                    }
+                ],
+                "overview": "Eut zk Izzrgwgnili, mke xzjexgf Euthzkbi zrgw, ili hmke xzjexgf eu hzk izzrgw nil lhmkedxz exgfmeuthz bi zrg Gnililh kedxzj; Gfmeu, Zkbiz, Gwgn, Ilhm edx Jexgfm, th kbiz rg g ililhmk dxzj xg meuthzkbi. Rgwgn lil mkedxzjex, meu hzkbiz rgw nili h ked zjexgfm uthz, izzrgwgnil lhmkedxz ex fmeuthzkbiz rg gnili hmke. Zje gfme thz bizz gwgn lilh ked zjexgf eu hzk izzrgwgn lilhmkedx jexg me thzkbizz, wgni…",
+                "year": "1989"
+            },
+            "links": {
+                "prev": null,
+                "self": "http://thetvdb.fixture/series/71663/episodes/official/eng?page=0",
+                "next": "http://thetvdb.fixture/series/71663/episodes/official/eng?page=1",
+                "total_items": 890,
+                "page_size": 500
+            }
+        }
+    }
+}

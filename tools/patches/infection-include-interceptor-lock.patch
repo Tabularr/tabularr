@@ -1,0 +1,6 @@
+--- a/src/IncludeInterceptor.php
++++ b/src/IncludeInterceptor.php
+@@ -252,2 +252,2 @@
+-        return flock($this->fp, LOCK_SH);
++        return flock($this->fp, $operation);
+     }

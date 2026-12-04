@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Duration Colors",
+  "category": "Files",
+  "description": "Colors each duration by range.",
+  "keywords": [
+    "runtime",
+    "length",
+    "minutes"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "du_3h",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "duration"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "10800"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "du_90",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "duration"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "5400"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "du_short",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "duration"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "600"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      }
+    ]
+  }
+}

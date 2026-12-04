@@ -1,0 +1,56 @@
+/* The hidden line, `.hidden-line`: how many rows a list's filters hide and why, with Show All.
+   In a bar it takes the free width, and a row of its own where there is none.
+   `--row` takes that row and the end of it, after everything else in the bar, so nothing in
+   the bar moves. `--strip`
+   is a padded row under a bar, and `--place` stands where the rows would be while
+   every one of them is hidden. The markup comes from `App\Web\Presenters\HiddenLine` and
+   `app/hidden-line`. */
+
+.hidden-line {
+    display: flex;
+    flex: 100 1 320px;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-weight: 400;
+}
+
+/* A hidden line keeps its empty text where a screen reader finds it, because a live region is
+   read when its text changes and not when it appears. */
+.hidden-line[hidden] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.hidden-line > .btn {
+    flex-shrink: 0;
+}
+
+.hidden-line[hidden] > .btn {
+    display: none;
+}
+
+.hidden-line--row {
+    flex: 1 0 100%;
+    order: 1;
+    justify-content: flex-end;
+}
+
+.hidden-line--strip {
+    flex: none;
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.hidden-line--place {
+    display: block;
+    padding: var(--space-4) var(--space-6);
+    color: var(--text-muted);
+}

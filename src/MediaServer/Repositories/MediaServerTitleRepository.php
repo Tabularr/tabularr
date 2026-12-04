@@ -1,0 +1,477 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\Repositories;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SharedStrings;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqliteBinder;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqliteTransactionRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\UpsertChangeGuard;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
+use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerNfoEcho;
+use App\MediaServer\Support\MediaServerWinningRow;
+
+/**
+ * Writes and reads `mediaserver_titles`, one row per canonical title per media-server
+ * connection. docs/APP_COMPONENTS.md "Media-server satellite columns" lists the canonical
+ * unit of every column.
+ *
+ * @phpstan-type MediaServerShowOrder = array{episode_order: string|null, episode_order_group: string|null,
+ *     remote_episode_order: string|null, remote_episode_order_name: string|null, remote_episode_orders_json: string|null}
+ * @phpstan-type MediaServerTitleData = array{
+ *     remote_id: string, guid?: string|null, slug?: string|null,
+ *     remote_library_id?: string|null, library_type?: string|null,
+ *     tmdb_id?: int|null, tvdb_id?: int|null, imdb_id?: string|null,
+ *     tvmaze_id?: int|null,
+ *     title?: string|null, title_sort?: string|null, original_title?: string|null,
+ *     studio?: string|null, content_rating?: string|null, year?: int|null,
+ *     originally_available_at?: string|null, summary?: string|null, tagline?: string|null,
+ *     rating_critic?: float|null, rating_audience?: float|null,
+ *     rating_imdb?: float|null, rating_tmdb?: float|null,
+ *     rating_rt_critic?: int|null, rating_rt_audience?: int|null,
+ *     from_listing?: bool,
+ *     genres?: array<int, string>, labels?: array<int, string>|null, collections?: array<int, string>|null,
+ *     leaf_count?: int|null, child_count?: int|null, has_trailer?: bool|null,
+ *     artist_title?: string|null, artist_remote_id?: string|null,
+ *     remote_added_at?: string|null, remote_updated_at?: string|null,
+ *     artwork_flags?: int|null, keeps_episode_order?: bool, episode_order?: string|null,
+ *     episode_order_group?: string|null, remote_episode_order?: string|null,
+ *     remote_episode_order_name?: string|null, remote_episode_orders_json?: string|null
+ * }
+ */
+class MediaServerTitleRepository
+{
+    private readonly SqliteConnection $db;
+    private readonly SqliteStatementRunner $sqliteStatementRunner;
+    private readonly SqliteTransactionRunner $transactions;
+
+    public function __construct(
+        MainDatabase                     $mainDatabase,
+        SqliteRunnerFactory              $sqliteRunnerFactory,
+        private readonly LoggerInterface $logger,
+    ) {
+        $this->db = $mainDatabase->getDb();
+        $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * Upserts a mediaserver_titles row keyed on (connection_id, remote_id). A known guid
+     * under a new remote_id updates in place, which the caller handles by passing the
+     * remote_id it received, and guid drift is tolerated by overwriting guid.
+     *
+     * The overview is interned in `shared_strings` in the same transaction as the row. An
+     * existing row is written only when a value differs, and a written row and an unchanged
+     * one are both recorded in {@see MediaServerSeenRows}, as
+     * {@see MediaServerFileRepository::upsertFile()} says.
+     * With `$updates` false an existing row is left as it is and recorded the same way.
+     *
+     * @param MediaServerTitleData $data
+     * @return Result<int>
+     */
+    public function upsertTitle(int $connectionId, MediaServerService $service, ?int $mediaTitleId, array $data, string $now, bool $updates = true): Result
+    {
+        return $this->transactions->runSavepoint(
+            fn(): Result => $this->writeTitle($connectionId, $service, $mediaTitleId, $data, $now, $updates),
+            'upsertTitle',
+        );
+    }
+
+    /**
+     * @param MediaServerTitleData $data
+     * @return Result<int>
+     */
+    private function writeTitle(int $connectionId, MediaServerService $service, ?int $mediaTitleId, array $data, string $now, bool $updates): Result
+    {
+        $summaryId = SharedStrings::intern($this->sqliteStatementRunner, SharedStrings::KIND_OVERVIEW, $data['summary'] ?? null);
+        if ($summaryId->isFailure()) {
+            return $summaryId;
+        }
+
+        /* sql-identifier: titleUpdate() assigns literal column names */
+        $stmt = $this->db->prepare(
+            'INSERT INTO mediaserver_titles
+                (media_title_id, connection_id, service, remote_library_id, library_type, remote_id, guid, slug,
+                 tmdb_id, tvdb_id, imdb_id, tvmaze_id, title, title_sort, original_title, studio, content_rating, year,
+                 originally_available_at, summary_id, tagline, rating_critic, rating_audience, rating_imdb, rating_tmdb,
+                 rating_rt_critic, rating_rt_audience, genres_json, labels_json, collections_json, leaf_count, child_count, has_trailer,
+                 artist_title, artist_remote_id, artwork_flags, remote_added_at, remote_updated_at,
+                 episode_order, episode_order_group, remote_episode_order, remote_episode_order_name, remote_episode_orders_json, created_at, updated_at)
+             VALUES
+                (:media_title_id, :connection_id, :service, :remote_library_id, :library_type, :remote_id, :guid, :slug,
+                 :tmdb_id, :tvdb_id, :imdb_id, :tvmaze_id, :title, :title_sort, :original_title, :studio, :content_rating, :year,
+                 :originally_available_at, :summary_id, :tagline, :rating_critic, :rating_audience, :rating_imdb, :rating_tmdb,
+                 :rating_rt_critic, :rating_rt_audience, :genres, COALESCE(:labels, json_array()), COALESCE(:collections, json_array()), :leaf_count, :child_count, :has_trailer,
+                 :artist_title, :artist_remote_id, :artwork_flags, :remote_added_at, :remote_updated_at,
+                 :episode_order, :episode_order_group, :remote_episode_order, :remote_episode_order_name, :remote_episode_orders_json, :created_at, :updated_at)
+             ON CONFLICT(connection_id, remote_id) DO UPDATE ' . self::titleUpdate(),
+        );
+        if ($stmt === false) {
+            $this->logger->error('upsertTitle prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return Result::databaseFailure('upsertTitle prepare failed: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        SqliteBinder::bindIntOrNull($stmt, ':media_title_id', $mediaTitleId !== null && $mediaTitleId > 0 ? $mediaTitleId : null);
+        $stmt->bindValue(':connection_id', $connectionId, SQLITE3_INTEGER);
+        $stmt->bindValue(':service', $service->value, SQLITE3_TEXT);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_library_id', $data['remote_library_id'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':library_type', $data['library_type'] ?? null);
+        $stmt->bindValue(':remote_id', $data['remote_id'], SQLITE3_TEXT);
+        SqliteBinder::bindTextOrNull($stmt, ':guid', $data['guid'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':slug', $data['slug'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':tmdb_id', $data['tmdb_id'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':tvdb_id', $data['tvdb_id'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':imdb_id', $data['imdb_id'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':tvmaze_id', $data['tvmaze_id'] ?? null);
+        // An item fetched without its preferences says nothing about the show's order, so its
+        // row keeps the stored one.
+        $stmt->bindValue(':keeps_episode_order', ($data['keeps_episode_order'] ?? false) ? 1 : 0, SQLITE3_INTEGER);
+        SqliteBinder::bindTextOrNull($stmt, ':episode_order', $data['episode_order'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':episode_order_group', $data['episode_order_group'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_episode_order', $data['remote_episode_order'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_episode_order_name', $data['remote_episode_order_name'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_episode_orders_json', $data['remote_episode_orders_json'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':title', $data['title'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':title_sort', $data['title_sort'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':original_title', $data['original_title'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':studio', $data['studio'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':content_rating', $data['content_rating'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':year', $data['year'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':originally_available_at', $data['originally_available_at'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':summary_id', $summaryId->getValue());
+        SqliteBinder::bindTextOrNull($stmt, ':tagline', $data['tagline'] ?? null);
+        SqliteBinder::bindFloatOrNull($stmt, ':rating_critic', $data['rating_critic'] ?? null);
+        SqliteBinder::bindFloatOrNull($stmt, ':rating_audience', $data['rating_audience'] ?? null);
+        SqliteBinder::bindFloatOrNull($stmt, ':rating_imdb', $data['rating_imdb'] ?? null);
+        SqliteBinder::bindFloatOrNull($stmt, ':rating_tmdb', $data['rating_tmdb'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':rating_rt_critic', $data['rating_rt_critic'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':rating_rt_audience', $data['rating_rt_audience'] ?? null);
+        // A listing carries no provider ratings and only the first two genres, so a row
+        // written from one keeps the stored ratings and genres, as it keeps its labels, and
+        // the enrichment pass writes them.
+        $stmt->bindValue(':from_listing', ($data['from_listing'] ?? false) ? 1 : 0, SQLITE3_INTEGER);
+        $genresJson = Json::encodeDisplayValue(array_values($data['genres'] ?? []));
+        if ($genresJson === null) {
+            return Result::invalidJsonFailure('Could not encode mediaserver_titles.genres_json as JSON: ' . json_last_error_msg());
+        }
+
+        $stmt->bindValue(':genres', $genresJson, SQLITE3_TEXT);
+        // A null `labels` or `collections` keeps the stored list, because the Plex listing
+        // carries neither Label[] nor Collection[] and the enrichment pass writes them.
+        // Membership of a Plex label is read from here.
+        SqliteBinder::bindTextOrNull($stmt, ':labels', self::tagListOrKeep($data, 'labels'));
+        SqliteBinder::bindTextOrNull($stmt, ':collections', self::tagListOrKeep($data, 'collections'));
+        SqliteBinder::bindIntOrNull($stmt, ':leaf_count', $data['leaf_count'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':child_count', $data['child_count'] ?? null);
+        SqliteBinder::bindBoolAsIntOrNull($stmt, ':has_trailer', $data['has_trailer'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':artist_title', $data['artist_title'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':artist_remote_id', $data['artist_remote_id'] ?? null);
+        SqliteBinder::bindIntOrNull($stmt, ':artwork_flags', $data['artwork_flags'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_added_at', $data['remote_added_at'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_updated_at', $data['remote_updated_at'] ?? null);
+        $stmt->bindValue(':created_at', $now, SQLITE3_TEXT);
+        $stmt->bindValue(':updates', $updates ? 1 : 0, SQLITE3_INTEGER);
+        $stmt->bindValue(':updated_at', $now, SQLITE3_TEXT);
+
+        $result = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'upsertTitle', LogCategory::forClass(self::class));
+        if ($result->isFailure()) {
+            $this->logger->error('Failed upsertTitle: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return $result;
+        }
+        // A written row is recorded too, because a pass on the same connection that writes it
+        // again stamps it with its own marker, and this pass would then take it for stale.
+        $seen = MediaServerSeenRows::record($this->sqliteStatementRunner, 'mediaserver_titles', $connectionId, $data['remote_id'], $now);
+
+        return $seen->isFailure() ? $seen : $result;
+    }
+
+    /**
+     * The `DO UPDATE` of {@see writeTitle()}. A null `labels` or `collections` keeps the
+     * stored list, `from_listing` keeps the stored provider ratings and genres, and every
+     * other column takes the incoming value. A cleared `:updates` leaves the row as it is.
+     */
+    private static function titleUpdate(): string
+    {
+        return UpsertChangeGuard::set('mediaserver_titles', [
+            ...UpsertChangeGuard::incoming([
+                'media_title_id', 'remote_library_id', 'library_type', 'guid', 'slug',
+                'tmdb_id', 'tvdb_id', 'imdb_id', 'tvmaze_id', 'title', 'title_sort', 'original_title',
+                'studio', 'content_rating', 'year', 'originally_available_at', 'summary_id', 'tagline',
+                'rating_critic', 'rating_audience',
+            ]),
+            ...self::listingKeeps(),
+            'labels_json'      => 'COALESCE(:labels, mediaserver_titles.labels_json)',
+            'collections_json' => 'COALESCE(:collections, mediaserver_titles.collections_json)',
+            ...UpsertChangeGuard::incoming([
+                'leaf_count', 'child_count', 'has_trailer', 'artist_title', 'artist_remote_id',
+                'artwork_flags', 'remote_added_at', 'remote_updated_at',
+            ]),
+            ...self::episodeOrderKeeps(),
+        ], onlyWhen: ':updates = 1');
+    }
+
+    /**
+     * The four provider rating assignments and the genre list, each keeping the stored value
+     * while `:from_listing` is set.
+     *
+     * @return array<string, string>
+     */
+    private static function listingKeeps(): array
+    {
+        $assignments = [];
+        foreach (['rating_imdb', 'rating_tmdb', 'rating_rt_critic', 'rating_rt_audience', 'genres_json'] as $column) {
+            $assignments[$column] = 'CASE WHEN :from_listing = 1 THEN mediaserver_titles.' . $column . ' ELSE excluded.' . $column . ' END';
+        }
+
+        return $assignments;
+    }
+
+    /**
+     * The episode order assignments, each keeping the stored value while
+     * `:keeps_episode_order` is set.
+     *
+     * @return array<string, string>
+     */
+    private static function episodeOrderKeeps(): array
+    {
+        $assignments = [];
+        foreach (['episode_order', 'episode_order_group', 'remote_episode_order', 'remote_episode_order_name', 'remote_episode_orders_json'] as $column) {
+            $assignments[$column] = 'CASE WHEN :keeps_episode_order = 1 THEN mediaserver_titles.' . $column . ' ELSE excluded.' . $column . ' END';
+        }
+
+        return $assignments;
+    }
+
+    /**
+     * The JSON list to write for a tag-name key, or null to keep the stored one. An absent
+     * key writes an empty list and an explicit null keeps what the row holds.
+     *
+     * @param MediaServerTitleData $data
+     * @param 'labels'|'collections' $key
+     */
+    private static function tagListOrKeep(array $data, string $key): ?string
+    {
+        if (array_key_exists($key, $data) && $data[$key] === null) {
+            return null;
+        }
+
+        return Json::encodeDisplayValue(array_values($data[$key] ?? []));
+    }
+
+    // Enrichment updates: the post-walk back-fill from full metadata.
+    //
+    // The section walk writes each satellite row from a summary listing item, and the
+    // enrichment pass re-fetches the same items as full metadata and fills the columns that
+    // summary could not carry. These are UPDATEs rather than upserts, because the row exists
+    // already, the walk having just written it, and enrichment must not create one for a
+    // title, entry or file the walk did not match, which would breach matched-only. A key
+    // that no longer resolves updates nothing.
+    //
+    // Each one writes only when a value differs, and then stamps `updated_at` with the run
+    // marker the walk used. The walk's upsert of the same row already counts it as seen.
+
+    /**
+     * Fills the `mediaserver_titles` columns that live only on full metadata, being the
+     * provider ratings, the whole genre list, the Label and Collection tag-name arrays and a
+     * show's own episode order, when one differs. A null `$episodeOrder` keeps the stored order.
+     * Everything else on the row was written from the listing and is left alone. It answers
+     * whether a row changed.
+     *
+     * @param array{rating_imdb: float|null, rating_tmdb: float|null, rating_rt_critic: int|null, rating_rt_audience: int|null, genres: list<string>, labels: list<string>, collections: list<string>} $data
+     * @param MediaServerShowOrder|null $episodeOrder
+     */
+    public function updateTitleEnrichment(int $connectionId, string $remoteId, array $data, string $now, ?array $episodeOrder = null): bool
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE mediaserver_titles SET
+                rating_imdb = :rating_imdb, rating_tmdb = :rating_tmdb,
+                rating_rt_critic = :rating_rt_critic, rating_rt_audience = :rating_rt_audience,
+                genres_json = :genres, labels_json = :labels, collections_json = :collections,
+                episode_order = CASE WHEN :keeps_episode_order = 1 THEN episode_order ELSE :episode_order END,
+                episode_order_group = CASE WHEN :keeps_episode_order = 1 THEN episode_order_group ELSE :episode_order_group END,
+                remote_episode_order = CASE WHEN :keeps_episode_order = 1 THEN remote_episode_order ELSE :remote_episode_order END,
+                remote_episode_order_name = CASE WHEN :keeps_episode_order = 1 THEN remote_episode_order_name ELSE :remote_episode_order_name END,
+                remote_episode_orders_json = CASE WHEN :keeps_episode_order = 1 THEN remote_episode_orders_json ELSE :remote_episode_orders_json END,
+                updated_at = :updated_at
+             WHERE connection_id = :connection_id AND remote_id = :remote_id
+               AND (rating_imdb IS NOT :rating_imdb OR rating_tmdb IS NOT :rating_tmdb
+                    OR rating_rt_critic IS NOT :rating_rt_critic OR rating_rt_audience IS NOT :rating_rt_audience
+                    OR genres_json IS NOT :genres OR labels_json IS NOT :labels OR collections_json IS NOT :collections
+                    OR (:keeps_episode_order = 0 AND (episode_order IS NOT :episode_order OR episode_order_group IS NOT :episode_order_group
+                        OR remote_episode_order IS NOT :remote_episode_order OR remote_episode_order_name IS NOT :remote_episode_order_name
+                        OR remote_episode_orders_json IS NOT :remote_episode_orders_json)))',
+        );
+        if ($stmt === false) {
+            $this->logger->error('updateTitleEnrichment prepare failed: ' . $this->db->lastErrorMsg(), LogCategory::forClass(self::class));
+            return false;
+        }
+
+        SqliteBinder::bindFloatOrNull($stmt, ':rating_imdb', $data['rating_imdb']);
+        SqliteBinder::bindFloatOrNull($stmt, ':rating_tmdb', $data['rating_tmdb']);
+        SqliteBinder::bindIntOrNull($stmt, ':rating_rt_critic', $data['rating_rt_critic']);
+        SqliteBinder::bindIntOrNull($stmt, ':rating_rt_audience', $data['rating_rt_audience']);
+        $stmt->bindValue(':genres', Json::encodeDisplayValue(array_values($data['genres'])), SQLITE3_TEXT);
+        $stmt->bindValue(':labels', Json::encodeDisplayValue(array_values($data['labels'])), SQLITE3_TEXT);
+        $stmt->bindValue(':collections', Json::encodeDisplayValue(array_values($data['collections'])), SQLITE3_TEXT);
+        $stmt->bindValue(':keeps_episode_order', $episodeOrder === null ? 1 : 0, SQLITE3_INTEGER);
+        SqliteBinder::bindTextOrNull($stmt, ':episode_order', $episodeOrder['episode_order'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':episode_order_group', $episodeOrder['episode_order_group'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_episode_order', $episodeOrder['remote_episode_order'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_episode_order_name', $episodeOrder['remote_episode_order_name'] ?? null);
+        SqliteBinder::bindTextOrNull($stmt, ':remote_episode_orders_json', $episodeOrder['remote_episode_orders_json'] ?? null);
+        $stmt->bindValue(':updated_at', $now, SQLITE3_TEXT);
+        $stmt->bindValue(':connection_id', $connectionId, SQLITE3_INTEGER);
+        $stmt->bindValue(':remote_id', $remoteId, SQLITE3_TEXT);
+
+        $written = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'updateTitleEnrichment', LogCategory::forClass(self::class));
+        if ($written->isFailure()) {
+            $this->logger->error('Failed updateTitleEnrichment: ' . $written->getMessage(), LogCategory::forClass(self::class));
+            return false;
+        }
+
+        return $written->getValue() > 0;
+    }
+
+    /**
+     * The item that wins the title for one service, by {@see MediaServerWinningRow}: its
+     * connection and remote id, or an empty array when no used item holds the title. `echoes` says
+     * whether its values are an NFO file's that Tabularr wrote, see {@see MediaServerNfoEcho}.
+     *
+     * @return Result<array{connection_id: int, remote_id: string, echoes: bool}|array{}>
+     */
+    public function winningItem(MediaServerService $service, int $mediaTitleId): Result
+    {
+        /* sql-identifier: MediaServerWinningRow builds the subquery from the service catalog and a literal alias */
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT connection_id, remote_id, ' . MediaServerNfoEcho::titlePredicate('mediaserver_titles') . ' AS echoes FROM mediaserver_titles WHERE id = '
+            . MediaServerWinningRow::titleWinningIdSubquery(':id', $service),
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            'winningItem',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return $fetch;
+        }
+        $row = $fetch->getValue();
+        if ($row === null) {
+            return Result::successWithArray([]);
+        }
+
+        return Result::successWithArray([
+            'connection_id' => RowCast::int($row['connection_id'] ?? null),
+            'remote_id'     => RowCast::string($row['remote_id'] ?? null),
+            'echoes'        => RowCast::int($row['echoes'] ?? null) === 1,
+        ]);
+    }
+
+    /**
+     * The titles a connection holds a title, a season, or an episode of in the given libraries.
+     *
+     * @param list<string> $libraryIds
+     * @return Result<list<int>>
+     */
+    public function titleIdsInLibraries(int $connectionId, array $libraryIds): Result
+    {
+        $allocator = new SqlPlaceholderAllocator();
+        $titles = SqlFragment::inList('remote_library_id', $libraryIds, $allocator);
+        $volumes = SqlFragment::inList('s.remote_library_id', $libraryIds, $allocator);
+        $entries = SqlFragment::inList('s.remote_library_id', $libraryIds, $allocator);
+        /* sql-identifier: three IN lists, each a SqlFragment of bound placeholders */
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT media_title_id FROM mediaserver_titles WHERE connection_id = :connection_id AND media_title_id IS NOT NULL AND ' . $titles->sql . '
+             UNION SELECT v.media_title_id FROM mediaserver_volumes s JOIN media_volumes v ON v.id = s.media_volume_id WHERE s.connection_id = :connection_id AND ' . $volumes->sql . '
+             UNION SELECT e.media_title_id FROM mediaserver_entries s JOIN media_entries e ON e.id = s.media_entry_id WHERE s.connection_id = :connection_id AND ' . $entries->sql,
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ...$titles->bindings, ...$volumes->bindings, ...$entries->bindings],
+            'titles in libraries',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows->getValue());
+
+        return Result::successWithArray(array_values(array_filter($ids, static fn(int $id): bool => $id > 0)), '', LogLevel::Debug);
+    }
+
+    /**
+     * Maps this connection's satellite TITLE rows from their remote id to the canonical
+     * `media_title_id`, for the ids given.
+     *
+     * The incremental walk's parent-grain pass needs it. An album or series edited with no
+     * change to any of its tracks is returned by a `MinDateLastSaved` walk of the parent
+     * grain, and the child pass never saw it, so the in-memory child-to-title map built this
+     * run does not contain it. Its satellite row does, and that link was established by an
+     * earlier walk, which is the established fact the targeted path's `$knownTitleId` relies
+     * on.
+     *
+     * An id with no row is absent from the result, because no tracked child matched it and
+     * matched-only decoration has nothing to write.
+     *
+     * @param list<string> $remoteIds
+     * @return array<string, int> remote id to media_title_id
+     */
+    public function resolveTitleIdsByRemoteIds(int $connectionId, MediaServerService $service, array $remoteIds): array
+    {
+        $clean = [];
+        foreach ($remoteIds as $remoteId) {
+            $trimmed = trim($remoteId);
+            if ($trimmed !== '' && !in_array($trimmed, $clean, true)) {
+                $clean[] = $trimmed;
+            }
+        }
+        if ($clean === []) {
+            return [];
+        }
+
+        $out = [];
+        // Chunked well under SQLite's 999-variable ceiling, because a prepare() failure on
+        // an over-long IN list reads here as no album matching, which has the shape of a
+        // legitimately empty answer.
+        foreach (array_chunk($clean, 400) as $chunk) {
+            $placeholders = [];
+            $bindings = [':cid' => [$connectionId, SQLITE3_INTEGER]];
+            foreach ($chunk as $i => $remoteId) {
+                $key = ':r' . $i;
+                $placeholders[] = $key;
+                $bindings[$key] = [$remoteId, SQLITE3_TEXT];
+            }
+
+            /* sql-identifier: a run of named placeholders, one per bound remote id */
+            $fetch = $this->sqliteStatementRunner->fetchAll(
+                'SELECT remote_id, media_title_id FROM mediaserver_titles
+                  WHERE connection_id = :cid
+                    AND service = ' . $service->sqlLiteral() . '
+                    AND remote_id IN (' . implode(', ', $placeholders) . ')',
+                $bindings,
+                'resolveTitleIdsByRemoteIds',
+                LogCategory::forClass(self::class),
+            );
+            if ($fetch->isFailure()) {
+                return [];
+            }
+            foreach ($fetch->getValue() as $row) {
+                $remoteId = trim(RowCast::string($row['remote_id'] ?? null));
+                $titleId = RowCast::int($row['media_title_id'] ?? null);
+                if ($remoteId !== '' && $titleId > 0) {
+                    $out[$remoteId] = $titleId;
+                }
+            }
+        }
+
+        return $out;
+    }
+}

@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Tag Pills",
+  "category": "Library",
+  "description": "Shows every media manager tag and every media server label and collection as a gray pill.",
+  "keywords": [
+    "Sonarr",
+    "Radarr",
+    "Lidarr",
+    "Plex",
+    "Jellyfin",
+    "Emby",
+    "labels",
+    "collections",
+    "badge",
+    "background"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "tag_pills",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "mediamanager_title",
+            "field": "tags"
+          },
+          {
+            "source": "plex_title",
+            "field": "labels"
+          },
+          {
+            "source": "plex_title",
+            "field": "collections"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "labels"
+          },
+          {
+            "source": "jellyfin_title",
+            "field": "collections"
+          },
+          {
+            "source": "emby_title",
+            "field": "labels"
+          },
+          {
+            "source": "emby_title",
+            "field": "collections"
+          },
+          {
+            "source": "nfo_title",
+            "field": "tags"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-gray",
+          "fillSoft": true
+        },
+        "when": []
+      }
+    ]
+  }
+}

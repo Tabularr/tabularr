@@ -1,0 +1,243 @@
+{
+    "product": "jellyfin",
+    "case": "items-by-ids-albums",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The Emby MusicAlbum trap. `/Items?Ids=…&UserId=…` returns EVERY id for Series/Season/Movie/Audio and ZERO items for MusicAlbum on Emby — HTTP 200, TotalRecordCount 0, no error. Both requests the client makes are recorded: the one with a user context and the retry without.",
+    "trimmed": {
+        "/Items/0/Artists": 6,
+        "/Items/0/ArtistItems": 6,
+        "/Items/2/Genres": 4,
+        "/Items/2/GenreItems": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/Items?Ids=0769d0280f1284aa2b709a34b4ab861f%2C74c07383ffbaae52005a15870883875e%2C77c996df4f9db34beadb9e429142ff66&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CDateCreated%2CDateModified%2CSortName%2CProductionYear%2CRemoteTrailers%2CTags%2CTagItems%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount&UserId=00000000000000000000000000000001",
+        "query": {
+            "Ids": "0769d0280f1284aa2b709a34b4ab861f,74c07383ffbaae52005a15870883875e,77c996df4f9db34beadb9e429142ff66",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:14 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "&",
+                    "ServerId": "[redacted]",
+                    "Id": "0769d0280f1284aa2b709a34b4ab861f",
+                    "DateCreated": "2026-08-05T04:26:47.6083542Z",
+                    "SortName": "",
+                    "PremiereDate": "2019-03-15T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Memixjpxj/& (2077)",
+                    "ChannelId": null,
+                    "Genres": [],
+                    "RunTimeTicks": 15310889789,
+                    "ProductionYear": 2019,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "9df5c2cf-62b3-4c28-6f85-eaa81dbab55f",
+                        "MusicBrainzAlbumArtist": "b4e9c56b-05e5-98be-7a0c-bcc6abddf4c9",
+                        "MusicBrainzReleaseGroup": "db3ed5ad-5ebc-bbf1-e4fc-b00e8a99db34"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "OfcivFfzkt-TelktVjsdsrYdwiccpNzgof-db3ed5ad-5ebc-bbf1-e4fc-b00e8a99db34",
+                        "ItemId": "0769d0280f1284aa2b709a34b4ab861f"
+                    },
+                    "RecursiveItemCount": 7,
+                    "ChildCount": 7,
+                    "Tags": [],
+                    "Artists": [
+                        "Okorxdvys & Bdkxj Kkqgsgt",
+                        "Smmeqgcsw & Qcso Zsnqrwboywt"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Okorxdvys & Bdkxj Kkqgsgt",
+                            "Id": "c345ab9e8f910c8722f66a0d5090f977"
+                        },
+                        {
+                            "Name": "Smmeqgcsw & Qcso Zsnqrwboywt",
+                            "Id": "7f8423994f4b90ae85387bddf159e006"
+                        }
+                    ],
+                    "AlbumArtist": "Memixjpxj",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Memixjpxj",
+                            "Id": "a841b397e25b7e6b52f585ffde0d458b"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "7f845d211d5cf0a751085272e0d9e186"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "7f845d211d5cf0a751085272e0d9e186": "exhSUrhMT#BI$U,dX*8f.[JPXvzZwde_uXY,4q]~]3QJa{p1=98T=c"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "&",
+                    "ServerId": "[redacted]",
+                    "Id": "74c07383ffbaae52005a15870883875e",
+                    "DateCreated": "2026-08-05T04:27:29.7513866Z",
+                    "SortName": "",
+                    "PremiereDate": "2022-08-19T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Ptwf Ogruxg/&",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Country"
+                    ],
+                    "RunTimeTicks": 13747983670,
+                    "ProductionYear": 2022,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "fe6bec6d-f7a8-3dae-174d-3e4dc5a69e6b",
+                        "MusicBrainzAlbumArtist": "4b05fc7a-cc1c-e15c-185e-5da060eaeb0d",
+                        "MusicBrainzReleaseGroup": "acdeea8d-d568-eafd-47c2-c7b1b14ce41e"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Fngvfaw",
+                            "Id": "3e622ee68495e2da3d06db1260f45dc8"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "XcyakAdxlg-GpqolPibohpPmqwkfwGbcxc-acdeea8d-d568-eafd-47c2-c7b1b14ce41e",
+                        "ItemId": "74c07383ffbaae52005a15870883875e"
+                    },
+                    "RecursiveItemCount": 6,
+                    "ChildCount": 6,
+                    "Tags": [],
+                    "Artists": [
+                        "Ptwf Ogruxg"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Ptwf Ogruxg",
+                            "Id": "9788e9f7df6af5546e8529f42cc025e4"
+                        }
+                    ],
+                    "AlbumArtist": "Ptwf Ogruxg",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Ptwf Ogruxg",
+                            "Id": "9788e9f7df6af5546e8529f42cc025e4"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "ad76f57e96fb694cc047fca31e5f86f5"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "ad76f57e96fb694cc047fca31e5f86f5": "e%uO{4jx-6l0FuBz,iDAOS|geAf:elwuB9oE?$3TSo]$:*Wc=c}QXF"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                },
+                {
+                    "Name": "×",
+                    "ServerId": "[redacted]",
+                    "Id": "77c996df4f9db34beadb9e429142ff66",
+                    "DateCreated": "2026-08-05T04:26:42.3300986Z",
+                    "SortName": "",
+                    "PremiereDate": "2014-06-20T07:00:00.0000000Z",
+                    "Path": "/fixtures/media/Todip/Yb Ijhdbch/y (Imbpup Icebejy) (2014)",
+                    "ChannelId": null,
+                    "Genres": [
+                        "Pop",
+                        "Contemporary R&B"
+                    ],
+                    "RunTimeTicks": 41932800000,
+                    "ProductionYear": 2014,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "e25def1e-17d2-7dfe-630f-c2c926a0ec5d",
+                        "MusicBrainzAlbumArtist": "b4fdca4b-37db-aacf-ceaf-bf6fb133b4fd",
+                        "MusicBrainzReleaseGroup": "a9fb9cea-ce2e-eace-19bb-4ddee6bec9d9"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": "f1f202f389018ad2c0766af4b0fcb155"
+                        },
+                        {
+                            "Name": "Wprcmlvtztgh A&B",
+                            "Id": "dc440fe9ff1f9052c4ca3de6d668e010"
+                        }
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "DgujuLpivw-ZwqpnUbjfbuMyecngxQbjdg-a9fb9cea-ce2e-eace-19bb-4ddee6bec9d9",
+                        "ItemId": "77c996df4f9db34beadb9e429142ff66"
+                    },
+                    "RecursiveItemCount": 17,
+                    "ChildCount": 17,
+                    "Tags": [],
+                    "Artists": [
+                        "Yb Ijhdbch"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "AlbumArtist": "Yb Ijhdbch",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "dbbd98972f65acc70ddd17dd42da32e8"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "6f50703e925897eab372c0fd418044e9"
+                    },
+                    "BackdropImageTags": [],
+                    "ImageBlurHashes": {
+                        "Primary": {
+                            "6f50703e925897eab372c0fd418044e9": "ep:R|1aQ$5mWB9}Dytc2EUlk--5Y7ez@UV-1~.tHbg6{prHeQZmMpb"
+                        }
+                    },
+                    "Chapters": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Unknown"
+                }
+            ],
+            "TotalRecordCount": 3,
+            "StartIndex": 0
+        }
+    }
+}

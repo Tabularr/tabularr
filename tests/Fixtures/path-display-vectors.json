@@ -1,0 +1,26 @@
+{
+    "_comment": "Shared Windows-client server→client translation vectors. MountMap::mapServerToClient (PHP) and toClientPath (web/assets/js/app/client-paths.js) are two implementations of one rule — a leading, segment-aligned mount root translates, longest root wins, nothing else rewrites. Both test suites assert every case here (MountMapTest / client-paths.test.js), so the two sides cannot drift apart without a build failure. 'Y:' is deliberately declared before 'Z:' — the longer root must still win on specificity, not on declaration order.",
+    "client_filesystem": "windows",
+    "mounts": {
+        "Y:": "/srv/library",
+        "Z:": "/srv/library/media",
+        "X:": "/mnt/media",
+        "W:": "/opt/stuff/",
+        "V:/deep": "/srv/deep",
+        "//nas/backup": "/srv/nasbackup"
+    },
+    "cases": [
+        { "why": "a nested client root (drive + folder) translates with native separators", "server": "/srv/deep/a/b.mkv", "client": "V:\\deep\\a\\b.mkv" },
+        { "why": "a UNC client root renders back in \\\\host\\share form", "server": "/srv/nasbackup/x.mkv", "client": "\\\\nas\\backup\\x.mkv" },
+        { "why": "longest covering root wins over declaration order", "server": "/srv/library/media/Series/Show/ep.mkv", "client": "Z:\\Series\\Show\\ep.mkv" },
+        { "why": "shorter root serves the paths the longer one does not cover", "server": "/srv/library/downloads/x.mkv", "client": "Y:\\downloads\\x.mkv" },
+        { "why": "a path that IS the mount root translates to the bare prefix", "server": "/srv/library/media", "client": "Z:" },
+        { "why": "sibling directory sharing the root as a string prefix must not translate", "server": "/mnt/media2/Movies/X.mkv", "client": "/mnt/media2/Movies/X.mkv" },
+        { "why": "partial segment is not a boundary — the shorter aligned root applies instead", "server": "/srv/library/mediaXYZ/A.mkv", "client": "Y:\\mediaXYZ\\A.mkv" },
+        { "why": "a mount root appearing mid-path never rewrites", "server": "/srv/backup/srv/library/media/X.mkv", "client": "/srv/backup/srv/library/media/X.mkv" },
+        { "why": "only the leading occurrence translates when the root repeats later", "server": "/srv/library/media/a/srv/library/media/b", "client": "Z:\\a\\srv\\library\\media\\b" },
+        { "why": "a trailing slash on the configured mount is tolerated", "server": "/opt/stuff/thing.bin", "client": "W:\\thing.bin" },
+        { "why": "unmapped path is returned unchanged", "server": "/srv/other/file.mkv", "client": "/srv/other/file.mkv" },
+        { "why": "empty path is identity", "server": "", "client": "" }
+    ]
+}

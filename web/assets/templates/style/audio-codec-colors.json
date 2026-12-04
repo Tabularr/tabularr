@@ -1,0 +1,271 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Audio Codec Colors",
+  "category": "Audio",
+  "description": "Colors each audio format by codec.",
+  "keywords": [
+    "sound",
+    "compression",
+    "FLAC",
+    "AAC",
+    "DTS"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "ac_truehd",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MLP FBA"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-purple"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_dts",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "DTS"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_eac3",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "E-AC-3"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-indigo"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_ac3",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AC-3"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_flac",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "FLAC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-green"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_alac",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "ALAC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-lime"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_pcm",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "PCM"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-cyan"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_aac",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "AAC"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_opus",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Opus"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-teal"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_vorbis",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "Vorbis"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-pink"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_mp3",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "MPEG Audio"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-gray"
+        },
+        "when": []
+      },
+      {
+        "id": "ac_wma",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "audio",
+            "field": "format"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "WMA"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-brown"
+        },
+        "when": []
+      }
+    ]
+  }
+}

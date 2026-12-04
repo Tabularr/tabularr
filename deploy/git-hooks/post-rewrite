@@ -1,0 +1,12 @@
+#!/bin/sh
+#
+# Restamps the commit after history is rewritten by `commit --amend` or `rebase`.
+#
+# A rebase replays commits without firing `post-commit` for each one and ends with HEAD on
+# a hash that never existed before, so this is the only hook that sees it.
+#
+# stdin carries the old and new hash pairs and is drained rather than read. Git writes that
+# list whether or not anyone wants it, and a hook that exits with it unread leaves git
+# writing to a closed pipe. `rev-parse HEAD` answers what the pairs would.
+cat >/dev/null 2>&1
+exec sh "$(dirname "$0")/write-commit-stamp.sh"

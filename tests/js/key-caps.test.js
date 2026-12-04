@@ -1,0 +1,51 @@
+/**
+ * Tests for key-caps.js, which reads a chord as key caps or as text, as the server does.
+ *
+ * KeyboardChordTest holds KEY_LABELS equal to the server's list, and KeyCapsTest pins the
+ * markup keyCapsElement builds here.
+ *
+ * Mirrors: web/assets/js/app/key-caps.js
+ */
+
+import {describe, expect, it} from "vitest";
+
+import {chordKeys, chordText, keyCapsElement} from "app/key-caps";
+
+describe("reading a chord", () => {
+    it("labels the named keys a person reads differently", () => {
+        expect(chordKeys("Ctrl+Shift+PageDown")).toEqual(["Ctrl", "Shift", "Page Down"]);
+        expect(chordKeys("Alt+ArrowLeft")).toEqual(["Alt", "Left"]);
+        expect(chordKeys("Delete")).toEqual(["Del"]);
+        expect(chordKeys("F2")).toEqual(["F2"]);
+    });
+
+    it("keeps the plus key whole", () => {
+        expect(chordKeys("Ctrl++")).toEqual(["Ctrl", "+"]);
+        expect(chordText("Ctrl++")).toBe("Ctrl++");
+        expect(chordKeys("+")).toEqual(["+"]);
+        expect(chordText("+")).toBe("+");
+    });
+
+    it("writes a chord out for a menu", () => {
+        expect(chordText("Ctrl+PageUp")).toBe("Ctrl+Page Up");
+        expect(chordText("ContextMenu")).toBe("Menu");
+    });
+});
+
+describe("drawing key caps", () => {
+    it("builds the markup the KeyCaps presenter draws", () => {
+        expect(keyCapsElement(["Ctrl", "Page Down"]).outerHTML).toBe(
+            '<span class="key-caps"><span class="key-caps-chord"><kbd class="key-caps-key">Ctrl</kbd>'
+            + '<span class="key-caps-plus" aria-hidden="true">+</span><kbd class="key-caps-key">Page Down</kbd></span></span>',
+        );
+    });
+
+    it("shows the none text for no key", () => {
+        expect(keyCapsElement([], "Waiting for a Key").outerHTML)
+            .toBe('<span class="key-caps"><span class="key-caps-none">Waiting for a Key</span></span>');
+    });
+
+    it("writes a key as text, never as markup", () => {
+        expect(keyCapsElement(["<"]).querySelector("kbd")?.innerHTML).toBe("&lt;");
+    });
+});

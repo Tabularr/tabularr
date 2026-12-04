@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  The polkit action behind the desktop window's Start Server and Stop Server.
+
+  The window runs `pkexec /opt/tabularr/desktop/tabularr-service start` or `stop`, and pkexec
+  finds this action by the helper's path in the exec.path annotation. The helper takes those
+  two words and nothing else, so the action allows starting and stopping tabularr.service and no
+  other systemctl command. Every caller needs an administrator's password. The window that just
+  gave one is not asked again for five minutes, so Stop and then Start in one window ask once.
+
+  The package installs it at /usr/share/polkit-1/actions/, and docs/DESKTOP.md "Linux" covers it.
+-->
+<policyconfig>
+  <vendor>Tabularr</vendor>
+  <vendor_url>https://tabularr.com</vendor_url>
+  <icon_name>com.tabularr.tabularr</icon_name>
+
+  <action id="com.tabularr.tabularr.manage-service">
+    <description>Start or stop Tabularr Server</description>
+    <message>Authentication is required to start or stop Tabularr Server.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/tabularr/desktop/tabularr-service</annotate>
+  </action>
+</policyconfig>

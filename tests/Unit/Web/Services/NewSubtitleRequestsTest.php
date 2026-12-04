@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Services;
+
+use App\Core\Files\WritePolicy;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitlesNotifier;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadAction;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadOutcome;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadReader;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRecord;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleDownloadRepository;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerOffer;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestAction;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRepository;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Web\Services\Files\SubtitleCompareReader;
+use App\Web\Services\NewSubtitleRequests;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\Files\ProbeGuardFactory;
+use Tests\Support\Files\SidecarLocatorFactory;
+use Tests\Support\Subtitles\CueListLoaderFactory;
+
+/**
+ * The requests New Subtitles sends a subtitle manager change a file in the library, as Delete
+ * Title makes Sonarr delete one, so Library Access set to Read Only refuses them before a request
+ * is written or the task that sends it starts.
+ */
+final class NewSubtitleRequestsTest extends TestCase
+{
+    public function testLibraryAccessSetToReadOnlyRefusesARequestWithItsReason(): void
+    {
+        $requests = $this->createMock(SubtitleManagerRequestRepository::class);
+        $requests->method('latestOf')->willReturn(Result::successWithArray([]));
+        $requests->expects(self::never())->method('add');
+        $tasks = $this->createMock(TaskHandler::class);
+        $tasks->expects(self::never())->method('launch');
+
+        $asked = $this->service($requests, $tasks, FixedWritePolicy::globallyReadOnly())->ask([7], SubtitleManagerRequestAction::Reject);
+
+        self::assertTrue($asked->isFailure());
+        self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $asked->getMessage());
+    }
+
+    /**
+     * A subtitle a scan listed is asked about when the history of a subtitle manager holds it,
+     * because the history, not what listed the row, says the subtitle is the subtitle manager's.
+     */
+    public function testARowAScanListedWhoseSubtitleTheHistoryHoldsIsAskedAbout(): void
+    {
+        $requests = $this->createMock(SubtitleManagerRequestRepository::class);
+        $requests->method('latestOf')->willReturn(Result::successWithArray([]));
+        $requests->expects(self::once())->method('add')->with(SubtitleManagerRequestAction::Resync, [7 => 40])->willReturn(Result::successWithArray([3]));
+        $tasks = $this->createMock(TaskHandler::class);
+        $tasks->expects(self::once())->method('launch')->willReturn(Result::successWithArray(['job_id' => 9]));
+
+        $asked = $this->service($requests, $tasks, FixedWritePolicy::readAndWrite(), NewSubtitleSource::Scan, self::record(SubtitleDownloadAction::Downloaded))->ask([7], SubtitleManagerRequestAction::Resync);
+
+        self::assertTrue($asked->isSuccess(), $asked->getMessage());
+    }
+
+    public function testARowAScanListedThatNoHistoryHoldsIsNotAskedAbout(): void
+    {
+        $requests = $this->createMock(SubtitleManagerRequestRepository::class);
+        $requests->method('latestOf')->willReturn(Result::successWithArray([]));
+        $requests->expects(self::never())->method('add');
+        $tasks = $this->createMock(TaskHandler::class);
+        $tasks->expects(self::never())->method('launch');
+
+        self::assertTrue($this->service($requests, $tasks, FixedWritePolicy::readAndWrite(), NewSubtitleSource::Scan)->ask([7], SubtitleManagerRequestAction::Resync)->isFailure());
+    }
+
+    /**
+     * Delete and Blacklist of a subtitle someone uploaded in Bazarr is refused with the reason,
+     * because Bazarr's blacklist keeps nothing from coming back that came from no provider, while
+     * Ask Bazarr to Sync of the same subtitle is sent.
+     */
+    public function testDeleteAndBlacklistOfAnUploadIsRefusedWithTheReason(): void
+    {
+        $requests = $this->createMock(SubtitleManagerRequestRepository::class);
+        $requests->method('latestOf')->willReturn(Result::successWithArray([]));
+        $requests->expects(self::never())->method('add');
+        $tasks = $this->createMock(TaskHandler::class);
+        $tasks->expects(self::never())->method('launch');
+
+        $asked = $this->service($requests, $tasks, FixedWritePolicy::readAndWrite(), NewSubtitleSource::Bazarr, self::record(SubtitleDownloadAction::Uploaded))->ask([7], SubtitleManagerRequestAction::Reject);
+
+        self::assertTrue($asked->isFailure());
+        self::assertSame(SubtitleManagerOffer::UPLOAD_NOT_BLACKLISTED, $asked->getMessage());
+    }
+
+    private static function record(SubtitleDownloadAction $action): SubtitleDownloadRecord
+    {
+        return new SubtitleDownloadRecord('hash', SubtitleDownloadOutcome::Found, $action === SubtitleDownloadAction::Uploaded ? 'manual' : 'opensubtitlescom', 100.0, [], [], $action, 1, '2026-11-30 10:00:00', null, 2, 'bazarr');
+    }
+
+    private function service(SubtitleManagerRequestRepository $requests, TaskHandler $tasks, WritePolicy $writePolicy, NewSubtitleSource $source = NewSubtitleSource::Bazarr, ?SubtitleDownloadRecord $record = null): NewSubtitleRequests
+    {
+        $listing = new NewSubtitleListing(7, 40, null, 'a.en.srt', '/media/a.en.srt', $source, NewSubtitleReason::New, '2026-11-30 10:00:00', null, 1, 'A', 2024, 'movies', null, null);
+        $downloads = $this->createStub(SubtitleDownloadRepository::class);
+        $downloads->method('knownOfRows')->willReturn(Result::successWithArray($record === null ? [] : [7 => $record]));
+        $checks = $this->createStub(SubtitleChecks::class);
+        $checks->method('listingsByIds')->willReturn(Result::successWithArray([$listing]));
+        $reader = $this->createStub(SubtitleDownloadReader::class);
+        $reader->method('hasReader')->willReturn(true);
+        $results = new ResultHandler(self::createStub(LoggerInterface::class));
+        $compare = new SubtitleCompareReader(
+            $this->createStub(MediaFileRepository::class),
+            SidecarLocatorFactory::forRoots($this, ['/media'], ProbeGuardFactory::probesEverything()),
+            CueListLoaderFactory::real(),
+            $results,
+        );
+
+        return new NewSubtitleRequests($checks, $requests, $reader, $downloads, $tasks, $this->createStub(TaskRegistry::class), $this->createStub(NewSubtitlesNotifier::class), $results, $compare, new ByteFormatter(), $writePolicy);
+    }
+}

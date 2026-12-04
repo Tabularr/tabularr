@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Connections\Registry\ConnectionRegistry;
+use App\Core\Cache\VersionedCache;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\OrderOutcome;
+use App\MediaServer\EpisodeOrders\OrderRequest;
+use App\MediaServer\EpisodeOrders\OrderRunReport;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\System\SetEpisodeOrderSystemTask;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\EpisodeOrderDatabaseTest;
+use Tests\Support\StubConnectionRegistry;
+use Tests\Support\Tasks\TaskKeys;
+
+/** Set Episode Order in Plex: its permissions, its options, and what it says. */
+final class SetEpisodeOrderSystemTaskTest extends EpisodeOrderDatabaseTest
+{
+    public function testNothingIsSetUntilTheConnectionPermitsIt(): void
+    {
+        $refused = $this->runWith(['series' => ['1=order:tvdbDvd']]);
+
+        self::assertTrue($refused->isFailure());
+        self::assertSame("Allow Setting Episode Orders is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $refused->getMessage());
+        self::assertSame([], $this->orders->asked);
+        self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess(), 'A dry run needs no permission.');
+
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        self::assertSame('The order of 1 series is set.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
+        self::assertSame(['set 900 tvdbDvd'], $this->orders->asked);
+    }
+
+    public function testPuttingBackNeedsTheSaveAndItsOwnPermission(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+
+        self::assertSame("Allow Writing Watch History is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".", $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
+        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
+        self::assertSame('Watch history can be put back only when it is saved first.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'put_back' => true])->getMessage());
+        self::assertSame([], $this->orders->asked);
+        self::assertSame('The order of 1 series is set. Watch history: all as saved.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true])->getMessage());
+    }
+
+    public function testARunEndsWhenItsPermissionIsTakenAway(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $registry = self::createStub(ConnectionRegistry::class);
+        $calls = 0;
+        $registry->method('getConnection')->willReturnCallback(function () use (&$calls): Connection {
+            $this->allowed = ++$calls === 1 ? [ConnectionChange::EpisodeOrders] : [];
+
+            return $this->connection();
+        });
+
+        self::assertSame(
+            "No order was set. The run ended early. Allow Setting Episode Orders is off in Tabularr's Plex connection. Turn it on under Plex Permissions in " . SettingsPath::Connections->value . ".",
+            $this->runWith(['series' => ['1=order:tvdbDvd']], $registry)->getMessage(),
+        );
+        self::assertSame([], $this->orders->asked);
+    }
+
+    /** A paused connection takes no order, and one that comes to be paused while the run goes on ends it. A dry run still reads. */
+    public function testAPausedConnectionTakesNoOrder(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+        $this->paused = 'Plex answers as another server.';
+
+        self::assertSame('Plex answers as another server.', $this->runWith(['series' => ['1=order:tvdbDvd']])->getMessage());
+        self::assertSame([], $this->orders->asked);
+        self::assertTrue($this->runWith(['series' => ['1=order:tvdbDvd'], 'dry_run' => true])->isSuccess());
+
+        $this->paused = '';
+        $registry = self::createStub(ConnectionRegistry::class);
+        $calls = 0;
+        $registry->method('getConnection')->willReturnCallback(function () use (&$calls): Connection {
+            $this->paused = ++$calls === 1 ? '' : 'Plex answers as another server.';
+
+            return $this->connection();
+        });
+        $this->orders->asked = [];
+        self::assertSame('No order was set. The run ended early. Plex answers as another server.', $this->runWith(['series' => ['1=order:tvdbDvd']], $registry)->getMessage());
+        self::assertSame([], $this->orders->asked);
+    }
+
+    /**
+     * A run that is not started from the dialog, such as one from the API or one that waited in
+     * the queue, reads Series to Preserve from its stored options as the form keeps them, as text,
+     * and an empty list saves every series of the run.
+     */
+    public function testSeriesToPreserveIsReadFromTheStoredOptions(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
+
+        self::assertSame('The order of 1 series is set.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => ['2']])->getMessage());
+        self::assertSame([], (new WatchHistoryStore($this->logger))->saves(), 'A series the list does not name is set without a save.');
+
+        self::assertSame('The order of 1 series is set. Watch history: all as saved.', $this->runWith(['series' => ['1=order:tvdbAiring'], 'save_first' => true, 'put_back' => true, 'preserve' => []])->getMessage());
+        self::assertCount(1, (new WatchHistoryStore($this->logger))->saves(), 'An empty list saves every series.');
+
+        self::assertSame('The order of 1 series is set. Watch history: all as saved.', $this->runWith(['series' => ['1=order:tvdbDvd'], 'save_first' => true, 'put_back' => true, 'preserve' => '1'])->getMessage());
+        self::assertCount(2, (new WatchHistoryStore($this->logger))->saves());
+    }
+
+    public function testAnOptionThatDoesNotReadIsRefused(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders];
+
+        self::assertSame('The order 1=nonsense does not read.', $this->runWith(['series' => ['1=nonsense']])->getMessage());
+        self::assertSame('The order x=library does not read.', $this->runWith(['series' => ['x=library']])->getMessage());
+        self::assertSame('No series was chosen.', $this->runWith(['series' => []])->getMessage());
+        self::assertSame('The media server is off, deleted, or has no episode orders.', $this->runWith(['series' => ['1=library'], 'connection_ids' => [99]])->getMessage());
+    }
+
+    public function testItNamesWhatWasLeftOutAndWhatNeedsALook(): void
+    {
+        $report = new OrderRunReport();
+        $report->set = ['A', 'B', 'C'];
+        $report->same = ['D'];
+        $report->left = ['E' => 'Plex does not offer the order.'];
+        $report->unsaved = ['Alex'];
+        $report->outcomes = ['A' => new OrderOutcome('All as saved', 'good'), 'B' => new OrderOutcome('2 marks put back', 'good'), 'C' => new OrderOutcome('1 mark moved', 'warning')];
+        $request = new OrderRequest([], true, true);
+
+        self::assertSame(
+            'The order of 3 series is set. 1 series follows its order already. C: 1 mark moved. The watch history of 2 series is as saved. The watch history of Alex was not saved. E was left out. Plex does not offer the order.',
+            SetEpisodeOrderSystemTask::sentence($report, $request),
+        );
+        self::assertTrue($report->hasWarnings());
+        $report->owed = true;
+        self::assertStringContainsString(' Restore Watch History After Renames puts back what is left.', SetEpisodeOrderSystemTask::sentence($report, $request));
+        self::assertSame('No order was set.', SetEpisodeOrderSystemTask::sentence(new OrderRunReport(), $request));
+        self::assertSame('No order would be set.', SetEpisodeOrderSystemTask::sentence(new OrderRunReport(), new OrderRequest([], true, true, true)));
+    }
+
+    public function testALongRunNamesTheFirstOfEachKindAndCountsTheRest(): void
+    {
+        $report = new OrderRunReport();
+        $report->left = array_fill_keys(['A', 'B', 'C', 'D', 'E'], 'Plex does not offer the order.') + ['F' => 'Changed in Plex since.', 'G' => 'Changed in Plex since.'];
+        $report->outcomes = array_map(static fn(): OrderOutcome => new OrderOutcome('1 mark moved', 'warning'), array_flip(['K', 'L', 'M', 'N', 'O']));
+
+        self::assertSame(
+            'No order was set. K: 1 mark moved. L: 1 mark moved. M: 1 mark moved. 2 more series need a look, and the log of the run names them.'
+            . ' A, B, C, and 2 more were left out. Plex does not offer the order. F and G were left out. Changed in Plex since.',
+            SetEpisodeOrderSystemTask::sentence($report, new OrderRequest([], true, true)),
+        );
+    }
+
+    /** Why the connection is paused now, '' while it is not. */
+    private string $paused = '';
+
+    /**
+     * @param array<string, mixed> $options
+     * @return Result<mixed>
+     */
+    private function runWith(array $options, ?ConnectionRegistry $registry = null): Result
+    {
+        $task = new SetEpisodeOrderSystemTask($this->orderServers(), $registry ?? StubConnectionRegistry::of([$this->connection()]), $this->connectionRows(), $this->runner(), new TaskDeadline(new SettableMonotonicClock()), self::createStub(VersionedCache::class), new ResultHandler($this->logger), new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused));
+        $context = new TaskExecutionContext(9, TaskKeys::of(SetEpisodeOrderSystemTask::class), $options + ['connection_ids' => [2]], [], null);
+
+        return $task->execute($context, self::createStub(TaskProgressReporter::class));
+    }
+}

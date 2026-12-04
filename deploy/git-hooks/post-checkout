@@ -1,0 +1,7 @@
+#!/bin/sh
+#
+# Restamps the commit after HEAD moves to another branch or commit.
+#
+# Arguments are ignored. Git also fires this for a file-level checkout, where HEAD has not
+# moved and rewriting the stamp with the same hash costs less than reading $3 to find out.
+exec sh "$(dirname "$0")/write-commit-stamp.sh"

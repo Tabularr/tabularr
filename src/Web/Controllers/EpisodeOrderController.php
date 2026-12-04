@@ -1,0 +1,398 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Core\Database\TitleSearch;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CsvWriter;
+use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\ShownEpisodeKind;
+use App\Web\Config\Icon;
+use App\Web\Http\ContentDisposition;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\EpisodeOrderLine;
+use App\Web\Presenters\EpisodeOrderPanel;
+use App\Web\Presenters\ReviewMatchesQuery;
+use App\Web\Services\EpisodeOrderChoices;
+use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\NextEpisodeWarning;
+use App\Web\Services\ProviderMatchesNotifier;
+use App\Web\Services\TitleModalArt;
+use App\Web\Services\WrongEpisodeReview;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * A series' episode orders on its Order tab, the side by side list, the actions of Metadata
+ * Matches' Episode Matching and Media Server Episodes areas, and their CSV files. None of these
+ * routes is public.
+ */
+final class EpisodeOrderController
+{
+    /** Tells the Order tab's choices that Use picked an order. */
+    public const string USED_EVENT = 'episodeOrderUsed';
+
+    public function __construct(
+        private readonly EpisodeOrderReview $orders,
+        private readonly NextEpisodeWarning $nextEpisode,
+        private readonly EpisodeOrderChoices $choices,
+        private readonly WrongEpisodeReview $wrong,
+        private readonly ViewRenderer $viewRenderer,
+        private readonly ResultHandler $resultHandler,
+        private readonly TitleModalArt $titleArt,
+        private readonly LoggerInterface $logger,
+        private readonly DateFormatterFactory $dates,
+        private readonly ProviderMatchesNotifier $matchesChanged,
+    ) {}
+
+    /** GET /partials/title/{id}/episode-orders, every order with how the files fit, and the guard's notice. */
+    public function tab(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+
+        return $this->tabResponse($request, $titleId);
+    }
+
+    /** GET /partials/title/{id}/episode-compare, the side by side list in a dialog. */
+    public function compare(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+
+        // The dialog's own list names the provider and the order in one value.
+        [$service, $order] = [...explode('|', $request->getStringQuery('pick'), 2), ''];
+        if ($service === '') {
+            [$service, $order] = [$request->getStringQuery('service'), $request->getStringQuery('order')];
+        }
+
+        return $this->compareResponse($titleId, $service, $order, $request->getBoolQuery('body'));
+    }
+
+    /**
+     * POST /ui/title/{id}/episode-match, what a person says a file holds. Each of the file's lists
+     * sends one `provider_ids[]`: the first `auto`, `none`, or an episode, and each further list an
+     * episode the file holds too, or nothing.
+     */
+    public function answer(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $entryId = (int) $request->getStringInput('entry_id');
+        $service = $request->getStringInput('service');
+        if ($titleId === null || $entryId < 1) {
+            return Response::html(self::errorLine('Invalid episode.'), 400);
+        }
+        $choice = Cast::toUniqueTrimmedNonEmptyStringList($request->getInputParam('provider_ids'));
+        $done = $this->orders->answer($titleId, $entryId, $service, $choice)->log($this->resultHandler, __METHOD__);
+        if ($done->isFailure()) {
+            return Response::html(self::errorLine(ReaderMessage::of($done)), $done->isInvalidArgumentFailure() ? 400 : 500);
+        }
+
+        return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
+    }
+
+    /** POST /ui/title/{id}/episode-match/clear, taking back every answer for a provider. */
+    public function clearAnswers(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $service = $request->getStringInput('service');
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $done = $this->orders->clearAnswers($titleId, $service)->log($this->resultHandler, __METHOD__);
+        if ($done->isFailure()) {
+            return Response::html(self::errorLine(ReaderMessage::of($done)), 500);
+        }
+
+        return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
+    }
+
+    /** POST /ui/title/{id}/episode-orders/use, the app following an order. */
+    public function useOrder(Request $request): Response
+    {
+        $undo = null;
+        $response = $this->act($request, function (int $titleId) use ($request, &$undo): Result {
+            $chosen = $this->choices->choose($titleId, $request->getStringInput('service'), $request->getStringInput('order'));
+            $undo = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
+
+            return self::used($chosen);
+        }, $undo);
+
+        // The choices beside the orders show the order picked here.
+        $response = $response->withHeader('HX-Trigger', $response->getHeaders()['HX-Trigger'] ?? self::USED_EVENT);
+
+        return $undo === null ? $response : MetadataChoicesController::announceOrder($response, (int) $request->getRouteId(), $this->logger);
+    }
+
+    /** POST /ui/title/{id}/episode-orders/fetch, TMDB's orders of a series no pass asked for. */
+    public function fetchOrders(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $done = $this->orders->fetchOrders($titleId)->log($this->resultHandler, __METHOD__);
+
+        return $this->tabResponse($request, $titleId, $done->isFailure() ? ReaderMessage::of($done) : '', $done->isFailure());
+    }
+
+    /** POST /ui/title/{id}/episode-orders/hide. */
+    public function hide(Request $request): Response
+    {
+        return $this->act($request, fn(int $titleId): Result => $this->orders->setHidden($titleId, true));
+    }
+
+    /** POST /ui/title/{id}/episode-orders/unhide. */
+    public function unhide(Request $request): Response
+    {
+        return $this->act($request, fn(int $titleId): Result => $this->orders->setHidden($titleId, false));
+    }
+
+    /** POST /ui/wrong-episodes/{id}/hide, hiding one file while the server shows it wrong in the same way. */
+    public function hideFile(Request $request): Response
+    {
+        $rowId = $request->getRouteId();
+        if ($rowId === null) {
+            return Response::html(self::errorLine('Invalid file.'), 400);
+        }
+        $done = $this->wrong->hide($rowId, null)->log($this->resultHandler, __METHOD__);
+
+        return $done->isFailure()
+            ? Response::html('<tr><td colspan="8">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+            : $this->matchesChanged->answer(Response::html(''));
+    }
+
+    /** POST /ui/wrong-episodes/{id}/unhide, listing one hidden file under Media Server Episodes again. */
+    public function unhideFile(Request $request): Response
+    {
+        $rowId = $request->getRouteId();
+        if ($rowId === null) {
+            return Response::html(self::errorLine('Invalid file.'), 400);
+        }
+        $done = $this->wrong->unhide($rowId)->log($this->resultHandler, __METHOD__);
+
+        return $done->isFailure()
+            ? Response::html('<tr><td colspan="8">' . self::errorLine(ReaderMessage::of($done)) . '</td></tr>', 500)
+            : $this->matchesChanged->answer(Response::html(''));
+    }
+
+    /** POST /ui/title/{id}/wrong-episodes/hide, hiding every wrong file of a series. */
+    public function hideTitle(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $done = $this->wrong->hide(null, $titleId)->log($this->resultHandler, __METHOD__);
+
+        return $this->matchesChanged->answer($this->tabResponse($request, $titleId, $done->isFailure() ? ReaderMessage::of($done) : '', $done->isFailure()));
+    }
+
+    /** POST /ui/title/{id}/next-episode/hide, hiding the next episode's warning for a series. */
+    public function hideNextEpisode(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $done = $this->nextEpisode->hide($titleId)->log($this->resultHandler, __METHOD__);
+
+        return $this->tabResponse($request, $titleId, $done->isFailure() ? ReaderMessage::of($done) : '', $done->isFailure());
+    }
+
+    /** GET /ui/metadata-matches/episode-orders.csv, one group as a CSV file, narrowed by the page's search. */
+    public function exportGroup(Request $request): Response
+    {
+        $group = EpisodeOrderGroup::tryFrom($request->getStringQuery('group')) ?? EpisodeOrderGroup::Needs;
+        if ($group === EpisodeOrderGroup::Changed) {
+            return Response::html(self::errorLine('This group has no CSV file.'), 404);
+        }
+        $read = $this->orders->page($group, -1, 0, TitleSearch::of($request->getStringQuery('q')))->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Response::html(self::errorLine('The group could not be read.'), 500);
+        }
+        $rows = [['Group', 'Series', 'Year', 'Folder', 'Status', 'Media Server Order', 'Best TMDB Order', 'Plex Offers It', 'Episodes', 'Same Episode Number', 'Different Episode Number', 'Needs Review', 'Not in This Order', 'Newest Episode Fits']];
+        foreach ($read->getValue() as $row) {
+            $best = $row->best();
+            $score = $best?->score;
+            $newest = $row->newestFits === null ? '' : ($row->newestFits ? 'Yes' : 'No');
+            $rows[] = [$group->label(), $row->title, $row->year, $row->folder, $row->status, $row->serverOrder, $best->label ?? '', $best->offered ?? '', $best?->total(), $score?->same, $score?->other, $score?->review, $score?->missing, $newest];
+        }
+
+        return self::csv($rows, 'episode-orders-' . $group->value);
+    }
+
+    /** GET /ui/title/{id}/episode-compare.csv, the side by side list as a CSV file. */
+    public function exportCompare(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $read = $titleId === null ? null : $this->orders->compare($titleId, $request->getStringQuery('service'), $request->getStringQuery('order'))->log($this->resultHandler, __METHOD__);
+        if ($read === null || $read->isFailure()) {
+            return Response::html(self::errorLine('The episodes could not be read.'), 404);
+        }
+        $compared = $read->getValue();
+        $rows = [['Series', 'File', "File's Name", 'Aired', $compared['provider'] . ' Number', $compared['provider'] . ' Name', $compared['provider'] . ' Aired', 'State', 'Proofs', 'Fit']];
+        foreach ($compared['rows'] as $row) {
+            $rows[] = [$compared['title'], $row->number, $row->name, $row->date, $row->orderNumber, $row->orderName, $row->orderDate, $row->stateLabel(), implode(', ', $row->proofs), $row->fit?->label() ?? ''];
+        }
+
+        // Named after the series and the order it compares, so two exports in a row keep apart.
+        $line = array_find($compared['lines'], static fn(EpisodeOrderLine $line): bool => $line->service === $compared['service'] && $line->value === $compared['value']);
+
+        return self::csv($rows, ContentDisposition::fileName($compared['title'] . ' - ' . $compared['provider'] . ($line === null ? '' : ' ' . $line->label), 'csv', 'episodes-' . $titleId));
+    }
+
+    /** GET /ui/metadata-matches/wrong-episodes.csv, the files of a view of Media Server Episodes, narrowed by the page's search. */
+    public function exportWrong(Request $request): Response
+    {
+        $kind = ShownEpisodeKind::tryFrom($request->getStringQuery('group'));
+        $kinds = array_values(array_filter($this->wrong->kinds(), static fn(ShownEpisodeKind $enabled): bool => $kind === null || $enabled === $kind));
+        $titleId = $request->getIntQuery('title') > 0 ? $request->getIntQuery('title') : null;
+        $waiting = $request->getStringQuery('view') === ReviewMatchesQuery::WRONG_WAITING;
+        $split = $this->orders->wrongViewSeries($waiting, $titleId)->log($this->resultHandler, __METHOD__);
+        if ($split->isFailure()) {
+            return Response::html(self::errorLine('The files could not be read.'), 500);
+        }
+        $read = $this->wrong->page($kinds, -1, 0, $titleId, TitleSearch::of($request->getStringQuery('q')), $split->getValue())->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Response::html(self::errorLine('The files could not be read.'), 500);
+        }
+        $rows = [['Series', 'Year', 'File', 'File Holds', 'Media Server', 'Kind', 'It Shows', 'It Dates It', 'Since']];
+        foreach ($read->getValue() as ['row' => $row]) {
+            $rows[] = [$row->title, $row->year, $row->numberLabel(), $row->holds, $row->connectionName, $row->kind->label(), $row->shows, $row->showsDate, $row->since];
+        }
+
+        return self::csv($rows, $waiting ? 'media-server-episodes-waiting' : 'media-server-episodes-wrong');
+    }
+
+    /**
+     * What choosing an order did, as a notice.
+     *
+     * @param Result<EpisodeOrderPanel> $chosen
+     * @return Result<string>
+     */
+    private static function used(Result $chosen): Result
+    {
+        return match (true) {
+            $chosen->isFailure() => $chosen,
+            // The choice is saved, and the line says why its episodes are not fetched yet.
+            $chosen->getValue()->noticeIsError => Result::dependencyFailure($chosen->getValue()->notice, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class)),
+            default => Result::successWithString($chosen->getValue()->notice),
+        };
+    }
+
+    /**
+     * Runs one action on a series and answers with the part it was taken from: the Order tab
+     * draws its orders again, and a row of Metadata Matches becomes a line.
+     *
+     * @param callable(int): Result<string> $action
+     * @param string|null $undo The first source the action moves, which the action fills.
+     */
+    private function act(Request $request, callable $action, ?string &$undo = null): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $done = $action($titleId)->log($this->resultHandler, __METHOD__);
+        if ($done->isFailure()) {
+            $this->logger->notice('An episode order action failed title=' . $titleId . ' error=' . $done->getMessage(), LogCategory::forClass(self::class));
+        }
+        $notice = $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done);
+        if ($request->getStringInput('from') === 'tab') {
+            return $this->tabResponse($request, $titleId, $notice, $done->isFailure(), $undo);
+        }
+
+        return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
+            'notice' => $notice,
+            'failed' => $done->isFailure(),
+            'titleId' => $titleId,
+            'undo' => $undo,
+        ])));
+    }
+
+    private function tabResponse(Request $request, int $titleId, string $notice = '', bool $failed = false, ?string $undo = null): Response
+    {
+        $lines = $this->orders->linesFor($titleId)->log($this->resultHandler, __METHOD__);
+        $wrong = $this->wrong->noticeFor($titleId)->log($this->resultHandler, __METHOD__);
+        $dates = $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
+        $next = $this->nextEpisode->for($titleId, $dates)->log($this->resultHandler, __METHOD__);
+        if ($lines->isFailure()) {
+            return Response::html(self::errorLine('The episode orders could not be read.'));
+        }
+
+        return Response::html($this->viewRenderer->render('partials/media-detail/episode-orders.php', [
+            'titleId' => $titleId,
+            'lines'   => $lines->getValue(),
+            'specials' => $this->orders->specials($titleId),
+            'canFetch' => $this->orders->canFetch($titleId),
+            'failures' => $this->orders->failures($titleId),
+            'wrong'   => $wrong->isSuccess() ? $wrong->getValue() : '',
+            'next'    => $next->isSuccess() ? $next->getValue() : '',
+            'notice'  => $notice,
+            'failed'  => $failed,
+            'undo'    => $undo,
+            'dates'   => $dates,
+        ]));
+    }
+
+    private function compareResponse(int $titleId, string $service, string $order, bool $bodyOnly): Response
+    {
+        $read = $this->orders->compare($titleId, $service, $order)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return Response::html(self::errorLine(ReaderMessage::of($read)), $read->isInvalidArgumentFailure() ? 404 : 500);
+        }
+
+        return Response::html($this->viewRenderer->render($bodyOnly ? 'partials/episode-compare-body.php' : 'partials/episode-compare-modal.php', [
+            'titleId'  => $titleId,
+            'art'      => $bodyOnly ? null : $this->titleArt->forTitle($titleId, $read->getValue()['title']),
+            'compared' => $read->getValue(),
+        ]));
+    }
+
+    /** @param list<list<string|int|float|null>> $rows */
+    private static function csv(array $rows, string $name): Response
+    {
+        $stream = fopen('php://temp', 'w+');
+        if ($stream === false) {
+            return Response::html(self::errorLine('The CSV file could not be written.'), 500);
+        }
+        $csv = new CsvWriter($stream);
+        foreach ($rows as $row) {
+            $csv->writeRow($row);
+        }
+        if ($csv->finish()->isFailure()) {
+            fclose($stream);
+
+            return Response::html(self::errorLine('The CSV file could not be written.'), 500);
+        }
+        rewind($stream);
+        $body = (string) stream_get_contents($stream);
+        fclose($stream);
+
+        return new Response($body, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => ContentDisposition::attachment(str_ends_with($name, '.csv') ? $name : $name . '.csv'),
+            'Cache-Control'       => 'no-store',
+        ]);
+    }
+
+    private static function errorLine(string $message): string
+    {
+        return EmptyState::line($message, Icon::ErrorAlert, error: true, attributes: ['role' => 'alert']);
+    }
+}

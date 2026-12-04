@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\TrackEdit;
+
+use App\Core\Files\FreshFileStat;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+
+/**
+ * Reads an MKV's track properties and title with mkvmerge, around an in-place edit and before writing
+ * them back. mkvmerge is read rather than the library's MediaInfo, because MediaInfo reports
+ * neither the commentary flags nor a property that is absent from the file.
+ */
+class TrackPropertyRecorder
+{
+    /** Each snapshot field and the mkvmerge property it reads. */
+    private const array PROPERTIES = [
+        'title'            => 'track_name',
+        'language'         => 'language',
+        'language_ietf'    => 'language_ietf',
+        'default'          => 'default_track',
+        'forced'           => 'forced_track',
+        'enabled'          => 'enabled_track',
+        'hearing_impaired' => 'flag_hearing_impaired',
+        'visual_impaired'  => 'flag_visual_impaired',
+        'commentary'       => 'flag_commentary',
+        'original'         => 'flag_original',
+    ];
+
+    /** The fields that hold text, where an absent property reads as null. */
+    private const array TEXT_FIELDS = ['title', 'language', 'language_ietf'];
+
+    /** The flags Matroska reads as on when the file does not write them. */
+    private const array ON_WHEN_ABSENT = ['default', 'enabled'];
+
+    public function __construct(
+        private readonly MkvMergeProvider $mkvMergeProvider,
+        private readonly LoggerInterface  $logger,
+        private readonly ResultHandler    $resultHandler,
+    ) {}
+
+    /**
+     * The file's track properties, keyed by track UID. A track with no UID is left out, because
+     * mkvpropedit cannot address it.
+     *
+     * @return Result<array<array-key, array<string, bool|string|null>>>
+     */
+    public function read(string $path): Result
+    {
+        $metadata = $this->mkvMergeProvider->readFresh($path)->log($this->resultHandler, __METHOD__);
+        if ($metadata->isFailure()) {
+            return Result::commandFailure('Could not read the track properties')->withCause($metadata);
+        }
+
+        return Result::successWithArray(self::snapshot($metadata->getValue()));
+    }
+
+    /**
+     * Leave the record of a finished edit on the item for the run history. A file that cannot be
+     * read back keeps its edit and has no record, so File History says no copy was kept.
+     *
+     * @param array<array-key, array<string, bool|string|null>> $before
+     */
+    public function recordEdit(TaskRunFile $item, array $before): void
+    {
+        $path = $item->getEffectivePath();
+        $after = $this->read($path);
+        $stat = $this->fileStat($path);
+        if ($after->isFailure() || $stat === null) {
+            $this->logger->warning('The tracks were edited, but File History cannot write them back: ' . $path, LogCategory::forClass(self::class));
+            return;
+        }
+
+        /** @var array<array-key, array<string, bool|string|null>> $snapshot */
+        $snapshot = $after->getValue();
+        $revert = TrackPropertyRevert::between($before, $snapshot, $stat['size'], $stat['mtime']);
+        if ($revert !== null) {
+            $item->setItemDataValue(TrackPropertyRevert::ITEM_KEY, $revert->toArray());
+        }
+    }
+
+    /**
+     * The file's size and modification time, read fresh through {@see FreshFileStat}.
+     *
+     * @return array{size: int, mtime: int}|null
+     */
+    public function fileStat(string $path): ?array
+    {
+        return FreshFileStat::of($path);
+    }
+
+    /**
+     * The snapshot of an `mkvmerge -J` document, each track by its UID and the segment's title
+     * under {@see TrackPropertyRevert::SEGMENT}. It is pure.
+     *
+     * @param array<array-key, mixed> $metadata
+     * @return array<array-key, array<string, bool|string|null>>
+     */
+    public static function snapshot(array $metadata): array
+    {
+        $container = is_array($metadata['container'] ?? null) ? $metadata['container'] : [];
+        $segment = is_array($container['properties'] ?? null) ? $container['properties'] : [];
+        $title = $segment['title'] ?? null;
+        $snapshot = [TrackPropertyRevert::SEGMENT => ['title' => $title === null ? null : Cast::toString($title)]];
+        $tracks = $metadata['tracks'] ?? null;
+        foreach (is_array($tracks) ? $tracks : [] as $track) {
+            $properties = is_array($track) && is_array($track['properties'] ?? null) ? $track['properties'] : [];
+            $uid = Cast::toString($properties['uid'] ?? '');
+            if ($uid === '') {
+                continue;
+            }
+            $fields = [];
+            foreach (self::PROPERTIES as $field => $property) {
+                $value = $properties[$property] ?? null;
+                $fields[$field] = in_array($field, self::TEXT_FIELDS, true)
+                    ? ($value === null ? null : Cast::toString($value))
+                    : ($value === null ? in_array($field, self::ON_WHEN_ABSENT, true) : $value === true);
+            }
+            $snapshot[$uid] = $fields;
+        }
+
+        return $snapshot;
+    }
+}

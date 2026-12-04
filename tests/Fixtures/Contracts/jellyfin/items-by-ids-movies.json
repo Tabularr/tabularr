@@ -1,0 +1,653 @@
+{
+    "product": "jellyfin",
+    "case": "items-by-ids-movies",
+    "product_version": "12.0.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The targeted fetch: an exact-id filter with no recursion to explode, which is why it may omit IncludeItemTypes where every other listing may not. Sampled wider for the same reason as the walk page above.",
+    "trimmed": {
+        "/Items/0/MediaSources/0/MediaStreams": 3,
+        "/Items/0/Tags": 6,
+        "/Items/0/Chapters": 16,
+        "/Items/1/MediaSources/0/MediaStreams": 3,
+        "/Items/2/MediaSources/0/MediaStreams": 4,
+        "/Items/2/RemoteTrailers": 41,
+        "/Items/2/Studios": 5,
+        "/Items/2/Tags": 22,
+        "/Items/2/Chapters": 16
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://jellyfin.fixture/Items?Ids=9b6906c41d6dd39998984fcc4e051159%2Cb51d2e1d52b573a93df85100eda60a47%2C1a2e80a57b9798baa25df22bdf0e3412&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CStudios%2COverview%2CTaglines%2COfficialRating%2CPremiereDate%2CProductionYear%2CCommunityRating%2CCriticRating%2CDateCreated%2CDateModified%2CSortName%2COriginalTitle%2CLocalTrailerCount%2CRemoteTrailers%2CTags%2CTagItems%2CTrickplay%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount&UserId=00000000000000000000000000000001",
+        "query": {
+            "Ids": "9b6906c41d6dd39998984fcc4e051159,b51d2e1d52b573a93df85100eda60a47,1a2e80a57b9798baa25df22bdf0e3412",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,Studios,Overview,Taglines,OfficialRating,PremiereDate,ProductionYear,CommunityRating,CriticRating,DateCreated,DateModified,SortName,OriginalTitle,LocalTrailerCount,RemoteTrailers,Tags,TagItems,Trickplay,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:13 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "...Lnu Ktkzaau vba Jvt",
+                    "OriginalTitle": "...Lnu Ktkzaau vba Jvt",
+                    "ServerId": "[redacted]",
+                    "Id": "9b6906c41d6dd39998984fcc4e051159",
+                    "DateCreated": "2025-01-11T12:12:13.2704417Z",
+                    "HasSubtitles": true,
+                    "Container": "mkv",
+                    "SortName": "   sbj jxcclry ijp mxh",
+                    "PremiereDate": "1979-10-19T07:00:00.0000000Z",
+                    "MediaSources": [
+                        {
+                            "Protocol": "File",
+                            "Id": "9b6906c41d6dd39998984fcc4e051159",
+                            "Path": "/fixtures/media/Videos/Fwvnxv/Hyv Fqnnlxe sop Gbe (1979) {tmdb-59974}/Gtw Zpimiyo bbm Hvf (1979) {tmdb-59974} {imdb-tt3977685} [WVv5][Remux-1080p][DTS-HD MA 5.1][8bit][x265] -YOvBbMgHVf.mkv",
+                            "Type": "Default",
+                            "Container": "mkv",
+                            "Size": 8006578776,
+                            "Name": "Gtw Zpimiyo bbm Hvf (1979) {tmdb-59974} {imdb-tt3977685} [WVv5][Remux-1080p][DTS-HD MA 5.1][8bit][x265] -YOvBbMgHVf",
+                            "IsRemote": false,
+                            "ETag": "1d388ae417ac6dd89e614104d47187ec",
+                            "RunTimeTicks": 71441380000,
+                            "ReadAtNativeFramerate": false,
+                            "IgnoreDts": false,
+                            "IgnoreIndex": false,
+                            "GenPtsInput": false,
+                            "SupportsTranscoding": true,
+                            "SupportsDirectStream": true,
+                            "SupportsDirectPlay": true,
+                            "IsInfiniteStream": false,
+                            "UseMostCompatibleTranscodingProfile": false,
+                            "RequiresOpening": false,
+                            "RequiresClosing": false,
+                            "RequiresLooping": false,
+                            "SupportsProbing": true,
+                            "VideoType": "VideoFile",
+                            "MediaStreams": [
+                                {
+                                    "Codec": "hevc",
+                                    "Language": "eng",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "SDR",
+                                    "VideoRangeType": "SDR",
+                                    "AudioSpatialFormat": "None",
+                                    "DisplayTitle": "1080p HEVC SDR",
+                                    "IsInterlaced": false,
+                                    "IsAVC": false,
+                                    "BitRate": 8965760,
+                                    "BitDepth": 8,
+                                    "RefFrames": 1,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "IsOriginal": false,
+                                    "Height": 1080,
+                                    "Width": 1920,
+                                    "AverageFrameRate": 23.976025,
+                                    "RealFrameRate": 23.976025,
+                                    "ReferenceFrameRate": 23.976025,
+                                    "Profile": "Main",
+                                    "Type": "Video",
+                                    "AspectRatio": "16:9",
+                                    "Index": 0,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "PixelFormat": "yuv420p",
+                                    "Level": 150,
+                                    "IsAnamorphic": false
+                                },
+                                {
+                                    "Codec": "dts",
+                                    "Language": "eng",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "Unknown",
+                                    "VideoRangeType": "Unknown",
+                                    "AudioSpatialFormat": "None",
+                                    "LocalizedDefault": "Default",
+                                    "LocalizedExternal": "External",
+                                    "LocalizedLanguage": "English",
+                                    "LocalizedOriginal": "Original",
+                                    "DisplayTitle": "English - DTS-HD MA - 5.1 - Default",
+                                    "IsInterlaced": false,
+                                    "IsAVC": false,
+                                    "ChannelLayout": "5.1",
+                                    "BitRate": 2120761,
+                                    "BitDepth": 16,
+                                    "Channels": 6,
+                                    "SampleRate": 48000,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "IsOriginal": false,
+                                    "Profile": "DTS-HD MA",
+                                    "Type": "Audio",
+                                    "Index": 1,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Level": 0
+                                }
+                            ],
+                            "MediaAttachments": [],
+                            "Formats": [],
+                            "Bitrate": 11086521,
+                            "RequiredHttpHeaders": [],
+                            "TranscodingSubProtocol": "http",
+                            "DefaultAudioStreamIndex": 1,
+                            "DefaultSubtitleStreamIndex": 2,
+                            "HasSegments": false
+                        }
+                    ],
+                    "CriticRating": 78,
+                    "Path": "/fixtures/media/Videos/Fwvnxv/Hyv Fqnnlxe sop Gbe (1979) {tmdb-59974}/Gtw Zpimiyo bbm Hvf (1979) {tmdb-59974} {imdb-tt3977685} [WVv5][Remux-1080p][DTS-HD MA 5.1][8bit][x265] -YOvBbMgHVf.mkv",
+                    "OfficialRating": "R",
+                    "ChannelId": null,
+                    "Overview": "Ld zlmyvfp Cxybmzrvi eyxmmtw vuildk lmyvfpicx bmzr ireyxmm wlvui dkzlmyvfpi xy mzrvir yx mtwlvu l kzlmy fp cxybmzrv re x mtwl uildk lmyvf icx bmzrvi ey mmtwl uildkzlmy.",
+                    "Taglines": [
+                        "Xamy ir q jcwoz hjfvnbs gzgcnm qxam."
+                    ],
+                    "Genres": [
+                        "Drama"
+                    ],
+                    "CommunityRating": 7.1,
+                    "RunTimeTicks": 71441380000,
+                    "ProductionYear": 1979,
+                    "RemoteTrailers": [
+                        {
+                            "Url": "https://link.fixture/djvvk?z=o8-qhOIECwY",
+                            "Name": "...Aij Yqrgddb hcd Ich (1979) Hqrwkai"
+                        }
+                    ],
+                    "ProviderIds": {
+                        "Imdb": "tt3977685",
+                        "Tmdb": "59974"
+                    },
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "Studios": [
+                        {
+                            "Name": "Okrmlyfz Wohdzbgb",
+                            "Id": "3e8c9b438ab4664dc15b8cdbfce57134"
+                        }
+                    ],
+                    "GenreItems": [
+                        {
+                            "Name": "Eyqtb",
+                            "Id": "090eac6e9de4fe1fbc194e5b96691277"
+                        }
+                    ],
+                    "LocalTrailerCount": 0,
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "59974",
+                        "ItemId": "9b6906c41d6dd39998984fcc4e051159"
+                    },
+                    "Tags": [
+                        "yycwgp",
+                        "odapfgpfx"
+                    ],
+                    "VideoType": "VideoFile",
+                    "ImageTags": {
+                        "Thumb": "9d14cadb9236785a82539c5a759d2671",
+                        "Logo": "81b02a036a312a652cbb9201e4a2a131",
+                        "Primary": "65981132b47479c5bbe582d4cb7e5d8d"
+                    },
+                    "BackdropImageTags": [
+                        "a43be7a24ff8721a71ca227c809421a2"
+                    ],
+                    "ImageBlurHashes": {
+                        "Backdrop": {
+                            "a43be7a24ff8721a71ca227c809421a2": "W6D{Y}{T?vtxnUiwdAQG,M+V+xf3,..UROW;An?^HKoOahzqb^Gu"
+                        },
+                        "Thumb": {
+                            "9d14cadb9236785a82539c5a759d2671": "W-Q%HIfp5H4OV|D}x5i*SnA9vk17#.u?Nl%_BVVt8m%n[8PG,|si"
+                        },
+                        "Logo": {
+                            "81b02a036a312a652cbb9201e4a2a131": "Nd{5k5G[F_3u^h7s:fKUxcOqyPalE-]vL6WUx9Zz"
+                        },
+                        "Primary": {
+                            "65981132b47479c5bbe582d4cb7e5d8d": "dyx^v}L~4*Thig*i$lMKR$+~#jKpkd:Dec9I~G-B+@6w"
+                        }
+                    },
+                    "Chapters": [
+                        {
+                            "StartPositionTicks": 0,
+                            "Name": "Qhnycwo 1",
+                            "ImageDateModified": "0001-01-01T07:53:00.0000000Z"
+                        },
+                        {
+                            "StartPositionTicks": 4448190000,
+                            "Name": "Kmdtkii 9",
+                            "ImageDateModified": "0001-01-01T07:53:00.0000000Z"
+                        }
+                    ],
+                    "Trickplay": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Video"
+                },
+                {
+                    "Name": "+3",
+                    "OriginalTitle": "+3",
+                    "ServerId": "[redacted]",
+                    "Id": "b51d2e1d52b573a93df85100eda60a47",
+                    "DateCreated": "2025-01-06T13:28:28.9997911Z",
+                    "HasSubtitles": true,
+                    "Container": "mkv",
+                    "SortName": " 0816386069",
+                    "PremiereDate": "2013-09-20T07:00:00.0000000Z",
+                    "MediaSources": [
+                        {
+                            "Protocol": "File",
+                            "Id": "b51d2e1d52b573a93df85100eda60a47",
+                            "Path": "/fixtures/media/Videos/Fwvnxv/+2 (2013) {tmdb-276054}/+7 (2013) {tmdb-276054} {imdb-tt8055460} [MWi1][Bluray-1080p][AAC 5.1][8bit][x265].mkv",
+                            "Type": "Default",
+                            "Container": "mkv",
+                            "Size": 1539131276,
+                            "Name": "+7 (2013) {tmdb-276054} {imdb-tt8055460} [MWi1][Bluray-1080p][AAC 5.1][8bit][x265]",
+                            "IsRemote": false,
+                            "ETag": "77b368afa4d82c3dbaf09f89809d9ac6",
+                            "RunTimeTicks": 57641410000,
+                            "ReadAtNativeFramerate": false,
+                            "IgnoreDts": false,
+                            "IgnoreIndex": false,
+                            "GenPtsInput": false,
+                            "SupportsTranscoding": true,
+                            "SupportsDirectStream": true,
+                            "SupportsDirectPlay": true,
+                            "IsInfiniteStream": false,
+                            "UseMostCompatibleTranscodingProfile": false,
+                            "RequiresOpening": false,
+                            "RequiresClosing": false,
+                            "RequiresLooping": false,
+                            "SupportsProbing": true,
+                            "VideoType": "VideoFile",
+                            "MediaStreams": [
+                                {
+                                    "Codec": "hevc",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "SDR",
+                                    "VideoRangeType": "SDR",
+                                    "AudioSpatialFormat": "None",
+                                    "DisplayTitle": "1080p HEVC SDR",
+                                    "IsInterlaced": false,
+                                    "IsAVC": false,
+                                    "BitRate": 2136146,
+                                    "BitDepth": 8,
+                                    "RefFrames": 1,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "IsOriginal": false,
+                                    "Height": 1080,
+                                    "Width": 1920,
+                                    "AverageFrameRate": 23.976,
+                                    "RealFrameRate": 23.976,
+                                    "ReferenceFrameRate": 23.976,
+                                    "Profile": "Main",
+                                    "Type": "Video",
+                                    "AspectRatio": "16:9",
+                                    "Index": 0,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "PixelFormat": "yuv420p",
+                                    "Level": 150,
+                                    "IsAnamorphic": false
+                                },
+                                {
+                                    "Codec": "aac",
+                                    "Language": "eng",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "Unknown",
+                                    "VideoRangeType": "Unknown",
+                                    "AudioSpatialFormat": "None",
+                                    "LocalizedDefault": "Default",
+                                    "LocalizedExternal": "External",
+                                    "LocalizedLanguage": "English",
+                                    "LocalizedOriginal": "Original",
+                                    "DisplayTitle": "English - AAC - 5.1 - Default",
+                                    "IsInterlaced": false,
+                                    "IsAVC": false,
+                                    "ChannelLayout": "5.1",
+                                    "BitRate": 224000,
+                                    "Channels": 6,
+                                    "SampleRate": 48000,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "IsOriginal": false,
+                                    "Profile": "LC",
+                                    "Type": "Audio",
+                                    "Index": 1,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Level": 0
+                                }
+                            ],
+                            "MediaAttachments": [],
+                            "Formats": [],
+                            "Bitrate": 2360146,
+                            "RequiredHttpHeaders": [],
+                            "TranscodingSubProtocol": "http",
+                            "DefaultAudioStreamIndex": 1,
+                            "DefaultSubtitleStreamIndex": 2,
+                            "HasSegments": false
+                        }
+                    ],
+                    "CriticRating": 82,
+                    "Path": "/fixtures/media/Videos/Fwvnxv/+2 (2013) {tmdb-276054}/+7 (2013) {tmdb-276054} {imdb-tt8055460} [MWi1][Bluray-1080p][AAC 5.1][8bit][x265].mkv",
+                    "OfficialRating": "NR",
+                    "ChannelId": null,
+                    "Overview": "Ravqe zpupnky udpqkid xql aic qwravqe zpupn yf dpq idux, gaicp w avqegzpupn yfudpqkidu qlgaicpq rav egzpu, kyfudpq iduxqlgaic qwra q gzpup kyfu pqkiduxqlg icpqw avqegzpupnk - dpq iduxqlg icpq rav egzp pnkyf.",
+                    "Taglines": [
+                        "Fuvxjqoy rplol tsz."
+                    ],
+                    "Genres": [
+                        "Thriller",
+                        "Science Fiction"
+                    ],
+                    "CommunityRating": 5.279,
+                    "RunTimeTicks": 57641410000,
+                    "ProductionYear": 2013,
+                    "RemoteTrailers": [
+                        {
+                            "Url": "https://link.fixture/aricd?q=Yf6f0Cku3pt",
+                            "Name": "+7 Awagqkwj Xzwqvwe #7 (2013) - Rjya Agqkwjxxz Qvweahre JK"
+                        }
+                    ],
+                    "ProviderIds": {
+                        "Imdb": "tt8055460",
+                        "Tmdb": "276054"
+                    },
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "Studios": [
+                        {
+                            "Name": "Xbduwyx Jaiubqrmurk",
+                            "Id": "2160da8c0295f652ccc6c845bde0303a"
+                        }
+                    ],
+                    "GenreItems": [
+                        {
+                            "Name": "Uccaqsaw",
+                            "Id": "4936f5b1a6f84f0b0aa2657368a5b364"
+                        },
+                        {
+                            "Name": "Jrleasn Ojchlhq",
+                            "Id": "0430d514c35e1f158fa93f1eeb8361ea"
+                        }
+                    ],
+                    "LocalTrailerCount": 0,
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "276054",
+                        "ItemId": "b51d2e1d52b573a93df85100eda60a47"
+                    },
+                    "Tags": [
+                        "wovaq",
+                        "bvlklnt"
+                    ],
+                    "VideoType": "VideoFile",
+                    "ImageTags": {
+                        "Primary": "747433b9f2f4ff58ed23376719218ff1",
+                        "Thumb": "af5028a89c13abd4a620bf5d84a9cfc9",
+                        "Logo": "08483f407424c374b49dd575f3306578"
+                    },
+                    "BackdropImageTags": [
+                        "266a47f33c9a84ee97e8be36dc237408"
+                    ],
+                    "ImageBlurHashes": {
+                        "Backdrop": {
+                            "266a47f33c9a84ee97e8be36dc237408": "W:-;I%*tWEo-O7dy[+$R-V4?,mlnXXWX5kKUg%l0|~V,sDgcsIWd"
+                        },
+                        "Primary": {
+                            "747433b9f2f4ff58ed23376719218ff1": "dx=mSk0VzL]in5p8{ew#SMio%nvcAmwAH0Y+pL-33F%Z"
+                        },
+                        "Thumb": {
+                            "af5028a89c13abd4a620bf5d84a9cfc9": "W*:GVfk+Vku|ZLLrEen?g5b@*jV__+Vp0C6Z6Ji|;r%M@H_O.ZdP"
+                        },
+                        "Logo": {
+                            "08483f407424c374b49dd575f3306578": "Vr0135LWe:0-~,@aPiX[WjtmkssyAp,u?JxUu,VX?[kN"
+                        }
+                    },
+                    "Chapters": [],
+                    "Trickplay": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Video"
+                },
+                {
+                    "Name": "\"Wpturfiip Frnkysm\"",
+                    "OriginalTitle": "\"Wpturfiip Frnkysm\"",
+                    "ServerId": "[redacted]",
+                    "Id": "1a2e80a57b9798baa25df22bdf0e3412",
+                    "DateCreated": "2026-04-02T12:17:57.0592126Z",
+                    "HasSubtitles": true,
+                    "Container": "mkv",
+                    "SortName": "\"pmdkubgzb pieozii\"",
+                    "PremiereDate": "2026-02-11T08:00:00.0000000Z",
+                    "MediaSources": [
+                        {
+                            "Protocol": "File",
+                            "Id": "1a2e80a57b9798baa25df22bdf0e3412",
+                            "Path": "/fixtures/media/Videos/Fwvnxv/Auftjnmbd Jebctjg (2026) {tmdb-7218709}/Xkwvuhtke Vqedpia (2026) {tmdb-7218709} {imdb-tt81675141} [MG][WEBDL-1080p][EAC3 Atmos 5.1][8bit][x265] -YVQED.mkv",
+                            "Type": "Default",
+                            "Container": "mkv",
+                            "Size": 8055326325,
+                            "Name": "Xkwvuhtke Vqedpia (2026) {tmdb-7218709} {imdb-tt81675141} [MG][WEBDL-1080p][EAC3 Atmos 5.1][8bit][x265] -YVQED",
+                            "IsRemote": false,
+                            "ETag": "aea044a0f201d83424d77bf746093b93",
+                            "RunTimeTicks": 81690880000,
+                            "ReadAtNativeFramerate": false,
+                            "IgnoreDts": false,
+                            "IgnoreIndex": false,
+                            "GenPtsInput": false,
+                            "SupportsTranscoding": true,
+                            "SupportsDirectStream": true,
+                            "SupportsDirectPlay": true,
+                            "IsInfiniteStream": false,
+                            "UseMostCompatibleTranscodingProfile": false,
+                            "RequiresOpening": false,
+                            "RequiresClosing": false,
+                            "RequiresLooping": false,
+                            "SupportsProbing": true,
+                            "VideoType": "VideoFile",
+                            "MediaStreams": [
+                                {
+                                    "Codec": "hevc",
+                                    "ColorSpace": "bt709",
+                                    "ColorTransfer": "bt709",
+                                    "ColorPrimaries": "bt709",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "SDR",
+                                    "VideoRangeType": "SDR",
+                                    "AudioSpatialFormat": "None",
+                                    "DisplayTitle": "1080p HEVC SDR",
+                                    "IsInterlaced": false,
+                                    "IsAVC": false,
+                                    "BitRate": 7888593,
+                                    "BitDepth": 8,
+                                    "RefFrames": 1,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "IsOriginal": false,
+                                    "Height": 1080,
+                                    "Width": 1920,
+                                    "AverageFrameRate": 23.976025,
+                                    "RealFrameRate": 23.976025,
+                                    "ReferenceFrameRate": 23.976025,
+                                    "Profile": "Main",
+                                    "Type": "Video",
+                                    "AspectRatio": "16:9",
+                                    "Index": 0,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "PixelFormat": "yuv420p",
+                                    "Level": 150,
+                                    "IsAnamorphic": false
+                                },
+                                {
+                                    "Codec": "eac3",
+                                    "Language": "eng",
+                                    "TimeBase": "1/1000",
+                                    "VideoRange": "Unknown",
+                                    "VideoRangeType": "Unknown",
+                                    "AudioSpatialFormat": "DolbyAtmos",
+                                    "LocalizedDefault": "Default",
+                                    "LocalizedExternal": "External",
+                                    "LocalizedLanguage": "English",
+                                    "LocalizedOriginal": "Original",
+                                    "DisplayTitle": "English - Dolby Digital Plus + Dolby Atmos - 5.1 - Default",
+                                    "IsInterlaced": false,
+                                    "IsAVC": false,
+                                    "ChannelLayout": "5.1",
+                                    "BitRate": 768000,
+                                    "Channels": 6,
+                                    "SampleRate": 48000,
+                                    "IsDefault": true,
+                                    "IsForced": false,
+                                    "IsHearingImpaired": false,
+                                    "IsOriginal": false,
+                                    "Profile": "Dolby Digital Plus + Dolby Atmos",
+                                    "Type": "Audio",
+                                    "Index": 1,
+                                    "IsExternal": false,
+                                    "IsTextSubtitleStream": false,
+                                    "SupportsExternalStream": false,
+                                    "Level": 0
+                                }
+                            ],
+                            "MediaAttachments": [],
+                            "Formats": [],
+                            "Bitrate": 8656593,
+                            "RequiredHttpHeaders": [],
+                            "TranscodingSubProtocol": "http",
+                            "DefaultAudioStreamIndex": 1,
+                            "DefaultSubtitleStreamIndex": 2,
+                            "HasSegments": false
+                        }
+                    ],
+                    "CriticRating": 57,
+                    "Path": "/fixtures/media/Videos/Fwvnxv/Auftjnmbd Jebctjg (2026) {tmdb-7218709}/Xkwvuhtke Vqedpia (2026) {tmdb-7218709} {imdb-tt81675141} [MG][WEBDL-1080p][EAC3 Atmos 5.1][8bit][x265] -YVQED.mkv",
+                    "OfficialRating": "R",
+                    "ChannelId": null,
+                    "Overview": "Ekpnkzg cysdowk qgzh Zbnxgnjcbt ekpnk gu ysdo kbqg Hpzbnxgnj Btvekpnk, u ysdow bqgz p bnxgnjc tvekpn zg 44sd-wkbqgzh Zbnxgnj.",
+                    "Taglines": [
+                        "Cyaf odozpx."
+                    ],
+                    "Genres": [
+                        "Romance",
+                        "Drama"
+                    ],
+                    "CommunityRating": 6.658,
+                    "RunTimeTicks": 81690880000,
+                    "ProductionYear": 2026,
+                    "RemoteTrailers": [
+                        {
+                            "Url": "https://link.fixture/qwxrk?z=NNGdyquLNK9",
+                            "Name": "Gyfyconk Hzum Qtzgldjx Grbanoj"
+                        },
+                        {
+                            "Url": "https://link.fixture/lhsxt?a=0vIYxVJOfOA",
+                            "Name": "Njtoucvg Dhyggey"
+                        }
+                    ],
+                    "ProviderIds": {
+                        "Imdb": "tt81675141",
+                        "Tmdb": "7218709"
+                    },
+                    "IsFolder": false,
+                    "Type": "Movie",
+                    "Studios": [
+                        {
+                            "Name": "GYF",
+                            "Id": "5a1ce2a668b695d45354917e2dc2585f"
+                        },
+                        {
+                            "Name": "XcgtbZmwh Zhrhvuvsrqdgl",
+                            "Id": "bb5d7cd2b409248f1af5ec226d11c338"
+                        }
+                    ],
+                    "GenreItems": [
+                        {
+                            "Name": "Btrgsyf",
+                            "Id": "1ffc72e19987e5fa4047c6a6870646cf"
+                        },
+                        {
+                            "Name": "Eyqtb",
+                            "Id": "090eac6e9de4fe1fbc194e5b96691277"
+                        }
+                    ],
+                    "LocalTrailerCount": 0,
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false,
+                        "Key": "7218709",
+                        "ItemId": "1a2e80a57b9798baa25df22bdf0e3412"
+                    },
+                    "Tags": [
+                        "vgwvr bsu nsphj",
+                        "fbdwhngdmo"
+                    ],
+                    "VideoType": "VideoFile",
+                    "ImageTags": {
+                        "Logo": "7aedb97f8e82f14e40ce8c85621ac70b",
+                        "Primary": "f1de763dd0f3d9a154232f9c89729fa6",
+                        "Thumb": "68ec3b527c93658121aefb944f4e6c30"
+                    },
+                    "BackdropImageTags": [
+                        "fc7b1f1bbf4446de2bf8947da37321ed"
+                    ],
+                    "ImageBlurHashes": {
+                        "Backdrop": {
+                            "fc7b1f1bbf4446de2bf8947da37321ed": "WBad_O$KdLHbsfU_[pkwXR+.v2b{]p9~+0.WC^E@jhLL|+LC7O:c"
+                        },
+                        "Logo": {
+                            "7aedb97f8e82f14e40ce8c85621ac70b": "VKEY1k9iIS3R}yImNCw#~uZ]{3AnG-q8:[+f$u$bW~s["
+                        },
+                        "Primary": {
+                            "f1de763dd0f3d9a154232f9c89729fa6": "d{h[w]0,nPTeaDUZn3po8R7W%SEp]sXuEp^569p%3[}4"
+                        },
+                        "Thumb": {
+                            "68ec3b527c93658121aefb944f4e6c30": "W[|0l%28A0eWaGf7LAU7eL7+BX0?xlQM5lbhbnCE@HpPy{SmyWx,"
+                        }
+                    },
+                    "Chapters": [
+                        {
+                            "StartPositionTicks": 0,
+                            "Name": "Nmphsnr 21",
+                            "ImageDateModified": "0001-01-01T07:53:00.0000000Z"
+                        },
+                        {
+                            "StartPositionTicks": 3654480000,
+                            "Name": "Xcuibvo 52",
+                            "ImageDateModified": "0001-01-01T07:53:00.0000000Z"
+                        }
+                    ],
+                    "Trickplay": [],
+                    "LocationType": "FileSystem",
+                    "MediaType": "Video"
+                }
+            ],
+            "TotalRecordCount": 3,
+            "StartIndex": 0
+        }
+    }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+<title>Tabularr</title>
+<style>.ground{fill:#39424c}.ink{fill:#f2f2f2}@media (prefers-color-scheme: dark){.ground{fill:#f2f2f2}.ink{fill:#39424c}}</style>
+<rect x="0" y="0" width="16" height="16" rx="1.8" class="ground"/>
+<rect x="1" y="1" width="4" height="4" rx="0.8" class="ink"/>
+<rect x="6" y="1" width="4" height="4" rx="0.8" class="ink"/>
+<rect x="11" y="1" width="4" height="4" rx="0.8" class="ink"/>
+<rect x="1" y="6" width="4" height="4" rx="0.8" fill="#1c998d"/>
+<rect x="6" y="6" width="4" height="4" rx="0.8" fill="#1c998d"/>
+<rect x="11" y="6" width="4" height="4" rx="0.8" fill="#f8c143"/>
+<rect x="1" y="11" width="4" height="4" rx="0.8" class="ink"/>
+<rect x="6" y="11" width="4" height="4" rx="0.8" class="ink"/>
+<rect x="11" y="11" width="4" height="4" rx="0.8" class="ink"/>
+</svg>

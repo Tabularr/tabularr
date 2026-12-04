@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Low Video Bitrate",
+  "category": "Video",
+  "description": "Finds video whose first video track runs above 500 kbps and below 1 Mbps, which leaves out most samples and stubs.",
+  "keywords": [
+    "bitrate",
+    "compression",
+    "quality",
+    "small",
+    "kbps"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "bit_rate",
+        "operator": "gt",
+        "values": [
+          "500kbps"
+        ],
+        "track": 1
+      },
+      {
+        "source": "video",
+        "field": "bit_rate",
+        "operator": "lt",
+        "values": [
+          "1Mbps"
+        ],
+        "track": 1
+      }
+    ],
+    "additional_files": ""
+  }
+}

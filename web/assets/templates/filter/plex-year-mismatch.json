@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Plex Year Mismatch",
+  "category": "Field Comparisons",
+  "description": "Finds titles whose release year differs from the Plex year.",
+  "keywords": [
+    "field comparison",
+    "field to field",
+    "year",
+    "Plex",
+    "metadata"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "neq",
+        "values": [],
+        "compare_to": {
+          "source": "plex_title",
+          "field": "year"
+        }
+      },
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "plex_title",
+        "field": "year",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing Forced Subtitles",
+  "category": "Subtitles",
+  "description": "Finds video with subtitle tracks and no forced subtitle track.",
+  "keywords": [
+    "forced",
+    "foreign dialogue",
+    "captions",
+    "flags"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "video_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "general",
+        "field": "text_count",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_text",
+        "field": "forced_count",
+        "operator": "eq",
+        "values": [
+          "0"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

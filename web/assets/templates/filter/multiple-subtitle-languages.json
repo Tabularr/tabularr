@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Multiple Subtitle Languages",
+  "category": "Subtitles",
+  "description": "Finds files with more than one subtitle language.",
+  "keywords": ["multilingual", "captions", "tracks"],
+  "config": {
+    "rules": [
+      {
+        "source": "calc_text",
+        "field": "language_count",
+        "operator": "gt",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

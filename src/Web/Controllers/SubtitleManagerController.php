@@ -1,0 +1,378 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Config\Config;
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogChannel;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Fixing\FixPreview;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleInventoryService;
+use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
+use App\MediaServer\Notify\AskConnectionsOptionsResolver;
+use App\Tasks\SubtitleApply\SubtitleApplyAction;
+use App\Tasks\SubtitleApply\SubtitleApplyRequest;
+use App\Tasks\SubtitleApply\SubtitleApplyRouter;
+use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\Callout;
+use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\ViewEscape;
+use App\Web\Services\EditFileLimit;
+use App\Web\Services\MixedEditSelectionResolver;
+use App\Web\Services\NewSubtitleStrip;
+use App\Web\Services\StagedOutputNote;
+use App\Web\Services\SubtitleManager\SubtitleAction;
+use App\Web\Services\SubtitleManager\SubtitleCleanStep;
+use App\Web\Services\SubtitleManager\SubtitleConvertStep;
+use App\Web\Services\SubtitleManager\SubtitleCoverStep;
+use App\Web\Services\SubtitleManager\SubtitleFileActionStep;
+use App\Web\Services\SubtitleManager\SubtitleFixStep;
+use App\Web\Services\SubtitleManager\SubtitleManagerScope;
+use App\Web\Services\SubtitleManager\SubtitleStepPresenter;
+use App\Web\Services\SubtitleManager\SubtitleSyncStep;
+use App\Web\Services\SubtitleManager\SubtitleTreeService;
+use App\Web\Services\SubtitleManager\SubtitleUploadStepPresenter;
+use App\Web\Services\SubtitleManager\SubtitleViewState;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * HTTP adapter for Edit Subtitles: the modal, its tree, one file's rows with their text
+ * read, what the modal remembers between openings, and step 2 of an action.
+ *
+ * The modal opens on files, one title folder, or a mixed file and folder selection.
+ * A mixed selection resolves to file ids before the modal carries its scope into later requests.
+ */
+final class SubtitleManagerController
+{
+    public function __construct(
+        private readonly SubtitleTreeService $treeService,
+        private readonly SubtitleViewState $viewState,
+        private readonly SubtitleInventoryService $inventory,
+        private readonly SubtitleApplyRouter $router,
+        private readonly SubtitleStepPresenter $stepPresenter,
+        private readonly SubtitleCleanStep $cleanStep,
+        private readonly SubtitleFixStep $fixStep,
+        private readonly SubtitleSyncStep $syncStep,
+        private readonly SubtitleConvertStep $convertStep,
+        private readonly SubtitleCoverStep $coverStep,
+        private readonly SubtitleFileActionStep $fileActionStep,
+        private readonly SubtitleUploadStepPresenter $uploadStepPresenter,
+        private readonly AskConnectionsOptionsResolver $askConnectionsOptions,
+        private readonly Config $config,
+        private readonly ViewRenderer $viewRenderer,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+        private readonly MixedEditSelectionResolver $mixedEditSelectionResolver,
+        private readonly StagedOutputNote $stagedOutputNote,
+        private readonly NewSubtitleStrip $newSubtitleStrip,
+    ) {}
+
+    /** GET /partials/subtitles */
+    public function dialog(Request $request): Response
+    {
+        $scope = SubtitleManagerScope::fromRequest($request);
+        if ($request->getQueryParam('folder_paths', []) !== []) {
+            $resolved = $this->mixedEditSelectionResolver->resolve($request, 'Edit Subtitles', EditFileLimit::videoFiles(SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS), true)
+                ->log($this->resultHandler, __METHOD__);
+            if ($resolved->isFailure()) {
+                return $this->dialogError(ReaderMessage::of($resolved));
+            }
+            $scope = SubtitleManagerScope::ofFiles(...$resolved->getValue())->openedOn($scope->fileIds);
+        } elseif (!$scope->isFolder() && count($scope->fileIds) > SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS) {
+            // The tree lists the first videos of the selection, which the scope's first ids need
+            // not hold when the selection holds more files than the tree lists, as a selection of
+            // the whole Media table, which starts with music, does.
+            $videos = $this->treeService->firstVideos((array) $request->getQueryParam('file_ids', []))->log($this->resultHandler, __METHOD__);
+            if ($videos->isFailure()) {
+                return $this->dialogError(ReaderMessage::of($videos));
+            }
+            if ($videos->getValue() !== []) {
+                $scope = $scope->withFiles($videos->getValue());
+            }
+        }
+        if ($scope->isEmpty()) {
+            $this->logger->notice('Edit Subtitles opened with no files and no folder.', LogChannel::SUBTITLE_MANAGER);
+
+            return $this->dialogError('No files selected.');
+        }
+
+        $tree = $this->treeService->tree($scope)->log($this->resultHandler, __METHOD__);
+        if ($tree->isFailure()) {
+            return $this->dialogError(ReaderMessage::of($tree));
+        }
+
+        // A dialog opened from a New Subtitles row carries the row, whose strip says why the
+        // subtitle asks for a look and offers Checked there. Review walks through the subtitles of
+        // the dialog that wait, from that row or from the first row of a selection in the tree's
+        // order, so the dialog opens on the walk's first subtitle and Checked moves on.
+        $asked = self::newSubtitleIds($request);
+        $walk = $asked === [] ? null : $this->newSubtitleStrip->walk($tree->getValue(), $asked);
+        $shown = $walk !== null && $walk->startSource() !== '' ? $tree->getValue()->withOpenedIds([$walk->startSource()]) : $tree->getValue();
+        $newSubtitle = $walk !== null && $walk->start() > 0 ? $walk->start() : ($asked[0] ?? 0);
+        $speed = SubtitleSpeed::tryFrom($request->getStringQuery('speed'));
+        // A timing comparison names the offset that lines the subtitle up, which Basic Sync opens
+        // with. An offset Basic Sync would refuse opens Basic Sync without one.
+        $offset = $request->getIntQueryOrNull('offset');
+        if ($offset !== null && abs($offset) > SubtitleSyncChange::MAX_OFFSET_MS) {
+            $offset = null;
+        }
+
+        return Response::html($this->viewRenderer->render('partials/subtitle-manager.php', [
+            'scopeQuery' => $scope->queryString(),
+            'singleVideo' => count($shown->videos) === 1,
+            'tree' => $shown,
+            'viewState' => $this->viewState->read(),
+            'newSubtitleStrip' => $newSubtitle > 0 ? $this->newSubtitleStrip->fields($newSubtitle, walk: $walk->ids ?? [], missing: count($walk->missing ?? [])) : null,
+            'newSubtitleWalk' => $walk?->forDialog(),
+            'openSpeed' => $speed === null ? ($offset === null ? '' : SubtitleSpeed::None->value) : $speed->value,
+            'openOffset' => $offset,
+        ]));
+    }
+
+    /** GET /partials/subtitles/tree, which refreshes the tree region and the header's count. */
+    public function tree(Request $request): Response
+    {
+        $scope = SubtitleManagerScope::fromRequest($request);
+        $tree = $this->treeService->tree($scope)->log($this->resultHandler, __METHOD__);
+        if ($tree->isFailure()) {
+            return Response::html(self::noteHtml(ReaderMessage::of($tree)), 400);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/subtitle-manager-tree.php', [
+            'tree' => $tree->getValue(),
+            'viewState' => $this->viewState->read(),
+            'outOfBand' => true,
+        ]));
+    }
+
+    /** GET /partials/subtitles/video, one file's rows with each subtitle's text read. */
+    public function video(Request $request): Response
+    {
+        $videoId = $request->getIntQuery('video_id');
+        if ($videoId < 1) {
+            $this->logger->notice('Edit Subtitles asked for a file row with no video ID.', LogChannel::SUBTITLE_MANAGER);
+
+            return Response::html('', 400);
+        }
+
+        $video = $this->treeService->videoWithDetails($videoId, $request->getBoolQuery('open'))->log($this->resultHandler, __METHOD__);
+        if ($video->isFailure()) {
+            return Response::html('', 404);
+        }
+
+        return Response::html($this->viewRenderer->render('partials/_subtitle-manager-video.php', [
+            'video' => $video->getValue(),
+        ]));
+    }
+
+    /**
+     * POST /partials/subtitles/step/{action}, step 2 of an action for the posted subtitles.
+     *
+     * The body is an Apply request, per {@see SubtitleApplyRequest}, plus `excluded`, the
+     * subtitles unchecked on the left, `selected`, the rows selected in the panel, and for a
+     * previewed action `focus`, the subtitle the panel previews, and `preset`, the preset
+     * the options came from. The answer holds three parts the modal places: the header's
+     * line, the body and the footer.
+     */
+    public function step(Request $request): Response
+    {
+        $name = $request->getStringRoute('action');
+        if ($name === SubtitleApplyAction::Upload->value) {
+            return $this->uploadStep($request);
+        }
+        $stepAction = SubtitleAction::tryFrom($name);
+        $action = SubtitleApplyAction::tryFrom($name);
+        if ($stepAction === null || $action === null || !$stepAction->hasStep()) {
+            $this->logger->notice('Edit Subtitles asked for a step 2 that does not exist: ' . $name, LogChannel::SUBTITLE_MANAGER);
+
+            return $this->stepError('This action is not available yet.', 404);
+        }
+
+        $body = $request->getBodyParams();
+        $parsed = SubtitleApplyRequest::fromArray($body)->log($this->resultHandler, __METHOD__);
+        if ($parsed->isFailure()) {
+            $this->logger->notice('Edit Subtitles refused a step 2 request: ' . $parsed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+
+            return $this->stepError(ReaderMessage::of($parsed), 400);
+        }
+        $all = $parsed->getValue();
+        $excluded = Cast::toNonEmptyStringList($body['excluded'] ?? []);
+        $inventory = $this->inventory->forVideos($all->videoIds())->log($this->resultHandler, __METHOD__);
+        if ($inventory->isFailure()) {
+            return $this->stepError('The selected subtitles could not be listed.', 500);
+        }
+
+        $included = array_values(array_filter($all->selections, static fn($selection): bool => !in_array($selection->key, $excluded, true)));
+        $routing = new SubtitleApplyRouting([], [], inventory: $inventory->getValue());
+        if ($included !== []) {
+            $routed = $this->router->route(
+                $action,
+                new SubtitleApplyRequest($included, $all->options, $all->askConnections, $all->checkFileUse),
+                $inventory->getValue(),
+            )->log($this->resultHandler, __METHOD__);
+            if ($routed->isFailure()) {
+                $this->logger->error('Edit Subtitles could not route a ' . $action->value . ': ' . $routed->getMessage(), LogChannel::SUBTITLE_MANAGER);
+
+                return $this->stepError('The selected subtitles could not be read.', 500);
+            }
+            $routing = $routed->getValue();
+        }
+
+        $nameChanges = [];
+        foreach ($all->selections as $selection) {
+            $nameChanges[$selection->key] = $selection->nameChange ?? new SubtitleNameChange();
+        }
+        $clean = $action === SubtitleApplyAction::Clean
+            ? $this->cleanStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $fix = $action === SubtitleApplyAction::Fix
+            ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $sync = $action === SubtitleApplyAction::Sync
+            ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $convert = $action === SubtitleApplyAction::Convert
+            ? $this->convertStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $cover = $action === SubtitleApplyAction::Cover
+            ? $this->coverStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $actionPanel = $clean ?? $fix ?? $sync ?? $convert ?? $cover;
+        $filePanel = SubtitleFileActionStep::handles($action)
+            ? $this->fileActionStep->panel($action, $all, $routing, $inventory->getValue(), Cast::toString($body['preset'] ?? ''))
+            : null;
+        $previewRefused = [];
+        if ($action === SubtitleApplyAction::Fix && is_array($body['preview_refused'] ?? null)) {
+            foreach ($body['preview_refused'] as $key => $reason) {
+                if (is_string($key) && $reason === FixPreview::REFUSED_EMPTY && $inventory->getValue()->find($key) !== null) {
+                    $previewRefused[$key] = $reason;
+                }
+            }
+        }
+        if ($fix !== null && $fix['panel']['state'] === 'ready') {
+            $focused = $fix['focus'];
+            if ($fix['panel']['reason'] === '') {
+                unset($previewRefused[$focused]);
+            } else {
+                $previewRefused[$focused] = $fix['panel']['reason'];
+            }
+        }
+        $videoPaths = array_map(static fn($video): string => $video->path, $inventory->getValue()->videos);
+        $answers = $this->askConnectionsOptions->resolveWithRename($videoPaths);
+
+        return Response::html($this->viewRenderer->render('partials/subtitle-step.php', [
+            'step' => $this->stepPresenter->present(
+                $action,
+                $routing,
+                $inventory->getValue(),
+                array_map(static fn($selection): string => $selection->key, $all->selections),
+                $excluded,
+                Cast::toNonEmptyStringList($body['selected'] ?? []),
+                $nameChanges,
+                $actionPanel['panel'] ?? $filePanel,
+                $actionPanel['results'] ?? [],
+                $actionPanel['focus'] ?? '',
+                $previewRefused,
+                $this->stagedOutputNote->noun($action, $routing->routes),
+            ),
+            'stepAction' => $stepAction,
+            'askConnectionsData' => $answers['ask'],
+            'askConnectionsDefaultChecked' => $answers['ask']['enabled'] && ($all->askConnections ?? true),
+            'askConnectionsContext' => 'rename',
+            'mediaManagerRenameData' => $answers['rename'],
+            'mediaManagerRenameDefaultChecked' => $all->renameInMediaManager
+                ?? $this->config->settingBool('tasks.default_rename_in_media_manager'),
+            'fileUseDefaultChecked' => $all->checkFileUse ?? $this->config->settingBool('tasks.default_check_file_use'),
+        ]));
+    }
+
+    /** Draws Upload from the received files and the same preflight used by Apply. */
+    private function uploadStep(Request $request): Response
+    {
+        $body = $request->getBodyParams();
+        $presented = $this->uploadStepPresenter->present($body, session_id() ?: '')->log($this->resultHandler, __METHOD__);
+        if ($presented->isFailure()) {
+            $this->logger->notice('Edit Subtitles refused an Upload step: ' . $presented->getMessage(), LogChannel::SUBTITLE_MANAGER);
+
+            return $this->stepError(ReaderMessage::of($presented), 400);
+        }
+        $view = $presented->getValue();
+        $videoPaths = $view['videoPaths'];
+        $ask = $this->askConnectionsOptions->resolve($videoPaths);
+
+        return Response::html($this->viewRenderer->render('partials/subtitle-step.php', [
+            'step' => $view['step'],
+            'stepAction' => null,
+            'askConnectionsData' => $ask,
+            'askConnectionsDefaultChecked' => $ask['enabled'] && ($body['ask_connections_to_rescan'] ?? true),
+            'askConnectionsContext' => 'upload',
+            'fileUseDefaultChecked' => false,
+        ]));
+    }
+
+    /** POST /ui/subtitles/view, which remembers one filter, the columns, the preview's fold or a video size. */
+    public function saveView(Request $request): Response
+    {
+        $field = $request->getStringInput('field');
+        $saved = $this->viewState->write($field, $request->getStringInput('value'))->log($this->resultHandler, __METHOD__);
+        if ($saved->isFailure()) {
+            $this->logger->notice('Edit Subtitles could not remember ' . $field . ': ' . $saved->getMessage(), LogChannel::SUBTITLE_MANAGER);
+
+            return Response::json(['ok' => false, 'error' => ReaderMessage::of($saved)], 400);
+        }
+
+        return Response::json(['ok' => true]);
+    }
+
+    /**
+     * The New Subtitles rows Review opened the dialog on: `new_subtitles[]` for a Review of a
+     * selection, in the order the page lists them, or the one `new_subtitle`.
+     *
+     * @return list<int>
+     */
+    private static function newSubtitleIds(Request $request): array
+    {
+        $ids = [];
+        foreach ((array) $request->getQueryParam('new_subtitles', []) as $id) {
+            $ids[] = Cast::toInt($id, 0);
+        }
+        $ids[] = $request->getIntQuery('new_subtitle');
+
+        return array_values(array_unique(array_filter($ids, static fn(int $id): bool => $id > 0)));
+    }
+
+    private function dialogError(string $message): Response
+    {
+        return Response::html(InlineStatus::error($message));
+    }
+
+    private function stepError(string $message, int $status): Response
+    {
+        return Response::html(self::noteHtml($message), $status);
+    }
+
+    /** A step's failure, as the danger note the step's panel shows. */
+    private static function noteHtml(string $message): string
+    {
+        return Callout::html(
+            ViewEscape::escape($message),
+            CalloutTone::Danger,
+            small: true,
+            attributes: ['role' => 'alert'],
+            extra: 'sm-note',
+            tag: 'p',
+            bodyTag: '',
+        );
+    }
+
+}

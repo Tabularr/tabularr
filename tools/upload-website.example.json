@@ -1,0 +1,34 @@
+{
+    "websites": {
+        "site": {
+            "host": "example.com",
+            "port": 65002,
+            "user": "u123456789",
+            "folder": "domains/example.com",
+            "web_root": "public_html",
+            "switch": "symlink",
+            "url": "https://example.com",
+            "keep": 3
+        },
+        "presets": {
+            "host": "presets.example.com",
+            "port": 65002,
+            "user": "u987654321",
+            "folder": "domains/presets.example.com",
+            "web_root": "public_html",
+            "switch": "symlink",
+            "url": "https://presets.example.com",
+            "keep": 3
+        },
+        "feedback": {
+            "host": "feedback.example.com",
+            "port": 65002,
+            "user": "u987654321",
+            "folder": "domains/feedback.example.com",
+            "web_root": "public_html",
+            "switch": "symlink",
+            "url": "https://feedback.example.com",
+            "keep": 3
+        }
+    }
+}

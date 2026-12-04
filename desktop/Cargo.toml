@@ -1,0 +1,208 @@
+[package]
+name = "tabularr-shell"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77.2"
+description = "Tabularr's desktop shell"
+authors = ["Christian Malazarte"]
+license = "AGPL-3.0-or-later"
+publish = false
+
+# The binary is named for what the installer, the shortcuts, the process sweep and
+# verify-install.ps1 look for. See docs/DESKTOP.md "Names".
+[[bin]]
+name = "TabularrShell"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2" }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# One timestamp, which is line 2 of the power-intent file. It is already in the graph via
+# tauri, so this costs a feature rather than a crate.
+time = { version = "0.3", features = ["formatting"] }
+
+# Where the window was last time. See docs/DESKTOP.md "Windows".
+#
+# 2.4.1 is what raised `rust-version` above from 1.77 to 1.77.2. Cargo's resolver is
+# MSRV-aware, so with 1.77 declared it picked `tauri-plugin-window-state` 0.1.1, a
+# pre-Tauri-2 crate that would have compiled into something unrelated, and said so only in a
+# warning. The declared MSRV is the crate's own claim rather than the installed toolchain, so
+# this corrects a claim rather than raising a requirement.
+tauri-plugin-window-state = "2.4.1"
+tauri-plugin-notification = "2.3.3"
+
+# `tauri-plugin-drag` is not a dependency here, and adding it back reopens a crash.
+#
+# It reaches `drag` 2.1.1, which runs `dunce::canonicalize()` on every dragged path and then
+# `.unwrap()`s the `None` a network path produces. That closes the window with no message, no
+# log and no event-log entry, for every file in a network-mounted library. The panic cannot be
+# caught, because it fires inside tao's event-loop callback across a C ABI frame, and 2.1.1 is
+# the newest release. The drag is this crate's own, in src/drag_out.rs. See
+# docs/DESKTOP.md "Drag out".
+
+# The Linux "Open with". The desktop portal takes the file as a descriptor, which GIO can pass
+# and `dbus-send` cannot, and the fallback is GTK's app chooser dialog. See src/open_with.rs.
+# GTK and WebKitGTK also carry the Linux drag source in src/drag_out.rs and the private target
+# in src/internal_drag.rs. Tauri already links all of this on Linux, so it adds no crate to the
+# build.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+raw-window-handle = "0.6"
+webkit2gtk = "2.0"
+# The Linux tray icon, which Tauri draws through libayatana-appindicator3, loaded when the
+# icon is first built. The features are asked for here rather than on the `tauri` line above,
+# so the Windows build stays trayless and decodes no PNG. See src/tray.rs.
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+# One `dlopen`, which asks whether the indicator library is installed before Tauri loads it
+# and panics when it is not. It is already in the graph through GTK.
+libc = "0.2"
+# Linux notifications, which name the app and its desktop entry. The notification plugin
+# brings it already and names the app after the binary. See src/notice.rs.
+notify-rust = "4"
+
+# The macOS window. AppKit carries the pasteboard, the drag source, Open With's menu and the
+# reveal, through the objc2 crates Tauri already links, so they add no crate to the build. The
+# tray is Tauri's, drawn as an NSStatusItem. See docs/DESKTOP.md "macOS".
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSGeometry", "NSProcessInfo", "NSString", "NSURL", "NSValue"] }
+objc2-app-kit = { version = "0.3", features = ["block2", "NSAlert", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSDragging", "NSDraggingItem", "NSDraggingSession", "NSEvent", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSRunningApplication", "NSView", "NSWindow", "NSWorkspace"] }
+# Notifications through UNUserNotificationCenter, which asks the user once and then delivers.
+objc2-user-notifications = { version = "0.3", features = ["block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+block2 = "0.6"
+# `getuid`, which names the user's own launchd domain. It is already in the graph.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_UI_Shell",
+    # ITEMIDLIST, and with it the three shell-namespace calls behind "Show in File Manager":
+    # SHParseDisplayName, SHOpenFolderAndSelectItems and ILFree. They are gated on this
+    # feature rather than on Win32_UI_Shell, and without it the only error names the
+    # functions as missing. (src/commands.rs)
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Com",
+    # OpenSCManagerW and OpenServiceW answer whether a Windows service is registered, which
+    # is whether this is the Service shape. It is asked through the service manager rather
+    # than by spawning `sc.exe query`, on a path that runs at every window close. See
+    # src/shape.rs.
+    "Win32_System_Services",
+    # RegGetValueW and RegDeleteKeyValueW, for the switch Windows' own Startup apps settings
+    # keep on a Startup shortcut. (src/settings.rs)
+    "Win32_System_Registry",
+    # GetLocalTime, the clock behind the start-up timeline's `[shell]` lines. (src/timeline.rs)
+    "Win32_System_SystemInformation",
+    # OleIsCurrentClipboard, read as the raw HRESULT. The windows crate maps its S_FALSE, "not
+    # this object", to Ok. (src/paste_witness.rs)
+    "Win32_System_Ole",
+    # Who holds a connection to the app's port: the TCP tables' owning process, each process's
+    # parent and creation time, and a process's token user. (src/listener.rs)
+    "Wdk_System_SystemInformation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_Networking_WinSock",
+    "Win32_System_Threading",
+    "Win32_Security",
+] }
+
+# The COM-capable sibling of windows-sys, for the one place that needs real interfaces:
+# IDataObject, IDropSource and the drag-source helper. The two crates coexist, because
+# windows-sys is a thinner binding and every other Win32 call here is happy with it.
+#
+# The version is 0.61 to match what tauri, tao and wry already pull in, so this adds no
+# second copy of the metadata to the build.
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.61"
+# There is no "implement" feature, because 0.61 has none and asking for it fails resolution
+# with a 400-line list of the features the crate does have. `windows::core::implement` is
+# available unconditionally there, and wry uses it the same way.
+features = [
+    # The still-running notification, raised from toast XML with a protocol button. The
+    # notification plugin's own toast crate links both, so they add no code to the build.
+    # See src/notice.rs.
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    # OpenClipboard, SetClipboardData and RegisterClipboardFormatW, plus the GlobalAlloc
+    # block they are handed. See src/clipboard.rs.
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    # STGMEDIUM lives behind this feature as well as Win32_System_Com, because it is the
+    # union whose arms include IStorage. Without it `GetData` returns a type that does not
+    # exist and the error names the struct rather than the feature. See src/drop_in.rs.
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    # GetCurrentThreadId, which tells the paste witness whether the clipboard owner is its own
+    # window. (src/paste_witness.rs)
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    # EnumChildWindows finds the window the drop lands on.
+    "Win32_UI_WindowsAndMessaging",
+]
+
+# The WebView2 COM interfaces, for one call,
+# `ICoreWebView2Controller4::SetAllowExternalDrop`.
+#
+# Without that call the inbound drop target is dead code. wry makes the call only when a
+# drag-drop handler is installed, and this shell installs none, because a handler would cost
+# the page its HTML5 drag and drop. WebView2 then keeps its own drop target and takes every
+# drag before this one sees it. See src/drop_in.rs.
+#
+# It is already in the graph via tauri and wry, pinned to the same windows 0.61 they use, so
+# this is a re-export rather than a second copy of the WebView2 metadata.
+[target.'cfg(windows)'.dependencies.webview2-com]
+version = "0.38"
+
+# This is needed even though nothing here writes `windows_core::` by hand. The
+# `#[implement]` macro expands to that crate path, so without it the only error is
+# "could not find `windows_core` in the list of imported crates", pointing at the attribute.
+# wry carries the same pair for the same reason.
+[target.'cfg(windows)'.dependencies.windows-core]
+version = "0.61"
+
+# A desktop shell is not a hot loop, and a smaller binary is worth more than the last few
+# percent of speed, because this ships inside setup.exe beside a 40 MB payload.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+# Unwind rather than abort, so a panic off the main thread is survivable.
+#
+# This setting does not contain the drag crash, and it was added in the belief that it would.
+#
+# Dragging a file off a network location killed the window, with no message and no log.
+# tauri-plugin-drag reaches drag 2.1.1, which runs `dunce::canonicalize()` on every path.
+# dunce strips `\\?\` off a VerbatimDisk path and never off `\\?\UNC\`, so a UNC share or a
+# mapped network drive arrived verbatim, `ILCreateFromPathW` returned NULL, and the crate
+# `.unwrap()`ed the None. F: and G: worked while T:, //RaiDrive-Administrator and //Debian
+# did not.
+#
+# Switching to unwind was expected to turn that into a rejected invoke. The retest showed the
+# window still dying. A panic raised inside `app.run_on_main_thread(...)` is inside tao's
+# event-loop callback, entered across a C ABI frame, and a Rust panic cannot unwind out of
+# one, so the abort guard fires whatever the panic strategy is. No profile setting can
+# contain a panic on the main thread, and the only fix is not to panic there.
+#
+# The drag was fixed by owning it in src/drag_out.rs, whose one law is that it cannot panic,
+# and deleting the plugin. This line is kept for the narrower thing it buys: this crate's own
+# commands run on the async runtime, where a panic unwinds and fails that one command rather
+# than the process.
+#
+# Returning to `panic = "abort"` for the binary size is a real trade, and it costs only the
+# off-thread case above.
+panic = "unwind"

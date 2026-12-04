@@ -1,0 +1,448 @@
+/* The Posters view of the media table: the header strip with what it sorts by, and one card per
+   title. app/posters-grid places the cards and writes their size and state, and the poster's frame
+   is .media-panel-poster. The cards take no pointer events, because the layer they stand in is
+   the grid's surface. docs/VIRTUAL_SCROLL.md "The Posters view" covers the geometry. */
+
+/* The header strip stands where the column headers stand, and its names are the column preset's.
+   A name fills its cell, so the cell drops the padding and the table's `th` rule needs
+   outranking. The last cell takes the room right of the names, and it sticks to the right edge,
+   where it carries the mark of more names that way. */
+.posters-head {
+    --posters-edge-width: var(--space-9);
+}
+
+.media-table .posters-head__cell {
+    height: var(--table-row-height);
+    padding: 0;
+    border-right: 1px solid var(--border-muted);
+    white-space: nowrap;
+}
+
+.media-table .posters-head__end {
+    position: sticky;
+    right: 0;
+    width: 100%;
+    padding: 0;
+}
+
+.posters-head__sort {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    width: 100%;
+    height: calc(var(--table-row-height) - 1px);
+    padding: 0 var(--space-5);
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.posters-head__sort:hover {
+    color: var(--text-emphasis);
+}
+
+.posters-head__sort[aria-disabled="true"] {
+    color: var(--table-header-text-disabled);
+    font-weight: 400;
+    cursor: default;
+}
+
+.posters-head__sort:focus-visible {
+    outline: 2px solid var(--ctl-focus-ring);
+    outline-offset: -2px;
+}
+
+.posters-head__cell[aria-sort] {
+    background: var(--table-header-bg-pinned);
+}
+
+.posters-head__cell[aria-sort] .posters-head__sort {
+    color: var(--text-emphasis);
+}
+
+.posters-head__cell[aria-sort="ascending"] .posters-head__sort::after {
+    content: "\2191";
+    color: var(--accent-icon);
+}
+
+.posters-head__cell[aria-sort="descending"] .posters-head__sort::after {
+    content: "\2193";
+    color: var(--accent-icon);
+}
+
+/* The marks that more names lie to the left or the right. Each is drawn outside the cell that
+   sticks there. The options button loses the tint of a name that scrolled away. */
+.media-table .posters-head th.col-select,
+.media-table .posters-head__end {
+    overflow: visible;
+}
+
+.posters-head.has-more-start th.col-select.is-before-pinned {
+    background: var(--bg-elevated);
+}
+
+.posters-head.has-more-start th.col-select::after,
+.posters-head.has-more-end .posters-head__end::before {
+    position: absolute;
+    inset-block: 0;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: var(--posters-edge-width);
+    color: var(--text-emphasis);
+    font-size: var(--text-heading);
+    pointer-events: none;
+}
+
+.posters-head.has-more-start th.col-select::after {
+    left: 100%;
+    justify-content: flex-start;
+    padding-left: var(--space-2);
+    background: linear-gradient(to right, var(--bg-elevated) 40%, transparent);
+    content: "\2039";
+}
+
+.posters-head.has-more-end .posters-head__end::before {
+    right: 0;
+    justify-content: flex-end;
+    padding-right: var(--space-2);
+    background: linear-gradient(to left, var(--bg-elevated) 40%, transparent);
+    content: "\203a";
+}
+
+/* The layer the cards stand in, which sticks in view as the canvas does. */
+.posters-grid {
+    --title-tile-inset: 7px;
+    --title-tile-text-height: 80px;
+    --title-tile-width: 158px;
+    --title-tile-poster-height: 216px;
+    --title-tile-square-top: calc(var(--title-tile-poster-height) - var(--title-tile-width) + 2 * var(--title-tile-inset));
+}
+
+.virtual-table-shell[data-card-size="small"] .posters-grid {
+    --title-tile-text-height: 74px;
+}
+
+.posters-grid__strip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    will-change: transform;
+}
+
+.title-tile {
+    position: absolute;
+    top: 0;
+    left: 0;
+    box-sizing: border-box;
+    width: var(--title-tile-width);
+    height: calc(var(--title-tile-poster-height) + 2 * var(--title-tile-inset) + var(--title-tile-text-height));
+    padding: var(--title-tile-inset);
+    contain: layout;
+}
+
+/* The frame of a hovered, focused, or selected card. It follows what the card shows, so above an
+   album's square among movies it is as empty as the card. */
+.title-tile::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
+    content: "";
+}
+
+.title-tile[data-square]::before {
+    top: var(--title-tile-square-top);
+}
+
+.title-tile[hidden] {
+    display: none;
+}
+
+.title-tile[data-hovered]::before {
+    background: var(--table-bg-hover);
+}
+
+.title-tile[data-selected]::before {
+    border-color: var(--accent);
+    background: var(--table-bg-selected);
+}
+
+.title-tile[data-selected][data-hovered]::before {
+    background: var(--table-bg-selected-hover);
+}
+
+.title-tile[data-focused]::before {
+    border-color: var(--accent-text);
+}
+
+.title-tile[data-drop-target]::before {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+}
+
+/* Every frame is as tall as a poster, and an album's square stands at its foot, on the text. */
+.title-tile__frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: var(--title-tile-poster-height);
+}
+
+.title-tile__lane[hidden] {
+    display: none;
+}
+
+.title-tile__check {
+    position: absolute;
+    left: var(--space-3);
+    display: none;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--white);
+    border-radius: var(--radius-sm);
+    background: var(--overlay-loading);
+    color: var(--accent-content);
+    font-family: "Font Awesome 6 Free", sans-serif;
+    font-size: var(--text-micro);
+    font-weight: 900;
+}
+
+.title-tile[data-placeholder] .title-tile__check {
+    display: none;
+}
+
+/* The box sits in the corner of the picture, which an album's square starts lower. */
+.title-tile .title-tile__check,
+.title-tile .title-tile__lane {
+    top: var(--space-3);
+}
+
+.title-tile[data-square] .title-tile__check,
+.title-tile[data-square] .title-tile__lane {
+    top: calc(var(--title-tile-square-top) + var(--space-3));
+}
+
+[data-checkboxes] .title-tile__check,
+.title-tile[data-selected] .title-tile__check,
+.title-tile[data-partly] .title-tile__check {
+    display: grid;
+}
+
+.title-tile[data-selected] .title-tile__check,
+.title-tile[data-partly] .title-tile__check {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+.title-tile[data-selected] .title-tile__check::before {
+    content: "\f00c";
+}
+
+.title-tile[data-partly] .title-tile__check::before {
+    content: "\f068";
+}
+
+/* The highest task state of the title's files, drawn as a row's lane chip. */
+.title-tile__lane {
+    position: absolute;
+    right: var(--space-3);
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-pill);
+    background: var(--neutral-bg-emphasis);
+    color: var(--white);
+    font-family: "Font Awesome 6 Free", sans-serif;
+    font-size: var(--text-caption);
+    font-weight: 900;
+    line-height: 1;
+}
+
+.title-tile__lane[data-lane-state="unchanged"] {
+    background: var(--overlay-loading);
+    color: var(--text);
+}
+
+.title-tile__lane[data-lane-state="unchanged"]::before {
+    content: "\f068";
+}
+
+.title-tile__lane[data-lane-state="updated"] {
+    background: var(--accent-highlight);
+    color: var(--accent-highlight-content);
+}
+
+.title-tile__lane[data-lane-state="updated"]::before {
+    content: "\f058";
+}
+
+/* Its tint stands on the elevated fill, because a poster is no ground for one. */
+.title-tile__lane[data-lane-state="blocked"] {
+    background: linear-gradient(var(--warning-bg), var(--warning-bg)), var(--bg-elevated);
+    color: var(--warning-text);
+}
+
+.title-tile__lane[data-lane-state="blocked"]::before {
+    content: "\e562";
+}
+
+.title-tile__lane[data-lane-state="deferred"] {
+    background: var(--warning);
+    color: var(--warning-content);
+}
+
+.title-tile__lane[data-lane-state="deferred"]::before {
+    content: "\f28b";
+}
+
+.title-tile__lane[data-lane-state="queued"] {
+    background: var(--queued);
+}
+
+.title-tile__lane[data-lane-state="queued"]::before {
+    content: "\f1ce";
+}
+
+.title-tile__lane[data-lane-state="running"] {
+    background: var(--running);
+}
+
+.title-tile__lane[data-lane-state="running"]::before {
+    content: "\f021";
+    animation: row-lane-spin 1s linear infinite;
+}
+
+.title-tile__lane[data-lane-state="failed"] {
+    background: var(--danger);
+}
+
+.title-tile__lane[data-lane-state="failed"]::before {
+    content: "\f057";
+}
+
+.title-tile__lane[data-task-icon]::before {
+    content: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .title-tile__lane[data-lane-state="running"]::before {
+        animation: none;
+    }
+}
+
+.title-tile__badges {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
+    left: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.title-tile__badges > * {
+    display: block;
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    line-height: 15px;
+    text-overflow: ellipsis;
+}
+
+/* A run's total: its task's name shortens and its count never does. */
+.title-tile__badges > .title-tile__total {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.title-tile__task {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.title-tile__count {
+    flex: none;
+}
+
+/* A folder's name is cut at its start, so its end, which tells two folders apart, always shows.
+   The text itself is a <bdi> that reads left to right. */
+.title-tile__folder {
+    direction: rtl;
+}
+
+.title-tile__name {
+    display: -webkit-box;
+    max-height: 2.5em;
+    margin-top: var(--space-3);
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+/* A title whose files a run found all removed recedes, and its name is struck through as their
+   rows are in the other views. */
+.title-tile[data-removed] .title-tile__frame {
+    opacity: 0.55;
+}
+
+.title-tile[data-removed] .title-tile__name {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.virtual-table-shell[data-card-size="small"] .title-tile__name {
+    font-size: var(--text-caption);
+}
+
+/* An artist shortens and the year beside it never does. */
+.title-tile__line--facts {
+    display: flex;
+}
+
+.title-tile__line--facts[hidden] {
+    display: none;
+}
+
+.title-tile__artist {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.title-tile__year {
+    flex: none;
+    white-space: pre;
+}
+
+.title-tile__line {
+    height: 18px;
+    overflow: hidden;
+    color: var(--text);
+    font-size: var(--text-caption);
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.title-tile__line b {
+    color: var(--accent-text);
+    font-weight: 600;
+}

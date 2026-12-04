@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Utils;
+
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Models\ResultStatus;
+use App\Core\ScriptTaskApi;
+
+#[ScriptTaskApi('The base constructor takes it, and Result::log() needs it.')]
+class ResultHandler
+{
+    public function __construct(
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /**
+     * Log the Result message at the level the Result carries.
+     *
+     * `$origin` is the `__METHOD__` (or equivalent) of the logging boundary. It is
+     * stored on the log record and never concatenated into the message string.
+     *
+     * @param Result<mixed> $result
+     */
+    public function log(Result $result, ?string $origin = null): void
+    {
+        if ($result->isHandled()) {
+            return;
+        }
+
+        $message = trim($result->getMessage());
+        if ($message === '') {
+            if ($result->getStatus() !== ResultStatus::Failure) {
+                // A Success or NoOp with an empty message is silence, so nothing is logged.
+                $result->markHandled();
+                return;
+            }
+            // An empty-message Failure must still leave a trace; synthesize one.
+            $subtype = $result->getSubtype();
+            $message = ($subtype !== null ? $subtype->value : 'failure') . ' with no message';
+        }
+
+        // Fold any attached cause chain into this one correlated log line (depth-capped
+        // as a cycle guard), marking each cause handled so a later log() of it is a no-op.
+        $cause = $result->getCause();
+        $depth = 0;
+        while ($cause !== null && $depth < 5) {
+            $causeMessage = trim($cause->getMessage());
+            if ($causeMessage !== '' && !str_contains($message, $causeMessage)) {
+                $message .= ' | cause: ' . $causeMessage;
+            }
+            $cause->markHandled();
+            $cause = $cause->getCause();
+            $depth++;
+        }
+
+        $subtype = $result->isFailure() ? $result->getSubtype()?->name : null;
+        $origin = ($origin !== null && $origin !== '') ? $origin : null;
+        $this->write($result->getLogLevel(), $message, $result->getCategory(), $origin, $subtype);
+        $result->markHandled();
+    }
+
+    private function write(
+        LogLevel $level,
+        string $message,
+        ?string $category,
+        ?string $origin,
+        ?string $subtype,
+    ): void {
+        if ($level === LogLevel::Echo) {
+            $this->logger->echo($message);
+            return;
+        }
+
+        $this->logger->log($level, $message, $category, $origin, $subtype);
+    }
+}

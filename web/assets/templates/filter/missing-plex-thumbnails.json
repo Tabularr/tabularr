@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Missing Plex Thumbnails",
+  "category": "Plex",
+  "description": "Finds Plex files with no preview thumbnails. Plex sends a thumbnails value only for a file that has them, and fills File Exists once the Get Latest from All Plex Libraries task runs with its Check Files on Disk option on, and for episodes and tracks with Fetch Episode Details on as well.",
+  "keywords": ["images", "media server", "previews"],
+  "config": {
+    "rules": [
+      {
+        "source": "plex_file",
+        "field": "file_exists",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "plex_file",
+        "field": "has_preview_thumbnails",
+        "operator": "is_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

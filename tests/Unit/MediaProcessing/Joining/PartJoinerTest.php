@@ -1,0 +1,404 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Joining;
+
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaInfo\Models\MediaInfoGeneral;
+use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaInfo\Models\MediaInfoText;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Joining\JoinedParts;
+use App\MediaProcessing\Joining\PartJoiner;
+use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\OutputTempPaths;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolPaths;
+use Tests\Support\UnreadSourceFactory;
+
+/** The join is one mkvmerge append, checked before anything uses it, against scripted tools. */
+final class PartJoinerTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    private string $folder;
+
+    /** @var list<list<string>> Each command's arguments after the program. */
+    private array $commands = [];
+
+    /** @var array<string, float> Each file's length in seconds, by basename, and `output` for the joined one. */
+    private array $lengths = ['M - cd1.mkv' => 10.0, 'M - cd2.mkv' => 8.0, 'M - cd1.mp4' => 10.0, 'M - cd2.mp4' => 8.0, 'output' => 18.05];
+
+    /** @var array<string, string> The chapter XML mkvextract writes, by basename. */
+    private array $chapters = [];
+
+    /** @var list<string> The track types mkvmerge reads back from the output. */
+    private array $outputTypes = ['video', 'audio'];
+
+    private int $exitCode = 0;
+    private string $toolOutput = '';
+
+    /** @var Result<null>|null */
+    private ?Result $mkvMergeResult = null;
+
+    private string $writtenChapters = '';
+
+    /** @var list<string> The options part 1 gives. */
+    private array $options = [];
+
+    private bool $tracksCanBeRead = true;
+
+    /** @var array<string, int> The text tracks MediaInfo lists, by basename. */
+    private array $textTracks = [];
+
+    /** @var list<list<array<string, mixed>>> The attachments mkvmerge lists in each part. */
+    private array $attachments = [];
+
+    protected function setUp(): void
+    {
+        $this->folder = $this->createTemporaryDirectory('part-joiner');
+        mkdir($this->folder . '/.tmp');
+        foreach (['M - cd1.mkv', 'M - cd2.mkv', 'M - cd1.mp4', 'M - cd2.mp4'] as $name) {
+            file_put_contents($this->folder . '/' . $name, $name);
+        }
+        $this->chapters['output'] = self::chapterXml(['00:00:00.021000000', '00:00:10.026000000']);
+    }
+
+    public function testThePartsAreAppendedInOrderWithAChapterAtEachStart(): void
+    {
+        $joined = $this->joined(['M - cd1.mkv', 'M - cd2.mkv']);
+
+        $temp = $joined->tempPath;
+        self::assertSame([
+            '-o', $temp, '--generate-chapters', 'when-appending', '--generate-chapters-name-template', 'Part <NUM>',
+            '--no-chapters', $this->folder . '/M - cd1.mkv', '+', '--no-chapters', $this->folder . '/M - cd2.mkv',
+        ], $this->commands[0]);
+        self::assertSame([0.0, 10.026], $joined->starts, 'part 1 starts at zero whatever mkvmerge wrote');
+        self::assertSame([], $joined->warnings);
+        self::assertEqualsWithDelta(10.026, $joined->lengthOf(0), 0.0001);
+        self::assertEqualsWithDelta(8.024, $joined->lengthOf(1), 0.0001);
+        self::assertSame('', $this->writtenChapters, 'parts without chapters keep the ones mkvmerge wrote');
+        self::assertSame(['M - cd1.1.mkv'], self::namesIn($this->folder . '/.tmp'), 'the chapter files are gone');
+    }
+
+    /** Part 1 gives the tracks what mkvmerge does not read from it, and the parts after it nothing. */
+    public function testPart1GivesTheJoinedTracksTheirTitlesAndFlags(): void
+    {
+        $this->options = ['--track-name', '1:English', '--default-track-flag', '1:0'];
+
+        $joined = $this->joined(['M - cd1.mp4', 'M - cd2.mp4']);
+
+        self::assertSame([
+            '-o', $joined->tempPath, '--generate-chapters', 'when-appending', '--generate-chapters-name-template', 'Part <NUM>',
+            '--track-name', '1:English', '--default-track-flag', '1:0', '--no-chapters', $this->folder . '/M - cd1.mp4',
+            '+', '--no-chapters', $this->folder . '/M - cd2.mp4',
+        ], $this->commands[0]);
+    }
+
+    /** A join would clear what could not be read. */
+    public function testPartsWhoseTracksCannotBeReadAreNotJoined(): void
+    {
+        $this->tracksCanBeRead = false;
+        $this->assertFails('Could not read the tracks of part 1');
+        self::assertSame([], $this->commands);
+
+        $identified = $this->joiner()->identify([1 => $this->folder . '/M - cd1.mkv']);
+        self::assertTrue($identified->isFailure());
+        self::assertSame('Could not read the tracks of part 1', $identified->getMessage());
+    }
+
+    /** Every part of an MP4 has the cover, and the joined file has it once. */
+    public function testAnAttachmentAnEarlierPartHasIsLeftOut(): void
+    {
+        $cover = static fn(int $id, int $size = 248): array => ['id' => $id, 'file_name' => 'cover.jpg', 'content_type' => 'image/jpeg', 'description' => '', 'size' => $size];
+        $font = ['id' => 2, 'file_name' => 'a.ttf', 'content_type' => 'font/ttf', 'description' => '', 'size' => 9];
+
+        $this->attachments = [[$cover(1)], [$cover(1)]];
+        $this->joined(['M - cd1.mp4', 'M - cd2.mp4']);
+        self::assertSame(['+', '--no-attachments', '--no-chapters'], array_slice($this->joinCommand(), -4, 3));
+
+        $this->attachments = [[$cover(1)], [$cover(1), $font]];
+        $this->joined(['M - cd1.mp4', 'M - cd2.mp4']);
+        self::assertSame(['+', '--attachments', '2', '--no-chapters'], array_slice($this->joinCommand(), -5, 4));
+
+        $this->attachments = [[$cover(1)], [$cover(1, 300), $font]];
+        $this->joined(['M - cd1.mp4', 'M - cd2.mp4']);
+        self::assertSame(['+', '--no-chapters'], array_slice($this->joinCommand(), -3, 2), 'another cover is kept');
+    }
+
+    /** mkvmerge says nothing of a track it cannot read, such as QuickTime text. */
+    public function testATrackOfAPartThatIsNotInTheJoinedFileIsNamed(): void
+    {
+        self::assertSame('', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
+
+        $this->textTracks = ['M - cd2.mkv' => 2];
+        self::assertSame('mkvmerge left out 2 subtitle tracks.', $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->leftOut);
+    }
+
+    public function testAPartsOwnChaptersAreWrittenIntoTheOutput(): void
+    {
+        $this->chapters['M - cd2.mkv'] = self::chapterXml(['00:00:03.000000000']);
+
+        $joined = $this->joined(['M - cd1.mkv', 'M - cd2.mkv'], chaptersIn: [2]);
+
+        self::assertStringContainsString('00:00:13.026000000', $this->writtenChapters);
+        self::assertStringContainsString('<ChapterString>Part 1</ChapterString>', $this->writtenChapters);
+        self::assertSame([$joined->tempPath, '--chapters', $joined->tempPath . '.chapters.xml'], array_last($this->commands));
+        self::assertSame(['M - cd1.1.mkv'], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /** mkvextract reads Matroska alone, so an MP4's chapters come from ffprobe. */
+    public function testAnMp4PartsChaptersComeFromFfprobe(): void
+    {
+        $this->joined(['M - cd1.mp4', 'M - cd2.mp4'], chaptersIn: [1]);
+
+        self::assertStringContainsString('<ChapterString>From ffprobe</ChapterString>', $this->writtenChapters);
+        self::assertSame(1, count(array_filter($this->commands, static fn(array $command): bool => in_array('chapters', $command, true))), 'mkvextract reads the output alone');
+    }
+
+    public function testAWarningIsCarriedAndDoesNotFailTheJoin(): void
+    {
+        $this->exitCode = 1;
+        $this->toolOutput = "Progress: 5%\r\nWarning: The track number 0 from the file '{$this->folder}/M - cd2.mkv' can probably not be appended correctly."
+            . " The author of this program will probably not give support for playback issues with the resulting file.\r\nMultiplexing took 0 seconds.\r\n";
+
+        self::assertSame(
+            ["The track number 0 from the file 'M - cd2.mkv' can probably not be appended correctly."],
+            $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->warnings,
+        );
+    }
+
+    public function testAWarningExitWithNoWarningLineIsStillAWarning(): void
+    {
+        $this->exitCode = 1;
+
+        self::assertSame(['mkvmerge finished with warnings.'], $this->joined(['M - cd1.mkv', 'M - cd2.mkv'])->warnings);
+    }
+
+    public function testARefusedJoinLeavesNoOutput(): void
+    {
+        $this->mkvMergeResult = Result::commandFailure('mkvmerge failed with exit code 2: the formats do not match');
+        $this->assertFails('mkvmerge could not join the parts');
+    }
+
+    public function testAnOutputWithOtherTracksIsDeleted(): void
+    {
+        $this->outputTypes = ['video'];
+        $this->assertFails('The joined file does not have the tracks of part 1');
+    }
+
+    public function testAnOutputOfTheWrongLengthIsDeleted(): void
+    {
+        $this->lengths['output'] = 15.9;
+        $this->assertFails('The joined file is 0:15 long and the parts are 0:18 together');
+    }
+
+    public function testAnOutputWithoutAMarkForEachPartIsDeleted(): void
+    {
+        $this->chapters['output'] = self::chapterXml(['00:00:00.000000000']);
+        $this->assertFails('mkvmerge marked 1 part starts for 2 parts');
+    }
+
+    public function testAPartWhoseLengthCannotBeReadIsNotJoined(): void
+    {
+        unset($this->lengths['M - cd2.mkv']);
+        $this->assertFails("Could not read the length of a part\n" . $this->folder . '/M - cd2.mkv');
+        self::assertSame([], $this->commands);
+    }
+
+    /** The latest start of a later part allows for the most a join may be off the parts' lengths. */
+    public function testTheLatestStartsAllowForTheMostAJoinMayBeOff(): void
+    {
+        $this->lengths['M - cd1.mkv'] = 100.0;
+        $starts = $this->joiner()->latestStarts([$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv']);
+
+        self::assertTrue($starts->isSuccess(), $starts->getMessage());
+        self::assertSame([0.0, 102.0], $starts->getValue());
+
+        unset($this->lengths['M - cd2.mkv']);
+        self::assertTrue($this->joiner()->latestStarts([$this->folder . '/M - cd1.mkv', $this->folder . '/M - cd2.mkv'])->isFailure());
+        self::assertSame([], $this->commands);
+    }
+
+    /** The lengths can still add up, and a warning alone would leave the join in Staged Files. */
+    public function testAPartThatCouldNotBeReadToItsEndIsNotJoined(): void
+    {
+        $this->exitCode = 1;
+        $this->toolOutput = 'Warning: This usually indicates a damaged file structure. The file will not be processed further.';
+
+        $this->assertFails("The source could not be read to its end\nThis usually indicates a damaged file structure. The file will not be processed further.");
+    }
+
+    public function testIdentifyNamesThePartMkvmergeCannotRead(): void
+    {
+        $result = $this->joiner()->identify([1 => $this->folder . '/M - cd1.mkv', 2 => $this->folder . '/absent.mkv']);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('Could not read part 2 with mkvmerge', $result->getMessage());
+    }
+
+    public function testIdentifyAnswersByPartNumber(): void
+    {
+        $result = $this->joiner()->identify([1 => $this->folder . '/M - cd1.mkv', 2 => $this->folder . '/M - cd2.mkv']);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame([1, 2], array_keys($result->getValue()));
+    }
+
+    /**
+     * The arguments of the last join.
+     *
+     * @return list<string>
+     */
+    private function joinCommand(): array
+    {
+        return array_last(array_filter($this->commands, static fn(array $command): bool => $command[0] === '-o')) ?? [];
+    }
+
+    private function assertFails(string $message): void
+    {
+        $result = $this->join(['M - cd1.mkv', 'M - cd2.mkv'], []);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame($message, $result->getMessage());
+        self::assertSame([], self::namesIn($this->folder . '/.tmp'));
+    }
+
+    /**
+     * @param non-empty-list<string> $names
+     * @param list<int> $chaptersIn The parts mkvmerge lists chapters in.
+     */
+    private function joined(array $names, array $chaptersIn = []): JoinedParts
+    {
+        $result = $this->join($names, $chaptersIn);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+
+        return $result->getValue();
+    }
+
+    /**
+     * @param non-empty-list<string> $names
+     * @param list<int> $chaptersIn
+     * @return Result<JoinedParts>
+     */
+    private function join(array $names, array $chaptersIn): Result
+    {
+        $paths = [];
+        $identified = [];
+        foreach ($names as $index => $name) {
+            $paths[] = $this->folder . '/' . $name;
+            $identified[] = [...self::identification(['video', 'audio'], in_array($index + 1, $chaptersIn, true)), 'attachments' => $this->attachments[$index] ?? []];
+        }
+
+        return $this->joiner()->join($paths, $identified);
+    }
+
+    private function joiner(): PartJoiner
+    {
+        $logger = FileTransferFactory::silentLogger();
+        $resultHandler = new ResultHandler($logger);
+
+        $mkvMerge = self::createStub(MkvMergeProvider::class);
+        $mkvMerge->method('readFresh')->willReturnCallback(fn(string $path): Result => match (true) {
+            !is_file($path)              => Result::commandFailure('could not be opened'),
+            dirname($path) === $this->folder => Result::successWithArray(self::identification(['video', 'audio'], false)),
+            default                      => Result::successWithArray(self::identification($this->outputTypes, true)),
+        });
+        $ffprobe = self::createStub(FfprobeClient::class);
+        $ffprobe->method('chapters')->willReturn(Result::successWithArray([['start' => 0.0, 'title' => 'From ffprobe']]));
+        $tracks = self::createStub(MkvSourceTracks::class);
+        $tracks->method('options')->willReturnCallback(fn(): Result => $this->tracksCanBeRead ? Result::successWithArray($this->options) : Result::commandFailure('unreadable'));
+        $tracks->method('labeled')->willReturnCallback(fn(string $path, array $identified): Result => $this->tracksCanBeRead ? Result::successWithArray($identified) : Result::commandFailure('unreadable'));
+        $mediaInfo = self::createStub(MediaInfoService::class);
+        $mediaInfo->method('getMediaInfoForPathInMemory')->willReturnCallback(function (string $path): Result {
+            $length = $this->lengths[dirname($path) === $this->folder ? basename($path) : 'output'] ?? null;
+
+            return $length === null
+                ? Result::commandFailure('unreadable')
+                : Result::successWithObject(new MediaInfoRecord(
+                    general: new MediaInfoGeneral(duration: $length),
+                    textTracks: array_fill(0, $this->textTracks[basename($path)] ?? 0, new MediaInfoText(format: 'Timed Text', streamOrder: 3)),
+                ));
+        });
+
+        return new PartJoiner(
+            $mkvMerge,
+            $ffprobe,
+            $tracks,
+            $mediaInfo,
+            $this->scriptedTools(),
+            ToolPaths::offPath(),
+            OutputTempPaths::under($this->folder . '/.tmp'),
+            FileTransferFactory::sameDevice(),
+            $resultHandler,
+            $logger,
+            UnreadSourceFactory::reading(),
+        );
+    }
+
+    /** mkvmerge writes its output, mkvextract a file's chapter XML, and mkvpropedit is recorded. */
+    private function scriptedTools(): CommandRunner
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('returnCode')->willReturnCallback(fn(): int => $this->exitCode);
+        $runner->method('output')->willReturnCallback(fn(): string => $this->toolOutput);
+        $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
+            $arguments = array_slice($command->argv(), 1);
+            $this->commands[] = $arguments;
+            if ($arguments[0] === '-o') {
+                file_put_contents($arguments[1] ?? '', 'joined');
+
+                return $this->mkvMergeResult ?? Result::success();
+            }
+            if (($arguments[1] ?? '') === 'chapters') {
+                $key = dirname($arguments[0] ?? '') === $this->folder ? basename($arguments[0] ?? '') : 'output';
+                file_put_contents($arguments[2] ?? '', $this->chapters[$key] ?? '');
+
+                return Result::success();
+            }
+            $this->writtenChapters = (string) file_get_contents($arguments[2] ?? '');
+
+            return Result::success();
+        });
+
+        return $runner;
+    }
+
+    /**
+     * @param list<string> $types
+     * @return array<string, mixed>
+     */
+    private static function identification(array $types, bool $chapters): array
+    {
+        return [
+            'container' => ['supported' => true],
+            'chapters'  => $chapters ? [['num_entries' => 1]] : [],
+            'tracks'    => array_map(static fn(string $type): array => ['type' => $type, 'codec' => 'x', 'properties' => []], $types),
+        ];
+    }
+
+    /** @param list<string> $starts */
+    private static function chapterXml(array $starts): string
+    {
+        $atoms = implode('', array_map(
+            static fn(string $start): string => "<ChapterAtom><ChapterTimeStart>{$start}</ChapterTimeStart><ChapterDisplay><ChapterString>x</ChapterString></ChapterDisplay></ChapterAtom>",
+            $starts,
+        ));
+
+        return "<Chapters><EditionEntry>{$atoms}</EditionEntry></Chapters>";
+    }
+
+    /** @return list<string> */
+    private static function namesIn(string $folder): array
+    {
+        return array_values(array_diff(scandir($folder) ?: [], ['.', '..']));
+    }
+}

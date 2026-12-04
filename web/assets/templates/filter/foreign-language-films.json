@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Foreign Language Films",
+  "category": "Movies",
+  "description": "Finds movies whose original language is not English.",
+  "keywords": [
+    "world cinema",
+    "international",
+    "non-English",
+    "language",
+    "original"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "original_language",
+        "operator": "is_not_null",
+        "values": []
+      },
+      {
+        "source": "title",
+        "field": "original_language",
+        "operator": "neq",
+        "values": [
+          "English"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

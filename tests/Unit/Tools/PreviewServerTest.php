@@ -1,0 +1,307 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tools;
+
+use App\Core\Platform\HostPlatform;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use PreviewServer;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+require_once __DIR__ . '/../../../tools/preview-server-core.php';
+
+/**
+ * The rules of `tools/preview-server.php`, which `.claude/launch.json` starts every app preview
+ * through. A wrong main checkout sends a worktree's preview to an empty data root, and a missing
+ * switch lets one act on the user's services.
+ */
+final class PreviewServerTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    /** @return array<string, array{string, ?string}> */
+    public static function commonDirs(): array
+    {
+        return [
+            'main checkout'           => ["C:/work/tabularr/.git\n", 'C:/work/tabularr'],
+            'backslashes'             => ['C:\\work\\tabularr\\.git', 'C:/work/tabularr'],
+            'trailing separator'      => ['/srv/tabularr/.git/', '/srv/tabularr'],
+            'bare repository'         => ['/srv/tabularr.git', null],
+            'worktree git dir'        => ['C:/work/tabularr/.git/worktrees/feature', null],
+            'empty output'            => ["\n", null],
+        ];
+    }
+
+    #[DataProvider('commonDirs')]
+    public function testMainCheckoutIsTheFolderHoldingTheSharedGitDirectory(string $commonDir, ?string $expected): void
+    {
+        self::assertSame($expected, PreviewServer::mainCheckout($commonDir));
+    }
+
+    /**
+     * A worktree gets only tracked files, so the launch file is tracked, and the agent state
+     * beside it is not. The file is public, so it names no machine's folder.
+     */
+    public function testTheLaunchFileIsTheOneTrackedAgentFileAndNamesNoMachine(): void
+    {
+        $root = dirname(__DIR__, 3);
+        exec('git -C ' . escapeshellarg($root) . ' ls-files -- .claude 2>&1', $tracked, $status);
+        if ($status !== 0) {
+            self::markTestSkipped('git ls-files is unavailable here, so no tracked file can be read.');
+        }
+        self::assertSame(['.claude/launch.json'], $tracked);
+
+        $launch = (string) file_get_contents($root . '/.claude/launch.json');
+        self::assertStringContainsString('tools/preview-server.php', $launch);
+        self::assertDoesNotMatchRegularExpression('~\b[A-Za-z]:[/\\\\]|/home/|/Users/|/srv/~', $launch);
+    }
+
+    public function testDataRootDefaultsToTheMainCheckoutsDataFolder(): void
+    {
+        self::assertSame(
+            'C:/work/tabularr/data',
+            PreviewServer::dataRoot('', 'C:/work/tabularr', HostPlatform::Windows, ''),
+        );
+        self::assertSame(
+            '/srv/tabularr/data',
+            PreviewServer::dataRoot('  ', '/srv/tabularr', HostPlatform::Linux, '/home/dev'),
+        );
+    }
+
+    public function testDataDirInTheEnvironmentWins(): void
+    {
+        self::assertSame(
+            'D:/other/data',
+            PreviewServer::dataRoot(' D:/other/data ', 'C:/work/tabularr', HostPlatform::Windows, ''),
+        );
+    }
+
+    public function testOnlyAWorktreeOnTheDefaultRootNeedsAnExistingRoot(): void
+    {
+        self::assertTrue(PreviewServer::needsExistingRoot('', 'S:/trees/feature', 'C:/work/tabularr', true));
+        self::assertFalse(PreviewServer::needsExistingRoot('', 'C:/work/tabularr', 'C:/work/tabularr', true));
+        self::assertFalse(PreviewServer::needsExistingRoot('C:/temp/fresh', 'S:/trees/feature', 'C:/work/tabularr', true));
+    }
+
+    public function testTheMainCheckoutMatchesAcrossSeparatorsAndCaseWhereTheHostIgnoresCase(): void
+    {
+        self::assertFalse(PreviewServer::needsExistingRoot('', 'c:\\Work\\Tabularr\\', 'C:/work/tabularr', true));
+        self::assertTrue(PreviewServer::needsExistingRoot('', '/srv/Tabularr', '/srv/tabularr', false));
+    }
+
+    public function testAPreviewAskedForNothingSendsRunsAndPublishesNothing(): void
+    {
+        self::assertSame([
+            'MERCURE_PUBLISH_ENABLED' => '0',
+            'MERCURE_SUBSCRIBE_URL' => '/.well-known/mercure',
+            'APP_DISABLE_OUTBOUND_REQUESTS' => '1',
+            'APP_STAND_IN_SERVICES' => '',
+            'APP_DISABLE_JOBS' => '1',
+            'APP_DISABLE_BACKGROUND_RUNNER' => '1',
+        ], PreviewServer::environment($this->asked()));
+    }
+
+    public function testWithServicesAllowsRequestsAndNoJob(): void
+    {
+        $environment = PreviewServer::environment($this->asked('--with-services'));
+
+        self::assertArrayNotHasKey('APP_DISABLE_OUTBOUND_REQUESTS', $environment);
+        self::assertSame('1', $environment['APP_DISABLE_JOBS']);
+        self::assertSame('1', $environment['APP_DISABLE_BACKGROUND_RUNNER']);
+    }
+
+    /** A runner whose requests were refused would record every connection as down. */
+    public function testWithJobsAllowsRequestsToo(): void
+    {
+        self::assertSame(
+            ['MERCURE_PUBLISH_ENABLED' => '0', 'MERCURE_SUBSCRIBE_URL' => '/.well-known/mercure'],
+            PreviewServer::environment($this->asked('--with-jobs')),
+        );
+    }
+
+    /** Setup looks for services on this computer's default ports, which here are real ones. */
+    public function testAStandInHoldsRequestsToItselfEvenWithJobs(): void
+    {
+        $environment = PreviewServer::environment($this->asked('--with-jobs', '--stand-in=127.0.0.1:8372', '--stand-in=127.0.0.1:8373'));
+
+        self::assertSame('1', $environment['APP_DISABLE_OUTBOUND_REQUESTS']);
+        self::assertSame('127.0.0.1:8372,127.0.0.1:8373', $environment['APP_STAND_IN_SERVICES']);
+        self::assertArrayNotHasKey('APP_DISABLE_JOBS', $environment);
+        self::assertIsString(PreviewServer::options(['--stand-in=localhost:8372'], 'S:/trees/feature'), 'A name could resolve elsewhere.');
+    }
+
+    public function testDataRootIsReadFromTheCheckoutUnlessItIsAbsolute(): void
+    {
+        self::assertSame('S:/trees/feature/var/local/preview-data', $this->asked('--data-root=var/local/preview-data')['dataRoot']);
+        self::assertSame('D:/private', $this->asked('--data-root=D:\\private')['dataRoot']);
+        self::assertSame('/srv/private', $this->asked('--data-root=/srv/private')['dataRoot']);
+    }
+
+    /** The default port is an installed app's, and a runner on that port would reach it. A new root starts read only, as a new install does. */
+    public function testANewPrivateRootNamesThePreviewsOwnPort(): void
+    {
+        $expected = ['server.port' => 8371, 'server.worker_mode' => false, 'library_read_only' => true];
+
+        self::assertSame($expected, PreviewServer::privateConfig(['php', '-d', 'memory_limit=1G', '-S', '127.0.0.1:8371', '-t', 'web'])['global_config'] ?? null);
+        self::assertSame($expected, PreviewServer::privateConfig(['php', 'tools/dev-server.php', '--port=8371', '--watch'])['global_config'] ?? null);
+        self::assertNull(PreviewServer::privateConfig(['php', 'script.php']));
+    }
+
+    /** A misspelled option is refused, because a preview that ignored one would do what it was told not to. */
+    public function testAnUnknownOptionIsRefused(): void
+    {
+        foreach (['--with-service', '--data-root=', 'php'] as $option) {
+            $refusal = PreviewServer::options([$option], 'S:/trees/feature');
+            self::assertIsString($refusal);
+            self::assertStringStartsWith($option . ' is not an option.', $refusal);
+        }
+    }
+
+    /** Every app entry on the shared data root starts through the tool with no option. */
+    public function testOnlyThePrivateEntryOfLaunchJsonAllowsAnything(): void
+    {
+        $launch = json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/.claude/launch.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($launch);
+        self::assertIsArray($launch['configurations']);
+
+        $options = [];
+        foreach ($launch['configurations'] as $entry) {
+            self::assertIsArray($entry);
+            self::assertIsString($entry['name']);
+            self::assertIsArray($entry['runtimeArgs']);
+            $arguments = array_values(array_filter($entry['runtimeArgs'], 'is_string'));
+            if (in_array($entry['name'], ['site-web', 'presets-web', 'feedback-web', 'stand-in-service'], true)) {
+                continue;
+            }
+            self::assertSame('tools/preview-server.php', $arguments[0], $entry['name']);
+            $separator = array_search('--', $arguments, true);
+            self::assertIsInt($separator, $entry['name']);
+            $options[$entry['name']] = array_slice($arguments, 1, $separator - 1);
+        }
+
+        self::assertNotSame([], $options);
+        self::assertSame(
+            ['tabularr-private' => ['--data-root=var/local/preview-data', '--with-jobs', '--stand-in=127.0.0.1:8372']],
+            array_filter($options),
+        );
+    }
+
+    /** The tool hands its command the environment it was asked for, and a child inherits it. */
+    public function testTheStartedCommandSeesTheSwitches(): void
+    {
+        $seen = $this->environmentOfStartedCommand([]);
+        self::assertSame(['1', '1', '1', '0'], $seen['switches']);
+        self::assertSame($seen['dataRoot'], $seen['dataDir']);
+
+        $seen = $this->environmentOfStartedCommand(['--with-jobs']);
+        self::assertSame(['', '', '', '0'], $seen['switches']);
+    }
+
+    /**
+     * @param list<string> $options
+     * @return array{switches: list<string>, dataDir: string, dataRoot: string}
+     */
+    private function environmentOfStartedCommand(array $options): array
+    {
+        $dataRoot = str_replace('\\', '/', sys_get_temp_dir()) . '/preview-server-test';
+        $names = ['APP_DISABLE_OUTBOUND_REQUESTS', 'APP_DISABLE_JOBS', 'APP_DISABLE_BACKGROUND_RUNNER', 'MERCURE_PUBLISH_ENABLED', 'TABULARR_DATA_DIR'];
+        $code = 'foreach (' . var_export($names, true) . ' as $name) { fwrite(STDOUT, getenv($name) . PHP_EOL); }';
+        $script = $this->createTemporaryDirectory('preview-server') . '/print-environment.php';
+        file_put_contents($script, '<?php ' . $code);
+
+        // The tool is started without the switches the test harness keeps, so what the command
+        // sees is what the tool set.
+        $environment = array_diff_key(getenv(), array_flip($names));
+        $process = proc_open(
+            [PHP_BINARY, dirname(__DIR__, 3) . '/tools/preview-server.php', ...$options, '--data-root=' . $dataRoot, '--', 'php', $script],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            dirname(__DIR__, 3),
+            $environment,
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        $errors = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        self::assertSame(0, proc_close($process), $errors);
+
+        $lines = array_map('trim', explode("\n", rtrim($output)));
+        self::assertCount(5, $lines, $output . $errors);
+
+        return ['switches' => array_slice($lines, 0, 4), 'dataDir' => $lines[4], 'dataRoot' => $dataRoot];
+    }
+
+    /** @return array{services: bool, jobs: bool, dataRoot: string, standIns: list<string>} */
+    private function asked(string ...$options): array
+    {
+        $asked = PreviewServer::options(array_values($options), 'S:/trees/feature');
+        self::assertIsArray($asked);
+
+        return $asked;
+    }
+
+    /**
+     * A preview's PHP runs with FFI on, so on Windows it reads the memory and a process's life
+     * from kernel32. With the development php.ini's `ffi.enable=preload`, `php -S` has no FFI
+     * and starts PowerShell for the memory on every request, which took 0.8 seconds on an idle
+     * Windows guest and 5 to 16 seconds on a loaded one.
+     */
+    public function testAPhpCommandRunsWithFfiOnAndAnotherCommandIsLeftAlone(): void
+    {
+        self::assertSame(
+            ['php', '-d', 'ffi.enable=1', '-d', 'memory_limit=1G', '-S', '127.0.0.1:8811', '-t', 'web', 'web/router.php'],
+            PreviewServer::withFfi(['php', '-d', 'memory_limit=1G', '-S', '127.0.0.1:8811', '-t', 'web', 'web/router.php']),
+        );
+        self::assertSame(
+            ['C:/php/php.exe', '-d', 'ffi.enable=1', 'tools/dev-server.php'],
+            PreviewServer::withFfi(['C:/php/php.exe', 'tools/dev-server.php']),
+        );
+        self::assertSame(['npm', 'run', 'dev'], PreviewServer::withFfi(['npm', 'run', 'dev']));
+    }
+
+    /**
+     * The command the tool starts runs with FFI on, where PHP's own default, and the development
+     * php.ini, leave it at `preload`, which keeps it off in a web request.
+     */
+    public function testTheStartedPhpHasFfiOn(): void
+    {
+        $script = $this->createTemporaryDirectory('preview-server-ffi') . '/print-ffi.php';
+        file_put_contents($script, '<?php fwrite(STDOUT, (string) ini_get("ffi.enable"));');
+        $dataRoot = str_replace('\\', '/', sys_get_temp_dir()) . '/preview-server-test';
+        $process = proc_open(
+            [PHP_BINARY, dirname(__DIR__, 3) . '/tools/preview-server.php', '--data-root=' . $dataRoot, '--', 'php', $script],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            dirname(__DIR__, 3),
+        );
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]);
+        $errors = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        self::assertSame(0, proc_close($process), $errors);
+
+        self::assertSame('1', $output, $errors);
+    }
+
+    public function testExpandReplacesEveryMainPlaceholder(): void
+    {
+        self::assertSame(
+            ['php', '-S', '127.0.0.1:8481', '-t', 'C:/work/tabularr/web', 'C:/work/tabularr/web/router.php'],
+            PreviewServer::expand(
+                ['php', '-S', '127.0.0.1:8481', '-t', '{main}/web', '{main}/web/router.php'],
+                'C:/work/tabularr',
+            ),
+        );
+    }
+
+    public function testExpandLeavesACommandWithoutPlaceholdersAlone(): void
+    {
+        $command = ['php', '-S', '127.0.0.1:8811', '-t', 'web', 'web/router.php'];
+
+        self::assertSame($command, PreviewServer::expand($command, 'C:/work/tabularr'));
+    }
+}

@@ -1,0 +1,410 @@
+/* The sidebar: navigation, task activity cards and scan status. */
+
+/* Sidebar settings header banner */
+.sidebar-settings-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-6);
+    margin-bottom: var(--space-3);
+    /* background: var(--bg-elevated); */
+    border-bottom: 1px solid var(--border);
+    /*border-radius: var(--radius-lg); */
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.sidebar-settings-header i {
+    font-size: var(--text-label);
+    opacity: 0.85;
+}
+
+/* Sidebar navigation links */
+.nav-link {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    color: var(--text);
+    text-decoration: none;
+    padding: var(--space-5) var(--space-6);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--space-2);
+}
+
+/* The smaller link of a menu that lists a document's pages. `--child` is a page under another. */
+.nav-link--sm {
+    padding: var(--space-2) var(--space-5);
+    margin-bottom: 1px;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+}
+
+.nav-link--child {
+    margin-inline-start: var(--space-6);
+}
+
+/* The header's name as a link, which keeps the header's look. */
+.sidebar-header-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.sidebar-header-link:hover {
+    color: var(--text-emphasis);
+}
+
+.sidebar-search {
+    margin: var(--space-3) 0 var(--space-4);
+}
+
+/* A menu of pages longer than the window scrolls under its header and its search. */
+.sidebar-pages {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-inline-end: calc(-1 * var(--space-6));
+    padding-inline-end: var(--space-6);
+    overflow-y: auto;
+}
+
+/* The name of a run of groups. */
+.sidebar-nav-heading {
+    padding: var(--space-6) var(--space-5) var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* Every settings-navigation icon owns the same centered track. FontAwesome
+   glyphs have different intrinsic widths; without a fixed track those widths
+   shift the label start from row to row. */
+.sidebar > nav .nav-link > i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 18px;
+    width: 18px;
+    text-align: center;
+}
+
+/* Settings navigation groups
+   Native details/summary keeps every group usable without JavaScript. The
+   script only restores browser-local state and protects the active group. */
+.sidebar-nav-group {
+    margin-block: var(--space-2);
+}
+
+.sidebar-nav-group-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5) var(--space-4) var(--space-4);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    list-style: none;
+}
+
+.sidebar-nav-group-summary::-webkit-details-marker {
+    display: none;
+}
+
+.sidebar-nav-group-summary:hover,
+.sidebar-nav-group-summary:focus-visible,
+.sidebar-nav-group[data-active-group] > .sidebar-nav-group-summary {
+    color: var(--text-emphasis);
+    background: var(--bg-hover);
+}
+
+.sidebar-nav-group-summary > i {
+    flex: 0 0 12px;
+    font-size: var(--text-micro);
+    transition: transform 0.15s ease;
+}
+
+.sidebar-nav-group[open] > .sidebar-nav-group-summary > i {
+    transform: rotate(90deg);
+}
+
+/* A group named in a sentence's case rather than as a label, as a document's sections are. */
+.sidebar-nav-group--titles > .sidebar-nav-group-summary {
+    padding-block: var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.sidebar-nav-group--titles > .sidebar-nav-group-links {
+    padding-inline-start: var(--space-7);
+}
+
+.sidebar-nav-group-links {
+    padding-block-start: var(--space-2);
+    padding-inline-start: var(--space-6);
+}
+
+/* The longest name, System Schedules, takes one line of the 220px menu. */
+.sidebar-nav-group-links .nav-link:not(.nav-link--sm) {
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    white-space: nowrap;
+}
+
+.nav-link:hover {
+    color: var(--text-emphasis);
+    background: var(--bg-hover);
+}
+
+/* The page you are on is stated, not hinted: full accent fill with the paired
+   foreground token and a 3px gold bar on the leading edge. The hover wash above stays
+   subdued so the two never read as the same state. */
+.nav-link.is-active,
+.nav-link.is-active:hover {
+    color: var(--ctl-active-text);
+    background: var(--ctl-active-bg);
+    box-shadow: inset 3px 0 0 var(--accent2);
+}
+
+.nav-link.is-active > i {
+    color: var(--ctl-active-text);
+}
+
+/* Sidebar shell */
+.sidebar {
+    border-right: 1px solid var(--border);
+    background: var(--bg-main);
+    padding: 34px var(--space-6);
+    position: sticky;
+    top: 0;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+}
+
+/* The bottom of the sidebar: the task activity stack and the version. The auto margin lives here
+   so the version stays at the bottom whether the stack is shown, hidden or still loading. The foot
+   takes at most two fifths of the sidebar and its stack scrolls inside that, so the menu above
+   keeps the rest however many tasks run. */
+.sidebar-foot {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    max-height: 40%;
+    min-height: 0;
+    margin-top: auto;
+}
+
+/* Sidebar task activity stack. Its title and the version stay whole, and the cards scroll. */
+.sidebar-scan-activity {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--border);
+    padding: var(--space-5) var(--space-2) var(--space-2);
+}
+
+.sidebar-scan-activity-header,
+.sidebar-version {
+    flex-shrink: 0;
+}
+
+/* The app version at the bottom of the sidebar. */
+.sidebar-version {
+    padding: var(--space-4) var(--space-6) 0;
+    font-size: var(--text-micro);
+    color: var(--text-muted);
+}
+
+/* The notice that a newer version exists.
+   This is the whole of the app's unsolicited update notification: one dot, on the
+   line a user already reads to find out what version they are on. There is no modal,
+   no page-top banner and nothing to dismiss, because an app that interrupts its
+   owner to talk about itself is one whose interruptions stop being read. The Status
+   settings page explains and offers the button.
+
+   The text brightens rather than turning warning-colored. A newer release is news
+   rather than a fault, and the health badge in the topbar is what red means here. */
+.sidebar-version--update {
+    color: var(--text-emphasis);
+}
+
+/* The update dot is the accent state dot, set a little after the version. */
+.sidebar-version-dot {
+    margin-inline-start: var(--space-2);
+}
+
+.sidebar-task-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* A running task is a `card card--xs card--stripe`, striped by its scope. A card keeps its height
+   in the scrolling stack. */
+.sidebar-task {
+    --card-stripe: var(--task-user);
+
+    flex-shrink: 0;
+}
+
+.sidebar-task.is-system {
+    --card-stripe: var(--task-system);
+}
+
+.sidebar-task-header {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: 5px;
+}
+
+.sidebar-task-scope-dot {
+    font-size: var(--text-micro);
+}
+
+.sidebar-task.is-system .sidebar-task-scope-dot {
+    color: var(--task-system);
+}
+
+.sidebar-task.is-user .sidebar-task-scope-dot {
+    color: var(--task-user);
+}
+
+.sidebar-task-title {
+    font-size: var(--text-micro);
+    color: var(--text-emphasis);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-task-status {
+    font-size: var(--text-micro);
+    letter-spacing: 0.04em;
+    color: var(--text);
+}
+
+.sidebar-task-bar {
+    margin-bottom: var(--space-3);
+}
+
+.sidebar-scan-activity-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+}
+
+.sidebar-scan-icon {
+    font-size: var(--text-caption);
+    color: var(--accent-icon);
+    width: 14px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.sidebar-scan-icon.is-spinning {
+    animation: fa-spin 1.5s linear infinite;
+}
+
+.sidebar-scan-icon.is-done {
+    color: var(--success-icon);
+}
+
+.sidebar-scan-activity-label {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--text);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.sidebar-scan-activity-lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.sidebar-scan-line {
+    font-size: var(--text-caption);
+    color: var(--text);
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-scan-line strong {
+    color: var(--text-emphasis);
+    font-weight: 600;
+    font-size: var(--text-caption);
+}
+
+/* A page outside the groups, after them. */
+.sidebar-nav-alone {
+    margin-block-start: var(--space-4);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--border-muted);
+}
+
+/* Narrow: the icon rail. See STYLE_GUIDELINES §12.
+   The sidebar is 56px wide, set by settings.css on the layout grid, and this hides every
+   label in it. Each link keeps its glyph and is named by app/icon-names. Every settings
+   group is open, opened by app/settings-navigation, and a line tells one from the next. The
+   settings search stays at the top while the rest scrolls. The scan activity and the version
+   line are shed first, as diagnostics. */
+@media (width < 960px) {
+    .sidebar {
+        padding: 0 var(--space-3) var(--space-6);
+    }
+
+    .sidebar-settings-header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        justify-content: center;
+        padding: var(--space-5) 0 var(--space-4);
+        background: var(--bg-main);
+    }
+
+    .sidebar-settings-header > i,
+    .sidebar-settings-header > span,
+    .sidebar-nav-group-summary,
+    .sidebar > nav .nav-link > span,
+    .sidebar-scan-activity,
+    .sidebar-version {
+        display: none;
+    }
+
+    .sidebar-nav-group,
+    .sidebar-nav-alone {
+        margin: 0;
+        padding-block: var(--space-3);
+        border-block-start: 1px solid var(--border-emphasis);
+    }
+
+    .sidebar-nav-group-links {
+        padding: 0;
+    }
+
+    .sidebar > nav .nav-link {
+        justify-content: center;
+        gap: 0;
+        margin-bottom: 0;
+        padding: var(--space-4) 0;
+    }
+}

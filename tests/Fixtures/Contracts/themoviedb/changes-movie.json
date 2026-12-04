@@ -1,0 +1,49 @@
+{
+    "product": "themoviedb",
+    "case": "changes-movie",
+    "product_version": "3",
+    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "why": "Page one of a day of movie changes, which runs to about 186 pages.",
+    "trimmed": {
+        "/results": 100
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://themoviedb.fixture/movie/changes?start_date=2026-11-13&end_date=2026-11-14&page=1",
+        "query": {
+            "start_date": "2026-11-13",
+            "end_date": "2026-11-14",
+            "page": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json;charset=utf-8",
+            "date": "Sat, 14 Nov 2026 03:31:10 GMT"
+        },
+        "body": {
+            "results": [
+                {
+                    "id": 9276,
+                    "adult": false,
+                    "softcore": false
+                },
+                {
+                    "id": 340373,
+                    "adult": false,
+                    "softcore": false
+                },
+                {
+                    "id": 348106,
+                    "adult": false,
+                    "softcore": false
+                }
+            ],
+            "page": 1,
+            "total_pages": 118,
+            "total_results": 11773
+        }
+    }
+}

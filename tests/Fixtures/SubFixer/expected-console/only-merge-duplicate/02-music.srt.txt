@@ -1,0 +1,75 @@
+---------------------------------------------------
+-                                                 -
+-                   SRT retiming                  -
+-                                                 -
+---------------------------------------------------
+
+Processing file
+<FILE>
+
+
+[0mPREG_REPLACE           [1;30;40m00:00:17,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0;37;40m-------------------------------------------------------------------------------------[0m
+                                      [1;37;40m♪ Carry me home tonight[0;30;42m ♪[1;37;40m[0m
+                                      [1;37;40m♪ Carry me home tonight[0m
+                                      [1;37;40m[0;30;42m♪ [1;37;40mCarry me home ♪[0m
+                                      [1;37;40mCarry me home ♪[0m
+
+
+
+[0mPREG_REPLACE           [1;30;40m00:00:21,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0;37;40m-------------------------------------------------------------------------------------[0m
+                                      [1;37;40m# Whistling in the dark #[0m
+                                      [1;37;40m♪ Whistling in the dark ♪[0m
+
+
+
+[0mPREG_REPLACE           [1;30;40m00:00:54,500   [1;30;40mIn Code: (SrtFile.php (N))[0m
+[0;37;40m-------------------------------------------------------------------------------------[0m
+                                      [1;37;40m~ One more chorus before the lights ~[0m
+                                      [1;37;40m♪ One more chorus before the lights ♪[0m
+
+
+
+[0;33;40mOverlap                [1;30;40m00:00:04,200   [0mOverlap: 500[0m
+[0;37;40m-------------------------------------------------------------------------------------[0m
+
+
+[0;33;40mOverlap                [1;30;40m00:00:25,500   [0mOverlap: 200[0m
+[0;37;40m-------------------------------------------------------------------------------------[0m
+
+
+[0;34;40m------------------------------ Output generation ------------------------------------[0m
+
+
+Total lines                     17    
+---------------------------------------------
+Short lines                     0     0.00%   
+Modified lines                  0     0.00%   
+Lines at maximum gap            0     0.00%   
+Dialogue lines                  0     0.00%   
+[0;34;40mLyrics lines                    0     0.00%   [0m
+Unchanged short lines           0     0.00%   
+---------------------------------------------
+Old lines over 20 char/sec      0     0.00%   
+New lines over 20 char/sec      0     0.00%   
+---------------------------------------------
+Old lines over 30 char/sec      0     0.00%   
+New lines over 30 char/sec      0     0.00%   
+---------------------------------------------
+Old long lines 80 chars         0     0.00%   
+New long lines 80 chars         0     0.00%   
+---------------------------------------------
+Old overlapping lines           4     23.53%  
+New overlapping lines           0     0.00%   [0m
+---------------------------------------------
+
+
+Dry run: no files are written.
+
+
+Only duplicate lines merge.
+
+
+done
+

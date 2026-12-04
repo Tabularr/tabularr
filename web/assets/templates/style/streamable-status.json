@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Streamable Status",
+  "category": "Files",
+  "description": "Replaces streamability values with checkmarks and Xs on contrasting green and red backgrounds.",
+  "keywords": [
+    "streaming",
+    "playback",
+    "icon only",
+    "background",
+    "checkmark",
+    "yes",
+    "no"
+  ],
+  "config": {
+    "styles": [
+      {
+        "id": "stream_yes",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "is_streamable"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "1"
+        ],
+        "decoration": {
+          "icon": "fa-check",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-green",
+          "fillSoft": true,
+          "iconOnly": true
+        },
+        "when": []
+      },
+      {
+        "id": "stream_no",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "general",
+            "field": "is_streamable"
+          }
+        ],
+        "operator": "eq",
+        "values": [
+          "0"
+        ],
+        "decoration": {
+          "icon": "fa-xmark",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "",
+          "fillColor": "style-red",
+          "fillSoft": false,
+          "iconOnly": true
+        },
+        "when": []
+      }
+    ],
+    "version": 2
+  }
+}

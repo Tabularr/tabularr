@@ -1,0 +1,35 @@
+/* The list head: the strip of column names over a list whose rows are a grid rather than a
+   table, such as Edit tracks, the task dashboard's history and the staged files.
+
+   It draws the data table's head: the surface tint, a rule under it, and uppercase micro type
+   at 700 in the muted color. The default is 34px tall, the data table's head, and `--sm` is
+   28px, the head of `data-table--sm`, for a dialog or a dense pane. The feature lays out the
+   names on the grid its rows use and places the strip, sticky where the rows scroll under
+   it. `--list-head-inset` is the side padding, which puts the first name over the first
+   cell. A `.list-head__name` in a narrow column ends in an ellipsis. */
+
+.list-head {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 34px;
+    padding-inline: var(--list-head-inset, var(--space-6));
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.list-head--sm {
+    min-height: 28px;
+}
+
+.list-head__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

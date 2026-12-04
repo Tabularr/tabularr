@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Release Group",
+  "category": "Releases",
+  "description": "Finds files with a recorded release group.",
+  "keywords": ["team", "encoder", "tag"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "release_group",
+        "operator": "is_not_null",
+        "values": []
+      }
+    ],
+    "additional_files": ""
+  }
+}

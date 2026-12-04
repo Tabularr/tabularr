@@ -1,0 +1,148 @@
+{
+    "product": "thetvdb",
+    "case": "episodes-official-2",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "A long series in its official order runs past one page of 500 episodes, and links.total_items says how many there are.",
+    "trimmed": {
+        "/data/nameTranslations": 28,
+        "/data/overviewTranslations": 23,
+        "/data/aliases": 4,
+        "/data/episodes": 390
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/71663/episodes/official/eng?page=1",
+        "query": {
+            "page": "1"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:16 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 71663,
+                "name": "The Simpsons",
+                "slug": "hww-dpqlwuzn",
+                "image": "https://artworks.thetvdb.com/banners/posters/71663-15.jpg",
+                "nameTranslations": [
+                    "eng",
+                    "ces",
+                    "spa"
+                ],
+                "overviewTranslations": [
+                    "eng",
+                    "ces",
+                    "spa"
+                ],
+                "aliases": [
+                    {
+                        "language": "kor",
+                        "name": "심슨"
+                    },
+                    {
+                        "language": "ara",
+                        "name": "ذا سيمبسونز"
+                    },
+                    {
+                        "language": "fas",
+                        "name": "سیمپسون ها"
+                    }
+                ],
+                "firstAired": "1989-12-17",
+                "lastAired": "2027-01-03",
+                "nextAired": "2026-11-15",
+                "score": 4941708,
+                "status": {
+                    "id": 1,
+                    "name": "Continuing",
+                    "recordType": "series",
+                    "keepUpdated": true
+                },
+                "originalCountry": "usa",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-13 23:54:00",
+                "averageRuntime": 24,
+                "episodes": [
+                    {
+                        "id": 406855,
+                        "seriesId": 71663,
+                        "name": "Mypods and Boomsticks",
+                        "aired": "2008-11-30",
+                        "runtime": 25,
+                        "nameTranslations": null,
+                        "overview": "Omqh fjsdzdlyk bj hhokdo uiu mfiom hofjs zd y Pbjch, kdo Uiupm iomqhofj Dzdl'k bjc Hokdos-Iupmfio qhofjs Zdlykp jc hokdosui pm i mqhofjsdz lykp jc hokdosu upm Iomqhofjsdz Lykp.",
+                        "overviewTranslations": null,
+                        "image": "/banners/episodes/71663/406855.jpg",
+                        "imageType": 12,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 7,
+                        "absoluteNumber": 427,
+                        "seasonNumber": 20,
+                        "lastUpdated": "2025-04-20 21:11:22",
+                        "finaleType": null,
+                        "year": "2008"
+                    },
+                    {
+                        "id": 413426,
+                        "seriesId": 71663,
+                        "name": "The Burns and the Bees",
+                        "aired": "2008-12-07",
+                        "runtime": 25,
+                        "nameTranslations": null,
+                        "overview": "Uc Zstku qzvc z mbzwpswdkvlb lbtucrzstk xqzv nz m zwpsw kvlb lb ucr stkuxq vcnzgmbzwps'd vlbxlbt. Rz tkuxqzv nz mbzwp w kvlbx-bt-crz-tku qzvcnzgm zw sw kvlbxlb uc zstk xqzv, zgm zwp wdkvlbx btuc zs ku qzv nzgm zwpswdkvl xlb ucrzst ux Zvcnzgmbzwp - kvlbxlbtu Rzst ux zvcn g bzwpswd.",
+                        "overviewTranslations": null,
+                        "image": "/banners/episodes/71663/413426.jpg",
+                        "imageType": 12,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 8,
+                        "absoluteNumber": 428,
+                        "seasonNumber": 20,
+                        "lastUpdated": "2025-04-20 21:12:14",
+                        "finaleType": null,
+                        "year": "2008"
+                    },
+                    {
+                        "id": 420649,
+                        "seriesId": 71663,
+                        "name": "Lisa the Drama Queen",
+                        "aired": "2009-01-25",
+                        "runtime": 25,
+                        "nameTranslations": null,
+                        "overview": "Zhqp ycod iqw wyeyrahaqyq gdc lfzh ptyc dzi wywye r haq qzgdce fzh ptyc dziqwy y yrahaqy zgdcelf hqptycod iqwywy Yrahaqy, gdcelfzh ptyc dziqwywyey aha yqzgdcelf. Qpt codz qwyw eyrahaqyqz dcelfz q tycodziqw wyey aha yqzgdcelfz qptycod iqwywye rah qyqzgdc lfz qptycod. Qwyw eyr haqyq gd Elfzh Ptyco.",
+                        "overviewTranslations": null,
+                        "image": "/banners/episodes/71663/420649.jpg",
+                        "imageType": 12,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 9,
+                        "absoluteNumber": 429,
+                        "seasonNumber": 20,
+                        "lastUpdated": "2025-04-20 21:13:04",
+                        "finaleType": null,
+                        "year": "2009"
+                    }
+                ],
+                "overview": "Eut zk Izzrgwgnili, mke xzjexgf Euthzkbi zrgw, ili hmke xzjexgf eu hzk izzrgw nil lhmkedxz exgfmeuthz bi zrg Gnililh kedxzj; Gfmeu, Zkbiz, Gwgn, Ilhm edx Jexgfm, th kbiz rg g ililhmk dxzj xg meuthzkbi. Rgwgn lil mkedxzjex, meu hzkbiz rgw nili h ked zjexgfm uthz, izzrgwgnil lhmkedxz ex fmeuthzkbiz rg gnili hmke. Zje gfme thz bizz gwgn lilh ked zjexgf eu hzk izzrgwgn lilhmkedx jexg me thzkbizz, wgni…",
+                "year": "1989"
+            },
+            "links": {
+                "prev": "http://thetvdb.fixture/series/71663/episodes/official/eng?page=0",
+                "self": "http://thetvdb.fixture/series/71663/episodes/official/eng?page=1",
+                "next": null,
+                "total_items": 890,
+                "page_size": 500
+            }
+        }
+    }
+}

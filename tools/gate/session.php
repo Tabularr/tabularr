@@ -1,0 +1,278 @@
+<?php
+
+declare(strict_types=1);
+
+/** The check a session runs on its own worktree before it lands a branch. */
+final class GateSession
+{
+    /** How many checks run at once. */
+    private const int AT_ONCE = 2;
+    /** How many processes a check runs at once. */
+    private const int PROCESSES = 4;
+    /** A change that more test files name than this runs the guards and its own tests. The landing runs the rest. */
+    private const int NAMED_FILES = 200;
+    /** Its tests start one fixer process for each processor, over the whole tree. The check asks the fixer itself. */
+    private const string STYLE_TEST = 'tests/Unit/Meta/CodeStyleTest.php';
+    /** A check that waits longer than this says so, and again each time this has passed. */
+    private const int WAIT_SECONDS = 1800;
+
+    /**
+     * Runs the check when all but one of those asked for before it have ended.
+     *
+     * @param list<string> $args test files to run in place of those the check chooses
+     */
+    public static function check(GateRepository $repository, string $tree, array $args): int
+    {
+        $tree = rtrim(str_replace('\\', '/', $tree), '/');
+        $keepsGoing = in_array('--keep-going', $args, true);
+        $args = array_values(array_diff($args, ['--keep-going']));
+        foreach ($args as $file) {
+            if (!is_file($tree . '/' . $file)) {
+                throw new GateRefusal($file . ' is not a file of ' . $tree . '.', 2);
+            }
+        }
+        $job = GateJob::enter(true);
+        $limits = GateFile::read($repository->state('limits.json'));
+        $asked = time();
+        $says = (int) ($limits['wait'] ?? self::WAIT_SECONDS);
+        $folder = $repository->state('checks');
+        $branch = trim(GateGit::run($tree, ['branch', '--show-current'])['out']);
+        $ticket = GateQueue::join($folder, ['branch' => $branch === '' ? basename($tree) : $branch]);
+        try {
+            $said = 0;
+            $ticket->waitBehind(self::AT_ONCE, static function (int $ahead) use ($asked, $says, &$said): void {
+                $waited = time() - $asked;
+                if ($said === 0) {
+                    echo 'gate: ', $ahead, ' checks are before this one, and ', self::AT_ONCE, " run at once. `php tools/gate.php status` shows them.\n";
+                    $said = 1;
+                } elseif ($waited >= $said * $says) {
+                    echo 'gate: this check has waited ', gate_seconds($waited), ', longer than ', gate_seconds($says), ', and ', $ahead, " are still before it.\n";
+                    $said = intdiv($waited, max(1, $says)) + 1;
+                }
+            });
+            $ticket->note('started_at', time());
+            $ticket->note('doing', self::PROCESSES . ' processes');
+
+            return self::run($repository, $tree, $args, $job['priority'], $keepsGoing);
+        } finally {
+            $ticket->leave();
+        }
+    }
+
+    /** @param list<string> $args */
+    private static function run(GateRepository $repository, string $tree, array $args, string $priority, bool $keepsGoing): int
+    {
+        $base = GateGit::out($tree, ['merge-base', 'refs/heads/' . $repository->target, 'HEAD']);
+        $blobs = self::blobs($tree);
+        $changes = [];
+        $then = GateGit::blobs($tree, $base);
+        foreach ($then + $blobs as $path => $_) {
+            if (($then[$path] ?? null) !== ($blobs[$path] ?? null)) {
+                $changes[(string) $path] = !isset($then[$path]) ? 'A' : (isset($blobs[$path]) ? 'M' : 'D');
+            }
+        }
+        $work = $tree . '/var/local/gate-check';
+        GateFile::removeTree($work);
+        $check = new GateCheck($tree, $work, $repository->state(), self::PROCESSES, room: static fn(): int => self::PROCESSES);
+        [$only, $of] = $args === [] ? self::chosen($check->tests, $tree, $changes, (int) (GateFile::read($repository->state('limits.json'))['named'] ?? self::NAMED_FILES)) : [array_values($args), 'named on the command line'];
+        echo 'gate: ', count($changes), ' files differ from ', $repository->target, ' ', substr($base, 0, 9), '. ', count($only), ' test files: ', $of, '. ', self::PROCESSES, ' processes, ', $priority, ".\n";
+        $naming = $check->tools->namingAddedTypes($base, $changes);
+        if ($naming['unread'] !== null) {
+            echo 'gate: PHPStan reads only the changed files, because ', $naming['unread'], "\n";
+        } elseif ($naming['types'] !== []) {
+            echo count($naming['types']) === 1
+                ? 'gate: the branch adds the connection type ' . $naming['types'][0] . ', so PHPStan also reads the ' . count($naming['files']) . " files under src/ that name it.\n"
+                : 'gate: the branch adds the connection types ' . implode(', ', $naming['types']) . ', so PHPStan also reads the ' . count($naming['files']) . " files under src/ that name one of them.\n";
+        }
+        $outcome = $check->run(
+            $changes,
+            $only,
+            isTheBranchs: $keepsGoing ? null : static fn(GateFailure $failure): bool => true,
+            tools: $check->tools->onChanged($changes, $naming['files']),
+        );
+        if ($outcome->ended !== null) {
+            echo "\n", $outcome->ended->name, "\n", $outcome->ended->message, "\n";
+            echo "\nThe check ended there. These had not run to their end: ", $outcome->notRun, ".\nRun it with --keep-going to run everything.\n";
+            $more = array_filter($outcome->failures, static fn(GateFailure $failure): bool => $failure !== $outcome->ended);
+            if ($more !== []) {
+                echo count($more), ' more failed and did not run again: ', implode(', ', array_map(static fn(GateFailure $failure): string => $failure->name, $more)), "\n";
+            }
+
+            return GateRefusal::REJECTED;
+        }
+        if ($outcome->failures !== [] || $outcome->missing() !== []) {
+            $check->confirm($outcome);
+        }
+        if ($outcome->total === 0 && $only !== []) {
+            throw new GateRefusal('the tests could not be listed.');
+        }
+        foreach ($outcome->flaky as $failure) {
+            echo 'gate: ', $failure->name, " failed beside the other tests and passed alone.\n";
+        }
+        $used = GateJob::used();
+        echo sprintf(
+            "gate: ran %d tests%s in %s%s.\n",
+            $outcome->tests,
+            $outcome->tools === [] ? '' : ', ' . implode(', ', $outcome->tools),
+            gate_seconds($outcome->seconds),
+            $used === null ? '' : ', ' . round($used['user'] + $used['kernel']) . ' processor seconds',
+        );
+        if ($outcome->failures === []) {
+            echo "gate: all passed.\n";
+
+            return 0;
+        }
+        foreach ($outcome->failures as $failure) {
+            echo "\n", $failure->name, "\n", $failure->message, "\n";
+        }
+        echo "\n", count($outcome->failures), " failed or did not end. A landing asks ", $repository->target, " about each one, and this check does not.\n";
+        $failed = array_filter($outcome->failures, static fn(GateFailure $failure): bool => $failure->alone !== GateAnswer::Unfinished && $failure->alone !== GateAnswer::Hung);
+
+        return $failed === [] ? GateRefusal::INCOMPLETE : GateRefusal::REJECTED;
+    }
+
+    /**
+     * What each path of the working tree holds, with the edits that are not committed.
+     *
+     * @return array<string,string>
+     */
+    private static function blobs(string $tree): array
+    {
+        $blobs = [];
+        foreach (explode("\0", GateGit::run($tree, ['ls-files', '-s', '-z'])['out']) as $line) {
+            $tab = strpos($line, "\t");
+            if ($tab !== false) {
+                $blobs[substr($line, $tab + 1)] = explode(' ', $line)[1];
+            }
+        }
+        $paths = [];
+        foreach (['-m', '-o', '-d'] as $kind) {
+            $args = ['ls-files', '-z', $kind, ...($kind === '-o' ? ['--exclude-standard'] : [])];
+            foreach (array_filter(explode("\0", GateGit::run($tree, $args)['out'])) as $path) {
+                $paths[$path] = true;
+            }
+        }
+        $there = array_values(array_filter(array_map(strval(...), array_keys($paths)), static fn(string $path): bool => is_file($tree . '/' . $path)));
+        $hashes = $there === [] ? [] : (preg_split('/\R/', GateGit::out($tree, ['hash-object', '--stdin-paths'], [], implode("\n", $there) . "\n")) ?: []);
+        foreach ($there as $index => $path) {
+            $blobs[$path] = $hashes[$index] ?? '';
+        }
+        foreach (array_keys($paths) as $path) {
+            if (!is_file($tree . '/' . $path)) {
+                unset($blobs[$path]);
+            }
+        }
+
+        return $blobs;
+    }
+
+    /**
+     * The test files a check runs, with what they are.
+     *
+     * @param array<string,string> $changes
+     * @return array{list<string>, string}
+     */
+    private static function chosen(GateTests $tests, string $tree, array $changes, int $most): array
+    {
+        $wide = array_fill_keys(GateCheck::repositoryWide(), true);
+        $paths = array_map(strval(...), array_keys($changes));
+        $names = self::names($paths);
+        $folders = self::folders($paths);
+        $counts = ['changed' => [], 'guard' => [], 'named' => []];
+        foreach ($tests->files() as $file) {
+            $seconds = $tests->seconds($file);
+            $text = (string) file_get_contents($tree . '/' . $file);
+            $kind = match (true) {
+                isset($changes[$file]) => 'changed',
+                isset($wide[$file]), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
+                self::readsAChangedFolder($folders, $text) && $tests->walksFolders($file, $text) => 'guard',
+                self::isNamed($names, $file, $text) => 'named',
+                default => null,
+            };
+            if ($kind !== null && ($file !== self::STYLE_TEST || $kind === 'changed' || isset($changes['.php-cs-fixer.dist.php']))) {
+                $counts[$kind][] = $file;
+            }
+        }
+        $of = count($counts['changed']) . ' changed, ' . count($counts['guard']) . ' guards, ';
+        if (count($counts['named']) > $most) {
+            $of .= 'and not the ' . count($counts['named']) . ' that name what changed, because that is more than ' . $most . ', and a landing runs them';
+            $counts['named'] = [];
+        } else {
+            $of .= count($counts['named']) . ' that name what changed';
+        }
+
+        return [array_merge(...array_values($counts)), $of];
+    }
+
+    /**
+     * What a test file holds that names a changed path: the full name of its class, or the name of its file.
+     *
+     * @param list<string> $paths
+     * @return array{anywhere: list<string>, beside: array<string,list<string>>} patterns, and those for the files of one folder, which need no import
+     */
+    public static function names(array $paths): array
+    {
+        $names = ['anywhere' => [], 'beside' => []];
+        foreach ($paths as $path) {
+            $file = basename($path);
+            if (preg_match('~^(src|tests)/(?!Web/Views/)(.+)\.php$~', $path, $match) === 1) {
+                $class = implode('\\\\{1,2}', array_map(static fn(string $part): string => preg_quote($part, '/'), explode('/', $match[2])));
+                $names['anywhere'][] = '(?<!\w)' . ($match[1] === 'src' ? 'App' : 'Tests') . '\\\\{1,2}' . $class . '(?!\w)';
+                if ($match[1] === 'tests') {
+                    $names['beside'][dirname($path)][] = '(?<![\w\\\\])' . preg_quote(basename($path, '.php'), '/') . '(?!\w)';
+                }
+            }
+            if (strlen($file) > 5) {
+                $names['anywhere'][] = '(?<![\w.-])' . preg_quote($file, '/') . '(?![\w-])';
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * The folders that hold a changed path, as a test that reads a whole folder names it: a path
+     * in quotes, such as FormsWithSecretsPostTest's `__DIR__ . '/../../../../src/Web/Views'`. They
+     * go down to the second level, because a folder at the top is too wide to choose by.
+     *
+     * @param list<string> $paths
+     * @return list<string> patterns
+     */
+    public static function folders(array $paths): array
+    {
+        $folders = [];
+        foreach ($paths as $path) {
+            for ($folder = dirname($path); substr_count($folder, '/') >= 1; $folder = dirname($folder)) {
+                $folders[$folder] = '(?<![\w.-])' . preg_quote($folder, '/') . '\/?[\'"]';
+            }
+        }
+
+        return array_values($folders);
+    }
+
+    /**
+     * Whether a test's text names a folder that holds a changed path. A test that also walks
+     * folders reads that folder, so a check runs it with the guards, whatever the count of tests
+     * that name what changed. FormsWithSecretsPostTest reads every view that way, and a check that
+     * did not choose it for a changed view passed a form the landing then refused.
+     *
+     * @param list<string> $folders patterns from {@see self::folders()}
+     */
+    public static function readsAChangedFolder(array $folders, string $text): bool
+    {
+        return array_any(
+            array_chunk($folders, 60),
+            static fn(array $chunk): bool => preg_match('/' . implode('|', $chunk) . '/', $text) === 1,
+        );
+    }
+
+    /** @param array{anywhere: list<string>, beside: array<string,list<string>>} $names */
+    public static function isNamed(array $names, string $file, string $text): bool
+    {
+        // A pattern of some hundred names is more than the engine compiles.
+        return array_any(
+            array_chunk([...$names['anywhere'], ...($names['beside'][dirname($file)] ?? [])], 60),
+            static fn(array $chunk): bool => preg_match('/' . implode('|', $chunk) . '/', $text) === 1,
+        );
+    }
+}

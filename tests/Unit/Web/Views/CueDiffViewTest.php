@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use App\MediaProcessing\Subtitles\Cues\Cue;
+use App\MediaProcessing\Subtitles\Cues\CueList;
+use App\Web\Presenters\Diff\CueDiff;
+use App\Web\Presenters\Diff\CueDiffBuilder;
+use App\Web\Presenters\Diff\CueDiffChoice;
+use App\Web\Presenters\Diff\CueDiffGroup;
+use App\Web\Presenters\Diff\CueDiffNote;
+use App\Web\Presenters\Diff\DiffKind;
+use App\Web\Presenters\Diff\DiffTone;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The shared cue diff: a changed row's note line under both columns, its controls only where
+ * the context turns them on, and the placeholders of a side with no cue.
+ */
+final class CueDiffViewTest extends TestCase
+{
+    public function testTheNoteLineCarriesTheIconLabelReasonAndTheControlsAtItsEnd(): void
+    {
+        $html = $this->render(['scope' => 'subtitle-step', 'key' => 'a', 'choiceAction' => 'subtitles.step-line', 'optionAction' => 'subtitles.fix-option']);
+
+        self::assertMatchesRegularExpression(
+            '#<div class="diff-view__note">\s*<i class="fa-solid fa-trash"[^>]*></i><span class="diff-view__note-text">Removed</span><span>· An ad.</span>\s*'
+            . '<span class="diff-view__note-actions">\s*<button type="button" class="btn btn--link" data-action="subtitles.fix-option" data-option="purge">Purge Ads</button>\s*'
+            . '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-line" data-identity="id-0" data-choice="keep">Keep</button>#',
+            $html,
+        );
+        self::assertStringContainsString('class="diff-view__row diff-view__row--danger has-gone-after"', $html);
+        self::assertStringContainsString('data-diff-scope="subtitle-step" data-diff-key="a" data-fold-noun="unchanged cue|unchanged cues"', $html);
+    }
+
+    public function testWithNoActionsTheDiffIsReadOnly(): void
+    {
+        $html = $this->render(['scope' => 'compare', 'key' => '41:42']);
+
+        self::assertStringNotContainsString('btn--link', $html, 'No reason links to an option.');
+        self::assertStringNotContainsString('btn--ghost', $html, 'No row offers Keep, Remove or Undo.');
+        self::assertStringContainsString('<span>Purge Ads</span>', $html, 'A reason without its option link is plain text.');
+        self::assertStringNotContainsString('data-action="subtitles.', $html);
+        self::assertStringNotContainsString('diff-view--pick', $html);
+        self::assertStringContainsString('data-action="diff-view.reveal"', $html);
+    }
+
+    public function testAGoneSideSaysWhichAndAMarkupCueSetsItsTagsApart(): void
+    {
+        $html = $this->render(['scope' => 'compare', 'key' => 'k', 'pickAction' => 'compare.pick']);
+
+        self::assertStringContainsString('<span class="diff-view__gone">Removed</span>', $html);
+        self::assertStringContainsString('<span class="diff-view__gone diff-view__gone--added">Added</span>', $html);
+        self::assertStringContainsString('<span class="cue-diff__tag">&lt;b&gt;</span>Bold<span class="cue-diff__tag">&lt;/b&gt;</span>', $html);
+        self::assertStringContainsString('data-action="compare.pick"', $html);
+        self::assertStringContainsString('Before · 3 cues', $html);
+        self::assertStringContainsString('After · 3 cues', $html);
+        self::assertSame(1, substr_count($html, 'class="diff-view__fold"'), 'One fold closes the one run of unchanged rows.');
+    }
+
+    /** @param array<string, string> $diffView */
+    private function render(array $diffView): string
+    {
+        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_cue-diff.php', ['diff' => self::diff(), 'diffView' => $diffView]);
+    }
+
+    /** A removed ad, an added cue, and an unchanged cue with markup. */
+    private static function diff(): CueDiff
+    {
+        $cue = static fn(int $n, int $start, string $text): Cue => new Cue($n, $start, $start + 900, strip_tags($text), $text, false, false, false);
+        $before = new CueList([$cue(1, 1000, 'Ad'), $cue(2, 5000, '<b>Bold</b>'), $cue(3, 7000, 'Last')]);
+        $after = new CueList([$cue(1, 3000, 'New'), $cue(2, 5000, '<b>Bold</b>'), $cue(3, 7000, 'Last')]);
+
+        return CueDiffBuilder::build($before, $after, [
+            new CueDiffGroup([0], [], ['removed'], reason: 'An ad.', notes: [new CueDiffNote('Purge Ads', 'purge')], choice: new CueDiffChoice('id-0', CueDiffChoice::KEEP, false)),
+            new CueDiffGroup([], [0], ['added']),
+            new CueDiffGroup([1], [1]),
+            new CueDiffGroup([2], [2]),
+        ], [
+            new DiffKind('removed', 'Removed', DiffTone::Danger, '<i class="fa-solid fa-trash" aria-hidden="true"></i>'),
+            new DiffKind('added', 'Added', DiffTone::Success),
+        ], markup: true);
+    }
+}

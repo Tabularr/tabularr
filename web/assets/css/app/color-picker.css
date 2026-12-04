@@ -1,0 +1,158 @@
+/* The shared color picker: the trigger button, the popover, the swatch grid and
+   the hex row. The Style Preset Builder and the Title Tag editor both use it.
+
+   style-builder.css keeps only the rules about its own row layout. Everything here
+   stays layout-agnostic, because it renders inside a builder row and inside a modal
+   field. */
+
+/* Trigger */
+/* Base is .btn.btn--icon; only what is unique to a color trigger lives here.
+   Unset state is --text-muted; once a color is set the symbol inherits it
+   from the inline style on the wrapping .color-trigger-symbol. */
+.color-trigger {
+    flex-shrink: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    border-radius: var(--radius-md);
+    transition: border-color 0.1s, color 0.1s, box-shadow 0.1s;
+}
+
+.color-trigger:hover:not(:disabled, [aria-disabled="true"]) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-border-muted);
+    color: var(--text-emphasis);
+}
+
+/* A trigger that cannot be used, such as an icon color while its style has no icon, keeps the
+   disabled text of every button rather than the trigger's own. */
+.color-trigger:disabled,
+.color-trigger[aria-disabled="true"] {
+    color: var(--ctl-disabled-text);
+}
+
+.color-trigger > .color-trigger-symbol {
+    color: inherit;
+}
+
+.color-trigger > i,
+.color-trigger > .color-trigger-symbol > i {
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Popover */
+/* The box is a `popover popover--sm`, and this holds only its width, which leaves the field
+   room for a theme color's name such as "amber (deeper)", as the Show As popover's field has,
+   so the swatch grid stays as narrow as its five columns. */
+.color-popover {
+    width: 190px;
+    overflow: visible;
+}
+
+/* Laid out in its row rather than against the viewport, for a popover that several
+   triggers share, such as the three of a Style Builder decoration group. */
+.color-popover--inline {
+    position: relative;
+}
+
+/* What a group of swatches has in common. */
+.color-group-label {
+    margin-bottom: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.color-swatches {
+    display: grid;
+    grid-template-columns: repeat(5, 24px);
+    gap: 4px;
+    margin-bottom: var(--space-3);
+}
+
+.color-swatch {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+    transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.color-swatch:hover {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 2px var(--accent-border-muted);
+    z-index: 1;
+}
+
+.color-swatch.is-selected {
+    border-color: var(--text-emphasis);
+    box-shadow: 0 0 0 2px var(--accent);
+    transform: scale(1.15);
+    z-index: 1;
+}
+
+/* The choices of a filled pill's text or icon */
+.color-choices {
+    margin-bottom: var(--space-3);
+}
+
+.color-choice {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+}
+
+.color-choice-dot {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+/* Automatic is light or dark by the fill. */
+.color-choice-dot--automatic {
+    background: linear-gradient(135deg, var(--white) 50%, var(--black) 0);
+}
+
+/* Hex row (input + reset) */
+.color-hex-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+}
+
+/* The field holds a theme color's name, such as "amber (warning text)", far more often than a
+   hex code, so it takes the interface font, in which the longest name fits the field, and keeps
+   its digits one width for a hex code. */
+.color-hex-row .color-hex-input {
+    height: 24px;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    box-sizing: border-box;
+    font-family: var(--font-ui);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.color-reset {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    color: var(--text);
+    font-size: var(--text-sm);
+    border-radius: var(--radius-sm);
+    transition: transform 0.1s, box-shadow 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.color-reset:hover {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 2px var(--accent-border-muted);
+    z-index: 1;
+    color: var(--text-emphasis);
+    border-color: var(--accent);
+}

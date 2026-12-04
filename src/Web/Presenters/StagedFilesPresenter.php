@@ -1,0 +1,432 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\Core\Files\UnreachableRootGuard;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\PlaybackClock;
+use App\Library\Cleanup\TrashPathProvider;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Staging\SplitOriginalInTrash;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputInstaller;
+use App\Web\Config\Icon;
+
+/**
+ * The Staged Files page's view model: its totals, the task pills, the run menu, and one row
+ * per original waiting for a decision on the page a {@see StagedFilesQuery} asks for. A row
+ * whose task was unsure of its output carries the reason, and the Needs a look pill counts
+ * those rows. A row whose own run is putting its output in place right now reads Installing, is
+ * not counted under Needs a look, and takes no decision until its run ends. The totals, pills and runs cover every waiting row, and only the page's rows
+ * are presented, because presenting one reads its outputs' sizes from disk.
+ *
+ * Every row carries what its Outputs panel shows, because that comes from the row itself.
+ * The Changes panel needs the original's MediaInfo and is built on demand by
+ * {@see StagedChangesPresenter}.
+ *
+ * @phpstan-type StagedOutputView array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<StagedOutputView>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null}
+ */
+final class StagedFilesPresenter
+{
+    /** Within this fraction of the original, an output reads as the same size. */
+    private const float SAME_SIZE_TOLERANCE = 0.005;
+
+    public function __construct(
+        private readonly TaskRegistry  $taskRegistry,
+        private readonly ByteFormatter $bytes,
+        private readonly UnreachableRootGuard $rootGuard,
+        private readonly TrashPathProvider $trashPaths,
+    ) {}
+
+    /**
+     * @param list<StagedOutput> $rows
+     * @param array<int, TaskJob> $jobs The staging runs, by job id.
+     * @param array<int, true> $beingAccepted The rows an unfinished Accept run covers.
+     * @param array<int, true> $beingInstalled The rows whose own run is putting the output in place now.
+     * @return array{
+     *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+     *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
+     *     needsLook: int,
+     *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
+     *     filter: array{task: string, job: int, search: string, runLabel: string},
+     *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
+     *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
+     *     rows: list<StagedRowView>,
+     * }
+     */
+    public function present(array $rows, array $jobs, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), array $beingInstalled = []): array
+    {
+        $originalBytes = 0;
+        $outputBytes = 0;
+        $pills = [];
+        $needsLook = 0;
+        $runs = [];
+        $matching = [];
+        foreach ($rows as $row) {
+            $originalBytes += $row->replacedBytes();
+            $outputBytes += $row->bytes;
+            $installing = isset($beingInstalled[$row->id]);
+            if ($row->reviewReason !== null && !$installing) {
+                $needsLook++;
+            }
+            [$label, $icon] = $this->task($row->taskKey);
+
+            $pills[$row->taskKey] ??= ['taskKey' => $row->taskKey, 'label' => $label, 'icon' => $icon, 'count' => 0];
+            $pills[$row->taskKey]['count']++;
+
+            $job = $jobs[$row->jobId] ?? null;
+            $runs[$row->jobId] ??= [
+                'jobId'     => $row->jobId,
+                'label'     => $label,
+                'icon'      => $icon,
+                'trigger'   => $job === null ? '' : TaskMonitorSidePanel::startedLabel($job),
+                'startedAt' => $job === null ? $row->stagedAt : ($job->startedAt ?? $job->createdAt),
+                'count'     => 0,
+            ];
+            $runs[$row->jobId]['count']++;
+
+            if ($query->matches($row->taskKey, $row->jobId, $row->reviewReason !== null && !$installing, self::searchText($row))) {
+                $matching[] = [$row, $label, $icon];
+            }
+        }
+
+        usort($matching, static fn(array $a, array $b): int => $query->compare($a[0], $b[0]));
+        $total = count($matching);
+        $totalPages = max(1, (int) ceil($total / $query->pageSize));
+        $page = min($query->page, $totalPages);
+        $offset = ($page - 1) * $query->pageSize;
+        $presented = [];
+        $trashAnswers = [];
+        foreach (array_slice($matching, $offset, $query->pageSize) as [$row, $label, $icon]) {
+            $presented[] = $this->row($row, $label, $icon, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
+        }
+        $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
+
+        return [
+            'totals' => [
+                'count'     => count($rows),
+                'originals' => $this->bytes->format($originalBytes),
+                'outputs'   => $this->bytes->format($outputBytes),
+                'change'    => self::signed($this->bytes, $outputBytes - $originalBytes) . ' · ' . self::percent($outputBytes, $originalBytes),
+                'state'     => self::sizeState($outputBytes, $originalBytes),
+            ],
+            'pills'  => array_values($pills),
+            'needsLook' => $needsLook,
+            'runs'   => array_values($runs),
+            'filter' => [
+                'task'     => $query->task,
+                'job'      => $query->job,
+                'search'   => $query->search,
+                'runLabel' => $query->job === 0 ? 'All runs' : ($run === null ? '' : $run['label'] . ' · ') . 'Task #' . $query->job,
+            ],
+            'pagination' => [
+                'page'       => $page,
+                'pageSize'   => $query->pageSize,
+                'total'      => $total,
+                'totalPages' => $totalPages,
+                'rangeStart' => $total === 0 ? 0 : $offset + 1,
+                'rangeEnd'   => min($offset + $query->pageSize, $total),
+            ],
+            'sort'   => self::sort($query),
+            'rows'   => $presented,
+        ];
+    }
+
+    /**
+     * The applied order, and for each sortable header the direction its click asks for and
+     * the arrow it shows. The default order shows no arrow, and aria-sort still names it.
+     *
+     * @return array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}
+     */
+    private static function sort(StagedFilesQuery $query): array
+    {
+        $direction = $query->descending ? 'desc' : 'asc';
+        $headers = [];
+        foreach (StagedFilesSort::cases() as $column) {
+            $sorted = $column === $query->sort;
+            $headers[$column->value] = [
+                'next'  => $query->nextDirection($column),
+                'arrow' => $sorted && !$query->isDefaultOrder() ? $direction : '',
+                'aria'  => $sorted ? ($query->descending ? 'descending' : 'ascending') : 'none',
+            ];
+        }
+
+        return ['column' => $query->sort->value, 'direction' => $direction, 'headers' => $headers];
+    }
+
+    /**
+     * A size shown with its sign, as a difference: "−645 MB", "+10 MB", "−1.86 GB".
+     * Sizes under a gigabyte are whole units, as the page's meters are.
+     */
+    public static function signed(ByteFormatter $formatter, int $bytes): string
+    {
+        $sign = $bytes < 0 ? '−' : '+';
+        $size = abs($bytes);
+
+        return $sign . $formatter->formatStaged($size);
+    }
+
+    /** The output as a percentage of the original, as "74%". */
+    public static function percent(int $output, int $original): string
+    {
+        return $original > 0 ? (int) round($output / $original * 100) . '%' : '—';
+    }
+
+    /** `smaller`, `same` or `larger`, which colors the meter and the difference. */
+    public static function sizeState(int $output, int $original): string
+    {
+        if ($original <= 0 || abs($output - $original) <= $original * self::SAME_SIZE_TOLERANCE) {
+            return 'same';
+        }
+
+        return $output < $original ? 'smaller' : 'larger';
+    }
+
+    /** @return StagedRowView */
+    private function row(StagedOutput $row, string $label, string $icon, bool $accepting, bool $trashed, bool $installing = false): array
+    {
+        $outputs = [];
+        $parts = 0;
+        $probed = false;
+        $hasSubtitleText = false;
+        foreach ($row->files as $index => $file) {
+            if (!$file->role->holdsTemp()) {
+                continue;
+            }
+            $probed = $probed || $file->probe !== null;
+            $hasSubtitleText = $hasSubtitleText || $file->role === StagedFileRole::InPlace;
+            if ($file->role === StagedFileRole::Part) {
+                $parts++;
+            }
+            $outputs[] = $this->output($index, $file);
+        }
+
+        $replaced = $row->replacedBytes();
+        $sourceName = basename(PathNormalizer::toUnix($row->sourcePath));
+        $reportDetails = $row->report === null ? [] : $row->report->details;
+
+        return [
+            'id'           => $row->id,
+            'jobId'        => $row->jobId,
+            'taskKey'       => $row->taskKey,
+            'taskLabel'    => $label,
+            'taskIcon'     => $icon,
+            'stagedAt'     => $row->stagedAt,
+            'mediaFileId'  => $row->mediaFileId,
+            'fileName'     => $sourceName,
+            'path'         => PathNormalizer::forDisplay($row->sourcePath),
+            'extension'    => strtolower((string) pathinfo($sourceName, PATHINFO_EXTENSION)),
+            'tags'         => $this->tags($row, $parts, $installing),
+            'isSplit'      => $parts > 1,
+            'originalBytes' => $replaced,
+            'outputBytes'  => $row->bytes,
+            'size'         => [
+                'original' => $this->bytes->format($replaced),
+                'output'   => $this->bytes->format($row->bytes),
+                'percent'  => self::percent($row->bytes, $replaced),
+                'diff'     => self::signed($this->bytes, $row->bytes - $replaced),
+                'state'    => self::sizeState($row->bytes, $replaced),
+                'fill'     => $replaced > 0 ? min(100.0, round($row->bytes / $replaced * 100, 1)) : 100.0,
+            ],
+            'outputs'      => $outputs,
+            'cuts'         => $parts > 1 ? $this->cuts($outputs) : [],
+            'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
+            // The reason of a row recorded before its install says the run stopped, which is not
+            // true while the run is still installing.
+            'reviewReason' => $installing ? null : $row->reviewReason,
+            'accepting'    => $accepting || $installing,
+            'installing'   => $installing,
+            'trashed'      => $trashed,
+            'originalInTrash' => $this->originalInTrash($row),
+        ];
+    }
+
+    /**
+     * The index of the entry Play reads the original from when a split's stopped install already
+     * sent it to the trash, or null when the original plays from its library path. The disk is
+     * asked through the guard, so a silent share answers null at once and the page still draws.
+     */
+    private function originalInTrash(StagedOutput $row): ?int
+    {
+        $index = SplitOriginalInTrash::archiveIndexOf($row);
+        if ($index === null) {
+            return null;
+        }
+
+        return $this->rootGuard->fileExists($row->sourcePath) === false && $this->rootGuard->fileExists($row->files[$index]->finalPath) === true ? $index : null;
+    }
+
+    /**
+     * Whether Reject moves every output of this row to the trash rather than deleting it, as
+     * {@see \App\Tasks\Staging\StagedOutputDecisions} decides per file. The trash folder is
+     * asked through the guard first, so a silent share answers at once, and a root the guard
+     * has marked counts as deleting. `$answers` holds one answer per trash folder for this
+     * render, so a page whose rows share a library asks once.
+     *
+     * @param array<string, bool> $answers
+     */
+    private function goesToTrash(StagedOutput $row, array &$answers): bool
+    {
+        foreach ($row->files as $file) {
+            if (!$file->role->holdsTemp()) {
+                continue;
+            }
+            if ($this->rootGuard->isMarked($file->finalPath)) {
+                return false;
+            }
+            $folder = $this->trashPaths->decidingFolder($file->finalPath);
+            $answers[$folder] ??= $this->rootGuard->directoryExists($folder) === true
+                && $this->trashPaths->unavailableReason($file->finalPath) === '';
+            if (!$answers[$folder]) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The original's name and its outputs' names, lowercased, which the search matches. */
+    private static function searchText(StagedOutput $row): string
+    {
+        $names = [basename(PathNormalizer::toUnix($row->sourcePath))];
+        foreach ($row->files as $file) {
+            if ($file->role->holdsTemp()) {
+                $names[] = basename(PathNormalizer::toUnix($file->finalPath));
+            }
+        }
+
+        return mb_strtolower(implode(' ', $names));
+    }
+
+    /** @return StagedOutputView */
+    private function output(int $index, StagedFile $file): array
+    {
+        $name = basename(PathNormalizer::toUnix($file->finalPath));
+        // Asked from a child on a share, so a silent share shows no size rather than holding the page.
+        $stat = $this->rootGuard->stat($file->tempPath);
+        $size = is_array($stat) ? $stat['size'] : false;
+        // A run that stopped while it installed a split leaves some parts at their final names,
+        // which Accept passes over, so the row says where they are rather than that they are gone.
+        $placed = $size === false && StagedOutputInstaller::isPlaced($file) && is_array($this->rootGuard->stat($file->finalPath));
+        $length = $file->lengthSeconds ?? $file->probe?->durationSeconds;
+
+        return [
+            'index'        => $index,
+            'name'         => $name,
+            'path'         => PathNormalizer::forDisplay($file->finalPath),
+            'extension'    => strtolower((string) pathinfo($name, PATHINFO_EXTENSION)),
+            'isPart'       => $file->role === StagedFileRole::Part,
+            'startSeconds' => $file->startSeconds,
+            'lengthSeconds' => $length,
+            'start'        => $file->startSeconds !== null ? PlaybackClock::format($file->startSeconds) : '',
+            'length'       => $length !== null ? PlaybackClock::format($length) : '',
+            'size'         => $size !== false ? $this->bytes->format($size) : ($placed ? 'In the folder' : 'Missing'),
+            'missing'      => $size === false && !$placed,
+            'placed'       => $placed,
+        ];
+    }
+
+    /**
+     * The cut points between parts, each as a share of the whole for the timeline.
+     *
+     * @param list<StagedOutputView> $outputs
+     * @return list<array{at: string, share: float, width: float, label: string}>
+     */
+    private function cuts(array $outputs): array
+    {
+        // A part's own subtitle is beside the part and is no stretch of the timeline.
+        $outputs = array_values(array_filter($outputs, static fn(array $output): bool => $output['isPart']));
+        $total = 0.0;
+        foreach ($outputs as $output) {
+            $total += $output['lengthSeconds'] ?? 0.0;
+        }
+        if ($total <= 0.0) {
+            return [];
+        }
+
+        $segments = [];
+        $position = 0.0;
+        foreach ($outputs as $output) {
+            $length = $output['lengthSeconds'] ?? 0.0;
+            $episode = preg_match('/S\d+E\d+/i', $output['name'], $match) === 1 ? ' · ' . strtoupper($match[0]) : '';
+            $segments[] = [
+                'at'    => PlaybackClock::format($position),
+                'share' => round($position / $total * 100, 2),
+                'width' => round($length / $total * 100, 2),
+                'label' => 'Part ' . (count($segments) + 1) . $episode,
+            ];
+            $position += $length;
+        }
+
+        return $segments;
+    }
+
+    /**
+     * The chips under the file name: the number of parts for a split, else the report's own
+     * tag details, else its summary, then Installing while the row's own run puts the output in
+     * place, or Needs a look when the task was unsure.
+     *
+     * @return list<array{text: string, kind: string}>
+     */
+    private function tags(StagedOutput $row, int $parts, bool $installing): array
+    {
+        $tags = $this->outputTags($row, $parts);
+        if ($installing) {
+            $tags[] = ['text' => 'Installing', 'kind' => 'installing'];
+        } elseif ($row->reviewReason !== null) {
+            $tags[] = ['text' => 'Needs a look', 'kind' => 'warn'];
+        }
+
+        return $tags;
+    }
+
+    /** @return list<array{text: string, kind: string}> */
+    private function outputTags(StagedOutput $row, int $parts): array
+    {
+        if ($parts > 1) {
+            return [['text' => $parts . ' parts', 'kind' => 'split']];
+        }
+
+        $tags = [];
+        foreach ($row->report === null ? [] : $row->report->details as $detail) {
+            if ($detail->kind === FileReportDetail::TAGS && $detail->label !== '') {
+                $count = count($detail->items);
+                $label = strtolower($detail->label);
+                if ($count === 1) {
+                    $label = match ($label) {
+                        'tracks' => 'track',
+                        'languages' => 'language',
+                        'parts' => 'part',
+                        'outputs' => 'output',
+                        'rules' => 'rule',
+                        'subtitles' => 'subtitle',
+                        default => $label,
+                    };
+                }
+                $tags[] = ['text' => $count . ' ' . $label, 'kind' => ''];
+            }
+        }
+        if ($tags === [] && $row->report !== null && $row->report->summary !== '') {
+            $tags[] = ['text' => $row->report->summary, 'kind' => ''];
+        }
+
+        return $tags;
+    }
+
+    /** @return array{string, string} The task's label and icon. */
+    private function task(string $taskKey): array
+    {
+        $definition = $this->taskRegistry->get($taskKey);
+
+        return $definition === null ? [$taskKey, Icon::TaskFallback->glyph()] : [$definition->getLabel(), $definition->getIcon()];
+    }
+
+}

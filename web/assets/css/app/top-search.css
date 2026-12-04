@@ -1,0 +1,286 @@
+/* Top Search: the search input in the topbar and its suggestions dropdown.
+   The list is as wide as the open field, whether or not the focus is still in it. */
+
+/* The search is the bar's one item that gives up width. With no minimum it shrinks to fit
+   the buttons beside it, such as Back and Forward in the desktop app, rather than pushing
+   the bar past the window.
+
+   A field that shrank opens to `--top-search-open-width` while the focus is in it, over the
+   buttons after it. Only the field grows. The shell keeps its room, so nothing else in the bar
+   moves. Its left edge stays, and the 100px are the brand before it and the bar's end. */
+.top-search-shell {
+    --top-search-start: var(--space-8);
+    --top-search-end: var(--space-8);
+    --top-search-open-width: min(568px, 100vw - 100px);
+
+    width: min(600px, 55vw);
+    min-width: 0;
+    position: relative;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 0 var(--top-search-end) 0 var(--top-search-start);
+}
+
+@media (width < 960px) {
+    .top-search-shell {
+        --top-search-start: var(--space-4);
+        --top-search-end: var(--space-4);
+    }
+}
+
+.top-search-shell:focus-within {
+    z-index: var(--z-search-suggest);
+}
+
+/* The second shadow parts an open field from a button its end cuts through. */
+.top-search-shell:focus-within .search-field {
+    width: max(100%, var(--top-search-open-width));
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring), 0 0 0 var(--space-4) var(--topbar-bg);
+}
+
+/* The desktop app's Back, Forward and Reload sit against the field's left edge and take the
+   left auto margin, so the two are centered together. */
+.is-desktop-shell .top-search-shell {
+    --top-search-start: 0px;
+
+    margin-left: 0;
+}
+
+/* The desktop app's own title bar moves the window from its bare surfaces. The field is a
+   little narrower there, and the margin after it keeps a strip to hold the window by between
+   the field and the buttons on the right, however narrow the window gets. An open field ends
+   before the window's own buttons, whose 138px and that strip it keeps free. */
+.has-app-title-bar .top-search-shell {
+    --top-search-open-width: min(524px, 100vw - 500px);
+
+    width: min(540px, 45vw);
+    margin-right: var(--space-12);
+}
+
+@media (width < 960px) {
+    .has-app-title-bar .top-search-shell {
+        --top-search-open-width: min(524px, 100vw - 260px);
+    }
+}
+
+/* The search field keeps a gutter at its right edge for the type filter laid over it, and
+   drops the browser's clear button, which would sit under the filter. */
+.top-search-shell .search-field-input {
+    padding-right: 44px;
+}
+
+.top-search-shell .search-field-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+/* `transform` makes this wrapper a stacking context, so nothing inside it can
+   outrank a sibling of the wrapper. The combobox is sealed in here at the wrapper's
+   rank, and with z-index:auto that rank is 0, which put the whole type filter
+   underneath the suggestion list at --z-search-suggest that follows it in the DOM.
+   The rank is declared here, on the stacking context itself. */
+.top-search-type-filter {
+    position: absolute;
+    top: 50%;
+    right: calc(min(var(--top-search-end), 100% - var(--top-search-start) - var(--top-search-open-width)) + 5px);
+    z-index: var(--z-search-filter);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity 0.12s ease, visibility 0.12s ease;
+}
+
+.top-search-shell:focus-within .top-search-type-filter {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.top-search-type-combo .combobox-icon {
+    width: 28px;
+    height: var(--ctl-height-sm);
+    color: var(--topbar-search-text);
+    font-size: var(--text-sm);
+}
+
+.top-search-type-combo .combobox-input:hover ~ .combobox-icon,
+.top-search-type-combo .combobox-input:focus ~ .combobox-icon,
+.top-search-type-combo.is-open .combobox-icon {
+    color: var(--topbar-search-text);
+}
+
+.top-search-type-combo .combobox-menu {
+    min-width: 190px;
+    left: auto;
+    right: 0;
+}
+
+.search-suggestions {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: var(--top-search-start);
+    right: min(var(--top-search-end), 100% - var(--top-search-start) - var(--top-search-open-width));
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    max-height: 320px;
+    overflow: auto;
+    z-index: var(--z-search-suggest);
+}
+
+.search-suggestions.is-hidden,
+.search-suggestions:empty {
+    display: none;
+}
+
+.search-suggestion-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-3) var(--space-5);
+    color: var(--text-emphasis);
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    font-size: var(--text-base);
+    font-family: inherit;
+    font-weight: 500;
+    box-sizing: border-box;
+}
+
+.search-suggestion-search-all .suggestion-poster {
+    background: transparent;
+}
+
+.suggestion-poster {
+    width: 28px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: var(--radius-xs);
+    flex-shrink: 0;
+    background: var(--bg-elevated);
+}
+
+.suggestion-poster-frame {
+    position: relative;
+    width: 28px;
+    height: 40px;
+    flex: 0 0 28px;
+}
+
+.suggestion-poster-frame--square {
+    height: 28px;
+}
+
+.suggestion-poster-frame > .suggestion-poster {
+    position: absolute;
+    inset: 0;
+}
+
+.suggestion-poster-frame > img.is-pending {
+    opacity: 0;
+}
+
+/* Music albums ship square cover art at 1:1 rather than a 2:3 movie poster. The
+   width stays the same, so the row height is consistent across mixed results. */
+.suggestion-poster--square {
+    height: 28px;
+    border-radius: var(--radius-xs);
+}
+
+.suggestion-poster-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    font-size: var(--text-label);
+}
+
+.suggestion-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    /* A filename can hold no space to break at. */
+    overflow-wrap: anywhere;
+}
+
+.suggestion-text .suggestion-label {
+    color: var(--accent-text-muted);
+}
+
+.suggestion-text .suggestion-id {
+    padding: 0 var(--space-4) 0 var(--space-3);
+}
+
+.search-suggestions-heading {
+    padding: var(--space-3) var(--space-5);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    border-top: 1px solid var(--border);
+}
+
+.search-suggestions-footer {
+    padding: var(--space-4) var(--space-5);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 400;
+    text-align: left;
+    padding-left: 46px;
+    border-top: 1px solid var(--border);
+}
+
+.search-suggestion-item:hover,
+.search-suggestion-item.is-highlighted {
+    background: var(--bg-hover);
+}
+
+.search-suggestion-item .suggestion-meta {
+    display: block;
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    margin-top: 3px;
+    font-weight: 400;
+}
+
+/* A hit whose files are gone, or never arrived, stays clickable, because its
+   metadata panel still loads. It is therefore muted rather than disabled, and
+   labeled, so that the empty table that follows is expected. */
+.search-suggestion-item.is-not-in-library .suggestion-text .suggestion-title {
+    color: var(--text);
+}
+
+.search-suggestion-item.is-not-in-library .suggestion-poster-frame {
+    opacity: 0.55;
+}
+
+.suggestion-flag {
+    display: inline-block;
+    margin-left: var(--space-3);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    /* --text, not --text-muted: the muted token sits at L 0.50 against the
+       dropdown's L 0.27 surface in dark mode, which is too low a contrast for a label
+       the row exists to be read. */
+    color: var(--text);
+    font-size: var(--text-micro);
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+/* The type icon, floated right and muted. */
+.suggestion-type-icon {
+    margin-left: auto;
+    flex-shrink: 0;
+    color: var(--text-muted, var(--text));
+    font-size: var(--text-label);
+    opacity: 0.65;
+}
+
+.suggestion-type-icon i {
+    width: 20px;
+    text-align: center;
+}

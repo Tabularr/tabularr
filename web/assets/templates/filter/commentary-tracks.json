@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Commentary Tracks",
+  "category": "Audio",
+  "description": "Finds audio tracks whose titles contain commentary.",
+  "keywords": ["director", "extras", "discussion"],
+  "config": {
+    "rules": [
+      {
+        "source": "audio",
+        "field": "title",
+        "operator": "contains",
+        "values": [
+          "commentary"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

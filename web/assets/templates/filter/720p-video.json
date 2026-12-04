@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "720p Video",
+  "category": "Video",
+  "description": "Finds video with a recorded resolution of 720p.",
+  "keywords": ["HD", "resolution"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "resolution",
+        "operator": "eq",
+        "values": [
+          "720p"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

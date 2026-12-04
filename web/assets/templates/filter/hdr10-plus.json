@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "HDR10+ Video",
+  "category": "Video",
+  "description": "Finds video with SMPTE ST 2094 HDR metadata.",
+  "keywords": ["HDR10+", "dynamic metadata", "dynamic range"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "hdr_format",
+        "operator": "contains",
+        "values": [
+          "2094"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

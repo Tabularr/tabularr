@@ -1,0 +1,216 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaServer\WatchHistory\PutBack;
+
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
+
+/**
+ * What a run that renames a series' files owes the accounts of its media servers, in a file that
+ * outlives the run's process.
+ *
+ * It names the watch history saved before the first rename and, before each rename, the two paths.
+ * The process that works with it holds the lock of a file beside it, and the operating system gives
+ * the lock up when the process ends. So a ledger whose lock is free is one nobody works with,
+ * whether its run finished, was canceled, or was killed. The lock is not the ledger's own, because
+ * Windows lets no other process read a locked file. {@see WatchPutBackLedgers} makes and finds them.
+ */
+final class WatchPutBackLedger
+{
+    private const string TITLE = 'title';
+    private const string SAVE = 'save';
+    private const string AGAIN = 'again';
+    private const string MOVE = 'move';
+    private const string STAYED = 'stayed';
+    private const string CHANGE = 'change';
+    private const string TRIED = 'tried';
+
+    /** What the lock's file adds to the ledger's name. */
+    public const string LOCK = '.lock';
+
+    /**
+     * @param resource $handle open for reading and writing
+     * @param resource $lock locked by this process
+     */
+    public function __construct(private $handle, private $lock, public readonly string $path) {}
+
+    /** The run may rename files of this title folder. */
+    public function title(string $titlePath): bool
+    {
+        return $this->append([self::TITLE, $titlePath]);
+    }
+
+    /**
+     * A watch history was saved, which the renames after it are put back from.
+     *
+     * @param list<string> $shown The files the server listed then, as this app spells them.
+     */
+    public function saved(string $connectionKey, string $save, array $shown): bool
+    {
+        return $this->append([self::SAVE, $connectionKey, $save, $shown]);
+    }
+
+    /**
+     * The marks of some titles were read again before their turn and are others than the run's save holds.
+     *
+     * @param list<string> $titlePaths The titles.
+     * @param list<string> $seriesIds The server's ids of them.
+     * @param list<string> $shown The files the server listed of them then, as this app spells them.
+     * @param string $instead The save that holds their marks of before.
+     */
+    public function savedAgain(string $connectionKey, string $save, array $shown, string $instead, array $titlePaths, array $seriesIds): bool
+    {
+        return $this->append([self::AGAIN, $connectionKey, $save, $shown, $instead, $titlePaths, $seriesIds]);
+    }
+
+    /** A file is about to be renamed. */
+    public function moving(string $from, string $to): bool
+    {
+        return $this->append([self::MOVE, $from, $to]);
+    }
+
+    /** The rename written down last did not happen. */
+    public function stayed(): bool
+    {
+        return $this->append([self::STAYED]);
+    }
+
+    /** The server is about to be told something that moves marks, where no file is renamed. */
+    public function changing(): bool
+    {
+        return $this->append([self::CHANGE]);
+    }
+
+    /** A task took the ledger up. */
+    public function tried(int $jobId): bool
+    {
+        return $this->append([self::TRIED, $jobId]);
+    }
+
+    /** Takes over everything another ledger owes, before anything of this run's own. */
+    public function takeOver(self $other): bool
+    {
+        foreach ($other->lines() as $line) {
+            if (($line[0] ?? '') !== self::TRIED && !$this->append($line)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function contents(): WatchPutBackContents
+    {
+        $titles = [];
+        /** @var list<array{connection: string, save: string, shown: list<string>, since: int, changed: bool, without: list<string>}> $parts */
+        $parts = [];
+        $moves = [];
+        $tries = 0;
+        $lastJobId = 0;
+        foreach ($this->lines() as $line) {
+            $text = static fn(int $at): string => is_string($line[$at] ?? null) ? $line[$at] : '';
+            $texts = static fn(int $at): array => is_array($line[$at] ?? null) ? array_values(array_filter($line[$at], is_string(...))) : [];
+            switch ($text(0)) {
+                case self::TITLE:
+                    $titles[$text(1)] = true;
+                    break;
+                case self::SAVE:
+                    $parts[] = ['connection' => $text(1), 'save' => $text(2), 'shown' => $texts(3), 'since' => count($moves), 'changed' => false, 'without' => []];
+                    break;
+                case self::AGAIN:
+                    $isOfThem = static fn(string $path): bool => array_any($texts(5), static fn(string $titlePath): bool => str_starts_with($path, rtrim($titlePath, '/') . '/'));
+                    foreach ($parts as $at => $part) {
+                        if ($part['connection'] === $text(1) && $part['save'] === $text(4)) {
+                            $parts[$at]['without'] = [...$part['without'], ...$texts(6)];
+                            $parts[$at]['shown'] = array_values(array_filter($part['shown'], static fn(string $path): bool => !$isOfThem($path)));
+                        }
+                    }
+                    $parts[] = ['connection' => $text(1), 'save' => $text(2), 'shown' => $texts(3), 'since' => count($moves), 'changed' => false, 'without' => []];
+                    break;
+                case self::MOVE:
+                    $moves[] = [$text(1), $text(2)];
+                    break;
+                case self::CHANGE:
+                    // Any of the run's saves may hold the series.
+                    $parts = array_map(static fn(array $part): array => ['changed' => true] + $part, $parts);
+                    break;
+                case self::STAYED:
+                    // The place in the list stays, because a save counts the renames before it.
+                    if ($moves !== []) {
+                        $moves[count($moves) - 1] = null;
+                    }
+                    break;
+                case self::TRIED:
+                    $tries++;
+                    $lastJobId = Cast::toInt($line[1] ?? 0);
+                    break;
+            }
+        }
+        // The process may have ended between the last line and its rename.
+        $last = $moves === [] ? null : $moves[count($moves) - 1];
+        if ($last !== null && !file_exists(WindowsLongPath::forPhp($last[1]))) {
+            $moves[count($moves) - 1] = null;
+        }
+
+        return new WatchPutBackContents(
+            array_map(strval(...), array_keys($titles)),
+            array_map(static fn(array $part): WatchPutBackPart => new WatchPutBackPart(
+                $part['connection'],
+                $part['save'],
+                $part['shown'],
+                array_values(array_filter(array_slice($moves, $part['since']))),
+                $part['changed'],
+                $part['without'],
+            ), $parts),
+            $tries,
+            $lastJobId,
+        );
+    }
+
+    /** Nothing is owed any more. The file goes, and one that cannot is empty. */
+    public function finish(): void
+    {
+        ftruncate($this->handle, 0);
+        @fclose($this->handle);
+        @unlink($this->path);
+        @flock($this->lock, LOCK_UN);
+        @fclose($this->lock);
+        @unlink($this->path . self::LOCK);
+    }
+
+    /** Gives the lock up and leaves the file, for the task that puts the history back. */
+    public function release(): void
+    {
+        @fclose($this->handle);
+        @flock($this->lock, LOCK_UN);
+        @fclose($this->lock);
+    }
+
+    /** @return list<list<mixed>> */
+    private function lines(): array
+    {
+        $lines = [];
+        rewind($this->handle);
+        while (($line = fgets($this->handle)) !== false) {
+            // A line the process was stopped in the middle of says nothing.
+            if (!str_ends_with($line, "\n")) {
+                break;
+            }
+            $lines[] = array_values(Json::decodeStoredArrayOrEmpty(rtrim($line, "\n")));
+        }
+        fseek($this->handle, 0, SEEK_END);
+
+        return $lines;
+    }
+
+    /** @param list<mixed> $line */
+    private function append(array $line): bool
+    {
+        $json = Json::encodeStored($line);
+
+        return $json !== null && @fwrite($this->handle, $json . "\n") === strlen($json) + 1 && @fflush($this->handle);
+    }
+}

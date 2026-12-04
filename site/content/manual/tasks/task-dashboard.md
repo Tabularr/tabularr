@@ -1,0 +1,158 @@
+---
+title: The Task Dashboard
+description: The Task Dashboard shows the tasks at work now and every run before them, and is where you stop a run, find out why one failed, and run it again.
+order: 2
+where:
+  - Task Dashboard
+covers:
+  - src/Web/Views/pages/tasks
+  - src/Web/Views/partials/task-dashboard-content.php
+  - src/Web/Views/partials/task-dashboard-panel.php
+  - src/Web/Controllers/TasksController.php
+  - src/Web/Presenters/TaskDashboardRowPresenter.php
+  - src/Web/Models/TaskRunGroup.php
+  - src/Web/Models/TaskDashboardDateRange.php
+  - src/Tasks/Jobs/TaskDashboardKind.php
+  - web/assets/js/app/task-dashboard-bulk.js
+  - web/assets/js/app/task-dashboard-choices.js
+  - web/assets/js/app/task-activity-refresh.js
+  - src/Tasks/Housekeeping/TaskHistoryPruner.php
+  - page:Tasks
+  - page:Settings.Tasks
+  - page:Settings.Status
+  - setting:tasks.alert_on_failure
+  - setting:tasks.prune.enabled
+  - setting:tasks.prune.age_days
+  - setting:tasks.prune.noop_age_days
+  - setting:jobs.prune.age_days
+  - setting:library_read_only
+help:
+  - page:Tasks
+---
+
+## What a run is
+
+A task is one kind of work on your files, such as {task:4c0462e8}. A run is one time the task worked, on the folders or files it was given. *Tasks* in the top bar opens the {page:Tasks}, which shows the runs at work now and lists every run before them. The number on that button counts the runs that are waiting or working.
+
+Runs come from you, through [Run Task](run-task.md), and from Tabularr itself, such as a scan on a [schedule](../../guides/tasks/schedules.md). A run doesn't need this page open. It keeps going while you use the rest of Tabularr, and after you close the browser.
+
+<!-- fold Why are there runs I did not start? -->
+Tabularr looks after the library by itself: it scans for new files, asks your apps for changes, and clears old records. Each of those is a task too, called a system task, so you can see when it ran and what it found. The *User Tasks* button at the right end of the *History* row hides them.
+<!-- /fold -->
+
+## Start a task
+
+*Run Task* at the top right opens [Run Task](run-task.md), which asks for the task, then the folders, then its options. From here you pick folders. To run a task on single files, select them on the {page:MediaTable} and choose *Run Task* in their right-click menu.
+
+A [dry run](../../guides/tasks/dry-runs.md) lists what a task would change without changing anything, which makes it a safe way to try a task out. While {setting:library_read_only} is *Read Only*, a task that changes files can't be started either way.
+
+## Watch what runs now
+
+*Active Now* at the top has a card of its own for every run that has not finished, whether it is waiting or working. It disappears when there are none. A run that starts or ends adds or removes its card and its row in the list, and leaves the other cards and rows as they are. The *Task Activity* list in the sidebar, the task chips at the bottom of the {page:MediaTable}, and the count beside *Tasks* in the top bar follow the same rule, so all of them count the same runs. Each time the page's live updates connect, also after the connection drops and comes back, the page reads *Active Now* and *History* again, so a run that ended while they were not connected does not keep its card.
+
+| On the card | What it tells you |
+|---|---|
+| The state at the top right | *Queued* is waiting for its turn, and *Running* is working. A run you canceled says so until it has stopped. |
+| The percent and the bar | How much of the run is done, with the time it has taken so far, which counts up every second while the run works and stops when it ends. A waiting scan that a running scan takes in says so instead, as in "Joins Library Scan #12". |
+| The counts | How many files it has looked at, changed, skipped, and failed so far |
+| *Target* and *Path* | What it is working on |
+| *Log* | The last line the run wrote, which changes as it works. A step that reads many items counts them as it goes, as in "Reading titles again from Sonarr: 1,500 of 3,494." The row is always four lines tall, so the cards side by side line up and the rest of a card stays where it is while the line changes. A longer line shows its last four lines, so the count at its end stays in view, and resting the pointer on it shows the whole line. |
+| *Sources* | On a scan that waits, who asked for it and how many times, as in "Sonarr asked for this scan 41 times and the file watcher 12 times." A scan that has to wait takes in the folders of every later scan of the same kind, so a burst of imports leaves one waiting scan. |
+| *Changes* | On a running scan, the folders of the waiting scans it walks before it finishes. Each of those waiting scans keeps its own card, which says that it joins the running scan, and it ends without running once the running scan has walked its folders. |
+| *Note* | Shows when the *Log* line has not changed for two minutes, and says whether the run is still working, as in "This run is still working, although its line last changed 5 minutes ago." Tabularr knows that from the run's worker program, which keeps writing to its log while it works, even when the line on the card stays the same. |
+| *Monitor* | Opens [the task monitor](task-monitor.md), which lists the files one by one |
+| *Cancel* | Stops the run, after asking. Files it already changed stay changed. |
+
+<!-- fold Is a run that says nothing for minutes stuck? -->
+Usually not. A single large file can take an hour to convert, and a scan of a network share can wait on one slow folder, and the card's *Note* row then says that the run is still working. The row says that the run may be stuck only when its worker program has ended or is stopped, or has written nothing at all for 15 minutes. That is more than twice the longest quiet stretch measured in a working run, which was a database vacuum of six minutes, so a run that is only slow does not reach it. A run that may be stuck can be ended with the *Cancel* button on its card, and a run whose program has ended is marked failed by Tabularr itself, which moves its card from *Active Now* to *History* within a few seconds, also when Tabularr has just started again.
+<!-- /fold -->
+
+## Read the list
+
+Below the cards, *History* lists the runs, the newest first.
+
+| Column | Holds |
+|---|---|
+| The state | *Completed* did everything it set out to. *Completed with errors* finished, but some of its files or connections failed. *Failed* stopped partway, and *Canceled* was stopped by someone. *Nothing done* found every file in use by another program. |
+| *Task* | The task and the run's number, then what it worked on. A run that failed gives its whole reason, with a button that copies it. Only a reason longer than 600 characters, such as the output of a tool, is cut, and the button still copies all of it. A finished run shows its closing line under the task in gray when that line says more than its state and its reason already do. A scan of some folders shows its closing line first and its folders under it, so a scan that the *Bulk Delete Guard* stopped or that skipped a folder says so in the list. |
+| *Results* | How many files it changed, left alone, skipped, could not work on, and failed, as in "11 files processed" with "3 blocked". A run that works in steps, such as a library scan, doesn't count files, so this stays empty. A run that holds new files for you to check links to them in [Staged Files](staged-files.md). |
+| *When* | When it ran, and how long it took |
+| *Actions* | The buttons below |
+
+When one task fails several times in a row for the same reason, the runs fold into one row with a count, such as ×5. The line under it opens the earlier ones.
+
+Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled run that was missed while Tabularr was off, and *Reviewed* is a failure you have dealt with. A run started again from another one links to it, as in "Retry of #41".
+
+| Button | Shows on | Does |
+|---|---|---|
+| *Run Again* | A failed run | Runs the whole task again, on the same folders and files with the same options |
+| *Retry failed files* | A run that completed with errors | Runs the task again on the files that failed |
+| *Retry deferred files* | A finished run that passed over files another program had open | Runs the task again on those files |
+| *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file just before it works on it |
+| *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |
+| *Undo Lock* | A run of {task:20c92dd9} | Unlocks what that run locked, after asking |
+| *Mark Reviewed* | A run with errors, while the list shows *Failed* or *With errors* | Takes the run off the review list. Choosing it again puts the run back. |
+| The monitor button | Every run | Opens [the task monitor](task-monitor.md), with the result for each file |
+| *View Log* | Every run | Opens the run's log. It is dimmed when the run wrote nothing. |
+
+While {setting:library_read_only} is *Read Only*, *Run Again*, the two retry buttons, and *Undo Rename* are dimmed on the runs of tasks that change files, and a line above the list says so.
+
+### The right-click menu
+
+A right click on a run, or on a card in *Active Now*, opens the same actions in a menu at the mouse:
+
+- *Open Task Monitor* and *View Log*
+- *Run Again* and whichever other buttons the run shows
+- *Cancel Task*, on a run that is still going
+
+A button that is off is off in the menu too, with the same reason. The menu ends with *Copy Full Path*, which copies each file and folder the run was given, and *Copy Folder Path*, which copies the folder of each file and each folder itself, one a line. When *Client Path Translation* names client mounts, both follow again under a heading that names your computer, and copy the paths as your computer reaches them, as [the Media Table's menu](../media-table/views.md#the-right-click-menu) describes. A run with no paths, such as a system task, has neither.
+
+The Menu key or Shift+F10 on a button of the row opens the menu under the row, the arrow keys move through it, and Escape closes it and returns to the button. A right click on a link, a field, or text you selected, or with Shift held, opens the browser's own menu.
+
+## Narrow the list
+
+| Control | Keeps |
+|---|---|
+| *Day*, *Week*, *Month*, *Year*, and *All* | The runs of the last 24 hours, 7, 30, or 365 days, or every run |
+| *Active*, *Completed*, *With errors*, *Failed*, and *Canceled* | The runs in that state, each with its count |
+| The search box | The runs whose task, number, path, error, schedule, or state contains what you type |
+| *All Tasks*, *User Tasks*, and *System Tasks*, the buttons at the right end of the *History* row | The runs of every task, of the tasks you run by hand, or of Tabularr's own tasks |
+
+The list shows 25 runs a page. The page size at its foot goes from 10 up to 500, and Tabularr keeps that choice for every browser.
+
+The page opens with the range and the kind of task you last picked in this browser. Each browser remembers its own choice. The state and the search start over on each visit. A link that points at particular runs, such as the one on a task alert or in a notification, shows every range and kind, and leaves your saved choice alone. The *Tasks* button on *Setup*'s *First Scan* line opens the scan that line is about, or the whole list when there is no scan yet.
+
+## Deal with a run that failed
+
+1. Choose *Failed* or *With errors*. Each shows the runs nobody has reviewed yet.
+2. Read the reason on the row, or open the monitor, which groups the failed files by cause.
+3. Fix the cause, such as a folder that is not mounted or a file another program holds, and retry. Starting a retry marks the old run reviewed.
+4. Choose *Mark Reviewed* at the end of the row once there is nothing left to do about it. *Review All* marks every run in the list, after asking.
+
+While {setting:tasks.alert_on_failure} is on, a run that fails or ends with errors raises a warning in the top bar and on {page:Settings.Status}. *Mark Reviewed* clears it, and [Dismiss a task alert](task-monitor.md#dismiss-a-task-alert) covers the choices the warning itself offers. A reviewed run drops off the two error lists, which then say how many reviewed runs they hide, and it stays under *All*. When a later run of the same task succeeded, the failed row says so, as in "A later run succeeded".
+
+## Act on many runs at once
+
+Check rows, and a bar at the bottom offers what you can do with them. *Select All* in it takes every run the list matches, on every page.
+
+| Button | Does |
+|---|---|
+| *Mark Reviewed* and *Mark Unreviewed* | Moves runs with errors off the review lists, or back onto them |
+| *Mark Completed*, *Mark Failed*, and *Mark Canceled* | Sets the state of an unfinished run whose program is gone. They show only while such a run is checked, and leave alone a run whose program may still be working. |
+| *Delete* | Removes the runs' records and file lists, after asking, and the CSV file an [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) run saved. It never touches a media file. |
+
+*Delete* skips a run that is still queued or working, and a run whose staged files are waiting for your decision.
+
+---
+
+## How long a run stays
+
+While {setting:tasks.prune.enabled} is on, a finished run is cleared in steps. [Task History](../settings/tasks.md#task-history) on {page:Settings.Tasks} sets the days.
+
+| After | Unless you change it | What goes |
+|---|---|---|
+| {setting:tasks.prune.noop_age_days} | 30 days | The files the run skipped or left unchanged |
+| {setting:tasks.prune.age_days} | 30 days | The whole file list and the log, and *Undo Rename* with them |
+| {setting:jobs.prune.age_days} | 90 days | The run's row on the {page:Tasks} |
+
+A cleared run keeps its counts, and its monitor says the list was cleared. [File History](file-history.md) keeps every change for good, with the task's one-line note about it.

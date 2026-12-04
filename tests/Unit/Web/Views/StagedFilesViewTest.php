@@ -1,0 +1,435 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Library\Cleanup\TrashPathProvider;
+use App\Tasks\Batch\Results\OutputKind;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Staging\StagedFile;
+use App\Tasks\Staging\StagedFileRole;
+use App\Tasks\Staging\StagedOutput;
+use App\Tasks\User\Convert\ConvertToMkv;
+use App\Tasks\User\Convert\ConvertToMp4;
+use App\Tasks\User\Manage\SplitMultiEpisodeFile;
+use App\Web\Presenters\StagedFilesPresenter;
+use App\Web\Presenters\StagedFilesQuery;
+use App\Web\Templating\ViewRenderer;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The Staged files page renders every row with the same four controls, plays an output by
+ * row id and index, and says so rather than 404ing when nothing waits.
+ */
+final class StagedFilesViewTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    public function testNothingWaitingSaysSo(): void
+    {
+        $html = $this->render([]);
+
+        self::assertStringContainsString('No files are waiting for approval.', $html);
+        self::assertStringNotContainsString('sf-list', $html);
+    }
+
+    public function testASplitRowCarriesItsControlsAndPlaysByRowAndIndex(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-view') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        file_put_contents($season . '/.tmp/p1.mkv', 'part one');
+        file_put_contents($season . '/.tmp/p2.mkv', 'part two');
+        $html = $this->render([new StagedOutput(
+            id: 7,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: $season . '/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [
+                new StagedFile($season . '/.tmp/p1.mkv', $season . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+                new StagedFile($season . '/.tmp/p2.mkv', $season . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+                new StagedFile($season . '/Show S01E01-E02.mkv', '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
+            ],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )]);
+
+        foreach (['data-panel="outputs"', 'data-panel="changes"', 'data-action="staged.accept"', 'data-action="staged.reject"'] as $control) {
+            self::assertStringContainsString($control, $html);
+        }
+        self::assertStringContainsString('Part 1 · S01E01', $html);
+        self::assertStringContainsString('Cut at 22:31', $html);
+        self::assertStringContainsString('data-id="7" data-index="0" data-offset="1321"', $html, 'Last 30 s starts 30 seconds before the cut');
+        self::assertStringContainsString('data-id="7" data-index="1" data-offset="0"', $html);
+        self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');
+        self::assertStringContainsString('aria-disabled="true"', $html, 'an unprobed row dims Changes rather than dropping it');
+    }
+
+    /**
+     * A play button reads the play icon and the name of what it plays, and its tooltip and
+     * aria-label say it with the file's name. A later part's own button plays from its cut, so it has no second one.
+     */
+    public function testEveryPlayButtonNamesWhatItPlays(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-play') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        foreach (['p1', 'p2', 'one'] as $temp) {
+            file_put_contents($season . '/.tmp/' . $temp . '.mkv', $temp);
+        }
+        $html = $this->render([
+            new StagedOutput(
+                id: 7,
+                jobId: 12,
+                taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+                mediaFileId: 40,
+                sourcePath: $season . '/Show S01E01-E02.mkv',
+                sourceSize: 2000,
+                sourceMtime: 1,
+                files: [
+                    new StagedFile($season . '/.tmp/p1.mkv', $season . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+                    new StagedFile($season . '/.tmp/p2.mkv', $season . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+                ],
+                bytes: 1990,
+                stagedAt: '2026-09-24 10:00:00',
+            ),
+            new StagedOutput(
+                id: 8,
+                jobId: 12,
+                taskKey: TaskKeys::of(ConvertToMkv::class),
+                mediaFileId: 41,
+                sourcePath: $season . '/Show S01E03.mp4',
+                sourceSize: 2000,
+                sourceMtime: 1,
+                files: [new StagedFile($season . '/.tmp/one.mkv', $season . '/Show S01E03.mkv', StagedFileRole::Replacement)],
+                bytes: 1990,
+                stagedAt: '2026-09-24 10:00:00',
+            ),
+        ]);
+
+        $named = static fn(string $tip, string $label): string => '~data-tooltip="' . preg_quote($tip, '~') . '" aria-label="' . preg_quote($tip, '~') . '">\s*<i[^>]*></i> ' . preg_quote($label, '~') . '\s*</button>~';
+        self::assertMatchesRegularExpression($named('Play the original, Show S01E01-E02.mkv', 'Original'), $html);
+        self::assertMatchesRegularExpression($named('Play the original, Show S01E03.mp4', 'Original'), $html);
+        self::assertMatchesRegularExpression($named('Play part 1, Show S01E01.mkv', 'Part 1'), $html);
+        self::assertMatchesRegularExpression($named('Play the last 30 s of part 1 before the cut, Show S01E01.mkv', 'Last 30 s'), $html);
+        self::assertMatchesRegularExpression($named('Play part 2 from the cut that starts it, Show S01E02.mkv', 'Part 2'), $html);
+        self::assertStringNotContainsString('Play from cut', $html);
+        self::assertMatchesRegularExpression($named('Play the output, Show S01E03.mkv', 'Output'), $html);
+        self::assertStringNotContainsString('Play the Original', $html);
+        self::assertDoesNotMatchRegularExpression('~</i> Play\s*</button>~', $html, 'No play button reads a bare Play.');
+    }
+
+    /**
+     * The original of a split whose stopped install sent it to the trash plays the copy in the
+     * trash, by the staged row and the index of the entry that names it, and says so, because
+     * its library path holds nothing until Accept or Reject.
+     */
+    public function testTheOriginalInTheTrashPlaysFromTheTrash(): void
+    {
+        $root = $this->createTemporaryDirectory('staged-original-trash');
+        $season = $root . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        mkdir($root . '/trash');
+        file_put_contents($root . '/trash/Show S01E01-E02.mkv', 'original');
+        $html = $this->render([new StagedOutput(
+            id: 7,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: $season . '/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [
+                new StagedFile($season . '/.tmp/p1.mkv', $season . '/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 1351.0),
+                new StagedFile($season . '/.tmp/p2.mkv', $season . '/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 1351.0, 1349.0),
+                new StagedFile($season . '/Show S01E01-E02.mkv', $root . '/trash/Show S01E01-E02.mkv', StagedFileRole::Archive, OutputKind::Trash),
+            ],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )]);
+
+        $tip = 'Play the original from the trash, Show S01E01-E02.mkv';
+        self::assertMatchesRegularExpression('~data-action="preview\.open-staged" data-staged-id="7" data-index="2"[^>]*data-tooltip="' . preg_quote($tip, '~') . '"~', $html);
+        self::assertStringNotContainsString('data-action="preview.open" data-file-id="40"', $html, 'The library row of the original holds nothing to play.');
+    }
+
+    /** An output's name ends in a copy button that copies its whole path, and a temp path is never offered. */
+    public function testAnOutputNameCopiesItsWholePath(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-copy') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        file_put_contents($season . '/.tmp/one.mkv', 'one');
+        $html = $this->render([new StagedOutput(
+            id: 8,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: $season . '/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [new StagedFile($season . '/.tmp/one.mkv', $season . '/Show S01E03.mkv', StagedFileRole::Replacement)],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )]);
+
+        $path = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
+        self::assertMatchesRegularExpression(
+            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv">Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
+            . 'data-copy-text="' . preg_quote($path, '~') . '" title="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
+            $html,
+        );
+        self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');
+    }
+
+    public function testARowThatNeedsALookShowsItsReasonAndThePillFiltersIt(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 8,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40,
+            sourcePath: '/tv/Show S01E01-E02.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+            reviewReason: 'No black screen near 22:31, so the cut is at the exact half. Play from the cut to check where episode 2 starts.',
+        )]);
+
+        self::assertMatchesRegularExpression('~data-task="@needs-look"[^>]*>\s*<i[^>]*></i> Needs a look <b class="chip__count">1</b>~', $html);
+        self::assertStringContainsString('data-needs-look', $html);
+        self::assertMatchesRegularExpression('~<p class="sf-warnline"><i[^>]*></i> No black screen near 22:31, so the cut is at the exact half\.~', $html);
+    }
+
+    public function testNoRowNeedsALookSoThereIsNoPill(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )]);
+
+        self::assertStringNotContainsString('Needs a look', $html);
+        self::assertStringNotContainsString('sf-warnline', $html);
+    }
+
+    /**
+     * A row an Accept run covers renders as being accepted, and takes no second decision
+     * after a refresh, while its preview panels stay open to it.
+     */
+    public function testARowBeingAcceptedTakesNoSecondDecision(): void
+    {
+        $row = static fn(int $id): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show S01E0' . $id . '.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+
+        $html = $this->render([$row(1), $row(2)], [1 => true]);
+
+        self::assertMatchesRegularExpression('~<div class="sf-item is-accepting" data-staged-row data-id="1"~', $html);
+        self::assertMatchesRegularExpression('~<div class="sf-item" data-staged-row data-id="2"~', $html);
+        self::assertSame(1, preg_match_all('~data-action="staged\.accept"[^>]*\sdisabled>~', $html));
+        self::assertSame(1, preg_match_all('~data-action="staged\.reject"[^>]*\sdisabled>~', $html));
+        self::assertSame(1, preg_match_all('~data-action-change="staged\.select"[^>]*\sdisabled>~', $html));
+        self::assertSame(0, preg_match_all('~data-action="staged\.toggle-panel"[^>]*\sdisabled[\s>]~', $html));
+    }
+
+    public function testRejectWarnsWhereTheOutputGoesToTheTrashAndIsRedWhereItIsDeleted(): void
+    {
+        $row = static fn(int $id, string $folder): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 40 + $id,
+            sourcePath: $folder . '/Show S01E0' . $id . '.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [new StagedFile($folder . '/.tmp/a' . $id . '.mkv', $folder . '/Show S01E0' . $id . '.mkv', StagedFileRole::Replacement)],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+
+        $html = $this->render([$row(1, '/tv'), $row(2, '/gone')]);
+
+        self::assertMatchesRegularExpression('~<div class="sf-item" data-staged-row data-id="1"[^>]* data-trashed[\s>]~', $html);
+        self::assertDoesNotMatchRegularExpression('~data-id="2"[^>]* data-trashed[\s>]~', $html);
+        self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--warning sf-reject"[^>]*aria-label="Reject Show S01E01\.mp4"~', $html);
+        self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--danger sf-reject"[^>]*aria-label="Reject Show S01E02\.mp4"~', $html);
+    }
+
+    /**
+     * The server renders the filter it applied, so the next fetch carries it: the hidden
+     * inputs, the pressed pill, the run label and the search value, and a pager that fetches
+     * a page with the same filter.
+     */
+    public function testTheAppliedFilterAndThePagerRender(): void
+    {
+        $rows = array_map(static fn(int $id): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: $id === 3 ? TaskKeys::of(ConvertToMkv::class) : TaskKeys::of(ConvertToMp4::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/Show S01E0' . $id . '.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        ), [1, 2, 3]);
+
+        $html = $this->render($rows, [], new StagedFilesQuery(task: TaskKeys::of(ConvertToMp4::class), job: 12, search: 'show', page: 1, pageSize: 25));
+
+        self::assertStringContainsString('<input type="hidden" name="task" value="' . TaskKeys::of(ConvertToMp4::class) . '" data-staged-param>', $html);
+        self::assertStringContainsString('<input type="hidden" name="job" value="12" data-staged-param>', $html);
+        self::assertStringContainsString('<input type="hidden" name="page" value="1" data-staged-param>', $html);
+        self::assertMatchesRegularExpression('~class="chip is-on" aria-pressed="true" data-action="staged\.filter-task" data-task="' . TaskKeys::of(ConvertToMp4::class) . '"~', $html);
+        self::assertStringContainsString('<span data-runs-label>' . TaskKeys::of(ConvertToMp4::class) . ' · Task #12</span>', $html);
+        self::assertMatchesRegularExpression('~name="q" value="show"[^>]*data-staged-param hx-preserve~', $html);
+        self::assertSame(2, substr_count($html, 'data-staged-row'));
+        self::assertStringContainsString('1–2 of 2 files', $html);
+        self::assertStringContainsString('id="staged-files-pagination"', $html);
+    }
+
+    /** The folder is the file name's tooltip rather than a line of its own. */
+    public function testTheFileNameCarriesItsPathAsATooltip(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )]);
+
+        self::assertStringContainsString('<span class="sf-name" data-tooltip="' . htmlspecialchars(PathNormalizer::forDisplay('/tv/Show/Show S01E03.mp4'), ENT_QUOTES) . '">Show S01E03.mp4</span>', $html);
+        self::assertStringNotContainsString('sf-path', $html);
+    }
+
+    /**
+     * The sort rides in hidden inputs like the filter, each header button asks for its next
+     * direction, and only a sort away from the default draws an arrow.
+     */
+    public function testTheHeadersSortAndShowAnArrowOnlyAwayFromTheDefault(): void
+    {
+        $row = new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+
+        $default = $this->render([$row]);
+        self::assertStringContainsString('<input type="hidden" name="sort" value="date" data-staged-param>', $default);
+        self::assertStringContainsString('<input type="hidden" name="dir" value="desc" data-staged-param>', $default);
+        self::assertStringContainsString('data-action="staged.sort" data-sort="date" data-dir="asc"', $default);
+        self::assertStringContainsString('data-action="staged.sort" data-sort="size" data-dir="desc"', $default);
+        self::assertStringNotContainsString('is-sorted-', $default);
+        self::assertStringContainsString('aria-sort="descending"', $default);
+
+        $byFile = $this->render([$row], [], new StagedFilesQuery(sort: 'file'));
+        self::assertStringContainsString('class="sf-sort is-sorted-asc" data-action="staged.sort" data-sort="file" data-dir="desc"', $byFile);
+        self::assertSame(1, substr_count($byFile, 'is-sorted-'));
+    }
+
+    public function testTheBulkBarIsTheSharedOne(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )]);
+
+        self::assertStringContainsString('<div class="bulk-bar" data-staged-bulk hidden>', $html);
+    }
+
+    public function testAFilterThatMatchesNothingSaysSo(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+        )], [], new StagedFilesQuery(search: 'nothing'));
+
+        self::assertStringContainsString('No staged file matches this filter.', $html);
+        self::assertStringNotContainsString('data-staged-row', $html);
+        self::assertStringNotContainsString('staged-files-pagination', $html);
+    }
+
+    /**
+     * @param list<StagedOutput> $rows
+     * @param array<int, true> $beingAccepted
+     */
+    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery()): string
+    {
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+        $trash = self::createStub(TrashPathProvider::class);
+        $folders = [$this->createTemporaryDirectory('staged-trash-a'), $this->createTemporaryDirectory('staged-trash-b')];
+        $trash->method('decidingFolder')->willReturnCallback(static fn(string $path): string => $folders[str_starts_with($path, '/gone/') ? 0 : 1]);
+        $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/gone/') ? 'The folder /gone is not reachable.' : '');
+        $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($rows, [], $beingAccepted, $query);
+
+        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/staged-files-content.php', ['staged' => $staged]);
+    }
+
+    /**
+     * The totals above the list, Waiting, Originals, Outputs, and Change, each stay on one line,
+     * and the sentence beside them gives way, because a total that wraps reads as two values.
+     */
+    public function testTheTotalsNeverWrap(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/staged-files.css');
+
+        self::assertMatchesRegularExpression('~
+\.sf-totals \{[^}]*flex: none;~s', $css, 'The totals keep their width beside the sentence.');
+        self::assertMatchesRegularExpression('~
+\.sf-stat \{[^}]*white-space: nowrap;~s', $css, 'A total and its label stay on one line.');
+    }
+}

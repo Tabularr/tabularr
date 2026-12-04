@@ -1,0 +1,212 @@
+---
+title: Run Task
+description: Run Task starts a task on the files or folders you choose, with its options set for this run. Every task you can run by hand starts here.
+order: 1
+where:
+  - Run Task
+covers:
+  - src/Web/Views/partials/task-picker-modal.php
+  - src/Web/Views/partials/task-picker-preset-bar.php
+  - web/assets/js/app/task-picker.js
+  - web/assets/js/app/task-picker-fields.js
+  - web/assets/js/app/task-picker-outside.js
+  - web/assets/js/app/task-picker-pin-order.js
+  - web/assets/js/app/task-run-summary.js
+  - web/assets/js/app/task-pins.js
+  - src/Web/Controllers/TaskPinsController.php
+  - src/Tasks/Execution/Models/MasterOptions.php
+  - src/Tasks/Execution/Models/TaskDefinition.php
+  - src/Tasks/Execution/Models/TaskEffect.php
+  - src/Web/Presenters/TaskLabels.php
+  - src/Tasks/Execution/TaskHandler.php
+  - src/Tasks/Execution/QueuedJobGate.php
+  - setting:library_read_only
+  - setting:tasks_outside_libraries
+  - setting:tasks.max_parallel_workers
+  - page:Tasks
+  - page:Settings.General
+  - page:Settings.Libraries
+  - page:Settings.Tasks
+  - route:/jobs
+help:
+  - dialog:run-task
+---
+
+## Open it
+
+Where you open *Run Task* decides what the task runs on.
+
+| Open it from | It runs on |
+|---|---|
+| A row's right-click menu | That row, or the whole selection when the row is part of it |
+| The selection panel | The files and folders selected |
+| The *Media Table*'s toolbar | The folders you choose after the task |
+| The {page:Tasks} | The folders you choose after the task |
+
+While a filter or a search narrows the *Media Table*, a folder you select or right-click only covers the files in it that the table shows, the ones the selection band counts, and the task runs on just those files. The dialog counts those files, so a folder with one matching file is counted as one file. A folder with none of them starts nothing. Without a filter, a folder covers every file in it, and the dialog counts the folder.
+
+In a file's or a folder's right-click menu, *Run Task* opens a submenu, and *Choose Task* there opens the dialog. The selection panel beside the *Media Table* appears while two or more files or a folder are selected, and has its own *Choose Task*. The toolbar above the *Media Table* and the {page:Tasks} each have a *Run Task* button.
+
+The right-click menu's *Run Task* also lists your pinned tasks, so a task you run often starts without opening the dialog. On a file it also offers *Scan & Update Folder*, which runs {task:df67aee3} on the folder the file is in.
+
+A few tasks need something this dialog can't ask for, such as a destination folder, so they have dialogs of their own: *Move to Folder*, *Copy to Folder*, and *Rename* in the right-click menu.
+
+## Choose the task
+
+The first step lists every task you can run by hand, grouped into categories in the side list, such as Audio, Convert, Export, Find, and Subtitles. *All* shows every category at once, starting with *Recently Used*, the last six tasks you ran from this browser. The search box above the tiles looks in each task's name, description, and category, and while it holds a word *Recently Used* is hidden, so each task that matches shows once, in its category.
+
+![Run Task listing every task by category](shot:task-picker "Every task by category, with the tasks you used last at the top.")
+
+Each tile shows the task's name, its labels, and what it does. Choose a tile to set the task's options. While {setting:library_read_only} is *Read Only*, the tasks that change files stay in the list but are dimmed, and the tooltip says why they can't run. A line above the tiles says so too, with a link to the setting.
+
+A task that works through Sonarr, Radarr, Lidarr, or a media server is dimmed until one it can use is connected. Its tile says what is missing, such as "No Radarr or Sonarr is connected", with a link to {page:Settings.Connections}. If the connection is there and only its API key is missing, the tile says that instead.
+
+While {setting:library.allow_nfo_writing} is off, {task:7587aec0} is dimmed too, and its tile says that the setting is off in the *NFO Files* section of {page:Settings.Scanning}, with a link to the setting.
+
+### Labels
+
+The first label beside a task's name says what it does to your files. Every task has one. Point at a label to read what it means. The options step shows the same labels.
+
+| Label | Means |
+|---|---|
+| Report only | Reads files and reports on them without changing anything |
+| Adds files | Writes new files, such as extracted subtitles, and doesn't touch the files it reads |
+| Connected apps | Changes something in Sonarr, Radarr, Lidarr, or a media server, not your files |
+| Renames | Changes file or folder names, not what is in the files |
+| Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](../settings/trash.md), an undo, or a restore in [File History](file-history.md) |
+| Irreversible | Changes each file in place, keeps no copy of the original, and has no undo |
+
+A few tasks have a second label after it.
+
+| Label | Means |
+|---|---|
+| Lossy | Re-encodes audio or video, which can lower its quality |
+| Experimental | The task is new or unproven, and the label's tooltip says why |
+| Deprecated | The task still runs, but you should not start using it, and the label's tooltip says why |
+| Script | A task added as a PHP file in the tasks folder |
+| Detailed MediaInfo | The task can hold a file back until Tabularr has read the file in detail, because a fast read can leave a value the task needs empty or wrong, and the label's tooltip says when it waits |
+
+A task that works through a connection also shows the name of each connected app it can use, such as *Sonarr* or *Plex*, with a dot in that app's color. The tools a task runs, such as ffmpeg, MKVToolNix, and MediaInfo, get no label, so the *Detailed MediaInfo* label is about what a task reads from a file, not about the MediaInfo tool.
+
+<!-- fold How do I get a file back after Modifies? -->
+A task that replaces a file moves the original to the trash first, and [File History](file-history.md) puts it back for as long as the trash keeps it. *File History* also writes back a track edit made in place. A run that renamed files offers *Undo Rename* on its row of the {page:Tasks}.
+<!-- /fold -->
+
+### Pinned tasks
+
+The pin on a tile adds the task to *Pinned*, at the top of the side list. A pinned task also appears under *Run Task* in every right-click menu and in the selection panel, one click away. Pins that don't fit there go behind *+N*.
+
+A pinned task with options opens *Run Task* on that task, and one with nothing to set starts at once. A pinned task that cannot run, because a connection it needs is missing or a setting keeps it from running, is dimmed in the right-click menu, where pointing at it shows why, and in the selection panel, where pressing it says why without opening anything. *Pinned* is in alphabetical order until you drag a task by its handle, and *Sort Alphabetically* puts it back. Pins are saved in Tabularr, so every browser shows the same ones.
+
+## Choose the folders
+
+Opened from the toolbar or the {page:Tasks}, *Run Task* asks for the folders after you pick the task. The step lists your libraries' folders. Check one or more and choose *Continue*, which opens the task's options. A task that works on one folder at a time lets you check only one. *Back* returns to the tasks and keeps the folders checked, and *Change* on the options step comes back here and keeps the options you set.
+
+When the folders you check are two or more and every folder inside one parent folder, as *Select All* checks them, and the parent holds no file of its own, the run covers the parent folder instead. Tabularr's own trash folder and output folder and the folders a NAS keeps for itself, such as `@eaDir` or `#recycle`, don't count, because no run reads them. Files you select stay files, even when they are every file of their folder, so a run on them never becomes a run on the folder. It finds the same files in one walk of the parent rather than one for each folder, and the {page:Tasks} shows the parent as the run's folder. A parent that is a library's own folder stands in this way too, except for a task that deletes files, which never runs on a whole library.
+
+A task that works on what the *Media Table* shows has no folder step. [Export Table View as CSV](../export-tasks/export-table-view-as-csv.md) is one. Its options show *This view*, with the number of files and the filter, sort, and columns the file will have. Selecting rows doesn't narrow it. The {page:Tasks} has no table, so it doesn't offer these tasks.
+
+A task that always covers the same things has no folder step either, and its options name what it covers in place of the files. {task:ee46c31f} covers every trash folder, {task:05b7ea32} every library, {task:e6bac94b} every music library, {task:ea85805a} every title, {task:15411cb5} every tag mapping, and {task:eaed39c0} the media servers. The rows you selected don't change what they do.
+
+With {setting:tasks_outside_libraries} set to *Allowed* on {page:Settings.General}, a switch of *Libraries* and *Outside Libraries* appears above the list. *Outside Libraries* takes the path of a folder outside every library. Each folder directly inside it counts as one title, so give the folder that holds the releases. The folder button beside it opens *Choose a Directory*, which [Choose a folder](../settings/general.md#choose-a-folder) describes. Tabularr remembers the path as a work folder, and {page:Settings.Libraries} lists your work folders and lets you remove them.
+
+## Set the options
+
+The last step shows what the run works on, and the task's options below it. The help button in the dialog's title opens the task's page in the manual.
+
+The first row says how many files and folders the run works on. *Show Paths* lists them, and *Change* goes back to the folders. A note under it gives any rule the task always follows, such as never leaving a file without audio.
+
+Everything inside the frame below is what a preset saves.
+
+| Part of the frame | Holds |
+|---|---|
+| *Preset* | The task's presets, and *Save as Preset* to save the frame under a name. [Task presets](../../guides/tasks/task-presets.md) covers them. |
+| *Task Options* | The options that belong to this task |
+| *Run Options* | The options every task shares, with their defaults on {page:Settings.Tasks} |
+| *Live* and *Dry Run* | Whether the run changes files or only reports. [Dry runs](../../guides/tasks/dry-runs.md) covers the difference. |
+
+*Task Options* and *Run Options* are tabs, and each shows how many of its options differ from the task's defaults. *Advanced* at the end of a tab holds the options most runs leave alone. An option that only works while a switch above it is on, such as *Rename in Media Managers* under *Ask Connections to Rescan*, is hidden while that switch is off and appears when you turn it on. An option under two such switches, such as *Merge Duplicates Only* under *Merge Duplicate Cues* under *Merge and Split Cues*, shows only while both are on, and a heading or an *Advanced* fold whose options are all hidden hides with them. Two of them: *Remove Temporary Tracks*, on by default, deletes the tracks a task extracted to work on, and only shows on such a task. *Write to Log File* writes the run to its own file in the logs folder. A task with no options of its own still shows the *Task Options* tab first, which says that the task has none and that *Run Options* holds the options every task shares, and the tab of {task:c89a360c} says that its changes come from the presets chosen in *Presets* above it. A task with only options of its own shows no tabs. An option that holds libraries or connections takes them by name, picked from its menu or typed. One you have since removed shows as *Removed Library* or *Removed Connection*.
+
+*File Filters* on the *Run Options* tab narrow down the files by extension, filename, path, or title tag, each required or excluded. Add one with *Add Filter*. A filename or path filter matches its text anywhere in the name or path, and the capitals must match. Text between slashes, such as `/sample/i`, is a regular expression. With no filter, every selected file is processed.
+
+Each task shows only the run options that apply to it. *Update Filename Version Tag*, for example, shows only on a task that can rewrite a file. These are the ones most runs use.
+
+| Run option | Does |
+|---|---|
+| *Skip Processed Files* | Skips a file this task already handled |
+| *Skip Files in Use* | Skips a file another program is writing, encoding, or playing |
+| *Auto-accept Output* | When it is on, a new file replaces the original as soon as it passes verification. When it is off, each new file waits in [Staged Files](staged-files.md) until you accept it. Only a task that writes a new file over the original shows it. |
+| *Delay Between Files* | Pauses between files, so a long run leaves the computer responsive |
+| *Time Limit Per File* and *Time Limit Per Run* | Stop a file, or the whole run, that takes longer. 0 means no limit, which the field, the summary under the options, and the *Task Monitor* show as *No Limit*. |
+| *Ask Connections to Rescan* | Asks the connections that cover the changed files, such as Sonarr and Plex, to rescan their titles |
+| *File List Source* | Where the run looks for the files in its folders, as [Where a run finds its files](#where-a-run-finds-its-files) describes |
+
+![Run Task set up for Remove Audio in Other Languages](shot:run-task-options "One task's options, with the run options every task shares on their own tab."){.narrow}
+
+### Where a run finds its files
+
+Most tasks are fast, because they work from what Tabularr already holds in its database, such as the files and tracks a scan has read, instead of reading every file again. A check that has to read the picture or the sound itself, such as {task:0c099b81}, still reads each file, and takes longer.
+
+*File List Source*, under *Advanced* on the *Run Options* tab, decides where the run looks for the files in its folders. A single file you picked is always read from the disk.
+
+| Choice | The run |
+|---|---|
+| *Automatic* | Lets the task choose when you, a schedule, or the command line start the run. A task whose page says it finds its files in the library database reads them there, and every other task walks the folders. A run started by a {page:Settings.Triggers} trigger or another app always walks the folders. |
+| *Disk* | Walks the folders on the disk, so it finds files no scan has read yet. On a large library it is slower. |
+| *Library Database* | Uses the files a scan has read, which is fast, but misses files copied in since the last scan |
+
+*Run Again*, the *Retry* buttons, and *Run for Real* look for the files where the run they repeat did. A run that a trigger or another app started on *Automatic* walked the folders, so its retry walks them too, with *File List Source* set to *Disk*, even though you started the retry. A run that had its own *File List Source* set keeps it. The retry's task log says so, as in `File List Source: Disk (kept from run #120, which this run retries)`, and a *Run for Real* names its dry run, as in `File List Source: Disk (kept from dry run #118, which this run runs for real)`. A retry an app asks for through the API counts as that app's run, not yours.
+
+<!-- fold What is the library database? -->
+The library database is Tabularr's record of every file a scan has found and read. Reading it takes a second, while walking a folder opens every subfolder on the disk, which takes minutes on a large library and longer over a network share. A file that arrived after the last scan is on the disk but not in the record yet, so only a walk finds it. The task log's first lines name the source the run used and why, as in `File List Source: Disk (Automatic, because a trigger or another app started the run)`.
+<!-- /fold -->
+
+The dialog fills in a task's options from your last run of it in this browser, and says *Filled from your last run*. *Reset All*, at the top right of the frame, puts every option on both tabs back to the task's default.
+
+## Start the run
+
+The line above the footer says what will run: the task and its files, the options you changed, what the run skips, and what follows it. The footer starts it.
+
+| Control | Does |
+|---|---|
+| *Run* | Queues the run and closes the dialog. The run appears on the {page:Tasks}. |
+| *Run & Monitor* | Queues the run and opens [the task monitor](task-monitor.md) on it |
+| *Cancel* | Closes the dialog and runs nothing |
+| *Back* | At the bottom left, returns to the step before |
+
+A run starts at once unless something else has to finish first. It waits in the queue while:
+
+- another run is changing the same files
+- another run of the same task is going
+- {setting:tasks.max_parallel_workers} runs are already working. {task:344efb6d} is not counted, because it runs beside every other task.
+
+It starts by itself when the way is clear. Starting the same task on the same files with the same options again, while the first run is still waiting, doesn't add a second run.
+
+### Before a library's first scan
+
+A task can show notes of its own above its options, such as what a run can't undo. {task:3b3ffe32} also says there how many of the chosen series it skips because Sonarr names their files.
+
+A run on a library whose first scan hasn't finished asks first. The notice says the run has to read each file before working on it, so it is slower, and that it won't find any Sonarr, Radarr, Lidarr, or media server IDs, because the scan hasn't read them yet. *Run Anyway* starts the run, and *Cancel* starts nothing. A pinned task asks the same way.
+
+A scheduled run on such a library is skipped, and {page:Settings.Events} shows a warning naming the task and the library. The schedule tries again at its next time, and runs once the scan has finished. *Run Now* on {page:Settings.Schedules} starts it anyway, and so does the command line, which prints the same warning first.
+
+## When a run is refused
+
+*Run Task* refuses to start a run, and says why, when:
+
+- the task changes files and {setting:library_read_only} is *Read Only* on {page:Settings.General}
+- a folder lies outside every library and {setting:tasks_outside_libraries} is not *Allowed*
+- a folder is in a library that is read only, or that Tabularr found it can't write to
+- a tool the task needs for every file, such as MKVToolNix for *Join Video Parts*, is not installed
+- the task works through Sonarr, Radarr, Lidarr, or a media server, and none that serves it is connected
+- a [safety policy](/manual/settings/title-tags#safety-policies) protects a file you chose, or a folder you chose is the folder of a title it protects or is inside one
+
+A run on a bigger folder, such as a whole library, starts anyway and skips the files a safety policy protects. A task that needs a tool for some files only starts without it, and skips each file that needs it with "A tool it needs cannot run".
+
+A task that needs an option set says so when you choose *Run*, and opens the tab that holds the option.
+
+---
+
+## From a script
+
+[Launch a job](/api/jobs/launch-job) starts a task with the same folders, files, and options, and [List tasks](/api/tasks/list-tasks) gives every task's key.

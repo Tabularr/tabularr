@@ -1,0 +1,48 @@
+{
+    "stats": {
+        "totalMutantsCount": 2,
+        "killedCount": 1,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 0,
+        "escapedCount": 1,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 50.0,
+        "mutationCodeCoverage": 100.0,
+        "coveredCodeMsi": 90.0
+    },
+    "escaped": [
+        {
+            "mutator": {
+                "mutatorName": "Plus",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "return $a - $b;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php"
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+return $a - $b;\n",
+            "processOutput": ""
+        }
+    ],
+    "timeouted": [],
+    "killed": [
+        {
+            "mutator": {
+                "mutatorName": "Decrement",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "--$i;",
+                "originalFilePath": "/tree/src/Demo/Calculator.php",
+                "originalStartLine": 60
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-// original\n+--$i;\n",
+            "processOutput": ""
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

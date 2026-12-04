@@ -1,0 +1,30 @@
+{
+    "product": "thetvdb",
+    "case": "season-translation",
+    "product_version": "4",
+    "recorded_at": "2026-11-29T07:41:30+00:00",
+    "why": "A season's translation answers its name beside its plot in the asked language, which is where a season's name in that language comes from.",
+    "trimmed": {},
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/seasons/364731/translations/eng",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sun, 29 Nov 2026 07:41:30 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "name": "Winter is Coming",
+                "overview": "Kr j ebqp shhkx ttufta bkolw zodkrkj ebq ushhkx ttuft g kolwmzod, kjv bqpushhkxf tuf ag ko wmzodkrk. Ebqpush kxfttuft gbk lwmzodk kj e qpushh xfttuftag ko wmzodkr jve Qpush Kxfttuft gb Olwmzodk.",
+                "language": "eng",
+                "isPrimary": true
+            }
+        }
+    }
+}

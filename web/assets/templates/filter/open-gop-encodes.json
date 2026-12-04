@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Open GOP Encodes",
+  "category": "Video",
+  "description": "Finds x264 and x265 encodes made with open GOP, which Check Browser Stream Skips can then test.",
+  "keywords": ["GOP", "keyframe", "x265", "x264", "Plex", "browser", "stutter"],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "encoded_library_settings",
+        "operator": "contains",
+        "values": [
+          "open-gop"
+        ],
+        "track": "same"
+      },
+      {
+        "source": "video",
+        "field": "encoded_library_settings",
+        "operator": "not_contains",
+        "values": [
+          "no-open-gop"
+        ],
+        "track": "same",
+        "connector": "or"
+      },
+      {
+        "source": "video",
+        "field": "encoded_library_settings",
+        "operator": "contains",
+        "values": [
+          "open_gop=1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

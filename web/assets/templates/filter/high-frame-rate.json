@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "High Frame Rate",
+  "category": "Video",
+  "description": "Finds video above 30 frames per second, such as 50 and 60 fps releases.",
+  "keywords": [
+    "fps",
+    "50 fps",
+    "60 fps",
+    "frame rate",
+    "motion"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "general",
+        "field": "frame_rate",
+        "operator": "gt",
+        "values": [
+          "30"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

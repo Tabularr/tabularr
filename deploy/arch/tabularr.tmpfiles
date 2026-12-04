@@ -1,0 +1,8 @@
+# The data root and the two folders the app writes before it creates anything else.
+#
+# 0750, because config.json holds both Mercure signing keys and the database holds the login
+# credential. The .deb and the .rpm create the same folders with the same mode. No line here
+# carries an age, so systemd-tmpfiles never cleans anything under the data root.
+d /var/lib/tabularr         0750 tabularr tabularr -
+d /var/lib/tabularr/logs    0750 tabularr tabularr -
+d /var/lib/tabularr/runtime 0750 tabularr tabularr -

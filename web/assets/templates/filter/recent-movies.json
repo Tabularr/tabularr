@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Recent Movies",
+  "category": "Movies",
+  "description": "Finds movies released in 2020 or later.",
+  "keywords": ["new", "year", "modern"],
+  "config": {
+    "rules": [
+      {
+        "source": "title",
+        "field": "kind",
+        "operator": "eq",
+        "values": [
+          "movie"
+        ]
+      },
+      {
+        "source": "title",
+        "field": "release_year",
+        "operator": "gte",
+        "values": [
+          "2020"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

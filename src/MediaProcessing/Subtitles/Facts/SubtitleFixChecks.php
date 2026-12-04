@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Facts;
+
+use App\MediaProcessing\Subtitles\Cues\CueList;
+use App\MediaProcessing\Subtitles\Fixing\FixPreview;
+use App\MediaProcessing\Subtitles\Fixing\FixReason;
+use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
+
+/**
+ * Counts, for the New Subtitles page, the cues of a subtitle that Fix Subtitles would change for
+ * each reason the page raises an alert for.
+ *
+ * It runs the fixer's preview once, with every option of Fix Subtitle Files turned off except
+ * those in {@see OPTIONS}, and counts each cue of a changed group once for each check that one of
+ * the group's reasons counts toward, through {@see REASONS}. Wrap Long Lines runs with Keep Line
+ * Breaks on, so a cue counts only when one of its lines is longer than the wrap length, and a cue
+ * the fixer would only balance does not. Repair Text Errors runs, and the cues that the cleaner's
+ * text corrections change, such as a broken character or an escape code, count as text errors
+ * too. The caller passes those, because it already ran the cleaner for its count of ads, and a cue
+ * that both change counts once. The fixer's own clean stays off, so an ad never counts here, and
+ * the cleaner's count of ads is {@see SubtitleContentCheck::Ads}.
+ *
+ * A cue the cleaner would remove still counts toward a check it fails, because the count says
+ * what the subtitle holds now. The example of a finding is the first of its cues that the cleaner
+ * keeps, because Ads found already shows a removed cue and Clean takes it away, and it is a
+ * removed cue only when the cleaner keeps none of them.
+ *
+ * A further check is one more entry in {@see REASONS} with the options it needs in
+ * {@see OPTIONS}, and a case of {@see SubtitleContentCheck}. The preview reads SRT alone, so
+ * a subtitle in another format has no finding here.
+ */
+class SubtitleFixChecks
+{
+    /** The options of Fix Subtitle Files the preview runs with, over every option turned off. */
+    private const array OPTIONS = [
+        'break_long_lines' => true,
+        'keep_line_breaks' => true,
+        'normalize_text'   => true,
+    ];
+
+    /** The check each reason of the fixer counts toward, by {@see FixReason}'s value. */
+    private const array REASONS = [
+        FixReason::LongLinesWrapped->value => SubtitleContentCheck::LongLines,
+        FixReason::TextNormalized->value   => SubtitleContentCheck::TextErrors,
+    ];
+
+    public function __construct(private readonly FixPreview $preview) {}
+
+    /**
+     * What each check found in an SRT subtitle's text, in the order of {@see REASONS}. A
+     * subtitle the fixer cannot read, and one in another format, has no finding.
+     *
+     * @param array<string, string> $corrected the text of each cue the cleaner's text corrections change, by {@see self::cueKey()}, in the subtitle's order
+     * @param array<string, true> $removed the cues the cleaner would remove, by {@see self::cueKey()}
+     * @param string|null $language the two-letter code of the language the text reads as, or null for a text too short to name one, in which case the fixer treats the subtitle as one whose name claims no language
+     * @return list<SubtitleContentFinding>
+     */
+    public function findings(string $text, string $extension, array $corrected = [], array $removed = [], ?string $language = null): array
+    {
+        if (strtolower($extension) !== 'srt') {
+            return [];
+        }
+        $off = array_fill_keys(array_keys(SubFixerTaskOptionsMapper::TASK_DEFAULTS), false);
+        // The fixer reads the subtitle's language from its name, so the name here carries the
+        // language the text reads as.
+        $name = $language === null || preg_match('/^[A-Za-z]{2,3}$/', $language) !== 1 ? 'subtitle.srt' : 'subtitle.' . strtolower($language) . '.srt';
+        $preview = $this->preview->fromText($text, $name, [...$off, ...self::OPTIONS]);
+        if ($preview->isFailure()) {
+            return [];
+        }
+        $data = $preview->getValue();
+        /** @var CueList $before */
+        $before = $data['before'];
+        /** @var array<string, array<string, string>> $cues the text of each cue a check counts, by check and by cue */
+        $cues = [];
+        foreach ($data['groups'] as $number => $group) {
+            if (!$group->changed) {
+                continue;
+            }
+            $checks = [];
+            foreach ($group->reasons as $reason) {
+                $check = self::REASONS[$reason->value] ?? null;
+                if ($check !== null) {
+                    $checks[$check->value] = true;
+                }
+            }
+            foreach (array_keys($checks) as $check) {
+                if ($group->before === []) {
+                    $cues[$check]['group ' . $number] ??= '';
+                }
+                foreach ($group->before as $index) {
+                    $cue = $before->cues[$index] ?? null;
+                    if ($cue !== null) {
+                        $cues[$check][self::cueKey($cue->startMs, $cue->endMs)] ??= $cue->text;
+                    }
+                }
+            }
+        }
+        $textErrors = SubtitleContentCheck::TextErrors->value;
+        $cues[$textErrors] = ($cues[$textErrors] ?? []) + $corrected;
+
+        $findings = [];
+        foreach (self::REASONS as $check) {
+            $found = $cues[$check->value] ?? [];
+            if ($found !== [] && !isset($findings[$check->value])) {
+                $kept = array_diff_key($found, $removed);
+                $findings[$check->value] = SubtitleContentFinding::of($check, count($found), (string) array_first($kept === [] ? $found : $kept));
+            }
+        }
+
+        return array_values($findings);
+    }
+
+    /** The key that names one cue by its times, so that a cue of the fixer's and the same cue of the cleaner's match. */
+    public static function cueKey(int $startMs, int $endMs): string
+    {
+        return $startMs . '|' . $endMs;
+    }
+}

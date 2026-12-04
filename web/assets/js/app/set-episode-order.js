@@ -1,0 +1,884 @@
+/**
+ * The Set Episode Order in Plex, Pin to TVDB, and Undo Episode Order dialogs. It exports
+ * `openEpisodeOrder`.
+ *
+ * A dialog is a list of series, a page at a time where there are many. Tabularr keeps what it
+ * read of each series from Plex, so the shown page is drawn first from what was kept, which asks
+ * Plex nothing. The dialog then asks Plex in one request whether those series changed, and reads
+ * again only the series that changed or were never read, a few in each request, one request after
+ * another. A series on a page that is not shown carries what was kept of it, so the filters count it
+ * and Set Order sends it, and a series that was not read yet is sent with the order asked for all of
+ * them, which the task answers when it reads the series. A request that gets no answer from
+ * Tabularr leaves its series unread, and the reading goes on and says at its end how many series it
+ * could not read. The dialog only starts a task, and the task reads every series from Plex again.
+ *
+ * Preserve Watch History shows once a series the dialog would send can have its watch marks moved,
+ * which its read says with `data-set-order-preserve`, or is not read yet, and the sentence that
+ * watch history stays shows once none can. The save covers only those series.
+ */
+
+import {registerActions} from "app/actions";
+import {countText, formatCount} from "app/count-formatter";
+import {setInlineStatus} from "app/inline-status";
+import {requestJson} from "app/json-request";
+import {followJob} from "app/restore-job";
+import {spinnerHtml} from "app/spinner";
+import {toast} from "app/toast";
+
+const MOUNT = "#task-log-modal-anchor";
+const MODAL = "set-episode-order-modal";
+
+/** What the queued and the failed run say, by the dialog. */
+const TASK_NAMES = new Map([["set", "Set Episode Order in Plex"], ["pin", "Pin to TVDB"], ["undo", "Undo Episode Order"]]);
+
+/** The reading of the open dialog, which a later one, another page, or a close ends. */
+let reading = 0;
+
+/** The parts Plex is being asked about. @type {WeakMap<HTMLElement, Promise<void>>} */
+const asked = new WeakMap();
+
+/** @returns {HTMLElement|null} the open dialog */
+function dialog() {
+    return document.querySelector("#" + MODAL + " [data-set-order]");
+}
+
+/** @param {HTMLElement} root @returns {HTMLElement[]} the parts of the dialog, one a series */
+function parts(root) {
+    return /** @type {HTMLElement[]} */ ([...root.querySelectorAll("[data-set-order-series]")]);
+}
+
+/** @param {HTMLElement} part @returns {HTMLElement|null} what is known of a series, its row or what was kept of it, null while it was not read */
+function answer(part) {
+    return part.querySelector("[data-set-order-read]");
+}
+
+/** @param {HTMLElement} part @returns {boolean} whether the series is drawn whole, not only what was kept of it while its page was not shown */
+function drawn(part) {
+    const read = answer(part);
+    return read !== null && !("setOrderSummary" in read.dataset);
+}
+
+/** @param {HTMLElement} part @returns {boolean} whether the last request for the series got no answer */
+function unanswered(part) {
+    return "setOrderUnanswered" in part.dataset;
+}
+
+/**
+ * Says in a series' own place, while it was not read, whether it is being read, with the busy
+ * spinner beside the words, or got no answer.
+ *
+ * @param {HTMLElement} part @param {boolean} unread whether the last request got no answer
+ */
+function sayWaiting(part, unread) {
+    const waiting = /** @type {HTMLElement|null} */ (part.querySelector("[data-set-order-waiting]"));
+    if (waiting) {
+        waiting.innerHTML = (unread ? "" : spinnerHtml()) + "<span></span>";
+        /** @type {HTMLElement} */ (waiting.lastElementChild).textContent = unread ? "Tabularr could not read this series." : String(waiting.dataset.setOrderWaiting);
+    }
+}
+
+/**
+ * Lays a cover with the busy spinner over what is shown while another order of it is read, so the
+ * old table stays in sight, dimmed, until the new one takes its place. A row of the list is dimmed
+ * without a cover, because a table part holds only rows.
+ *
+ * @param {HTMLElement|null} target
+ * @returns {() => void} what takes the cover away again
+ */
+function coverWhileReading(target) {
+    if (!target) {
+        return () => {};
+    }
+    target.setAttribute("aria-busy", "true");
+    target.classList.add("so-busy");
+    const cover = document.createElement("div");
+    if (target.tagName !== "TBODY") {
+        cover.className = "so-loading";
+        cover.setAttribute("role", "status");
+        cover.innerHTML = "<span class=\"so-loading__note\">" + spinnerHtml() + "<span></span></span>";
+        /** @type {HTMLElement} */ (cover.querySelector(".so-loading__note > span:last-child")).textContent = "Reading the new order from Plex…";
+        target.append(cover);
+    }
+    return () => {
+        target.removeAttribute("aria-busy");
+        target.classList.remove("so-busy");
+        cover.remove();
+    };
+}
+
+/** @param {HTMLElement} part @returns {HTMLInputElement|null} */
+function checkboxOf(part) {
+    return part.querySelector("input[data-set-order-check]");
+}
+
+/**
+ * Opens a dialog for series or for a Metadata Matches group.
+ *
+ * @param {{mode?: string, titles?: Array<number|string>, group?: string, wish?: string, connection?: string, checked?: string[]}} options
+ * @returns {Promise<void>} settled once the dialog is drawn or could not be opened
+ */
+export function openEpisodeOrder({mode = "set", titles = [], group = "", wish = "", connection = "", checked = []}) {
+    if (!window.htmx) {
+        return Promise.resolve();
+    }
+    reading++;
+    const values = {mode, titles: titles.join(","), group, wish, connection};
+    return Promise.resolve(/** @type {any} */ (window.htmx).ajax("POST", "/partials/set-episode-order", {
+        target: MOUNT,
+        swap: "innerHTML",
+        values: checked.length > 0 ? {...values, checked: checked.join(",")} : values,
+    })).catch(() => toast.error("The episode orders could not be opened."));
+}
+
+/** @param {HTMLElement} root @param {string} message @param {import("app/inline-status").StatusContentOptions} [options] */
+function say(root, message, options = {}) {
+    const status = root.querySelector("[data-set-order-status]");
+    setInlineStatus(status, message, options);
+    // It is below the list, which is long for a group.
+    status?.scrollIntoView?.({block: "nearest"});
+}
+
+/**
+ * Asks for one series and draws its part again. A part that is being asked about is asked once
+ * more when its answer is of another order.
+ *
+ * @param {HTMLElement} root
+ * @param {HTMLElement} part
+ * @param {string} wish
+ * @returns {Promise<void>}
+ */
+function readOne(root, part, wish) {
+    part.dataset.setOrderWish = wish;
+    const running = asked.get(part) ?? readUntilWished(root, part).finally(() => asked.delete(part));
+    asked.set(part, running);
+    return running;
+}
+
+/**
+ * Asks until the answer is of the order the part wishes. A request that fails, or whose answer
+ * swaps nothing in, such as an error page from a proxy, marks the part as unanswered and ends.
+ *
+ * @param {HTMLElement} root @param {HTMLElement} part
+ */
+async function readUntilWished(root, part) {
+    let wish = "";
+    do {
+        wish = String(part.dataset.setOrderWish);
+        delete part.dataset.setOrderUnanswered;
+        sayWaiting(part, false);
+        const query = new URLSearchParams({
+            connection: String(root.dataset.setOrderConnection),
+            mode: String(root.dataset.setOrder),
+            wish,
+            row: part.tagName === "TBODY" ? "1" : "0",
+        });
+        const url = "/partials/title/" + encodeURIComponent(String(part.dataset.setOrderSeries)) + "/set-episode-order?" + query.toString();
+        try {
+            // The part is the source too, because htmx keeps one waiting request of a source and drops the others.
+            await Promise.resolve(/** @type {any} */ (window.htmx).ajax("GET", url, {source: part, target: part, swap: "innerHTML"}));
+        } catch {
+            part.dataset.setOrderUnanswered = "";
+            break;
+        }
+        if (wish !== part.dataset.setOrderWish) {
+            answer(part)?.removeAttribute("data-set-order-read");
+        } else if (!drawn(part)) {
+            part.dataset.setOrderUnanswered = "";
+        }
+    } while (wish !== part.dataset.setOrderWish && dialog() === root);
+    if (unanswered(part)) {
+        sayWaiting(part, true);
+    }
+    sync(root);
+}
+
+/**
+ * Checks a box again that a person checked before the part was drawn again, and leaves every other
+ * box unchecked, because every series starts unchecked. A box that is off stays unchecked.
+ *
+ * @param {HTMLElement} part
+ */
+function keepChecked(part) {
+    const box = checkboxOf(part);
+    if (box) {
+        box.checked = !box.disabled && "setOrderChecked" in part.dataset;
+    }
+}
+
+/** @param {HTMLElement} part @returns {boolean} whether the series has a box a person can check */
+function checkable(part) {
+    const box = checkboxOf(part);
+    return box !== null && !box.disabled;
+}
+
+/**
+ * Keeps the box in the header in step with the series the filter shows on every page: checked when
+ * every one that can be set is, mixed when some are, and off when none can be set.
+ *
+ * @param {HTMLElement} root
+ */
+function syncCheckAll(root) {
+    const master = /** @type {HTMLInputElement|null} */ (root.querySelector("[data-set-order-check-all]"));
+    if (!master) {
+        return;
+    }
+    const open = filtered(root).filter(checkable);
+    const count = open.filter((part) => "setOrderChecked" in part.dataset).length;
+    master.disabled = open.length === 0;
+    master.checked = open.length > 0 && count === open.length;
+    master.indeterminate = count > 0 && count < open.length;
+    master.setAttribute("aria-checked", master.indeterminate ? "mixed" : master.checked ? "true" : "false");
+}
+
+/**
+ * Checks or unchecks every series the filter shows, on every page, as the box in the header says.
+ * A series that cannot be set keeps its box off and unchecked.
+ *
+ * @param {HTMLElement} master
+ */
+function checkAll(master) {
+    const root = dialog();
+    if (!root || !(master instanceof HTMLInputElement)) {
+        return;
+    }
+    for (const part of filtered(root).filter(checkable)) {
+        part.toggleAttribute("data-set-order-checked", master.checked);
+    }
+    sync(root);
+}
+
+/**
+ * Draws several series of a list at once from one request, each from its kept read or from Plex.
+ * With `keptOnly` the answer holds only the series with a kept read, and Plex is asked nothing.
+ * A series the answer leaves out stays as it was, and is marked unanswered when it was to be read.
+ *
+ * @param {HTMLElement} root @param {HTMLElement[]} chunk @param {boolean} keptOnly
+ */
+async function readRows(root, chunk, keptOnly) {
+    const query = new URLSearchParams({
+        connection: String(root.dataset.setOrderConnection),
+        mode: String(root.dataset.setOrder),
+        kept: keptOnly ? "1" : "0",
+        series: chunk.map((part) => part.dataset.setOrderSeries + "=" + (part.dataset.setOrderWish ?? "")).join(","),
+    });
+    let html = null;
+    try {
+        const response = await fetch("/partials/set-episode-order/rows?" + query.toString(), {credentials: "same-origin"});
+        html = response.ok ? await response.text() : null;
+    } catch {
+        html = null;
+    }
+    if (dialog() !== root) {
+        return;
+    }
+    const template = document.createElement("template");
+    template.innerHTML = "<table>" + (html ?? "") + "</table>";
+    for (const body of template.content.querySelectorAll("tbody[data-set-order-series]")) {
+        const part = chunk.find((one) => one.dataset.setOrderSeries === body.getAttribute("data-set-order-series"));
+        if (part && part.dataset.setOrderWish === (body.getAttribute("data-set-order-wish") ?? "")) {
+            part.innerHTML = body.innerHTML;
+            delete part.dataset.setOrderUnanswered;
+        }
+    }
+    for (const part of keptOnly ? [] : chunk.filter((one) => !drawn(one))) {
+        part.dataset.setOrderUnanswered = "";
+        sayWaiting(part, true);
+    }
+    sync(root);
+}
+
+/**
+ * Asks Plex whether the series drawn from kept reads changed, and takes each that did out of the
+ * list of drawn series, so it is read again.
+ *
+ * @param {HTMLElement} root @param {HTMLElement[]} shown
+ * @returns {Promise<boolean>} whether Plex answered
+ */
+async function checkKept(root, shown) {
+    const kept = shown.filter((part) => answer(part)?.hasAttribute("data-set-order-kept"));
+    if (kept.length === 0) {
+        return true;
+    }
+    root.dataset.setOrderChecking = "";
+    sync(root);
+    const response = await requestJson("/ui/set-episode-order/check", {json: {
+        connection: root.dataset.setOrderConnection,
+        titles: kept.map((part) => String(part.dataset.setOrderSeries)),
+    }});
+    delete root.dataset.setOrderChecking;
+    if (!response.ok) {
+        say(root, response.message, {tone: "warning"});
+        sync(root);
+        return false;
+    }
+    const forgotten = (response.data?.data?.forgotten ?? []).map(String);
+    for (const part of kept.filter((one) => forgotten.includes(String(one.dataset.setOrderSeries)))) {
+        forget(part);
+    }
+    sync(root);
+    return true;
+}
+
+/** Takes a series out of the drawn ones, so the next read asks Plex for it. @param {HTMLElement} part */
+function forget(part) {
+    answer(part)?.removeAttribute("data-set-order-read");
+}
+
+/**
+ * Draws the shown page: what was kept at once, then whether it still holds, then every series
+ * that changed or was never read, a few in each request.
+ *
+ * @param {HTMLElement} root
+ */
+async function readPage(root) {
+    const mine = ++reading;
+    const current = () => mine === reading && dialog() === root;
+    const several = parts(root).length > 1;
+    const shown = shownParts(root);
+    // A series that got no answer before is asked again, as every series of a page is when the page is read.
+    shown.forEach((part) => delete part.dataset.setOrderUnanswered);
+    sayUnanswered(root, 0);
+    if (several) {
+        const lacking = shown.filter((part) => !drawn(part));
+        if (lacking.length > 0) {
+            await readRows(root, lacking, true);
+        }
+    } else {
+        for (const part of shown.filter((one) => !drawn(one))) {
+            await readOne(root, part, String(part.dataset.setOrderWish));
+        }
+    }
+    if (!current()) {
+        return;
+    }
+    await checkKept(root, shown);
+    const batch = several ? Math.max(1, Number(root.dataset.setOrderReadBatch) || 1) : 1;
+    const left = () => shown.filter((part) => !drawn(part) && !unanswered(part));
+    while (current() && left().length > 0) {
+        const chunk = left().slice(0, batch);
+        chunk.forEach((part) => sayWaiting(part, false));
+        if (several) {
+            await readRows(root, chunk, false);
+        } else {
+            await readOne(root, chunk[0], String(chunk[0].dataset.setOrderWish));
+        }
+    }
+    if (current()) {
+        sayUnanswered(root, shown.filter(unanswered).length);
+        sync(root);
+    }
+}
+
+/**
+ * Says how many series got no answer, or takes the sentence away when none did.
+ *
+ * @param {HTMLElement} root @param {number} count
+ */
+function sayUnanswered(root, count) {
+    if (count === 0) {
+        if ("setOrderUnansweredSaid" in root.dataset) {
+            delete root.dataset.setOrderUnansweredSaid;
+            setInlineStatus(root.querySelector("[data-set-order-status]"), "");
+        }
+        return;
+    }
+    root.dataset.setOrderUnansweredSaid = "";
+    say(root, "Tabularr could not read the current order of " + formatCount(count) + " series from Plex. "
+        + (count === 1 ? "It is" : "They are") + " still set to the order you choose.", {tone: "warning"});
+}
+
+/**
+ * Whether a series is sent: checked, or read where it has no box, and not blocked.
+ *
+ * @param {HTMLElement} part @returns {boolean}
+ */
+function isChosen(part) {
+    const read = answer(part);
+    const box = checkboxOf(part);
+    if (read && "setOrderBlocked" in read.dataset) {
+        return false;
+    }
+    return box ? box.checked : read !== null;
+}
+
+/**
+ * Whether the change of a series can move its watch marks. One not read yet may.
+ *
+ * @param {HTMLElement} part @returns {boolean}
+ */
+function needsPreserving(part) {
+    const read = answer(part);
+    return read === null || "setOrderPreserve" in read.dataset;
+}
+
+/**
+ * The series to send with the order each is to follow.
+ *
+ * @param {HTMLElement} root
+ * @returns {string[]}
+ */
+function chosen(root) {
+    return parts(root)
+        .filter(isChosen)
+        .map((part) => {
+            const read = answer(part);
+            const own = part.dataset.setOrderWish === "undo" || part.dataset.setOrderWish === "pin";
+            const order = own || !read ? part.dataset.setOrderWish : read.dataset.setOrderOrder;
+            return part.dataset.setOrderSeries + "=" + (order || "");
+        })
+        .filter((text) => !text.endsWith("="));
+}
+
+/** Sets the counts, the filters, the page, and the buttons as the dialog stands. @param {HTMLElement} root */
+function sync(root) {
+    const all = parts(root);
+    all.forEach(keepChecked);
+    const series = chosen(root);
+    const several = all.length > 1;
+    const commit = /** @type {HTMLButtonElement|null} */ (root.querySelector("[data-set-order-commit]"));
+    const dry = /** @type {HTMLButtonElement|null} */ (root.querySelector("[data-set-order-dry-run]"));
+    const label = String(commit?.dataset.setOrderLabel ?? "");
+    if (commit) {
+        commit.disabled = series.length === 0 || !("setOrderAllowed" in root.dataset);
+        commit.textContent = several && series.length > 0 ? label + " for " + countText(series.length, "Series", "Series") : label;
+    }
+    if (dry) {
+        dry.disabled = series.length === 0;
+    }
+    if (several) {
+        showFiltered(root);
+        syncCheckAll(root);
+    }
+    syncPreserve(root);
+    // The count stands while a series of the shown page waits to be read, and a series that got no answer waits for nothing.
+    const shown = shownParts(root);
+    const read = shown.filter(drawn);
+    const waiting = shown.some((part) => !drawn(part) && !unanswered(part));
+    const progress = root.querySelector("[data-set-order-progress]");
+    if (progress) {
+        progress.textContent = "setOrderChecking" in root.dataset
+            ? "Checking Plex for changes"
+            : waiting && several ? "Read " + formatCount(read.length) + " of " + formatCount(shown.length) + " on this page" : "";
+    }
+    for (const button of several ? root.querySelectorAll("[data-action='set-episode-order.filter']") : []) {
+        if (button instanceof HTMLElement && button.dataset.setOrderFilter !== undefined) {
+            const count = button.querySelector(".segmented-control__count");
+            if (count) {
+                count.textContent = formatCount(all.filter((part) => matches(part, String(button.dataset.setOrderFilter))).length);
+            }
+        }
+    }
+}
+
+/** @param {HTMLElement} part @param {string} filter @returns {boolean} */
+function matches(part, filter) {
+    const read = answer(part);
+    switch (filter) {
+        case "not-right":
+            return Number(read?.dataset.setOrderNotRight ?? 0) > 0;
+        case "mixes":
+            return Number(read?.dataset.setOrderMixes ?? 0) > 0;
+        case "blocked":
+            return read !== null && "setOrderBlocked" in read.dataset;
+        case "unread":
+            return read === null;
+        default:
+            return true;
+    }
+}
+
+/** Presses one button of a filter. @param {HTMLElement} button */
+function press(button) {
+    button.parentElement?.querySelectorAll(".segmented-control__item").forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+}
+
+/** @param {HTMLElement} root @returns {string} the pressed filter */
+function filterOf(root) {
+    const button = root.querySelector("[data-action='set-episode-order.filter'][aria-pressed='true']");
+    return button instanceof HTMLElement ? String(button.dataset.setOrderFilter) : "";
+}
+
+/** @param {HTMLElement} root @returns {number} series on one page, every series where the dialog has no pages */
+function pageSize(root) {
+    return Number(root.dataset.setOrderPageSize) || parts(root).length || 1;
+}
+
+/** @param {HTMLElement} root @returns {HTMLElement[]} the series the pressed filter shows */
+function filtered(root) {
+    const filter = filterOf(root);
+    return parts(root).filter((part) => matches(part, filter));
+}
+
+/** @param {HTMLElement} root @returns {number} the page shown, from 1, within the pages the filter has */
+function pageOf(root) {
+    const pages = Math.max(1, Math.ceil(filtered(root).length / pageSize(root)));
+    return Math.min(Math.max(1, Number(root.dataset.setOrderPage) || 1), pages);
+}
+
+/**
+ * The series on the shown page. A series stays on its page while it is read, even when its answer
+ * no longer matches the pressed filter, so the page a person reads does not shift under them.
+ *
+ * @param {HTMLElement} root @returns {HTMLElement[]}
+ */
+function shownParts(root) {
+    if (parts(root).length <= 1) {
+        return parts(root);
+    }
+    const size = pageSize(root);
+    const page = pageOf(root);
+    return filtered(root).slice((page - 1) * size, page * size);
+}
+
+/** Shows the series of the shown page and the pager for it. @param {HTMLElement} root */
+function showFiltered(root) {
+    const shown = new Set(shownParts(root));
+    for (const part of parts(root)) {
+        part.hidden = !shown.has(part);
+    }
+    void drawPager(root);
+}
+
+/**
+ * Draws the shared pager for the page and the series the filter shows, asking Tabularr only when
+ * either changed.
+ *
+ * @param {HTMLElement} root
+ */
+async function drawPager(root) {
+    const pager = root.querySelector("[data-set-order-pager]");
+    const total = filtered(root).length;
+    const page = pageOf(root);
+    const key = page + "/" + total;
+    if (!(pager instanceof HTMLElement) || pager.dataset.setOrderDrawn === key || (pager.dataset.setOrderDrawn === undefined && page === 1 && total === parts(root).length)) {
+        return;
+    }
+    pager.dataset.setOrderDrawn = key;
+    try {
+        const response = await fetch("/partials/set-episode-order/pager?" + new URLSearchParams({page: String(page), total: String(total)}).toString(), {credentials: "same-origin"});
+        if (response.ok && pager.dataset.setOrderDrawn === key) {
+            pager.innerHTML = await response.text();
+        }
+    } catch {
+        delete pager.dataset.setOrderDrawn;
+    }
+}
+
+/** @param {HTMLElement} button */
+function filterSeries(button) {
+    const root = dialog();
+    press(button);
+    if (root) {
+        root.dataset.setOrderPage = "1";
+        showFiltered(root);
+        void readPage(root);
+    }
+}
+
+/** Moves to another page of series and reads it. @param {HTMLElement} button */
+function turnPage(button) {
+    const root = dialog();
+    if (root) {
+        root.dataset.setOrderPage = String(Number(button.dataset.setOrderPage) || 1);
+        sync(root);
+        // The new page opens at the top, where the filters and the reading's progress are.
+        root.querySelector(".modal-body")?.scrollTo?.({top: 0});
+        void readPage(root);
+    }
+}
+
+/** Shows the episodes of one filter. @param {HTMLElement} button */
+function filterEpisodes(button) {
+    const flag = {change: "setOrderChange", wrong: "setOrderWrong", mix: "setOrderMix"}[String(button.dataset.setOrderFilter)] ?? "";
+    press(button);
+    for (const row of button.closest("[data-set-order-series]")?.querySelectorAll("tr[data-set-order-change]") ?? []) {
+        if (row instanceof HTMLElement) {
+            row.hidden = flag !== "" && row.dataset[flag] !== "1";
+        }
+    }
+}
+
+/** Shows the episodes of one library. @param {HTMLElement} button */
+function showLibrary(button) {
+    press(button);
+    for (const list of button.closest("[data-set-order-series]")?.querySelectorAll("[data-set-order-of]") ?? []) {
+        if (list instanceof HTMLElement) {
+            list.hidden = list.dataset.setOrderOf !== button.dataset.setOrderLibrary;
+        }
+    }
+}
+
+/** Opens or closes the episodes of one series. @param {HTMLElement} button */
+function toggleEpisodes(button) {
+    const row = button.closest("tbody")?.querySelector(".so-open");
+    if (row instanceof HTMLElement) {
+        row.hidden = !row.hidden;
+        button.setAttribute("aria-expanded", String(!row.hidden));
+    }
+}
+
+/**
+ * Forgets what Tabularr kept of these series, so they are read from Plex again.
+ *
+ * @param {HTMLElement} root @param {HTMLElement[]} chosenParts
+ * @returns {Promise<boolean>} whether Tabularr forgot them
+ */
+async function forgetKept(root, chosenParts) {
+    const response = await requestJson("/ui/set-episode-order/forget", {json: {
+        connection: root.dataset.setOrderConnection,
+        titles: chosenParts.map((part) => String(part.dataset.setOrderSeries)),
+    }});
+    if (!response.ok) {
+        say(root, response.message, {tone: "error"});
+        return false;
+    }
+    chosenParts.forEach(forget);
+    return true;
+}
+
+/** Read Again from Plex for the shown page. */
+async function readAgain() {
+    const root = dialog();
+    if (root && await forgetKept(root, shownParts(root))) {
+        sync(root);
+        void readPage(root);
+    }
+}
+
+/** Read Again from Plex for one series. @param {HTMLElement} button */
+async function readOneAgain(button) {
+    const root = dialog();
+    const part = button.closest("[data-set-order-series]");
+    if (root && part instanceof HTMLElement && await forgetKept(root, [part])) {
+        void readOne(root, part, String(part.dataset.setOrderWish));
+    }
+}
+
+/**
+ * Look for New Orders: for each checked series of the shown page, or the one series of the dialog,
+ * Tabularr fetches its orders from TMDB again and asks Plex to refresh it, one series after another,
+ * and then reads those series from Plex again.
+ *
+ * @param {HTMLElement} button
+ */
+async function lookForNewOrders(button) {
+    const root = dialog();
+    if (!root) {
+        return;
+    }
+    const several = parts(root).length > 1;
+    const chosenParts = several ? shownParts(root).filter(isChosen) : parts(root);
+    if (chosenParts.length === 0) {
+        say(root, "Check a series on this page first, and Tabularr looks for new orders of the checked series.", {tone: "warning"});
+        return;
+    }
+    /** @type {HTMLButtonElement} */ (button).disabled = true;
+    const problems = [];
+    let refreshed = 0;
+    let fetched = 0;
+    for (const [index, part] of chosenParts.entries()) {
+        say(root, "Looking for new orders of " + formatCount(index + 1) + " of " + formatCount(chosenParts.length) + " series…", {busy: true});
+        const response = await requestJson("/ui/title/" + encodeURIComponent(String(part.dataset.setOrderSeries)) + "/set-episode-order/new-orders", {json: {connection: root.dataset.setOrderConnection}});
+        if (dialog() !== root) {
+            return;
+        }
+        if (!response.ok) {
+            problems.push(response.message);
+            continue;
+        }
+        refreshed += response.data?.data?.refreshed ? 1 : 0;
+        fetched += response.data?.data?.fetched ? 1 : 0;
+        problems.push(...(response.data?.data?.problems ?? []));
+        forget(part);
+    }
+    /** @type {HTMLButtonElement} */ (button).disabled = false;
+    const sentences = [];
+    if (fetched > 0) {
+        sentences.push("Tabularr fetched the orders of " + countText(fetched, "series", "series") + " from The Movie Database again.");
+    }
+    sentences.push(refreshed > 0
+        ? "Tabularr asked Plex to refresh " + countText(refreshed, "series", "series") + ". Plex takes a few seconds for each series, so an order it adds after that shows when you press Read Again from Plex or open the dialog again."
+        : "Tabularr did not ask Plex to refresh the series, because Allow Setting Episode Orders is off in its connection.");
+    say(root, [...sentences, ...new Set(problems)].join(" "), {tone: problems.length > 0 ? "warning" : ""});
+    sync(root);
+    if (several) {
+        void readPage(root);
+    } else {
+        void readOne(root, chosenParts[0], String(chosenParts[0].dataset.setOrderWish));
+    }
+}
+
+/**
+ * The series whose watch history is saved and put back: those sent whose change can move it,
+ * while Preserve Watch History is offered and checked.
+ *
+ * @param {HTMLElement} root @returns {string[]}
+ */
+function preserved(root) {
+    const box = /** @type {HTMLInputElement|null} */ (root.querySelector("#set-episode-order-preserve"));
+    const offered = root.querySelector("[data-set-order-preserve-box]");
+    if (!box || !box.checked || !(offered instanceof HTMLElement) || offered.hidden) {
+        return [];
+    }
+    return parts(root).filter((part) => isChosen(part) && needsPreserving(part)).map((part) => String(part.dataset.setOrderSeries));
+}
+
+/**
+ * Shows Preserve Watch History while a series to send can have its marks moved, and the sentence
+ * that watch history stays once every one is read and none can.
+ *
+ * @param {HTMLElement} root
+ */
+function syncPreserve(root) {
+    const sent = parts(root).filter(isChosen);
+    const offered = sent.some(needsPreserving);
+    const box = root.querySelector("[data-set-order-preserve-box]");
+    const untouched = root.querySelector("[data-set-order-untouched]");
+    if (box instanceof HTMLElement) {
+        box.hidden = !offered;
+    }
+    if (untouched instanceof HTMLElement) {
+        untouched.hidden = offered || sent.length === 0;
+    }
+}
+
+/** @param {boolean} dryRun @param {HTMLElement} button */
+async function start(dryRun, button) {
+    const root = dialog();
+    const series = root ? chosen(root) : [];
+    if (!root || series.length === 0) {
+        return;
+    }
+    const preserve = preserved(root);
+    const writes = root.querySelector("#set-episode-order-preserve")?.getAttribute("data-set-order-writes") === "1";
+    const name = TASK_NAMES.get(String(root.dataset.setOrder)) ?? "Set Episode Order in Plex";
+    /** @type {HTMLButtonElement} */ (button).disabled = true;
+    const response = await requestJson("/ui/set-episode-order", {json: {
+        connection: root.dataset.setOrderConnection,
+        series,
+        save_first: preserve.length > 0,
+        put_back: preserve.length > 0 && writes,
+        preserve,
+        dry_run: dryRun,
+    }});
+    /** @type {HTMLButtonElement} */ (button).disabled = false;
+    if (!response.ok) {
+        say(root, response.message, {tone: "error"});
+        return;
+    }
+    const jobId = String(response.data?.data?.job_id ?? "");
+    if (dryRun) {
+        say(root, "The dry run is queued. Its result is in the task's log.", {busy: true});
+    } else {
+        close();
+        toast.info(name + " is queued.");
+    }
+    followJob(jobId, ({status, message}) => {
+        if (dryRun && dialog() === root) {
+            say(root, message || "The dry run did not finish.", {tone: status === "failed" ? "error" : ""});
+            return;
+        }
+        if (status === "completed") {
+            toast.success(message);
+        } else if (status === "canceled") {
+            toast.info("The run was canceled.");
+        } else {
+            toast.error(message || name + " failed.");
+        }
+        document.body.dispatchEvent(new CustomEvent("provider-matches-changed", {bubbles: true}));
+    });
+}
+
+/** Closes the dialog and ends its reading. */
+function close() {
+    reading++;
+    const button = document.querySelector("#" + MODAL + " .modal-footer [data-action='modal.remove']");
+    if (button instanceof HTMLElement) {
+        button.click();
+    }
+}
+
+/**
+ * Draws one series again for the order chosen in its list, under a cover with the busy spinner.
+ *
+ * @param {HTMLElement} element
+ */
+function rowWish(element) {
+    const root = dialog();
+    const part = element.closest("[data-set-order-series]");
+    const wish = element instanceof HTMLSelectElement ? element.value : "";
+    if (root && part instanceof HTMLElement && wish !== "") {
+        element.toggleAttribute("disabled", true);
+        const uncover = coverWhileReading(part);
+        void readOne(root, part, wish).finally(() => {
+            uncover();
+            element.removeAttribute("disabled");
+        });
+    }
+}
+
+/**
+ * @param {HTMLElement} root @param {Record<string, string>} [overrides] the dialog drawn again with these
+ * @returns {Promise<void>}
+ */
+function reopen(root, overrides = {}) {
+    return openEpisodeOrder({
+        mode: root.dataset.setOrder,
+        titles: String(root.dataset.setOrderTitles).split(",").filter((id) => id !== ""),
+        group: root.dataset.setOrderGroup,
+        connection: root.dataset.setOrderConnection,
+        checked: parts(root).filter((part) => "setOrderChecked" in part.dataset).map((part) => String(part.dataset.setOrderSeries)),
+        ...overrides,
+    });
+}
+
+registerActions({
+    "set-episode-order.open-dialog": (button) => void openEpisodeOrder({
+        mode: button.dataset.setOrderMode,
+        titles: String(button.dataset.setOrderTitles ?? "").split(",").filter((id) => id !== ""),
+        group: button.dataset.setOrderGroup,
+        wish: button.dataset.setOrderWish,
+    }),
+    "set-episode-order.opened": (root) => {
+        sync(root);
+        void readPage(root);
+    },
+    "set-episode-order.connection": (select) => {
+        const root = dialog();
+        if (root) {
+            void reopen(root, {connection: select instanceof HTMLSelectElement ? select.value : "", checked: []});
+        }
+    },
+    // Another order for every series draws the dialog again, so the filters count what was kept of
+    // each in that order, and the list stays under a cover with the busy spinner until it arrives.
+    "set-episode-order.wish": (select) => {
+        const root = dialog();
+        if (root && select instanceof HTMLSelectElement) {
+            const uncover = coverWhileReading(root.querySelector("[data-set-order-table]"));
+            void reopen(root, {wish: select.value}).finally(uncover);
+        }
+    },
+    "set-episode-order.row-wish": rowWish,
+    "set-episode-order.series-wish": rowWish,
+    "set-episode-order.checked": (box) => {
+        const root = dialog();
+        const part = box.closest("[data-set-order-series]");
+        if (part instanceof HTMLElement && box instanceof HTMLInputElement) {
+            part.toggleAttribute("data-set-order-checked", box.checked);
+        }
+        if (root) {
+            sync(root);
+        }
+    },
+    "set-episode-order.check-all": checkAll,
+    "set-episode-order.filter": filterSeries,
+    "set-episode-order.page": turnPage,
+    "set-episode-order.read-again": () => void readAgain(),
+    "set-episode-order.read-one": (button) => void readOneAgain(button),
+    "set-episode-order.new-orders": (button) => void lookForNewOrders(button),
+    "set-episode-order.episodes": filterEpisodes,
+    "set-episode-order.library": showLibrary,
+    "set-episode-order.open": toggleEpisodes,
+    "set-episode-order.start": (button) => void start(false, button),
+    "set-episode-order.dry-run": (button) => void start(true, button),
+});

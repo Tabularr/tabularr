@@ -1,0 +1,34 @@
+[Desktop Entry]
+# The application entry both packages install to /usr/share/applications.
+#
+# Without this file and the AppStream metainfo beside it the package is invisible as an
+# application: nothing in the menu, no icon anywhere, and a software center with nothing but
+# the package name to show.
+#
+# The basename has to equal the AppStream component id, com.tabularr.tabularr, plus
+# `.desktop`, or the metainfo's <launchable> points at nothing and the two halves are
+# unrelated records. Tests\Unit\Deployment\LinuxDesktopMetadataTest holds the pair
+# together.
+#
+# Version= is the desktop entry specification's version rather than the app's. Writing the
+# app version here is ignored, and the app then claims to conform to a spec revision that
+# does not exist.
+Type=Application
+Version=1.5
+Name=Tabularr
+GenericName=Library Manager
+Comment=Browse and manage your movies, series, and music
+# The launcher starts the desktop window, or opens a browser where the window cannot run. See
+# deploy/linux/tabularr-ui.sh, installed as /usr/bin/tabularr-ui.
+Exec=tabularr-ui
+Icon=com.tabularr.tabularr
+Terminal=false
+# Video is an Additional category and needs a Main one beside it, which AudioVideo is.
+Categories=AudioVideo;Video;
+Keywords=media;library;movies;series;music;subtitles;mediainfo;plex;sonarr;radarr;lidarr;
+# The desktop waits for a window whose WM_CLASS matches StartupWMClass, which is the binary's
+# name, tabularr-desktop, because GTK derives the class from it. Measured on Debian 12
+# KDE Plasma under X11. Where the launcher opens a browser instead, no window matches, and the
+# desktop shows its launch feedback until its own timeout.
+StartupNotify=true
+StartupWMClass=tabularr-desktop

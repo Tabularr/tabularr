@@ -1,0 +1,70 @@
+{
+    "product": "thetvdb",
+    "case": "updates-episodes",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "Page zero of a day of episodes updates: 500 records a page in time order, each with recordId, seriesId for an episode, and timeStamp.",
+    "trimmed": {
+        "/data": 500
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/updates?since=1794528000&type=episodes&page=0",
+        "query": {
+            "since": "1794528000",
+            "type": "episodes",
+            "page": "0"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:17 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": [
+                {
+                    "recordType": "",
+                    "recordId": 12067456,
+                    "methodInt": 2,
+                    "method": "update",
+                    "extraInfo": "",
+                    "userId": 0,
+                    "timeStamp": 1794528036,
+                    "entityType": "episodes"
+                },
+                {
+                    "recordType": "",
+                    "recordId": 12071935,
+                    "methodInt": 2,
+                    "method": "update",
+                    "extraInfo": "",
+                    "userId": 0,
+                    "timeStamp": 1794528039,
+                    "entityType": "episodes"
+                },
+                {
+                    "recordType": "",
+                    "recordId": 12071935,
+                    "methodInt": 2,
+                    "method": "update",
+                    "extraInfo": "",
+                    "userId": 0,
+                    "timeStamp": 1794528039,
+                    "seriesId": 484783,
+                    "entityType": "episodes"
+                }
+            ],
+            "links": {
+                "prev": null,
+                "self": "http://thetvdb.fixture/updates?since=1794528000&type=episodes&page=0",
+                "next": "http://thetvdb.fixture/updates?since=1794528000&type=episodes&page=1",
+                "total_items": 25031,
+                "page_size": 500
+            }
+        }
+    }
+}

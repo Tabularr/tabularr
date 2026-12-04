@@ -1,0 +1,1743 @@
+---
+covers:
+  - src/Tasks/Contracts/Task.php
+  - src/Tasks/Execution/TaskHandler.php
+  - src/Tasks/Execution/QueuedJobGate.php
+  - src/Tasks/Execution/TaskWorkerService.php
+  - src/Tasks/Execution/TaskRegistry.php
+  - src/Tasks/Execution/TaskClassScanner.php
+  - src/Tasks/Execution/ExecutableTaskFactory.php
+  - src/Tasks/Execution/BatchTaskAdapter.php
+  - src/Tasks/Execution/LaunchOptionSanitizer.php
+  - src/Tasks/Execution/TaskLaunchOptions.php
+  - src/Tasks/Execution/TaskDeadline.php
+  - src/Tasks/Execution/JobDeadlineDuty.php
+  - src/Tasks/Execution/TaskStallDuty.php
+  - src/Tasks/Execution/RunWorkerPulseDuty.php
+  - src/Tasks/Execution/Support/ClosingRunUpdate.php
+  - src/Tasks/Jobs/RunWorkerPulse.php
+  - src/Tasks/Execution/WorkerStartFailure.php
+  - src/Tasks/Execution/WorkerBootstrapLog.php
+  - src/Tasks/Execution/TaskPresetRepository.php
+  - src/Tasks/Execution/TaskPresetBuiltInSync.php
+  - src/Tasks/Execution/TaskPresetTransfer.php
+  - src/Tasks/Execution/TaskPresetOptionsValidator.php
+  - src/Tasks/Execution/Support/TaskOptionApplier.php
+  - src/Tasks/Execution/Support/StaleTargetResolver.php
+  - src/Tasks/Execution/Support/TaskTargetWait.php
+  - src/Tasks/Execution/Models/TaskDefinition.php
+  - src/Tasks/Execution/Models/MasterOptions.php
+  - src/Tasks/Jobs/TaskQueueRepository.php
+  - src/Tasks/Plans
+  - src/Tasks/Staging
+  - src/Tasks/User/Manage/AcceptStagedOutput.php
+  - src/Tasks/User/Manage/MovedAlong.php
+  - src/Tasks/Batch/Locking/FileMutationClaim.php
+  - src/Config/Cli/RunOptions.php
+  - bin/run.php
+  - bin/task-worker.php
+  - tools/new-task-key.php
+  - tools/task-keys.json
+---
+
+# Task Engine
+
+Every task runs through one engine, which the command line, the web queue worker, the API,
+triggers, and schedules all drive. This document is the reference for that engine, for
+anyone adding or changing a task. A user task is a class in a category folder of
+`src/Tasks/User/` carrying a `#[Task]` attribute, and nothing registers it by hand. A
+system task is a `TaskDefinition` in `TaskRegistry`.
+
+Three documents beside this one cover the rest of a run.
+[TASK_OUTCOMES.md](TASK_OUTCOMES.md) says how a run and each file resolve and how the result
+is worded. [TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md) says what a run records about each
+file. [SCHEDULING.md](SCHEDULING.md) covers schedules and the background runner that fires
+them.
+
+## Architecture
+
+| Component                     | File                                                                |
+|-------------------------------|---------------------------------------------------------------------|
+| Task catalog, by discovery    | `src/Tasks/Execution/TaskRegistry.php` and `TaskClassScanner.php`   |
+| Task attribute                | `src/Tasks/Contracts/Task.php`                                      |
+| Batch task contract           | `src/Tasks/Batch/Contracts/ProcessorInterface.php`                  |
+| Runner contract               | `src/Tasks/Execution/Contracts/ExecutableTask.php`                  |
+| Launch and queue              | `src/Tasks/Execution/TaskHandler.php`                               |
+| Eligibility, one authority    | `src/Tasks/Execution/QueuedJobGate.php`                             |
+| Runner by task key            | `src/Tasks/Execution/ExecutableTaskFactory.php`                     |
+| Batch runner                  | `src/Tasks/Execution/BatchTaskAdapter.php`                          |
+| Background worker             | `bin/task-worker.php` and `src/Tasks/Execution/TaskWorkerService.php` |
+| Option application            | `src/Tasks/Execution/Support/TaskOptionApplier.php`                 |
+| Per-run option holder         | `src/Tasks/Execution/TaskRunOptions.php`                            |
+| Real-time push                | `src/Realtime/Mercure/`, the single home for all push               |
+
+Two contracts are easily confused. `ExecutableTask` is what a runner implements, such as
+`BatchTaskAdapter` or `BackUpDatabaseSystemTask`, and it is what `ExecutableTaskFactory`
+resolves a task key to. `ProcessorInterface` is what a task implements, almost always by
+extending `AbstractBatchProcessor` and overriding `processItem()`. A new user task
+implements the second and never touches the first.
+
+A runner's `execute()` hands back a `TaskOutcome`, which the worker reads to end the run.
+[TASK_OUTCOMES.md "Terminal status"](TASK_OUTCOMES.md#terminal-status) describes it.
+
+`TaskWorkerService` counts again each count that every page reads and that the task's writes left
+stale, through `SharedCountRefresher`, right after `execute()` returns and before it ends the run,
+also for a run that was stopped or failed after it wrote. A page shows the stored count while a run
+is running, so the count is made once for every web worker by the process that wrote, and FILTERS.md
+describes the store beside `UntilChangedMemo`.
+
+## Execution flow
+
+Both front doors converge on the same runner and the same option applier.
+
+| Step | Command line | Web, API, trigger, and schedule |
+|---|---|---|
+| Entry | `bin/run.php --run <handle> --dir <path> [--option key=value]` | `TaskHandler::launch()`, which creates the `jobs` row and queues it when a gate says so |
+| Runner | `CliTaskRunner`, then `BatchTaskCliExecutor` | `bin/task-worker.php`, then `TaskWorkerService`, then `ExecutableTaskFactory` and `BatchTaskAdapter` |
+| Options | `TaskOptionApplier::apply()` | `TaskOptionApplier::apply()` |
+| Work | `BatchProcessor::run()`, then `processItem()` per file | The same |
+| End | `TaskJobLifecycle::finalize()` | `TaskJobLifecycle::recordTerminal()` in `TaskWorkerService` |
+
+The command line syncs `config.json`'s connections and libraries into the database before
+it checks or runs a task, as the web boot does. `CliTaskRunner` and `LibraryScanCliRunner`
+call `LibraryConfigSyncService::syncFromConfigIfNeeded()`, which does nothing when config.json
+has not changed since the last sync, so a data root the web app never opened still scans the
+libraries config.json names.
+
+`TaskJobLifecycle::openCliJob()` creates a command-line run as running, with its own process as the
+worker and its start time, in the write that creates the row. A drain claims only queued runs, so it
+never starts a second worker for a run the command line is already doing.
+
+`BatchTaskAdapter` runs the task in the worker's own process and spawns no `run.php`
+subprocess. Both front doors end a run through `TaskTerminalVerdict`, so a run ends the same
+way whichever process ran it.
+
+`bin/run.php` exits 1 when a run was refused, failed, was stopped by its time limit, or ended with
+errors, such as a failed file or a connection a sync could not reach, and 0 otherwise. In a run that
+searches for its files, a `--file` that is not there, or that a folder above it hides from this
+account, is named and counts as a failed file, and the run goes on with the others. A skipped file is
+not a failed one. Neither is a file another program is using, a name with a backslash, or a folder a
+scan could not read, so such a run exits 0 and says what it left.
+
+Data lands in two places, with different lifetimes:
+
+- The main database holds the `jobs` metadata, `job_path_locks`, `job_settings`, and the
+  durable `media_file_events` change log and `task_processed_files` memory. A job's
+  settings and locks go with it through their foreign keys, the change log and the memory
+  keep their rows with the job cleared, and a job that still holds a staged output cannot
+  be deleted. Pruning skips such a job, and the task history's Delete keeps it and says
+  how many it kept until each of its staged files is accepted or rejected. A rejected
+  output that can still return keeps its run the same way. Delete also
+  keeps a queued or running job until it finishes, because its worker still writes the run.
+  The change log and the memory also name their file with a foreign key, so a library
+  purge deletes them before the file. A staged output names no file that way, because it
+  finds its original by path and waits through a purge.
+- runtime.db holds the per-run bulk: the file list, the reasons, the detail rows, Finder
+  groups, and logs. [TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md) describes those tables and
+  how long each lives.
+
+[Settings storage](CODING_STANDARDS.md#settings-storage--one-owner-per-key) says which of
+those is pruned and which is durable by design.
+
+A running card on the dashboard counts its elapsed time on in the browser every second, from
+the seconds since the run started that the server renders as `data-task-elapsed-seconds`, so
+the count asks the server for nothing and does not depend on the browser's clock matching the
+server's. `task-activity-refresh.js` owns it beside the card's staleness note, counts only a
+card in a worker status, and therefore stops on the run's last event. A card that turns
+running after it was drawn counts from that event. The count follows the browser's clock, so
+the time a PC slept is counted, and a clock that is set back during a run does not stop it,
+because the module adds what the clock fell behind the time the page counted. A clock that
+jumps ahead reads like a PC that slept, so that jump stays in the time shown until the card is
+drawn again.
+
+Running task log dialogs load available saved file output once, then follow the existing
+task log by byte offset while visible. Both dashboard and monitor use the same viewer and
+the same follower as the Logs settings page. Records carry job, process, and sequence identity so
+the viewer excludes concurrent jobs and deduplicates captured output. Closing or pausing
+the dialog stops reads. Completion loads the final saved log after the worker flush.
+
+## Launch
+
+`TaskHandler::launch()` is the one launch path for the browser, the API, a trigger, a
+schedule, and a retry. It either refuses before a job exists or persists a job, and a
+persisted job is never dropped.
+
+Before the checks, `LibraryPathGuard::wholeParentFolders()` puts a parent folder in place of the
+folders a launch names when they are two or more and every entry of that parent, dot names
+included, and the parent sits inside a library. A lone folder stays itself, because its parent
+finds the same files no faster and a scan of it would read more than was asked. A run then walks
+one folder rather than thousands, and a run that reads the library database binds one path range
+rather than one for each folder. A run of more than 64 folders that stay apart binds them as one
+JSON list, which `QueryPathFilter` reads with `json_each()`, because SQLite refuses a chain of
+about 330 folder conditions as an expression tree deeper than 1,000. The swap repeats up the tree while it still holds, stops at a library's own
+folder for a task that removes files, so `pathsHoldingARoot()` below keeps refusing what it
+refused, and leaves every other path in its place and order. A stray file in the parent, such as
+`.DS_Store`, keeps the named folders. An entry no run reads, which is Tabularr's `.trash` and
+`.tmp` and every name `SystemFolderNames` knows, such as `@eaDir`, is left out of both lists, so
+a library that holds its own trash still gives way to its folder. Only folders are swapped: when
+one of the named paths is a file, the launch keeps them all, because the files a trigger or a
+person names are walked whatever the task reads, while a folder may be read from the library
+database, which would add the files of other folders that the database holds under it.
+
+A launch is refused, with no job, when any of these holds:
+
+| Refusal | Where |
+|---|---|
+| The server runs no jobs, as a [preview](RUNNING_LOCALLY.md#preview-isolation) | `ProcessSwitch::Jobs`, ahead of every write |
+| The task key, a preset, or a plan is unknown or invalid | The registry, `TaskPresetRepository`, and the task's `planClass` |
+| The key belongs to a script task that is not switched on, refused as "Find Sample Files is a script task that is switched off. Switch it on in Settings → Script Tasks.", or to one a built-in task's name keeps out, refused with that clash | `TaskRegistry::scriptLaunchRefusal()` |
+| An option named in `requiresOneOf` is unset after every tier resolves | `TaskLaunchOptions::resolve()` |
+| A tool the task declares in `requiredTools` is missing | `TaskToolPreflight`, which `bin/run.php` asks too |
+| No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
+| The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
+| The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off | `LibraryPathGuard` |
+| A task that takes files out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all` | `LibraryPathGuard::pathsHoldingARoot()` and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
+| A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
+| The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
+| A target is a file a title tag safety policy protects, or is or sits in a protected title's folder | `TitleTagPolicyService::guardLaunch()`, which `bin/run.php` asks too |
+
+A refusal comes back as a warning `Result`, which is its one Events row where nobody waits for
+the launch, as with a schedule, a watched folder, or a run that follows another one. A schedule
+logs its own wrapper of the refusal at debug, so it is one row too. A page or the API shows the
+refusal in its answer, so its controller logs the Result through `asAnswer()`, at notice. A launch
+that passes every check while Tasks Outside Libraries is on makes a work folder for each
+outside target before the job is created.
+
+### Safety policies in a run
+
+The launch judges only the targets it names, so the run judges the rest, as Library Access does
+in [LIBRARY_ACCESS.md "The three layers"](LIBRARY_ACCESS.md#the-three-layers).
+
+1. `BatchItemProcessor` reads `TitleTagPolicyService::protectedFiles()` once, before its first
+   file, and skips each protected file before a TaskRunFile exists. A hook of the task never sees
+   it, a file no scan has read is not registered, and a run queued before the policy was added is
+   held to it. A file whose policies cannot be read fails.
+2. `claimFileForMutation()` asks `protectionOf()` again at the moment of the change, about the
+   file, the file its links lead to, its sidecars, and the files that move with it, so a policy
+   added during the run holds too. It answers with or without a job. A step that moves a whole
+   folder calls `folderRefusal()`, which asks about every title and live file in it.
+3. A write that takes another file's name asks `protectionFromReplacement()`, which every policy
+   type refuses. A task that does it calls `replacementRefusal()`.
+
+`TaskDefinition::runEffect()` says what a run does: it changes files when the task declares
+`writesFiles` and `mutatesFiles`, it removes them when the task declares `removesFiles`, and
+`runsDry()` says whether the launch is a dry run, from its options or the task's own default. A
+block on changes or on removals holds in a dry run too, so a dry run reports what the real run
+would do.
+
+### Files that move along
+
+A claim holds the file a task changes and every file the change moves with it, so no other run
+changes one of them at the same moment. `claimFileForMutation($file, $alsoChanges)` passes the
+others to `TaskQueueRepository::tryClaimFileForProcessing()`, which claims them all in one
+runtime.db transaction or none, so two runs that each want the other's file wait in turn and
+never hold half.
+
+| Task | Files that move along |
+|---|---|
+| [Move Files](../site/content/manual/manage-tasks/move-files.md) | The video's sidecars, every file of a sidecar folder, and every file below a folder link it renames |
+| [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md), and [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md) | The video's sidecars and every file of a sidecar folder |
+| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | The video's sidecars, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
+| [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
+| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
+
+[Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md)
+holds only the video, so it moves the video's subtitles and other sidecars without holding them.
+Tabularr learns of them only after Sonarr or Radarr has renamed the video, when
+`SidecarFiles::renameWith()` moves them, so they cannot be in the claim the run took before the
+rename, and a run that works on one of those files at that moment can find it renamed.
+
+A run can end after the video moved and before its sidecars followed, because its worker was
+ended or the computer stopped, and the sidecars then keep the video's old name, which no video
+has any more, so no later run would find them. Every task that moves a video with its sidecars
+writes the sidecar moves down in `runtime.media_file_owed_sidecar_moves` before the video moves,
+through `SidecarFiles::writeDown()` or `writeDownMoves()`, and deletes the row once they followed.
+At the start of the next run of a task that writes files, and before that run finds its files,
+`StoppedSidecarMoves` makes the moves of every row whose process is gone. A sidecar moves only
+when its video is at the new name and no video has the old name again, and one whose new name
+another file has stays where it is. When the stopped run recorded the video's move for Undo, the
+sidecar moves are added to that run's list, so Undo brings them back with the video, and the run
+of an Undo reads that list again for each video, because its own recovery can add to it after
+Undo was launched. `StoppedMoveLibraryRows` then has the library row of the video and of each
+sidecar follow its file, keeping the item and the MediaInfo as a rename the scan finds keeps
+them, so the next library scan counts nothing as missing. It leaves a file whose size or time
+changed to that scan, because a new version a task installed under a new name needs its
+MediaInfo read again.
+
+A row stays for a later run when it cannot be finished now: a folder cannot be listed, as on a
+share that is away, a sidecar could not be moved, as a file another program holds open on Windows
+cannot, or a media manager may still rename the video of a row that a run handed over because
+Sonarr or Radarr did not answer or reported a rename this host does not see yet. The first run
+that finds this writes the time to `unfinished_since` and, unless the row only waits for the media
+manager, says in its log which sidecars wait and why. A row that stayed unfinished for 30 days is
+dropped with a warning in the run's log that names its sidecars.
+
+A claim is a mark on the run's own list row, so each such file is in the run's list while the
+claim holds it. A file the run lists, by its library ID or its path, takes the mark on its own
+row and goes back to queued at the release, so the run still reaches it. Any other is listed by
+its path with a `job_files` row whose status is `processing`, which no other row carries, and
+the release takes it out of the list again, because the item's report names the files that went
+with it. A file the run has already finished keeps its result and no mark. Another run asks
+about these rows as it asks about any file in work, by its path under every spelling, so a run
+that lists a sidecar by its library ID waits too. `ConcurrencyStressTest` claims files that
+move along against the plain claims of five other workers.
+
+`ProcessState::recordProtected()` counts the skips by policy. `TaskRunSummary` names each policy
+beside its count, and a run that got at nothing because its files are protected says so. The
+first read costs one query per run and one hash read per file.
+
+### A launch is never dropped, and an exact repeat is never stacked
+
+Every gate after the refusals queues rather than refuses, and the job is persisted either
+way. Nothing re-implements that rule by refusing to launch, and no button is disabled to
+prevent a second launch, because a disabled scan control would also block queueing a
+different scan action behind a running one.
+
+| Queue reason | Holds when |
+|---|---|
+| `active_path_conflict` | A mutating task's target is held by another active mutating job |
+| `task_conflict` | A task that conflicts with this one is running |
+| `active_count` | Another run of this task is active and `allowDuplicateWhileRunning` is off |
+| `parallel_limit` | The task's running count reached its `parallelLimit` |
+| `global_worker_cap` | `tasks.max_parallel_workers` workers are already running |
+| `not_before` | The launch is delayed through `launchDelayed()`, by at most `TASK_LAUNCH_DELAY_LIMIT_SECONDS`, a day. A wait farther ahead was set while the clock ran ahead, and the queue starts the job |
+
+A system task's `TaskDefinition` declares its conflicts in `conflictsWith`, and the registry
+makes each one symmetric. Optimize Databases conflicts with every other task, built-in or
+script, which `TaskRegistry::conflictingTaskKeys()` adds whatever registers after it, because
+no other process may write a database while the vacuum holds it. The three scheduled scan
+levels conflict with each other. A schedule never queues one behind another that covers
+its folders at its level or higher, or behind a library's first scan: `ScanScheduleSkips`
+skips the occurrence before the launch, see [SCHEDULING.md "Scan skips"](SCHEDULING.md#scan-skips).
+A person's launch still queues. A job queued
+for a conflict shows "Waiting for a conflicting task to finish." The atomic queue claim in
+`QueuedJobGate` repeats the conflict check, so concurrent drains cannot start both jobs.
+Queued jobs do not block one another.
+
+Duplicate suppression lives here, where every caller passes. Two checks do it, and they are
+not interchangeable:
+
+|                            | matches                                            | scope                                              | for                                                   |
+|----------------------------|----------------------------------------------------|----------------------------------------------------|-------------------------------------------------------|
+| `findQueuedJobForPath()`   | the same file, task, and compiled plan              | single-path launches carrying no plan of their own | webhook storms, such as Sonarr re-firing a hook for one file |
+| `findQueuedDuplicateJob()` | task key, target-path set, and options, all exact   | any path count, no plan                            | a user pressing the same control again                |
+
+Both compare paths with `SameFileOnDisk`, so a launch collapses only into a job that names the same
+file on this host. Two names that differ only in case are two files on Linux. On Windows and macOS
+they are one file where the disk gives them one device and inode, or gives no answer, as
+[PATHS.md "Comparison keys"](PATHS.md#comparison-keys) says. The folders a queued watch scan takes in
+compare the same way. A job on a folder does not answer a launch for a file in it, because its run
+may leave that file out, and a job on a file does not answer a launch for the folder. The check that
+makes a launch wait, `hasActiveJobForPath()`, compares by one key for every spelling of a file on
+every host, because it only delays. The lock a job claims on each file holds the path the job was
+given, and a claim reads every lock that shares its key and asks `SameFileOnDisk` about another
+spelling, so two spellings of one file are one lock and two files are two. The claim on a file inside
+a run, `tryClaimFileForProcessing()`, asks the same about the files other runs work on, because the
+library can hold one file under two spellings and a file outside it has only its path. It asks on
+every host, because one run can list a file by its path before a scan registers it and another by the
+library's ID. The disk is asked before the writer lock is taken, and again about a lock planted
+meanwhile. Each of these reads narrows the jobs to those that may name the file before it takes its
+window of 500, so a repeat finds its file's job behind thousands of others after a burst of triggers.
+`ConcurrencyStressTest` runs six workers on one data root against these claims.
+
+The path check refuses multi-path launches, because collapsing a batch into a queued job
+that covers only part of it drops the rest. Exact matching has no such ambiguity, which is
+what makes it safe for a library scan, whose target paths are every library path. A launch
+carrying its caller's plan collapses through neither, because the plan is the work and two
+moves of one file to different folders are two jobs. An [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) preset launch compiles
+its plan at launch, so its storm still collapses, into a job with the same plan. Both return
+the existing job with `deduplicated => true`, and both run only when the new launch would
+have had to wait anyway, because a launch that can start now has nothing to collapse into. A
+delayed launch collapses only into a job that is itself delayed and may still wait long enough,
+and pushes that job's start out to cover both. A launch that declares a
+[writer handover](FILE_USE.md#writer-handover) collapses only into a job on the same files and
+renews that job's declaration, and queues its own when the job has just started. A retry or a Run for real that collapses names the run it repeats on the
+existing job, in `retry_of_job_id` or `real_run_of_job_id`, unless that job already names one.
+
+Identity includes the options. `scan` and `force-populate-mediainfo` both run as Library
+Scan, and only the recorded `scan_gates` tells them apart, so a task key alone would collapse
+a requested MediaInfo rebuild into a plain discovery scan. A metadata provider's
+`search-missing-<type>` and `fetch-owed-<type>` run under its Get Latest task the same way, and a
+repeat collapses only into another of the same preset.
+
+A person's scan that collapses makes the queued job's origin theirs, which the bulk-deletion guard
+reads, and queues its own beside a watch scan or a Get Recent Changes from Managers and Servers scan. See
+[LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#which-scans-count).
+
+A user task's launch also collapses only into a job started the same way, by a person, a
+schedule, or the CLI, or by anything else. File List Source's Automatic reads the library for the
+first and walks the disk for the second, so a trigger's launch folded into a person's queued
+job would miss a file no scan has read. `TaskHandler::launch()` passes both checks that test
+of the queued job's origin, which the launch's route names apart from its trigger source label.
+A system task reads no File List Source and passes none.
+
+### One waiting scan of each kind
+
+A scan that has to wait adds its folders to a scan of the same kind already waiting, so a burst
+of imports, folder changes, and presses behind a running scan leaves one waiting scan.
+`TaskHandler::launch()` asks `TaskQueueRepository::joinQueuedScan()` after the two checks above,
+for every scan-family launch that names folders, whoever queued it. A first scan of 138,000
+files runs for hours, and on 2026-11-25 production queued 125 Library Scans behind one, nearly
+all from Sonarr and Radarr import hooks.
+
+| A waiting scan joins a launch when | Because |
+|---|---|
+| It has the same task key, presets, and options, the scope keys and `watched_files` aside | A scan never grows into a different scan, so Re-read MediaInfo never joins a plain scan |
+| A person started both, or neither | `MissingFilesGuard` judges a person's scan apart, see [LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#which-scans-count) |
+| It waits long enough for a delayed launch | The launch's files settle before the scan reads them, and the join moves the start out |
+| It is of the launch's own trigger source, for a caller that asks | Check Files on Disk finds its scans by `auto-missing`, so it joins only its own |
+
+A launch from the watcher names the files its events named in the job option `watched_files`,
+which the scan reads the edge hash of, as FILESYSTEM_WATCHING.md "A file replaced in place" says.
+A join adds them to the waiting scan's inside SQLite, and a running scan that takes a waiting scan
+in takes them with its folders. No PHP process but the scan's own worker ever holds the list,
+because it grows with the changes a long scan waits behind: on 2026-11-27 a waiting scan held
+73,717 files, about 14 MB of JSON, and the background runner died 23 times at its 128 MB limit
+decoding it. `TaskJobRepository::JOB_COLUMNS` leaves `watched_files` out of every job read,
+`TaskJobRepository::watchedFiles()` reads it for the worker that runs the scan, and the join
+merges the new files in one `UPDATE`.
+
+A waiting scan whose scope holds every folder takes the launch in unchanged, and its answer
+says `deduplicated`. An ancestor folder covers its descendants, and a scan of every library
+covers every folder inside a library. It walks no work folder, so a launch that names one
+queues its own scan. A waiting scan that names its folders takes the new ones and answers
+`joined`, unless a schedule, a retry, or a Run for Real queued it, because their records name
+that run. A launch from a schedule, a retry, or a Run for Real queues its own run, and a schedule
+skips one a waiting scan covers, as `ScanScheduleSkips` says. A scan of every library that
+arrives while a scan of some folders waits queues its own, and the running scan takes the
+smaller one in, see [LIBRARY_SCAN_CONTRACT.md "A full scan takes in the folders that changed
+while it ran"](LIBRARY_SCAN_CONTRACT.md#a-full-scan-takes-in-the-folders-that-changed-while-it-ran).
+
+Whoever launched sees the job that scans its folders. A trigger answers 202 with it, and its
+receipt names it. A scan button says "Added 3 folders to the scan already queued as job #42."
+The job vouches for its files, as a [writer handover](FILE_USE.md#writer-handover), only while
+every launch in it did, and the join keeps its `queued_at`, so a join never vouches for a file
+nobody vouched for. A Library Scan reads no handover itself, because the file use probes are a
+batch task's. `runtime.scan_joins` counts the launches of each trigger source that joined a
+waiting scan, and the task list and the task monitor name them as its Sources.
+
+### The job row carries the gates
+
+`launch()` records `scan_gates` in the job's options for every scan-family task: the kind the
+launch names, or the task's own scan preset when it names none. A Library Scan from the Run
+Task panel, the API, or a schedule therefore records `scan`, as a watch scan of the same
+folders does, and the two collapse. A scan run from the command line records its kind too:
+`bin/run.php` the task's own scan preset, and `bin/library-scan.php` the `scan-and-update`
+it carries out, under the Scan & Update task that runs that kind. `LibraryScanSystemTask::resolveScanGates()` reads
+the gates from its config, falling back to the task's own scan preset for a job written
+before every scan job recorded one. A retry passes the job's `scan_gates` back as a launch key, because
+the option sanitizer drops a key no task declares, and `TaskJob::taskOptions()` leaves it
+and `run_all` out of the options it repeats. The API answers it as a job's `scanKind`, in snake_case, and
+the task's own scan preset for an older scan that records none. Neither side uses the process
+environment. A job can run in a process
+the launching request never spawned, a finishing worker chaining on or a scheduler tick, and
+a worker drains many jobs, so a value left in its environment belongs to another job.
+Anything a queued job needs is written to the job row.
+
+The same holds for presets. `launch()` copies the preset options into the job's options and
+snapshots each preset, so the worker never rereads a live preset and a queued job stays
+reproducible when a preset is edited or deleted before pickup.
+
+### Before a library's first scan
+
+A user task on a library whose first scan has not finished warns and never blocks. It still
+works, but it reads each file's MediaInfo first, so it runs slower, and it finds no Sonarr,
+Radarr, Lidarr, or media server IDs. `TaskFirstScanGate` decides what each door does, and
+`LibraryFirstScans` answers which libraries are pending from `library_paths.first_scanned_at`,
+and which have not started from `first_scan_started_at`, which only a library scan sets,
+counting only a path whose folder holds something, and Purge Scanned Data makes a library
+pending again. A system task never hears about it, with one exception: a scan the folder
+watcher, Get Recent Changes from Managers and Servers, a trigger from Sonarr, Radarr, Lidarr, or Bazarr, or a schedule
+queued leaves out every folder of a library whose first scan has not started, and queues nothing
+when no folder is left. A schedule's scan names the libraries it left out in its task log. LIBRARY_SCAN_CONTRACT.md "Before a library's first scan has started" covers it.
+
+| Door | What happens |
+|---|---|
+| Run Task, a pinned task, and a folder's context menu | The launch answers `first_scan_notice` with no job. The browser shows the notice, and Run Anyway posts the launch again with `first_scan_acknowledged` |
+| An automatic schedule run, `schedule` or `schedule-catchup` | Skipped. The launch fails with a warning naming the task and the library, which is its one Events row, and `SchedulingDuty` moves the schedule to its next run, which asks again |
+| Run Now on the Schedules page, `schedule-manual` | Runs, because a person asked, and the answer carries the notice |
+| The API, a trigger, and a script | Runs, and the job answer carries the notice under `warnings` |
+| `bin/run.php` | Prints the notice and runs, as Run Anyway does |
+| The Move, Copy, and Rename dialogs | Run with no notice. They act on files a scan already found and read no media server IDs |
+
+A scheduled run is skipped rather than held, so a library path that never finishes a walk,
+such as one whose share stays offline, costs one warning per due run and never a job that
+waits without end. A scheduled scan of any level is also skipped while a library's first scan is
+active or queued, which `ScanScheduleSkips` reads from the jobs and the stamps alone.
+
+A scan that added titles queues one Update Library Statistics run after its last pass, through
+`UpdateLibraryStatisticsTaskLauncher` past its cool-down, so statistics a visit computed while the first
+scan still walked are counted again with the new titles.
+
+## Job states
+
+`src/Tasks/Execution/Models/JobLifecycle.php` is the authority, and every reader asks
+`JobLifecycle::isTerminal()` rather than listing statuses by hand.
+
+| State | Means | Terminal |
+|---|---|---|
+| `queued` | Persisted and waiting for a drain | No |
+| `starting` | Claimed, with a worker being spawned | No |
+| `running` | The worker marked it running | No |
+| `cancel_requested` | A running job with `cancel_requested_at` set, as the dashboard and monitor show it | No |
+| `completed` | Finished normally with no failed file | Yes |
+| `completed_with_errors` | Finished normally with one or more failed files | Yes |
+| `failed` | Crashed, never started, failed validation, or reached its run time limit | Yes |
+| `canceled` | Stopped by the user | Yes |
+
+`TaskJobLifecycleRepository::markFinished()` writes a terminal state once, and the first
+terminal write wins. One job ends without a worker: a queued watch-triggered Library Scan whose
+folders a running Library Scan walked and then took, in `TaskQueueRepository::takeQueuedWatchScanPaths()`. It
+turns `completed` at 100 percent with the line "Scanned by job #N, the library scan that was
+running." and has no log of its own, because the running job's log holds the walk.
+[LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) covers which folders it takes. Only `completed` and `completed_with_errors` write 100 percent, as
+`JobLifecycle::endsAtFullPercent()` says. A failed or canceled row keeps the percent it
+reached, and every event that closes it repeats that stored percent.
+
+Cancel is immediate. `TaskLifecycleService::cancel()` turns a queued job `canceled` at once.
+For a starting or running job it records `cancel_requested_at` and terminates the worker's
+process tree, and the job is finalized `canceled` when no live worker remains. A second
+Cancel of a job whose request went unheeded force-cancels it. A worker that survives also
+reads the flag through `isCancelRequested()` before and after `execute()`, and a batch run reads
+it between two files through `TaskDeadline::stopAsked()`, so the flag alone stops a run whose
+worker no signal ended. `BatchProcessor::run()` asks before each batch, `BatchItemProcessor`
+before each path of a batch, and `AbstractBatchProcessor::processBatch()` before each file. The
+file in work is finished and no other is started, and the files that were not reached are
+recorded as "Not reached before the run was canceled". The job's row is read at most once a
+second, because a run over a whole library asks between every two of its files.
+
+A worker drains the queue on one process, so neither Stop nor `JobDeadlineDuty` may signal a
+worker that has moved on to another run. Each stores a stop request with a write that changes
+the row only while the run is still going, `requestCancel()` for Stop and
+`requestStopOfOverdueRun()` for the duty, which also requires the worker and the time limit
+that the duty read, and each signals the worker only after its write changed the row. A request
+that reaches a run that has already ended changes no row, so nothing is signaled, and `cancel()`
+answers that the run has ended. A request that reaches a run that is still going is stored
+before the run's terminal write, and `TaskWorkerService::runJob()` takes another run only after
+a run that holds no stop request and has ended in its row, so a signal sent after the request
+reaches only the worker of the run that it was meant for. A run whose terminal write did not
+land still reads as going, which is why its worker takes no other run either, and the sweep of
+orphaned runs ends the row. The next drain starts the runs that wait.
+
+On Linux and macOS each worker starts in a session of its own, through `setsid` on Linux and Perl's
+`POSIX::setsid` on a Mac, which `ProcessUtils::detachedShellCommand()` prefixes when it is asked for
+one. Stop ends a worker's process group and the members of its session, so a worker that another
+worker started is in neither and goes on. Windows has no sessions, and a stop there ends the
+worker's process tree, which `WindowsProcessTree` walks by parent process ID, so each worker on
+Windows starts through `NonInheritingSpawn` in `TaskWorkerLauncher::spawnOnWindows()`. Its
+PowerShell starts a `cmd.exe` that starts the worker and then exits, so the worker's parent is that
+`cmd.exe`, which no worker's tree holds, and a worker that another worker started goes on when the
+first is stopped. The start costs about 235 ms more than `proc_open()`, and for that time, while
+PowerShell runs, the new worker is still in its starter's tree.
+
+A worker that reads the duty's request between two files, in the moment before the signal,
+ends its run as canceled rather than failed with its time limit, because the first terminal
+write wins.
+
+A worker ended this way writes neither its closing line nor its saved log. The closing line
+becomes "Canceled (worker process terminated) at N%." followed by the last progress line the
+worker wrote, read from the job row after the worker is gone. `StoppedRunLog` copies the
+job's live log, which the worker and its children wrote, into `runtime.job_logs`, and ends
+the live log. Only the call whose terminal write won keeps it, so a stop that lost the race
+to the worker's own finish keeps no second copy. The orphan reconciler keeps the log of a run
+whose worker died in the same way.
+
+## Queue drain and recovery
+
+No daemon polls the queue. A `queued` job starts only when something drains it:
+`TaskHandler::launch()` on a fresh launch, a finishing worker chaining the next job through
+`TaskWorkerService`, or the scheduling duty's tick. A reboot that leaves jobs `queued`, or
+`queued` behind a job that was `running` when the machine went down, needs one of those, and
+the killed job shows `running` until something notices its worker is dead.
+
+A drain reads the waiting runs a page of `SettingsRegistry::QUEUE_DRAIN_PAGE_SIZE` at a time, oldest first, to the end of the queue.
+`QueuedJobGate::claimNextEligible()` judges each task's own limits once per drain and leaves a
+task that cannot start out of the later pages, so the imports of a whole series that wait
+behind the one run their task allows cost one page, and a run of another task behind them still
+starts.
+
+A worker chains built-in jobs on one process. A script job runs in a worker of its own, so a
+worker that ran one, or that claims one, hands the claimed job to a fresh worker through
+`TaskHandler::startClaimed()` and exits. Each version of a script then loads in a new
+process, and a fatal error while one loads ends only its own job, which the shutdown guard
+fails with PHP's message. `ScriptTaskLoader` requires the file in that worker only after the
+row is On and the file matches the fingerprint the user approved. A file that changed is
+switched to Changed and its job fails with "The script changed on disk, so it was switched
+off." `ScriptTaskLoaderFenceTest` holds the loader to the two batch adapters and the probe
+child `bin/script-task-probe.php`. A script that stops being On, switched off on Settings →
+Script Tasks or switched to Changed by the runner's `ScriptTaskWatchDuty` or by the loader, has
+its queued jobs failed by `ScriptTaskSwitch` with the launch refusal, because no worker would
+claim them. With `script_tasks_enabled` off in config.json, the runner's `ScriptTaskWatchDuty` fails
+every script's queued jobs the same way on each pass. SCRIPT_TASKS.md "The master switch" has the
+detail.
+
+Two callers reconcile orphaned jobs, and the second exists because the first can fail with
+the same cause as the worker:
+
+- `SchedulingDuty::tick()` calls `TaskHandler::resumePendingJobs()` on every pass. It
+  force-reconciles orphaned active jobs, which flips dead-worker `running` rows terminal and
+  frees their path locks, and then drains the queue through the same `QueuedJobGate` path a
+  launch uses. The background runner is alive after boot, so pending jobs start within one
+  tick with no web request and no schedule due.
+- `WebRuntimeBootstrapper::beginRequest()` calls
+  `TaskJobLifecycleRepository::reconcileOrphanedActiveJobs()` on every request, throttled to
+  `SettingsRegistry::ORPHANED_JOB_RECONCILE_INTERVAL_SECONDS`. The background runner is
+  spawned by the same launcher pair and interpreter as a task worker, so whatever stops a
+  worker from starting usually stops the runner too, and then only the web tier reaps.
+  `launch()` reconciles as well before it decides anything.
+
+The reconcile that ends a run records its end row on the Events page through
+`StoppedRunEvent`, because the run's start row may be stored already. TASK_OUTCOMES.md
+"Events" has the rule.
+
+`web/index.php` calls `WebKernel::ensureBackgroundServices()` unconditionally at worker
+boot, and `WebEntryPointBackgroundServicesTest` fences that. A gate on the boot call would
+leave a deployment with no scheduler, no queue drain, and no idle memory release until the
+first request arrives.
+
+### A worker that never started
+
+A claimed job has `ORPHANED_JOB_NO_PID_GRACE_SECONDS` to record its worker, 300 by default. The
+claim stores the steady clock's reading it ends at in `jobs.deadline_clock`, so a clock set forward
+while a worker starts reaps nothing. `RunWorkerLiveness` reads it. A worker that comes to a job that
+has ended leaves it, because `markClaimedRunning()` changes only a job at `starting` and the
+job's locks are gone.
+
+The claim also records the process that made it, the launcher, in `jobs.launcher_pid` and
+`jobs.launcher_start_mark`. `TaskHandler::startClaimed()` clears them in the write that records
+the worker it spawned, `recordStartedWorker()`, and a worker that runs the job itself clears them
+in `markClaimedRunning()`. A job at `starting` that still names a launcher which is gone was
+claimed by a process that stopped before it started a worker, so nobody will start the job. The
+sweep of orphaned runs queues it again at its next look rather than after the grace, through
+`TaskQueueRepository::requeueAfterStoppedLauncher()`, which frees its path locks and counts the
+retry in `jobs.launch_retries`, up to `SettingsRegistry::RUN_LAUNCH_RETRY_LIMIT`, which is 1. The
+worker that later runs it writes "This run started late, because the Tabularr process that was
+starting it stopped before the run began, so Tabularr queued the run again." into the task log.
+A job whose launcher stops once more fails with "The task did not start, because the Tabularr
+process that was starting it stopped before the task began, and it stopped again when Tabularr
+tried a second time. Run the task again to start it." A launcher that still runs, or whose mark
+cannot be confirmed, leaves the job to the grace above, and so does a job that a version before
+schema step 247 claimed.
+
+A worker that was started for a claim that the sweep withdrew finds the job queued or claimed
+again. `markClaimedRunning()` changes only a job at `starting`, so the first worker to arrive
+runs it and any other leaves it. `TaskWorkerService::executeJob()` asks for that claim before it
+writes anything, so a worker that loses it records no start or cancel event, never marks the run
+finished, and adds nothing to the run's log. A spawn that reports no pid, as on Windows, records no worker,
+so a worker that claimed a script job and handed it to a fresh worker is not taken for that
+job's worker after it exits, and the fresh worker records itself.
+
+### A worker another process has the pid of
+
+Every write of `jobs.worker_pid` writes `jobs.worker_start_mark` with it: the claim, the
+launcher once it spawned the worker, and the worker when it attaches. `RunWorkerLiveness`
+judges the pair as PROCESS_LIFECYCLE.md "Stored processes" describes.
+
+- A worker whose pid another process has is gone. Its run fails at the next sweep with "Its
+  worker process is no longer running", or is canceled when a cancel was asked, and its files
+  and paths are free at once.
+- A worker whose mark cannot be confirmed keeps its run while the run writes to its row. A
+  run quiet for `UNCONFIRMED_WORKER_QUIET_SECONDS` fails and says that the app could not
+  confirm that its worker still runs.
+- Cancel and `JobDeadlineDuty` signal only a confirmed worker. Cancel on an unconfirmed one
+  asks the worker to stop, and a second Cancel ends the run.
+- Schema step 241 gave every started run with a worker `ProcessIdentity::EARLIER_VERSION_MARK`,
+  because the update that ran it stopped the version whose workers those were. Such a run is
+  canceled with "The task stopped when the app was updated", and nothing is signaled.
+
+A job reaped at `starting` is `failed`, and it says why. A worker that never reached
+`markRunning()` never had a logger, so the one record is whatever the child wrote to
+`<data root>/runtime/worker-bootstrap.log`. `WorkerBootstrapLog`, shared by the launcher that
+writes it and the reaper that reads it, hands those lines to `WorkerStartFailure`, which
+turns them into `error_message`.
+
+`WorkerStartFailure` says the cause plainly when the text is unambiguous and keeps the raw
+line when it is not, because a confident wrong summary is worse than a technical right one.
+It names a missing runtime, a permissions refusal, an exhausted machine, and a missing
+extension. A missing runtime reads "This installation cannot run background tasks: the PHP
+runtime they need is missing or cannot be run. Reinstalling the app restores it." A pattern
+that can mean more than one thing gets no sentence, which is why `Killed` is left out.
+
+That file holds only pre-boot output. `ConsoleOutput` silences the console sink in every
+detached child, because the same records already reach the task log, `index.log`, and
+`app.log`, all of which rotate. `RuntimeLogCapper`, a step of [Clean Up Tabularr Data](../site/content/manual/system-tasks/clean-up-tabularr-data.md), caps the file as a
+backstop. `App\Core\Process\PhpCliCommand` resolves the interpreter a child runs under, and
+its class docblock says why an empty `PHP_BINARY` cannot answer which binary is running. On a
+Mac, where `frankenphp run` leaves `PHP_BINARY` empty, it asks the kernel for the running
+executable through libproc's `proc_pidpath` in `MacProcessPath`, and asks `lsof` only where PHP
+has no FFI, because `lsof` reads every open file of the account, and a file on a share whose
+server has gone silent holds it, and the worker launch with it, until macOS unmounts the share. On
+Windows `PHP_BINARY` is written in the ANSI code page, with a question mark for each letter that
+code page lacks, so in a program folder named with such letters it names no file and a worker
+could not start. `PhpCliCommand::hostBinary()` then takes the file of the same name in the
+program folder's `runtime/frankenphp`, and every spawn and the worker's start banner use it.
+
+## Targets
+
+`BatchTaskAdapter` turns a job's targets into files in the same order for every trigger.
+
+1. `StaleTargetResolver` re-resolves a file target that no longer exists to the live file
+   with the same durable identity, through `media_file_events` replacement hops and then the
+   file's media item. It never matches by name. It runs for every task whose `#[Task]`
+   leaves `resolvesStaleTargets` on, so a later webhook task processes the file an earlier
+   one renamed. A target whose row, replacement, or chain end the database does not answer about
+   keeps the path it was given, as a target with no row does, because the media item's other
+   files could then hold another file than the one the chain names. A plan's target that the task
+   says is somewhere else now, through `RelocatesSourcesInterface::relocatedSource()`, keeps its
+   path too, because the task knows where the file is and another file of the same item is not
+   that file. Accept of a split whose stopped install sent the original to the trash is the case:
+   the original's NFO file is often the item's one other live file, and the split would otherwise
+   be booked on its row.
+2. `TaskTargetExpander` expands a video path into its sidecars for a task that declares
+   `resolvesSidecars`. The opposite holds for a task that renames or moves a video and takes its
+   sidecars along: it implements `CarriesSidecarsInterface`, and the next step leaves every
+   sidecar out of its files, because the video's rename moves the sidecar before the run would
+   reach it.
+3. `BatchFileDiscoverer` walks the targets, queries the library, or asks the task, as
+   [SEARCH_MODE.md](SEARCH_MODE.md) describes. A named file that is not at its path is left out
+   of the run and reported as not found, except one the task says is somewhere else now, which
+   stays an item under its own path, so its row is the one the run books, and the run checks the
+   file where it is. Before the run starts, the adapter records
+   whether a person, a schedule, or the CLI started it, from the job's origin, because the File
+   List Source option's Automatic walks the disk for every other run. The trigger source labels
+   the run, so an API call labeled `manual` still walks, and it decides one other thing: a
+   subtitle file that a `bazarr` run registers for the first time arrives in the subtitle checks
+   from Bazarr rather than from a task, as [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md#subtitle-checks)
+   describes, which is why the adapter also copies it onto the run options. Every place that says who started a
+   run reads the origin too: the Events rows, a notification's Started By, the jobs page, and
+   the API's `origin`. A label that differs follows the origin in parentheses. The adapter
+   also records the run a retry retries, from the job's `retry_of_job_id`, and the dry run a
+   Run for real carries out, from the job's `real_run_of_job_id`, so the start banner says
+   which run's File List Source the new run kept. Neither link lives in `options_json`. A run
+   whose origin is `read-detailed-retry`, which Read Detailed MediaInfo and Run Again starts on a
+   finished run's files that wait for their Detailed MediaInfo, is a person's run that reads each
+   such file's Detailed MediaInfo before it acts on the file, as a trigger's run does, and the
+   adapter records that on the run options too.
+
+A job with no targets runs only when its options carry `run_all`, which covers every library.
+The adapter refuses any other, so `TaskDefinition::needsTarget()` names the tasks it runs, and
+`POST /api/v1/jobs` and a script trigger refuse such a launch before it is queued, as
+[API.md "Launching a task"](API.md#launching-a-task) describes. The scan family's worker
+refuses a job with no targets, no `run_all`, and no `library_ids` too, so those two refuse a
+scan launch unless its preset or options set one of them, through
+`TaskDefinition::optionsGiveScope()`. A title tag scope on a
+`run_all` run asks the tags across every library, and the tagged files become the run's whole
+scope.
+
+A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
+`planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
+`TaskHandler` validates the plan once at launch and stores it in `jobs.plan_json`, so an
+invalid plan never creates a job. A plan with no explicit targets supplies them. In the
+worker, the registry is seeded with each entry's own path, so the task can say where a planned
+file is now, then each entry's path is re-resolved through `StaleTargetResolver`, except one the
+task says it knows the place of, and the registry is seeded again with the resolved paths, where
+`processItem()` finds its entry by the file's real path. A task
+with `requiresPlan` cannot launch without one and never appears in the Run Task modal.
+[Move Files](../site/content/manual/manage-tasks/move-files.md), [Copy Files](../site/content/manual/manage-tasks/copy-files.md), [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Import Files](../site/content/manual/manage-tasks/import-files.md), [Upload Files](../site/content/manual/manage-tasks/upload-files.md), [Upload Subtitles](../site/content/manual/subtitle-tasks/upload-subtitles.md), Rename
+Subtitles, and [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) require a plan. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) and the other subtitle tasks
+accept one, which Edit Subtitles authors. A planner that has no confident plan
+for a file skips it with a reason rather than guessing.
+
+### A task over a share that does not answer
+
+A task waits for the folders its targets live on before it touches them, and says which one
+it waits for. `TaskWorkerService` marks the job running, writes "Worker started", and then
+asks `TaskTargetWait` before the task's `validate()`, which is the task's first touch of a
+target. A folder silent for `SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS` puts "Waiting for
+/media/Movies to answer, silent for 2 minutes." on the job and one notice in its log, the wait
+goes on, and "Every folder answered. The task goes on." follows when it answers. On a Mac, a
+share or a protected folder adds `PathAnswerWait::promptSuffix()`, which says macOS may be
+asking on the Mac's screen and that a share that is not answering looks the same. Stop ends the worker's session, the probe's child with it.
+
+A scan-family task is not held here. The scan asks the same folders itself through
+`LibraryRootWait` and goes on without its silent folders once their silences add up to
+`SettingsRegistry::SCAN_SILENT_FOLDER_LIMIT_SECONDS`, which a wait here would defeat. A scan
+of folders inside its libraries that opened none of them completes at warning level with its
+"Nothing to scan" sentence rather than failing, so it raises no failed-task alert. A scan
+whose every path was left out because its server stayed silent ends the same way, whether it
+named a title folder or a library path, because the storage did not answer, which the Status
+page's checks report. A scan named at a library path itself that opens nothing for any other
+reason fails, as a whole-library scan does.
+
+`TaskTargetWait` asks about the library folder or work folder holding each target, plus the
+first target itself, rather than every file, because one launch can name thousands of files
+on one share. `PathAnswerWait` does the waiting for it and for the scan's `LibraryRootWait`.
+
+A share that stops answering after the task has started on its files is noticed by the
+background runner, because the worker waits in that file's call and cannot write.
+`TaskStallDuty` reads the running jobs every 3 s. A job whose worker has written nothing for
+`PATH_ANSWER_PATIENCE_SECONDS`, and whose folder from `TaskWaitFolders::forJob()` has not
+answered an open from a child of the duty's own `PathAnswerPoller` for as long, which on Linux
+also asks the folder's server through `PathAnswerChild::POSIX_FOLDER_AND_SERVER_SCRIPT` because
+an SMB client answers the open from its cache, gets
+"Waiting for /media/Movies to answer, silent for 1 minute." on its row and one notice in
+`app.log`. A slow file on a share that answers leaves its folder answering at once, so a slow
+task is never called waiting. "Every folder answered. The task goes on." follows when the
+folder answers before the worker writes again, and the worker's next write replaces either
+line. The duty never touches `updated_at`, which stays the worker's last write.
+
+A run's card on the Task Dashboard tells a working run from a stuck one through
+`RunWorkerPulseDuty`, which reads every running job each `RUN_WORKER_PULSE_SECONDS` and
+publishes one `task.worker` event for it. `RunWorkerPulse` calls the worker `gone` when
+`ProcessIdentity::presence()` says its process no longer runs, `stopped` when Linux reports
+the process stopped, as by SIGSTOP, and `silent` when the job has written nothing for
+`RUN_WORKER_SILENT_LIMIT_SECONDS`, and `working` otherwise. The job's last write is the later
+of its `updated_at` and the mtime of `<runtime dir>/live/job-<id>.active`, which
+`LiveLogSink::markActive()` touches for every log line the worker logs, debug lines included,
+at most every `RUN_WORKER_ACTIVITY_MARK_SECONDS`, so a run whose line stays the same still
+shows that it works. The card's note says the run is still working while the pulse is
+`working`, and says it may be stuck only for the other three. The silent limit of 15 minutes
+is more than twice the longest quiet stretch measured in a working run, the six-minute vacuum
+of Optimize Databases, while one request waits at most `HTTP_TIMEOUT_SECONDS`. The duty only
+reads, and it ends no run, which the reaping in `RunWorkerLiveness` still does. A card leaves
+Active Now only on a `task.progress` event with a terminal status, so `ClosingRunUpdate`
+publishes one with the state the row ended in for a run its worker did not end. The reaper in
+`TaskJobLifecycleRepository::reconcileOrphanedActiveJobs()` calls it in the write that ends the
+run, so a run that no runner watched, such as one reaped by the first request after a restart,
+leaves Active Now too. Each pass of the duty calls it again for every run that ended since the
+pass before it, which `TaskJobRepository::runsEndedSince()` reads from `finished_at` through
+`idx_jobs_finished`, and for every run it pulsed that has ended since. That covers an update the
+hub did not take and an end event the page missed while it stayed connected, and a run shorter
+than one pass, which the duty never pulsed, is closed by the first of the two. The first pass
+looks back one pulse, so a run that ended while the background runner started is closed too, and
+a pass closes at most 500 runs, the newest first. A run can therefore get its final update
+twice, which changes nothing on the card, and `desktop-notify.js` announces each job and status
+once.
+`TaskWaitFolders` names the folders a job's targets live in, and the folders the trash lives in
+for a task whose definition sets `readsTrash`, as [Clean Up Tabularr Data](../site/content/manual/system-tasks/clean-up-tabularr-data.md) and [Measure Folder Sizes](../site/content/manual/system-tasks/measure-folder-sizes.md) do,
+because they walk the trash with no target naming it.
+
+A MediaInfo read that hits its time limit is read again once its folder answers, and the
+unreadable verdict needs two timeouts in a row after each of which the folder answered at
+once. `MediaInfoService::readAgainAfterTimeout()` asks the folder through `PathAnswerWait`,
+so a silent share is waited for and logged rather than written off. A timeout in a pool
+worker is read again after the pool finishes. A file whose folder goes silent on each of
+three reads fails for that run with no verdict, so the next scan reads it again.
+
+Scan tasks default to no run time limit. Their monitor records the effective library scope and
+the applied PHP worker memory limit at execution. Explicit paths override the library
+selector. Older runs infer scope from current library roots and label memory as requested.
+
+## Time limits
+
+`TaskDeadline` owns elapsed time limits for every task. A value of zero means no limit,
+and both clocks read `AwakeClock`. The batch mode never changes either limit.
+
+| Limit | Default | Clock |
+|---|---|---|
+| Time limit per file | 3600 seconds for user tasks, 7200 for [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) | Starts before `beforeItem()` and ends after `afterItem()` in the per-file `finally`. It includes claim waits and excludes pacing. |
+| Time limit per run | Zero for user tasks, and each system task declares its own value | Starts at `BatchProcessor::run()` or immediately before a system task executes. It includes discovery and pacing. |
+
+`CommandRunner` receives the earlier active deadline through the Core `CommandDeadline`
+port. A smaller command-specific limit still applies. Commands started between files have
+no file budget. A system task's commands share its run budget throughout execution.
+
+The engine sleeps `delay_seconds` between processed files, before starting the next file clock.
+The first processed file has no delay. Skipped files add no delay, and the run time left
+caps each pause. A mutation claim waits no longer than the active time left.
+
+PHP work finishes its current unit before the engine checks the deadline. A successful
+file keeps its outcome even when it finishes just past its limit. An interrupted or failed
+file records `Failed` with the limit reason. Its normal `finally` releases the claim,
+closes capture, and discards incomplete output. A per-file stop lets the next file run.
+
+A run limit prevents any further file from starting. Files not reached are `Skipped` with
+`FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches. Finalization still
+runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closing sentence
+names the duration, limit, and number of files done. A run fails this way only when the
+limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. A
+clock that passes during the last file's install or the teardown stops nothing, and the run
+completes. A system task that fails after its limit passed reports the limit, and one that
+succeeds keeps its outcome.
+
+`AwakeClock` is the time this machine has been awake, the same reading in every process. A
+clock set forward or back does not move it, and neither does the machine's sleep. `hrtime()` leaves
+sleep out on Linux and macOS and counts it on Windows, 121 s over a hibernation of 120 s, so Windows
+reads its unbiased interrupt time. A reading of it is never compared with one of `hrtime()` or of
+`SystemMonotonicClock`, which every other duration uses and which count a Windows machine's sleep.
+
+A task never reads a time-limit option or calls `set_time_limit()`. The engine begins,
+checks, and ends the deadline. System tasks with checkpoints check between libraries,
+databases, housekeeping steps, tag reconciliation stages, or tool packages. Scans and
+Read Missing MediaInfo and Re-read MediaInfo have no default run limit because their duration
+grows with the library. Their command and stall limits remain active. [Install Update](../site/content/manual/system-tasks/install-update.md)
+checks before the installer launch and clears its deadline before starting the installer.
+
+The worker binds `TaskDeadline` to its job and stores the earlier active deadline in
+`jobs.deadline_clock`, as a reading of that clock. `jobs.deadline_reason` stores the resolved
+duration and scope in the same write. A run with both limits at zero writes nothing.
+
+The stored deadline is never earlier than the true one, and a file deadline is stored with
+`TASK_DEADLINE_PUBLISH_HEADROOM_SECONDS` of headroom, 300 seconds by default. A file that
+starts inside that window reuses the stored value, so a fast task writes about once per
+window rather than twice per file. A committed write costs a median of 0.748 ms on a copy of
+a large library, and a finder task spends about 0.8 ms per file. The stored file deadline is
+withdrawn when it comes within the headroom at a file's end, and after every batch of more
+than one file, because the engine work after such a batch grows with it. The backstop compares
+the stored reading with its own, so a first time sync after boot, a clock set by hand, or a
+suspended machine stops no run.
+
+`JobDeadlineDuty` checks every 60 seconds for running jobs more than
+`TASK_TIME_LIMIT_BACKSTOP_GRACE_SECONDS` past their deadline. The grace defaults to
+300 seconds. It stores a stop request on the run in a write that changes the row only while the
+run is still going with the worker and the limit it read, signals only a worker it confirms by
+its start mark and only after that write changed the row, as "Stop" above says, leaves gone and
+unconfirmed workers to orphan reconciliation, fails the job with the recorded limit reason and
+marks unresolved files skipped. Windows termination goes through `WindowsProcessTree`, which
+ends the worker's whole tree through kernel32 and starts `taskkill /T /F` only where FFI
+cannot reach kernel32. POSIX workers
+lead their own session and process group. Termination signals the group, then every process
+still in the session, because GNU `timeout`, which wraps each MediaInfo read on Linux, puts
+its command in a group of its own. A Mac wraps it in `PosixTimeout`'s `perl` watchdog
+instead, because macOS 15 has no `timeout`, and the watchdog leaves the worker's group and
+starts its command in a group of its own in the same way.
+`SessionMembers` reads the session from `/proc`, and on a Mac from `ps` and `getsid()`.
+
+Limits that wait for something else or detect a stall keep their own controls. Their UI
+labels name the wait, idle, or stall condition. The File Lock Wait setting remains
+`tasks.file_lock_timeout_seconds`.
+
+## Unreadable sources
+
+No task that writes a new media file keeps one made after a read error of its input. FFmpeg ends with 0
+on a read error, mkvmerge with 0 or 1, and their output plays and is too short.
+
+| What says it | Covers | Read by |
+|---|---|---|
+| A line of the tool | Every read error of FFmpeg. mkvmerge on an MP4, and on an MKV when it stops | `UnreadInput` |
+| The video frames the source states and the output holds | An unreadable area of an MKV that mkvmerge skips, with exit code 0 and no line | `UnreadSource` |
+| The video length an AVI states and the output holds | An AVI, whose video ends at the error while its audio goes on | `UnreadSource` |
+
+- The frames are those mkvmerge counted as it wrote the source, and counts again for the output, so
+  nothing is read twice. A count of another program, or one older than its file, is not compared. The
+  audio decides only where an output has no video. PCM is not compared, because mkvmerge 103 writes it in
+  other frames than 92, and neither are VC-1 and Dirac, of which no file was there to compare. Apart from
+  PCM, 4,600 tracks of 70 files gave one count through mkvmerge 31, 52, 74, 92, and 103.
+- A Join adds the counts of its parts.
+- mkvmerge names damage it reads past with "Resyncing". The loss is the source's own, so it passes.
+- `--ignore-errors` of `bin/run.php` keeps what a tool wrote, as it does for a failed tool.
+- Repair Files Missing Audio or Video and Repair Duration Mismatch keep what could be read. Their
+  `remux(isRepair: true)` answers what is missing, and `UnreadPart` adds it to the file's report.
+
+Not found: a hole in an MKV that another program than mkvmerge wrote, one in an AVI that a Join
+appends, and a hole in a stream no tool reads to its end.
+
+## Task options
+
+A run's options arrive in tiers, and a later tier only overrides the ones below it:
+
+1. the engine baseline, the `CliOptions` property initializers
+2. the master defaults in `app_settings`, `tasks.default_*`, applied at hydration
+3. the task's `#[Task(defaults: …)]`
+4. preset options
+5. per-run options, from the Run Task panel, the API, a trigger, or the CLI
+   `--option key=value`
+
+The CLI refuses an `--option` key the task does not declare, and nothing runs. The panel,
+the API, and a trigger drop such a key with a warning instead, through
+`LaunchOptionSanitizer`, because a form posts every field. `--dry-run` asks for a preview, in
+any position on the command line, and `--option dry_run=true` is refused with the flag to use.
+A system task that declares no `dry_run` refuses `--dry-run`, and one that declares it takes the
+flag as its option. Every other flag is its option key with dashes, so `--delay-seconds` sets
+`delay_seconds`, and the help names the command that starts `bin/run.php` on that copy of the
+app, through `ScriptCommand`.
+
+`TaskOptionArgParser` reads each `--option` value by the type the task declares for its key,
+which `LaunchOptionSanitizer::valueShapes()` gives. A list option takes a JSON list or the
+comma shorthand `en,eng`. A text option takes the value as written, so JSON such as
+`upgrades_json` stays text. A checkbox or number takes a JSON scalar.
+
+An explicit CLI flag beats all five through `cliOverrides`. `RunOptions::beginRun()`
+rebuilds the whole stack at every job boundary, so nothing survives from one job into the
+next.
+
+`App\Config\Cli\RunOptions` owns tiers 1 to 5 and the `cliOverrides` that outrank them. It
+is the object to inject when a task or service needs to read a master option, and it is read
+live rather than latched in a constructor, because one worker drains many jobs.
+
+Two channels carry the options, and both are needed. `RunOptions::setScriptDefaults()`
+applies only the master keys, meaning those `OptionSpecRegistry` knows, and ignores the
+rest. `TaskRunOptions` carries the full merged map and is the only way a task-specific key
+reaches a task. `TaskOptionApplier` is the one place that knows this.
+
+A job's `options_json` holds every option the run resolved, whichever way it started, and the
+task monitor's Run Info panel reads it. A launch stores every field the panel posts. A
+command-line batch run stores `TaskOptionApplier::resolvedOptions()`, which applies tiers 2, 3,
+and 5 and the flags in the same order, and records `defaultsInEffect()` in `job_settings` as
+`BatchTaskAdapter` does, so the panel compares each value with the default it replaced. A
+command-line system task stores its defaults under the sanitized `--option` values, the merge
+the worker makes from the job.
+
+A task controls which master options its panel shows. `sharedOptions: false` hides the
+section, `hiddenSharedOptions` drops single keys, and `acceptedSharedOptions` names the keys a
+task honors with the section off, as the plan-driven file operations do for
+`check_file_use`. The panel and `GET /api/v1/tasks` list a shared option only where the task
+reads it, so a launch, a preset, or a trigger that names another is refused or dropped as any
+undeclared key is. Auto-accept Output appears only for a task that declares `stagesOutput`,
+Update Filename Version Tag only for a task that mutates files and can install a rewritten one,
+and Remove Temporary Tracks only for a task of `MasterOptions::TEMP_TRACK_TASKS`.
+`MasterOptionsReadTest` holds both to the code each task reaches.
+File List Source, `file_source`, sits under Advanced for every task with the section, and a
+task that provides its own files has the section off, because it never searches.
+
+Skip Files in Use, `check_file_use`, and Skip Processed Files, `skip_processed`, take their
+value in each task from what the task does to files, as `TaskDefinition::effect()` reads it
+from the declarations. A task that writes, moves, or deletes a file declares no
+`check_file_use`, so it follows `tasks.default_check_file_use`, which is on for a new install,
+or declares `true`, because a file another program is still writing or playing is the case
+that corrupts. A task that writes no file, a report or one that changes only a connected app,
+declares `check_file_use => false`, because reading a file in use harms nothing, and a file
+that a trigger names at its import is still inside the check's two minutes then. A task that
+only reports declares `skip_processed => false`, so each run lists every file that matches. A
+task that changes files takes its own `skip_processed` or the setting by what a second pass
+over a file would do, so no rule holds there. A task that departs from its side is named with
+its reason in `RunOptionValuesFollowWhatATaskChangesTest`, which fails for a new task that
+takes neither side: the NFO and `.plexmatch` tasks write no media file or subtitle, and Check
+Video Integrity decodes the whole file, so it skips a file still arriving and a file it already
+checked. Settings → Tasks lists every task that has each of these options and Auto-accept
+Output, with the value it runs with and whether the switch or the task sets it, through
+`TaskOptionValues`.
+
+`renderOptionFields()` in `app/task-picker-fields` draws the form as two tabs, Task Options for
+the task's own options and Run Options for the master options, with the `mode` field as the
+Live and Dry Run switch beside them. A task with run options and none of its own still shows
+the Task Options tab first, which says so, because without it the run options read as the
+task's own, and Edit Tracks' tab points at the presets chosen above the tabs. A task with only
+options of its own has no tabs. Both panels
+stay in the page and the one not shown is `hidden`, so `collect()` in `app/task-options-editor`
+reads every option whichever tab is open. The frame around the preset and the form holds what
+a preset keeps, and the target sits outside it. `app/task-run-summary` writes the line that
+says what will run, from the schema and the collected values alone.
+
+[CODING_STANDARDS "Task options"](CODING_STANDARDS.md#task-options--three-tiers-one-owner)
+holds the full rules, the add-an-option checklist, and the traps.
+
+## Task presets
+
+A preset is a named set of tier 4 options for one task, stored in `task_presets` and owned by
+`TaskPresetRepository`.
+
+| Rule | Where it holds |
+|---|---|
+| A name is unique ignoring case within its task, and two tasks may share one | `idx_task_presets_task_name`, and the refusal on create and rename |
+| A preset keeps its task | `TasksController::savePreset()` refuses a task change |
+| A preset in use is not deleted | `deletePreset()` names every schedule and trigger from `usageOf()` |
+| A copy takes the first free name | `copyName()`, "Name (Copy)" and then "Name (Copy 2)" |
+| A built-in is read-only | `updatePreset()` and `deletePreset()` refuse it, and an import skips its name |
+| An imported string makes a user preset under a free name | `TaskPresetTransfer::import()` and `freeName()`, "Name" and then "Name (2)" |
+| Every preset has a portable ID that never changes | `task_presets.uid` and `idx_task_presets_uid`, written by `TaskPresetUid` on every insert |
+
+Run Task, the Task Presets settings page, and the schedule dialog edit presets through the
+`/ui/tasks/presets/*` endpoints and `app/task-preset-dialog`, which mounts
+`app/task-options-editor`. An [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) preset is a recipe, so its editor and its copy
+belong to the Tracks Preset Builder. Edit Tracks takes several ordered presets, and every
+other task at most one.
+
+A task ships built-in presets through `#[Task(builtInPresets: …)]`, each with a stable kebab
+key, a name, a description, and options. `TaskPresetBuiltInSync` writes them on web and
+background-runner boot under `task_presets.builtin_key`, as `<task key>:<preset key>`. A
+missing one is inserted, a changed one is rewritten in place, and one that leaves the code
+loses its key and stays as a user preset, so no schedule or trigger loses its row. A
+declaration's `replaces` lists the keys of built-ins it takes the place of: the sync moves
+every schedule and trigger link of such a built-in to the declaring one, drops a link that
+would then repeat, and deletes the old row, because its choices live on in its successor. A
+settings bundle that names a replaced key finds the successor through
+`TaskPresetReferences`. A user preset of the built-in's task holding its name takes a suffix
+such as `(2)`.
+`BuiltInPresetContractTest` holds every declaration to its task through
+`TaskPresetOptionsValidator`, which checks each option key and value type without coercing, and refuses
+an option whose field declares `TaskPresetOptionsValidator::OF_ONE_RUN`, such as the run Undo Lock names. A
+settings bundle carries no built-ins. A launch and a preset sent to `/api/v1` come as JSON too, so
+`V1TaskOptions` refuses through `valueProblems()` a value its type does not take, where
+`LaunchOptionSanitizer` would read `"dry_run": "y"` as false.
+
+Every preset menu draws a preset through `TaskPresetMenuOption`, or `app/task-preset-menu` in
+the browser: built-ins first under a Built-in heading with a lock, and each preset's
+description as a second line. A menu that lists presets of more than one task groups them by
+task. A built-in opens read-only, with Duplicate.
+
+`TaskPresetTransfer` moves one preset between installs as a JSON string with `format`
+`task-preset`, `version` 1, `task_key`, `task`, `name`, `description`, and `options`. Copy JSON
+on the Task Presets settings page and in the preset editor exports it, and Import Preset reads it. An
+import refuses another format, another version, or a task key this install lacks. It lists and
+drops the options `TaskPresetOptionsValidator` refuses, and passes the rest through
+`LaunchOptionSanitizer`. A library, a connection, or a rename preset travels by name under
+`references`, through `TaskOptionReferences`. An import that finds none of what an option names is
+refused, and one that finds some lists what it goes without. A row ID in an option is refused. The preview shows the names. An Edit Tracks recipe goes through its own parser and takes new rule
+IDs, as a copy does, and a recipe the parser refuses refuses the import. A settings bundle
+stays the way to move every preset at once.
+
+A settings bundle matches presets on their `uid` rather than their row ID, which is local to
+one installation. Its schedule and trigger rows refer to a built-in by `builtin_key` and to a
+user preset by `uid`, with the name as the fallback, through `TaskPresetReferences`. A preset
+matched on its `uid` keeps its local name, so a rename survives restoring an older bundle. Options name
+what their row IDs are, as [SETTINGS.md "What a file names"](SETTINGS.md#what-a-file-names) says. The
+JSON string carries no `uid`, so its import is always a copy.
+
+A trigger is a stored launch of one task with its presets, fired by the app that holds its
+URL. Its presets are its only options. [API.md "Firing a trigger"](API.md#firing-a-trigger-at-hookstriggersuid)
+describes the endpoint, its tokens, and its receipts.
+
+## Staged output
+
+A live run of a task that declares `stagesOutput` can hold each successful output for
+approval instead of installing it. The output is staged: it waits beside its original until
+the user accepts it, which installs it, or rejects it, which moves it to the trash or deletes
+it. It is a master option
+on a live run, Auto-accept Output, and not a third run mode, so a dry run still writes
+nothing. Auto-accept is on by default, and [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) and
+[Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) declare it off.
+
+With auto-accept off, a successful output stays at its temp path in `<source dir>/.tmp/`,
+which the scan, the watcher, and a media server ignore. Nothing after the install happens: no
+`OutputFileReconciler` pass, no Servarr rescan or media server notification, no version tag,
+and no `task_file_processed` row. The outcome is `ProcessOutcome::staged()`, and the file's
+state is staged. A task may also stage an output it is unsure of with auto-accept on, through
+`ProcessOutcome::needingALook()`, and the reason shows on the Staged Files page.
+
+| Part | What it does |
+|---|---|
+| `staged_outputs` | One row per staged original in the main database, because staged output is user work in progress. It holds the run, the original's size and modified time at staging, each output with its probe, the report, and the total bytes. |
+| `StagedOutputHolder` | Holds the verified outputs and writes the row. |
+| `TempDirectorySweeper`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
+| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails, writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
+| [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
+| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
+| `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
+| `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
+| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". Neither skip depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by name. |
+| `StagedSizeHealthCheck` | Raises a health issue past `tasks.staged.size_warning_gb`, reading the `bytes` column and never the disk. |
+
+`/staged` is the Staged Files page, reached from its alert in the top bar while files wait,
+from the top bar's Pages menu at any count, and from a run that staged files. A row that an unfinished
+Accept run's plan names reads as being accepted, through
+`StagedOutputRepository::idsBeingAccepted()`, and Reject and a second Accept leave it alone. A
+split's parts install only when every part's final name is free. A row with the reason
+`StagedOutputRepository::INSTALL_UNFINISHED` whose own run has not ended is one that run is
+putting in place now, so the page shows it with an Installing label through
+`StagedOutputRepository::idsBeingInstalled()`, and `countWaiting()` leaves it out of the top
+bar's count and of Needs a look.
+
+A split or a join that auto-accept installs writes its row first, through
+`StagedOutputHolder::recordBeforeInstall()`, with the reason
+`StagedOutputRepository::INSTALL_UNFINISHED`, and deletes it once the install is done. Before
+the row is written, `StagedInstallPreparer` brings the row's list of files up to date, so every
+file the install moves is named in the row with the path it moves to, and Accept does the same
+and writes the list back with `StagedOutputRepository::replaceFiles()` before its first move. A
+run stopped partway through the install leaves that row, so the output waits on the Staged Files
+page, where Accept puts the rest in place, because `StagedOutputInstaller` passes over every move
+already made. A failed split install that placed nothing deletes the row and discards the parts,
+and one that placed a part keeps the row and the parts' temps. A failed join install puts every
+move back through `JoinedInstallUndo` and deletes the row, and keeps it only when a move could
+not be put back. `idsBeingAccepted()` also names a row with that reason while its run has not
+ended, so Accept and Reject leave it to the run that is installing it.
+
+A join stages a `StagedFileRole::Joined` output, which replaces part 1 under the joined name,
+the joined subtitles as `JoinedSidecar`, one `Archive` entry per later part and per part's
+subtitle, and a `ReplacedPart` entry for part 1 with its trash path. Each archive entry and the
+`ReplacedPart` entry keep the file's size and modified time, and the install refuses the whole
+row when one changed. The archive entries' kind is `OutputKind::TrashJoined`, so their rows end
+as `joined` with their trash paths, which Restore reads. Each file named after part 1, such as
+its NFO file, is a `FollowingSidecar` entry with the joined name it takes. The install makes its
+moves in the order [FILE_RESTORE.md](FILE_RESTORE.md#a-join-stopped-while-it-installs) gives,
+part 1 last, and Accept of a row whose part 1 is already in the trash takes the joined file as
+the item under part 1's path, through `AcceptStagedOutput::relocatedSource()`, as it takes a
+split's original at its trash path, which
+[FILE_RESTORE.md](FILE_RESTORE.md#a-split-stopped-while-it-installs) describes. Reject of a join puts each move back
+through `JoinedInstallUndo` before it removes the outputs, so the parts are whole in their folder
+again wherever the run stopped. Once the moves of a row are back, Reject asks
+`FileTransfer::removeAbandonedCopies()` for each file the install was sending to the trash, which
+removes the part-made copy a run left in the trash's `.tmp/` folder when it was ended during a
+copy to a trash on another disk.
+
+A split stages each part's cut of a subtitle file of the original, beside it or in its `Subs`
+folder, as a
+`StagedFileRole::PartSidecar` output after the parts, whose `from_path` names the subtitle it was
+cut from, and each subtitle file it cannot cut as an `Archive` entry of kind
+`OutputKind::TrashConsumed`, which keeps the file's size and modified time like a join's and goes
+to the trash with the original, and stays in the folder when the trash cannot take the original.
+The other files named after the original, such as its NFO file and its thumbnail, and the files
+of the Jellyfin `.trickplay` folder named exactly after it, are `Archive` entries of kind
+`OutputKind::TrashConsumed` too, but with no size or modified time, because a media manager may
+write an NFO file again while the split waits, and the install moves the file as it is then and
+passes over one that is gone. `SplitCompanionFiles` lists them when the task cuts the file, and
+`StagedInstallPreparer` lists them again before the install, so one that arrived while the split
+waited goes to the trash with the original too. The install removes the `.trickplay` folder once
+it is empty, and a `.trickplay` folder of any other name stays. It also removes each folder below
+the original's folder that a subtitle of the original went to the trash from once it is empty,
+such as the original's own folder in a `Subs` folder and the `Subs` folder itself, and
+`SplitInstallUndo` removes each folder a part's subtitle left empty when Reject takes it back,
+such as the part's own folder in a `Subs` folder, which the install made. Before the cut, `SplitSidecarRows` registers
+each of these files that has no `media_files` row, so the split's event names it and Restore
+brings it back. The install refuses a split whose original
+has a subtitle file, beside it or in its `Subs` folder, that no part sidecar and no `Archive` entry names, because that file arrived after the
+cut and no part holds its cues. `OutputFileReconciler` registers a part sidecar as its own file
+and reports it as an `IndependentAdded` fact that names the file it was cut from, outside the
+split's own fact, so the subtitle checks give it that file's row. Restore of the original moves
+the video parts aside with the files named for them, as [FILE_RESTORE.md](FILE_RESTORE.md)
+says.
+
+Accept writes run history for an output that replaces the original, because the event it writes
+is what a Restore follows from the original to the file in its place.
+
+## Run Task modal eligibility
+
+The modal is a launch authoring surface rather than a catalog of every registered task. A
+task appears only when the modal can express its complete, safe launch using the targets,
+options, and presets it owns. `TaskDefinition::isTaskPickerEligible()` is the single rule,
+`showInTaskPicker` and not `requiresPlan`, exposed to the browser as `task_picker_eligible`.
+Task scope is not part of it. [TASK_CATALOG.md](TASK_CATALOG.md) lists the finders the
+modal leaves to the command line. `TaskDefinition::startsFromAnotherApp()` adds the scan tasks,
+and is what a trigger and `POST /api/v1/jobs` start. They start nothing else, as
+[API.md "Launching a task"](API.md#launching-a-task) says.
+
+- Regular user tasks appear by default.
+- A task with `requiresPlan: true` does not appear. Its dedicated dialog authors the
+  validated plan, such as a destination and a collision rule, that the generic modal cannot.
+- A system task appears when it is a meaningful manual operation against the modal's
+  selected paths: the three scan levels, [Get Latest from Media Managers](../site/content/manual/system-tasks/get-latest-from-media-managers.md), the Get Latest tasks of
+  the media servers, [Re-read Absolute Numbers](../site/content/manual/system-tasks/re-read-absolute-numbers.md), [Re-read Release Facts](../site/content/manual/system-tasks/re-read-release-facts.md), [Rebuild Music Credits](../site/content/manual/system-tasks/rebuild-music-credits.md),
+  [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md), [Sync Title Tags](../site/content/manual/system-tasks/sync-title-tags.md) and [Re-read MediaInfo](../site/content/manual/system-tasks/re-read-mediainfo.md).
+- A task whose target is the media table's view declares `targetsTableView`, exposed as
+  `targets_table_view`. [Export Table View as CSV](../site/content/manual/export-tasks/export-table-view-as-csv.md)
+  is the one. The modal offers it on the Media page alone, reads its target as This view, and
+  launches it with the table's query string in its `view` option and no files or folders.
+- A system task that reads no file or folder its launch names declares `fixedTarget`, what
+  it covers in words, such as `every trash folder`, exposed as `fixed_target`. The modal
+  skips the folder step for it, offers it whatever the selection holds, names that as its
+  target, and launches it with no files or folders. `TaskRegistryTest` fails on a Run Task
+  system task whose class reads no target and declares none, and on one that reads its
+  targets and declares one.
+- Internal synchronization, cache, and statistics work, pruning, database optimization, and
+  recurring maintenance stay out. They remain registered for schedules and other explicit
+  launch surfaces. Optimize Databases is the weekly schedule and the button on the Database
+  settings page rather than a follow-on of adding or removing a library.
+
+When adding a task, ask whether a user can make every required decision inside this
+modal. If not, set `showInTaskPicker: false`, or declare the required plan, and give the
+task its dedicated surface or unattended trigger.
+
+`showInTaskPicker` defaults to `true`, so a task that says nothing ships visible. That is
+right for a user task and wrong for most system ones. `TaskRegistryTest` derives the system
+tasks from `TaskRegistry` itself and asserts set equality, so a newly registered system task
+fails the build until it is listed in `expectedSystemKeys()` and its modal visibility is
+recorded in `pickerSystemKeys()`. A fence anchored on a hand-kept copy of the registry only
+fails when someone remembers to update the copy.
+
+## Scheduling a task
+
+A person's schedule runs its task unattended and over and over, so the Add Schedule dialog
+on the Schedules page offers a task only when the task needs no plan or dialog, and when
+running it again is safe. Running it again is safe when the task only reports, or when it acts
+only on the files that still need it without counting on Skip Processed Files, which a
+schedule's preset can turn off.
+
+Every task answers with `schedulable`, a `Schedulable` case. A user task gives it on its
+`#[Task]` attribute and a system task on its `TaskDefinition` in `TaskRegistry::build()`.
+`Schedulable::Yes` lets a schedule run the task, and every other case is the reason a person
+reads when Tabularr refuses one:
+
+| Case | What the task needs | Examples |
+|---|---|---|
+| `Yes` | Nothing, so a schedule may run it | Library Scan, Fix Audio Sync Delay, Find Mixed Resolution |
+| `NeedsAPlan` | A plan its own dialog writes, such as a destination | Move Files, Rename Files |
+| `RemovesPickedFiles` | A person to pick the files it removes | Delete Title, Move to Trash |
+| `NeedsAJudgment` | A judgment a person makes about each file | Retime Subtitle Files, Join Video Parts |
+| `RepeatsEveryRun` | Nothing, but it redoes the last run's work on every file | Remux, Extract Video, Extract Audio |
+| `UndoesAChoice` | A person who means to undo something | Remove .plexmatch Files |
+| `OneOffAction` | A reason to run it once | Install Update, Export Support Logs |
+| `RepairAfterAChange` | A change a person made, which it follows | Change Media Location, Re-read MediaInfo |
+| `StartedByTabularr` | The work Tabularr finds and starts it for | Clean Up After Media Manager Upgrades |
+| `NeedsItsDialog` | The choices its own dialog asks for | Restore Backup Copy, Empty Trash |
+
+The answer has no default. `TaskRegistry` refuses to build a built-in task with no answer, and
+`TaskScheduleInventoryTest` lists every task's answer by its label, so a new task fails the
+build until its answer is listed there. A script task that gives no answer runs on a
+schedule, because the person who wrote it decides how it runs.
+
+A task that is safe under its defaults but redoes its work under one option implements
+`ScheduleOptionGuard`. Its `scheduleOptionRefusal()` reads the options a schedule runs with,
+which are the task's defaults with the presets over them as `TaskLaunchOptions` resolves them
+for a launch, so most tasks read the first preset and Edit Tracks reads every recipe of its
+chain as `track_recipes`. The options a schedule holds itself, which only a settings import
+writes, are read over the presets, because the launch reads them over the presets too. It
+returns a sentence naming the option when that option makes each run redo the last.
+`TaskScheduleRefusal` applies the answer and then the guard. Remove Audio Tracks and Remove
+Subtitle Tracks refuse a preset whose only rule is a list of track positions, because each
+run removes the track that has moved into that position. Add Blank Forced Subtitle Tracks
+refuses Skip Already Forced Files turned off, Embed Subtitles refuses Keep Embedded Subtitle
+Files turned on unless Keep Existing Subtitle Tracks and Convert Video to MKV are on too,
+Extract Subtitles refuses Replace Existing Output Files turned on, Write Artwork Files refuses
+Replace in Existing Artwork Files, and Convert to MKV and Convert to MP4 refuse a list of
+extensions that names their own container. Edit Tracks refuses no preset, although a rule that
+removes or keeps a track by its position, or by a value the recipe gives to a track by the track's
+position, would change a file at every run, because such a recipe is caught at the launch instead:
+`TrackEditRepeatGuard` compiles each file of a schedule's run a second time, on the file as the
+first plan leaves it, changes a file whose second plan still changes it once, and skips it at a
+later run, as TRACK_PRESETS "A preset that never settles" describes.
+
+The answer holds wherever a person's schedule is made or run:
+
+- Add Schedule lists only the tasks that answer `Yes`, which `ScheduleController` reads.
+- Saving a schedule on the Schedules page refuses a task that answers anything else, or a
+  preset its guard refuses, with the sentence `Schedulable::refusal()` or the guard gives, and
+  turning such a schedule on is refused with the same sentence. There is no `/api/v1` endpoint
+  that saves a schedule.
+- `ScheduledTaskLauncher` refuses such a schedule before the task engine sees it, which covers
+  Run Now and a schedule that came due.
+- `SchedulingDuty` turns off a person's schedule whose task answers anything but `Yes`, and logs
+  a warning that the Events page lists. Nothing deletes the row, because a person made it, so
+  the Schedules page shows it as Off with the reason, and its menu offers Edit and Delete.
+  A schedule whose preset the guard refuses stays on and waits, and its row says which option.
+- Importing a settings file brings a schedule of a task that answers anything else in turned
+  off, and a schedule whose preset the guard refuses as it is, and the import summary says why
+  for each.
+
+A System Schedules row is not a person's schedule, so it runs whatever its task answers.
+`ScheduledSystemTaskValidationTest` proves that every system task answering `Yes` passes the
+worker's `validate()` with only its defaults, once with no target and once with one library.
+The Run Task dialog, triggers, and presets read other rules, which this section leaves alone.
+
+## Starting a task from a trigger
+
+A trigger runs its task once, unattended, on the files another app just told Tabularr about,
+such as an episode Sonarr imported, so the Trigger dialog on the Triggers settings page offers a
+task only when it is right to run it on every such file without a person looking at it first.
+Remux and Extract Audio are, because each new file is one they change once, and so are Re-read
+MediaInfo and Re-read Absolute Numbers, which read again what the new files hold.
+
+Only a task another app may start answers, which `TaskDefinition::startsFromAnotherApp()`
+decides: a task Run Task offers, or a scan. Such a task answers with `triggerable`, a
+`Triggerable` case, beside `schedulable` on its `#[Task]` attribute or its `TaskDefinition`.
+`Triggerable::Yes` lets a trigger start it, and every other case is the reason a person reads:
+
+| Case | Why a trigger cannot start the task | Examples |
+|---|---|---|
+| `Yes` | A trigger may start it | Remux, Clean Subtitle Files, Re-read MediaInfo |
+| `NeedsAJudgment` | It changes each file by a judgment a person makes about that file | Retime Subtitle Files, Split Multi-Episode Files |
+| `UndoesAChoice` | It undoes a choice a person made | Remove .plexmatch Files, Add Titles Back to Media Manager |
+| `NeedsItsDialog` | It needs the choices its own dialog gives | Export Table View as CSV |
+| `WorksOnAFixedTarget` | It reads no target paths, so it works on its fixed target and not on the files that just changed | Rebuild Title Metadata, Save Watch History, Find Unrecorded Trash Files, Get Recent Changes from Metadata Providers |
+
+A task that answers `WorksOnAFixedTarget` declares its `fixedTarget`, the target Run Task shows
+in place of files and folders, such as every title or the media servers, because its refusal
+names that target, and a script, which declares none, gets a sentence with examples instead.
+`TaskTriggerInventoryTest` holds every task with a fixed target to this answer, because such a
+task reads no path from a trigger and would do all of its work again at every call. Get Recent
+Changes from Metadata Providers is a scan, and a scan reads its paths, but its preset runs only
+the providers' Refresh pass, which reads each provider's change feed from the stored cursor and
+fetches the titles the feed names in the whole library, so it answers `WorksOnAFixedTarget` with
+the target "every title a metadata provider changed".
+
+The answer has no default. `TaskRegistry` refuses to build a built-in task that another app may
+start and that gives no answer, and one that answers while no other app may start it, and
+`TaskTriggerInventoryTest` lists every task's answer by its label. A script task that gives no
+answer may be started by a trigger, because the person who wrote it decides how it runs.
+
+The answer holds wherever a trigger is made or fires:
+
+- The Trigger dialog lists only the tasks that answer `Yes`, which `TriggerController` reads.
+- `TriggerRepository` refuses to store such a trigger turned on, with the sentence
+  `Triggerable::refusal()` gives, which covers the dialog and the `/api/v1/triggers`
+  endpoints. It stores one turned off, as a settings import brings one in, keeps one off when
+  it is edited, also when the edit gives it a task a trigger may start, so a person turns it on
+  rather than the edit, and refuses to turn one on while it has such a task.
+- A trigger a person saved before its task stopped answering `Yes` is never deleted, because a
+  person made it. The Triggers list shows it as off, with a switch that cannot turn it on and
+  the sentence `TriggerTaskRefusal` gives, and its first request turns it off, logs a warning,
+  and keeps an Ignored receipt with that sentence in its Activity.
+- Importing a settings file brings such a trigger in turned off, from a sealed file too, and the
+  import summary says why.
+
+A task that answers `Yes` can still refuse one of its options on a trigger, by implementing
+`TriggerOptionGuard`. Another app calls a trigger more than once for the same video, Sonarr and
+Radarr at an import, an upgrade, and a rename, and Bazarr once for each subtitle it saves beside
+the video, and Skip Processed Files does not hold the later calls back, because the task wrote a
+new version of the file and the library gave it a new row. So `triggerOptionRefusal()` returns a
+sentence for an option whose second run takes something more from the video, adds something
+more to it, or replaces it with a new file and puts the old one in the trash. Remove Audio Tracks
+and Remove Subtitle Tracks refuse a preset whose only rule is a list of track positions, for the
+reason a schedule refuses it: the next track has moved into the position by the next call. Edit
+Tracks allows every preset on a trigger as on a schedule, because a trigger's launch compiles
+each file twice too.
+Add Blank Forced Subtitle Tracks refuses Skip Already Forced Files off, because each call adds
+another blank forced track, Embed Subtitles refuses Keep Embedded Subtitle Files on with the
+exception a schedule makes, because each call embeds the kept files in the video again, and
+Convert to MKV and Convert to MP4 refuse their own container in Required Extensions, because each
+call converts the video into its container again and puts a whole copy of it in the trash. The
+guard refuses fewer options than `ScheduleOptionGuard` does, because an option that only makes a
+call write its own files again leaves the video as the first call left it: Extract Subtitles with
+Replace Existing Output Files on and Write Artwork Files with Replace run on a trigger.
+`TriggerTaskRefusal::ofOptions()` reads the options as a launch resolves them, and the sentence
+holds in three places:
+
+- `TriggerRepository` refuses to store such a trigger turned on, to edit one, and to turn one
+  on. It stores one turned off, as a settings import brings one in.
+- The Triggers list shows "Cannot run." and the sentence on the row, because the list reads the
+  presets as they are now, so a preset edited after the trigger was saved is caught.
+- `TriggerHookController` answers a call to such a trigger 200 with `ignored` and the sentence,
+  starts nothing, records a Webhook rejected event with the sentence for the Events page, and
+  keeps an Ignored receipt in its Activity. The trigger stays on, because changing its preset
+  mends it.
+
+Run Task, a schedule, and the `/api/v1` jobs endpoints read none of this answer.
+
+## Task labels
+
+Run Task shows labels beside a task's name on its tile and on its options step, so a user
+knows what a task does to their files before choosing it. `TaskEffect` names the one effect
+every user task has, and `TaskDefinition::effect()` works it out from declarations, so no task
+names its own. A system task has none.
+
+| Effect | Label | Rule, tried in this order |
+|---|---|---|
+| `ReportOnly` | Report only | `writesFiles` false and `changesConnectedApps` false |
+| `ConnectedApps` | Connected apps | `writesFiles` false and `changesConnectedApps` true |
+| `AddsFiles` | Adds files | `mutatesFiles` false |
+| `Renames` | Renames | `renamesOnly` true |
+| `Irreversible` | Irreversible | `keepsNoCopy` true, `offersUndo` false, and `fileHistoryRestores` false |
+| `Modifies` | Modifies | Every other task that writes files |
+
+- A replacement through `FileInstaller::installNewVersion()` moves the original to the trash,
+  staged or not, and refuses when no trash folder can take it. So a task keeps no copy only
+  where it edits a file in place, as `MkvPropEditProcessor` and `renameInPlace()` do, and that
+  task declares `keepsNoCopy`. `TaskEffectInventoryTest` fails a task that names either and
+  does not declare it.
+- `offersUndo` and `fileHistoryRestores` are the two ways back that keep an in-place edit off
+  the Irreversible label. `offersUndo` means that the task monitor offers Undo on a run, which
+  it does for the renames that record a move list. `fileHistoryRestores` means that Restore in
+  File History writes a run's in-place edits back, because the task records the track
+  properties each edit changed in `task_track_reverts` through `TrackPropertyRecorder`, as
+  Edit Tracks and Remove Words from Track Titles do. `TaskEffectInventoryTest` holds each declaration to
+  the tasks that have that way back, and the script check refuses both on a script task,
+  because only a built-in task records either.
+- `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect.
+  A stream copy is not lossy.
+- `experimental` holds the reason a task is experimental, and adds an Experimental label whose
+  tooltip is that reason.
+- `deprecated` holds the reason a task is deprecated, and adds a Deprecated label after
+  Experimental whose tooltip is that reason. A deprecated task still runs, for the people who
+  use it, and the label tells everyone else not to start.
+- A task whose class implements `UsesDetailedMediaInfoInterface` gets a Detailed MediaInfo
+  label after Script, in the muted tone the Script label has, because it informs and warns of
+  nothing. Its tooltip is the class's own `detailedMediaInfoLabelTitle()`, which says when the
+  task waits for a file's Detailed MediaInfo, so the label follows the interface and no list of
+  such tasks is kept by hand. Bulk Rename draws no task labels, so it shows none.
+- `App\Web\Presenters\TaskLabels` turns the effect and the markers into the `labels` list of
+  the Run Task payload, with the Script label for a script task. The browser draws the list as
+  it comes, and `tools/export-task-catalog.php` writes the same list for the website's task
+  pages.
+- `TaskEffectInventoryTest` holds every user task's effect and the lossy tasks, so a change of
+  label is a reviewed diff.
+- `requiredConnections` names the connection roles a task cannot work without, and
+  `connectionKinds` narrows a media manager role to the managers of those media kinds. Each
+  connected service that serves the task adds a label with its name, such as Sonarr or Plex,
+  from `TaskConnectionPreflight::connectedServices()`. The label carries the connection type as
+  `color`, which names the service's token in `tokens.css`, and the badge leads with a dot in
+  that color, as the detail panel's sources do. With none connected the payload's
+  `connection_refusal` says which services would, the tile shows that reason with a link to
+  Settings → Connections, and every launch door refuses the task. An enabled connection that only
+  lacks its API key is named instead, and `connection_fix` says to enter the key.
+- Tools every install ships, ffmpeg, MKVToolNix, and MediaInfo, get no label.
+
+## Task identity
+
+A task has a key, a class, a label, and a handle. The key is eight lowercase hexadecimal
+characters with at least one letter, minted once and never changed, and it is the only task
+identity the database, the triggers, the API, and the real-time payloads carry. PHP code names
+a task by its class. People read its label. The handle is the label in kebab case, which
+`bin/run.php --run` takes and a log file is named after. A rename changes the label and the
+handle and nothing that is stored. Its schema step renames what the app named after the old
+label, and its runtime step gives old events the new handle. Its manual page moves to the new
+handle's address, and the old address answers as a page that does not exist, because
+Tabularr keeps no paths for old names.
+
+A retired task's key stays in `TaskRegistry::RETIRED_KEYS` with the name it was issued to,
+which `tools/task-keys.json` holds. `RETIRED_NAMES` gives a readable name to a key that was
+issued to a handle, such as Ask Media Servers to Rescan, and `retiredName()` answers it. A past run, a preset, and a schedule of it show that name with
+"(Retired)" after it, which `nameOf()` and `labelFor()` answer, and a search of the task
+history finds its runs by that name. A schedule of it never launches and says so, a trigger of
+it stays off with a reason that names the task and says it is no longer a task, which
+`TriggerTaskRefusal::forTask()` writes, and a launch of its key, of the handle it was issued to,
+or of its readable name's handle answers that it is no longer a task.
+
+`TaskRegistry` answers by key with `get()`, by class with `forClass()` and `keyFor()`, by
+scan preset with `scanTaskFor()` and `scanKeyFor()`, and by handle with `forHandle()`, which
+serves the command line only. `forClass()` answers null for a class that runs several tasks,
+such as `LibraryScanSystemTask`. JavaScript reads keys from the `#task-keys` map the layout
+renders from `TaskKeyRoles`, through `taskKey(role)` in `dom.js`. `runtime.tasks` holds the
+same names for SQL, so a query joins it to read a label. CODING_STANDARDS "Task identity"
+states the rule and what enforces it.
+
+The letter in every key stops `json_decode()` and PHP array keys from turning a key such as
+`12345678` into an integer. `tools/task-keys.json` records every key ever issued and lists
+retired keys, which are never issued again.
+
+A media server's two Get Latest tasks are built once per connection type from the
+keys on its `ConnectionTypeDescriptor`, which is why several rows below share a class.
+`TaskEngineTaskTableTest` holds these tables to the registry.
+
+### User tasks
+
+| Label | Handle | Key | Class |
+|---|---|---|---|
+| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | `accept-staged-output` | `484d8c6c` | `AcceptStagedOutput` |
+| [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
+| [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
+| [Add Streaming Service Tags](../site/content/manual/connection-tasks/add-streaming-service-tags.md) | `add-streaming-service-tags` | `ae01d58d` | `AddStreamingServiceTags` |
+| [Add Titles Back to Media Manager](../site/content/manual/connection-tasks/add-titles-back-to-media-manager.md) | `add-titles-back-to-media-manager` | `3fc27da9` | `AddToMediaManager` |
+| [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
+| [Check Actual Subtitle Language](../site/content/manual/check-tasks/check-actual-subtitle-language.md) | `check-actual-subtitle-language` | `1a61c5be` | `CheckSubtitleLanguages` |
+| [Check Browser Stream Skips](../site/content/manual/check-tasks/check-browser-stream-skips.md) | `check-browser-stream-skips` | `f87fd7d4` | `CheckBrowserStreamSkips` |
+| [Check Keyframe Gaps](../site/content/manual/check-tasks/check-keyframe-gaps.md) | `check-keyframe-gaps` | `f85b4440` | `CheckKeyframeGaps` |
+| [Check Video Integrity](../site/content/manual/check-tasks/check-video-integrity.md) | `check-video-integrity` | `0c099b81` | `CheckVideoIntegrity` |
+| [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
+| [Clean Embedded Subtitles](../site/content/manual/subtitle-tasks/clean-embedded-subtitles.md) | `clean-embedded-subtitles` | `d306d14d` | `CleanEmbeddedSubtitles` |
+| [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
+| [Convert Embedded ASS to SRT](../site/content/manual/subtitle-tasks/convert-embedded-ass-to-srt.md) | `convert-embedded-ass-to-srt` | `5ae46524` | `ConvertAssToSrt` |
+| [Convert Embedded VTT to SRT](../site/content/manual/subtitle-tasks/convert-embedded-vtt-to-srt.md) | `convert-embedded-vtt-to-srt` | `4f522198` | `ConvertVttToSrt` |
+| [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
+| [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |
+| [Convert to MP4](../site/content/manual/convert-tasks/convert-to-mp4.md) | `convert-to-mp4` | `e40c0c9c` | `ConvertToMp4` |
+| [Copy Files](../site/content/manual/manage-tasks/copy-files.md) | `copy-files` | `24498c2a` | `CopyFiles` |
+| [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles` | `47b73511` | `CoverBurnedInSubtitles` |
+| [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |
+| [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | `edit-tracks` | `c89a360c` | `EditTracks` |
+| [Embed Subtitles](../site/content/manual/subtitle-tasks/embed-subtitles.md) | `embed-subtitles` | `22da6dcb` | `EmbedSubtitles` |
+| [Extract Audio](../site/content/manual/audio-tasks/extract-audio.md) | `extract-audio` | `180b9ff0` | `ExtractAudio` |
+| [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md) | `extract-subtitles` | `df956d14` | `ExtractSubtitles` |
+| [Extract Video](../site/content/manual/convert-tasks/extract-video.md) | `extract-video` | `f3dfaf96` | `ExtractVideo` |
+| [Find Abnormal Episode Bitrate](../site/content/manual/find-tasks/find-abnormal-episode-bitrate.md) | `find-abnormal-episode-bitrate` | `fb40e011` | `FindAbnormalEpisodeBitrate` |
+| [Find Abnormal Episode Duration](../site/content/manual/find-tasks/find-abnormal-episode-duration.md) | `find-abnormal-episode-duration` | `b7aeb8e3` | `FindAbnormalEpisodeDuration` |
+| [Find Abnormal Episode Size](../site/content/manual/find-tasks/find-abnormal-episode-size.md) | `find-abnormal-episode-size` | `3c52d11c` | `FindAbnormalEpisodeSize` |
+| [Find Audio Start Offsets](../site/content/manual/find-tasks/find-audio-start-offsets.md) | `find-audio-start-offsets` | `3fbf06e9` | `FindAudioStartOffsets` |
+| [Find Mixed Audio Language](../site/content/manual/find-tasks/find-mixed-audio-language.md) | `find-mixed-audio-language` | `e6079b05` | `FindMixedAudioLanguage` |
+| [Find Mixed Release Groups](../site/content/manual/find-tasks/find-mixed-release-groups.md) | `find-mixed-release-groups` | `7d7227cb` | `FindMixedReleaseGroups` |
+| [Find Mixed Resolution](../site/content/manual/find-tasks/find-mixed-resolution.md) | `find-mixed-resolution` | `5b39c7e4` | `FindMixedResolution` |
+| [Find Mixed Streaming Platforms](../site/content/manual/find-tasks/find-mixed-streaming-platforms.md) | `find-mixed-streaming-platforms` | `c3c0d7e8` | `FindMixedStreamingPlatforms` |
+| [Find Mixed Video Quality](../site/content/manual/find-tasks/find-mixed-video-quality.md) | `find-mixed-video-quality` | `4ae5171c` | `FindMixedVideoQuality` |
+| [Find Renamed Title Folders](../site/content/manual/find-tasks/find-renamed-title-folders.md) | `find-renamed-title-folders` | `cdcdeb71` | `TitleFolderReport` |
+| [Find Tracks Longer Than Video](../site/content/manual/find-tasks/find-tracks-longer-than-video.md) | `find-tracks-longer-than-video` | `ced1521b` | `FindTracksLongerThanVideo` |
+| [Find Untracked Episode Files](../site/content/manual/find-tasks/find-untracked-episode-files.md) | `find-untracked-episode-files` | `15b5854f` | `FindUntrackedEpisodeFiles` |
+| [Find Upgradable Format Score](../site/content/manual/find-tasks/find-upgradable-format-score.md) | `find-upgradable-format-score` | `c15d4521` | `FindUpgradableFormatScore` |
+| [Find Video Start Offsets](../site/content/manual/find-tasks/find-video-start-offsets.md) | `find-video-start-offsets` | `2e9d5a3e` | `FindVideoStartOffsets` |
+| [Fix AAC 5.1 Channel Layout](../site/content/manual/audio-tasks/fix-aac-5-1-channel-layout.md) | `fix-aac-5-1-channel-layout` | `44b898bb` | `FixIncompatibleAac` |
+| [Fix ASS Black Screen](../site/content/manual/subtitle-tasks/fix-ass-black-screen.md) | `fix-ass-black-screen` | `5eb1adbc` | `FixAssSubtitlePlayback` |
+| [Fix Audio Sync Delay](../site/content/manual/audio-tasks/fix-audio-sync-delay.md) | `fix-audio-sync-delay` | `0add3a7e` | `FixAudioDelay` |
+| [Fix Embedded Subtitles](../site/content/manual/subtitle-tasks/fix-embedded-subtitles.md) | `fix-embedded-subtitles` | `2b024fe0` | `FixEmbeddedSubtitles` |
+| [Fix IsStreamable](../site/content/manual/fix-tasks/fix-isstreamable.md) | `fix-isstreamable` | `03f0ea67` | `FixIsStreamable` |
+| [Fix Subtitle Files](../site/content/manual/subtitle-tasks/fix-subtitle-files.md) | `fix-subtitle-files` | `dca621c0` | `FixSubtitleFiles` |
+| [Import Files](../site/content/manual/manage-tasks/import-files.md) | `import-files` | `70f261a3` | `ImportFiles` |
+| [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | `join-video-parts` | `5819ec84` | `JoinVideoParts` |
+| [List Library File History](../site/content/manual/find-tasks/list-library-file-history.md) | `list-library-file-history` | `f40cb90c` | `ListLibraryFiles` |
+| [Lock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/lock-titles-and-summaries-in-plex.md) | `lock-titles-and-summaries-in-plex` | `20c92dd9` | `LockMetadataInPlex` |
+| [Move Files](../site/content/manual/manage-tasks/move-files.md) | `move-files` | `61183c70` | `MoveFiles` |
+| [Move to Trash](../site/content/manual/manage-tasks/move-to-trash.md) | `move-to-trash` | `cb0081ea` | `MoveToTrash` |
+| [Rebuild Frame Count Metadata](../site/content/manual/fix-tasks/rebuild-frame-count-metadata.md) | `rebuild-frame-count-metadata` | `229f8faa` | `RebuildFrameCountMetadata` |
+| [Rebuild Track Size Metadata](../site/content/manual/fix-tasks/rebuild-track-size-metadata.md) | `rebuild-track-size-metadata` | `aaaae92c` | `RebuildTrackSizeMetadata` |
+| [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | `remove-plexmatch-files` | `7338df0c` | `RemovePlexmatchFiles` |
+| [Remove ASS Tags from Embedded SRT](../site/content/manual/subtitle-tasks/remove-ass-tags-from-embedded-srt.md) | `remove-ass-tags-from-embedded-srt` | `f57a4307` | `RemoveAssTagsFromEmbeddedSrt` |
+| [Remove ASS Tags from SRT Files](../site/content/manual/subtitle-tasks/remove-ass-tags-from-srt-files.md) | `remove-ass-tags-from-srt-files` | `49f1f2b8` | `RemoveAssTagsFromSrtFiles` |
+| [Remove Audio in Other Languages](../site/content/manual/audio-tasks/remove-audio-in-other-languages.md) | `remove-audio-in-other-languages` | `3bb18fdb` | `RemoveNonEnglishAudio` |
+| [Remove Audio Tracks](../site/content/manual/audio-tasks/remove-audio-tracks.md) | `remove-audio-tracks` | `57ce6efd` | `RemoveAudioTracks` |
+| [Remove Image Tracks](../site/content/manual/edit-tasks/remove-image-tracks.md) | `remove-image-tracks` | `c4b90b07` | `RemoveImageTracks` |
+| [Remove Subtitle Tracks](../site/content/manual/subtitle-tasks/remove-subtitle-tracks.md) | `remove-subtitle-tracks` | `8ee24614` | `RemoveSubtitleTracks` |
+| [Remove Subtitles in Other Languages](../site/content/manual/subtitle-tasks/remove-subtitles-in-other-languages.md) | `remove-subtitles-in-other-languages` | `5cf91dee` | `RemoveNonEnglishSubtitles` |
+| [Remove Words from Track Titles](../site/content/manual/edit-tasks/remove-words-from-track-titles.md) | `remove-words-from-track-titles` | `247a092a` | `CleanTrackTitles` |
+| [Remux](../site/content/manual/convert-tasks/remux.md) | `remux` | `48523bc2` | `Remux` |
+| [Rename Files](../site/content/manual/manage-tasks/rename-files.md) | `rename-files` | `ee3206ea` | `RenameFiles` |
+| [Rename Files in Media Manager](../site/content/manual/rename-tasks/rename-files-in-media-manager.md) | `rename-files-in-media-manager` | `cff71ed8` | `RenameFilesInMediaManager` |
+| [Rename from MediaInfo](../site/content/manual/rename-tasks/rename-from-mediainfo.md) | `rename-from-mediainfo` | `fa5b0d84` | `RenameFromMediaInfo` |
+| [Rename from Template](../site/content/manual/rename-tasks/rename-from-template.md) | `rename-from-template` | `edf12298` | `RenameFromTemplate` |
+| [Rename Subtitle Files](../site/content/manual/subtitle-tasks/rename-subtitle-files.md) | `rename-subtitle-files` | `007417ad` | `RenameSubtitles` |
+| [Rename Temporary Episode Names](../site/content/manual/rename-tasks/rename-temporary-episode-names.md) | `rename-temporary-episode-names` | `b5c1ca5e` | `RenameTemporaryEpisodeNames` |
+| [Rename Title Folders to Match Media Manager](../site/content/manual/rename-tasks/rename-title-folders-to-match-media-manager.md) | `rename-title-folders-to-match-media-manager` | `79c42c09` | `SyncTitleFolderName` |
+| [Rename to Episode Order](../site/content/manual/rename-tasks/rename-to-episode-order.md) | `rename-to-episode-order` | `3b3ffe32` | `RenameToEpisodeOrder` |
+| [Repair Duration Mismatch](../site/content/manual/fix-tasks/repair-duration-mismatch.md) | `repair-duration-mismatch` | `8721b91f` | `RepairDurationMismatch` |
+| [Repair Files Missing Audio or Video](../site/content/manual/fix-tasks/repair-files-missing-audio-or-video.md) | `repair-files-missing-audio-or-video` | `0714303e` | `RepairUnreadableContainers` |
+| [Replace Special Characters in Filenames](../site/content/manual/rename-tasks/replace-special-characters-in-filenames.md) | `replace-special-characters-in-filenames` | `d40f1014` | `StripSpecialCharacters` |
+| [Retime Embedded Subtitles](../site/content/manual/subtitle-tasks/retime-embedded-subtitles.md) | `retime-embedded-subtitles` | `b3fc5052` | `SyncEmbeddedSubtitles` |
+| [Retime Subtitle Files](../site/content/manual/subtitle-tasks/retime-subtitle-files.md) | `retime-subtitle-files` | `e4fe9391` | `SyncSubtitleFiles` |
+| [Set Audio Languages in Media Manager](../site/content/manual/connection-tasks/set-audio-languages-in-media-manager.md) | `set-audio-languages-in-media-manager` | `1d5e6e3f` | `UpdateMediaManagerFileLanguages` |
+| [Shorten Long Filenames](../site/content/manual/rename-tasks/shorten-long-filenames.md) | `shorten-long-filenames` | `180674e4` | `ShortenFilenames` |
+| [Show Custom Format Score](../site/content/manual/find-tasks/show-custom-format-score.md) | `show-custom-format-score` | `4517b819` | `ShowCustomFormatScore` |
+| [Split Multi-Episode Files](../site/content/manual/manage-tasks/split-multi-episode-files.md) | `split-multi-episode-files` | `0dd0c39e` | `SplitMultiEpisodeFile` |
+| [Trim Embedded Subtitles to Video Duration](../site/content/manual/subtitle-tasks/trim-embedded-subtitles-to-video-duration.md) | `trim-embedded-subtitles-to-video-duration` | `bc92b037` | `TrimSubtitlesToVideoDuration` |
+| [Unlock Titles and Summaries in Plex](../site/content/manual/metadata-tasks/unlock-titles-and-summaries-in-plex.md) | `unlock-titles-and-summaries-in-plex` | `f716a4f8` | `UnlockMetadataInPlex` |
+| [Upload Files](../site/content/manual/manage-tasks/upload-files.md) | `upload-files` | `b985d9d8` | `UploadFiles` |
+| [Upload Subtitles](../site/content/manual/subtitle-tasks/upload-subtitles.md) | `upload-subtitles` | `8dd9d4f9` | `UploadSubtitles` |
+| [Write .plexmatch Files](../site/content/manual/metadata-tasks/write-plexmatch-files.md) | `write-plexmatch-files` | `1708a5da` | `WritePlexmatchFiles` |
+| [Write Artwork Files](../site/content/manual/metadata-tasks/write-artwork-files.md) | `write-artwork-files` | `bb911f39` | `ExportArtwork` |
+| [Write NFO Files](../site/content/manual/metadata-tasks/write-nfo-files.md) | `write-nfo-files` | `7587aec0` | `WriteNfoFiles` |
+
+### System tasks
+
+| Label | Handle | Key | Class |
+|---|---|---|---|
+| [Ask the Subtitle Manager](../site/content/manual/system-tasks/ask-the-subtitle-manager.md) | `ask-the-subtitle-manager` | `86b07fbf` | `AskSubtitleManagerSystemTask` |
+| [Back Up Database](../site/content/manual/system-tasks/back-up-database.md) | `back-up-database` | `8edff3d9` | `BackUpDatabaseSystemTask` |
+| [Change Media Location](../site/content/manual/system-tasks/change-media-location.md) | `change-media-location` | `f728f9a2` | `ChangeMediaLocationSystemTask` |
+| [Check for Updates](../site/content/manual/system-tasks/check-for-updates.md) | `check-for-updates` | `67c2f357` | `UpdateCheckSystemTask` |
+| [Clean Up After Media Manager Upgrades](../site/content/manual/system-tasks/clean-up-after-media-manager-upgrades.md) | `clean-up-after-media-manager-upgrades` | `82dce7a0` | `CleanUpAfterUpgradesSystemTask` |
+| [Clean Up Tabularr Data](../site/content/manual/system-tasks/clean-up-tabularr-data.md) | `clean-up-tabularr-data` | `aa11a5b7` | `FileCleanupSystemTask` |
+| [Clear Connection Data](../site/content/manual/system-tasks/clear-connection-data.md) | `clear-connection-data` | `c1ea4d0a` | `ConnectionDataClearSystemTask` |
+| [Deep Scan & Update](../site/content/manual/system-tasks/deep-scan-update.md) | `deep-scan-update` | `46b98506` | `LibraryScanSystemTask` |
+| [Delete Provider Details](../site/content/manual/system-tasks/delete-provider-details.md) | `delete-provider-details` | `5e7bdd12` | `DeleteProviderDetailsSystemTask` |
+| [Empty Trash](../site/content/manual/system-tasks/empty-trash.md) | `empty-trash` | `a7e6fd3d` | `TrashEmptySystemTask` |
+| [Export Library List](../site/content/manual/system-tasks/export-library-list.md) | `export-library-list` | `f1a3180f` | `LibraryListExportSystemTask` |
+| [Export Support Database](../site/content/manual/system-tasks/export-support-database.md) | `export-support-database` | `a7825133` | `CreateSupportExportSystemTask` |
+| [Export Support Logs](../site/content/manual/system-tasks/export-support-logs.md) | `export-support-logs` | `d1f1d7e4` | `SupportLogsExportSystemTask` |
+| [Export Table View as CSV](../site/content/manual/export-tasks/export-table-view-as-csv.md) | `export-table-view-as-csv` | `09d9afa7` | `ExportAsCsvSystemTask` |
+| [Find Unrecorded Trash Files](../site/content/manual/system-tasks/find-unrecorded-trash-files.md) | `find-unrecorded-trash-files` | `ee46c31f` | `FindUnrecordedTrashSystemTask` |
+| [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) | `finish-media-server-reads` | `aaae34bd` | `FinishMediaServerReadsSystemTask` |
+| [Finish Restores](../site/content/manual/system-tasks/finish-restores.md) | `finish-restores` | `8e1ef84d` | `FinishRestoresSystemTask` |
+| [Get Latest from All Emby Libraries](../site/content/manual/system-tasks/get-latest-from-all-emby-libraries.md) | `get-latest-from-all-emby-libraries` | `17fdcb5c` | `MediaServerSyncSystemTask` |
+| [Get Latest from All Jellyfin Libraries](../site/content/manual/system-tasks/get-latest-from-all-jellyfin-libraries.md) | `get-latest-from-all-jellyfin-libraries` | `506e6fc9` | `MediaServerSyncSystemTask` |
+| [Get Latest from All Plex Libraries](../site/content/manual/system-tasks/get-latest-from-all-plex-libraries.md) | `get-latest-from-all-plex-libraries` | `e2c0a608` | `MediaServerSyncSystemTask` |
+| [Get Latest from Emby](../site/content/manual/system-tasks/get-latest-from-emby.md) | `get-latest-from-emby` | `b299c95a` | `LibraryScanSystemTask` |
+| [Get Latest from Jellyfin](../site/content/manual/system-tasks/get-latest-from-jellyfin.md) | `get-latest-from-jellyfin` | `73a56416` | `LibraryScanSystemTask` |
+| [Get Latest from Media Managers](../site/content/manual/system-tasks/get-latest-from-media-managers.md) | `get-latest-from-media-managers` | `0a44d5f0` | `LibraryScanSystemTask` |
+| [Get Latest from NFO Files](../site/content/manual/system-tasks/get-latest-from-nfo-files.md) | `get-latest-from-nfo-files` | `7c1de84a` | `LibraryScanSystemTask` |
+| [Get Latest from Plex](../site/content/manual/system-tasks/get-latest-from-plex.md) | `get-latest-from-plex` | `035ebe58` | `LibraryScanSystemTask` |
+| [Get Latest from TMDB](../site/content/manual/system-tasks/get-latest-from-tmdb.md) | `get-latest-from-tmdb` | `2522e26c` | `LibraryScanSystemTask` |
+| [Get Latest from TVDB](../site/content/manual/system-tasks/get-latest-from-tvdb.md) | `get-latest-from-tvdb` | `92a9f0b3` | `LibraryScanSystemTask` |
+| [Get Recent Changes from Managers and Servers](../site/content/manual/system-tasks/get-recent-changes-from-managers-and-servers.md) | `get-recent-changes-from-managers-and-servers` | `8f33f57a` | `RecentChangesSyncSystemTask` |
+| [Get Recent Changes from Metadata Providers](../site/content/manual/system-tasks/get-recent-changes-from-metadata-providers.md) | `get-recent-changes-from-metadata-providers` | `dd26fdf5` | `LibraryScanSystemTask` |
+| [Install External Tools](../site/content/manual/system-tasks/install-external-tools.md) | `install-external-tools` | `34c8eda0` | `InstallExternalToolsSystemTask` |
+| [Install Update](../site/content/manual/system-tasks/install-update.md) | `install-update` | `a41edb3f` | `InstallUpdateSystemTask` |
+| [Keep as One Title](../site/content/manual/system-tasks/keep-as-one-title.md) | `keep-as-one-title` | `7c4ee5d0` | `KeepAsOneTitleSystemTask` |
+| [Library Scan](../site/content/manual/system-tasks/library-scan.md) | `library-scan` | `bb3ab062` | `LibraryScanSystemTask` |
+| [Mark New Subtitles as Checked](../site/content/manual/system-tasks/mark-new-subtitles-as-checked.md) | `mark-new-subtitles-as-checked` | `d6082dac` | `MarkNewSubtitlesCheckedSystemTask` |
+| [Matcher Calibration](../site/content/manual/system-tasks/matcher-calibration.md) | `matcher-calibration` | `afd4e3e8` | `MatcherCalibrationSystemTask` |
+| [Measure Folder Sizes](../site/content/manual/system-tasks/measure-folder-sizes.md) | `measure-folder-sizes` | `82ba9f5d` | `MeasureFolderSizesSystemTask` |
+| [Optimize Databases](../site/content/manual/system-tasks/optimize-databases.md) | `optimize-databases` | `a5f0a296` | `DatabaseOptimizeSystemTask` |
+| [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md) | `prune-history-and-logs` | `748b6b6d` | `PruneHistoryAndLogsSystemTask` |
+| [Re-read Absolute Numbers](../site/content/manual/system-tasks/re-read-absolute-numbers.md) | `re-read-absolute-numbers` | `0f412423` | `LibraryScanSystemTask` |
+| [Re-read MediaInfo](../site/content/manual/system-tasks/re-read-mediainfo.md) | `re-read-mediainfo` | `3dd385ff` | `RereadMediaInfoSystemTask` |
+| [Re-read Release Facts](../site/content/manual/system-tasks/re-read-release-facts.md) | `re-read-release-facts` | `05b7ea32` | `RereadReleaseFactsSystemTask` |
+| [Read Detailed MediaInfo](../site/content/manual/system-tasks/read-detailed-mediainfo.md) | `read-detailed-mediainfo` | `344efb6d` | `ReadDetailedMediaInfoSystemTask` |
+| [Read Missing MediaInfo](../site/content/manual/system-tasks/read-missing-mediainfo.md) | `read-missing-mediainfo` | `a3596770` | `MediaInfoSyncSystemTask` |
+| [Rebuild Music Credits](../site/content/manual/system-tasks/rebuild-music-credits.md) | `rebuild-music-credits` | `e6bac94b` | `RebuildMusicCreditsSystemTask` |
+| [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md) | `rebuild-title-metadata` | `ea85805a` | `RebuildTitleMetadataSystemTask` |
+| [Record Trash Drives](../site/content/manual/system-tasks/record-trash-drives.md) | `record-trash-drives` | `07c478db` | `FindTrashFoldersSystemTask` |
+| [Record Trash Moves](../site/content/manual/system-tasks/record-trash-moves.md) | `record-trash-moves` | `54415b89` | `RecordTrashMovesSystemTask` |
+| [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md) | `restore-backup-copy` | `7a631241` | `BackupCopyRestoreSystemTask` |
+| [Restore File Version](../site/content/manual/system-tasks/restore-file-version.md) | `restore-file-version` | `397a792f` | `FileRestoreSystemTask` |
+| [Restore Watch History](../site/content/manual/system-tasks/restore-watch-history.md) | `restore-watch-history` | `56b77da5` | `WatchHistoryRestoreSystemTask` |
+| [Restore Watch History After Renames](../site/content/manual/system-tasks/restore-watch-history-after-renames.md) | `restore-watch-history-after-renames` | `6f3d725e` | `WatchPutBackSystemTask` |
+| [Save Watch History](../site/content/manual/system-tasks/save-watch-history.md) | `save-watch-history` | `eaed39c0` | `WatchHistorySaveSystemTask` |
+| [Scan & Update](../site/content/manual/system-tasks/scan-update.md) | `scan-update` | `df67aee3` | `LibraryScanSystemTask` |
+| [Set Episode Order in Plex](../site/content/manual/system-tasks/set-episode-order-in-plex.md) | `set-episode-order-in-plex` | `79e7bc1a` | `SetEpisodeOrderSystemTask` |
+| [Sync Title Tags](../site/content/manual/system-tasks/sync-title-tags.md) | `sync-title-tags` | `15411cb5` | `SyncTitleTagsSystemTask` |
+| [Update Library Statistics](../site/content/manual/system-tasks/update-library-statistics.md) | `update-library-statistics` | `02abd637` | `UpdateLibraryStatisticsSystemTask` |
+
+## Adding a new task
+
+These steps add a built-in task. A user adds a task of their own as one file in the data
+root's `tasks/` folder, which [SCRIPT_TASKS.md](SCRIPT_TASKS.md) describes. Steps 2 to 6 apply
+to a script too, except that a script cannot declare `stagesOutput`.
+
+1. Create the class in `src/Tasks/User/`, extending `AbstractBatchProcessor`, and give it a
+   `#[Task(key: …, label: …, writesFiles: …, description: …, icon: …, category: …)]`
+   attribute. That is the registration, and `TaskClassScanner` discovers it. There is no
+   factory entry to add and no registry list to append to. The class goes in the folder its
+   category names: `Find`, `Check`, `Audio`, `Export`, `Fix`, `Manage`, `Metadata`, `Rename`, `Report`,
+   `Subtitles`, or
+   `Convert`. The one `edit` task sits in `Convert` with the other container rewrites, and the
+   `connections` tasks sit in `Manage`, where they were before that category was split from it,
+   because a class file that moved would stay behind on every upgraded install. A new category
+   takes its place in `TaskCategories::ORDER`, which every list of categories follows.
+   `UserTaskFolderTest` holds the map. The label names no product, which
+   `TaskLabelNamesAProductTest` checks.
+
+   The key is the task's permanent identity, and nobody edits it. Run
+   `php tools/new-task-key.php "<label>"`, which records a fresh key in
+   `tools/task-keys.json` and prints it. `TaskKeysLockTest` fails a task with no key or with
+   a key the lock never issued. Add the task's row to the tables under
+   [Task identity](#task-identity), which `TaskEngineTaskTableTest` prints when they differ.
+
+   The picker shows up to two lines of `description`. The options panel repeats the full text.
+   An optional `notice: ['message' => '…', 'type' => 'info']` adds a callout above the options.
+   Notice types are `info`, `warning`, and `danger`. The message is plain text and describes
+   a task-wide rule or consequence that the option descriptions do not cover.
+
+   `requiresOneOf: ['option_key', …]` names options of which at least one must be set.
+   Lists need a nonblank item, checkboxes must be true, numbers must be positive, and text
+   must be nonblank. Each named key belongs to `optionsSchema` and has an unset default.
+   The panel shows an info notice above the task's own notice and disables Run until a
+   named option is set. Web, API, trigger, schedule, and CLI launches enforce the same rule
+   after defaults, presets, and per-run options resolve. `keep_forced` alone does not enable
+   [Remove Subtitle Tracks](../site/content/manual/subtitle-tasks/remove-subtitle-tracks.md) because it removes nothing.
+
+2. Override `processItem(TaskRunFile $taskRunFile): Result<ProcessOutcome>`. Return a
+   `ProcessOutcome` that says what happened, with its `FileReport`, and mark a change only
+   when the task made one. [TASK_OUTCOMES.md](TASK_OUTCOMES.md) describes the resolution, the
+   effects, and the evidence a change needs, and [TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md)
+   the report every result carries. A dry run returns a would-change outcome with the report
+   a real run would write, never `Result::dryRunNoOp()`.
+
+   Declare the result profile and its words on the attribute. `resultProfile` is `Mutation`
+   by default, `Metadata` with a `changeVerb` for a task whose change lands on a Servarr
+   record or a sidecar, `Finder` with `resultWords` for a finder, and `Inspection` only for a
+   task that writes nothing. Set `changeVerb` when "modified" would mislead, as on a copy,
+   move, rename, convert, or extract.
+3. Declare real options rather than baking numbers into the body, following the checklist in
+   CODING_STANDARDS "Task options". Set `mutatesFiles: true` if it writes, renames, or
+   deletes the file in place, and have its `processItem()` call `claimFileForMutation()` once
+   it has decided a change will happen.
+4. Declare `writesFiles`. It is required and has no default: true when the task can create,
+   change, move, or delete a file that is not inside one of the app's own directories, and
+   false for a finder, an analyzer, or a task whose whole output is metadata. It is not
+   `mutatesFiles`, which is the per-file concurrency classification and is false for Copy
+   Files and [Extract Subtitles](../site/content/manual/subtitle-tasks/extract-subtitles.md), both of which write beside the user's media.
+   `TaskWritesFilesInventoryTest` fails the build on a task that leaves it out, and
+   [LIBRARY_ACCESS.md](LIBRARY_ACCESS.md) is what reads it.
+   Declare `schedulable` too, which also has no default. It is `Schedulable::Yes` when a
+   schedule may run the task again and again, and the case that says why not otherwise, as
+   [Scheduling a task](#scheduling-a-task) describes. `TaskScheduleInventoryTest` takes the
+   new task's answer. A task that Run Task offers declares `triggerable` as well, which has no
+   default either, as [Starting a task from a trigger](#starting-a-task-from-a-trigger)
+   describes, and `TaskTriggerInventoryTest` takes that answer. A task that rewrites or renames a
+   file in place also declares `leavesDiscTreesWhole`, which `TaskDiscTreeInventoryTest`
+   checks.
+   Declare `outputIsProcessed` when the task replaces a file and has no reason of its own to
+   leave a file alone, as Remux has none. The library gives the replaced file a new row, and
+   Skip Processed Files knows a file by its row, so without it a second run takes the first
+   run's output. A staged output that a person accepts later is marked the same way, because
+   Accept Staged Output writes the row of the file it installed once the library has that row.
+   Declare `removesFiles` when the task takes its files out of the library and puts nothing made
+   from them in their place, which the Block Move to Trash safety policy refuses. A task that
+   trashes another file to take its name calls `replacementRefusal()` first.
+   `TaskRemovesFilesInventoryTest` holds both.
+   Declare what the task's label needs: `renamesOnly` for a rename, `keepsNoCopy` for an
+   in-place edit, `fileHistoryRestores` beside it when the task records its track properties
+   for File History, `changesConnectedApps` for a task that writes no file and changes a
+   connected app, `#[ChangesMediaServer]` beside `#[Task]` for the change in a media server it
+   exists to make, and `lossy` for a re-encode. [Task labels](#task-labels) lists the rules,
+   and `TaskEffectInventoryTest` takes the new task's row.
+5. Declare `requiredTools` for an external tool no file the task can take works without, so
+   a launch on a machine without it is refused before a job exists. A task with a file that
+   works without the tool, such as one with nothing to fix or one read from a stored reading,
+   declares it in `toolsFor` instead, keyed by the files that need it, such as `ToolFiles::MKV`,
+   so the task's manual page names every tool a run can reach. A file that needs a tool that
+   cannot run is skipped with `FileReport::REASON_TOOL_UNAVAILABLE`, because `CommandRunner`
+   gives the refused command the tool as its failure reason and the batch processor finds it in
+   the cause chain. A wrapper of a command's failure keeps it with `withCause()`. `TaskManualPagesTest` fails a task page that names a
+   tool its task declares neither way. Declare `stagesOutput` when the task produces a file
+   that replaces or splits the original.
+6. Emit progress through the reporter, and check `isCancelRequested()` in a long loop that
+   runs no external command.
+7. Test it. `AbstractBatchProcessor` gives dry-run for free, and a dry-run test that only
+   asserts `isNoOp()` asserts nothing. The CODING_STANDARDS trap list has the detail.
+
+## Notes
+
+- A system task of several steps declares them with `StepStages`, and the task monitor lists them. A task
+  of one step declares none, and the monitor shows its progress line and then its closing sentence.
+- The engine covers every user task, the finders included. They are ordinary engine tasks.
+- Per-run data is pruned through `tasks.prune.*` and job metadata far later through
+  `jobs.prune.*`, and the durable change log is not pruned.
+  [TASK_FILE_REPORTS.md "Retention"](TASK_FILE_REPORTS.md#retention) has the periods.
+- `php bin/run.php --list` prints every task's label, handle, and key, and the Run Task panel
+  shows the ones it can launch.

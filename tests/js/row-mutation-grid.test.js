@@ -1,0 +1,322 @@
+/**
+ * Tests for row-mutation.js on the canvas grid: which changes fetch a row, which reload the
+ * visible blocks, the flash a changed row shows, the filter match a fresh row keeps, and the
+ * selection and lane a replacement file takes over.
+ *
+ * Mirrors: web/assets/js/app/row-mutation.js
+ */
+
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {GridStore} from "../../web/assets/js/app/grid-store.js";
+
+/** @type {any} */
+let grid = null;
+/** @type {Array<(grid: any) => void>} */
+const binders = [];
+
+vi.mock("app/media-grid", () => ({
+    getMediaGrid: () => grid,
+    onMediaGrid: (/** @type {(grid: any) => void} */ bind) => {
+        binders.push(bind);
+        return () => {};
+    },
+}));
+vi.mock("app/json-request", () => ({requestJson: vi.fn()}));
+vi.mock("app/presets", () => ({collectFilterParams: () => new URLSearchParams("view=flat&sort=filename")}));
+vi.mock("app/table-layout", () => ({fetchTableIfScanningOverlayShown: () => false, fetchTableIfRowsArrivedUnderEmptyOverlay: () => false}));
+vi.mock("app/row-selection", () => ({syncMasterCheckbox: vi.fn()}));
+
+const {requestJson} = await import("app/json-request");
+const {appState} = await import("app/state");
+const {applyRowStatus, laneRowForFile, laneStateByFileId} = await import("app/row-status");
+const {carryGridFilterMatch, handleRowMutation, initGridRowMutations, refreshActiveTaskResultRows} = await import("app/row-mutation");
+
+/**
+ * A grid of rows 1000 and up, of which `visible` from the top are on screen.
+ *
+ * @param {number} total
+ * @param {number} visible
+ */
+function fakeGrid(total, visible) {
+    const rows = Array.from({length: total}, (_, index) => ({id: 1000 + index, kind: "file", attrs: {}, cells: []}));
+    /** @type {Array<(rows: any[]) => void>} */
+    const rowHandlers = [];
+    return {
+        rows,
+        rowHandlers,
+        focusedId: null,
+        store: new GridStore(() => {}),
+        visibleRange: () => ({first: 0, count: visible}),
+        rowAt: (/** @type {number} */ index) => rows[index] ?? null,
+        indexOfId: (/** @type {number | string} */ id) => rows.findIndex((row) => String(row.id) === String(id)),
+        *heldRows() {
+            yield* rows;
+        },
+        reload: vi.fn(),
+        refreshRows: vi.fn(),
+        replaceRow: vi.fn((/** @type {any} */ row) => {
+            const index = rows.findIndex((held) => held.id === row.id);
+            rows[index] = row;
+            return index >= 0;
+        }),
+        onRows(/** @type {(rows: any[]) => void} */ handler) {
+            rowHandlers.push(handler);
+            return () => {};
+        },
+    };
+}
+
+/** @param {number} id @param {Record<string, unknown>} [attrs] */
+const answer = (id, attrs = {}) => ({ok: true, status: 200, message: "", data: {ok: true, data: {id, row: {id, kind: "file", attrs, cells: ["fresh"]}}}});
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(requestJson).mockReset();
+    appState.selectedRowIds.clear();
+    appState.selectedFileIdToPath.clear();
+    laneStateByFileId.clear();
+    document.body.innerHTML = "";
+});
+
+afterEach(() => {
+    grid = null;
+    vi.useRealTimers();
+});
+
+describe("live updates on the grid", () => {
+    it("fetches a changed row on screen, swaps it in and flashes it", async () => {
+        grid = fakeGrid(100, 20);
+        vi.mocked(requestJson).mockResolvedValue(answer(1003));
+        handleRowMutation({action: "replace", media_file_id: 1003, media_file_ids: [], old_media_file_id: null});
+        expect(requestJson).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(150);
+
+        expect(vi.mocked(requestJson).mock.calls[0][0]).toBe("/ui/media/rows/1003?view=flat&sort=filename");
+        expect(grid.rows[3].cells).toEqual(["fresh"]);
+        expect(grid.store.get(1003).flashAt).toBeGreaterThan(0);
+        expect(grid.reload).not.toHaveBeenCalled();
+    });
+
+    it("refreshes a held row off screen without fetching it, and ignores a row it does not hold", async () => {
+        grid = fakeGrid(100, 20);
+        handleRowMutation({action: "replace", media_file_id: 1050, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "replace", media_file_id: 9999, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(requestJson).not.toHaveBeenCalled();
+        expect(grid.refreshRows).toHaveBeenCalledWith([1050]);
+    });
+
+    it("reloads once for a burst of rows on screen, and flashes them as they arrive", async () => {
+        grid = fakeGrid(4000, 30);
+        for (let id = 1000; id < 1300; id++) {
+            handleRowMutation({action: "replace", media_file_id: id, media_file_ids: [], old_media_file_id: null});
+        }
+        await vi.advanceTimersByTimeAsync(150);
+        expect(requestJson).not.toHaveBeenCalled();
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+
+        initGridRowMutations();
+        binders.forEach((bind) => bind(grid));
+        grid.rowHandlers.forEach((/** @type {(rows: any[]) => void} */ handler) => handler(grid.rows.slice(0, 40)));
+        expect(grid.store.get(1005).flashAt).toBeGreaterThan(0);
+        expect(grid.store.get(1035).flashAt).toBeUndefined();
+    });
+
+    /** A scan past its per-file threshold refreshes thousands of rows with one event. */
+    it("refreshes the rows a bulk update names, on screen and held, and gives no row a task state", async () => {
+        grid = fakeGrid(100, 20);
+        applyRowStatus(/** @type {any} */ (laneRowForFile(1004)), "42", "updated", {label: "Extract Audio"});
+        vi.mocked(requestJson).mockImplementation(async (url) => answer(Number(String(url).split("/").pop()?.split("?")[0])));
+        handleRowMutation({action: "replace_many", media_file_id: 0, media_file_ids: [1003, 1004, 1050, 9999], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+
+        expect(vi.mocked(requestJson).mock.calls.map(([url]) => url)).toEqual(["/ui/media/rows/1003?view=flat&sort=filename", "/ui/media/rows/1004?view=flat&sort=filename"]);
+        expect([grid.rows[3].cells, grid.rows[4].cells]).toEqual([["fresh"], ["fresh"]]);
+        expect(grid.refreshRows).toHaveBeenCalledWith([1050]);
+        expect([1003, 1004, 1050].map((id) => grid.store.get(id).lane ?? null)).toEqual([null, "updated", null]);
+        expect(grid.store.get(1004)).toMatchObject({taskJobId: "42", taskLabel: "Extract Audio"});
+    });
+
+    it("reloads once for a bulk update of many rows on screen", async () => {
+        grid = fakeGrid(100, 20);
+        handleRowMutation({action: "replace_many", media_file_id: 0, media_file_ids: grid.rows.map((/** @type {any} */ row) => row.id), old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(requestJson).not.toHaveBeenCalled();
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("reloads for rows that come or go, keeping a context menu's row in place", async () => {
+        grid = fakeGrid(100, 20);
+        grid.focusedId = "1004";
+        document.body.innerHTML = "<div class=\"ctx-menu\"></div>";
+        handleRowMutation({action: "insert", media_file_id: 2000, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "remove", media_file_id: 1001, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+        expect(grid.reload).toHaveBeenCalledWith({anchor: "1004"});
+    });
+
+    /** A scan past its per-file threshold announces the files it adds thousands at a time. */
+    it("reloads once for a batch of added rows, and flashes the ones that arrive", async () => {
+        grid = fakeGrid(100, 20);
+        const added = Array.from({length: 5000}, (_, index) => 1000 + index);
+        handleRowMutation({action: "insert_many", media_file_id: 0, media_file_ids: added, old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(requestJson).not.toHaveBeenCalled();
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+
+        initGridRowMutations();
+        binders.forEach((bind) => bind(grid));
+        grid.rowHandlers.forEach((/** @type {(rows: any[]) => void} */ handler) => handler(grid.rows.slice(0, 40)));
+        expect(grid.store.get(1005).flashAt).toBeGreaterThan(0);
+    });
+
+    it("moves the selection and the lane to the file that replaced a selected one", async () => {
+        grid = fakeGrid(100, 20);
+        appState.selectedRowIds.add(1002);
+        laneStateByFileId.set("1002", {status: "updated", jobId: "5", label: "Edit Tracks", reason: ""});
+        handleRowMutation({action: "add_remove", media_file_id: 3000, media_file_ids: [], old_media_file_id: 1002});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(appState.selectedRowIds.has(3000)).toBe(true);
+        expect(appState.selectedRowIds.has(1002)).toBe(false);
+        expect(grid.store.get(3000).lane).toBe("updated");
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("reloads when a fetched row is gone or its filter match changed", async () => {
+        grid = fakeGrid(100, 20);
+        grid.rows[2].attrs = {filter_match: true};
+        vi.mocked(requestJson)
+            .mockResolvedValueOnce({ok: true, status: 200, message: "", data: {ok: true, data: {id: 1001, row: null}}})
+            .mockResolvedValueOnce(answer(1002, {filter_match: false}));
+        handleRowMutation({action: "replace", media_file_id: 1001, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "replace", media_file_id: 1002, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.replaceRow).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a row the request could not load", async () => {
+        grid = fakeGrid(100, 20);
+        vi.mocked(requestJson).mockResolvedValue({ok: false, status: 500, message: "failed", data: null});
+        handleRowMutation({action: "replace", media_file_id: 1003, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(300);
+        expect(grid.replaceRow).not.toHaveBeenCalled();
+        expect(grid.reload).not.toHaveBeenCalled();
+    });
+
+    it("asks for at most four rows at once", async () => {
+        grid = fakeGrid(100, 20);
+        /** @type {Array<() => void>} */
+        const answers = [];
+        vi.mocked(requestJson).mockImplementation((url) => new Promise((done) => {
+            const id = Number(String(url).split("/").pop()?.split("?")[0]);
+            answers.push(() => done(answer(id)));
+        }));
+        for (let id = 1000; id < 1006; id++) {
+            handleRowMutation({action: "replace", media_file_id: id, media_file_ids: [], old_media_file_id: null});
+        }
+        await vi.advanceTimersByTimeAsync(150);
+        expect(requestJson).toHaveBeenCalledTimes(4);
+        answers[0]();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(requestJson).toHaveBeenCalledTimes(5);
+        answers.slice(1).forEach((done) => done());
+        await vi.advanceTimersByTimeAsync(0);
+        answers.slice(5).forEach((done) => done());
+        await vi.advanceTimersByTimeAsync(0);
+    });
+
+    it("gives a row request a deadline, so one that never answers frees its place", async () => {
+        grid = fakeGrid(100, 20);
+        /** @type {AbortSignal[]} */
+        const signals = [];
+        vi.mocked(requestJson).mockImplementation((url, options) => new Promise((done) => {
+            signals.push(/** @type {AbortSignal} */ (options?.signal));
+            options?.signal?.addEventListener("abort", () => done({ok: false, status: 0, message: "aborted", data: null}));
+        }));
+        handleRowMutation({action: "replace", media_file_id: 1003, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(signals[0].aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(45000);
+        expect(signals[0].aborted).toBe(true);
+    });
+});
+
+describe("carryGridFilterMatch()", () => {
+    /** @param {Record<string, unknown>} attrs */
+    const row = (attrs) => ({id: 1, kind: /** @type {"file"} */ ("file"), attrs, cells: []});
+
+    it("keeps the old mark when the fresh row has none", () => {
+        const fresh = row({filter_match: null});
+        expect(carryGridFilterMatch(row({filter_match: true}), fresh)).toBe(0);
+        expect(fresh.attrs.filter_match).toBe(true);
+    });
+
+    it("marks a row that matched and no longer does, and counts one match fewer", () => {
+        const fresh = row({filter_match: false});
+        expect(carryGridFilterMatch(row({filter_match: true}), fresh)).toBe(-1);
+        expect(fresh.attrs.filter_stopped).toBe(true);
+    });
+
+    it("leaves a row no filter judges alone", () => {
+        expect(carryGridFilterMatch(row({}), row({filter_match: true}))).toBe(0);
+    });
+});
+
+describe("a task result view on the grid", () => {
+    it("refreshes the held rows of the run it shows, and nothing for another run", async () => {
+        grid = fakeGrid(100, 20);
+        document.body.innerHTML = "<input id=\"task-result-job-id\" value=\"46\">";
+        vi.mocked(requestJson).mockImplementation((url) => Promise.resolve(answer(Number(String(url).split("/").pop()?.split("?")[0]))));
+
+        expect(refreshActiveTaskResultRows(47, [1001])).toBe(0);
+        expect(refreshActiveTaskResultRows(46, [1001, 1002, 9999])).toBe(2);
+        await vi.advanceTimersByTimeAsync(150);
+        expect(vi.mocked(requestJson).mock.calls.map(([url]) => String(url).split("?")[0])).toEqual(["/ui/media/rows/1001", "/ui/media/rows/1002"]);
+        expect(grid.rows[1].cells).toEqual(["fresh"]);
+    });
+});
+
+describe("live updates on a list grid", () => {
+    /** A tree view's list grid, whose holder lists its rows again itself. */
+    function listGrid() {
+        const fake = /** @type {any} */ (fakeGrid(30, 20));
+        fake.listMode = true;
+        return fake;
+    }
+
+    it("hands the changed rows to the list's holder and fetches none of them", async () => {
+        grid = listGrid();
+        handleRowMutation({action: "replace", media_file_id: 1003, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "replace", media_file_id: 1025, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "replace", media_file_id: 9999, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+
+        expect(requestJson).not.toHaveBeenCalled();
+        expect(grid.replaceRow).not.toHaveBeenCalled();
+        expect(grid.refreshRows).toHaveBeenCalledTimes(1);
+        expect(grid.refreshRows.mock.calls[0][0].map(String).sort()).toEqual(["1003", "1025"]);
+        expect(grid.reload).not.toHaveBeenCalled();
+
+        // The fresh copies flash as the holder hands them over.
+        initGridRowMutations();
+        binders.forEach((bind) => bind(grid));
+        grid.rowHandlers.forEach((/** @type {(rows: any[]) => void} */ handler) => handler([{id: 1003, kind: "file", attrs: {}, cells: []}]));
+        expect(grid.store.get(1003).flashAt).toBeGreaterThan(0);
+    });
+
+    it("lists a removed or replaced row's folder again, and reloads for a row that came", async () => {
+        grid = listGrid();
+        handleRowMutation({action: "remove", media_file_id: 1004, media_file_ids: [], old_media_file_id: null});
+        handleRowMutation({action: "add_remove", media_file_id: 5000, media_file_ids: [], old_media_file_id: 1005});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.refreshRows.mock.calls[0][0].map(String).sort()).toEqual(["1004", "1005"]);
+        expect(grid.reload).not.toHaveBeenCalled();
+
+        handleRowMutation({action: "insert", media_file_id: 5001, media_file_ids: [], old_media_file_id: null});
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+    });
+});

@@ -1,0 +1,269 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Core\Cache\VersionedCache;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\MediaServer\MediaServerPause;
+use App\MediaServer\ProviderSetup\ProviderPrimaryLibraries;
+use App\MediaServer\ProviderSetup\ProviderPrimaryWords;
+use App\MediaServer\WatchHistory\WatchHistoryRestorer;
+use App\MediaServer\WatchHistory\WatchHistorySave;
+use App\MediaServer\WatchHistory\WatchHistoryServers;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MediaServer\WatchHistory\WatchRestorePreview;
+use App\MediaServer\WatchHistory\WatchRestoreReport;
+use App\MediaServer\WatchHistory\WatchRestoreRequest;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\StepStages;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * Restore Watch History: puts one save back on its media server, or says what that would change.
+ *
+ * A dry run writes nothing to the server and needs no permission. It leaves what it found in the
+ * save's folder for the dialog. What it logs is counts and account names. Who watched what is in
+ * the save alone.
+ */
+final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
+{
+    /** The save to restore, by its folder name. */
+    public const string OPTION_SAVE = 'save';
+
+    /** The accounts to restore, by the server's id. Empty restores every account of the save. */
+    public const string OPTION_ACCOUNTS = 'accounts';
+
+    /** The titles to restore, by their id in the app. Empty restores every title of the save. */
+    public const string OPTION_TITLES = 'title_ids';
+
+    /** Also clears and lowers what the save holds less of. */
+    public const string OPTION_CLEAR = 'clear';
+
+    public const string OPTION_DRY_RUN = 'dry_run';
+
+    public function __construct(
+        private WatchHistoryServers $servers,
+        private WatchHistoryStore $store,
+        private WatchHistoryRestorer $restorer,
+        private TaskDeadline $deadline,
+        private VersionedCache $cache,
+        private ResultHandler $resultHandler,
+        private MediaServerPause $pause,
+        private ProviderPrimaryLibraries $providerPrimary,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        $asked = $this->asked($context)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return Result::invalidArgumentFailure(ReaderMessage::of($asked), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $asked = $this->asked($context)->log($this->resultHandler, __METHOD__);
+        if ($asked->isFailure()) {
+            return $asked;
+        }
+        [$save, $connection, $request] = $asked->getValue();
+        $waits = $request->dryRun ? '' : $this->waitsForTheAgent($connection);
+        if ($waits !== '') {
+            return self::refused($waits);
+        }
+        $preview = new WatchRestorePreview($context->getJobId(), time(), $request);
+        // What an earlier dry run found is untrue from the first write on.
+        $this->store->dropPreview($save);
+        $withdrawn = '';
+        $steps = StepStages::declare([$request->dryRun ? 'Compare marks' : 'Restore marks'], $reporter);
+        $restored = $this->restorer->restore(
+            $save,
+            $connection,
+            $request,
+            $preview->add(...),
+            function () use ($reporter, $save, $connection, $request, &$withdrawn): bool {
+                $withdrawn = $withdrawn === '' ? $this->withdrawn($save, $connection, $request) : $withdrawn;
+
+                return $withdrawn !== '' || $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
+            },
+            static function (string $account, int $done, int $of) use ($reporter, $steps, $request): void {
+                $steps->advance($done, $of);
+                $reporter->emit(
+                    'running',
+                    $of < 1 ? 0 : (int) floor(100 * $done / $of),
+                    sprintf('%s the marks of %s: %s of %s.', $request->dryRun ? 'Comparing' : 'Restoring', $account, CountFormatter::format($done), CountFormatter::format($of)),
+                    null,
+                    'info',
+                );
+            },
+        )->log($this->resultHandler, __METHOD__);
+        if ($restored->isFailure()) {
+            return Result::runtimeFailure(ReaderMessage::of($restored))->withCategory(LogCategory::forClass(self::class));
+        }
+        $report = $restored->getValue();
+        $steps->count(self::metrics($report, $request->dryRun));
+        $steps->done(CountFormatter::withNoun(count($report->counts()), 'account', 'accounts'));
+        $stopped = $this->deadline->runLimitFailure();
+        if ($stopped !== null) {
+            return $stopped;
+        }
+        if ($request->dryRun && $withdrawn === '' && !$reporter->isCancelRequested()) {
+            $preview->finish($report);
+            $kept = $this->store->writePreview($save, $preview)->log($this->resultHandler, __METHOD__);
+            if ($kept->isFailure()) {
+                return $kept;
+            }
+        }
+        $message = self::sentence($report, $request->dryRun) . ($withdrawn === '' ? '' : ' It stopped there. ' . $withdrawn);
+
+        return Result::successWithObject(
+            new SystemTaskOutcome($message, $report->total('changed') > 0 || !$request->dryRun, $report->total('failed') > 0 || $report->unread() !== [] || $withdrawn !== ''),
+            $message,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Why a run may go no further, or '' while it may. A restore takes hours, so the connection is read
+     * again as it goes, and one that was turned off, pointed elsewhere, or no longer permits it ends the run.
+     */
+    private function withdrawn(WatchHistorySave $save, Connection $began, WatchRestoreRequest $request): string
+    {
+        $this->cache->beginRequest();
+        $now = $this->servers->find($save->connectionKey);
+
+        return match (true) {
+            $now === null || !$now->enabled => $save->connectionName . ' is off or no longer connected.',
+            [$now->address, $now->port, $now->ssl, $now->baseUrl, $now->apiKey] !== [$began->address, $began->port, $began->ssl, $began->baseUrl, $began->apiKey] => $now->name . ' was changed while it ran.',
+            !$request->dryRun && !$now->allows(ConnectionChange::WatchHistory) => ConnectionChange::WatchHistory->isOffIn($now),
+            $request->dryRun => '',
+            default => $this->pause->reasonForKey($now->id, $now->name),
+        };
+    }
+
+    /**
+     * Why a restore waits while a library's agent has Tabularr as its primary provider, or ''. Plex
+     * matches every item of such a library again when it is moved back, and a mark restored before
+     * that counts twice. The server is read here, when the run starts, and not in validate(). A
+     * read that fails says nothing about the agents, so the restore waits then too.
+     */
+    private function waitsForTheAgent(Connection $connection): string
+    {
+        $titles = $this->providerPrimary->read($connection)->log($this->resultHandler, __METHOD__);
+        $server = $connection->name !== '' ? $connection->name : $connection->id;
+        if ($titles->isFailure()) {
+            return ProviderPrimaryWords::restoreCannotTell($server, ReaderMessage::of($titles));
+        }
+
+        return $titles->getValue() !== [] ? ProviderPrimaryWords::restoreWaits($server, $titles->getValue()) : '';
+    }
+
+    /** @return list<array{label: string, value: int}> */
+    private static function metrics(WatchRestoreReport $report, bool $dryRun): array
+    {
+        $left = array_sum(array_map($report->total(...), ['played_since', 'already_more', 'outside', 'not_found']));
+
+        return [
+            ['label' => $dryRun ? 'Would Change' : 'Changed', 'value' => $report->total('changed')],
+            ['label' => 'Already So', 'value' => $report->total('same')],
+            ['label' => 'Left Alone', 'value' => $left],
+            ['label' => 'Failed', 'value' => $report->total('failed')],
+            ['label' => 'Accounts Not Read', 'value' => count($report->unread())],
+        ];
+    }
+
+    /** The closing line, which says what was left alone and names each account that could not be read. */
+    public static function sentence(WatchRestoreReport $report, bool $dryRun): string
+    {
+        $accounts = CountFormatter::withNoun(count(array_filter($report->counts(), static fn(array $counts): bool => $counts['changed'] > 0)), 'account', 'accounts');
+        $changed = $report->total('changed');
+        $sentences = [match (true) {
+            $changed === 0 => $dryRun ? 'Nothing would change.' : 'Nothing was changed.',
+            $dryRun        => sprintf('%s would change for %s.', CountFormatter::withNoun($changed, 'mark', 'marks'), $accounts),
+            default        => sprintf('Restored %s for %s.', CountFormatter::withNoun($changed, 'mark', 'marks'), $accounts),
+        }];
+        foreach ([
+            ['same', 'mark is already so.', 'marks are already so.'],
+            ['played_since', 'mark was played since the save and left alone.', 'marks were played since the save and left alone.'],
+            ['already_more', 'mark was left alone, because the server holds more.', 'marks were left alone, because the server holds more.'],
+            ['outside', 'mark was left alone, because the change would reach a library the save does not hold.', 'marks were left alone, because the changes would reach a library the save does not hold.'],
+            ['not_found', 'mark was left out, because its file was not found or holds another episode.', 'marks were left out, because their files were not found or hold other episodes.'],
+            ['failed', 'mark was not changed, because the server did not take it.', 'marks were not changed, because the server did not take them.'],
+        ] as [$what, $one, $many]) {
+            $count = $report->total($what);
+            if ($count > 0) {
+                $sentences[] = CountFormatter::withNoun($count, $one, $many);
+            }
+        }
+        foreach ($report->unread() as $account) {
+            $sentences[] = sprintf('%s was not restored. %s', $account->name, $account->reason);
+        }
+
+        return implode(' ', $sentences);
+    }
+
+    /** @return Result<array{WatchHistorySave, Connection, WatchRestoreRequest}> */
+    private function asked(TaskExecutionContext $context): Result
+    {
+        $config = $context->getConfig();
+        $save = $this->store->find(Cast::toString($config[self::OPTION_SAVE] ?? ''));
+        if ($save === null) {
+            return self::refused('That watch history is no longer there.');
+        }
+        $connection = $this->servers->find($save->connectionKey);
+        if ($connection === null) {
+            return self::refused($save->connectionName . ' is no longer connected, so this history has nowhere to go.');
+        }
+        if (!$connection->enabled) {
+            return self::refused(self::isOff($connection));
+        }
+        $request = new WatchRestoreRequest(
+            array_values(array_unique(Cast::toNonEmptyStringList($config[self::OPTION_ACCOUNTS] ?? null))),
+            Cast::toUniquePositiveIntList($config[self::OPTION_TITLES] ?? null),
+            Cast::toBool($config[self::OPTION_CLEAR] ?? false),
+            Cast::toBool($config[self::OPTION_DRY_RUN] ?? false),
+        );
+        if (!$request->dryRun && !$connection->allows(ConnectionChange::WatchHistory)) {
+            return self::refused(ConnectionChange::WatchHistory->isOffIn($connection));
+        }
+        $paused = $request->dryRun ? '' : $this->pause->reasonForKey($connection->id, $connection->name);
+        if ($paused !== '') {
+            return self::refused($paused);
+        }
+
+        return Result::successWithArray([$save, $connection, $request]);
+    }
+
+    /** Why nothing is asked of a connection that is off. */
+    public static function isOff(Connection $connection): string
+    {
+        return sprintf('%s is off. Turn it on in ' . SettingsPath::Connections->value . '.', $connection->name);
+    }
+
+    /** @return Result<never> */
+    private static function refused(string $message): Result
+    {
+        return Result::invalidArgumentFailure($message, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+}

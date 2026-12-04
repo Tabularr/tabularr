@@ -1,0 +1,208 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Connections\Registry\Connection;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\ListWords;
+use App\Core\Utils\ResultHandler;
+use App\MediaServer\WatchHistory\UnreadWatchAccount;
+use App\MediaServer\WatchHistory\WatchHistorySave;
+use App\MediaServer\WatchHistory\WatchHistorySaver;
+use App\MediaServer\WatchHistory\WatchHistoryServers;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Contracts\ExecutableTask;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Support\StepStages;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskDeadline;
+use Override;
+
+/**
+ * Save Watch History: reads what the accounts of each media server have watched into one save a
+ * server, and deletes the older saves past the number to keep. It changes nothing on a server.
+ *
+ * What it logs is counts and account names. Who watched what is in the save alone.
+ */
+final readonly class WatchHistorySaveSystemTask implements ExecutableTask
+{
+    /** The connections to save, by row id. Empty saves every media server. */
+    public const string OPTION_CONNECTIONS = 'connection_ids';
+
+    /**
+     * The accounts to save, by the server's id, which is no row of this installation and travels in a
+     * settings file as it is. Empty saves every account, and any other needs one connection.
+     */
+    public const string OPTION_ACCOUNTS = 'accounts';
+
+    /** How many saves of everything stay on disk for each server. 0 keeps all. */
+    public const string OPTION_KEEP = 'keep';
+
+    public function __construct(
+        private WatchHistoryServers $servers,
+        private WatchHistorySaver $saver,
+        private WatchHistoryStore $store,
+        private TaskDeadline $deadline,
+        private ResultHandler $resultHandler,
+    ) {}
+
+    /** @return Result<null> */
+    #[Override]
+    public function validate(TaskExecutionContext $context): Result
+    {
+        $servers = $this->chosen($context)->log($this->resultHandler, __METHOD__);
+        if ($servers->isFailure()) {
+            return Result::invalidArgumentFailure(ReaderMessage::of($servers), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success('Input validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<TaskOutcome|null> */
+    #[Override]
+    public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
+    {
+        $servers = $this->chosen($context)->log($this->resultHandler, __METHOD__);
+        if ($servers->isFailure()) {
+            return $servers;
+        }
+        $accountIds = self::accountIds($context);
+        $keep = max(0, Cast::toInt($context->getConfig()[self::OPTION_KEEP] ?? 0));
+        $reason = 'Save Watch History' . ($context->startedByPerson() ? '' : ', on a schedule');
+        $sentences = [];
+        $problems = [];
+        $total = count($servers->getValue());
+        $steps = StepStages::declare(array_map(static fn(Connection $connection): string => $connection->name, $servers->getValue()), $reporter);
+        $counted = ['saves' => 0, 'accounts' => 0, 'marks' => 0, 'deleted' => 0];
+        $stop = fn(): bool => $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
+        foreach ($servers->getValue() as $index => $connection) {
+            $stopped = $this->deadline->runLimitFailure();
+            if ($stopped !== null) {
+                return $stopped;
+            }
+            if ($reporter->isCancelRequested()) {
+                break;
+            }
+            $saved = $this->saver->save(
+                $connection,
+                $reason,
+                $accountIds,
+                [],
+                static function (string $account, int $done, int $of) use ($reporter, $steps, $index, $total, $connection): void {
+                    // The account's name is in the progress line alone, so the finished row holds counts.
+                    $steps->advance($done, $of, 'reading accounts');
+                    $reporter->emit('running', (int) floor(100 * ($index + $done / max(1, $of)) / $total), sprintf('Reading %s on %s.', $account, $connection->name), null, 'info');
+                },
+                $stop,
+            )->log($this->resultHandler, __METHOD__);
+            if ($saved->isFailure()) {
+                $problems[] = $connection->name . ' was not saved. ' . ReaderMessage::of($saved);
+                $steps->leftOut('Not saved: ' . rtrim(ReaderMessage::of($saved), '.'));
+                continue;
+            }
+            $sentences[] = self::sentence($saved->getValue());
+            $problems = [...$problems, ...self::unread($saved->getValue())];
+            $deleted = count($this->store->prune($connection->id, $keep));
+            if ($deleted > 0) {
+                $sentences[] = sprintf('Deleted %s.', CountFormatter::withNoun($deleted, 'older save', 'older saves'));
+            }
+            $counted = [
+                'saves' => $counted['saves'] + 1,
+                'accounts' => $counted['accounts'] + count($saved->getValue()->accounts),
+                'marks' => $counted['marks'] + $saved->getValue()->marks(),
+                'deleted' => $counted['deleted'] + $deleted,
+            ];
+            $steps->count(self::metrics($counted));
+            $steps->advance(count($saved->getValue()->accounts), count($saved->getValue()->accounts));
+            $steps->done(self::note($saved->getValue()));
+        }
+        if ($sentences === [] && $problems !== []) {
+            return Result::dependencyFailure(implode(' ', $problems))->withCategory(LogCategory::forClass(self::class));
+        }
+        $message = $sentences === [] ? 'Nothing was saved.' : implode(' ', [...$sentences, ...$problems]);
+
+        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== []), $message)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    private static function sentence(WatchHistorySave $save): string
+    {
+        return sprintf(
+            'Saved the watch history of %s: %s and %s.',
+            $save->connectionName,
+            CountFormatter::withNoun(count($save->accounts), 'account', 'accounts'),
+            CountFormatter::withNoun($save->marks(), 'mark', 'marks'),
+        );
+    }
+
+    /** What was read and saved of one server, in counts. */
+    private static function note(WatchHistorySave $save): string
+    {
+        $read = sprintf('%s, %s', CountFormatter::withNoun(count($save->accounts), 'account', 'accounts'), CountFormatter::withNoun($save->marks(), 'mark', 'marks'));
+
+        return $save->unread === [] ? $read : sprintf('%s, %s not read', $read, CountFormatter::withNoun(count($save->unread), 'account', 'accounts'));
+    }
+
+    /**
+     * @param array{saves: int, accounts: int, marks: int, deleted: int} $counted
+     * @return list<array{label: string, value: int}>
+     */
+    private static function metrics(array $counted): array
+    {
+        return [
+            ['label' => 'Saves Written', 'value' => $counted['saves']],
+            ['label' => 'Accounts', 'value' => $counted['accounts']],
+            ['label' => 'Marks', 'value' => $counted['marks']],
+            ['label' => 'Older Saves Deleted', 'value' => $counted['deleted']],
+        ];
+    }
+
+    /**
+     * The accounts that were to be read and were not. One that no run can read is in the save and on
+     * its row, and is no error of every run.
+     *
+     * @return list<string>
+     */
+    private static function unread(WatchHistorySave $save): array
+    {
+        $failed = array_values(array_filter($save->unread, static fn(UnreadWatchAccount $account): bool => $account->failed));
+
+        return $failed === [] ? [] : [sprintf(
+            '%s could not be read. %s',
+            ListWords::joined(array_map(static fn(UnreadWatchAccount $account): string => $account->name, $failed)),
+            $failed[0]->reason,
+        )];
+    }
+
+    /** @return Result<list<Connection>> */
+    private function chosen(TaskExecutionContext $context): Result
+    {
+        $servers = $this->servers->ofRows(Cast::toUniquePositiveIntList($context->getConfig()[self::OPTION_CONNECTIONS] ?? null));
+        if ($servers->isFailure()) {
+            return $servers;
+        }
+        $problem = match (true) {
+            // The same reason the Backups page gives beside Save Watch History, because a run
+            // from a schedule, a trigger, or the API is read on the Task Dashboard instead.
+            $servers->getValue() === []                                          => rtrim('No media server is connected and enabled. ' . $this->servers->unavailableReason()),
+            count($servers->getValue()) > 1 && self::accountIds($context) !== [] => 'Accounts belong to one media server, so choose that one.',
+            default                                                              => '',
+        };
+
+        return $problem === '' ? $servers : Result::invalidArgumentFailure($problem, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return list<string> */
+    private static function accountIds(TaskExecutionContext $context): array
+    {
+        return array_values(array_unique(Cast::toNonEmptyStringList($context->getConfig()[self::OPTION_ACCOUNTS] ?? null)));
+    }
+}

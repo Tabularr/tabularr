@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Files;
+
+/**
+ * What {@see WholeWordShortener} made of one name: the name that fits, or none, with the
+ * counts a report needs to say what was kept and, for a name that cannot fit, how much
+ * shorter its folders would have to be.
+ *
+ * Lengths are UTF-16 units of the client path, which is what Windows counts, and the reserve
+ * is the room kept for the longest sidecar suffix beyond the name's own extension, such as
+ * the `.en.forced` of `.en.forced.srt`.
+ */
+final readonly class WholeWordFit
+{
+    /**
+     * @param string|null $fittedName the name that fits, the current name when it already
+     *        fits, or null when no cut the rules allow fits
+     * @param bool $neverCut the name is never cut, because it is a sidecar that must keep
+     *        pairing with its video or it is not UTF-8 text
+     * @param int $titleWordsKept the words the title keeps in the fitted name, or at its
+     *        fewest when nothing fits
+     * @param int $fewestPathUnits the client path of the name with each title the rules let
+     *        be cut at its fewest words
+     * @param int $fewestNameLength that name with the room for its longest sidecar, in the
+     *        unit `$unit` names
+     * @param bool $titleInCharacters the title has no word ends, so its words are its characters
+     * @param bool $fewestWouldNotBeShorter the title has more words than the fewest, but a cut
+     *        to the fewest would not make the name shorter, so it keeps every word
+     * @param NameLengthUnit $unit the unit the folder the name is written to counts a name in
+     */
+    public function __construct(
+        public string $currentName,
+        public ?string $fittedName,
+        public bool $neverCut,
+        public bool $notUtf8,
+        public FileNameTitleKind $titleKind,
+        public int $titleWords,
+        public int $titleWordsKept,
+        public int $showWords,
+        public int $showWordsKept,
+        public int $pathLimit,
+        public int $reserveUnits,
+        public string $reserveSuffix,
+        public int $folderUnits,
+        public int $pathUnits,
+        public int $fittedPathUnits,
+        public int $fewestPathUnits,
+        public int $fewestNameLength,
+        public bool $titleInCharacters = false,
+        public bool $showInCharacters = false,
+        public bool $fewestWouldNotBeShorter = false,
+        public NameLengthUnit $unit = NameLengthUnit::Bytes,
+    ) {}
+
+    public function fits(): bool
+    {
+        return $this->fittedName !== null;
+    }
+
+    /** Whether the fitted name differs from the current one. */
+    public function shortened(): bool
+    {
+        return $this->fittedName !== null && $this->fittedName !== $this->currentName;
+    }
+
+    /** The longest client path the name may have, with room kept for its longest sidecar. */
+    public function allowedPathUnits(): int
+    {
+        return $this->pathLimit - $this->reserveUnits;
+    }
+
+    /** How many characters the folders must lose for the current name to fit whole. */
+    public function lossForWholeName(): int
+    {
+        return $this->pathUnits - $this->allowedPathUnits();
+    }
+
+    /** How many characters the folders must lose for the name at its fewest words to fit. */
+    public function lossForFewestWords(): int
+    {
+        return $this->fewestPathUnits - $this->allowedPathUnits();
+    }
+
+    /** Whether the name at its fewest words is still longer than a file name can hold, which no folder fixes. */
+    public function pastNameLimit(): bool
+    {
+        return $this->fewestNameLength > FittedFileName::MAX_LENGTH;
+    }
+
+    /** Whether the rules let the title lose any word, which a title of no more words than the fewest never does. */
+    public function titleCanBeCut(): bool
+    {
+        return !$this->neverCut && $this->titleWordsKept < $this->titleWords;
+    }
+
+    /** "word" or "character", what the title's count of words counts. */
+    public function titleUnit(): string
+    {
+        return $this->titleInCharacters ? 'character' : 'word';
+    }
+
+    /** "word" or "character", what the show's title's count of words counts. */
+    public function showUnit(): string
+    {
+        return $this->showInCharacters ? 'character' : 'word';
+    }
+}

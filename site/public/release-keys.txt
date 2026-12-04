@@ -1,0 +1,4 @@
+# Tabularr's release keys, which "ssh-keygen -Y verify" reads to check a download.
+# https://tabularr.com/guides/getting-started/check-a-download says how.
+releases@tabularr.com namespaces="tabularr-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICEAA906QZNgx2Bq8JwO97Wa3Iz9j+X0DxGzPUhpoxgv
+releases@tabularr.com namespaces="tabularr-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDNnayC9Vo/VL33mEk+5L8if7qnIod7r+Mgm8FgLIQD4

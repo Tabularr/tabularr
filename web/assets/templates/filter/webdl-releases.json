@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "WEB-DL Releases",
+  "category": "Releases",
+  "description": "Finds releases with a WEB-DL source.",
+  "keywords": ["download", "streaming", "webdl"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "source",
+        "operator": "eq",
+        "values": [
+          "webdl"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

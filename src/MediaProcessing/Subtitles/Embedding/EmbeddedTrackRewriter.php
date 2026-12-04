@@ -1,0 +1,272 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Embedding;
+
+use App\Core\Files\OutputTempPathProvider;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\UnreadSource;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayoutReader;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\PlannedTrack;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteVerifier;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackKind;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
+use App\MediaProcessing\Subtitles\SubtitleHelper;
+
+/**
+ * Rewrites chosen subtitle tracks of a video in one mux and returns the new file's temp path.
+ *
+ * Every other track is copied from the source. A changed track keeps its position, its UID
+ * and every property the change does not set. The output is read back and compared with the
+ * plan before it is returned, so a mux that dropped or reordered anything fails here rather
+ * than reaching `FileInstaller`. Matroska and the MP4 family are supported, and anything
+ * else is refused. The caller installs the output.
+ */
+class EmbeddedTrackRewriter
+{
+    private const string WRITING = 'Writing the rewritten file';
+
+    public function __construct(
+        private readonly LoggerInterface $logger,
+        private readonly ResultHandler $resultHandler,
+        private readonly CommandRunner $commandRunner,
+        private readonly OutputTempPathProvider $outputTempPaths,
+        private readonly SubtitleHelper $subtitleHelper,
+        private readonly ContainerLayoutReader $layoutReader,
+        private readonly RewriteCommandBuilder $commands,
+        private readonly RewriteVerifier $verifier,
+        private readonly UnreadSource $unreadSource,
+    ) {}
+
+    /** True when the rewrite supports the container of a file with this extension. */
+    public function supports(string $extension): bool
+    {
+        return ContainerFormat::fromExtension($extension) !== null;
+    }
+
+    /**
+     * @param list<TrackRewrite> $rewrites
+     * @return Result<string> The temp path of the rewritten file, beside the source.
+     */
+    public function rewrite(TaskRunFile $video, array $rewrites): Result
+    {
+        $sourcePath = $video->getRealPath();
+        $format = ContainerFormat::fromExtension($video->getExtension());
+        if ($format === null) {
+            return Result::invalidArgumentFailure(
+                'Subtitle tracks can be rewritten only inside MKV, MP4, M4V, and MOV files: ' . $sourcePath,
+                LogLevel::Error,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $layoutResult = $this->layoutReader->read($sourcePath, $format)->log($this->resultHandler, __METHOD__);
+        if ($layoutResult->isFailure()) {
+            return $layoutResult;
+        }
+        $layout = $layoutResult->getValue();
+
+        $refusal = $this->refusal($layout);
+        if ($refusal !== null) {
+            return Result::invalidArgumentFailure($refusal . ': ' . $sourcePath, LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $planResult = PlannedTrack::forLayout($layout, $rewrites)->log($this->resultHandler, __METHOD__);
+        if ($planResult->isFailure()) {
+            return $planResult;
+        }
+        $plan = $planResult->getValue();
+        $changed = array_filter($plan, static fn(PlannedTrack $track): bool => $track->isChanged());
+        if ($changed === []) {
+            return Result::noOp('No subtitle track changes: ' . $sourcePath);
+        }
+        foreach ($changed as $track) {
+            $missing = $this->missingContent($track);
+            if ($missing !== null) {
+                return $missing;
+            }
+        }
+
+        $tempResult = $this->outputTempPaths
+            ->forSource($sourcePath, $format === ContainerFormat::Matroska ? 'mkv' : null)
+            ->log($this->resultHandler, __METHOD__);
+        if ($tempResult->isFailure()) {
+            return Result::fileSystemFailure($tempResult->getMessage());
+        }
+        $outputPath = $tempResult->getValue();
+        $this->subtitleHelper->addTempFile($outputPath);
+
+        $this->logger->verbose('Rewriting ' . count($changed) . ' of ' . count($plan) . ' tracks...');
+        $written = $format === ContainerFormat::Matroska
+            ? $this->muxMatroska($sourcePath, $layout, $plan, $outputPath)
+            : $this->muxMp4($sourcePath, $video->getExtension(), $plan, $outputPath);
+        $written->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            $this->discard($outputPath);
+            return $written;
+        }
+
+        $proof = $this->prove($layout, $plan, $outputPath, $format)->log($this->resultHandler, __METHOD__);
+        if ($proof->isFailure()) {
+            $this->discard($outputPath);
+            return $proof;
+        }
+
+        return Result::successWithString($outputPath, 'Subtitle tracks rewritten.');
+    }
+
+    /** Why the rewrite refuses a layout, or null when it does not. */
+    private function refusal(ContainerLayout $layout): ?string
+    {
+        if ($layout->format !== ContainerFormat::Mp4) {
+            return null;
+        }
+        foreach ($layout->tracks as $track) {
+            if ($track->kind === TrackKind::Data) {
+                return 'The file carries a data stream that ffmpeg would not copy, ' . $track->describe();
+            }
+        }
+
+        return null;
+    }
+
+    /** @return Result<never>|null */
+    private function missingContent(PlannedTrack $track): ?Result
+    {
+        if (!$track->replacesContent()) {
+            return null;
+        }
+        $contentPath = (string) $track->contentPath;
+        if (!is_file(WindowsLongPath::forPhp($contentPath))) {
+            return Result::fileNotFoundFailure('Subtitle file does not exist: ' . $contentPath);
+        }
+        if (strtolower(pathinfo($contentPath, PATHINFO_EXTENSION)) === 'srt') {
+            // mkvmerge and ffmpeg both refuse an empty SRT file, and a track cleaned of every
+            // line is one.
+            $written = $this->subtitleHelper->writePlaceholderIfEmpty($contentPath)->log($this->resultHandler, __METHOD__);
+            if ($written->isFailure()) {
+                return $written;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param list<PlannedTrack> $plan
+     * @return Result<null>
+     */
+    private function muxMatroska(string $sourcePath, ContainerLayout $layout, array $plan, string $outputPath): Result
+    {
+        $trackFiles = [];
+        $result = Result::success();
+        foreach ($plan as $track) {
+            if (!$track->replacesContent()) {
+                continue;
+            }
+            $trackFile = $track->contentPath . '.track.mkv';
+            $trackFiles[$track->source->index] = $trackFile;
+            $result = $this->runTool($this->commands->matroskaTrackFile($track, $trackFile), 'Wrapping the new ' . $track->source->describe());
+            if ($result->isSuccess() && $track->source->uid !== '') {
+                $result = $this->runTool($this->commands->matroskaTrackUid($trackFile, $track->source->uid), 'Restoring the UID of ' . $track->source->describe());
+            }
+            if ($result->isFailure()) {
+                break;
+            }
+        }
+
+        if ($result->isSuccess()) {
+            $result = $this->runTool(
+                $this->commands->matroskaRemux($sourcePath, $layout, $plan, $trackFiles, $outputPath),
+                self::WRITING,
+            );
+            $result = $result->isFailure() ? $result : $this->readWhole($sourcePath, $outputPath);
+        }
+
+        foreach ($trackFiles as $trackFile) {
+            if (is_file(WindowsLongPath::forPhp($trackFile)) && !@unlink(WindowsLongPath::forPhp($trackFile))) {
+                $this->logger->warning('Could not remove a track file: ' . $trackFile, LogCategory::forClass(self::class));
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param list<PlannedTrack> $plan
+     * @return Result<null>
+     */
+    private function muxMp4(string $sourcePath, string $extension, array $plan, string $outputPath): Result
+    {
+        $muxer = (string) ContainerFormat::Mp4->ffmpegMuxer($extension);
+
+        $result = $this->runTool($this->commands->mp4Remux($sourcePath, $plan, $outputPath, $muxer), self::WRITING);
+
+        return $result->isFailure() ? $result : $this->readWhole($sourcePath, $outputPath);
+    }
+
+    /**
+     * Whether the last command read the source to its end. The tracks it copied are cut short when
+     * it did not, and the comparison with the plan counts tracks rather than what they hold.
+     *
+     * @return Result<null>
+     */
+    private function readWhole(string $sourcePath, string $outputPath): Result
+    {
+        return $this->unreadSource->failure($this->commandRunner->output(), [$sourcePath], $outputPath) ?? Result::success();
+    }
+
+    /**
+     * Runs one tool. mkvmerge's exit code for warnings already counts as success in
+     * {@see CommandRunner}. The most common warning is a subtitle file whose cues are out of
+     * order, which mkvmerge sorts.
+     *
+     * @return Result<null>
+     */
+    private function runTool(CommandLine $command, string $step): Result
+    {
+        $run = $this->commandRunner->run($command)->log($this->resultHandler, __METHOD__);
+        if ($run->isSuccess()) {
+            return Result::success();
+        }
+
+        return Result::commandFailure($step . ' failed: ' . $run->getMessage())
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * @param list<PlannedTrack> $plan
+     * @return Result<null>
+     */
+    private function prove(ContainerLayout $source, array $plan, string $outputPath, ContainerFormat $format): Result
+    {
+        if (!is_file(WindowsLongPath::forPhp($outputPath))) {
+            return Result::fileSystemFailure('The rewritten file was not written: ' . $outputPath);
+        }
+        $outputLayout = $this->layoutReader->read($outputPath, $format)->log($this->resultHandler, __METHOD__);
+        if ($outputLayout->isFailure()) {
+            return $outputLayout;
+        }
+
+        return $this->verifier->verify($source, $plan, $outputLayout->getValue());
+    }
+
+    private function discard(string $outputPath): void
+    {
+        if (is_file(WindowsLongPath::forPhp($outputPath)) && !@unlink(WindowsLongPath::forPhp($outputPath))) {
+            $this->logger->warning('Could not remove a failed rewrite output: ' . $outputPath, LogCategory::forClass(self::class));
+        }
+        $this->outputTempPaths->release($outputPath);
+    }
+}

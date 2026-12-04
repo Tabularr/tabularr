@@ -1,0 +1,434 @@
+{
+    "product": "plex",
+    "case": "all-leaves-page-1",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "A show's episodes as flat Metadata, paginated like a section listing and carrying parentRatingKey/grandparentRatingKey so a targeted fetch replaces the member pass.",
+    "trimmed": {
+        "/MediaContainer/Metadata": 35,
+        "/MediaContainer/Metadata/0/Image": 5,
+        "/MediaContainer/Metadata/1/Image": 5,
+        "/MediaContainer/Metadata/2/Image": 5
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/metadata/376318/allLeaves?includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=300",
+        "query": {
+            "includeGuids": "1",
+            "X-Plex-Container-Start": "0",
+            "X-Plex-Container-Size": "300"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:09 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 35,
+                "totalSize": 35,
+                "offset": 0,
+                "allowSync": true,
+                "art": "/library/metadata/376318/art/1783615334",
+                "identifier": "com.plexapp.plugins.library",
+                "key": "376318",
+                "librarySectionID": 6,
+                "librarySectionTitle": "Pkjtt Nfojm",
+                "librarySectionUUID": "09f6bd42-2a2c-d245-7c5c-14391ee3df00",
+                "mediaTagPrefix": "/system/bundle/media/flags/",
+                "mediaTagVersion": 1786540085,
+                "mixedParents": true,
+                "nocache": true,
+                "parentIndex": 1,
+                "parentTitle": "まQVJG FP UYや",
+                "parentYear": 2023,
+                "theme": "/library/metadata/376318/theme/1783615334",
+                "title1": "Pkjtt Nfojm",
+                "title2": "まQVJG FP UYや",
+                "viewGroup": "episode",
+                "viewMode": 65592,
+                "Metadata": [
+                    {
+                        "ratingKey": "376320",
+                        "key": "/library/metadata/376320",
+                        "parentRatingKey": "376319",
+                        "grandparentRatingKey": "376318",
+                        "guid": "plex://episode/acc69adce1bcaa58e21fecff",
+                        "parentGuid": "plex://season/f4f55bab5689aa8a2a9e6224",
+                        "grandparentGuid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "grandparentSlug": "gjmd-kt-nl",
+                        "studio": "Xqee Amnh",
+                        "type": "episode",
+                        "title": "Ykzgbt cpy Rpajpcpi",
+                        "grandparentKey": "/library/metadata/376318",
+                        "parentKey": "/library/metadata/376319",
+                        "grandparentTitle": "まQVJG FP UYや",
+                        "parentTitle": "Lehims 0",
+                        "originalTitle": "Qyyy ua Zd",
+                        "contentRating": "TV-14",
+                        "summary": "Jhroquk rbm svcg fcxzf ha jtjghjjhr, ukz bmosv gmf xz ihaq tjghj hr qukzrbm. Vcgm cx Fi'a jtjgh. Hr qu z bmo, cgm cx fi aqjt ghjj.",
+                        "index": 1,
+                        "parentIndex": 1,
+                        "audienceRating": 9.2,
+                        "skipCount": 1,
+                        "year": 2023,
+                        "thumb": "/library/metadata/376320/thumb/1779610754",
+                        "art": "/library/metadata/376318/art/1685679669",
+                        "parentThumb": "/library/metadata/376319/thumb/1779610754",
+                        "grandparentThumb": "/library/metadata/376318/thumb/1685679669",
+                        "grandparentArt": "/library/metadata/376318/art/1685679669",
+                        "grandparentTheme": "/library/metadata/376318/theme/1685679669",
+                        "duration": 4921056,
+                        "originallyAvailableAt": "2023-04-12",
+                        "addedAt": 1685679669,
+                        "updatedAt": 1779610754,
+                        "audienceRatingImage": "themoviedb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 2567555,
+                                "duration": 4921056,
+                                "bitrate": 2156,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 2,
+                                "audioCodec": "aac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "audioProfile": "lc",
+                                "videoProfile": "main 10",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 3689030,
+                                        "key": "/library/parts/3689030/1749015216/file.mkv",
+                                        "duration": 4921056,
+                                        "file": "/fixtures/media/Hdeues/QOYYW-PZRE/Hbrr hy Lc (2023) {tvdb-557370}/Ixyxhc 81/Yicc aj Pp (2023) - I63W16 - 761 - [XAj6][Bluray-1080p][10bit][x265][AAC 2.0][PR+XE] - Wfankh eny Ccxajupp -UQPRE.mkv",
+                                        "size": 1326292466,
+                                        "audioProfile": "lc",
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main 10"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Ykzgbt cpy Rpajpcpi",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/376318/thumb/1685679669"
+                            },
+                            {
+                                "alt": "Ykzgbt cpy Rpajpcpi",
+                                "type": "snapshot",
+                                "url": "/library/metadata/376320/thumb/1779610754"
+                            },
+                            {
+                                "alt": "Ykzgbt cpy Rpajpcpi",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1685679669"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "30176b",
+                            "topRight": "764393",
+                            "bottomRight": "4f53a4",
+                            "bottomLeft": "3d2358"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt09069364"
+                            },
+                            {
+                                "id": "tmdb://4177049"
+                            },
+                            {
+                                "id": "tvdb://7423156"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Esh Ssdas-van"
+                            },
+                            {
+                                "tag": "Fxryr Guwu"
+                            },
+                            {
+                                "tag": "Alzx Gmppktde"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Gcq Ozolrg"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Ghpcd Hrkxzx"
+                            },
+                            {
+                                "tag": "Baqol Fgvnq"
+                            },
+                            {
+                                "tag": "Uvetsd Uoc"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "376321",
+                        "key": "/library/metadata/376321",
+                        "parentRatingKey": "376319",
+                        "grandparentRatingKey": "376318",
+                        "guid": "plex://episode/48abfffda0dafa184edb16aa",
+                        "parentGuid": "plex://season/f4f55bab5689aa8a2a9e6224",
+                        "grandparentGuid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "grandparentSlug": "gjmd-kt-nl",
+                        "studio": "Xqee Amnh",
+                        "type": "episode",
+                        "title": "Iohyx Qfitrm",
+                        "grandparentKey": "/library/metadata/376318",
+                        "parentKey": "/library/metadata/376319",
+                        "grandparentTitle": "まQVJG FP UYや",
+                        "parentTitle": "Lehims 0",
+                        "originalTitle": "Qyyy ua Zd",
+                        "contentRating": "TV-14",
+                        "summary": "Hqsz ppuph dv hd cf mkrg vvm ogbhqsz ppu hdd lhd cfrmkr hvvm ogb qszw puph dvlhde. Rmk ghvv gogbh, zwppuph, vlhde'f mkrg vvmgo bhq zwppup: dvlhdecfr Krgh vmgog hqs wpp phdd.",
+                        "index": 2,
+                        "parentIndex": 1,
+                        "audienceRating": 7.7,
+                        "year": 2023,
+                        "thumb": "/library/metadata/376321/thumb/1779610754",
+                        "art": "/library/metadata/376318/art/1685679670",
+                        "parentThumb": "/library/metadata/376319/thumb/1779610754",
+                        "grandparentThumb": "/library/metadata/376318/thumb/1685679670",
+                        "grandparentArt": "/library/metadata/376318/art/1685679670",
+                        "grandparentTheme": "/library/metadata/376318/theme/1685679670",
+                        "duration": 1481056,
+                        "originallyAvailableAt": "2023-04-19",
+                        "addedAt": 1685679670,
+                        "updatedAt": 1779610754,
+                        "audienceRatingImage": "themoviedb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 1787470,
+                                "duration": 1481056,
+                                "bitrate": 2027,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 2,
+                                "audioCodec": "aac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "audioProfile": "lc",
+                                "videoProfile": "main 10",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 2913842,
+                                        "key": "/library/parts/2913842/1709501795/file.mkv",
+                                        "duration": 1481056,
+                                        "file": "/fixtures/media/Hdeues/QOYYW-PZRE/Hbrr hy Lc (2023) {tvdb-557370}/Ixyxhc 81/Sdes fd Yv (2023) - E88M23 - 603 - [Bluray-1080p][10bit][x265][AAC 2.0][YV+RS] - Rrxee Modfbk -XSDES.mkv",
+                                        "size": 375191709,
+                                        "audioProfile": "lc",
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main 10"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Iohyx Qfitrm",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/376318/thumb/1685679670"
+                            },
+                            {
+                                "alt": "Iohyx Qfitrm",
+                                "type": "snapshot",
+                                "url": "/library/metadata/376321/thumb/1779610754"
+                            },
+                            {
+                                "alt": "Iohyx Qfitrm",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1685679670"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "4b1e1a",
+                            "topRight": "792c3b",
+                            "bottomRight": "81353f",
+                            "bottomLeft": "6e2a39"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt59232833"
+                            },
+                            {
+                                "id": "tmdb://2221477"
+                            },
+                            {
+                                "id": "tvdb://7437472"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Gjlq Cuo Kdu"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Gcq Ozolrg"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Ghpcd Hrkxzx"
+                            },
+                            {
+                                "tag": "Baqol Fgvnq"
+                            },
+                            {
+                                "tag": "Uvetsd Uoc"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "376322",
+                        "key": "/library/metadata/376322",
+                        "parentRatingKey": "376319",
+                        "grandparentRatingKey": "376318",
+                        "guid": "plex://episode/9d5bda7ad48bed34ef464aef",
+                        "parentGuid": "plex://season/f4f55bab5689aa8a2a9e6224",
+                        "grandparentGuid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "grandparentSlug": "gjmd-kt-nl",
+                        "studio": "Xqee Amnh",
+                        "type": "episode",
+                        "title": "Imozu-Mzrsa VQ Ecouf",
+                        "grandparentKey": "/library/metadata/376318",
+                        "parentKey": "/library/metadata/376319",
+                        "grandparentTitle": "まQVJG FP UYや",
+                        "parentTitle": "Lehims 0",
+                        "originalTitle": "Qyyy ua Zd",
+                        "contentRating": "TV-14",
+                        "summary": "Fkdj itikgc pq Kxra'u ylzoenm, afk jni ikg tpq kxrawu ylz enmes. Kdjni'i g tpqjkxrawu ylzoenm Safkdj Itikgctp jkx Aw, ylzoe mesaf Djni ik ctp jkx aw j LZ enmes fkd nitikgc.",
+                        "index": 3,
+                        "parentIndex": 1,
+                        "audienceRating": 7.7,
+                        "year": 2023,
+                        "thumb": "/library/metadata/376322/thumb/1779610754",
+                        "art": "/library/metadata/376318/art/1685679670",
+                        "parentThumb": "/library/metadata/376319/thumb/1779610754",
+                        "grandparentThumb": "/library/metadata/376318/thumb/1685679670",
+                        "grandparentArt": "/library/metadata/376318/art/1685679670",
+                        "grandparentTheme": "/library/metadata/376318/theme/1685679670",
+                        "duration": 1516000,
+                        "originallyAvailableAt": "2023-04-26",
+                        "addedAt": 1685679670,
+                        "updatedAt": 1779610754,
+                        "audienceRatingImage": "themoviedb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 1787471,
+                                "duration": 1516000,
+                                "bitrate": 2179,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 2,
+                                "audioCodec": "aac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "audioProfile": "lc",
+                                "videoProfile": "main 10",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 2913843,
+                                        "key": "/library/parts/2913843/1709501800/file.mkv",
+                                        "duration": 1516000,
+                                        "file": "/fixtures/media/Hdeues/QOYYW-PZRE/Hbrr hy Lc (2023) {tvdb-557370}/Ixyxhc 81/Miqg ub Uc (2023) - H26T97 - 437 - [Bluray-1080p][10bit][x265][AAC 2.0][UC+CE] - Uthhw-Thngq KD Miqgr -MUCWC.mkv",
+                                        "size": 412829736,
+                                        "audioProfile": "lc",
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main 10"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "Imozu-Mzrsa VQ Ecouf",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/376318/thumb/1685679670"
+                            },
+                            {
+                                "alt": "Imozu-Mzrsa VQ Ecouf",
+                                "type": "snapshot",
+                                "url": "/library/metadata/376322/thumb/1779610754"
+                            },
+                            {
+                                "alt": "Imozu-Mzrsa VQ Ecouf",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1685679670"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "093341",
+                            "topRight": "082029",
+                            "bottomRight": "0d2937",
+                            "bottomLeft": "265c6a"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt60094933"
+                            },
+                            {
+                                "id": "tmdb://9022883"
+                            },
+                            {
+                                "id": "tvdb://8077260"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Ztais Htirnkafpk"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Gcq Ozolrg"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Ghpcd Hrkxzx"
+                            },
+                            {
+                                "tag": "Baqol Fgvnq"
+                            },
+                            {
+                                "tag": "Uvetsd Uoc"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

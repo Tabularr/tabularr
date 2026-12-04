@@ -1,0 +1,275 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\User\Metadata;
+
+use App\Config\Config;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\Library\Paths\TitlePathResolver;
+use App\MediaManager\PlexmatchWarnings;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaServer\Plexmatch\PlexmatchDisk;
+use App\MediaServer\Plexmatch\PlexmatchRefusal;
+use App\MediaServer\Plexmatch\PlexmatchResult;
+use App\MediaServer\Plexmatch\PlexmatchResultKind;
+use App\MediaServer\Plexmatch\PlexmatchRun;
+use App\MediaServer\Plexmatch\PlexmatchRunFactory;
+use App\MediaServer\Plexmatch\PlexmatchRunOptions;
+use App\MediaServer\Plexmatch\PlexmatchText;
+use App\Tasks\Batch\Contracts\NamesRowSubjectInterface;
+use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
+use App\Tasks\Batch\Models\BatchMode;
+use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\MetadataChangeFact;
+use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipReason;
+use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\Execution\TaskRunOptions;
+
+/**
+ * What the two `.plexmatch` tasks share: one row for each series, its options, and its reasons.
+ *
+ * The run is made once its files are known, because one save of the watch history holds every
+ * series of it.
+ */
+abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements NarrowsFoundFilesInterface, NamesRowSubjectInterface
+{
+    public const string OPTION_SAVE = 'save_watch_history';
+    public const string OPTION_REFRESH = 'refresh_in_plex';
+
+    public const bool DEFAULT_SAVE = true;
+    public const bool DEFAULT_REFRESH = true;
+
+    /** What both tasks may lose, over their options. */
+    protected const array NOTICE = [
+        'message' => 'Episodes that move to another season or number in Plex lose the posters and locks set on them by hand.',
+        'type'    => 'warning',
+    ];
+
+    #[SkipReason(when: 'The file belongs to no series of the library, or lies outside its title folder.')]
+    private const string NOT_SERIES = 'The file belongs to no series';
+
+    #[SkipReason(when: 'No enabled Plex connection holds the series, as of its last sync.', blocked: true)]
+    private const string NOT_IN_PLEX = 'No Plex library holds the series';
+
+    #[SkipReason(when: 'A Plex library that holds the series uses an agent that reads NFO files. Plex does not read the NFO file of a video a line names.', blocked: true)]
+    private const string READS_NFO = 'Its Plex library reads NFO files, which a .plexmatch turns off';
+
+    #[SkipReason(when: 'Every file stands at its own number in the order Plex shows the series in, so no file needs a line.')]
+    private const string ORDER_FITS = 'No .plexmatch file was written. Every file fits {order}, the order Plex uses';
+
+    #[SkipReason(when: 'Plex lists another order that fits every file. Setting it in Plex writes nothing beside the media. TVDB\'s order counts only for a series that ended.')]
+    private const string ANOTHER_ORDER_FITS = 'Plex lists {order}, which fits every file';
+
+    #[SkipReason(when: 'Plex shows the series in an order that is not TMDB\'s, and a line holds TMDB\'s numbers. Set The Movie Database, or one of its groups, on the series in Plex first.', blocked: true)]
+    private const string NOT_TMDB_ORDER = 'Plex shows the series in {order}, which is not an order of TMDB\'s';
+
+    #[SkipReason(when: 'Two Plex libraries that hold the series show it in different orders, and one file cannot say both numbers.', blocked: true)]
+    private const string ORDERS_DIFFER = 'Its Plex libraries show it in different orders';
+
+    #[SkipReason(when: 'The files are not counted in every order Plex lists, because TMDB\'s orders were not fetched since.', blocked: true)]
+    private const string ORDERS_UNREAD = 'The files are not compared with every order Plex lists';
+
+    #[SkipReason(when: 'No file has a sure episode at another number, so a file would hold no line. The details say why.')]
+    private const string NO_LINES = 'No file gets a line';
+
+    #[SkipReason(when: 'The file holds something other than what Tabularr wrote, such as a line added by hand or by Sonarr, and stays as it is.', blocked: true)]
+    private const string SOMEONE_ELSES = 'Its .plexmatch was written by someone else';
+
+    #[SkipReason(when: '*Keep Watch History* is on, and the Plex connection does not permit writing watch history, so nothing could be put back.', blocked: true)]
+    private const string WATCH_HISTORY_NOT_ALLOWED = "Allow Writing Watch History is off in Tabularr's {server} connection";
+
+    #[SkipReason(when: 'Set Episode Order in Plex, Rename to Episode Order, or the other .plexmatch task works on the series, or its watch history is being put back. Which one follows the reason.', blocked: true)]
+    private const string BUSY = 'Another task is working on the series';
+
+    #[SkipReason(when: 'The file Tabularr wrote holds these lines already.')]
+    private const string CURRENT = 'Its .plexmatch holds these lines already';
+
+    #[SkipReason(when: 'Tabularr wrote no .plexmatch for the series.')]
+    private const string NONE_WRITTEN = 'Tabularr wrote no .plexmatch here';
+
+    #[SkipReason(when: 'An earlier run emptied the file, and only a run with *Refresh Series in Plex* on sees Plex read it and then deletes it. Plex keeps what a file deleted before that said.')]
+    private const string WAITS_FOR_A_REFRESH = 'Its .plexmatch is empty and waits for a run that refreshes Plex';
+
+    private ?PlexmatchRun $run = null;
+
+    /** @var list<string> the title folders of this run */
+    private array $titlePaths = [];
+
+    /** @var array<string, list<string>> the files a run names, by title folder, such as those a media manager just imported */
+    protected array $namedFiles = [];
+
+    /** @var list<string>|null what the media managers do to the files, read once in a run */
+    private ?array $warnings = null;
+
+    public function __construct(
+        Config $config,
+        LoggerInterface $logger,
+        ResultHandler $resultHandler,
+        private readonly TitlePathResolver $titlePathResolver,
+        private readonly PlexmatchRunFactory $runs,
+        private readonly PlexmatchWarnings $plexmatchWarnings,
+        private readonly TaskRunOptions $taskRunOptions,
+    ) {
+        parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /** What this task does to one series. */
+    abstract protected function processSeries(PlexmatchRun $run, string $titlePath, TaskRunFile $taskRunFile): PlexmatchResult;
+
+    /** Why its save of watch history was made, as the list of saves says it. */
+    abstract protected function saveReason(): string;
+
+    #[\Override]
+    public function getDefaultBatchMode(): string
+    {
+        return BatchMode::TITLE;
+    }
+
+    /** One file for each title folder, which stands for the series. */
+    #[\Override]
+    public function narrowFoundFiles(array $files): array
+    {
+        $this->run = null;
+        $this->warnings = null;
+        $first = [];
+        $this->namedFiles = [];
+        $named = $this->runOptions->getFiles() !== [];
+        foreach ($files as $file) {
+            $titlePath = $this->titlePathResolver->getTitlePath($file);
+            if ($named && $titlePath !== '') {
+                $this->namedFiles[$titlePath][] = $file;
+            }
+            $first[$titlePath === '' ? $file : $titlePath] ??= $file;
+        }
+        $this->titlePaths = array_values(array_filter(array_map(strval(...), array_keys($first)), static fn(string $path): bool => !in_array($path, $first, true)));
+
+        return [...array_values($first), ...$this->filesBeyond($this->titlePaths)];
+    }
+
+    /**
+     * Paths the run takes beside one video of each series.
+     *
+     * @param list<string> $titlePaths The title folders of the run.
+     * @return list<string>
+     */
+    protected function filesBeyond(array $titlePaths): array
+    {
+        return [];
+    }
+
+    /** The series the row stands for, because the run takes one file for each title folder. */
+    #[\Override]
+    public function rowSubject(string $path): string
+    {
+        $titlePath = $this->titlePathResolver->getTitlePath($path);
+
+        return $titlePath === '' ? '' : basename(PathNormalizer::toUnix($titlePath));
+    }
+
+    #[\Override]
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $titlePath = $this->titlePathResolver->getTitlePath($taskRunFile->getRealPath());
+        if ($titlePath === '') {
+            return ItemResult::skipped(TaskSkip::of(self::NOT_SERIES));
+        }
+        $run = $this->run();
+        if ($run->isFailure()) {
+            return self::unfinished($run);
+        }
+        $result = $this->processSeries($run->getValue(), $titlePath, $taskRunFile);
+
+        return match ($result->kind) {
+            PlexmatchResultKind::Failed  => self::unfinished($result->failure ?? Result::runtimeFailure('The run ended early')),
+            PlexmatchResultKind::Held    => $result->failure ?? self::unfinished(Result::runtimeFailure('The run ended early')),
+            PlexmatchResultKind::Refused => $this->refused($result),
+            PlexmatchResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report($this->report($result))->build()),
+            PlexmatchResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange(MetadataChangeFact::sidecarWritten(PlexmatchText::FILE_NAME, PlexmatchDisk::path($titlePath)))->report($this->report($result))->build()),
+        };
+    }
+
+    /**
+     * @param Result<mixed> $cause
+     * @return Result<ProcessOutcome>
+     */
+    private static function unfinished(Result $cause): Result
+    {
+        return Result::commandFailure('The .plexmatch could not be finished')->withCause($cause)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** @return Result<PlexmatchRun> */
+    private function run(): Result
+    {
+        if ($this->run === null) {
+            $created = $this->runs->create(new PlexmatchRunOptions(
+                Cast::toBool($this->taskRunOptions->get(self::OPTION_SAVE, self::DEFAULT_SAVE)),
+                Cast::toBool($this->taskRunOptions->get(self::OPTION_REFRESH, self::DEFAULT_REFRESH)),
+                $this->runOptions->isDryRun(),
+                $this->saveReason(),
+                $this->titlePaths,
+            ))->log($this->resultHandler, __METHOD__);
+            if ($created->isFailure()) {
+                return Result::databaseFailure("The series of the run could not be read
+" . $created->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->run = $created->getValue();
+        }
+
+        return Result::successWithObject($this->run);
+    }
+
+    /** @return Result<ProcessOutcome> */
+    private function refused(PlexmatchResult $result): Result
+    {
+        $skip = match ($result->refusal) {
+            PlexmatchRefusal::NotSeries, null        => TaskSkip::of(self::NOT_SERIES),
+            PlexmatchRefusal::NotInPlex              => TaskSkip::of(self::NOT_IN_PLEX),
+            PlexmatchRefusal::ReadsNfo               => TaskSkip::of(self::READS_NFO),
+            PlexmatchRefusal::OrderFits              => TaskSkip::of(self::ORDER_FITS, order: $result->orderName),
+            PlexmatchRefusal::AnotherOrderFits       => TaskSkip::of(self::ANOTHER_ORDER_FITS, order: $result->orderName)->withDetail(FileReportDetail::text('Set that order on the series in Plex instead.')),
+            PlexmatchRefusal::NotTmdbOrder           => TaskSkip::of(self::NOT_TMDB_ORDER, order: $result->orderName !== '' ? $result->orderName : 'no order'),
+            PlexmatchRefusal::OrdersDiffer           => TaskSkip::of(self::ORDERS_DIFFER),
+            PlexmatchRefusal::OrdersUnread           => TaskSkip::of(self::ORDERS_UNREAD)->withDetail(FileReportDetail::text('Run Get Latest from TMDB, or choose Fetch Other TMDB Orders on the Order tab.')),
+            PlexmatchRefusal::NoLines                => TaskSkip::of(self::NO_LINES),
+            PlexmatchRefusal::SomeoneElses           => TaskSkip::of(self::SOMEONE_ELSES),
+            PlexmatchRefusal::WatchHistoryNotAllowed => TaskSkip::of(self::WATCH_HISTORY_NOT_ALLOWED, server: $result->orderName)->withDetail(FileReportDetail::text('Turn it on under Plex Permissions in ' . SettingsPath::Connections->value . ', or turn Keep Watch History off.')),
+            PlexmatchRefusal::Busy                   => TaskSkip::of(self::BUSY),
+            PlexmatchRefusal::Current                => TaskSkip::of(self::CURRENT),
+            PlexmatchRefusal::NoneWritten            => TaskSkip::of(self::NONE_WRITTEN),
+            PlexmatchRefusal::WaitsForARefresh       => TaskSkip::of(self::WAITS_FOR_A_REFRESH),
+        };
+        foreach ($result->details as $detail) {
+            $skip = $skip->withDetail(FileReportDetail::text($detail));
+        }
+
+        return $result->refusal?->isDone() === true ? ItemResult::unchanged($skip) : ItemResult::skipped($skip);
+    }
+
+    private function report(PlexmatchResult $result): FileReport
+    {
+        $report = FileReport::summary($result->summary);
+        foreach ([...$result->details, ...$this->warnings()] as $detail) {
+            $report = $report->withDetail(FileReportDetail::text($detail));
+        }
+
+        return $result->file === '' ? $report : $report->withDetail(FileReportDetail::output($result->file));
+    }
+
+    /** @return list<string> */
+    private function warnings(): array
+    {
+        return $this->warnings ??= $this->plexmatchWarnings->all();
+    }
+}

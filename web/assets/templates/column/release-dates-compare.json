@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Release Dates Compare",
+  "category": "Metadata",
+  "description": "Shows the release and air dates of each title and episode as the library, the media manager, TMDB, TheTVDB, and Plex hold them.",
+  "keywords": [
+    "air date",
+    "premiere",
+    "Sonarr",
+    "Radarr",
+    "TMDB",
+    "TheTVDB",
+    "Plex",
+    "compare"
+  ],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.release_date",
+      "label": "Release Date",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.release_date",
+      "label": "Media Manager Release",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_title.home_release_date",
+      "label": "Home Release",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "themoviedb_title.release_date",
+      "label": "TMDB Release",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "thetvdb_title.release_date",
+      "label": "TheTVDB Release",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.originally_available_at",
+      "label": "Plex Release",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "entry.release_date",
+      "label": "Episode Air Date",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "mediamanager_entry.release_date",
+      "label": "Media Manager Air Date",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "themoviedb_entry.air_date",
+      "label": "TMDB Air Date",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "thetvdb_entry.air_date",
+      "label": "TheTVDB Air Date",
+      "width": "130px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_entry.originally_available_at",
+      "label": "Plex Air Date",
+      "width": "120px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

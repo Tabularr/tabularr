@@ -1,0 +1,243 @@
+/* The column picker of the column, filter, and style preset builders: sources on the left, the
+   chosen source's columns on the right. `app/column-picker` draws it and the cell that opens it. */
+
+/* The cell: the first column by name, a count of the rest, and a chevron. */
+.columns-picker-trigger {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--ctl-height-sm);
+    padding: 0 var(--ctl-padding-x-compact);
+    color: var(--ctl-text);
+    font-family: inherit;
+    font-size: var(--ctl-font-size-compact);
+    text-align: left;
+    cursor: pointer;
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+}
+
+.columns-picker-trigger:focus-visible,
+.columns-picker-trigger[aria-expanded="true"] {
+    border-color: var(--ctl-focus-border);
+    outline: none;
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+.columns-picker-trigger.is-empty {
+    color: var(--text-muted);
+}
+
+.columns-picker-trigger > .fa-chevron-down {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.columns-picker-trigger-label {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* A name too long for its cell shortens its source first, and then the start of the column, so
+   its end is the last part to go. */
+.columns-picker-trigger-source,
+.columns-picker-trigger-field {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre;
+}
+
+.columns-picker-trigger-source {
+    flex: 0 10000 auto;
+    min-width: 0;
+    margin-right: var(--space-1);
+}
+
+.columns-picker-trigger-field {
+    flex: 0 1 auto;
+    min-width: 0;
+    direction: rtl;
+    text-align: left;
+}
+
+/* A category's heading starts where the sources and the columns start their text. */
+.columns-picker {
+    --menu-category-inset: var(--space-4);
+
+    display: flex;
+    flex-direction: column;
+    width: 460px;
+    max-width: calc(100vw - 2 * var(--space-4));
+    max-height: min(440px, calc(100vh - 2 * var(--space-4)));
+    font-size: var(--ctl-font-size-compact);
+}
+
+.columns-picker-search {
+    flex: none;
+    padding: var(--space-3) var(--space-4);
+}
+
+.columns-picker-body {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    flex: 1 1 340px;
+    min-height: 0;
+    border-block: 1px solid var(--border-muted);
+}
+
+.columns-picker-body--search {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.columns-picker-body--search .columns-picker-sources {
+    display: none;
+}
+
+.columns-picker-sources,
+.columns-picker-fields {
+    min-height: 0;
+    padding: var(--space-2);
+    overflow-y: auto;
+}
+
+.columns-picker-sources {
+    background: var(--bg-main);
+    border-right: 1px solid var(--border-muted);
+}
+
+.columns-picker-source {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 28px;
+    padding: 0 var(--space-4);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+}
+
+.columns-picker-source:hover {
+    background: var(--bg-hover);
+}
+
+.columns-picker-source.is-active {
+    color: var(--ctl-active-text);
+    background: var(--ctl-active-bg);
+}
+
+.columns-picker-source-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.columns-picker-field {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 28px;
+    padding-right: var(--space-3);
+    border-radius: var(--radius-sm);
+}
+
+.columns-picker-field:hover,
+.columns-picker-field:focus-within {
+    background: var(--bg-hover);
+}
+
+.columns-picker-field > label {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--space-4);
+    min-width: 0;
+    padding: var(--space-2) var(--space-4);
+    color: var(--text-emphasis);
+    cursor: pointer;
+}
+
+.columns-picker-field > label > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* A picker of one column has no boxes. The picked column is lit as the chosen source is. */
+.columns-picker-choice {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 28px;
+    padding: var(--space-2) var(--space-4);
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+}
+
+.columns-picker-choice.is-active {
+    color: var(--ctl-active-text);
+    background: var(--ctl-active-bg);
+}
+
+.columns-picker-choice:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--ctl-focus-ring);
+}
+
+.columns-picker-field.combobox-option--empty > label,
+.columns-picker-field.combobox-option--empty > .columns-picker-choice:not(.is-active),
+.columns-picker-field.is-disabled > label,
+.columns-picker-field.is-disabled > .columns-picker-choice {
+    color: var(--text-muted);
+}
+
+.columns-picker-field.is-disabled > .columns-picker-choice {
+    cursor: default;
+}
+
+.columns-picker-only {
+    flex: none;
+    padding: var(--space-1) var(--space-3);
+    color: var(--accent-text);
+    font: inherit;
+    font-size: var(--text-caption);
+    cursor: pointer;
+    visibility: hidden;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+}
+
+.columns-picker-field:hover > .columns-picker-only,
+.columns-picker-field:focus-within > .columns-picker-only {
+    visibility: visible;
+}
+
+.columns-picker-footer {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}

@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Plans;
+
+/**
+ * One file's track-edit instruction: the kept tracks in the desired output order. A source
+ * track absent from {@see $tracks} is dropped. {@see $source} lists every track the plan was
+ * made from, so the worker can tell a track the plan drops from one the file gained since.
+ * The container is informational, because the applier re-derives it.
+ *
+ * {@see $unsettledPresets} names the presets of a schedule's or a trigger's launch when an earlier
+ * run of them left the file's tracks as they are and a run would change them again, so Edit Tracks
+ * skips the file rather than change it at every run. It is empty for every other file.
+ *
+ * {@see $presetSkip} says why a preset of a launch skips the file, so the run lists the file as
+ * skipped with that reason, and it is null for a file the presets edit.
+ */
+final readonly class TrackEditEntry implements PlanEntryInterface
+{
+    /**
+     * @param list<TrackSpec> $tracks kept tracks in desired output order
+     * @param list<TrackSourceRef> $source
+     * @param list<string> $unsettledPresets
+     */
+    public function __construct(
+        public int    $mediaFileId,
+        public string $path,
+        public string $container,
+        public array  $tracks,
+        public array  $source,
+        public array  $unsettledPresets = [],
+        public ?TrackEditPresetSkip $presetSkip = null,
+    ) {}
+
+    #[\Override]
+    public function targetPath(): string
+    {
+        return $this->path;
+    }
+}

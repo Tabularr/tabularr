@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Mono or Stereo Only on 4K",
+  "category": "Audio",
+  "description": "Finds 4K video whose audio tracks all have two channels or fewer.",
+  "keywords": [
+    "UHD",
+    "2160p",
+    "surround",
+    "channels",
+    "2.0",
+    "downmix"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "width",
+        "operator": "gte",
+        "values": [
+          "3840"
+        ]
+      },
+      {
+        "source": "calc_audio",
+        "field": "max_channels",
+        "operator": "gte",
+        "values": [
+          "1"
+        ]
+      },
+      {
+        "source": "calc_audio",
+        "field": "max_channels",
+        "operator": "lte",
+        "values": [
+          "2"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

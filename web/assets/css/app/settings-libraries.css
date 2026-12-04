@@ -1,0 +1,691 @@
+/* The Libraries settings page: what its master and detail adds to the shell vocabulary,
+   the two dialogs and the reachability banner. The master list, the detail head, the
+   stat tiles and the media tile are the shell's (settings-shell.css), and the paths are
+   a data table. */
+
+/* The library name in the detail head opens the edit dialog. */
+.library-detail-name {
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.library-detail-name:hover {
+    color: var(--accent-text);
+}
+
+.library-detail-name em {
+    font-style: italic;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+/* All Libraries shows its own head and every library's row group, and hides what acts on one
+   library. A picked library shows its head, its danger card and its row group without the
+   group row. */
+.library-detail-stack {
+    min-width: 0;
+}
+
+.library-detail-stack--all .library-detail-single,
+.library-detail-stack:not(.library-detail-stack--all) .library-detail-all-only {
+    display: none;
+}
+
+.library-paths-head[hidden] {
+    display: none;
+}
+
+/* The name stays beside the library's checkbox while Select Multiple shows it, and Add Path at the end. */
+.library-group-head > .library-detail-open {
+    margin-inline-end: auto;
+}
+
+.library-paths-head-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+/* The selected paths in the dialog for several paths, one to a line, scrolling past a few. */
+.path-several-list {
+    max-height: 9.5rem;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+
+/* A library's group row: its name, in the type of a name, and its Add Path at the far end. */
+.library-group-head {
+    display: flex;
+    gap: var(--space-4);
+    justify-content: space-between;
+    align-items: center;
+    font-size: var(--text-sm);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.library-detail-open {
+    display: inline-flex;
+    gap: var(--space-4);
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-emphasis);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.library-detail-open:hover {
+    color: var(--accent-text);
+}
+
+.library-detail-open em {
+    font-style: italic;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+/* The path wraps instead of clipping, which is this one cell's exception to the fill
+   column's single line and ellipsis. That recipe suits a name, where the first words
+   identify the row. A path is told apart by its tail, and the column exists to be read,
+   so a second line costs less than a hidden ending. The full path is still the cell's
+   title. */
+
+
+.library-path-cell > .library-path-text {
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The type cell is the media tile, with the name it used to print beside it left to the
+   tile's own title and to a screen reader. */
+.library-path-type {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    white-space: nowrap;
+}
+
+.library-path-manager {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 17ch;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.library-path-manager-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The columns of the paths table. The widths come from the values of every library, so picking
+   one moves no column. The cells take theirs from the head, and the path takes what is left. */
+.library-paths-table td {
+    width: auto;
+}
+
+.library-paths-table .library-col-type {
+    width: 54px;
+}
+
+.library-paths-table .library-col-depth {
+    width: 74px;
+}
+
+.library-paths-table .library-col-manager {
+    width: calc(var(--library-manager-chars, 8) * 1ch + 44px);
+}
+
+.library-paths-table .library-col-servers {
+    width: max(78px, calc(var(--library-server-marks, 1) * 26px + 18px));
+}
+
+.library-paths-table .library-col-watch {
+    width: var(--library-watch-width, 84px);
+}
+
+.library-paths-table .library-col-actions {
+    width: 64px;
+}
+
+/* Each of these cells holds one box, the type's tile, the Watch pill, the server marks, or the
+   manager, drawn as a block so the cell centers it on the row's middle. An inline box centers on
+   the middle of the text's letters instead, which sits lower, and the manager and the pill sat
+   lower than the tile and the marks beside them. A centered column keeps its box centered. */
+.library-path-type,
+.library-path-watch,
+.library-path-servers,
+.library-path-manager {
+    display: flex;
+    width: fit-content;
+}
+
+.library-path-type,
+.library-path-servers {
+    margin-inline: auto;
+}
+
+/* The mark after a path's text: a lock for a read-only path, or a warning for one the app could
+   not write. */
+.library-path-mark {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+}
+
+.library-path-mark--warning {
+    color: var(--warning-icon);
+}
+
+.library-path-manager > i {
+    color: var(--library-path-manager-accent, var(--accent-icon));
+}
+
+/* The servers cell is one brand mark per media server the path names. */
+.library-path-servers {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.library-path-server {
+    display: inline-flex;
+}
+
+.path-actions-combo {
+    display: inline-flex;
+}
+
+.library-detail-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+}
+
+.path-connection-options,
+.path-media-servers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+/* The note that no connection of a role is available. It takes its own line under the
+   choices, so it never sits beside the None card. */
+.path-connection-empty {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+/* The folder layout belongs to the folder choice above it, so it sits close under
+   that choice and keeps clear of the next row. */
+.path-title-depth-preview {
+    margin: calc(var(--space-2) - var(--space-3)) 0 var(--space-4);
+}
+
+.path-preview-label {
+    color: var(--text-muted);
+}
+
+/* The Title Folder Exceptions row: the summary above its Edit Exceptions button. */
+.path-title-exceptions-control {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.path-title-exceptions-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+}
+
+.path-title-exceptions-folders {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+/* The folder list, which takes the place of the dialog's rows while it is open. */
+.path-title-exceptions-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.path-title-exceptions-panel[hidden] {
+    display: none;
+}
+
+/* The head of the metadata panel and the Title Folder Exceptions panel: the folder the panel is
+   about, or the count of the selected paths, with a folder icon, in the interface font, over a
+   rule that sets it apart from the fields, as the History dialog heads the folder it shows. A
+   long path wraps inside the dialog. */
+.library-path-head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-4);
+    padding-bottom: var(--space-5);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.library-path-head > i {
+    flex: none;
+    /* The icon sits on the first line's middle, as an icon beside wrapping text does. */
+    margin-top: 0.2em;
+    color: var(--accent-icon);
+}
+
+.library-path-head-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.path-title-exceptions-filters {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.path-title-exceptions-list {
+    max-height: 60vh;
+    overflow: auto;
+}
+
+.path-title-exceptions-name {
+    margin-right: var(--space-2);
+}
+
+.path-title-exceptions-layout {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+}
+
+.path-title-exceptions-layout[hidden] {
+    display: none;
+}
+
+.path-title-exceptions-row.is-changed .path-title-exceptions-name {
+    font-weight: 600;
+}
+
+/* The monitoring caveats, revealed only once the box is checked. */
+.path-inotify-detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.path-inotify-detail[hidden] {
+    display: none;
+}
+
+/* Library paths this machine cannot open
+   Populated lazily after the list paints (see master-detail.php); the wrapper stays
+   in the DOM but collapses to nothing while empty, which is the ordinary state and
+   must cost no vertical space. The paths sit behind a disclosure, because a sleeping
+   NAS lists every path at once. */
+.library-reachability-detail {
+    margin-top: var(--space-3);
+}
+
+.library-reachability-retry {
+    margin-top: var(--space-4);
+}
+
+.library-reachability-detail > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.library-reachability:empty {
+    display: none;
+}
+
+/* Everything this banner looks like comes from `.callout .callout--warning` in
+   base.css, where that recipe was first drawn. The class was promoted so that the
+   next block wanting the reader's attention is identical to it rather than close to
+   it. What is left here is where it sits. */
+.library-reachability-warning {
+    margin-bottom: var(--space-7);
+}
+
+.library-reachability-list {
+    margin: var(--space-3) 0 0;
+    padding-left: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+/* The path is the identifying half and must never be truncated or wrapped mid-token
+   into something unrecognizable; `anywhere` lets a long UNC break rather than force
+   the settings column wider (STYLE_GUIDELINES section 12). */
+.library-reachability-list code {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.library-reachability-reason {
+    color: var(--text);
+}
+
+/* The unchecked block follows the unreachable one, so its heading needs the gap the
+   sibling-paragraph rule in base.css gives every other pair. */
+.library-reachability-warning details + p {
+    margin-top: var(--space-4);
+}
+
+/* The Work folders section below the master and detail, set apart from it by the gap the
+   shell puts between sections. */
+.library-work-folders {
+    margin-top: var(--space-11);
+}
+
+/* The callout above the master and detail that says library scans leave MediaInfo out. Its two
+   buttons sit side by side at the far edge and wrap below each other when the row is narrow. */
+.library-mediainfo-waiting {
+    margin-bottom: var(--space-7);
+}
+
+.library-mediainfo-waiting-actions {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* The owed refreshes callout above the master and detail. It is an info callout whose body
+   stacks a heading, a sentence and one block per run, each with its refreshes listed. */
+.library-owed-refreshes {
+    margin-bottom: var(--space-7);
+}
+
+.library-owed-refreshes-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+}
+
+.library-owed-refreshes-title {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.library-owed-refreshes-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.library-owed-refreshes-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.library-owed-refreshes-run-name {
+    font-weight: 600;
+}
+
+.library-owed-refreshes-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.library-owed-refreshes-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.library-owed-refreshes-row-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.library-owed-refreshes-row-title {
+    font-weight: 500;
+}
+
+.library-owed-refreshes-row-prerequisite {
+    color: var(--text-emphasis);
+}
+
+.library-owed-refreshes-row-libraries {
+    color: var(--text-muted);
+}
+
+/* The Change Location dialog's opening sentence that no file moves, over the fields. */
+.media-location-lead {
+    margin: 0 0 var(--space-8);
+    color: var(--text-muted);
+    font-size: var(--text-sm);
+}
+
+/* The answer to the dialog's Next. A refusal sits under the Locations fields, and the Review
+   step stands alone: the route, then sections that each hold a small heading over tiles, a
+   list of checks or a list of setting changes, then the library paths folded away. */
+.media-location-result:not(:empty) {
+    margin-top: var(--space-5);
+}
+
+.media-location-locations[hidden] + .media-location-result {
+    margin-top: 0;
+}
+
+.media-location-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    font-size: var(--text-sm);
+}
+
+.media-location-section > p {
+    margin: 0;
+}
+
+.media-location-heading {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.media-location-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-left: var(--space-5);
+}
+
+/* The route: the current location, an arrow and the new location in one tinted band. A long
+   path breaks anywhere rather than widening the dialog. */
+.media-location-route {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-8);
+    margin: 0;
+    padding: var(--space-6) var(--space-8);
+    border: 1px solid var(--accent-border-muted);
+    border-radius: var(--radius-lg);
+    background: var(--accent-bg-muted);
+}
+
+.media-location-route > i {
+    color: var(--accent-icon);
+    font-size: var(--text-md);
+}
+
+.media-location-route__end {
+    min-width: 0;
+}
+
+/* The Locations step's form is the route on its side: the two fields stacked at full width
+   for long paths, with the arrow turned to point from the first to the second. */
+.media-location-route--form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-8);
+}
+
+.media-location-route--form > .field {
+    margin: 0;
+}
+
+.media-location-route--form > i {
+    justify-self: center;
+    rotate: 90deg;
+}
+
+.media-location-route__end > dt {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.media-location-route__end > dd {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
+    overflow-wrap: anywhere;
+}
+
+.media-location-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: var(--space-4);
+    margin: 0;
+}
+
+.media-location-tiles > div > dd {
+    margin: 0;
+}
+
+.media-location-section > .media-location-tiles + .field-help {
+    margin-top: var(--space-3);
+}
+
+/* A check is an icon on its first text line beside the sentence, with any sampled paths
+   that missed listed under it. */
+.media-location-checks,
+.media-location-changes,
+.media-location-path-names {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.media-location-checks {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.media-location-check {
+    display: grid;
+    grid-template-columns: 1.25em minmax(0, 1fr);
+    column-gap: var(--space-4);
+    align-items: baseline;
+}
+
+.media-location-check > i {
+    text-align: center;
+}
+
+.media-location-check--success > i {
+    color: var(--success-icon);
+}
+
+.media-location-check--warning > i {
+    color: var(--warning-icon);
+}
+
+.media-location-check--info > i {
+    color: var(--info-icon);
+}
+
+.media-location-check .field-help {
+    margin: var(--space-2) 0 0;
+}
+
+.media-location-misses {
+    margin: var(--space-1) 0 0;
+    padding-left: var(--space-8);
+    overflow-wrap: anywhere;
+}
+
+/* Setting changes sit in rows under hairlines, and the connections that share one added
+   mapping are badges under its sentence. */
+.media-location-changes > li {
+    padding: var(--space-4) 0;
+    border-top: 1px solid var(--border);
+    overflow-wrap: anywhere;
+}
+
+.media-location-changes > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.media-location-changes > li:last-child {
+    padding-bottom: 0;
+}
+
+/* The library paths, folded, as the folder each keeps under the new location in columns. */
+.media-location-paths > summary > .badge {
+    margin-left: var(--space-3);
+}
+
+.media-location-paths > .field-help {
+    margin: var(--space-2) 0 var(--space-4);
+}
+
+.media-location-path-names {
+    columns: 3 11rem;
+    column-gap: var(--space-10);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+}
+
+.media-location-path-names > li {
+    padding-block: var(--space-1);
+    break-inside: avoid;
+    overflow-wrap: anywhere;
+}

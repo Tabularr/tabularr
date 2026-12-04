@@ -1,0 +1,107 @@
+/**
+ * A job a button on the Trash page queued: Restore File Version, Restore Backup Copy or Empty Trash.
+ *
+ * Mirrors: web/assets/js/app/restore-job.js
+ */
+
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+
+vi.mock("app/json-request", () => ({requestJson: vi.fn()}));
+vi.mock("app/mercure-stream", () => ({isMercureLive: vi.fn(() => true), onMercureOpen: vi.fn()}));
+
+import {requestJson} from "app/json-request";
+import {isMercureLive} from "app/mercure-stream";
+import {followJob, followRestoreJob, resetRestoreJobsForTests, restoreJobId} from "app/restore-job";
+
+/** @param {object} payload */
+function taskEvent(payload) {
+    window.dispatchEvent(new CustomEvent("task-progress-event", {detail: JSON.stringify(payload)}));
+}
+
+/** @param {string} status @param {string|null} errorMessage @param {string|null} latestLogLine */
+function jobRead(status, errorMessage = null, latestLogLine = null) {
+    return {ok: true, status: 200, data: {ok: true, data: {job: {id: 7, status, errorMessage, latestLogLine}}}};
+}
+
+describe("restore-job", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        requestJson.mockResolvedValue(jobRead("running"));
+    });
+
+    afterEach(() => {
+        resetRestoreJobsForTests();
+        vi.useRealTimers();
+        vi.clearAllMocks();
+    });
+
+    it("reads the job id from a restore answer", () => {
+        const answer = (responseText) => ({detail: {xhr: {responseText}}});
+        expect(restoreJobId(answer('{"ok":true,"data":{"job_id":7}}'))).toBe("7");
+        expect(restoreJobId(answer('{"ok":true,"data":{}}'))).toBe("");
+        expect(restoreJobId(answer("<html>Bad Gateway</html>"))).toBe("");
+        expect(restoreJobId(undefined)).toBe("");
+    });
+
+    it("reports a completed job once, from its task event", async () => {
+        const done = vi.fn();
+        followRestoreJob("7", done);
+        await vi.runOnlyPendingTimersAsync();
+
+        taskEvent({task_job_id: 8, status: "completed"});
+        taskEvent({task_job_id: 7, status: "running"});
+        expect(done).not.toHaveBeenCalled();
+
+        taskEvent({task_job_id: 7, status: "completed"});
+        taskEvent({task_job_id: 7, status: "completed"});
+        expect(done).toHaveBeenCalledExactlyOnceWith({success: true, message: "File restored."});
+    });
+
+    it("reports a failed job with the reason its event carries", () => {
+        const done = vi.fn();
+        followRestoreJob("7", done);
+
+        taskEvent({job_id: "7", status: "failed", message: "The original file is no longer available."});
+
+        expect(done).toHaveBeenCalledExactlyOnceWith({success: false, message: "The original file is no longer available."});
+    });
+
+    it("reads the job while the event stream is down", async () => {
+        isMercureLive.mockReturnValue(false);
+        const done = vi.fn();
+        followRestoreJob("7", done);
+        await vi.waitFor(() => expect(requestJson).toHaveBeenCalledWith("/ui/tasks/7", {cache: "no-store"}));
+        expect(done).not.toHaveBeenCalled();
+
+        requestJson.mockResolvedValue(jobRead("failed", "Restore File Version cannot run: the library is read only."));
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(done).toHaveBeenCalledExactlyOnceWith({success: false, message: "Restore File Version cannot run: the library is read only."});
+    });
+
+    it("hands any job's end to its follower with the status and closing sentence", () => {
+        const done = vi.fn();
+        followJob("7", done);
+
+        taskEvent({task_job_id: 7, status: "completed_with_errors", message: "2 files stay in the trash, because E:/Films/.trash did not answer."});
+
+        expect(done).toHaveBeenCalledExactlyOnceWith({status: "completed_with_errors", message: "2 files stay in the trash, because E:/Films/.trash did not answer."});
+    });
+
+    it("reads a finished job's closing sentence from its last log line while the stream is down", async () => {
+        isMercureLive.mockReturnValue(false);
+        requestJson.mockResolvedValue(jobRead("completed", null, "Deleted 3 files from the trash."));
+        const done = vi.fn();
+        followJob("7", done);
+
+        await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith({status: "completed", message: "Deleted 3 files from the trash."}));
+    });
+
+    it("ends a job the server no longer knows", async () => {
+        requestJson.mockResolvedValue({ok: false, status: 404, data: null});
+        const done = vi.fn();
+        followJob("7", done);
+
+        await vi.waitFor(() => expect(done).toHaveBeenCalledExactlyOnceWith({status: "failed", message: "The job is gone."}));
+    });
+});

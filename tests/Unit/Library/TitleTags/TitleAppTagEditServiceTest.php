@@ -1,0 +1,495 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\TitleTags;
+
+use App\Core\Cache\VersionedCache;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteConnectionFactory;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\RowCast;
+use App\Library\TitleTags\Models\AppTagChange;
+use App\Library\TitleTags\Models\AppTagWrite;
+use App\Library\TitleTags\Models\AppTagWriteStatus;
+use App\Library\TitleTags\Models\TitleAppTagEditOutcome;
+use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
+use App\Library\TitleTags\TitleAppTagEditService;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\RecordingRemoteTagGateway;
+use Tests\Support\StubConnectionRegistry;
+use Tests\Support\TitleAppTagEditFixture;
+
+/**
+ * Drives one Save of Edit title tags over the production schema with a recording gateway, so
+ * the write order, the ownership cleanup and the owed pushes settle against real rows.
+ */
+final class TitleAppTagEditServiceTest extends TestCase
+{
+    private const string NOW = '2026-10-22 12:00:00';
+    private const int TITLE = 10;
+    private const int SONARR = 1;
+    private const int PLEX = 2;
+    private const int RADARR = 3;
+
+    private SqliteConnection $db;
+    private RecordingRemoteTagGateway $gateway;
+    private TitleAppTagEditService $service;
+    private int $autoTagRules = 0;
+
+    protected function setUp(): void
+    {
+        $this->db = new SqliteConnection(':memory:');
+        $logger = self::createStub(LoggerInterface::class);
+        (new SqliteConnectionFactory())->configure($this->db, $logger);
+        self::assertTrue($this->db->exec('PRAGMA foreign_keys = ON'));
+        $mainDatabase = self::createStub(MainDatabase::class);
+        $mainDatabase->method('getDb')->willReturn($this->db);
+        $mainDatabase->method('getDatabasePath')->willReturn(':memory:');
+        (new CurrentSchema($mainDatabase, new SchemaDdlOperations($mainDatabase, $logger)))->create();
+
+        $this->gateway = new RecordingRemoteTagGateway();
+        $this->service = TitleAppTagEditFixture::service(
+            $mainDatabase,
+            $logger,
+            new SqliteRunnerFactory(),
+            $this->gateway,
+            StubConnectionRegistry::withTypes('sonarr', 'plex', 'radarr'),
+            self::createStub(VersionedCache::class),
+        );
+        $this->seed();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testASaveWithNoAppChangeReplacesTheManualTagsAsBefore(): void
+    {
+        $outcome = $this->save([1], []);
+
+        self::assertSame([], $outcome->writes);
+        self::assertSame(1, $outcome->manualRowsChanged);
+        self::assertSame([['tag_id' => 1, 'source_kind' => 'manual']], $this->owners());
+        self::assertSame([], $this->gateway->applied);
+    }
+
+    /**
+     * A tag a person gave the title in Sonarr, which a library read of Sonarr stored before any
+     * pull read it, has no owner here yet. A Save that changes another tag leaves it in Sonarr.
+     */
+    public function testASaveOfAnotherTagLeavesAnAppTagNoPullHasReadYet(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'bidirectional');
+
+        $this->save([2], []);
+
+        self::assertSame([], $this->gateway->applied, 'The Save sent a change of a tag nobody touched.');
+        self::assertSame('[33]', $this->tagsJson(self::SONARR));
+        self::assertSame([], $this->pushes());
+    }
+
+    /** The same holds when the Save writes a tag change to another app first. */
+    public function testASaveToAnotherAppLeavesAnAppTagNoPullHasReadYet(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'bidirectional');
+
+        $this->save([], [new AppTagChange(self::RADARR, remove: ['7'])]);
+
+        self::assertSame('[33]', $this->tagsJson(self::SONARR));
+        self::assertSame([], $this->pushes());
+    }
+
+    public function testAnUnreachableAppFailsAloneAndItsCleanupIsSkipped(): void
+    {
+        $this->link(1, self::RADARR, '7', 1, 'outbound');
+        $this->manual(1);
+        $this->gateway->failApplyOnConnectionIds = [self::RADARR];
+
+        $outcome = $this->save([1], [
+            new AppTagChange(self::SONARR, remove: ['33']),
+            new AppTagChange(self::RADARR, remove: ['7']),
+        ]);
+
+        self::assertSame(
+            [[self::SONARR, 'kept', ''], [self::RADARR, 'failed', 'Radarr could not be reached.']],
+            array_map(static fn(AppTagWrite $write): array => [$write->connectionId, $write->status->value, $write->message], $outcome->writes),
+        );
+        self::assertSame('[]', $this->tagsJson(self::SONARR));
+        self::assertSame('[7]', $this->tagsJson(self::RADARR));
+        self::assertSame([['tag_id' => 1, 'source_kind' => 'manual']], $this->owners());
+    }
+
+    public function testARevertedRemovalNamesTheRuleAndRefusesTheQueuedRepeat(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'outbound');
+        $this->manual(1);
+        $this->autoTagRule(self::SONARR, 'NOT X265', true, '[33]');
+        $this->gateway->reportTagsByTitle = [self::TITLE => ['33']];
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, remove: ['33'])]));
+
+        self::assertSame([AppTagWriteStatus::Reverted, ['NOT X265']], [$write->status, $write->ruleNames]);
+        self::assertSame('[33]', $this->tagsJson(self::SONARR));
+        self::assertSame([], $this->owners());
+        self::assertSame(
+            [['operation' => 'remove', 'attempts' => TitleTagOwedPushRepository::REFUSED_ATTEMPTS]],
+            $this->pushes(),
+        );
+        self::assertCount(1, $this->gateway->applied, 'The refused repeat is not sent.');
+    }
+
+    public function testAStrippedAddIsRevertedAndGainsNoOwnerHere(): void
+    {
+        $this->link(1, self::SONARR, '44', 2, 'outbound');
+        $this->autoTagRule(self::SONARR, 'Anime only', true, '[44]');
+        $this->autoTagRule(self::SONARR, 'Keeps anime', false, '[44]');
+        $this->gateway->reportTagsByTitle = [self::TITLE => ['33']];
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, add: ['44'])]));
+
+        self::assertSame([AppTagWriteStatus::Reverted, ['Anime only']], [$write->status, $write->ruleNames]);
+        self::assertSame('[33]', $this->tagsJson(self::SONARR));
+        self::assertSame([], $this->owners());
+    }
+
+    /**
+     * A copy sends no tags. Save names the folder Sonarr holds the series at, the copy keeps
+     * showing the series' tags, and the tag gains no owner here.
+     */
+    public function testATagEditFromACopyIsNotSentAndNamesTheFolderTheAppHolds(): void
+    {
+        $this->link(1, self::SONARR, '44', 2, 'outbound');
+        $where = 'Sonarr holds series 5 at "/tv/ANIME/Show", which is another folder than "/media/ANIME-DUB/Show".';
+        $this->gateway->heldElsewhere = [self::TITLE => $where];
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, add: ['44'])]));
+
+        self::assertSame(
+            [AppTagWriteStatus::Failed, $where . ' A copy sends no tags, so edit them from the title in that folder.'],
+            [$write->status, $write->message],
+        );
+        self::assertSame('[33]', $this->tagsJson(self::SONARR));
+        self::assertSame([], $this->owners());
+        self::assertSame([['operation' => 'add', 'title_ids' => []]], array_map(
+            static fn(array $applied): array => ['operation' => $applied['operation'], 'title_ids' => $applied['title_ids']],
+            $this->gateway->applied,
+        ));
+    }
+
+    public function testACreatedTagIsMadeInTheAppAndRecordedInItsCatalog(): void
+    {
+        $this->gateway->keysByLabel = ['keep-forever' => '55'];
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, create: ["Keep Forever"])]));
+
+        self::assertSame([AppTagWriteStatus::Kept, '55', 'keep-forever', true], [$write->status, $write->tagKey, $write->tagLabel, $write->created]);
+        self::assertSame([['', 'keep-forever']], $this->gateway->ensured);
+        self::assertSame('[33,55]', $this->tagsJson(self::SONARR));
+        self::assertSame(
+            'keep-forever',
+            $this->db->querySingle("SELECT name FROM mediamanager_tags WHERE connection_id = 1 AND remote_tag_id = '55'"),
+        );
+    }
+
+    public function testRemovingAnAppTagRemovesTheManualAndRuleOwnersALinkWouldPushBack(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'bidirectional');
+        $this->manual(1);
+        $ruleId = $this->localRule(1);
+        $this->owner(1, 'rule', (string) $ruleId);
+        $this->owner(1, 'integration', 'mapping:1');
+
+        $write = $this->onlyWrite($this->save([1], [new AppTagChange(self::SONARR, remove: ['33'])]));
+
+        self::assertSame(AppTagWriteStatus::Kept, $write->status);
+        self::assertSame([], $this->owners());
+        self::assertSame(1, $this->db->querySingle(
+            "SELECT COUNT(*) FROM tag_definition_titles WHERE definition_id = {$ruleId} AND media_title_id = 10 AND kind = 'exclusion'",
+        ));
+        self::assertSame([], $this->pushes(), 'The queued repeat of a kept removal is superseded.');
+        self::assertCount(1, $this->gateway->applied);
+    }
+
+    public function testAPullLinkIsWrittenAndKeepsTheOwnersHere(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'inbound');
+        $this->manual(1);
+        $this->owner(1, 'integration', 'mapping:1');
+
+        $write = $this->onlyWrite($this->save([1], [new AppTagChange(self::SONARR, remove: ['33'])]));
+
+        self::assertSame(AppTagWriteStatus::Kept, $write->status);
+        self::assertSame('[]', $this->tagsJson(self::SONARR));
+        self::assertSame([['tag_id' => 1, 'source_kind' => 'manual']], $this->owners(), 'The pull dropped its own row and left the manual one.');
+    }
+
+    public function testAKeptAddOnAnOutboundLinkGainsAManualOwnerSoTheLinkKeepsIt(): void
+    {
+        $this->link(1, self::SONARR, '44', 2, 'outbound');
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, add: ['44'])]));
+
+        self::assertSame(AppTagWriteStatus::Kept, $write->status);
+        self::assertSame('[33,44]', $this->tagsJson(self::SONARR));
+        self::assertSame([['tag_id' => 2, 'source_kind' => 'manual']], $this->owners());
+        self::assertSame([], $this->pushes());
+        self::assertCount(1, $this->gateway->applied);
+    }
+
+    public function testAKeptAddOnAHiddenOutboundLinkGainsNoOwnerHere(): void
+    {
+        $this->link(1, self::SONARR, '44', 2, 'outbound');
+        $this->hide(1);
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, add: ['44'])]));
+
+        self::assertSame(AppTagWriteStatus::Kept, $write->status);
+        self::assertSame('[33,44]', $this->tagsJson(self::SONARR));
+        self::assertSame([], $this->owners(), 'A hidden link pushes nothing, so the add needs no owner here.');
+        self::assertSame([], $this->pushes());
+    }
+
+    public function testRemovingAnAppTagKeepsTheOwnersOfALinkHiddenOnTheTitle(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'bidirectional');
+        $this->hide(1);
+        $this->manual(1);
+        $ruleId = $this->localRule(1);
+        $this->owner(1, 'rule', (string) $ruleId);
+
+        $write = $this->onlyWrite($this->save([1], [new AppTagChange(self::SONARR, remove: ['33'])]));
+
+        self::assertSame(AppTagWriteStatus::Kept, $write->status);
+        self::assertSame('[]', $this->tagsJson(self::SONARR));
+        self::assertSame([['tag_id' => 1, 'source_kind' => 'manual'], ['tag_id' => 1, 'source_kind' => 'rule']], $this->owners());
+        self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM tag_definition_titles WHERE definition_id = {$ruleId} AND kind = 'exclusion'"));
+        self::assertSame([], $this->pushes(), 'The hidden pair owes nothing, so its owners here send nothing back.');
+    }
+
+    public function testAnotherOwnerThatSendsTheTagBackMarksTheWriteUndoneByALink(): void
+    {
+        $this->link(1, self::SONARR, '33', 1, 'outbound');
+        $this->link(2, self::PLEX, 'Kids', 1, 'inbound');
+        $this->owner(1, 'integration', 'mapping:2');
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, remove: ['33'])]));
+
+        self::assertSame(AppTagWriteStatus::UndoneByLink, $write->status);
+        self::assertSame(
+            [['operation' => 'remove', 'tag' => '33'], ['operation' => 'add', 'tag' => '33']],
+            array_map(static fn(array $call): array => ['operation' => $call['operation'], 'tag' => $call['tag']], $this->gateway->applied),
+        );
+    }
+
+    public function testAQueuedPushThatTheDirectWriteSupersedesIsDeleted(): void
+    {
+        $this->link(1, self::SONARR, '44', 2, 'bidirectional');
+        self::assertTrue($this->db->exec(
+            "INSERT INTO tag_owed_pushes (mapping_id, media_title_id, operation, attempts, last_error, available_at, created_at, updated_at)
+             VALUES (1, 10, 'remove', 0, NULL, '2026-10-22 12:00:00', '2026-10-22 12:00:00', '2026-10-22 12:00:00')",
+        ));
+
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::SONARR, add: ['44'])]));
+
+        self::assertSame(AppTagWriteStatus::Kept, $write->status);
+        self::assertSame([], $this->pushes());
+        self::assertSame([['tag_id' => 2, 'source_kind' => 'integration']], $this->owners());
+        self::assertCount(1, $this->gateway->applied, 'The stale removal never reaches the app.');
+    }
+
+    public function testAPlexLabelIsRemovedByName(): void
+    {
+        $write = $this->onlyWrite($this->save([], [new AppTagChange(self::PLEX, remove: ['Kids'])]));
+
+        self::assertSame([AppTagWriteStatus::Kept, 'Kids'], [$write->status, $write->tagKey]);
+        self::assertSame('[]', $this->db->querySingle('SELECT labels_json FROM mediaserver_titles WHERE connection_id = 2'));
+    }
+
+    public function testRemovesGoBeforeAdds(): void
+    {
+        $this->save([], [new AppTagChange(self::SONARR, add: ['44'], remove: ['33'])]);
+
+        self::assertSame(['remove', 'add'], array_column($this->gateway->applied, 'operation'));
+    }
+
+    public function testAConnectionThatDoesNotHoldTheTitleRefusesTheWholeSave(): void
+    {
+        $this->db->exec('DELETE FROM mediamanager_titles WHERE connection_id = 3');
+
+        $saved = $this->service->save(self::TITLE, [1], [
+            new AppTagChange(self::SONARR, remove: ['33']),
+            new AppTagChange(self::RADARR, add: ['7']),
+        ]);
+
+        self::assertSame([false, 'Radarr does not hold this title.'], [$saved->isSuccess(), $saved->getMessage()]);
+        self::assertSame([], $this->gateway->applied);
+        self::assertSame([], $this->owners());
+    }
+
+    public function testAServarrTagNamedByLabelIsRefused(): void
+    {
+        $saved = $this->service->save(self::TITLE, [], [new AppTagChange(self::SONARR, add: ['anime'])]);
+
+        self::assertSame([false, 'Sonarr names its tags by number.'], [$saved->isSuccess(), $saved->getMessage()]);
+    }
+
+    /**
+     * @param list<int> $manualTagIds
+     * @param list<AppTagChange> $changes
+     */
+    private function save(array $manualTagIds, array $changes): TitleAppTagEditOutcome
+    {
+        $saved = $this->service->save(self::TITLE, $manualTagIds, $changes);
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+
+        return $saved->getValue();
+    }
+
+    private function onlyWrite(TitleAppTagEditOutcome $outcome): AppTagWrite
+    {
+        self::assertCount(1, $outcome->writes);
+
+        return $outcome->writes[0];
+    }
+
+    private function tagsJson(int $connectionId): string
+    {
+        return RowCast::string($this->db->querySingle("SELECT tags_json FROM mediamanager_titles WHERE connection_id = {$connectionId}"));
+    }
+
+    /** @return list<array{tag_id: int, source_kind: string}> */
+    private function owners(): array
+    {
+        $rows = [];
+        $result = $this->db->query('SELECT tag_id, source_kind FROM media_title_tags WHERE media_title_id = 10 ORDER BY tag_id, source_kind');
+        self::assertNotFalse($result);
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = ['tag_id' => RowCast::int($row['tag_id'] ?? null), 'source_kind' => RowCast::string($row['source_kind'] ?? null)];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array{operation: string, attempts: int}> */
+    private function pushes(): array
+    {
+        $rows = [];
+        $result = $this->db->query('SELECT operation, attempts FROM tag_owed_pushes WHERE media_title_id = 10 ORDER BY id');
+        self::assertNotFalse($result);
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = ['operation' => RowCast::string($row['operation'] ?? null), 'attempts' => RowCast::int($row['attempts'] ?? null)];
+        }
+
+        return $rows;
+    }
+
+    private function link(int $id, int $connectionId, string $remoteKey, int $tagId, string $direction): void
+    {
+        self::assertTrue($this->db->exec(sprintf(
+            "INSERT INTO tag_mappings (id, direction, connection_id, remote_key, remote_name, tag_id, enabled, created_at, updated_at)
+             VALUES (%d, '%s', %d, '%s', '', %d, 1, '%s', '%s')",
+            $id,
+            $direction,
+            $connectionId,
+            $remoteKey,
+            $tagId,
+            self::NOW,
+            self::NOW,
+        )));
+    }
+
+    private function hide(int $mappingId): void
+    {
+        self::assertTrue($this->db->exec(sprintf(
+            "INSERT INTO tag_mapping_exclusions (mapping_id, media_title_id, created_at) VALUES (%d, 10, '%s')",
+            $mappingId,
+            self::NOW,
+        )));
+    }
+
+    private function manual(int $tagId): void
+    {
+        $this->owner($tagId, 'manual', 'manual');
+    }
+
+    private function owner(int $tagId, string $kind, string $key): void
+    {
+        self::assertTrue($this->db->exec(sprintf(
+            "INSERT INTO media_title_tags (media_title_id, tag_id, source_kind, source_key, created_at, updated_at)
+             VALUES (10, %d, '%s', '%s', '%s', '%s')",
+            $tagId,
+            $kind,
+            $key,
+            self::NOW,
+            self::NOW,
+        )));
+    }
+
+    private function localRule(int $tagId): int
+    {
+        self::assertTrue($this->db->exec(sprintf(
+            "INSERT INTO tag_definitions (kind, name, name_normalized, enabled, config_json, created_at, updated_at)
+             VALUES ('rule', 'Encoded titles', 'encoded titles', 1,
+                     '{\"assignment_mode\":\"add_only\",\"file_match_mode\":\"any_file\",\"conditions\":[]}', '%s', '%s')",
+            self::NOW,
+            self::NOW,
+        )));
+        $ruleId = (int) $this->db->lastInsertRowID();
+        self::assertTrue($this->db->exec("INSERT INTO tag_definition_tags (definition_id, tag_id) VALUES ({$ruleId}, {$tagId})"));
+
+        return $ruleId;
+    }
+
+    private function autoTagRule(int $connectionId, string $name, bool $removesAutomatically, string $tagIdsJson): void
+    {
+        self::assertTrue($this->db->exec(sprintf(
+            "INSERT INTO mediamanager_auto_tag_rules (connection_id, remote_rule_id, name, remove_automatically, tag_ids_json)
+             VALUES (%d, %d, '%s', %d, '%s')",
+            $connectionId,
+            ++$this->autoTagRules,
+            $name,
+            $removesAutomatically ? 1 : 0,
+            $tagIdsJson,
+        )));
+    }
+
+    private function seed(): void
+    {
+        $now = self::NOW;
+        self::assertTrue($this->db->exec(
+            "INSERT INTO tags (id, tag_key, label, label_normalized, description, created_at, updated_at)
+             VALUES (1, 'dont-encode', 'Dont encode', 'dont encode', '', '{$now}', '{$now}'),
+                    (2, 'anime', 'Anime', 'anime', '', '{$now}', '{$now}')",
+        ));
+        // Each config_key matches StubConnectionRegistry's connection id for the type.
+        self::assertTrue($this->db->exec(
+            "INSERT INTO connections (id, config_key, name, type, enabled, deleted_at, address, port, api_key, created_at, updated_at)
+             VALUES (1, 'sonarr', 'Sonarr', 'sonarr', 1, NULL, 'localhost', 1, 'test', '{$now}', '{$now}'),
+                    (2, 'plex', 'Plex', 'plex', 1, NULL, 'localhost', 1, 'test', '{$now}', '{$now}'),
+                    (3, 'radarr', 'Radarr', 'radarr', 1, NULL, 'localhost', 1, 'test', '{$now}', '{$now}')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO media_titles (id, title, title_normalized, title_path, kind, created_at, updated_at)
+             VALUES (10, 'Some Show', 'some show', '/media/some-show', 'series', '{$now}', '{$now}')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO mediamanager_titles (media_title_id, connection_id, remote_id, tags_json, created_at, updated_at, service)
+             VALUES (10, 1, 101, '[33]', '{$now}', '{$now}', 'sonarr'),
+                    (10, 3, 301, '[7]', '{$now}', '{$now}', 'radarr')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, remote_library_id, library_type, labels_json, created_at, updated_at)
+             VALUES (10, 2, 'plex', 'rk-10', '1', 'series', '[\"Kids\"]', '{$now}', '{$now}')",
+        ));
+        self::assertTrue($this->db->exec(
+            "INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name)
+             VALUES (1, 'sonarr', '33', 'dont-dl-x265'), (1, 'sonarr', '44', 'anime')",
+        ));
+    }
+}

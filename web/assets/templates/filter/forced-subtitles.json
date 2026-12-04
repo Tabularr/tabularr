@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Forced Subtitles",
+  "category": "Subtitles",
+  "description": "Finds subtitle tracks marked forced.",
+  "keywords": ["captions", "foreign dialogue", "flags"],
+  "config": {
+    "rules": [
+      {
+        "source": "text",
+        "field": "forced",
+        "operator": "eq",
+        "values": [
+          "1"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

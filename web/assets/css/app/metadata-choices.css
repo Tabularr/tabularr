@@ -1,0 +1,15 @@
+/* What Changes of the Metadata Choices dialog: a list of sentences under a section heading. */
+.metadata-choices-changes__list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-sm);
+}
+
+/* A preview that asks a provider keeps the last one shown, dimmed, until it answers. */
+.metadata-choices-changes__list:where(.htmx-request *) {
+    opacity: 0.6;
+}

@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Presenters;
+
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
+use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
+use App\Web\Presenters\NewSubtitleRowText;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The heading of a group on New Subtitles says Movie only for a title that is a movie. A subtitle
+ * of a series whose video is not linked to an episode says so under its series, because a row
+ * that read Movie there told a person that a series was a movie.
+ */
+final class NewSubtitleRowTextTest extends TestCase
+{
+    /** @return iterable<string, array{string, ?int, string, string}> */
+    public static function groupHeadings(): iterable
+    {
+        yield 'a season' => ['series', 2, 'Season 2', 'Copper Valley (2019), Season 2'];
+        yield 'the specials' => ['series', 0, 'Specials', 'Copper Valley (2019), Specials'];
+        yield 'a movie' => ['movie', null, 'Movie', 'Copper Valley (2019)'];
+        yield 'a series with no episode' => ['series', null, 'Episode not matched', 'Copper Valley (2019), Episode not matched'];
+        yield 'an album' => ['album', null, '', 'Copper Valley (2019)'];
+        yield 'a title of no kind' => ['', null, '', 'Copper Valley (2019)'];
+    }
+
+    #[DataProvider('groupHeadings')]
+    public function testAGroupsHeadingFollowsTheTitlesKind(string $kind, ?int $season, string $sub, string $heading): void
+    {
+        $row = self::listing($kind, $season);
+
+        self::assertSame($sub, NewSubtitleRowText::groupSub($row));
+        self::assertSame($heading, NewSubtitleRowText::group($row));
+    }
+
+    /** A series subtitle with no episode is grouped with its series, apart from the seasons, and shows no episode code. */
+    public function testASeriesSubtitleWithNoEpisodeIsAGroupOfItsSeries(): void
+    {
+        $row = self::listing('series', null);
+
+        self::assertSame('1:', $row->groupKey());
+        self::assertSame('', NewSubtitleRowText::episode($row));
+    }
+
+    /** Every reason a row waits again has a short label for the Alerts column and a whole sentence for its tooltip and the strip. */
+    public function testEachReasonARowWaitsAgainHasItsLabelAndSentence(): void
+    {
+        self::assertSame('', NewSubtitleRowText::reasonLabel(NewSubtitleReason::New));
+        self::assertSame('', NewSubtitleRowText::reasonSentence(NewSubtitleReason::New));
+        self::assertSame('Video changed', NewSubtitleRowText::reasonLabel(NewSubtitleReason::VideoChanged));
+        self::assertSame('The video changed since you checked this subtitle.', NewSubtitleRowText::reasonSentence(NewSubtitleReason::VideoChanged));
+        self::assertSame('Video cut', NewSubtitleRowText::reasonLabel(NewSubtitleReason::VideoCut));
+        self::assertSame('File replaced', NewSubtitleRowText::reasonLabel(NewSubtitleReason::SubtitleReplaced));
+        self::assertSame('Timing changed', NewSubtitleRowText::reasonLabel(NewSubtitleReason::TimingChanged));
+    }
+
+    private static function listing(string $kind, ?int $season): NewSubtitleListing
+    {
+        return new NewSubtitleListing(7, 16, null, 'Copper Valley - S02E03.en.srt', '/media/Copper Valley - S02E03.en.srt', NewSubtitleSource::Bazarr, NewSubtitleReason::New, '2026-11-28 10:00:00', null, 1, 'Copper Valley', 2019, $kind, $season, $season === null ? null : 3, language: 'EN');
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "ASS Subtitles",
+  "category": "Subtitles",
+  "description": "Finds ASS or SSA subtitle tracks.",
+  "keywords": ["captions", "styled", "SubStation Alpha"],
+  "config": {
+    "rules": [
+      {
+        "source": "text",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "ASS",
+          "SSA"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

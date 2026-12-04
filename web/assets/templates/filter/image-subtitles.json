@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Image Subtitles",
+  "category": "Subtitles",
+  "description": "Finds PGS or VobSub subtitle tracks.",
+  "keywords": ["bitmap", "captions", "OCR"],
+  "config": {
+    "rules": [
+      {
+        "source": "text",
+        "field": "format",
+        "operator": "eq",
+        "values": [
+          "PGS",
+          "VobSub"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

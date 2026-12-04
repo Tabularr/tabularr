@@ -1,0 +1,182 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Tasks\Execution\History\TaskMonitorTab;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Jobs\TaskJob;
+use App\Web\Config\AppDestination;
+use App\Web\Config\Icon;
+use App\Web\Models\TaskMonitorMode;
+use App\Web\Presenters\AppLink;
+use App\Web\Presenters\TaskLogLink;
+use App\Web\Presenters\TaskMonitorSidePanel;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The monitor's pinned run status, duration and actions refresh with the job.
+ *
+ * In file mode the file list pull hands it `$pagination`, and the pager sits between the
+ * status bar and the actions without its range summary, which the tabs already show.
+ *
+ * The run's next step is the one primary button, in the accent color and last in the row:
+ * Download CSV after an export, else Run for Real after a dry run, else View Staged Files once
+ * output waits there, else View Results after a Find task or a task with result columns. Another
+ * of those the run also offers is a secondary button before it. Retry Failed, Retry Deferred,
+ * and Read Detailed MediaInfo and Run Again, which a run that left files out because they wait
+ * for their Detailed MediaInfo offers, stay quiet and come first, because reading why a file
+ * failed comes before running it again, and View Log is a quiet icon.
+ *
+ * Once a later task retries the run, Open Task opens the newest retry in place of every retry
+ * button, so the footer never offers the same retry twice, and a file left after that retry is
+ * retried from the newer run.
+ */
+$jobId = Cast::toInt($jobId ?? 0);
+$job = ($job ?? null) instanceof TaskJob ? $job : null;
+$definition = is_array($definition ?? null) ? $definition : [];
+$tabCounts = is_array($tabCounts ?? null) ? $tabCounts : [];
+$footerMode = ($mode ?? null) instanceof TaskMonitorMode ? $mode : TaskMonitorMode::Files;
+$startedAtIso = Cast::toString($startedAtIso ?? '');
+$finishedAtIso = Cast::toString($finishedAtIso ?? '');
+$oob = (bool) ($oob ?? false);
+$dryRun = (bool) ($dryRun ?? $job?->isDryRun() ?? false);
+$footerStatus = $job->status ?? 'queued';
+if ($footerStatus === 'running' && $job?->cancelRequestedAt !== null) {
+    $footerStatus = 'cancel_requested';
+}
+$footerActive = JobLifecycle::isUnfinishedStatus($footerStatus);
+$footerCompleted = in_array($footerStatus, ['completed', 'completed_with_errors'], true);
+$footerStatusLabel = ucfirst(str_replace('_', ' ', $footerStatus));
+$footerStatusClass = match ($footerStatus) {
+    'completed' => ' tm-status--completed',
+    'completed_with_errors' => ' tm-status--completed-with-errors',
+    'failed' => ' tm-status--failed',
+    default => '',
+};
+if ($job?->accomplishedNothingBecauseFilesWereBusy()) {
+    $footerStatusLabel = 'Nothing done';
+    $footerStatusClass = ' tm-status--completed-with-errors';
+}
+$footerRetryRefused = (bool) ($libraryReadOnly ?? false) && (bool) ($definition['writes_files'] ?? false);
+$footerFailed = max($job->resultFailed ?? 0, Cast::toInt($tabCounts[TaskMonitorTab::Failed->value] ?? 0));
+$footerRetryIds = is_array($retryIds ?? null) ? $retryIds : [];
+$footerRetriedIn = Cast::toInt(reset($footerRetryIds) ?: 0);
+// The files the run left out because they wait for their Detailed MediaInfo.
+$footerDetailedWaits = Cast::toInt($detailedWaits ?? 0);
+$footerStaged = Cast::toInt($tabCounts[TaskMonitorTab::Staged->value] ?? 0);
+$footerPagination = $footerMode === TaskMonitorMode::Files && is_array($pagination ?? null) ? $pagination : null;
+// The file an Export Table View as CSV run saved, which the controller names only once the run finished.
+// The link has no download attribute, which would save the sign-in page as the file when the
+// sign-in expired. The answer's own header makes it a download.
+$footerExportUrl = $footerCompleted ? Cast::toString($exportDownloadUrl ?? '') : '';
+$footerHasResults = $footerMode === TaskMonitorMode::Files
+    && (strtolower(Cast::toString($definition['result_profile'] ?? '')) === TaskResultProfile::Finder->value || !empty($definition['result_columns'] ?? []));
+// The buttons below draw in this order, so the step chosen first here is also the last one drawn.
+$footerNext = match (true) {
+    $footerExportUrl !== ''             => 'csv',
+    $dryRun && $footerCompleted         => 'real',
+    $footerCompleted && $footerStaged > 0 => 'staged',
+    $footerHasResults                   => 'results',
+    default                             => '',
+};
+?>
+<div class="modal-footer modal-footer--split" id="task-monitor-footer"
+     data-job-status="<?= ViewEscape::escape($footerStatus) ?>"
+     data-nothing-done="<?= $job?->accomplishedNothingBecauseFilesWereBusy() ? '1' : '0' ?>"
+     data-on-mount="task-monitor.mount-footer"
+     hx-get="/partials/task-monitor/<?= $jobId ?>"
+     hx-trigger="task-monitor-footer-refresh"
+     hx-select="#task-monitor-footer" hx-target="this" hx-swap="outerHTML"
+     hx-select-oob="#task-monitor-state, #tm-side-run, #task-monitor-stage-progress, #task-monitor-stages-content"
+     hx-disinherit="hx-select hx-target hx-select-oob"<?= $oob ? ' hx-swap-oob="true"' : '' ?>>
+    <div class="modal-statusbar">
+        <span class="tm-progress-status<?= $footerStatusClass ?>" id="task-monitor-progress-status" role="status"><?= ViewEscape::escape($footerStatusLabel) ?></span>
+        <span aria-hidden="true">·</span>
+        <span id="tm-run-duration-label"><?= in_array($footerStatus, ['queued', 'starting'], true) ? 'Waiting' : ($footerActive ? 'Elapsed' : 'Total time') ?></span>
+        <span id="tm-run-duration"
+              data-started-at="<?= ViewEscape::escape($startedAtIso) ?>"
+              data-finished-at="<?= ViewEscape::escape($finishedAtIso) ?>"><?= ViewEscape::escape($job !== null ? TaskMonitorSidePanel::durationLabel($job) : '—') ?></span>
+    </div>
+    <?php
+    if ($footerPagination !== null) {
+        // The pager sits between the status bar and the actions, so showing or hiding Run
+        // Info does not move it. A footer too narrow for all three wraps.
+        $pagination = ['showSummary' => false, 'inline' => true] + $footerPagination;
+        require __DIR__ . '/pagination.php';
+    }
+    ?>
+    <div class="modal-footer__actions">
+        <button class="btn btn--ghost btn--icon" type="button" title="View Log" aria-label="View Log"
+                <?= TaskLogLink::attributes($jobId, stacked: true) ?>>
+            <?= Icon::ViewLog->html() ?>
+        </button>
+        <?php if (!$footerActive && $footerRetriedIn > 0 && ($footerFailed > 0 || ($job->resultDeferred ?? 0) > 0)): ?>
+            <button class="btn btn--ghost" type="button" data-action="task-monitor.open-task" data-job-id="<?= $footerRetriedIn ?>">Open Task #<?= $footerRetriedIn ?></button>
+        <?php endif; ?>
+        <?php if (!$footerActive && $footerRetriedIn < 1 && $footerFailed > 0): ?>
+            <button class="btn btn--ghost" type="button"
+                    <?= $footerRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                    hx-post="/ui/tasks/<?= $jobId ?>/retry"
+                    hx-vals='{"failed":"1"}'
+                    hx-swap="none" hx-disabled-elt="this"
+                    data-hx-after-request="task-monitor.retried">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry Failed <?= ViewEscape::escape(CountFormatter::format($footerFailed)) ?>
+            </button>
+        <?php endif; ?>
+        <?php if ($footerCompleted && $footerRetriedIn < 1 && ($job->resultDeferred ?? 0) > 0): ?>
+            <button class="btn btn--ghost" type="button"
+                    <?= $footerRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                    hx-post="/ui/tasks/<?= $jobId ?>/retry"
+                    hx-vals='{"deferred":"1"}'
+                    hx-swap="none" hx-disabled-elt="this"
+                    data-hx-after-request="task-monitor.retried">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry Deferred <?= ViewEscape::escape(CountFormatter::format($job->resultDeferred ?? 0)) ?>
+            </button>
+        <?php endif; ?>
+        <?php if ($footerCompleted && $footerRetriedIn < 1 && $footerDetailedWaits > 0): ?>
+            <button class="btn btn--ghost" type="button"
+                    <?= $footerRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                    hx-post="/ui/tasks/<?= $jobId ?>/retry"
+                    hx-vals='{"detailed":"1"}'
+                    hx-swap="none" hx-disabled-elt="this"
+                    data-hx-after-request="task-monitor.retried">
+                <?= Icon::ReadDetailedAndRetry->html() ?> Read Detailed MediaInfo and Run Again
+            </button>
+        <?php endif; ?>
+        <?php if ($footerHasResults): ?>
+            <a class="btn <?= $footerNext === 'results' ? 'btn--primary' : 'btn--secondary' ?>" id="task-monitor-results-link"
+               href="/media?task_result_job_id=<?= $jobId ?>"
+               <?= $footerCompleted ? '' : 'hidden' ?>>View Results</a>
+        <?php endif; ?>
+        <?php if ($footerCompleted && $footerStaged > 0): ?>
+            <a class="btn <?= $footerNext === 'staged' ? 'btn--primary' : 'btn--secondary' ?>" href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $jobId])) ?>">View Staged Files</a>
+        <?php endif; ?>
+        <?php if ($dryRun && $footerCompleted): ?>
+            <button class="btn <?= $footerNext === 'real' ? 'btn--primary' : 'btn--secondary' ?>" type="button"
+                    hx-post="/ui/tasks/<?= $jobId ?>/run-for-real"
+                    hx-swap="none" hx-disabled-elt="this"
+                    hx-confirm="This launches the task over the same scope with dry run turned off, so files can change."
+                    data-confirm-title="Run for Real" data-confirm-ok="Run for Real" data-confirm-cancel="Cancel"
+                    data-hx-after-request="task-monitor.ran-for-real">
+                <?= Icon::RunLive->html() ?> Run for Real
+            </button>
+        <?php endif; ?>
+        <?php if ($footerExportUrl !== ''): ?>
+            <a class="btn <?= $footerNext === 'csv' ? 'btn--primary' : 'btn--secondary' ?>" id="task-monitor-export-download" href="<?= ViewEscape::escape($footerExportUrl) ?>">
+                <?= Icon::Download->html('button-icon') ?>Download CSV
+            </a>
+        <?php endif; ?>
+        <?php if ($footerActive): ?>
+            <button class="btn btn--danger" type="button" id="task-monitor-cancel-btn"
+                    hx-post="/ui/tasks/<?= $jobId ?>/cancel"
+                    hx-swap="none"
+                    hx-confirm="Task #<?= $jobId ?> stops. Files it already changed stay changed, and a file in progress is not finished."
+                    data-confirm-title="Cancel Task" data-confirm-variant="warning"
+                    data-confirm-ok="Cancel Task" data-confirm-cancel="Keep Running"<?= $footerStatus === 'cancel_requested' ? ' disabled' : '' ?>>
+                <?= $footerStatus === 'cancel_requested' ? 'Cancel requested' : 'Cancel Task' ?>
+            </button>
+        <?php endif; ?>
+    </div>
+</div>

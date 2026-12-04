@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<tvshow>
+  <title>Lab &amp; Invented</title>
+  <rating>8.9</rating>
+  <plot>An invented plot with an &amp; sign, a "quote", and a ’curly’ one – é.</plot>
+  <mpaa>TV-14</mpaa>
+  <id>99900001</id>
+  <uniqueid type="tvdb" default="true">99900001</uniqueid>
+  <uniqueid type="imdb">tt9990003</uniqueid>
+  <uniqueid type="tmdb">99900002</uniqueid>
+  <uniqueid type="tvmaze">180</uniqueid>
+  <genre>Adventure</genre>
+  <genre>Drama</genre>
+  <genre>Science Fiction</genre>
+  <status>Ended</status>
+  <premiered>2002-09-20</premiered>
+  <enddate>2003-07-28</enddate>
+  <studio>Lab Studio</studio>
+  <actor>
+    <name>Actor 1</name>
+    <role>Role 1</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 2</name>
+    <role>Role 2</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 3</name>
+    <role>Role 3</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 4</name>
+    <role>Role 4</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 5</name>
+    <role>Role 5</role>
+  </actor>
+  <actor>
+    <name>Actor 6</name>
+    <role>Role 6</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 7</name>
+    <role>Role 7</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 8</name>
+    <role>Role 8</role>
+    <thumb>https://artworks.thetvdb.com/lab/image.jpg</thumb>
+  </actor>
+  <actor>
+    <name>Actor 9</name>
+    <role>Role 9</role>
+  </actor>
+  <episodeguide>{"tvdb":"99900001","tvmaze":"180","tvrage":"180","tmdb":"99900002","imdb":"tt9990003"}</episodeguide>
+</tvshow>
+https://www.thetvdb.com/?tab=series&id=99900001

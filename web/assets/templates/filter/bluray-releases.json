@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "Blu-ray Releases",
+  "category": "Releases",
+  "description": "Finds releases with a Blu-ray source.",
+  "keywords": ["BD", "disc", "rip"],
+  "config": {
+    "rules": [
+      {
+        "source": "release",
+        "field": "source",
+        "operator": "eq",
+        "values": [
+          "bluray"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

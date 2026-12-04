@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Config\AppDataRoot;
+use App\Connections\Registry\ConnectionDataClearRepository;
+use App\Connections\Registry\ConnectionRepository;
+use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Utils\ResultHandler;
+use App\Library\EpisodeGuard\HeldEpisodeRepository;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlanner;
+use App\MediaServer\EpisodeOrders\EpisodeOrderRunner;
+use App\MediaServer\EpisodeOrders\KeptOrderRepository;
+use App\MediaServer\EpisodeOrders\MediaServerShowOrdersRegistry;
+use App\MediaServer\EpisodeOrders\OrderChangeRepository;
+use App\MediaServer\EpisodeOrders\OrderMarkReader;
+use App\MediaServer\EpisodeOrders\OrderServerFactory;
+use App\MediaServer\EpisodeOrders\OrderSettler;
+use App\MediaServer\EpisodeOrders\OrderTargetRepository;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\SeriesWriters\SeriesTwins;
+use App\MediaServer\SeriesWriters\SeriesWriters;
+use App\MediaServer\Sync\MediaServerSync;
+use App\MediaServer\Sync\MediaServerSyncRequest;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
+use App\MetadataProvider\MetadataProviderTitlesRegistry;
+use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\SetEpisodeOrderPreview;
+use Tests\Support\Clock\SettableMonotonicClock;
+
+/** The series of {@see WatchHistoryDatabaseTest} on a media server with episode orders. */
+abstract class EpisodeOrderDatabaseTest extends WatchHistoryDatabaseTest
+{
+    protected FakeShowOrders $orders;
+
+    /** @var list<list<string>> the folders read again after each change */
+    protected array $readAgain = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        self::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        (new RuntimeSchema())->ensure($this->db);
+        $this->orders = new FakeShowOrders();
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 2, 'plex', '900', '" . $this->orders->guid . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->orders->shown['900'] = [
+            $this->shows('5101', 1, 1, 'plex://a', 'S01E01.mkv'), $this->shows('5102', 1, 2, 'plex://b', 'S01E02.mkv'),
+            $this->shows('5201', 2, 1, 'plex://c', 'S02E01.mkv'), $this->shows('5202', 2, 2, 'local://5202', 'S02E02.mkv'),
+        ];
+        $this->orders->lists = [
+            'tmdbAiring' => ['S01E01' => 'plex://a', 'S01E02' => 'plex://b', 'S02E01' => 'plex://c'],
+            // S01E02 takes the episode S02E01 still holds, so its marks go there.
+            'tvdbDvd'    => ['S01E01' => 'plex://a', 'S01E02' => 'plex://c', 'S02E01' => 'plex://d', 'S02E02' => 'plex://e'],
+            'tvdbAiring' => ['S01E01' => 'plex://a', 'S01E02' => 'plex://b', 'S02E01' => 'plex://c', 'S02E02' => 'plex://e'],
+        ];
+        foreach ([101 => 'One', 102 => 'Two', 201 => 'Three', 202 => 'Four'] as $id => $name) {
+            $this->exec("INSERT INTO mediamanager_entries (media_entry_id, connection_id, service, remote_id, title, created_at, updated_at) VALUES ({$id}0, 2, 'sonarr', '{$id}', '{$name}', '" . self::NOW . "', '" . self::NOW . "')");
+        }
+    }
+
+    protected function shows(string $remoteId, int $season, int $number, string $guid, string $name): ServerEpisode
+    {
+        return new ServerEpisode($remoteId, $season, $number, $guid, 'Title of ' . $guid, paths: ['/data/Some Show/' . $name]);
+    }
+
+    protected function orderServers(): OrderServerFactory
+    {
+        return new OrderServerFactory(new MediaServerShowOrdersRegistry(['plex' => $this->orders]), StubConnectionRegistry::of([$this->connection()]));
+    }
+
+    protected ?SettableMonotonicClock $monotonic = null;
+
+    protected function planner(): EpisodeOrderPlanner
+    {
+        return new EpisodeOrderPlanner(new HeldEpisodeRepository($this->main, $this->logger, $this->factory, $this->providerTitles()), $this->targets(), new ResultHandler($this->logger));
+    }
+
+    protected function targets(): OrderTargetRepository
+    {
+        return new OrderTargetRepository($this->main, $this->logger, $this->factory, new EpisodeOrderRepository($this->main, $this->logger, $this->factory), $this->providerTitles());
+    }
+
+    protected function changes(): OrderChangeRepository
+    {
+        return new OrderChangeRepository($this->main, $this->logger, $this->factory);
+    }
+
+    /** One reader for the whole test, as the app's container keeps one, so its list of accounts is shared. */
+    private ?OrderMarkReader $markReader = null;
+
+    protected function markReader(): OrderMarkReader
+    {
+        return $this->markReader ??= new OrderMarkReader($this->histories(), new ResultHandler($this->logger), $this->monotonic ??= new SettableMonotonicClock());
+    }
+
+    protected function kept(): KeptOrderRepository
+    {
+        return new KeptOrderRepository($this->main, $this->logger, $this->factory);
+    }
+
+    /** The dialog's reading of series, with the TMDB orders of Metadata Matches given. */
+    protected function preview(EpisodeOrderReview $review): SetEpisodeOrderPreview
+    {
+        return new SetEpisodeOrderPreview($this->orderServers(), $this->targets(), $this->changes(), $this->planner(), $this->markReader(), $this->connectionRows(), $review, $this->kept(), new ResultHandler($this->logger));
+    }
+
+    protected function connectionRows(): ConnectionRepository
+    {
+        return new ConnectionRepository($this->main, $this->factory, $this->logger, self::createStub(ConnectionTypeChangePurge::class), self::createStub(ConnectionDataClearRepository::class));
+    }
+
+    protected function runner(): EpisodeOrderRunner
+    {
+        $sync = self::createStub(MediaServerSync::class);
+        $sync->method('syncScopedForPaths')->willReturnCallback(function (mixed $service, array $paths, MediaServerSyncRequest $request): array {
+            $this->readAgain[] = $request->pendingTitlePaths['plex-1'] ?? [];
+
+            return [];
+        });
+
+        return new EpisodeOrderRunner(
+            $this->orderServers(),
+            $this->planner(),
+            $this->targets(),
+            $this->changes(),
+            new OrderSettler(static function (int $seconds): void {}),
+            $this->saver(),
+            $this->restorer(),
+            $this->connectionRows(),
+            $sync,
+            $this->putBackService(),
+            $this->writers(),
+            $this->kept(),
+            new ResultHandler($this->logger),
+        );
+    }
+
+    protected function writers(): SeriesWriters
+    {
+        return new SeriesWriters(AppDataRoot::runtimeDir() . '/series-writers', new SeriesTwins($this->main, $this->logger, $this->factory), $this->putBackService());
+    }
+
+    protected function ledgers(): WatchPutBackLedgers
+    {
+        return new WatchPutBackLedgers(AppDataRoot::runtimeDir() . '/watch-history-owed', $this->logger);
+    }
+
+    protected function putBackService(): WatchPutBackService
+    {
+        return new WatchPutBackService(
+            $this->ledgers(),
+            $this->servers(),
+            $this->histories(),
+            StubConnectionRegistry::of([$this->connection()]),
+            $this->saver(),
+            new WatchHistoryStore($this->logger),
+            $this->restorer(),
+            self::createStub(MediaServerNotifier::class),
+            $this->monotonic ??= new SettableMonotonicClock(),
+            $this->logger,
+            new ResultHandler($this->logger),
+            new \Tests\Support\StubMediaServerPause(),
+        );
+    }
+
+    private function providerTitles(): MetadataProviderTitlesRegistry
+    {
+        return new MetadataProviderTitlesRegistry([]);
+    }
+}

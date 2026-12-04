@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Scanner;
+
+/**
+ * The outcome of FileChangeClassifier::classify().
+ *
+ * It carries the classification type and the data the caller needs to finish processing: the
+ * ScannedFile, the matched live row for a rename, move, relink or update, the restored id for a
+ * restore, and the reason for a file it could not stat.
+ */
+final readonly class FileClassification
+{
+    /**
+     * @param array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string}|null $matchedLive
+     */
+    private function __construct(
+        public FileClass    $class,
+        public ?ScannedFile $scannedFile = null,
+        public ?array       $matchedLive = null,
+        public ?int         $restoredId = null,
+        public string       $reason = '',
+    ) {}
+
+    /** A file the walk found and could not stat, with why, for the line the caller logs. */
+    public static function unreadable(string $reason = ''): self
+    {
+        return new self(FileClass::Unreadable, reason: $reason);
+    }
+
+    /**
+     * A file whose row the database did not answer about, with the database's words. The scan
+     * leaves its row as it is and marks nothing missing, so the next scan asks again.
+     */
+    public static function unanswered(string $reason): self
+    {
+        return new self(FileClass::Unanswered, reason: $reason);
+    }
+
+    public static function fastPath(): self
+    {
+        return new self(FileClass::FastPath);
+    }
+
+    public static function restored(ScannedFile $scannedFile, int $restoredId): self
+    {
+        return new self(FileClass::Restored, $scannedFile, null, $restoredId);
+    }
+
+    /**
+     * @param array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string} $matchedLive
+     */
+    public static function renamed(ScannedFile $scannedFile, array $matchedLive): self
+    {
+        return new self(FileClass::Renamed, $scannedFile, $matchedLive);
+    }
+
+    /**
+     * @param array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string} $matchedLive
+     */
+    public static function moved(ScannedFile $scannedFile, array $matchedLive): self
+    {
+        return new self(FileClass::Moved, $scannedFile, $matchedLive);
+    }
+
+    /**
+     * The same file path and the same file on disk, where only the resolved title_path
+     * changed, as a title_depth fix does. It relinks media_item_id and soft-deletes nothing.
+     *
+     * @param array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string} $matchedLive
+     */
+    public static function relinked(ScannedFile $scannedFile, array $matchedLive): self
+    {
+        return new self(FileClass::Relinked, $scannedFile, $matchedLive);
+    }
+
+    /**
+     * The same path as a live row, where the file's size or modification time changed. The row
+     * is soft-deleted as changed and the file gets a new row, which is the next version.
+     *
+     * @param array{media_file_id: int, file_path: string, title_path?: string, edge_hash?: string} $matchedLive
+     */
+    public static function changed(ScannedFile $scannedFile, array $matchedLive): self
+    {
+        return new self(FileClass::Changed, $scannedFile, $matchedLive);
+    }
+
+    public static function newFile(ScannedFile $scannedFile): self
+    {
+        return new self(FileClass::New, $scannedFile);
+    }
+}

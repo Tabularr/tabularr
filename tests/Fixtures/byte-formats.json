@@ -1,0 +1,146 @@
+[
+  {
+    "bytes": -1024,
+    "format": "0 B",
+    "rounded": "0 B",
+    "staged": "0 B"
+  },
+  {
+    "bytes": -1,
+    "format": "0 B",
+    "rounded": "0 B",
+    "staged": "0 B"
+  },
+  {
+    "bytes": 0,
+    "format": "0 B",
+    "rounded": "0 B",
+    "staged": "0 B"
+  },
+  {
+    "bytes": 1,
+    "format": "1 B",
+    "rounded": "1 B",
+    "staged": "1 B"
+  },
+  {
+    "bytes": 512,
+    "format": "512 B",
+    "rounded": "512 B",
+    "staged": "512 B"
+  },
+  {
+    "bytes": 999,
+    "format": "999 B",
+    "rounded": "999 B",
+    "staged": "999 B"
+  },
+  {
+    "bytes": 1000,
+    "format": "1,000 B",
+    "rounded": "1,000 B",
+    "staged": "1,000 B"
+  },
+  {
+    "bytes": 1023,
+    "format": "1,023 B",
+    "rounded": "1,023 B",
+    "staged": "1,023 B"
+  },
+  {
+    "bytes": 1024,
+    "format": "1.00 KB",
+    "rounded": "1 KB",
+    "staged": "1 KB"
+  },
+  {
+    "bytes": 1025,
+    "format": "1.00 KB",
+    "rounded": "1 KB",
+    "staged": "1 KB"
+  },
+  {
+    "bytes": 1280,
+    "format": "1.25 KB",
+    "rounded": "1 KB",
+    "staged": "1 KB"
+  },
+  {
+    "bytes": 1536,
+    "format": "1.50 KB",
+    "rounded": "2 KB",
+    "staged": "2 KB"
+  },
+  {
+    "bytes": 1048575,
+    "format": "1,024.00 KB",
+    "rounded": "1,024 KB",
+    "staged": "1,024 KB"
+  },
+  {
+    "bytes": 1048576,
+    "format": "1.00 MB",
+    "rounded": "1 MB",
+    "staged": "1 MB"
+  },
+  {
+    "bytes": 1572864,
+    "format": "1.50 MB",
+    "rounded": "2 MB",
+    "staged": "2 MB"
+  },
+  {
+    "bytes": 1073741823,
+    "format": "1,024.00 MB",
+    "rounded": "1,024 MB",
+    "staged": "1,024 MB"
+  },
+  {
+    "bytes": 1073741824,
+    "format": "1.00 GB",
+    "rounded": "1 GB",
+    "staged": "1.00 GB"
+  },
+  {
+    "bytes": 1997159793,
+    "format": "1.86 GB",
+    "rounded": "2 GB",
+    "staged": "1.86 GB"
+  },
+  {
+    "bytes": 1099511627775,
+    "format": "1,024.00 GB",
+    "rounded": "1,024 GB",
+    "staged": "1,024.00 GB"
+  },
+  {
+    "bytes": 1099511627776,
+    "format": "1.00 TB",
+    "rounded": "1 TB",
+    "staged": "1.00 TB"
+  },
+  {
+    "bytes": 1649267441664,
+    "format": "1.50 TB",
+    "rounded": "2 TB",
+    "staged": "1.50 TB"
+  },
+  {
+    "bytes": 7100000000000,
+    "format": "6.46 TB",
+    "rounded": "6 TB",
+    "staged": "6.46 TB"
+  },
+  {
+    "bytes": 1125899906842624,
+    "format": "1,024.00 TB",
+    "rounded": "1,024 TB",
+    "staged": "1,024.00 TB"
+  },
+  {
+    "bytes": 9007199254740991,
+    "format": "8,192.00 TB",
+    "rounded": "8,192 TB",
+    "staged": "8,192.00 TB"
+  }
+]

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "3D Releases",
+  "category": "Video",
+  "description": "Finds 3D video by its MVC stereo profile or a 3D, SBS, or OU tag in the filename.",
+  "keywords": [
+    "stereoscopic",
+    "MVC",
+    "SBS",
+    "side by side",
+    "over under"
+  ],
+  "config": {
+    "rules": [
+      {
+        "source": "video",
+        "field": "format_profile",
+        "operator": "contains",
+        "values": [
+          "Stereo"
+        ],
+        "connector": "or"
+      },
+      {
+        "source": "video",
+        "field": "misc",
+        "operator": "contains",
+        "values": [
+          "\"MultiView_Count\""
+        ],
+        "connector": "or"
+      },
+      {
+        "source": "file",
+        "field": "filename",
+        "operator": "contains",
+        "values": [
+          ".3D.",
+          "[3D]",
+          ".HSBS.",
+          ".H-SBS.",
+          ".Half-SBS.",
+          ".HOU.",
+          ".H-OU.",
+          ".Half-OU."
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

@@ -1,0 +1,393 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Controllers;
+
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CsvWriter;
+use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\MediaServer\EpisodeOrders\OrderTarget;
+use App\MediaServer\EpisodeOrders\OrderWish;
+use App\MediaServer\EpisodeOrders\OrderWishKind;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\System\SetEpisodeOrderSystemTask;
+use App\Web\Config\Icon;
+use App\Web\Http\ApiResponder;
+use App\Web\Http\ContentDisposition;
+use App\Web\Http\Request;
+use App\Web\Http\Response;
+use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\EpisodeOrderGroup;
+use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ViewEscape;
+use App\Web\Services\EpisodeOrderReview;
+use App\Web\Services\SetEpisodeOrderPreview;
+use App\Web\Services\TitleModalArt;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * The Set Episode Order in Plex, Pin to TVDB, and Undo Episode Order dialogs. A dialog reads Plex and
+ * starts a task, and the task alone changes anything. None of these routes is public.
+ */
+final class SetEpisodeOrderController
+{
+    /** The dialogs, by the order a series is asked to follow when one opens. */
+    public const string SET = 'set';
+
+    public const string PIN = 'pin';
+
+    public const string UNDO = 'undo';
+
+    /** What the dialog for several series can ask of each. */
+    private const array WISHES = ['best', 'order:tmdbAiring', 'pin', 'library'];
+
+    public function __construct(
+        private readonly SetEpisodeOrderPreview $preview,
+        private readonly EpisodeOrderReview $review,
+        private readonly ViewRenderer $viewRenderer,
+        private readonly TaskHandler $taskHandler,
+        private readonly TaskRegistry $taskRegistry,
+        private readonly ResultHandler $resultHandler,
+        private readonly TitleModalArt $titleArt,
+        private readonly DateFormatterFactory $dates,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /** POST /partials/set-episode-order, a dialog for the series or the Metadata Matches group named. */
+    public function dialog(Request $request): Response
+    {
+        $mode = $request->getStringInput('mode');
+        $mode = in_array($mode, [self::PIN, self::UNDO], true) ? $mode : self::SET;
+        $group = EpisodeOrderGroup::tryFrom($request->getStringInput('group'));
+        $titleIds = Cast::toUniquePositiveIntList(explode(',', $request->getStringInput('titles')));
+        if ($group !== null) {
+            $listed = $this->review->titleIds($group)->log($this->resultHandler, __METHOD__);
+            if ($listed->isFailure()) {
+                return Response::html(self::errorLine('The group could not be read.'), 500);
+            }
+            $titleIds = $listed->getValue();
+        }
+        $connections = $this->preview->connections($titleIds);
+        $connection = array_find($connections, static fn(Connection $of): bool => $of->id === $request->getStringInput('connection')) ?? $connections[0] ?? null;
+        $targets = $connection === null ? [] : $this->targets($connection, $titleIds);
+        $wish = OrderWish::of($request->getStringInput('wish'))?->toString() ?? match ($mode) {
+            self::PIN  => OrderWishKind::Pin->value,
+            self::UNDO => OrderWishKind::Undo->value,
+            default    => count($targets) > 1 ? OrderWishKind::Best->value : '',
+        };
+        $kept = $connection !== null && count($targets) > 1 ? $this->preview->keptSummaries($connection, $targets, $wish) : [];
+
+        return Response::html($this->viewRenderer->render('partials/set-episode-order/dialog.php', [
+            'mode'        => $mode,
+            'group'       => $group,
+            'titleIds'    => $titleIds,
+            'connections' => $connections,
+            'connection'  => $connection,
+            'targets'     => $targets,
+            'art'         => count($targets) === 1 && $connection !== null ? $this->titleArt->forTitle($targets[0]->titleId, facts: [$connection->name]) : null,
+            'wish'        => $wish,
+            'kept'        => $kept,
+            'checked'     => Cast::toUniquePositiveIntList(explode(',', $request->getStringInput('checked'))),
+            'pageSize'    => SettingsRegistry::SET_EPISODE_ORDER_PAGE_SIZE,
+            'refusal'      => $connection === null || $connection->allows(ConnectionChange::EpisodeOrders) ? '' : ConnectionChange::EpisodeOrders->isOffIn($connection),
+            'putBackNote'  => $connection === null || $connection->allows(ConnectionChange::WatchHistory) ? '' : ConnectionChange::WatchHistory->isOffIn($connection),
+            'putBackPlace' => $connection === null ? '' : ConnectionChange::heading($connection->type) . ' in ' . SettingsPath::Connections->value,
+            'dates'        => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
+        ]));
+    }
+
+    /** GET /partials/title/{id}/set-episode-order, one series in the order chosen. */
+    public function series(Request $request): Response
+    {
+        $read = $this->read($request)->log($this->resultHandler, __METHOD__);
+        $row = $request->getBoolQuery('row');
+
+        return Response::html($this->viewRenderer->render($row ? 'partials/set-episode-order/row.php' : 'partials/set-episode-order/series.php', [
+            'preview'       => $read->isSuccess() ? $read->getValue() : new OrderPreview($request->getRouteId() ?? 0, '', [], null, ReaderMessage::of($read), null, null),
+            'mode'          => $request->getStringQuery('mode'),
+            'connection'    => $request->getStringQuery('connection'),
+            'allowed'       => $this->preview->connection($request->getStringQuery('connection'))?->allows(ConnectionChange::EpisodeOrders) ?? false,
+            'dateFormatter' => $this->dates->forBrowser((string) $request->getHeader('Accept-Language', '')),
+            'now'           => time(),
+        ]));
+    }
+
+    /**
+     * GET /partials/set-episode-order/rows, several series of the dialog's shown page, each as a
+     * table part the dialog puts in place of the one it has. `series` lists each as `id=wish`. With
+     * `kept=1` only the series with a kept read come back, and Plex is asked nothing about the
+     * others, so the page shows what was kept at once. Without it each series is read, from its kept
+     * read or from Plex, and the series share one reading of the accounts.
+     */
+    public function rows(Request $request): Response
+    {
+        $connection = $this->preview->connection($request->getStringQuery('connection'));
+        $wishes = [];
+        foreach (explode(',', $request->getStringQuery('series')) as $pair) {
+            [$id, $wish] = [...explode('=', $pair, 2), ''];
+            $titleId = Cast::toPositiveIntOrNull($id);
+            if ($titleId !== null && count($wishes) < SettingsRegistry::SET_EPISODE_ORDER_PAGE_SIZE) {
+                $wishes[$titleId] = OrderWish::of($wish);
+            }
+        }
+        $read = $connection === null || $wishes === [] ? null : $this->preview->readMany($connection, $wishes, $request->getBoolQuery('kept'))->log($this->resultHandler, __METHOD__);
+        if ($read === null || $read->isFailure()) {
+            return Response::html('');
+        }
+        $mode = $request->getStringQuery('mode');
+        $dates = $this->dates->forBrowser((string) $request->getHeader('Accept-Language', ''));
+        $html = '';
+        foreach ($read->getValue() as $titleId => $one) {
+            $wish = $wishes[$titleId]?->toString() ?? '';
+            $html .= '<tbody data-set-order-series="' . $titleId . '" data-set-order-wish="' . ViewEscape::escape($wish) . '">'
+                . $this->viewRenderer->render('partials/set-episode-order/row.php', [
+                    'preview'       => $one->isSuccess() ? $one->getValue() : new OrderPreview($titleId, '', [], null, ReaderMessage::of($one), null, null),
+                    'mode'          => $mode,
+                    'connection'    => $connection->id,
+                    'allowed'       => $connection?->allows(ConnectionChange::EpisodeOrders) ?? false,
+                    'dateFormatter' => $dates,
+                    'now'           => time(),
+                ])
+                . '</tbody>';
+        }
+
+        return Response::html($html);
+    }
+
+    /** GET /partials/set-episode-order/pager, the shared pager for a page of the series a filter shows. */
+    public function pager(Request $request): Response
+    {
+        return Response::html($this->viewRenderer->render('partials/set-episode-order/pager.php', [
+            'page'     => max(1, $request->getIntQuery('page', 1)),
+            'total'    => max(0, $request->getIntQuery('total', 0)),
+            'pageSize' => SettingsRegistry::SET_EPISODE_ORDER_PAGE_SIZE,
+        ]));
+    }
+
+    /**
+     * POST /ui/set-episode-order/check, whether the kept reads of the shown page still hold. Each
+     * one that does not is forgotten, and the answer names those series so the dialog reads them
+     * from Plex again.
+     */
+    public function check(Request $request): Response
+    {
+        $connection = $this->preview->connection($request->getStringInput('connection'));
+        if ($connection === null) {
+            $this->logger->notice('The series of Set Episode Order in Plex were not checked: the connection is gone.', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('That media server is no longer connected.', 422, 'invalid_argument');
+        }
+        $checked = $this->preview->check($connection, self::titles($request))->log($this->resultHandler, __METHOD__);
+
+        return $checked->isFailure()
+            ? ApiResponder::error('Tabularr could not ask ' . $connection->name . ' whether the series changed, so the dialog shows what it read before.', 502, 'dependency')
+            : ApiResponder::ok(['forgotten' => $checked->getValue()]);
+    }
+
+    /** POST /ui/set-episode-order/forget, Read Again from Plex for the series named. */
+    public function forget(Request $request): Response
+    {
+        $connection = $this->preview->connection($request->getStringInput('connection'));
+        $forgotten = $connection === null ? null : $this->preview->forget($connection, self::titles($request))->log($this->resultHandler, __METHOD__);
+
+        return $forgotten === null || $forgotten->isFailure()
+            ? ApiResponder::error('Tabularr could not forget what it read of the series.', 500, 'database')
+            : ApiResponder::ok(['forgotten' => $forgotten->getValue()]);
+    }
+
+    /**
+     * POST /ui/title/{id}/set-episode-order/new-orders, Look for New Orders for one series: Tabularr
+     * fetches the series' orders from TMDB again, as Fetch Orders in Metadata Matches does, and asks
+     * Plex to refresh the series, which is when Plex adds an order TMDB offers. Both ask only when a
+     * person presses the button, and the series is read from Plex again afterward.
+     */
+    public function newOrders(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $connection = $this->preview->connection($request->getStringInput('connection'));
+        if ($titleId === null || $connection === null) {
+            $this->logger->notice('Set Episode Order in Plex did not look for new orders: the series or the connection is gone.', LogCategory::forClass(self::class));
+
+            return ApiResponder::error('That series is no longer on the media server.', 422, 'invalid_argument');
+        }
+        $fetched = $this->review->available() ? $this->review->fetchOrders($titleId)->log($this->resultHandler, __METHOD__) : null;
+        $refreshed = $connection->allows(ConnectionChange::EpisodeOrders)
+            ? $this->preview->refresh($connection, $titleId)->log($this->resultHandler, __METHOD__)
+            : $this->preview->forget($connection, [$titleId])->log($this->resultHandler, __METHOD__);
+        $problems = array_values(array_filter([
+            $fetched !== null && $fetched->isFailure() ? ReaderMessage::of($fetched) : '',
+            $refreshed->isFailure() ? ReaderMessage::of($refreshed) : '',
+        ]));
+
+        return ApiResponder::ok([
+            'refreshed' => $refreshed->isSuccess() && $connection->allows(ConnectionChange::EpisodeOrders),
+            'fetched'   => $fetched?->isSuccess() ?? false,
+            'problems'  => $problems,
+        ]);
+    }
+
+    /** @return list<int> the series a request names in `titles` */
+    private static function titles(Request $request): array
+    {
+        $titles = $request->getBodyParam('titles');
+
+        return Cast::toUniquePositiveIntList(is_array($titles) ? $titles : explode(',', Cast::toString($titles)));
+    }
+
+    /** GET /partials/set-episode-order/accounts, whose watch history cannot be put back. */
+    public function accounts(Request $request): Response
+    {
+        $connection = $this->preview->connection($request->getStringQuery('connection'));
+        $accounts = $connection === null ? null : $this->preview->accounts($connection)->log($this->resultHandler, __METHOD__);
+
+        return Response::html($this->viewRenderer->render('partials/set-episode-order/accounts.php', [
+            'accounts' => $accounts !== null && $accounts->isSuccess() ? $accounts->getValue() : null,
+            'problem'  => $accounts !== null && $accounts->isFailure() ? ReaderMessage::of($accounts) : '',
+        ]));
+    }
+
+    /** POST /ui/title/{id}/set-episode-order/refresh asks Plex to fetch the series' metadata again. */
+    public function refresh(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        $connection = $this->preview->connection($request->getStringInput('connection'));
+        $refused = match (true) {
+            $titleId === null || $connection === null => 'That series is no longer on the media server.',
+            !$connection->allows(ConnectionChange::EpisodeOrders) => ConnectionChange::EpisodeOrders->isOffIn($connection),
+            default => '',
+        };
+        if ($refused !== '' || $titleId === null || $connection === null) {
+            $this->logger->notice('A series was not refreshed in Plex: ' . $refused, LogCategory::forClass(self::class));
+
+            return Response::html(self::errorLine($refused));
+        }
+        $asked = $this->preview->refresh($connection, $titleId)->log($this->resultHandler, __METHOD__);
+
+        return Response::html($asked->isFailure()
+            ? self::errorLine(ReaderMessage::of($asked))
+            : EmptyState::line('Plex refreshes the series. Open this dialog again in a minute for its orders.', Icon::StatusInfo, attributes: ['role' => 'status']));
+    }
+
+    /** GET /ui/title/{id}/set-episode-order.csv, the episodes of one series before and after. */
+    public function export(Request $request): Response
+    {
+        $read = $this->read($request)->log($this->resultHandler, __METHOD__);
+        $plan = $read->isSuccess() ? $read->getValue()->plan : null;
+        $stream = fopen('php://temp', 'w+');
+        if ($plan === null || $stream === false) {
+            return Response::html(self::errorLine('The episodes could not be read.'), 404);
+        }
+        $preview = $read->getValue();
+        $csv = new CsvWriter($stream);
+        $csv->writeRow(['Series', 'Library', 'File', 'File Holds', 'Plex Shows Now', 'Plex Will Show', 'Result', 'Watch History']);
+        foreach ($plan->shows as $show) {
+            foreach ($plan->of($show) as $episode) {
+                $csv->writeRow([
+                    $preview->name,
+                    $show->libraryName,
+                    $episode->now->code(),
+                    $episode->held->name ?? '',
+                    $episode->now->matched() ? $episode->now->title : 'Not matched',
+                    $episode->then?->matched() === true ? $episode->then->title : 'Not matched',
+                    OrderPreview::resultText($episode->result),
+                    trim($preview->accountsOn($episode) . ' ' . $preview->markNote($episode)),
+                ]);
+            }
+        }
+        if ($csv->finish()->isFailure()) {
+            fclose($stream);
+
+            return Response::html(self::errorLine('The CSV file could not be written.'), 500);
+        }
+        rewind($stream);
+        $body = (string) stream_get_contents($stream);
+        fclose($stream);
+
+        // Named after the series and the order it shows, so two series exported one after the
+        // other save under names of their own.
+        $show = $plan->show();
+
+        return new Response($body, 200, [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => ContentDisposition::attachment(ContentDisposition::fileName($show->label() . ' - ' . $show->orderText($plan->orderId), 'csv', 'episode-order-' . $preview->titleId)),
+            'Cache-Control'       => 'no-store',
+        ]);
+    }
+
+    /** POST /ui/set-episode-order starts Set Episode Order in Plex, or its dry run. */
+    public function start(Request $request): Response
+    {
+        $connection = $this->preview->connection($request->getStringInput('connection'));
+        $rowId = $connection === null ? null : $this->preview->rowId($connection)->log($this->resultHandler, __METHOD__);
+        $launched = $this->taskHandler->launch([
+            'task_key'       => $this->taskRegistry->keyFor(SetEpisodeOrderSystemTask::class),
+            'trigger_source' => 'manual',
+            'options'        => [
+                SetEpisodeOrderSystemTask::OPTION_CONNECTION => $rowId !== null && $rowId->isSuccess() ? [$rowId->getValue()] : [],
+                SetEpisodeOrderSystemTask::OPTION_SERIES     => Cast::toNonEmptyStringList($request->getBodyParam('series')),
+                SetEpisodeOrderSystemTask::OPTION_SAVE       => $request->getBoolInput('save_first'),
+                SetEpisodeOrderSystemTask::OPTION_PUT_BACK   => $request->getBoolInput('put_back'),
+                SetEpisodeOrderSystemTask::OPTION_PRESERVE   => Cast::toUniquePositiveIntList($request->getBodyParam('preserve')),
+                SetEpisodeOrderSystemTask::OPTION_DRY_RUN    => $request->getBoolInput('dry_run'),
+            ],
+        ])->log($this->resultHandler, __METHOD__);
+        if ($launched->isFailure()) {
+            $this->logger->notice('Set Episode Order in Plex was not started: ' . $launched->getMessage(), LogCategory::forClass(self::class));
+
+            return ApiResponder::error(ReaderMessage::of($launched), 422, 'invalid_argument');
+        }
+        $payload = $launched->getValue();
+
+        return ApiResponder::ok(['job_id' => is_array($payload) ? Cast::toInt($payload['job_id'] ?? 0) : 0]);
+    }
+
+    /** @return Result<OrderPreview> */
+    private function read(Request $request): Result
+    {
+        $titleId = $request->getRouteId();
+        $connection = $this->preview->connection($request->getStringQuery('connection'));
+        if ($titleId === null || $connection === null) {
+            return Result::invalidArgumentFailure('That series is no longer on the media server.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->preview->read($connection, $titleId, OrderWish::of($request->getStringQuery('wish')));
+    }
+
+    /**
+     * @param list<int> $titleIds
+     * @return list<OrderTarget>
+     */
+    private function targets(Connection $connection, array $titleIds): array
+    {
+        $targets = $this->preview->targets($connection, $titleIds)->log($this->resultHandler, __METHOD__);
+
+        return $targets->isSuccess() ? $targets->getValue() : [];
+    }
+
+    /** @return list<array{value: string, label: string}> what the dialog for several series can ask of each */
+    public static function wishes(): array
+    {
+        return array_map(static fn(string $wish): array => ['value' => $wish, 'label' => match ($wish) {
+            'best'             => 'Best Fit of Each Series',
+            'order:tmdbAiring' => 'The Movie Database',
+            'pin'              => 'TVDB as Now',
+            default            => 'Library Default',
+        }], self::WISHES);
+    }
+
+    private static function errorLine(string $message): string
+    {
+        return EmptyState::line($message, Icon::ErrorAlert, error: true, attributes: ['role' => 'alert']);
+    }
+}

@@ -1,0 +1,711 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Library\Identity;
+
+use App\Config\Model\MediaKind;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Library\Factories\EpisodeParserFactory;
+use App\Library\Factories\LibraryOptionsFactory;
+use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\MediaItemIdentityResolver;
+use App\Library\Identity\MediaItemKind;
+use App\Library\Paths\MediaTypeClassifier;
+use App\Library\Scanner\EpisodeParser;
+use App\Library\Scanner\FilmFileRoleParser;
+use App\Library\Scanner\MediaKindEntryParsers;
+use App\Library\Scanner\SeriesEntryParser;
+use App\Library\ValueObjects\LibraryScanOptions;
+use App\Library\ValueObjects\TitleMetadata;
+use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The resolver mirrors the library scanner's identity rules so that files
+ * auto-registered by a task land on the right media_item.
+ */
+final class MediaItemIdentityResolverTest extends TestCase
+{
+    private const string PATTERN = '/S(?P<season>\d{1,4})E(?P<start>\d{1,4})-E(?P<end>\d{1,4})/i';
+
+    public function testRefusedItemCreationReturnsZeroForMoviesCompanionsAndEntries(): void
+    {
+        $identity = self::createStub(MediaIdentityRepository::class);
+        $identity->method('findOrCreateTitleItem')->willReturn(Result::databaseFailure('title refused'));
+        $identity->method('findOrCreateMediaVolume')->willReturn(1);
+        $identity->method('findOrCreateMediaEntry')->willReturn(1);
+        $identity->method('findOrCreateEntryItem')->willReturn(Result::databaseFailure('entry refused'));
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        self::assertSame(0, $resolver->resolveItemIdForEntries(1, MediaKind::Movie, null, [], '2026-01-01', 'mkv'));
+        self::assertSame(0, $resolver->resolveItemIdForEntries(1, null, null, [], '2026-01-01', 'jpg'));
+        self::assertSame(0, $resolver->resolveItemIdForEntries(1, MediaKind::Series, 1, [1], '2026-01-01', 'mkv'));
+    }
+
+    /**
+     * A file replaced under its own name keeps the dedicated item of the row it replaces. When the
+     * database does not answer which item that row is on, the resolver refuses the file rather than
+     * give it a new item, because a new item would start the file's history again and leave the old
+     * one empty. The caller then writes nothing and the next scan asks again.
+     */
+    public function testAReplacedFileWhoseItemIsNotAnsweredGetsNoNewItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findDedicatedItemOfFile')->willReturn(Result::databaseFailure('The database is locked.'));
+        $identity->method('findOrCreateMediaVolume')->willReturn(1);
+        $identity->method('findOrCreateMediaEntry')->willReturn(0);
+        $identity->expects(self::never())->method('createMediaItem');
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        self::assertSame(0, $resolver->resolveItemIdForEntries(1, null, null, [], '2026-01-01', 'mp4', [], '/other/Clip.mp4', '/other/Clip.mp4', 7), 'A home video on an Other path.');
+        self::assertSame(0, $resolver->resolveItemIdForEntries(1, MediaKind::Series, null, [], '2026-01-01', 'mkv', [], '/tv/Show/Show - A Look Behind.mkv', '/tv/Show', 7), 'A series file that reads as no episode.');
+    }
+
+    /**
+     * A folder the database does not answer for may hold a title, so the resolver refuses the
+     * file and makes no second title, and the lookups say so rather than answer no title.
+     */
+    public function testAFolderTheDatabaseDoesNotAnswerForMakesNoTitle(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findTitleByPath')->willReturn(Result::databaseFailure('no answer'));
+        $identity->method('findMediaItemById')->willReturn(Result::databaseFailure('no answer'));
+        $identity->expects(self::never())->method('createTitle');
+        $identity->expects(self::never())->method('findTitlesInFolderOfSameName');
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        $resolution = $resolver->resolveTitleId('/tv/Show', new TitleMetadata('/tv/Show', 'Show', null, null, null, null), '2026-01-01');
+
+        self::assertSame([0, false], [$resolution->id, $resolution->existedBefore]);
+        self::assertTrue($resolver->findTitleId('/tv/Show')->isDatabaseFailure());
+        self::assertTrue($resolver->titleIdOfItem(4)->isDatabaseFailure());
+    }
+
+    /** A music name carries no entries, because a music file's disc and track come from its tags. */
+    public function testPublicParsingReadsNoTrackFromAMusicNameAndRefusesAnInvalidTitle(): void
+    {
+        $identity = self::createStub(MediaIdentityRepository::class);
+        $type = self::createStub(MediaTypeClassifier::class);
+        $type->method('getMediaKind')->willReturn(MediaKind::Music);
+        $resolver = $this->makeResolver($identity, $type);
+
+        self::assertSame([MediaKind::Music, null, []], $resolver->parseFileEntries('/music/Album/Disc 2/05 - Track.flac'));
+        self::assertSame([MediaKind::Music, null, []], $resolver->parseFileEntries('/music/Album/cover.jpg'));
+        self::assertSame(0, self::resolveFile($resolver, 0, '/music/Album/01.flac', '2026-01-01'));
+    }
+
+    private function makeResolver(MediaIdentityRepository $identity, MediaTypeClassifier $mediaTypeClassifier): MediaItemIdentityResolver
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        $parserFactory = self::createStub(EpisodeParserFactory::class);
+        $parserFactory->method('create')->willReturn(new EpisodeParser(self::PATTERN, $logger));
+
+        $optionsFactory = self::createStub(LibraryOptionsFactory::class);
+        $optionsFactory->method('create')->willReturn(new LibraryScanOptions(self::PATTERN));
+
+        return new MediaItemIdentityResolver($identity, $mediaTypeClassifier, new MediaKindEntryParsers(new SeriesEntryParser($parserFactory, $optionsFactory, self::createStub(\App\Config\Registry\LibraryRegistry::class), self::createStub(\App\Library\Paths\TitlePathResolver::class), $logger)), new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger), new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger);
+    }
+
+    /**
+     * A scan joins a video named in four digits, as a long series names its episodes past 999, to the
+     * episode Sonarr gave that absolute number, and gives a year that no episode holds an item of its own.
+     */
+    public function testAFourDigitNameJoinsOnlyTheEpisodeSonarrGaveItsNumber(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findEntriesByAbsoluteNumbers')->willReturnCallback(
+            static fn(int $titleId, array $numbers): Result => Result::successWithArray($titleId === 600 && $numbers === [1001] ? [81] : []),
+        );
+        $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray([]));
+        $identity->expects(self::once())->method('findOrCreateEntryItem')->with(600, [81], 1)->willReturn(Result::successWithInt(920));
+        $identity->expects(self::once())->method('createMediaItem')->willReturn(930);
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        foreach (['Show - 1001 - The Return.mkv' => 920, 'Show - 2019 - Title.mkv' => 930] as $name => $item) {
+            $path = '/lib/Series/Show/' . $name;
+            [, $volumeNumber, $entryNumbers] = $resolver->parseFileEntries($path);
+            self::assertSame($item, $resolver->resolveItemIdForEntries(600, MediaKind::Series, $volumeNumber, $entryNumbers, '2026-01-01', 'mkv', [], $path, '/lib/Series/Show'), $name);
+        }
+    }
+
+    /** Resolves a file from the volume and entries its path names, with no path given, so as part 1. */
+    private static function resolveFile(MediaItemIdentityResolver $resolver, int $titleId, string $filePath, string $now): int
+    {
+        [$mediaKind, $volumeNumber, $entryNumbers] = $resolver->parseFileEntries($filePath);
+
+        return $resolver->resolveItemIdForEntries($titleId, $mediaKind, $volumeNumber, $entryNumbers, $now, pathinfo($filePath, PATHINFO_EXTENSION));
+    }
+
+    /**
+     * A `pt2` subtitle beside a split episode finds the part 2 item. The companion pass asked for
+     * part 1 and moved a part 2 subtitle onto part 1's item.
+     */
+    public function testACompanionFindsTheItemOfThePartItsVideoStacksTo(): void
+    {
+        $identity = $this->companionIdentity(2, [
+            '/lib/Series/Show/Season 01/Show - S01E11 - pt1.mkv',
+            '/lib/Series/Show/Season 01/Show - S01E11 - pt2.mkv',
+        ]);
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $itemId = $this->makeResolver($identity, $mediaTypeClassifier)
+            ->findItemForCompanion(600, '/lib/Series/Show/Season 01/Show - S01E11 - pt2.en.srt', '/lib/Series/Show');
+
+        self::assertSame(920, $itemId);
+    }
+
+    /** An episode titled `Part 2` is one whole episode, so its subtitle finds part 1. */
+    public function testACompanionOfAnEpisodeTitledPartTwoFindsPartOne(): void
+    {
+        $identity = $this->companionIdentity(1, ['/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.mkv']);
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $itemId = $this->makeResolver($identity, $mediaTypeClassifier)
+            ->findItemForCompanion(600, '/lib/Series/Show/Season 01/Show - S01E11 - Tell All Part 2.en.srt', '/lib/Series/Show');
+
+        self::assertSame(920, $itemId);
+    }
+
+    /**
+     * A repository that finds episode 81 of title 600, holds $videos on its entry items, expects
+     * the item lookup for $part once, and creates nothing.
+     *
+     * @param list<string> $videos
+     */
+    private function companionIdentity(int $part, array $videos): MediaIdentityRepository&MockObject
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        foreach (['findOrCreateTitleItem', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'findOrCreateEntryItem', 'createMediaItem', 'findOrCreateExtraItem', 'renumberEntryItem'] as $writes) {
+            $identity->expects(self::never())->method($writes);
+        }
+        $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
+        $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(81));
+        $rows = [];
+        foreach ($videos as $index => $video) {
+            $rows[] = ['id' => $index + 1, 'file_path' => $video, 'file_extension' => 'mkv', 'media_item_id' => 900 + $index, 'item_kind' => MediaItemKind::ENTRY, 'item_part' => $index + 1];
+        }
+        $identity->method('findLiveTitleFiles')->willReturn(Result::successWithArray($rows));
+        $identity->expects(self::once())->method('findExactItemForEntries')
+            ->with(600, [81], $part)->willReturn(Result::successWithNullableInt(920));
+
+        return $identity;
+    }
+
+    /**
+     * A companion whose episode does not exist, and a file that carries media, find nothing
+     * and create nothing, so the companion pass can never mint an item.
+     */
+    public function testTheCompanionLookupNeverCreatesAnItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        foreach (['findOrCreateTitleItem', 'findOrCreateMediaVolume', 'findOrCreateMediaEntry', 'findOrCreateEntryItem', 'createMediaItem', 'findOrCreateExtraItem'] as $creates) {
+            $identity->expects(self::never())->method($creates);
+        }
+        $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
+        $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(null));
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+
+        self::assertNull($resolver->findItemForCompanion(600, '/lib/Series/Show/Show - S01E11.en.srt', '/lib/Series/Show'));
+        self::assertNull($resolver->findItemForCompanion(600, '/lib/Series/Show/poster.png', '/lib/Series/Show'));
+        self::assertNull($resolver->findItemForCompanion(600, '/lib/Series/Show/Show - S01E01.mkv', '/lib/Series/Show'));
+        self::assertNull($resolver->findItemForCompanion(0, '/lib/Series/Show/Show - S01E01.en.srt', '/lib/Series/Show'));
+    }
+
+    public function testSeriesFileWithEpisodeResolvesToPerEpisodeItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::once())->method('findOrCreateMediaVolume')
+            ->with(93713, 1, self::anything())->willReturn(5000);
+        $identity->expects(self::once())->method('findOrCreateMediaEntry')
+            ->with(93713, 5000, 1, self::anything())->willReturn(880985);
+        $identity->expects(self::once())->method('findOrCreateEntryItem')
+            ->with(93713, [880985], 1, self::anything())->willReturn(Result::successWithInt(900));
+        $identity->expects(self::never())->method('createMediaItem');
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 93713, '/lib/Show - S01E01 - [x264].mkv', '2026-07-07 00:00:00');
+
+        self::assertSame(900, $itemId);
+    }
+
+    public function testSeriesFileWithoutParseableEpisodeGetsDedicatedItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateMediaEntry');
+        // A dedicated item (not the shared title-level one) so unrelated files never merge.
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(93713, null, self::anything())->willReturn(901);
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 93713, '/lib/Show/no-episode-marker.mkv', '2026-07-07 00:00:00');
+
+        self::assertSame(901, $itemId);
+    }
+
+    /**
+     * A track number in a music name mints no entry. The file waits on a dedicated item until
+     * its tags link it, so two albums' track 5 in one folder never share an item.
+     */
+    public function testAMusicFileWithATrackNumberInItsNameGetsADedicatedItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(700, null, self::anything())->willReturn(910);
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 700, '/lib/Music/M2M/The Big Room/05 - Everything.flac', '2026-07-07 00:00:00');
+
+        self::assertSame(910, $itemId);
+    }
+
+    public function testMusicFileWithoutTrackGetsDedicatedItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        // No parseable track. Dedicated item; tags refine it later (Phase C.2).
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(700, null, self::anything())->willReturn(911);
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 700, '/lib/Music/M2M/The Big Room/hidden track.flac', '2026-07-07 00:00:00');
+
+        self::assertSame(911, $itemId);
+    }
+
+    /**
+     * Album artwork carries no media of its own, so it joins the ALBUM's item instead of
+     * minting one per image. Before this, a full music load produced 20,805 artwork items
+     *. An album's item count was tracks + covers, and an artwork-only folder became a
+     * trackless album.
+     */
+    public function testAlbumArtworkJoinsTheTitleLevelItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('createMediaItem');
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(700, 1, self::anything())->willReturn(Result::successWithInt(912));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 700, '/lib/Music/M2M/The Big Room/cover.jpg', '2026-07-07 00:00:00');
+
+        self::assertSame(912, $itemId);
+    }
+
+    /** The same for a series: a season poster belongs to the show, not to an item of its own. */
+    public function testSeriesArtworkJoinsTheTitleLevelItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('createMediaItem');
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(913));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/poster.png', '2026-07-07 00:00:00');
+
+        self::assertSame(913, $itemId);
+    }
+
+    /**
+     * The rule must NOT widen to primary media. Two unparsable episodes sharing the
+     * title-level item would merge two different episodes into one identity. The exact
+     * collapse this resolver exists to prevent.
+     */
+    public function testUnparsablePrimaryMediaStillGetsItsOwnItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateTitleItem');
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(600, null, self::anything())->willReturn(914);
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/behind the scenes.mkv', '2026-07-07 00:00:00');
+
+        self::assertSame(914, $itemId);
+    }
+
+    /**
+     * A subtitle that DOES name its episode keeps riding that episode's item, and finds it
+     * without creating anything. The companion rule is a fallback, never an override of an
+     * episode that exists.
+     */
+    public function testASubtitleThatNamesItsEpisodeStaysOnTheEpisodeItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateTitleItem');
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateMediaEntry');
+        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::once())->method('findMediaVolume')
+            ->with(600, 1)->willReturn(Result::successWithNullableInt(80));
+        $identity->expects(self::once())->method('findMediaEntry')
+            ->with(80, 3)->willReturn(Result::successWithNullableInt(81));
+        $identity->expects(self::once())->method('findExactItemForEntries')
+            ->with(600, [81], 1)->willReturn(Result::successWithNullableInt(915));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E03.en.srt', '2026-07-07 00:00:00');
+
+        self::assertSame(915, $itemId);
+    }
+
+    /**
+     * The bug this rule exists for. A half-finished download carries the episode number of the
+     * file it will become, and a series library parsed that number before anything asked what
+     * the extension was, so `.part`, `.!qB` and `.crdownload` minted episodes 11, 12 and 13 for
+     * a show that has ten. Identity is durable, so those episodes outlived the download.
+     */
+    public function testAPartialDownloadMintsNoEpisodeAndJoinsTheTitleItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateMediaEntry');
+        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::never())->method('createMediaItem');
+        // Season 1 exists, because the show's ten episodes are in it. Episode 11 does not.
+        $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
+        $identity->expects(self::once())->method('findMediaEntry')
+            ->with(80, 11)->willReturn(Result::successWithNullableInt(null));
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(916));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E11 - Name.mkv.part', '2026-07-07 00:00:00');
+
+        self::assertSame(916, $itemId);
+    }
+
+    /**
+     * The stray-subtitle half of the same bug. A `.srt` for an episode no video exists for
+     * minted that episode, and it now joins the title item instead.
+     */
+    public function testASubtitleForAMissingEpisodeJoinsTheTitleItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateMediaEntry');
+        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        // Not even the season exists, which is the shape a subtitle-only folder has.
+        $identity->expects(self::once())->method('findMediaVolume')
+            ->with(600, 1)->willReturn(Result::successWithNullableInt(null));
+        $identity->expects(self::never())->method('findMediaEntry');
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(917));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E11.en.srt', '2026-07-07 00:00:00');
+
+        self::assertSame(917, $itemId);
+    }
+
+    /**
+     * The entry exists and no item holds that exact ordered set, which is the combined-file
+     * shape: episode 4 is linked to an item for `[3, 4]` and to none for `[4]` alone. The
+     * companion joins the title rather than the combined file's item, because a companion
+     * never decides what an item's entry set is.
+     */
+    public function testACompanionWhoseExactEntryItemIsMissingJoinsTheTitleItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->method('findMediaVolume')->willReturn(Result::successWithNullableInt(80));
+        $identity->method('findMediaEntry')->willReturn(Result::successWithNullableInt(84));
+        $identity->expects(self::once())->method('findExactItemForEntries')
+            ->with(600, [84], 1)->willReturn(Result::successWithNullableInt(null));
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(600, 1, self::anything())->willReturn(Result::successWithInt(918));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Series);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 600, '/lib/Series/Show/Show - S01E04.en.srt', '2026-07-07 00:00:00');
+
+        self::assertSame(918, $itemId);
+    }
+
+    /**
+     * WavPack carries media, so it gets an item of its own rather than joining the album's
+     * title item as a companion does. Its tags link that item to its track later.
+     */
+    public function testAWavPackTrackGetsAnItemOfItsOwn(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateTitleItem');
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(700, null, self::anything())->willReturn(919);
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Music);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 700, '/lib/Music/King Crimson/Red (1974)/05 - Starless.wv', '2026-07-07 00:00:00');
+
+        self::assertSame(919, $itemId);
+    }
+
+    public function testNonSeriesFileUsesTitleLevelItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(500, 1, self::anything())->willReturn(Result::successWithInt(902));
+
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+        $mediaTypeClassifier->method('getMediaKind')->willReturn(MediaKind::Movie);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        $itemId = self::resolveFile($resolver, 500, '/lib/Movies/Some Movie (2020).mkv', '2026-07-07 00:00:00');
+
+        self::assertSame(902, $itemId);
+    }
+
+    public function testInvalidTitleReturnsZero(): void
+    {
+        $identity = self::createStub(MediaIdentityRepository::class);
+        $mediaTypeClassifier = self::createStub(MediaTypeClassifier::class);
+
+        $resolver = $this->makeResolver($identity, $mediaTypeClassifier);
+        self::assertSame(0, self::resolveFile($resolver, 0, '/lib/x.mkv', '2026-07-07 00:00:00'));
+    }
+
+    // resolveTitleId (shared with the scanner)
+
+    public function testResolveTitleIdReturnsExistingRowAsCacheable(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findTitleByPath')->willReturn(Result::successWithArray(['id' => 93713]));
+        $identity->expects(self::never())->method('createTitle');
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        $resolution = $resolver->resolveTitleId('/lib/Show', $this->metadata(), '2026-07-07 00:00:00');
+
+        self::assertSame(93713, $resolution->id);
+        self::assertTrue($resolution->existedBefore, 'An existing title id is safe to cache.');
+    }
+
+    public function testResolveTitleIdCreatesMissingTitleAsNonCacheable(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findTitleByPath')->willReturn(Result::success());
+        $metadata = $this->metadata();
+        $identity->expects(self::once())->method('createTitle')->with($metadata, self::anything())->willReturn(\App\Core\Models\Result::successWithInt(500));
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        $resolution = $resolver->resolveTitleId('/lib/Show', $metadata, '2026-07-07 00:00:00');
+
+        self::assertSame(500, $resolution->id);
+        self::assertFalse($resolution->existedBefore, 'A freshly-created title must not be cached (its txn may roll back).');
+    }
+
+    /**
+     * An empty title path names a file outside every library. The lookup would find the one
+     * title stored with an empty path and join the file to it, so the path is refused before
+     * the repository is asked anything.
+     */
+    public function testResolveTitleIdRefusesAnEmptyTitlePath(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findTitleByPath');
+        $identity->expects(self::never())->method('createTitle');
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        $resolution = $resolver->resolveTitleId('', $this->metadata(), '2026-07-07 00:00:00');
+
+        self::assertSame(0, $resolution->id);
+        self::assertFalse($resolution->existedBefore);
+    }
+
+    // resolveItemId (shared with the scanner)
+
+    public function testResolveItemIdForEntriesSeriesUsesPerEpisodeItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::once())->method('findOrCreateMediaVolume')
+            ->with(93713, 1, self::anything())->willReturn(5000);
+        $identity->expects(self::once())->method('findOrCreateMediaEntry')
+            ->with(93713, 5000, 1, self::anything())->willReturn(880985);
+        $identity->expects(self::once())->method('findOrCreateEntryItem')
+            ->with(93713, [880985], 1, self::anything())->willReturn(Result::successWithInt(900));
+        $identity->expects(self::never())->method('createMediaItem');
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        self::assertSame(900, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, 1, [1], '2026-07-07 00:00:00'));
+    }
+
+    public function testResolveItemIdMapsAbsoluteNumbersByPosition(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findOrCreateMediaVolume')->willReturn(5000);
+        $entryIds = [81, 82, 83];
+        $identity->expects(self::exactly(3))->method('findOrCreateMediaEntry')
+            ->willReturnCallback(static function () use (&$entryIds): int {
+                $id = array_shift($entryIds);
+                self::assertIsInt($id);
+                return $id;
+            });
+        $expectedWrites = [[81, 101, true], [82, 102, true], [83, 103, true]];
+        $identity->expects(self::exactly(3))->method('setMediaEntryAbsoluteNumber')
+            ->willReturnCallback(static function (int $id, int $absolute, bool $onlyIfNull) use (&$expectedWrites): Result {
+                self::assertSame(array_shift($expectedWrites), [$id, $absolute, $onlyIfNull]);
+                return Result::success();
+            });
+        $identity->method('findOrCreateEntryItem')->willReturn(Result::successWithInt(900));
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        self::assertSame(900, $resolver->resolveItemIdForEntries(
+            93713,
+            MediaKind::Series,
+            1,
+            [1, 2, 3],
+            '2026-07-07 00:00:00',
+            'mkv',
+            [101, 102, 103],
+        ));
+    }
+
+    /** A name in absolute numbers alone joins the episodes Sonarr gave those numbers, and mints none. */
+    public function testAFileNamedInAbsoluteNumbersJoinsTheEpisodesThatHoldThem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateMediaEntry');
+        $identity->expects(self::once())->method('findEntriesByAbsoluteNumbers')->with(93713, [76])->willReturn(Result::successWithArray([81]));
+        $identity->expects(self::once())->method('findOrCreateEntryItem')->with(93713, [81], 1, '2026-07-07 00:00:00')->willReturn(Result::successWithInt(900));
+        $identity->expects(self::never())->method('createMediaItem');
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        self::assertSame(900, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, null, [], '2026-07-07 00:00:00', 'mkv', [76]));
+    }
+
+    public function testAFileWhoseAbsoluteNumberNoEpisodeHoldsGetsAnItemOfItsOwn(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findEntriesByAbsoluteNumbers')->willReturn(Result::successWithArray([]));
+        $identity->expects(self::never())->method('findOrCreateEntryItem');
+        $identity->expects(self::once())->method('createMediaItem')->with(93713, null, '2026-07-07 00:00:00')->willReturn(901);
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        self::assertSame(901, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, null, [], '2026-07-07 00:00:00', 'mkv', [76]));
+    }
+
+    public function testResolveItemIdStoresNoAbsoluteNumberWhenCountsDiffer(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->method('findOrCreateMediaVolume')->willReturn(5000);
+        $entryIds = [81, 82, 83];
+        $identity->method('findOrCreateMediaEntry')
+            ->willReturnCallback(static function () use (&$entryIds): int {
+                $id = array_shift($entryIds);
+                self::assertIsInt($id);
+                return $id;
+            });
+        $identity->expects(self::never())->method('setMediaEntryAbsoluteNumber');
+        $identity->method('findOrCreateEntryItem')->willReturn(Result::successWithInt(900));
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+
+        self::assertSame(900, $resolver->resolveItemIdForEntries(
+            93713,
+            MediaKind::Series,
+            1,
+            [1, 2, 3],
+            '2026-07-07 00:00:00',
+            'mkv',
+            [101],
+        ));
+    }
+
+    public function testResolveItemIdForEntriesSeriesWithoutEpisodeGetsDedicatedItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::never())->method('findOrCreateMediaEntry');
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(93713, null, self::anything())->willReturn(901);
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        self::assertSame(901, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, null, [], '2026-07-07 00:00:00'));
+    }
+
+    public function testResolveItemIdForEntriesResolutionFailureGetsDedicatedItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        // A null member id (DB failure / degenerate) must NOT reuse the shared
+        // title-level item. It falls through to a dedicated one.
+        $identity->expects(self::once())->method('findOrCreateMediaVolume')->willReturn(5000);
+        $identity->expects(self::once())->method('findOrCreateMediaEntry')->willReturn(null);
+        $identity->expects(self::once())->method('createMediaItem')
+            ->with(93713, null, self::anything())->willReturn(902);
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        self::assertSame(902, $resolver->resolveItemIdForEntries(93713, MediaKind::Series, 2, [5], '2026-07-07 00:00:00'));
+    }
+
+    public function testResolveItemIdForEntriesNonSeriesUsesTitleLevelItem(): void
+    {
+        $identity = $this->createMock(MediaIdentityRepository::class);
+        $identity->expects(self::never())->method('findOrCreateMediaVolume');
+        $identity->expects(self::once())->method('findOrCreateTitleItem')
+            ->with(500, 1, self::anything())->willReturn(Result::successWithInt(903));
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        self::assertSame(903, $resolver->resolveItemIdForEntries(500, MediaKind::Movie, null, [], '2026-07-07 00:00:00'));
+    }
+
+    public function testResolveItemIdForEntriesInvalidTitleReturnsZero(): void
+    {
+        $identity = self::createStub(MediaIdentityRepository::class);
+
+        $resolver = $this->makeResolver($identity, self::createStub(MediaTypeClassifier::class));
+        self::assertSame(0, $resolver->resolveItemIdForEntries(0, MediaKind::Movie, null, [], '2026-07-07 00:00:00'));
+    }
+
+    private function metadata(): TitleMetadata
+    {
+        return new TitleMetadata('/lib/Show', 'Show', 2026, null, null);
+    }
+}

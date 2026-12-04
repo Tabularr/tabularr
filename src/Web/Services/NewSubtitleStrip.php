@@ -1,0 +1,156 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Services;
+
+use App\Web\Presenters\NewSubtitleAlert;
+use App\Web\Presenters\NewSubtitleRowText;
+use App\Web\Presenters\NewSubtitlesView;
+use App\Web\Services\SubtitleManager\SubtitleTree;
+use App\Web\Templating\ViewRenderer;
+
+/**
+ * Draws the strip at the bottom of Edit Subtitles that a New Subtitles row's Review opens the
+ * dialog with: what asks for a look, as the short labels the row's Alerts column shows, the one
+ * sentence of why a row waits again, and Back to New Subtitles, Ignore, and Checked, with Ask
+ * Bazarr to Sync and Delete and Blacklist for a subtitle file a subtitle manager reported. A row
+ * that is gone draws no strip, so the dialog opens as it would anywhere else.
+ *
+ * Review opens the dialog on a walk through the subtitles it shows that wait, as
+ * {@see NewSubtitleWalk} orders them, and the strip carries the walk, so Checked and Ignore move
+ * on to the next subtitle that still waits and a count beside Checked says how many are left.
+ */
+readonly class NewSubtitleStrip
+{
+    public function __construct(
+        private NewSubtitlesPage $page,
+        private ViewRenderer $viewRenderer,
+    ) {}
+
+    /**
+     * The strip of one row, or empty when the row is gone.
+     *
+     * @param string $done What the strip's last action did, a whole sentence, or empty.
+     * @param bool $readMissing Whether to read the facts of a subtitle nothing has read yet, as a
+     *     strip drawn again after a step does, because the step may have written a new version.
+     * @param list<int> $walk The rows of the dialog's walk, or none when Review did not open it.
+     * @param int $missing How many subtitles of the selection Review was pressed on the dialog could not show.
+     */
+    public function html(int $newSubtitleId, string $done = '', bool $readMissing = false, array $walk = [], int $missing = 0): string
+    {
+        $fields = $this->fields($newSubtitleId, $done, $readMissing, $walk, $missing);
+
+        return $fields === null ? '' : $this->viewRenderer->render('partials/new-subtitles-strip.php', $fields);
+    }
+
+    /**
+     * The values partials/new-subtitles-strip.php draws for one row, or null when the row is
+     * gone. Edit Subtitles includes the partial with them, so its view prints no markup it was
+     * handed.
+     *
+     * `alerts` is what asks for a look, as the row's Alerts column labels it, and `reason` the
+     * whole sentence of why the row waits again, and both are empty for a row that does not
+     * wait, whose `state` says that it is checked or ignored.
+     *
+     * `syncSpeed` and `syncOffset` are the Basic Sync change the row's timing comparison found,
+     * which the strip's Basic Sync button opens Basic Sync with, and are empty and null when the
+     * comparison found none.
+     *
+     * `manager` names the subtitle manager that reported the subtitle, `offersReject` and
+     * `offersResync` say whether the strip offers Delete and Blacklist and Ask Bazarr to Sync, and
+     * `request` is what the row's newest request to the subtitle manager is doing or did, or empty,
+     * and `refusal` is why Library Access turns both requests off, or empty.
+     *
+     * `walk` is the rows of the dialog's walk, which Checked and Ignore send, `left` how many of
+     * them still wait, and `total` how many it holds, which the count beside Checked shows.
+     * `missing` is how many subtitles of the selection Review was pressed on the dialog could not
+     * show, because its tree does not hold them, which the strip says and Checked and Ignore send on.
+     *
+     * @param string $done What the strip's last action did, a whole sentence, or empty.
+     * @param bool $readMissing Whether to read the facts of a subtitle nothing has read yet.
+     * @param list<int> $walk The rows of the dialog's walk, or none when Review did not open it.
+     * @param int $missing How many subtitles of the selection Review was pressed on the dialog could not show.
+     * @return array{newSubtitleId: int, alerts: list<NewSubtitleAlert>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk: list<int>, left: int, total: int, missing: int}|null
+     */
+    public function fields(int $newSubtitleId, string $done = '', bool $readMissing = false, array $walk = [], int $missing = 0): ?array
+    {
+        $row = $this->page->rowsByIds([$newSubtitleId], $readMissing)[0] ?? null;
+        if ($row === null) {
+            return null;
+        }
+        $sync = null;
+        foreach ($row->alerts->alerts as $alert) {
+            if ($alert->offsetMs !== null) {
+                $sync = $alert;
+                break;
+            }
+        }
+        $waiting = $row->status === NewSubtitlesView::Waiting;
+
+        return [
+            'newSubtitleId' => $newSubtitleId,
+            'alerts' => $waiting ? $row->alerts->asking() : [],
+            'reason' => $waiting ? $row->alerts->reason : '',
+            'state' => match ($row->status) {
+                NewSubtitlesView::Checked => 'This subtitle is marked as checked on the New Subtitles page.',
+                NewSubtitlesView::Ignored => 'This subtitle is ignored on the New Subtitles page.',
+                default => '',
+            },
+            'waiting' => $waiting,
+            'stillInSync' => NewSubtitleRowText::offersStillInSync($row->listing),
+            'done' => $done,
+            'syncSpeed' => $sync?->speed->value ?? '',
+            'syncOffset' => $sync?->offsetMs,
+            'manager' => $row->managerName(),
+            'offersReject' => $row->offersReject(),
+            'offersResync' => $row->offersResync(),
+            'request' => $row->requestLine(),
+            'refusal' => $row->refusal,
+            'walk' => $walk,
+            'left' => count($this->page->waitingAmong($walk === [] ? [$newSubtitleId] : $walk)),
+            'total' => max(1, count($walk)),
+            'missing' => max(0, $missing),
+        ];
+    }
+
+    /**
+     * The walk Review opens Edit Subtitles on: the subtitles of the dialog's tree that wait on New
+     * Subtitles, starting at the row Review was pressed on, or at the first selected row in the
+     * tree's order for a Review of a selection.
+     *
+     * @param list<int> $asked The rows Review was pressed on, in the order the page lists them.
+     */
+    public function walk(SubtitleTree $tree, array $asked): ?NewSubtitleWalk
+    {
+        if ($asked === []) {
+            return null;
+        }
+        $fileIds = [];
+        foreach ($tree->videos as $video) {
+            $fileIds[] = $video->videoId;
+            foreach ($video->tracks as $track) {
+                if ($track->subtitleFileId !== null) {
+                    $fileIds[] = $track->subtitleFileId;
+                }
+            }
+        }
+
+        return NewSubtitleWalk::of($tree, $this->page->listingsOfFiles($fileIds), $asked);
+    }
+
+    /**
+     * The row of the walk after `$marked` that still waits, coming back round to the rows before
+     * it, or 0 when none is left, which closes the dialog.
+     *
+     * @param list<int> $walk
+     */
+    public function next(array $walk, int $marked): int
+    {
+        $at = array_search($marked, $walk, true);
+        $order = $at === false ? $walk : [...array_slice($walk, $at + 1), ...array_slice($walk, 0, $at)];
+        $order = array_values(array_filter($order, static fn(int $id): bool => $id !== $marked));
+
+        return $this->page->waitingAmong($order)[0] ?? 0;
+    }
+}

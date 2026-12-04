@@ -1,0 +1,6 @@
+# Cargo's build output. Cargo.lock is committed, because this ships in an installer and the
+# exact dependency set has to be reproducible.
+/target
+
+# tauri-build writes these on every build. capabilities/default.json names one for an editor.
+/gen/schemas

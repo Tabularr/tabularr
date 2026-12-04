@@ -1,0 +1,297 @@
+/* Option rows: a task's options as rows of a bold name, a plain description and a
+   control, grouped under titles, with the options most runs leave alone in a closed fold.
+
+   `groupedFieldsHtml()` in app/task-picker-fields is the one markup source. The Task
+   Picker draws them in its panels, and Edit Subtitles draws them in its options panels
+   at `option-rows--sm`. A panel that sets `--option-rule` tints the group rules and the
+   fold's rule, and `--option-control-width` sets the control column. */
+
+.option-group-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    margin: var(--space-7) 0 0;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+/* A heading over options their switches fold away is hidden with them. */
+.option-group-label[hidden] {
+    display: none;
+}
+
+.option-group-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--option-rule, var(--border));
+}
+
+/* Rows. A switch takes one of two columns and any other control the full width. A bold
+   label and a plain description sit on the left, and the control on the right is centered on
+   the two, as a settings row's is. Rows draw no divider, and a group title draws the rule where
+   a group starts. */
+
+/* Two switches on one line start at the same top edge, so their labels line up when one
+   description runs longer than the other. */
+.option-rows {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: var(--space-12);
+}
+
+.option-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--option-control-width, 260px);
+    gap: var(--space-2) var(--space-10);
+    align-items: center;
+    margin: 0;
+    padding: var(--space-4) 0;
+}
+
+.option-row--toggle {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A switch with no other beside it, between other controls: its description is as wide as
+   theirs, and the switch starts where their controls start. */
+.option-row--alone {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) var(--option-control-width, 260px);
+}
+
+.option-row--alone .option-row-value {
+    justify-content: flex-start;
+}
+
+.option-row-key {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.option-row-label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.option-row-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    cursor: pointer;
+}
+
+.option-row-desc {
+    font-size: var(--text-xs);
+    line-height: 1.45;
+    color: var(--text);
+}
+
+.option-row-value {
+    --callout-width: fit-content;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.option-row:not(.option-row--toggle) .option-row-value > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* A fold for the options most runs leave alone. Its summary sits flush left like a row, and
+   says how many options it holds and how many are changed. The pill is an outline on the
+   panel's own ground at rest, and a clean accent tint under the pointer and while open. It
+   never layers a neutral wash under the tint, which reads muddy behind its text. */
+
+.option-fold {
+    border-top: 1px solid var(--option-rule, var(--border));
+}
+
+.option-fold-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin: var(--space-5) 0;
+    padding: var(--space-3) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background: var(--bg-elevated);
+    list-style: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.option-fold-summary::-webkit-details-marker {
+    display: none;
+}
+
+.option-fold-summary:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-bg-muted);
+}
+
+.option-fold[open] > .option-fold-summary {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent-text-emphasis);
+}
+
+.option-fold[open] > .option-fold-summary:hover {
+    background: var(--accent-bg-hover);
+}
+
+.option-fold-summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.option-fold-meta {
+    font-size: var(--text-caption);
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.option-fold-changed {
+    color: var(--accent-text);
+}
+
+.option-fold-chevron {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    transition: transform 0.15s;
+}
+
+.option-fold[open] .option-fold-chevron {
+    transform: rotate(90deg);
+}
+
+.option-fold[open] > .option-fold-summary :is(.option-fold-chevron, .option-fold-meta) {
+    color: var(--accent-text);
+}
+
+.option-fold-body > .option-group-label:first-child {
+    margin-top: 0;
+}
+
+/* Non-default marker: an accent dot that appears when the field differs from
+   its resolved default; clicking it resets the field. */
+.option-row-reset {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-bg);
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.option-row-reset:hover {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 3px var(--accent-bg-hover);
+}
+
+.option-row-reset[hidden] {
+    display: none;
+}
+
+/* The small size, for a narrow options panel: one column, a switch beside its name, every other
+   control under it, and tighter spacing. Edit Subtitles' options panels use it. */
+.option-rows--sm {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.option-rows--sm > .option-row {
+    grid-column: 1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-4);
+    padding: var(--space-3);
+}
+
+/* A control other than a switch needs the panel's width, so at the small size it sits under
+   the option's name and description rather than beside them. Beside them a number box with its
+   unit took most of the row and left the name a column one letter wide. */
+.option-rows--sm > .option-row:not(.option-row--toggle) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.option-rows--sm > .option-row:not(.option-row--toggle) > .option-row-value {
+    justify-content: flex-start;
+}
+
+/* A switch lines up with its option's name rather than with the middle of the name and the
+   description together: the value box is one line of the name's text high, and the switch is
+   centered in it. */
+.option-rows--sm > .option-row--toggle {
+    align-items: start;
+}
+
+.option-rows--sm > .option-row--toggle > .option-row-value {
+    height: 1lh;
+    font-size: var(--text-sm);
+}
+
+/* Rows without side padding, for a panel whose own padding already insets them, as the
+   Convert step's options do. */
+.option-rows--flush > .option-row {
+    padding-inline: 0;
+}
+
+/* Text fields in monospace, for options whose values are file names and patterns, as the
+   Task Picker's file filters are. A different look rather than a size. */
+.option-rows--mono .option-row-value input[type="text"] {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+}
+
+/* A fold that opens its panel, directly under the panel heading, draws no rule of its
+   own, because the heading's rule is already there. */
+.option-fold--first {
+    border-top: 0;
+}
+
+/* A row the page points the user to glows once, so the eye finds it. Edit Subtitles
+   guides the user to an option this way from a hint in its table. */
+.option-row.is-guided {
+    border-radius: var(--radius-md);
+    animation: option-row-glow 3.2s ease-out;
+}
+
+@keyframes option-row-glow {
+    0%, 100% {
+        box-shadow: inset 0 0 0 1px transparent;
+        background: transparent;
+    }
+
+    12%, 75% {
+        box-shadow: inset 0 0 0 1px var(--accent);
+        background: var(--accent-bg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .option-row.is-guided {
+        box-shadow: inset 0 0 0 1px var(--accent);
+        background: var(--accent-bg);
+        animation: none;
+    }
+}

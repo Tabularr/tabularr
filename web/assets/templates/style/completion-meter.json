@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Completion Meter",
+  "category": "Series",
+  "description": "Shows how complete a title or a season is as a five-segment meter from red to green, with the number on hover.",
+  "keywords": [
+    "progress",
+    "missing episodes",
+    "battery",
+    "percent"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "cm",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_title",
+            "field": "completion_percent"
+          },
+          {
+            "source": "calc_volume",
+            "field": "completion_percent"
+          }
+        ],
+        "operator": "is_not_null",
+        "values": [],
+        "when": [],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "fillColor": "",
+          "textColor": "",
+          "iconOnly": false,
+          "display": {
+            "as": "meter",
+            "number": false,
+            "from": "0",
+            "to": "100",
+            "scale": [
+              "style-red",
+              "warning-icon",
+              "style-green"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,352 @@
+---
+covers:
+  - src/Tasks/Batch/Results/ProcessOutcome.php
+  - src/Tasks/Batch/Results/ProcessOutcomeBuilder.php
+  - src/Tasks/Batch/Results/ItemResolution.php
+  - src/Tasks/Batch/Results/MetadataChangeFact.php
+  - src/Tasks/Execution/Models/JobLifecycle.php
+  - src/Tasks/Execution/Models/TaskOutcome.php
+  - src/Tasks/Execution/Models/TaskRunSummary.php
+  - src/Tasks/Execution/Models/SystemTaskOutcome.php
+  - src/Tasks/Execution/Models/TaskTerminalVerdict.php
+  - src/Tasks/Execution/Models/TaskResultProfile.php
+  - src/Tasks/Execution/Models/TaskResultWording.php
+  - src/Tasks/Execution/Models/TaskResultSnapshot.php
+  - src/Tasks/Execution/TaskJobLifecycle.php
+  - src/Tasks/Execution/Support/TaskProgressReporter.php
+  - src/Tasks/Execution/Support/TaskRunEventRecorder.php
+  - src/Web/Presenters/TaskResultPresenter.php
+  - src/Web/Models/TaskJobActions.php
+---
+
+# Task Outcomes
+
+A run answers two questions about each file and one about itself. For each file, it says
+whether the task evaluated it, skipped it, or failed on it, and what an evaluation changed,
+matched, or would change. For the run, it says how the run ended, in one status and one
+sentence. This document covers both and the way a run's progress reaches the screen.
+[TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md) covers the words a run records about each file,
+and [TASK_ENGINE.md](TASK_ENGINE.md) covers the engine that runs it.
+
+## Resolution and effects
+
+`processItem()` returns a `ProcessOutcome`, which keeps two questions apart.
+[CODING_STANDARDS "ProcessOutcome"](CODING_STANDARDS.md#processoutcome--one-resolution--orthogonal-effects)
+states the binding rules, and `ProcessOutcomeEffectInvariantsRule` enforces them.
+
+| Question | Values | Rule |
+|---|---|---|
+| Resolution, the `ItemResolution` | `Evaluated`, `Skipped`, `Failed` | Exactly one per file. `total = evaluated + skipped + failed` |
+| Effects | `changed`, `matched`, `wouldChange`, `needsUpdate` | Only on `Evaluated`. `changed` and `wouldChange` never meet |
+
+- `changed` needs evidence of where the change landed: a `FileReplacement` that
+  `FileInstaller` recorded, a declared `OutputFile`, or at least one `MetadataChangeFact`. A
+  change with none is an item error, "output-identity contract violated".
+- A `MetadataChangeFact` is a change that lands off the file, such as a Servarr tag, a
+  corrected field, or a written sidecar. Each becomes one durable `media_file_events` row. A
+  written sidecar's fact carries the path it wrote, which the task monitor opens the file by,
+  and the file's time and size right after the write, which it compares the file with.
+  Facts survive a failed outcome without effects and are dropped on a skipped one.
+- `needsUpdate` rides with `changed` and asks for a Servarr rescan.
+- A library scan's `changed` also counts the rows it marked missing, which its files total does
+  not hold, so a scan of a library whose files were all deleted reports a total of 0.
+- A staged outcome is evaluated with its outputs held for the user. It carries no other
+  effect and no outputs, so nothing after an install runs for it.
+- A deferred outcome is a skip for a file another program holds, counted apart as
+  `result_deferred`.
+
+The absence of an effect on an evaluated file is worded by the task's result profile, and
+its report says why. A file rejected before candidacy, by the include and exclude rules, has
+no outcome at all. `jobs.scope_file_count` counts the files found before those rules, and
+`result_total` starts after them.
+
+The two questions stay apart because a single disposition could not say "evaluated and
+matched" or "evaluated and would change", and a count of "processed" mixed files that ran
+with files that were set aside.
+
+## Accounting
+
+A run's counts live on the `jobs` row, and they are the canonical numbers every surface
+reads.
+
+| Column | Counts |
+|---|---|
+| `scope_file_count` | Files discovered before the input rules |
+| `result_total` | Candidate files |
+| `result_evaluated`, `result_skipped`, `result_failed` | The three resolutions |
+| `result_deferred` | The skipped files another program held |
+| `result_changed`, `result_matched`, `result_would_change` | The effects |
+
+A running batch writes its tally so far with each coalesced progress write, so a dashboard
+read shows a running job's counts without counting its file rows.
+`TaskJobLifecycle::recordTerminal()` writes the final tally, sweeps the files that never
+resolved, and marks the job finished, in that order. A count that matters gets its own
+column through `SchemaMigrator` rather than being folded into another.
+
+## Result profiles and words
+
+Each task declares how its results are worded, through `#[Task(resultProfile: …)]`. The
+profile is never inferred from a nonzero counter or from `mutatesFiles`, because a finder
+can read files and a file-safe task can add an output, and neither fact selects the words.
+
+| Profile | For | Change word | Examined word |
+|---|---|---|---|
+| `Mutation` | A task that changes the file, the default | `changeVerb`, else "modified" | "processed" |
+| `Metadata` | A task whose change lands on a Servarr record, a tag, or a sidecar | `changeVerb`, else "updated" | "processed" |
+| `Finder` | A task that finds files | The match word of `resultWords`, else "found" | "checked" |
+| `Inspection` | A task that writes nothing | None | "processed" |
+| `System` | Every system task, forced by `TaskDefinition` | None | None |
+
+A Finder names its rows with `resultWords`: `match` for a file it found, `related` for a
+file it recorded as context and `not_match` for a file it checked and passed, as
+`['match' => 'Untracked', 'not_match' => 'Tracked']`. An omitted word is Found, Related, or
+Not a match. A run that found nothing reads "None untracked", which needs an adjective, so a
+Finder whose match word is a noun also declares `none`, as `'none' => 'No skips'`, and the
+singular and plural it counts in, as `'noun' => 'skip', 'nouns' => 'skips'`, so its count reads
+"1 skip" and "3 skips" where the match word, a label, would read "1 skips". A task of any profile
+that works once per title declares `noun` and `nouns`, as `'noun' => 'title folder', 'nouns' =>
+'title folders'`, so a run reads "2 title folders renamed" rather than "2 of 80 files renamed",
+whose 80 counts the files it read. `TaskResultWordsContractTest` fails on a `noun` without its
+`nouns`, and on a Finder that declares `none` without both. A Finder never declares
+`changeVerb`, which `TaskResultWordsContractTest` holds.
+`processedVerb` overrides the examined word and never carries an accomplishment, because a
+running copy that said "copied" would claim files it has not copied yet.
+
+A task that writes anything and claims `Inspection` reads as a no-op, "1 file processed",
+after a run that pinned tags. `TaskRegistryTest` fences the Metadata set and the Mutation
+tasks that override the verb.
+
+`TaskResultWording` resolves the declaration against the profile's defaults. A launch stores
+the profile, the words, and the `resultLayout` as a `TaskResultSnapshot` in
+`jobs.result_snapshot_json`, and the task's declared columns in `jobs.result_columns_json`.
+`TaskJobLifecycleRepository::createJob()` refuses a run without a snapshot. Every reader uses
+the run's snapshot, so a task whose words or layout change leaves its older runs reading as
+they ran.
+
+A task that declares `resultListsRemovedFiles: true` stores it in the snapshot too, and its
+results view lists every file the run settled as changed or unchanged, live or not, in place of
+the live files the run holds results for. A matched row there is a removed file, and the grid
+draws its library columns struck through. List Library File History is the one such task.
+
+A layout entry that names a result column may carry `sort`, `asc`, or `desc`. The results view
+opens sorted by the first such column unless the reader chose a sort, as
+[Find Renamed Title Folders](../site/content/manual/find-tasks/find-renamed-title-folders.md) opens with its
+most serious differences first. `resultTasks` names the task classes the results view offers
+in its strip for the rows a reader selects. Each opens that task's options for the
+selection, so nothing runs without a further click.
+
+The strip's counts come from `TaskResultPresenter::outcomesForJob()`, one badge per count. A
+finder's badge leaves out how many files it checked, and its tooltip holds the whole sentence.
+
+## Result sentence
+
+`App\Web\Presenters\TaskResultPresenter` is the single authority for the sentence the
+dashboard, the monitor, the activity cards, and the history show. It never renders an
+unlabeled `X/Y` ratio. A file counts in one clause, so "processed" counts the files the task looked
+at and left alone. The whole of a part, as in "9 of 366,000", is every file the task attempted.
+
+| Case | Renders |
+|---|---|
+| Mutation, partial | `9 of 366,000 files modified` |
+| Mutation, all modified | `3 files modified` |
+| Mutation, none modified | `10 files processed` |
+| Dry run | `27 of 500 files would be modified` |
+| Finder, some matched | `12 untracked of 3,600 checked` |
+| Finder, none matched | `3,600 checked · none untracked` |
+| Metadata, partial | `3 of 10 files tagged` |
+| Metadata, none changed | `10 files processed · no changes needed` |
+| Inspection | `20 files processed` |
+| The counts beside it, in order | `… · 2 failed · 3 blocked · 10 skipped · 3 deferred · 4 staged` |
+| One count that is every file | `3 staged`, `2 failed` |
+| Every candidate skipped | `Nothing checked · 4 skipped` |
+| Zero candidates | `No matching files` |
+| System task | `Completed`, `Completed with errors`, or `Failed`, with no duration |
+| Canceled, or failed with nothing counted | `Canceled`, `Failed` |
+| Active | `42,000 of 366,000 processed` |
+
+Three rules govern every string. The sentence uses the reader's words rather than the
+engine's. It is the shortest complete sentence, so a part that equals its whole collapses.
+It claims nothing the counts do not support, so no sentence says "successfully" and a
+failure is a count or nothing.
+
+## Terminal status
+
+A runner's `execute()` returns a `TaskOutcome`, which carries the run's terminal status and
+its one closing sentence.
+
+| Outcome | For | Status |
+|---|---|---|
+| `TaskRunSummary` | A per-item run, built from its `ProcessState` | `completed`, or `completed_with_errors` when a file failed |
+| `SystemTaskOutcome` | A system task, which supplies its own sentence | `completed`, or `completed_with_errors` when it says so |
+| None | A payload-less success | `completed`, "Task completed." |
+
+`failed` is never derived from counts. It belongs to a run that could not reach normal
+finalization: a failure `Result` from `execute()`, a failed validation, a worker that never
+started, or a run time limit that stopped or skipped a file. A run that finalized normally
+is never wholly `failed` for a few failed files.
+
+`TaskTerminalVerdict::fromOutcome()` turns the outcome into the status, the sentence, and
+whether the run needs attention. A run needs attention when it failed, when files failed,
+when every file was busy so nothing happened, or when it covered less than its scope. Such a
+run keeps its sentence on the job row and closes at warning level. Any other run closes at
+info and keeps no message.
+
+Terminal status has one owner. `TaskWorkerService` and `TaskJobLifecycle::finalize()`, for a
+CLI-owned job, both close through `TaskJobLifecycle::recordTerminal()`, and `markFinished()`
+lets the first terminal write win. The write that wins raises the job's `task.finished` or
+`task.failed` notification, and a cancel raises none. `BatchTaskFinalizer` flushes logs and returns the summary,
+and writes no status. The worker then emits the one terminal progress event, carrying the
+verdict's sentence, which is what `jobs.latest_log_line`, the monitor's "Last:" header and the
+activity cards show. A task does not emit its own terminal event, because the worker's lands
+after it and replaces the task's sentence.
+
+`TaskRunSummary` takes two inputs for a run whose counts are honest and still misleading. A
+closing sentence the task wrote supersedes the counts wording, as the library scan's does
+for a directory it could not open. `scopeIncomplete` marks a run that covered less than it
+was asked to, which needs attention without being a failure.
+
+## Events
+
+`TaskRunEventRecorder` writes a run's two Events page rows, its start and its end, for the
+worker and the CLI alike. A run a person started always records its end. A background run,
+such as a schedule or a trigger, records its end only when its outcome is `notable()`: it
+changed, failed, would change, hit its time limit, covered less than its scope, or did
+nothing because its files were busy, read only, outside every library, or protected by a safety
+policy. A scheduled scan that found nothing adds no row.
+
+A failed run and a run that ended Completed with errors are both recorded as `task.failed`,
+whose label on the Events page is "Task failed or finished with errors", so the sentence says
+which it was. A failed run's says "'X' failed.", and a run that ended with errors says "'X'
+finished with errors." followed by its own closing sentence, for a system task too, whose
+outcome is no `TaskRunSummary`. The worker's own log line for such a run also says "finished
+with errors", with the run's error sentence, rather than the status of the worker's own result,
+which is a success.
+
+Both rows read the job's origin, never its trigger source label. A start row is recorded only
+for a person's or the CLI's origin, and a background run's end row closes with who started it,
+such as "An API call started this run." for the origin `external`. An API call labeled `manual`
+records no start row and ends with the API's sentence.
+
+A run that Stop ended by ending its worker records its cancel row from
+`TaskLifecycleService`, with the worker's own sentence, unless the worker stored one first. A
+queued run that Stop ended before a worker claimed it records a cancel row saying it was
+canceled before it started, and no start row. A cancel that lost the race to a worker records
+nothing, because that worker records the run.
+
+A run whose worker ended without recording its end records it through `StoppedRunEvent`,
+because its start row may be stored already and would read as a run still going. The orphan
+reconciler records it for a worker that died, at the status it ends the run with: a run the
+app's stop ended, a run an update ended, a worker that never started, one that stopped
+unexpectedly, or one the app could not confirm and that wrote nothing for an hour. The worker's
+crash guard records it for an exception or a fatal exit. Each records once, only from the
+write that ended the run and only when no end row of that kind is stored.
+
+The recorder also hands the run's `task.finished` or `task.failed` notification its Events
+page sentence and whether the run changed something, which the Skip Unchanged Runs condition
+reads. A user task changed something when it changed a file. A system task changed something
+when its outcome is `notable()`, the same answer its Events row gets.
+
+## Progress
+
+`TaskProgressReporter` coalesces the progress write and its Mercure publish together.
+
+| Rule | Value |
+|---|---|
+| A non-milestone update inside the window is dropped | `TASK_PROGRESS_EMIT_INTERVAL_SECONDS`, 0.35 s |
+| A status change, a terminal state, a cancel request, and 100 percent flush at once | Always |
+| The dashboard-wide publish rides at most once per | `TASK_PROGRESS_GLOBAL_PUBLISH_INTERVAL_SECONDS`, 1 s |
+| A file names itself as current once in flight for | `TASK_FILE_IN_FLIGHT_MIN_SECONDS` |
+| The process's buffered events land in `runtime.events` on the first write, then at most once per | `EVENTS_RUN_FLUSH_INTERVAL_SECONDS`, 30 s |
+
+A failed or canceled update carries the last percent the reporter wrote rather than the one
+passed to it, so the row and its event close at the percent the run reached. Only a
+completed run closes at 100, as `JobLifecycle::endsAtFullPercent()` says.
+
+An update is a snapshot that overwrites the last one, so coalescing drops intermediate
+snapshots and never accumulated data. A tighter cadence is never the fix for a dropped
+intermediate message. The database write is never gated on who is watching. The per-file
+monitor stream and the Media Table row events are gated on whether the hub has a subscriber,
+as [MERCURE_HTMX.md "Active-subscription presence"](MERCURE_HTMX.md#9a-active-subscription-presence)
+describes.
+
+## Task monitor
+
+The Monitor button opens one of two bodies, chosen from the job's data rather than from an
+allowlist of task kinds. `TaskJobActionResolver` builds `TaskJobActions`, and
+`TaskJobActions::monitorMode()` decides.
+
+| Mode | Offered when | Answers |
+|---|---|---|
+| `files` | The job lists files, or its task works file by file | What happened to each of my files? |
+| `stages` | Otherwise, as for a library scan | Where is this up to, and is it still going? |
+
+`files` wins when a job has both, because a task that touched files is asked about at the
+level of its files. A file list is discovered as the work proceeds, so it can show only the
+past. A stage list is declared before the run starts, as `ScanPlan::fromGates()` predicts a
+scan's phases, so every step is on screen from the first second. The Logs button is live only
+when the job captured output, and both buttons dim rather than open an empty modal.
+
+A task adopts stages in two steps:
+
+1. Build a `StageSnapshot` from `App\Core\Progress`, an ordered `list<Stage>` plus a `tail`
+   for work belonging to no stage.
+2. Hand the reporter a provider rather than a value, as
+   `$reporter->setStageSnapshotProvider(fn() => $thing->stageSnapshot())`. The reporter
+   invokes it only when it writes, so a task emitting once per file pays for one snapshot per
+   window. The column `jobs.progress_stages_json`, the event key, and the panel follow.
+
+`Skipped` is not `Done`. A stage reached with nothing to do says so through
+`endPhase(skipped: true)`, because a phase with no work is still credited its share of the
+percent bar, and a checklist that checks off work that never happened is the misreport the panel
+exists to remove.
+
+Batch runs declare outbound update rows when the run or file operation plan enables Servarr
+updates or media server notifications. `LibraryChangeBroadcaster` reports each send from the
+title group callbacks and the direct file operation tasks. A row activates for each send and
+can activate again for a later title, and a row whose update was never needed is skipped
+when processing ends. The observer is cleared after the batch run so a later task cannot
+inherit its checklist.
+
+### Row status
+
+Each row of the files body takes one status from `App\Web\Presenters\TaskMonitorRowStatus`,
+which is the one place that chooses the row's icon, the color of that icon, and the color of
+the result line under the file name. `TaskMonitorRowStatusTest` fails when a status has no
+icon, no icon color, no result color, or no line in the table below.
+
+| Status | Icon | What the row means | Why the icon fits |
+|---|---|---|---|
+| `queued` | `fa-clock` | The file waits for its turn in the run. | A clock says the file is waiting. |
+| `processing` | `fa-circle-notch` | The run is working on the file now. | The spinning ring is the busy sign used across Tabularr. |
+| `changed` | `fa-circle-check` | The task made its change to the file. | The filled check says the work is done. |
+| `would-change` | `fa-flask` | A dry run says the task would change the file, and nothing was changed. | The flask is the dry run's own icon, so the row reads as a trial. |
+| `found` | `fa-magnifying-glass` | A Find task found what it looks for in the file. | The magnifying glass is the Find category's icon. |
+| `passed` | `fa-circle-check` | A Check task found nothing wrong with the file. | The filled check says the file is fine. |
+| `flagged` | `fa-triangle-exclamation` | A Check task found a problem in the file. | The warning triangle says the file needs a look. |
+| `staged` | `fa-box-open` | The run made its output, which waits in Staged Files for Accept or Reject. | The open box is the Staged Files icon, so the row points to where the output waits. |
+| `waiting-in-staged` | `fa-box-open` | The run left the file because an earlier output still waits in Staged Files. | The same box, because the file waits on that page too. |
+| `unchanged` | `fa-check` | The task looked at the file, which needed nothing. | A gray bare check says the file is fine without a change, and stays quieter than a change made. |
+| `skipped` | `fa-forward` | The run passed over the file, for a reason such as an earlier run having done it already. | The forward arrow says the run moved past the file. |
+| `deferred` | `fa-hourglass-half` | The run put the file off, because another program was using it, and a retry can take it. | The hourglass says the file waits for a later try. |
+| `blocked` | `fa-road-barrier` | The task could not do its work on the file, for a reason the file or the setup holds. | The barrier says something stands in the way. |
+| `rejected` | `fa-xmark` | The run's output for the file was rejected in Staged Files, so the original stays. | The mark is Reject's own icon on the Staged Files page. |
+| `restored` | `fa-rotate-left` | The original that the run replaced was put back afterward. | The turning arrow is Restore's icon, and the row also says "Original restored". |
+| `failed` | `fa-circle-xmark` | The task failed on the file. | The filled cross is the failure icon used across Tabularr. |
+
+The result line is the line of the row most people read, so it is the clearest one: the size of
+the file name above it and weight 500, one step heavier, in every tone alike, while the details
+lines and paths under it keep the caption size. It is never bold, because hundreds of failures in
+bold are too heavy, and never underlined, because an underline reads as a link. Apart from that,
+a result line takes one of four looks by its color. A good result, which is `changed`, `would-change`,
+`found`, or `passed`, is in the accent color. A neutral result, such as a file that needed
+nothing or was skipped, is in the strong text color, so it still reads against the file name
+above it. A warning or a failure keeps its own color, and `staged` and `waiting-in-staged` take
+the Staged Files tab's color. A row that is not a result yet, or no longer holds the run's
+change, is muted.
+
+Under the result line a row may carry a mark that says what happened to the file after the
+run. "Original restored" comes from the `restored` column, which a `restored` event newer than
+the row's result sets. "Retried in task #N", with the button that opens that task, comes from
+`retried_in_job_id`, the latest retry whose target paths name the file. While a restore that
+was started from the monitor runs, the row says "Restoring the original", and the rows are read
+again when that task ends.

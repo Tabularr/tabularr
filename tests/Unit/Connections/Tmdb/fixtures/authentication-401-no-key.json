@@ -1,0 +1,11 @@
+{
+    "source": "recorded",
+    "recorded_at": "2026-10-28T07:29:01+00:00",
+    "why": "TMDB answers a request with no key 401 and status code 7.",
+    "request": "GET https://api.themoviedb.org/3/authentication",
+    "response": {
+        "status": 401,
+        "headers": {"content-type": "application/json; charset=utf-8"},
+        "body": {"status_code": 7, "status_message": "Invalid API key: You must be granted a valid key.", "success": false}
+    }
+}

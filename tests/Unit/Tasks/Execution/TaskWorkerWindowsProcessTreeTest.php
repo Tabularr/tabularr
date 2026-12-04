@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Execution;
+
+use App\Core\Process\CommandLine;
+use App\Core\Process\WindowsProcessTree;
+use App\Core\Utils\ProcessUtils;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * A task worker that another task worker starts on Windows leaves the starter's process tree.
+ *
+ * Stop on Windows ends the whole process tree of a run's worker, which {@see WindowsProcessTree}
+ * walks by parent process id, and a task can start another task while it runs. A worker started
+ * with `proc_open()` stays a child of its starter for its whole life, so stopping the first task
+ * also ended the second, whose run then failed with "The task could not start". This starts a
+ * real starter process that spawns its worker as {@see \App\Tasks\Execution\TaskWorkerLauncher}
+ * does on Windows, ends the starter's tree, and asks whether the worker still runs.
+ */
+final class TaskWorkerWindowsProcessTreeTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+
+    /** How long the worker's pid file is waited for, which takes about 235 ms through PowerShell. */
+    private const int PID_WAIT_SECONDS = 20;
+
+    /** How long worker.log is waited for, which the ended worker and its cmd.exe hold until each has exited. */
+    private const int EXIT_WAIT_SECONDS = 20;
+
+    public function testStoppingTheStarterLeavesTheWorkerItStartedRunning(): void
+    {
+        if (DIRECTORY_SEPARATOR !== '\\') {
+            self::markTestSkipped('A process tree by parent process id is how Windows ends a run.');
+        }
+        $dir = $this->createTemporaryDirectory('worker-tree');
+        $pidFile = $dir . '/worker.pid';
+        file_put_contents($dir . '/worker.php', '<?php file_put_contents($argv[1] . ".tmp", (string) getmypid()); rename($argv[1] . ".tmp", $argv[1]); sleep(60);');
+        $worker = CommandLine::fromPrefix([PHP_BINARY])->with($dir . '/worker.php', $pidFile)->render();
+        file_put_contents($dir . '/starter.php', '<?php require $argv[1];'
+            . ' putenv("TABULARR_DATA_DIR=" . $argv[2]);'
+            . ' \App\Tasks\Execution\TaskWorkerLauncher::spawnOnWindows($argv[3], $argv[2] . "/worker.log", []);'
+            . ' sleep(60);');
+        $starter = proc_open(
+            [PHP_BINARY, $dir . '/starter.php', dirname(__DIR__, 4) . '/vendor/autoload.php', $dir, $worker],
+            [0 => ['file', 'NUL', 'r'], 1 => ['file', 'NUL', 'w'], 2 => ['file', $dir . '/starter.err', 'a']],
+            $pipes,
+            null,
+            null,
+            ['bypass_shell' => true],
+        );
+        self::assertIsResource($starter);
+        $workerPid = 0;
+
+        try {
+            $deadline = microtime(true) + self::PID_WAIT_SECONDS;
+            while (!is_file($pidFile) && microtime(true) < $deadline) {
+                usleep(50_000);
+            }
+            self::assertFileExists($pidFile, (string) @file_get_contents($dir . '/starter.err'));
+            $workerPid = (int) file_get_contents($pidFile);
+
+            self::assertTrue(WindowsProcessTree::terminate((int) proc_get_status($starter)['pid']));
+
+            self::assertFalse(proc_get_status($starter)['running'], 'the starter was ended');
+            self::assertTrue(ProcessUtils::isAlive($workerPid), 'the worker the starter started still runs');
+        } finally {
+            proc_terminate($starter);
+            proc_close($starter);
+            if ($workerPid > 0) {
+                WindowsProcessTree::terminate($workerPid);
+            }
+            // The worker and the cmd.exe that sends its output to worker.log hold that file open
+            // until each has exited, and Windows removes no file a process holds, so the temporary
+            // folder is removed only after both have.
+            $deadline = microtime(true) + self::EXIT_WAIT_SECONDS;
+            while (!self::released($dir . '/worker.log') && microtime(true) < $deadline) {
+                usleep(50_000);
+            }
+        }
+        self::assertFileDoesNotExist($dir . '/worker.log', 'nothing holds worker.log once the worker has ended');
+    }
+
+    /**
+     * Whether no process holds the file open any more, which a rename tells, because it needs the
+     * file's delete access and Windows refuses that while a process holds the file. The renamed
+     * file stays in the folder, which is removed with it.
+     */
+    private static function released(string $file): bool
+    {
+        return !is_file($file) || @rename($file, $file . '.released');
+    }
+}

@@ -1,0 +1,34 @@
+# The package repository's own rules, for Apache and LiteSpeed.
+#
+# An index is never stored by a cache, because an index older than the packages beside it names
+# files that are gone. A package and an index named by its own hash never change, so they keep.
+Options -Indexes
+DirectoryIndex index.html
+
+AddType application/vnd.debian.binary-package .deb
+AddType application/x-rpm .rpm
+AddType application/pgp-keys .asc .gpg
+AddType text/plain .sources .repo
+
+<IfModule mod_mime.c>
+    RemoveEncoding .gz .xz .zst
+    AddType application/gzip .gz
+    AddType application/x-xz .xz
+</IfModule>
+
+# The server sends every file as it is stored. A client compares each one with the hash its
+# index gives.
+<IfModule mod_setenvif.c>
+    SetEnvIf Request_URI ".*" no-gzip no-brotli
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set Cache-Control "no-store"
+    <FilesMatch "\.(deb|rpm)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "^[0-9a-f]{64}(-.+)?$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>

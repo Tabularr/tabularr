@@ -1,0 +1,97 @@
+{
+    "product": "lidarr",
+    "case": "item-lookup",
+    "product_version": "3.1.3.5020",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "The lookup route the sync resolves an external id through. Answers a LIST; ServarrLookupClient reads element 0 and nothing else.",
+    "trimmed": {
+        "/1/links": 6
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://lidarr.fixture/api/v1/artist/lookup?term=musicbrainz:d38cee34-1cab-dbbc-ecd9-9fddaa36d38c",
+        "query": {
+            "term": "musicbrainz:d38cee34-1cab-dbbc-ecd9-9fddaa36d38c"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:02 GMT"
+        },
+        "body": [
+            {
+                "status": "ended",
+                "ended": true,
+                "artistName": "EcpbqZsvrbm Jowm Tgynbh",
+                "foreignArtistId": "ce3afa7f-ac87-d2ab-3ea6-ea0fbb95ce3a",
+                "tadbId": 0,
+                "discogsId": 0,
+                "artistType": "Other",
+                "disambiguation": "Gqjliiu Lktytnq Okghyy",
+                "links": [
+                    {
+                        "url": "https://link.fixture/xhgsd/UlgwkTeppkd+Avdt+Vgbhpf",
+                        "name": "pjcp"
+                    }
+                ],
+                "nextAlbum": null,
+                "lastAlbum": null,
+                "images": [],
+                "qualityProfileId": 0,
+                "metadataProfileId": 0,
+                "monitored": false,
+                "monitorNewItems": "all",
+                "folder": "EcpbqZsvrbm Jowm Tgynbh",
+                "genres": [],
+                "tags": [],
+                "added": "0001-01-01T07:53:00Z",
+                "ratings": {
+                    "votes": 6,
+                    "value": 8
+                }
+            },
+            {
+                "status": "continuing",
+                "ended": false,
+                "artistName": "FlkvxJnuxqk Anbah Hupk",
+                "foreignArtistId": "4a2ebf99-da70-2c6e-40ca-cdca2a3fae2c",
+                "tadbId": 0,
+                "discogsId": 0,
+                "artistType": "Group",
+                "disambiguation": "",
+                "links": [
+                    {
+                        "url": "https://link.fixture/AhtbuRegqkj",
+                        "name": "taqcrdb"
+                    },
+                    {
+                        "url": "https://link.fixture/",
+                        "name": "lbexzbru"
+                    },
+                    {
+                        "url": "https://link.fixture/uuervplfmcw/",
+                        "name": "vxbxzvwoh"
+                    }
+                ],
+                "nextAlbum": null,
+                "lastAlbum": null,
+                "images": [],
+                "qualityProfileId": 0,
+                "metadataProfileId": 0,
+                "monitored": false,
+                "monitorNewItems": "all",
+                "folder": "FlkvxJnuxqk Anbah Hupk",
+                "genres": [],
+                "tags": [],
+                "added": "0001-01-01T07:53:00Z",
+                "ratings": {
+                    "votes": 1,
+                    "value": 10
+                }
+            }
+        ]
+    }
+}

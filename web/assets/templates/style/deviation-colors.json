@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "Deviation Colors",
+  "category": "Series",
+  "description": "Colors how far a file's size is from its season average: red above 100%, orange above 50%, and amber below -50%.",
+  "keywords": [
+    "outliers",
+    "large",
+    "small"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "dv_high",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_volume",
+            "field": "file_size_deviation_pct"
+          }
+        ],
+        "operator": "gt",
+        "values": [
+          "100"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "dv_up",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_volume",
+            "field": "file_size_deviation_pct"
+          }
+        ],
+        "operator": "gt",
+        "values": [
+          "50"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "dv_low",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "calc_volume",
+            "field": "file_size_deviation_pct"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "-50"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      }
+    ]
+  }
+}

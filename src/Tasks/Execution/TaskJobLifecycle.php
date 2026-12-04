@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Execution;
+
+use App\Core\Logging\LiveLogSink;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\Events\TaskProgressEvent;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\TaskOutcome;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskResultSnapshot;
+use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Models\TaskTerminalVerdict;
+use App\Tasks\Execution\Support\TaskRunEventRecorder;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+
+/**
+ * Single owner of the job state transitions every task-execution path uses.
+ *
+ * It owns the create, mark running, attach pid and publish running-event sequence, and the
+ * mark finished and publish final-event sequence, shared by BatchTaskCliExecutor,
+ * SystemTaskCliExecutor, LibraryScanCliRunner and TaskWorkerService.
+ */
+final class TaskJobLifecycle
+{
+    public function __construct(
+        private readonly TaskJobLifecycleRepository $taskJobLifecycleRepository,
+        private readonly MercurePublisher           $mercurePublisher,
+        private readonly ResultHandler     $resultHandler,
+        private readonly LoggerInterface   $logger,
+        private readonly TaskRegistry      $taskRegistry,
+        private readonly TaskRunEventRecorder $runEvents,
+        private readonly LiveLogSink $liveLogSink,
+    ) {}
+
+    /**
+     * Create a CLI-owned job as running with this process as its worker, publish the initial
+     * running event, and return the job id.
+     *
+     * It sets TASK_JOB_ID in the environment so a nested process can discover it.
+     *
+     * @param string[] $targetPaths
+     * @param array<string, mixed> $options The options the run resolved, which the job keeps
+     *        as a launch keeps them, so its card shows what ran.
+     * @return Result<int> The new job ID on success.
+     */
+    public function openCliJob(string $taskKey, array $targetPaths, string $triggerSource = 'cli', array $options = []): Result
+    {
+        $definition = $this->taskRegistry->get($taskKey);
+        $jobResult = $this->taskJobLifecycleRepository->createJob([
+            'preset_snapshots' => [],
+            'task_key'        => $taskKey,
+            // Running from the start, with this process as its worker. A run written as
+            // queued and marked running a moment later could be claimed by a drain in that
+            // moment, and the worker the drain starts would run it beside this process.
+            'status'         => 'running',
+            'worker'         => ProcessIdentity::current(),
+            'target_paths'   => $targetPaths,
+            'trigger_source' => $triggerSource,
+            'options'        => $options,
+            'result_snapshot' => $definition?->getResultSnapshot() ?? TaskResultSnapshot::forProfile(TaskResultProfile::Mutation),
+            'result_columns' => $definition?->getResultColumns() ?? [],
+        ]);
+
+        if ($jobResult->isFailure()) {
+            $this->logger->warning('Failed to create a run for ' . ($definition?->getLabel() ?? $taskKey), LogCategory::forClass(self::class));
+            $this->resultHandler->log($jobResult, __METHOD__);
+            return $jobResult;
+        }
+
+        $jobId = $jobResult->getValue();
+        putenv('TASK_JOB_ID=' . $jobId);
+
+        $targetPathsStr = !empty($targetPaths) ? implode(', ', $targetPaths) : '(none)';
+        $this->logger->debug("[TaskJobLifecycle] Created job: id=$jobId, task=$taskKey, paths=$targetPathsStr");
+
+        // Publish the initial progress and event.
+        $runningPath = !empty($targetPaths) ? (string) $targetPaths[0] : null;
+        $this->taskJobLifecycleRepository->updateProgress($jobId, 'running', 5, 'CLI task started.')
+            ->log($this->resultHandler, __METHOD__);
+
+        $runningEvent = TaskProgressEvent::make(
+            $jobId,
+            'running',
+            5,
+            'CLI task started.',
+            $runningPath,
+            $taskKey,
+            ['trigger_source' => $triggerSource],
+        );
+
+        $this->mercurePublisher->publishTaskEvent($jobId, $runningEvent)
+            ->log($this->resultHandler, __METHOD__);
+
+        $definition = $this->taskRegistry->get($taskKey);
+        if ($definition !== null) {
+            $this->runEvents->started($jobId, $triggerSource, $definition, count($targetPaths));
+        }
+
+        return Result::successWithInt($jobId, 'Job opened and announced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Attach the current worker PID to an existing job.
+     *
+     * @return Result<null>
+     */
+    /** @return Result<null> */
+    public function attachWorkerPid(int $jobId): Result
+    {
+        $worker = ProcessIdentity::current();
+        $this->logger->debug('attachWorkerPid: jobId=' . $jobId . ' pid=' . $worker->pid . ' start=' . $worker->startMark, LogCategory::forClass(self::class));
+        if ($worker->isSet()) {
+            /** @var Result<null> */
+            return $this->taskJobLifecycleRepository->updateWorkerPid($jobId, $worker);
+        }
+
+        return Result::noOp('No PID available.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Write a finished run to its job: the result counts, the sweep of job_files that never
+     * resolved, and the terminal status.
+     *
+     * The one place either process does it, so a CLI-owned job and a worker-run job end in
+     * the same state. The counts come from the run's TaskRunSummary for a batch task and a
+     * system task alike, so a task that returns a summary never reports 0 of 0. A running
+     * batch's progress writes carry the tally so far, and this final write replaces it. The
+     * job keeps its message only when the verdict needs attention.
+     */
+    public function recordTerminal(int $jobId, TaskTerminalVerdict $verdict, ?TaskRunSummary $summary): void
+    {
+        if ($summary !== null) {
+            $this->taskJobLifecycleRepository->updateResultCounts($jobId, [
+                'total'        => $summary->total,
+                'evaluated'    => $summary->evaluated,
+                'failed'       => $summary->failed,
+                'skipped'      => $summary->skipped,
+                'deferred'     => $summary->deferred,
+                'changed'      => $summary->changed,
+                'matched'      => $summary->matched,
+                'would_change' => $summary->wouldChange,
+                'scope_file_count' => $summary->scopeFileCount,
+            ])->log($this->resultHandler, __METHOD__);
+        }
+
+        $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, $verdict->status)
+            ->log($this->resultHandler, __METHOD__);
+        $this->taskJobLifecycleRepository->markFinished($jobId, $verdict->status, $verdict->storedMessage(), $verdict->cause)
+            ->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * Finish a CLI-owned job the way the worker finishes one: the shared terminal write, the
+     * closing progress line, at 100 percent for a completed run and at the percent reached for
+     * any other, and the Events page row.
+     *
+     * @param string[] $targetPaths
+     * @return Result<null>
+     */
+    public function finalize(
+        int                 $jobId,
+        string              $taskKey,
+        array               $targetPaths,
+        TaskTerminalVerdict $verdict,
+        ?TaskOutcome        $outcome = null,
+        string              $triggerSource = 'cli',
+    ): Result {
+        $this->recordTerminal($jobId, $verdict, $outcome instanceof TaskRunSummary ? $outcome : null);
+
+        $this->taskJobLifecycleRepository->updateProgress($jobId, $verdict->status, 100, $verdict->message)
+            ->log($this->resultHandler, __METHOD__);
+        $percent = 100;
+        if (!JobLifecycle::statusEndsAtFullPercent($verdict->status)) {
+            $percent = $this->taskJobLifecycleRepository->storedPercent($jobId) ?? 0;
+        }
+
+        $finalEvent = TaskProgressEvent::make(
+            $jobId,
+            $verdict->status,
+            $percent,
+            $verdict->message,
+            $targetPaths !== [] ? (string) $targetPaths[0] : null,
+            $taskKey,
+            ['trigger_source' => $triggerSource],
+        );
+        $this->mercurePublisher->publishTaskEvent($jobId, $finalEvent)
+            ->log($this->resultHandler, __METHOD__);
+
+        $definition = $this->taskRegistry->get($taskKey);
+        if ($definition !== null) {
+            $this->runEvents->finished($jobId, $triggerSource, $definition, $verdict->status, $verdict->message, $outcome);
+        }
+
+        $this->logger->debug("[TaskJobLifecycle] Job $jobId finalized as {$verdict->status}.");
+
+        return Result::success('Job finalized.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Removes the job's live file once its last line is written and its saved log is
+     * stored. The viewer reads the saved log as soon as the file is gone, so the process
+     * that runs the job calls this after its own last flush, and a later line this process
+     * logs for the job goes nowhere live.
+     */
+    public function endLiveLog(int $jobId): void
+    {
+        $this->liveLogSink->end($jobId);
+    }
+}

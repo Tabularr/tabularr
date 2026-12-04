@@ -1,0 +1,354 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Config\SettingsRegistry;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
+use App\Web\Config\AppDestination;
+use App\Web\Config\Icon;
+use App\Web\Presenters\AppLink;
+use App\Web\Presenters\Badge;
+use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\EmptyState;
+use App\Web\Presenters\OptionName;
+use App\Web\Presenters\PreviewableMedia;
+use App\Web\Presenters\Progress;
+use App\Web\Presenters\RowMenu;
+use App\Web\Presenters\SearchField;
+use App\Web\Presenters\StagedFilesQuery;
+use App\Web\Presenters\ViewEscape;
+
+/**
+ * The Staged Files page's content: the header with its totals, the task pills and the
+ * search field with its run menu, the table, and the bulk bar.
+ *
+ * It is the page's body on first load and the whole of `GET /partials/staged`. The server
+ * applies the task, run and search filters and the sort, and renders one page of rows, and
+ * the hidden `data-staged-param` inputs carry them into the next fetch. The selection and open
+ * panels live in `staged-files.js`. The Changes panel is fetched when it is first opened.
+ *
+ * @param array{
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string},
+ *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
+ *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
+ *     filter: array{task: string, job: int, search: string, runLabel: string},
+ *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
+ *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
+ *     rows: list<array<string, mixed>>,
+ * } $staged
+ * @param DateFormatter|null $dateFormatter The per-request template global.
+ */
+
+/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string}, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
+$formatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
+$when = static fn(string $at): string => $formatter !== null ? $formatter->eventHtml($at) : ViewEscape::escape($at);
+$totals = $staged['totals'];
+$filter = $staged['filter'];
+$paging = $staged['pagination'];
+$pressed = static fn(bool $on): string => $on ? ' is-on" aria-pressed="true' : '" aria-pressed="false';
+$checked = static fn(bool $on): string => $on ? ' is-selected" aria-checked="true' : '" aria-checked="false';
+$sort = $staged['sort'];
+// A sortable header asks for the direction the server says its click means. Its arrow shows
+// only when the rows are out of the default order, the date newest first.
+$sortButton = static function (string $column, string $label, string $tooltip) use ($sort): string {
+    $head = $sort['headers'][$column];
+
+    return '<button type="button" class="sf-sort' . ($head['arrow'] !== '' ? ' is-sorted-' . ViewEscape::escape($head['arrow']) : '') . '"'
+        . ' data-action="staged.sort" data-sort="' . ViewEscape::escape($column) . '" data-dir="' . ViewEscape::escape($head['next']) . '"'
+        . ' data-tooltip="' . ViewEscape::escape($tooltip) . '">' . ViewEscape::escape($label) . '<span class="sf-sort-arrow" aria-hidden="true"></span></button>';
+};
+// The size header holds two sorts, and names the one applied.
+$ariaSort = static function (string ...$columns) use ($sort): string {
+    foreach ($columns as $column) {
+        if ($sort['headers'][$column]['aria'] !== 'none') {
+            return ' aria-sort="' . ViewEscape::escape($sort['headers'][$column]['aria']) . '"';
+        }
+    }
+
+    return ' aria-sort="none"';
+};
+?>
+<header class="sf-head">
+    <div>
+        <h1 class="sf-title">Staged Files</h1>
+        <p class="sf-sub"><?= OptionName::html('Accept') ?> installs an output over its original. <?= OptionName::html('Reject') ?> keeps the original and moves the output to the trash, but a red <?= OptionName::html('Reject') ?> deletes the output, because no trash folder is set or the trash folder cannot be used.</p>
+    </div>
+    <?php if ($totals['count'] > 0): ?>
+        <dl class="sf-totals">
+            <div class="sf-stat"><dt>Waiting</dt><dd><?= ViewEscape::escape(CountFormatter::withNoun($totals['count'], 'file', 'files')) ?></dd></div>
+            <div class="sf-stat"><dt>Originals</dt><dd><?= ViewEscape::escape($totals['originals']) ?></dd></div>
+            <div class="sf-stat"><dt>Outputs</dt><dd><?= ViewEscape::escape($totals['outputs']) ?></dd></div>
+            <div class="sf-stat sf-stat--<?= ViewEscape::escape($totals['state']) ?>"><dt>Change</dt><dd><?= ViewEscape::escape($totals['change']) ?></dd></div>
+        </dl>
+    <?php endif; ?>
+</header>
+
+<?php if ($totals['count'] === 0): ?>
+    <?= EmptyState::html('No files are waiting for approval.', icon: Icon::StagedFiles) ?>
+    <?php return; ?>
+<?php endif; ?>
+
+<input type="hidden" name="task" value="<?= ViewEscape::escape($filter['task']) ?>" data-staged-param>
+<input type="hidden" name="job" value="<?= $filter['job'] > 0 ? ViewEscape::escape($filter['job']) : '' ?>" data-staged-param>
+<input type="hidden" name="page" value="<?= ViewEscape::escape($paging['page']) ?>" data-staged-param>
+<input type="hidden" name="sort" value="<?= ViewEscape::escape($sort['column']) ?>" data-staged-param>
+<input type="hidden" name="dir" value="<?= ViewEscape::escape($sort['direction']) ?>" data-staged-param>
+
+<div class="list-toolbar">
+    <div class="sf-filters" role="group" aria-label="Show the files of one task">
+        <button type="button" class="chip<?= $pressed($filter['task'] === '') ?>" data-action="staged.filter-task" data-task="">
+            All <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($totals['count'])) ?></b>
+        </button>
+        <?php foreach ($staged['pills'] as $pill): ?>
+            <button type="button" class="chip<?= $pressed($filter['task'] === $pill['taskKey']) ?>" data-action="staged.filter-task" data-task="<?= ViewEscape::escape($pill['taskKey']) ?>">
+                <i class="fa-solid <?= ViewEscape::escape($pill['icon']) ?>" aria-hidden="true"></i> <?= ViewEscape::escape($pill['label']) ?> <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($pill['count'])) ?></b>
+            </button>
+        <?php endforeach; ?>
+        <?php if ($staged['needsLook'] > 0): ?>
+            <?php // StagedFilesQuery::NEEDS_LOOK is no task id: it filters to the rows a task was unsure of.?>
+            <button type="button" class="chip<?= $pressed($filter['task'] === StagedFilesQuery::NEEDS_LOOK) ?>" data-action="staged.filter-task" data-task="<?= StagedFilesQuery::NEEDS_LOOK ?>">
+                <i class="<?= Icon::StagedNeedsLook->classes() ?>" aria-hidden="true"></i> Needs a look <b class="chip__count"><?= ViewEscape::escape($staged['needsLook']) ?></b>
+            </button>
+        <?php endif; ?>
+    </div>
+
+    <div class="list-toolbar__end">
+    <?= SearchField::open(small: true) ?>
+        <?php // hx-preserve keeps the field, its caret and its focus through the swap its own typing causes.?>
+        <input type="search" id="staged-search" class="search-field-input" name="q" value="<?= ViewEscape::escape($filter['search']) ?>"
+               placeholder="Search file names" aria-label="Search file names" data-action-input="staged.search" data-staged-param hx-preserve>
+        <div class="search-field-addon sf-runs">
+            <button type="button" class="search-field-toggle" data-action="staged.toggle-runs" aria-haspopup="true" aria-expanded="false">
+                <i class="<?= Icon::StagedFiles->classes() ?>" aria-hidden="true"></i>
+                <span data-runs-label><?= ViewEscape::escape($filter['runLabel']) ?></span>
+                <i class="fa-solid fa-chevron-down sf-chevron" aria-hidden="true"></i>
+            </button>
+            <div class="menu menu--end sf-runs-menu" role="menu" hidden>
+                <button type="button" role="menuitemradio" class="menu-item sf-run <?= $checked($filter['job'] === 0) ?>" data-action="staged.filter-run" data-job="">
+                    <i class="<?= Icon::StagedFiles->classes() ?> menu-item-icon" aria-hidden="true"></i>
+                    <span class="menu-item-label">All Runs</span>
+                    <b class="menu-item-meta"><?= ViewEscape::escape(CountFormatter::format($totals['count'])) ?></b>
+                </button>
+                <?php foreach ($staged['runs'] as $run): ?>
+                    <button type="button" role="menuitemradio" class="menu-item sf-run <?= $checked($filter['job'] === $run['jobId']) ?>" data-action="staged.filter-run"
+                            data-job="<?= ViewEscape::escape($run['jobId']) ?>">
+                        <i class="fa-solid <?= ViewEscape::escape($run['icon']) ?> menu-item-icon" aria-hidden="true"></i>
+                        <span class="menu-item-label"><?= ViewEscape::escape($run['label']) ?>
+                            <small class="sf-run-detail">Task #<?= ViewEscape::escape($run['jobId']) ?><?= $run['trigger'] !== '' ? ' · ' . ViewEscape::escape($run['trigger']) : '' ?> · <?= $when($run['startedAt']) ?></small>
+                        </span>
+                        <b class="menu-item-meta"><?= ViewEscape::escape(CountFormatter::format($run['count'])) ?></b>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?= SearchField::close() ?>
+    </div>
+</div>
+
+<div class="card card--flush sf-list" role="table" aria-label="Staged Files">
+    <div class="list-head sf-list-head" role="row">
+        <span role="columnheader" class="sf-list-head-check"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select-all" aria-label="Select every file shown"><span class="checkbox-hit-area__ring"></span></label></span>
+        <span role="columnheader"<?= $ariaSort('date') ?>>Task · <?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
+        <span role="columnheader"<?= $ariaSort('file') ?>><?= $sortButton('file', 'File', 'Sort by file name') ?></span>
+        <span role="columnheader" class="sf-size-head"<?= $ariaSort('size', 'percent') ?>>
+            <?= $sortButton('size', 'Size', "Sort by the original's size") ?>
+            <?= $sortButton('percent', '%', "Sort by the output's size as a share of the original") ?>
+        </span>
+        <span role="columnheader" class="sf-actions-head">Actions</span>
+    </div>
+    <?php foreach ($staged['rows'] as $row):
+        /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{original: string, output: string, percent: string, diff: string, state: string, fill: float}, outputs: list<array{index: int, name: string, path: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, placed: bool}>, cuts: list<array{at: string, share: float, width: float, label: string}>, hasChanges: bool, reviewReason: string|null, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null} $row */
+        $id = $row['id'];
+        $size = $row['size'];
+        $accepting = $row['accepting'] ? ' disabled' : '';
+        ?>
+        <?php // A row an Accept run already covers stays until the run installs it, and takes no second decision.?>
+        <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?>
+             data-original-bytes="<?= ViewEscape::escape($row['originalBytes']) ?>" data-output-bytes="<?= ViewEscape::escape($row['outputBytes']) ?>"<?= RowMenu::row('staged-file', $row['fileName']) ?><?= RowMenu::paths([['path' => $row['path'], 'folder' => false]]) ?>>
+            <div class="sf-row" role="row">
+                <span role="cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>
+                <span role="cell" class="sf-task">
+                    <span class="sf-task-name"><i class="fa-solid <?= ViewEscape::escape($row['taskIcon']) ?>" aria-hidden="true"></i><?= ViewEscape::escape($row['taskLabel']) ?></span>
+                    <small><a href="<?= ViewEscape::escape(AppLink::url(AppDestination::Staged, query: ['job' => $row['jobId']])) ?>" class="sf-run-link" data-action="staged.filter-run" data-job="<?= ViewEscape::escape($row['jobId']) ?>"
+                              data-tooltip="Show only this run">Task #<?= ViewEscape::escape($row['jobId']) ?></a>
+                        · <?= $when($row['stagedAt']) ?></small>
+                </span>
+                <span role="cell" class="sf-file">
+                    <span class="sf-name" data-tooltip="<?= ViewEscape::escape($row['path']) ?>"><?= ViewEscape::escape($row['fileName']) ?></span>
+                    <?php if ($row['tags'] !== []): ?>
+                        <span class="sf-tags">
+                            <?php foreach ($row['tags'] as $tag): ?>
+                                <?= match ($tag['kind']) {
+                                    'split' => Badge::html($tag['text'], BadgeTone::Info, icon: Icon::StagedSplit),
+                                    'warn' => Badge::html($tag['text'], BadgeTone::Warning, icon: Icon::StagedNeedsLook),
+                                    'installing' => Badge::open(BadgeTone::Info, attributes: ['data-tooltip' => 'Its run is putting the output in place now']) . Icon::BusySpinner->html('fa-spin') . ViewEscape::escape($tag['text']) . Badge::close(),
+                                    default => Badge::html($tag['text']),
+                                } ?>
+                            <?php endforeach; ?>
+                        </span>
+                    <?php endif; ?>
+                </span>
+                <div role="cell" class="sf-size sf-size--<?= ViewEscape::escape($size['state']) ?>">
+                    <span class="sf-size-line"><b><?= ViewEscape::escape($size['original']) ?></b><i class="<?= Icon::ChangedTo->classes() ?>" aria-label="to"></i><b><?= ViewEscape::escape($size['output']) ?></b></span>
+                    <span class="sf-size-ratio"><strong><?= ViewEscape::escape($size['percent']) ?></strong><span><?= ViewEscape::escape($size['diff']) ?></span></span>
+                    <div class="sf-size-bar" aria-hidden="true">
+                        <?= Progress::html(Cast::toFloat($size['fill']), small: true) ?>
+                        <?php if ($size['state'] === 'larger'): ?><span class="sf-size-over"></span><?php endif; ?>
+                    </div>
+                </div>
+                <span role="cell" class="sf-actions">
+                    <?php // The labels drop below the Full tier, so each button carries its name in aria-label.?>
+                    <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="outputs" data-row-action="outputs" aria-expanded="false"
+                            aria-label="Outputs" data-tooltip="Preview the output files">
+                        <i class="<?= Icon::StagedOutputs->classes() ?>" aria-hidden="true"></i><span class="sf-btn-label">Outputs</span><i class="fa-solid fa-chevron-down sf-chevron" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn--sm sf-toggle" data-action="staged.toggle-panel" data-panel="changes" data-row-action="changes" aria-expanded="false" aria-label="Changes"
+                            <?= $row['hasChanges'] ? 'data-tooltip="What differs from the original"' : 'aria-disabled="true" data-tooltip="This output was not probed and its report lists nothing, so only its size is known"' ?>>
+                        <i class="<?= Icon::StagedChanges->classes() ?>" aria-hidden="true"></i><span class="sf-btn-label">Changes</span><i class="fa-solid fa-chevron-down sf-chevron" aria-hidden="true"></i>
+                    </button>
+                    <?php // The commit is last, as in a dialog's action row, so Reject comes before Accept.?>
+                    <button type="button" class="btn btn--sm btn--icon <?= $row['trashed'] ? 'btn--warning' : 'btn--danger' ?> sf-reject" data-action="staged.reject" data-row-action="reject" data-tooltip="Keep the original and remove the output" aria-label="Reject <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>>
+                        <i class="<?= Icon::StagedReject->classes() ?>" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="btn btn--sm btn--primary sf-accept" data-action="staged.accept" data-row-action="accept" aria-label="Accept"
+                            data-tooltip="<?= $row['installing'] ? 'Being installed by its run' : ($row['accepting'] ? 'Being accepted' : 'Install the output over its original') ?>"<?= $accepting ?>>
+                        <i class="<?= Icon::StagedAccept->classes() ?>" aria-hidden="true"></i><span class="sf-btn-label">Accept</span>
+                    </button>
+                </span>
+            </div>
+
+            <div class="sf-fold" data-panel="outputs" hidden>
+                <div>
+                    <h4 class="sf-fold-head">
+                        <i class="<?= Icon::StagedOutputs->classes() ?>" aria-hidden="true"></i> Outputs
+                        <span class="sf-spacer"></span>
+                        <?php if (PreviewableMedia::isPreviewable($row['extension']) && $row['originalInTrash'] !== null): ?>
+                            <?php // A stopped split already sent the original to the trash, so it plays from there until Accept or Reject.?>
+                            <?php $originalTip = 'Play the original from the trash, ' . $row['fileName']; ?>
+                            <button type="button" class="btn btn--sm" data-action="preview.open-staged" data-staged-id="<?= ViewEscape::escape($id) ?>" data-index="<?= ViewEscape::escape($row['originalInTrash']) ?>"
+                                    data-ext="<?= ViewEscape::escape($row['extension']) ?>" data-label="<?= ViewEscape::escape($row['fileName']) ?>"
+                                    data-tooltip="<?= ViewEscape::escape($originalTip) ?>" aria-label="<?= ViewEscape::escape($originalTip) ?>">
+                                <i class="<?= Icon::StagedPlay->classes() ?>" aria-hidden="true"></i> Original
+                            </button>
+                        <?php elseif (PreviewableMedia::isPreviewable($row['extension'])): ?>
+                            <?php $originalTip = 'Play the original, ' . $row['fileName']; ?>
+                            <button type="button" class="btn btn--sm" data-action="preview.open" data-file-id="<?= ViewEscape::escape($row['mediaFileId']) ?>"
+                                    data-ext="<?= ViewEscape::escape($row['extension']) ?>" data-label="<?= ViewEscape::escape($row['fileName']) ?>"
+                                    data-tooltip="<?= ViewEscape::escape($originalTip) ?>" aria-label="<?= ViewEscape::escape($originalTip) ?>">
+                                <i class="<?= Icon::StagedPlay->classes() ?>" aria-hidden="true"></i> Original
+                            </button>
+                        <?php endif; ?>
+                    </h4>
+                    <?php if ($row['reviewReason'] !== null): ?>
+                        <p class="sf-warnline"><i class="<?= Icon::StagedNeedsLook->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($row['reviewReason']) ?></p>
+                    <?php endif; ?>
+                    <?php if ($row['cuts'] !== []): ?>
+                        <div class="sf-timeline-wrap">
+                            <div class="sf-timeline">
+                                <?php foreach ($row['cuts'] as $n => $cut): ?>
+                                    <div class="sf-part <?= $n % 2 === 0 ? 'sf-part--odd' : 'sf-part--even' ?>" style="width: <?= ViewEscape::escape($cut['width']) ?>%"><?= ViewEscape::escape($cut['label']) ?></div>
+                                <?php endforeach; ?>
+                            </div>
+                            <?php foreach ($row['cuts'] as $n => $cut): ?>
+                                <?php if ($n > 0): ?>
+                                    <span class="sf-cut" style="left: <?= ViewEscape::escape($cut['share']) ?>%"><em>Cut at <?= ViewEscape::escape($cut['at']) ?></em></span>
+                                <?php endif; ?>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                    <div class="sf-out-row sf-out-row--head">
+                        <span>File</span><span><?= $row['isSplit'] ? 'Starts' : '' ?></span><span>Length</span><span>Size</span><span></span>
+                    </div>
+                    <?php $partNumber = 0; ?>
+                    <?php foreach ($row['outputs'] as $output):
+                        $playable = !$output['missing'] && !$output['placed'] && PreviewableMedia::isPlayable($output['extension']);
+                        // Each play button names what it plays, and its tooltip and aria-label add the file's name.
+                        $play = static fn(float $offset, string $label, Icon $icon, string $tip): string => '<button type="button" class="btn btn--sm" data-action="staged.play"'
+                            . ' data-id="' . ViewEscape::escape($id) . '" data-index="' . ViewEscape::escape($output['index']) . '" data-offset="' . ViewEscape::escape($offset) . '"'
+                            . ' data-ext="' . ViewEscape::escape($output['extension']) . '" data-label="' . ViewEscape::escape($output['name']) . '"'
+                            . ' data-tooltip="' . ViewEscape::escape($tip . ', ' . $output['name']) . '" aria-label="' . ViewEscape::escape($tip . ', ' . $output['name']) . '">'
+                            . '<i class="' . $icon->classes() . '" aria-hidden="true"></i> ' . ViewEscape::escape($label) . '</button>';
+                        $part = 'Part ' . ($partNumber + 1);
+                        ?>
+                        <div class="sf-out-row">
+                            <span class="copy-slot"><span class="sf-out-name" title="<?= ViewEscape::escape($output['name']) ?>"><?= ViewEscape::escape($output['name']) ?></span><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                                    data-copy-text="<?= ViewEscape::escape($output['path']) ?>" title="Copy the full path" aria-label="Copy the full path of <?= ViewEscape::escape($output['name']) ?>"><?= Icon::CopyOutline->html() ?></button></span>
+                            <span><?= ViewEscape::escape($output['start']) ?></span>
+                            <span><?= ViewEscape::escape($output['length']) ?></span>
+                            <span<?= $output['missing'] ? ' class="sf-out-missing"' : '' ?>><?= ViewEscape::escape($output['size']) ?></span>
+                            <span class="sf-out-play">
+                                <?php if ($playable && $output['isPart'] && $partNumber === 0): ?>
+                                    <?= $play(0.0, $part, Icon::StagedPlay, 'Play ' . strtolower($part)) ?>
+                                    <?= $play(max(0.0, ($output['lengthSeconds'] ?? 0.0) - 30.0), 'Last 30 s', Icon::StagedPlayEnd, 'Play the last 30 s of ' . strtolower($part) . ' before the cut') ?>
+                                <?php elseif ($playable && $output['isPart']): ?>
+                                    <?= $play(0.0, $part, Icon::StagedPlay, 'Play ' . strtolower($part) . ' from the cut that starts it') ?>
+                                <?php elseif ($playable): ?>
+                                    <?= $play(0.0, 'Output', Icon::StagedPlay, 'Play the output') ?>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                        <?php if ($output['isPart']) { $partNumber++; } ?>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+
+            <div class="sf-fold" data-panel="changes" hidden>
+                <div data-changes-url="/partials/staged/<?= ViewEscape::escape($id) ?>/changes">
+                    <?= EmptyState::loading('Comparing with the original…') ?>
+                </div>
+            </div>
+        </div>
+    <?php endforeach; ?>
+    <?php if ($staged['rows'] === []): ?>
+        <?= EmptyState::line('No staged file matches this filter.') ?>
+    <?php endif; ?>
+</div>
+
+<?php
+$pagination = [
+    'id'              => 'staged-files-pagination',
+    'ariaLabel'       => 'Staged file pages',
+    'page'            => $paging['page'],
+    'perPage'         => $paging['pageSize'],
+    'total'           => $paging['total'],
+    'totalPages'      => $paging['totalPages'],
+    'rangeStart'      => $paging['rangeStart'],
+    'rangeEnd'        => $paging['rangeEnd'],
+    'itemSingular'    => 'file',
+    'itemPlural'      => 'files',
+    'pageSizeOptions' => array_map(static fn(int $size): array => ['value' => (string) $size, 'label' => (string) $size], SettingsRegistry::STAGED_FILES_PAGE_SIZES),
+    'pageSizeName'    => 'page_size',
+    'pageSizeComboId' => 'staged-files-page-size',
+    'pageSizeAttributes' => [
+        'hx-get'     => '/partials/staged',
+        'hx-target'  => '#staged-files',
+        'hx-swap'    => 'innerHTML',
+        'hx-include' => "#staged-files [data-staged-param], #staged-files input[name='page_size']",
+        'hx-trigger' => 'change',
+        'hx-vals'    => '{"page":"1"}',
+    ],
+    'pageAttributes' => [
+        'hx-get'     => '/partials/staged',
+        'hx-target'  => '#staged-files',
+        'hx-swap'    => 'innerHTML',
+        'hx-include' => "#staged-files [data-staged-param], #staged-files input[name='page_size']",
+        'hx-vals'    => '{"page":"{page}"}',
+    ],
+];
+require __DIR__ . '/pagination.php';
+?>
+
+<div class="bulk-bar" data-staged-bulk hidden>
+    <strong data-bulk-count></strong>
+    <span class="bulk-bar-note" data-bulk-size></span>
+    <button type="button" class="btn" data-action="staged.clear">Clear</button>
+    <span class="bulk-bar-spacer"></span>
+    <button type="button" class="btn bulk-bar-danger" data-action="staged.reject-selected">
+        <i class="<?= Icon::StagedReject->classes() ?>" aria-hidden="true"></i> Reject
+    </button>
+    <button type="button" class="btn btn--primary" data-action="staged.accept-selected">
+        <i class="<?= Icon::StagedAccept->classes() ?>" aria-hidden="true"></i> Accept
+    </button>
+</div>

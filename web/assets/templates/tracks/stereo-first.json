@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "preset_type": "tracks",
+  "name": "Stereo First",
+  "category": "Audio",
+  "description": "Puts the audio with the fewest channels first, such as stereo before surround, and makes the first audio track the default. The title's original language comes before English and the rest. Commentary and audio description come last.",
+  "keywords": [
+    "2.0",
+    "headphones",
+    "downmix",
+    "channels",
+    "mono",
+    "english"
+  ],
+  "config": {
+    "version": 2,
+    "audio": {
+      "order": {
+        "mode": "sort",
+        "rules": [
+          {
+            "by": "commentary",
+            "direction": "last"
+          },
+          {
+            "by": "audio_description",
+            "direction": "last"
+          },
+          {
+            "by": "language",
+            "values": [
+              "original",
+              "en"
+            ]
+          },
+          {
+            "by": "channels",
+            "direction": "ascending"
+          }
+        ]
+      },
+      "default": {
+        "mode": "position",
+        "position": 1
+      }
+    }
+  }
+}

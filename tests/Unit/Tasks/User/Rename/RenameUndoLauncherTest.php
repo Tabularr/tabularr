@@ -1,0 +1,409 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\User\Rename;
+
+use App\Core\Files\FittedFileName;
+use App\Core\Files\NetworkShareLookup;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\ResultHandler;
+use App\Library\Files\MediaFileRepository;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Plans\RenamePlan;
+use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Manage\MoveFiles;
+use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Rename\RenameMoveList;
+use App\Tasks\User\Rename\RenameToEpisodeOrder;
+use App\Tasks\User\Rename\RenameUndoLauncher;
+use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\FileRowLookup;
+use Tests\Support\Files\UnreadableMediaFiles;
+use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/** Undo turns a finished rename job's move list into an explicit rename-files run. */
+#[AllowMockObjectsWithoutExpectations]
+final class RenameUndoLauncherTest extends TestCase
+{
+    use \Tests\Support\AssertsResults;
+    use CreatesTemporaryDirectories;
+    use UnreadableMediaFiles;
+
+    private const array MOVES = ['moves' => [
+        ['old_path' => 'D:/tv/a.mkv', 'new_path' => 'D:/tv/b.mkv'],
+        ['old_path' => 'D:/tv/c.mkv', 'new_path' => 'D:/tv/a.mkv'],
+    ]];
+
+    public function testLaunchesTheMovesBackwardsWithTheJobsChoices(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')->with([
+            'task_key'        => TaskKeys::of(RenameFiles::class),
+            'plan'           => [
+                'version'                => 1,
+                'mode'                   => 'explicit',
+                'undo_of'                => 9,
+                'ask_connections_to_rescan' => true,
+                'preserve_subtitle_tags' => false,
+                'entries'                => [
+                    ['media_file_id' => 31, 'path' => 'D:/tv/a.mkv', 'new_name' => 'c.mkv'],
+                    ['media_file_id' => 32, 'path' => 'D:/tv/b.mkv', 'new_name' => 'a.mkv'],
+                ],
+            ],
+            'trigger_source' => 'manual',
+        ])->willReturn(Result::successWithArray(['job_id' => 10]));
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['D:/tv/a.mkv', ['id' => 31, 'media_item_id' => 1]],
+            ['D:/tv/b.mkv', ['id' => 32, 'media_item_id' => 2]],
+        ]));
+
+        $result = $this->launcher(
+            $this->job(['plan_json' => '{"ask_connections_to_rescan":true}']),
+            self::MOVES,
+            $files,
+            $handler,
+        )->launch(9);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['job_id' => 10, 'undone_files' => 2], $result->getValue());
+    }
+
+    /**
+     * An undo whose records the database did not answer about launches nothing and says so,
+     * because skipping those files would put back the other names alone, or call the files not
+     * in the library.
+     */
+    public function testAnUndoWhoseRecordReadFailsLaunchesNothing(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+
+        $result = $this->launcher($this->job(), self::MOVES, $this->unreadableMediaFiles($this->createTemporaryDirectory('undo-unread')), $handler)->launch(9);
+
+        self::assertSame(
+            [true, 'Task #9 cannot be undone, because the database did not answer about D:/tv/a.mkv.'],
+            [$result->isDatabaseFailure(), $result->getMessage()],
+        );
+    }
+
+    public function testAFileWithNoRecordAtItsNewPathUsesTheRecordOfItsOldPath(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')
+            ->with(self::callback(
+                static fn(array $input): bool => is_array($input['plan'] ?? null) && $input['plan']['entries'] === [
+                    ['media_file_id' => 40, 'path' => 'D:/tv/new.mkv', 'new_name' => 'old.mkv'],
+                ],
+            ))
+            ->willReturn(Result::successWithArray(['job_id' => 10]));
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['D:/tv/new.mkv', null],
+            ['D:/tv/old.mkv', ['id' => 40, 'media_item_id' => 1]],
+        ]));
+
+        $result = $this->launcher($this->job(), ['moves' => [['old_path' => 'D:/tv/old.mkv', 'new_path' => 'D:/tv/new.mkv']]], $files, $handler)
+            ->launch(9);
+
+        self::assertTrue($result->isSuccess());
+    }
+
+    /** A sidecar's move rides on its video's entry, tracked or not, and is no entry of its own. */
+    public function testASidecarGoesBackWithItsVideo(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')
+            ->with(self::callback(
+                static fn(array $input): bool => is_array($input['plan'] ?? null) && $input['plan']['entries'] === [
+                    ['media_file_id' => 50, 'path' => 'D:/tv/Film.mkv', 'new_name' => 'Movie.mkv', 'sidecars' => [
+                        ['path' => 'D:/tv/Film.en.srt', 'new_name' => 'Movie.en.srt'],
+                        ['path' => 'D:/tv/Film.nfo', 'new_name' => 'Movie.nfo'],
+                    ]],
+                ],
+            ))
+            ->willReturn(Result::successWithArray(['job_id' => 10]));
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['D:/tv/Film.mkv', ['id' => 50, 'media_item_id' => 1]],
+        ]));
+
+        $result = $this->launcher($this->job(), ['moves' => [
+            ['old_path' => 'D:/tv/Movie.mkv', 'new_path' => 'D:/tv/Film.mkv'],
+            ['old_path' => 'D:/tv/Movie.en.srt', 'new_path' => 'D:/tv/Film.en.srt', 'sidecar_of' => 'D:/tv/Film.mkv'],
+            ['old_path' => 'D:/tv/Movie.nfo', 'new_path' => 'D:/tv/Film.nfo', 'sidecar_of' => 'D:/tv/Film.mkv'],
+        ]], $files, $handler)->launch(9);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(1, $result->getValue()['undone_files'] ?? null);
+    }
+
+    /**
+     * A later run of Rename to Episode Order carries a subtitle this job left at the video's old name on
+     * to the video's new name, and writes the move down as its own. This job's undo takes the subtitle
+     * back with the video, so it does not stay at a name that another file comes back to. A sidecar a
+     * later run moved from another name, and one of a job before this one, stay where they are.
+     */
+    public function testASubtitleALaterRunCarriedOnGoesBackWithItsVideo(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')
+            ->with(self::callback(
+                static fn(array $input): bool => is_array($input['plan'] ?? null) && $input['plan']['entries'] === [
+                    ['media_file_id' => 52, 'path' => 'D:/tv/Show S01E02.mkv', 'new_name' => 'Show S01E01.mkv'],
+                    ['media_file_id' => 51, 'path' => 'D:/tv/Show S01E03.mkv', 'new_name' => 'Show S01E02.mkv', 'sidecars' => [
+                        ['path' => 'D:/tv/Show S01E03.nfo', 'new_name' => 'Show S01E02.nfo'],
+                        ['path' => 'D:/tv/Show S01E03.en.srt', 'new_name' => 'Show S01E02.en.srt'],
+                        ['path' => 'D:/tv/Subs/Show S01E03.fr.srt', 'new_name' => 'Show S01E02.fr.srt', 'subfolder' => 'Subs'],
+                    ]],
+                ],
+            ))
+            ->willReturn(Result::successWithArray(['job_id' => 10]));
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['D:/tv/Show S01E03.mkv', ['id' => 51, 'media_item_id' => 5]],
+            ['D:/tv/Show S01E02.mkv', ['id' => 52, 'media_item_id' => 4]],
+        ]));
+        $later = [
+            ['job_id' => 12, 'index' => 0, 'item' => ['old_path' => 'D:/tv/Show S01E02.en.srt', 'new_path' => 'D:/tv/Show S01E03.en.srt', 'sidecar_of' => 'D:/tv/Show S01E03.mkv'], 'since' => null],
+            ['job_id' => 12, 'index' => 1, 'item' => ['old_path' => 'D:/tv/Subs/Show S01E02.fr.srt', 'new_path' => 'D:/tv/Subs/Show S01E03.fr.srt', 'sidecar_of' => 'D:/tv/Show S01E03.mkv'], 'since' => null],
+            ['job_id' => 13, 'index' => 0, 'item' => ['old_path' => 'D:/tv/Other.en.srt', 'new_path' => 'D:/tv/Show S01E03.de.srt', 'sidecar_of' => 'D:/tv/Show S01E03.mkv'], 'since' => null],
+            ['job_id' => 13, 'index' => 1, 'item' => ['old_path' => 'D:/tv/Show S01E05.en.srt', 'new_path' => 'D:/tv/Show S01E06.en.srt', 'sidecar_of' => 'D:/tv/Show S01E06.mkv'], 'since' => null],
+        ];
+
+        $result = $this->launcher($this->job(), ['moves' => [
+            ['old_path' => 'D:/tv/Show S01E02.mkv', 'new_path' => 'D:/tv/Show S01E03.mkv', 'item_id' => 5],
+            ['old_path' => 'D:/tv/Show S01E02.nfo', 'new_path' => 'D:/tv/Show S01E03.nfo', 'sidecar_of' => 'D:/tv/Show S01E03.mkv'],
+            ['old_path' => 'D:/tv/Show S01E01.mkv', 'new_path' => 'D:/tv/Show S01E02.mkv', 'item_id' => 4],
+        ]], $files, $handler, $later)->launch(9);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /** An undo that cannot read what later runs carried on launches nothing, because it could leave a subtitle at a name a file comes back to. */
+    public function testAnUndoThatCannotReadTheLaterRunsLaunchesNothing(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+
+        $result = $this->launcher($this->job(), self::MOVES, self::createStub(MediaFileRepository::class), $handler, Result::databaseFailure('database is locked'))->launch(9);
+
+        self::assertTrue($result->isDatabaseFailure(), $result->getMessage());
+    }
+
+    public function testAJobWithoutMovesIsRefused(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+
+        $result = $this->launcher($this->job(), [], self::createStub(MediaFileRepository::class), $handler)->launch(9);
+
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame('Task #9 has no renames to undo. Undo lasts as long as the task history.', $result->getMessage());
+    }
+
+    public function testAnEarlierNamePastTheNameLimitRefusesTheWholeUndo(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+        $long = str_repeat('a', 252) . '.mkv';
+
+        $result = $this->launcher(
+            $this->job(),
+            ['moves' => [['old_path' => 'D:/tv/' . $long, 'new_path' => 'D:/tv/b.mkv']]],
+            self::createStub(MediaFileRepository::class),
+            $handler,
+        )->launch(9);
+
+        self::assertTrue($result->isInvalidArgumentFailure());
+        self::assertSame('Task #9 cannot be undone. The name ' . $long . ' is ' . FittedFileName::measure(256, new NetworkShareLookup()->nameLengthUnit('D:/tv')) . ', past the 255 a file name can hold.', $result->getMessage());
+    }
+
+    public function testARunningJobAndAnotherTaskAreRefused(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+        $files = self::createStub(MediaFileRepository::class);
+
+        $running = $this->launcher($this->job(['status' => 'running']), self::MOVES, $files, $handler)->launch(9);
+        $other = $this->launcher($this->job(['task_key' => TaskKeys::of(MoveFiles::class)]), self::MOVES, $files, $handler)->launch(9);
+
+        self::assertTrue($running->isInvalidArgumentFailure());
+        self::assertTrue($other->isInvalidArgumentFailure());
+        self::assertSame('Task #9 is still running.', $running->getMessage());
+        self::assertSame('Task #9 is not a rename.', $other->getMessage());
+    }
+
+    public function testTheUndoOfARenameToAnEpisodeOrderPutsFilesBackInTheirFoldersWithTheirWatchHistory(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/Show/Season 02/S02E01.mkv', 'new_path' => '/tv/Show/Season 01/S01E13.mkv'],
+            ['old_path' => '/tv/Show/Season 02/S02E01.srt', 'new_path' => '/tv/Show/Season 01/S01E13.srt', 'sidecar_of' => '/tv/Show/Season 01/S01E13.mkv'],
+            ['old_path' => '/tv/Show/Season 01/S01E05.mkv', 'new_path' => '/tv/Show/Season 01/S01E04.mkv'],
+        ]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(RenameToEpisodeOrder::class), 'options_json' => json_encode(['save_watch_history' => true, 'ask_connections_to_rescan' => true])]);
+
+        self::assertTrue($this->launcher($job, $moves, $files, $handler)->launch(9)->isSuccess());
+
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertSame([true, true, true], [$plan['renumbers'] ?? null, $plan['put_watch_history_back'] ?? null, $plan['ask_connections_to_rescan'] ?? null]);
+        self::assertSame([
+            ['media_file_id' => 4, 'path' => '/tv/Show/Season 01/S01E04.mkv', 'new_name' => 'S01E05.mkv'],
+            ['media_file_id' => 4, 'path' => '/tv/Show/Season 01/S01E13.mkv', 'new_name' => 'S02E01.mkv', 'sidecars' => [['path' => '/tv/Show/Season 01/S01E13.srt', 'new_name' => 'S02E01.srt']], 'new_folder' => '/tv/Show/Season 02'],
+        ], $plan['entries'] ?? null);
+        self::assertTrue(RenamePlan::fromArray($plan)->isSuccess());
+    }
+
+    /** A run that was killed wrote the rename down and did not make it. */
+    public function testARenameThatNeverHappenedHasNothingToUndo(): void
+    {
+        $folder = $this->createTemporaryDirectory('undo');
+        file_put_contents($folder . '/S01E02.mkv', 'never renamed');
+        file_put_contents($folder . '/S01E05.mkv', 'renamed');
+        $files = self::createStub(MediaFileRepository::class);
+        // The library knows both at the old names, because the run ended before it was told.
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            [$folder . '/S01E02.mkv', ['id' => 4, 'media_item_id' => 12]],
+            [$folder . '/S01E04.mkv', ['id' => 5, 'media_item_id' => 13]],
+            [$folder . '/S01E05.mkv', null],
+            [$folder . '/S01E03.mkv', null],
+        ]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => $folder . '/S01E04.mkv', 'new_path' => $folder . '/S01E05.mkv', 'item_id' => 13],
+            ['old_path' => $folder . '/S01E02.mkv', 'new_path' => $folder . '/S01E03.mkv', 'item_id' => 12],
+        ]];
+
+        self::assertTrue($this->launcher($this->job(['task_key' => TaskKeys::of(RenameToEpisodeOrder::class)]), $moves, $files, $handler)->launch(9)->isSuccess());
+
+        self::assertSame([['media_file_id' => 5, 'path' => $folder . '/S01E05.mkv', 'new_name' => 'S01E04.mkv']], Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null);
+    }
+
+    /** A later rename may have given a name of this one to another file. */
+    public function testAFileThatHasTheNameOfAnotherIsNotPutBack(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/Show/S01E02.mkv', 'new_path' => '/tv/Show/S01E03.mkv', 'item_id' => 12],
+            ['old_path' => '/tv/Show/S01E01.mkv', 'new_path' => '/tv/Show/S01E02.mkv', 'item_id' => 11],
+        ]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['/tv/Show/S01E03.mkv', ['id' => 4, 'media_item_id' => 13]],
+            ['/tv/Show/S01E02.mkv', ['id' => 3, 'media_item_id' => 11]],
+        ]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+
+        self::assertTrue($this->launcher($this->job(['task_key' => TaskKeys::of(RenameToEpisodeOrder::class)]), $moves, $files, $handler)->launch(9)->isSuccess());
+
+        self::assertSame(['/tv/Show/S01E02.mkv'], array_column(Cast::toList(Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null), 'path'));
+    }
+
+    public function testAMissingJobIsNotFound(): void
+    {
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('getById')->willReturn(Result::fileNotFoundFailure('gone'));
+
+        $result = (new RenameUndoLauncher(
+            $jobs,
+            self::createStub(TaskResultRepository::class),
+            self::createStub(MediaFileRepository::class),
+            self::createStub(TaskHandler::class),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::createStub(LoggerInterface::class),
+            new TaskRegistry(),
+        ))->launch(9);
+
+        self::assertTrue($result->isFileNotFoundFailure());
+    }
+
+    /** @param array<string, mixed> $row */
+    private function job(array $row = []): TaskJob
+    {
+        return self::assertSucceeded(TaskJob::fromRow($row + ['id' => 9, 'task_key' => TaskKeys::of(RenameFiles::class), 'status' => 'completed', 'result_changed' => 2]));
+    }
+
+    /**
+     * @param array<string, mixed> $groupValues The job's groups.
+     * @param list<array{job_id: int, index: int, item: array<string, mixed>, since: ?int}>|Result<mixed> $later The moves of later jobs that hold `sidecar_of`, or their read's failure.
+     */
+    private function launcher(TaskJob $job, array $groupValues, MediaFileRepository $files, TaskHandler $handler, array|Result $later = []): RenameUndoLauncher
+    {
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('getById')->willReturn(Result::successWithObject($job));
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('findGroupValues')->willReturn(Result::successWithArray($groupValues));
+        $results->method('groupListItemsWithFieldAfter')->willReturn($later instanceof Result ? $later : Result::successWithArray($later));
+
+        return new RenameUndoLauncher(
+            $jobs,
+            $results,
+            $files,
+            $handler,
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::createStub(LoggerInterface::class),
+            new TaskRegistry(),
+        );
+    }
+
+    public function testFoldersAndThePlexmatchLinesGoBackWithTheirVideo(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/Show/Season 02/S02E01.mkv', 'new_path' => '/tv/Show/Season 01/S01E13.mkv', RenameMoveList::LINES_KEY => ['/tv/Show/Season 02/S02E01.mkv' => '5:1']],
+            ['old_path' => '/tv/Show/Season 02/S02E01.trickplay', 'new_path' => '/tv/Show/Season 01/S01E13.trickplay', 'sidecar_of' => '/tv/Show/Season 01/S01E13.mkv'],
+            ['old_path' => '/tv/Show/Season 02/subs/S02E01', 'new_path' => '/tv/Show/Season 01/Subs/S01E13', 'sidecar_of' => '/tv/Show/Season 01/S01E13.mkv'],
+        ]];
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray([]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(RenameToEpisodeOrder::class), 'options_json' => '{}']);
+
+        self::assertTrue($this->launcher($job, $moves, $files, $handler)->launch(9)->isSuccess());
+
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertSame([[
+            'media_file_id' => 4, 'path' => '/tv/Show/Season 01/S01E13.mkv', 'new_name' => 'S02E01.mkv',
+            'sidecars' => [
+                ['path' => '/tv/Show/Season 01/S01E13.trickplay', 'new_name' => 'S02E01.trickplay'],
+                ['path' => '/tv/Show/Season 01/Subs/S01E13', 'new_name' => 'S02E01', 'subfolder' => 'subs'],
+            ],
+            'new_folder' => '/tv/Show/Season 02',
+            'plexmatch' => ['/tv/Show/Season 02/S02E01.mkv' => '5:1'],
+        ]], $plan['entries'] ?? null);
+        self::assertTrue(RenamePlan::fromArray($plan)->isSuccess());
+    }
+}

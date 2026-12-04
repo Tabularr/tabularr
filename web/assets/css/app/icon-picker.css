@@ -1,0 +1,322 @@
+/* Shared icon chooser: style decorations, title tags, and path favorites. */
+
+/* A `popover popover--flush popover--fixed` the script places under its trigger. */
+.icon-search-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The panel's `tabs` strip scrolls sideways when the four tabs outgrow a narrow panel. It
+   never scrolls down: a tab's -1px bottom margin puts its border box one pixel past the
+   strip's content box, and an `auto` on one axis alone computes the other to `auto` as
+   well, so that one pixel drew a full vertical scrollbar. */
+.icon-search-strip {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    padding: 0 var(--space-3);
+    overflow: auto hidden;
+}
+
+.icon-search-input-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: none;
+    padding: var(--space-3) var(--space-4) 0;
+}
+
+.icon-picker-panel-clear {
+    flex: none;
+}
+
+.icon-search-results {
+    flex: 1 1 auto;
+    min-height: 110px;
+    padding: var(--space-4);
+    overflow-y: auto;
+}
+
+.icon-picker-section + .icon-picker-section {
+    margin-top: var(--space-4);
+}
+
+.icon-picker-section h3 {
+    margin: 0 0 var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.icon-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+    gap: var(--space-2);
+}
+
+.icon-search-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 38px;
+    min-height: 38px;
+    padding: var(--space-2);
+    color: var(--text-emphasis);
+    font-family: inherit;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    transition: border-color 0.1s, background-color 0.1s;
+}
+
+.icon-search-item:hover,
+.icon-search-item:focus-visible,
+.icon-search-item.is-highlighted {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+    outline: none;
+}
+
+.icon-search-item-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    font-size: var(--icon-md, 1rem);
+}
+
+.icon-search-item-icon img {
+    display: block;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+
+.icon-picker-automatic {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.icon-picker-automatic-item {
+    justify-content: flex-start;
+    gap: var(--space-6);
+    padding: var(--space-4);
+    text-align: left;
+    border-color: var(--border-muted);
+}
+
+.icon-picker-automatic-samples {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(2, auto);
+    gap: var(--space-1);
+}
+
+.icon-picker-automatic-text {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.icon-picker-automatic-text > strong {
+    color: var(--text-emphasis);
+    font-size: var(--ctl-font-size-compact);
+    font-weight: 600;
+}
+
+.icon-picker-result-hint {
+    padding: var(--space-3) var(--space-2) 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    text-align: center;
+}
+
+.icon-search-footer {
+    flex: none;
+    width: auto;
+    min-height: 1.25rem;
+    padding: var(--space-2) var(--space-4);
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-top: 1px solid var(--border-muted);
+}
+
+.icon-picker-advanced {
+    flex: none;
+    padding: var(--space-2) var(--space-4) var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    border-top: 1px solid var(--border-muted);
+}
+
+.icon-picker-advanced summary {
+    width: max-content;
+    cursor: pointer;
+}
+
+.icon-picker-advanced-row {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.icon-picker-advanced-input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.icon-picker-advanced-error {
+    margin-top: var(--space-2);
+}
+
+/* Two rows of nine, flush to the start of the control column. The column
+   count is fixed so the tag editor and the favorites form lay the same
+   eighteen glyphs out the same way. */
+.icon-picker-quick-grid {
+    display: grid;
+    grid-template-columns: repeat(9, var(--ctl-height-sm));
+    gap: var(--space-2);
+    justify-content: start;
+}
+
+.icon-picker-quick {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    padding: var(--space-2);
+    color: var(--text);
+    cursor: pointer;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+/* Teal marks the selected pick and the focused one. A hovered pick takes the neutral
+   hover edge, as a choice card does, because the dark theme's selected wash is too close
+   to the hover wash to tell the two apart alone. */
+.icon-picker-quick:hover {
+    color: var(--accent-text);
+    border-color: var(--border-hover);
+}
+
+.icon-picker-quick:focus-visible,
+.icon-picker-quick.is-selected {
+    color: var(--accent-text);
+    border-color: var(--accent);
+    outline: none;
+}
+
+.icon-picker-quick:hover,
+.icon-picker-quick:focus-visible {
+    background-image: linear-gradient(var(--bg-hover), var(--bg-hover));
+}
+
+/* The selected pick doubles its teal edge with an inset ring. */
+.icon-picker-quick.is-selected {
+    background-image: linear-gradient(var(--bg-selected), var(--bg-selected));
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.icon-picker-quick.is-selected:is(:hover, :focus-visible) {
+    background-image: linear-gradient(var(--bg-selected-hover), var(--bg-selected-hover));
+}
+
+.icon-picker-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.icon-picker-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+}
+
+.icon-picker-clear {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.icon-picker-clear[hidden] {
+    display: none;
+}
+
+.icon-picker-more-preview {
+    align-items: center;
+    display: inline-flex;
+    justify-content: center;
+    min-width: var(--icon-md, 1rem);
+}
+
+.icon-picker-more-preview.is-empty {
+    display: none;
+}
+
+.icon-picker-trigger-preview {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* A trigger with no icon chosen shows its placeholder dimmed, so it reads as unset. */
+.icon-picker-trigger-preview.is-empty {
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+
+.icon-picker-empty-glyph {
+    color: var(--text-muted);
+    font-size: var(--text-lg);
+    line-height: 1;
+}
+
+.utf-symbol-icon {
+    font-size: var(--icon-lg);
+    line-height: 1;
+}
+
+/* The width is set rather than taken from the SVG, so a flag holds its 16px before the file
+   loads. The adaptive column widths measure a cell before an off-screen flag arrives. */
+.utf-flag-img {
+    display: block;
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+/* Quick picks open as two rows of nine and wrap freely when their available width shrinks. */
+.icon-picker-quick-grid--capped {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: calc(9 * var(--ctl-height-sm) + 8 * var(--space-2));
+}
+
+.icon-picker-quick-grid--capped > .icon-picker-quick {
+    flex: 0 0 var(--ctl-height-sm);
+}
+
+/* The favorites form's grid puts as many fixed squares on a line as its width holds. The
+   form is 360px wide in the path-nav bar and dialog-wide in Move and Copy, where every
+   quick pick fits on one line. */
+.icon-picker-quick-grid--wrap {
+    grid-template-columns: repeat(auto-fill, var(--ctl-height-sm));
+    width: 100%;
+}

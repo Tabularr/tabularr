@@ -1,0 +1,1873 @@
+{
+    "product": "emby",
+    "case": "items-albums-page-1",
+    "product_version": "4.9.5.0",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "One page of the music walk at the production page size, with the narrower MUSIC_FIELDS set. Sampled wider than the rest because the Fields= omission table is measured on it.",
+    "trimmed": {
+        "/Items": 500,
+        "/Items/0/Genres": 5,
+        "/Items/0/GenreItems": 5,
+        "/Items/1/Composers": 6,
+        "/Items/5/Genres": 3,
+        "/Items/5/GenreItems": 3,
+        "/Items/6/Composers": 5,
+        "/Items/7/Genres": 3,
+        "/Items/7/GenreItems": 3,
+        "/Items/7/Composers": 4,
+        "/Items/8/Composers": 3,
+        "/Items/9/Genres": 3,
+        "/Items/9/GenreItems": 3,
+        "/Items/9/Artists": 3,
+        "/Items/9/ArtistItems": 3,
+        "/Items/10/Genres": 10,
+        "/Items/10/GenreItems": 10,
+        "/Items/10/Composers": 5,
+        "/Items/11/Composers": 22,
+        "/Items/14/Artists": 13,
+        "/Items/14/ArtistItems": 13,
+        "/Items/16/Composers": 5,
+        "/Items/18/Composers": 8,
+        "/Items/19/Composers": 3,
+        "/Items/20/Composers": 3,
+        "/Items/21/Composers": 3,
+        "/Items/23/Composers": 5,
+        "/Items/24/Composers": 3
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://emby.fixture/Items?ParentId=632967&Recursive=true&IncludeItemTypes=MusicAlbum&StartIndex=0&Limit=500&Fields=Path%2CMediaSources%2CProviderIds%2CGenres%2CDateCreated%2CDateModified%2CSortName%2CProductionYear%2CRemoteTrailers%2CTags%2CTagItems%2CChapters%2CPresentationUniqueKey%2CChildCount%2CRecursiveItemCount&UserId=00000000000000000000000000000001",
+        "query": {
+            "ParentId": "632967",
+            "Recursive": "true",
+            "IncludeItemTypes": "MusicAlbum",
+            "StartIndex": "0",
+            "Limit": "500",
+            "Fields": "Path,MediaSources,ProviderIds,Genres,DateCreated,DateModified,SortName,ProductionYear,RemoteTrailers,Tags,TagItems,Chapters,PresentationUniqueKey,ChildCount,RecursiveItemCount",
+            "UserId": "00000000000000000000000000000001"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "date": "Wed, 02 Sep 2026 16:49:48 GMT"
+        },
+        "body": {
+            "Items": [
+                {
+                    "Name": "_+",
+                    "ServerId": "[redacted]",
+                    "Id": "967503",
+                    "DateCreated": "2025-08-31T16:48:45.0000000Z",
+                    "DateModified": "2026-08-05T04:44:43.0000000Z",
+                    "PresentationUniqueKey": "fe6f14f7f5b51d6be0c3eff30e1e925d",
+                    "SortName": "_+",
+                    "Genres": [
+                        "Ambient",
+                        "Electronic"
+                    ],
+                    "RunTimeTicks": 55492963280,
+                    "ProductionYear": 2017,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "e5edb7fa-db4b-80cc-a21f-4569248de5ad",
+                        "MusicBrainzReleaseGroup": "cf12aaa8-dd9f-daed-ab3b-cacde3dbcf1e",
+                        "MusicBrainzAlbumArtist": "adc5676b-9e06-c0a5-59e2-c2e04efcadaf",
+                        "AudioDbArtist": "196989",
+                        "AudioDbAlbum": "2344351"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ybyseqj",
+                            "Id": 956393
+                        },
+                        {
+                            "Name": "Xzpnxojhgv",
+                            "Id": 956123
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "957566",
+                    "ParentBackdropImageTags": [
+                        "850486b941a9181e300700ecb2b651c2"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 31,
+                    "ChildCount": 31,
+                    "Artists": [
+                        "HK"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "HK",
+                            "Id": "957566"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "HK",
+                            "Id": "957566"
+                        }
+                    ],
+                    "AlbumArtist": "HK",
+                    "AlbumArtists": [
+                        {
+                            "Name": "HK",
+                            "Id": "957566"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "cf9d55a5b907af6d7f2789ebcd3ed27c"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "-",
+                    "ServerId": "[redacted]",
+                    "Id": "1014443",
+                    "DateCreated": "2025-08-31T20:43:45.0000000Z",
+                    "DateModified": "2026-08-05T07:03:02.0000000Z",
+                    "PresentationUniqueKey": "e8cbe697d3ce4aa3bb64343f7ebae3b4",
+                    "SortName": "-",
+                    "Genres": [
+                        "Folk Pop",
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 36935836740,
+                    "ProductionYear": 2023,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "fed82b4d-2600-ceb5-8de9-09adfcd2f8d8",
+                        "MusicBrainzReleaseGroup": "dffecfb6-00d9-fa5f-edca-3ec2cd1b3ffe",
+                        "MusicBrainzAlbumArtist": "b4fdca4b-37db-aacf-ceaf-bf6fb133b4fd",
+                        "DiscogsRelease": "40773939",
+                        "AudioDbArtist": "565355",
+                        "AudioDbAlbum": "1434852"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Wqjw Vcu",
+                            "Id": 956738
+                        },
+                        {
+                            "Name": "Cba",
+                            "Id": 956010
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "963116",
+                    "ParentBackdropImageTags": [
+                        "d04ff35b18ee4a2bf77f5ced468cafe3"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 18,
+                    "ChildCount": 18,
+                    "Artists": [
+                        "Yb Ijhdbch"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "963116"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Ppubx Oveqhkj",
+                            "Id": "965468"
+                        },
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "963116"
+                        }
+                    ],
+                    "AlbumArtist": "Yb Ijhdbch",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Yb Ijhdbch",
+                            "Id": "963116"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "e586596e301f634dedd1b537adea78ec"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "-Zuxubpa 8-",
+                    "ServerId": "[redacted]",
+                    "Id": "1007230",
+                    "DateCreated": "2026-05-28T00:22:05.0000000Z",
+                    "DateModified": "2026-08-05T06:29:52.0000000Z",
+                    "PresentationUniqueKey": "346aaf8effceb5fde232eb6eeecaee59",
+                    "SortName": "-Zuxubpa 8-",
+                    "Genres": [
+                        "Power Metal"
+                    ],
+                    "RunTimeTicks": 11602285710,
+                    "ProductionYear": 2020,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "3ae0b9a3-df8a-fcda-e606-9dc1dd733aee",
+                        "MusicBrainzReleaseGroup": "f60a3c0a-3550-a17e-cf1f-dfaa9abab60a",
+                        "MusicBrainzAlbumArtist": "32ef7efd-3eca-48aa-50cd-dab414e3faef",
+                        "DiscogsRelease": "21802926"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Btyyt Kqmrg",
+                            "Id": 957291
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "1007229",
+                    "ParentBackdropImageTags": [
+                        "e6b77f763a7bdf0b98e9fb53046c3c70"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 5,
+                    "ChildCount": 5,
+                    "Artists": [
+                        "CBYOCS"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "CBYOCS",
+                            "Id": "1007229"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Hxkjcw Ikdistb",
+                            "Id": "1007231"
+                        }
+                    ],
+                    "AlbumArtist": "CBYOCS",
+                    "AlbumArtists": [
+                        {
+                            "Name": "CBYOCS",
+                            "Id": "1007229"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "72823d8251fbe84f45793ab8749c4d57"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "!Iqcjnlf!",
+                    "ServerId": "[redacted]",
+                    "Id": "1019383",
+                    "DateCreated": "2025-08-31T23:35:08.0000000Z",
+                    "DateModified": "2026-08-05T07:26:29.0000000Z",
+                    "PresentationUniqueKey": "78dc9347ebfc1fdddbd4791ecd1e44db",
+                    "SortName": "!Iqcjnlf!",
+                    "Genres": [
+                        "Hard Bop",
+                        "Jazz"
+                    ],
+                    "RunTimeTicks": 26843689790,
+                    "ProductionYear": 1968,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "d4da0bef-2dc1-efad-bda9-6ef12b7ed4b0",
+                        "MusicBrainzReleaseGroup": "aeabcaf0-d3bb-5eee-f946-369ed08ca401",
+                        "MusicBrainzAlbumArtist": "bbd619fe-4300-7ebd-b21c-cb6fdb35bbfa"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ukiz Vav",
+                            "Id": 957734
+                        },
+                        {
+                            "Name": "Eooh",
+                            "Id": 956037
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "970438",
+                    "ParentBackdropImageTags": [
+                        "35c63ce042d39ecb2af372fe8a1ea878"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 6,
+                    "ChildCount": 6,
+                    "Artists": [
+                        "Vax Btikhc"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Vax Btikhc",
+                            "Id": "970438"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Vax Btikhc",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Vax Btikhc",
+                            "Id": "970438"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "17dc80b05ce956ef9e776a4c4007475a"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "êôPgk qitmc wm fep!!",
+                    "ServerId": "[redacted]",
+                    "Id": "987188",
+                    "DateCreated": "2025-09-01T11:40:58.0000000Z",
+                    "DateModified": "2026-08-05T05:39:09.0000000Z",
+                    "PresentationUniqueKey": "ac9bcdcdc9437bbee6dec7abe610f4e7",
+                    "SortName": "êôPgk qitmc wm fep!!",
+                    "Genres": [
+                        "Ska"
+                    ],
+                    "RunTimeTicks": 28268007000,
+                    "ProductionYear": 2002,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "aac223ed-afbb-6d61-5cec-ee24af7caac2",
+                        "MusicBrainzReleaseGroup": "5efcec9f-00af-1e02-aca2-efcffc6d56f6",
+                        "MusicBrainzAlbumArtist": "ddd9c1f8-dab8-93e7-abd2-f0df6e7cf7d9",
+                        "DiscogsRelease": "1006516",
+                        "AudioDbArtist": "203645",
+                        "AudioDbAlbum": "6704449"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Tsc",
+                            "Id": 957644
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "987186",
+                    "ParentBackdropImageTags": [
+                        "53f5a9fd11ed3f8c215f430f713ed2c1"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Omm-S"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Omm-S",
+                            "Id": "987186"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Omm-S",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Omm-S",
+                            "Id": "987186"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "1e1265a2dabb0d429571f8e13f2e9f09"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "äZlfleyihj!",
+                    "ServerId": "[redacted]",
+                    "Id": "972268",
+                    "DateCreated": "2026-05-27T22:34:25.0000000Z",
+                    "DateModified": "2026-08-05T04:55:05.0000000Z",
+                    "PresentationUniqueKey": "acb27eecedd02be8abeddfe31a7b25cb",
+                    "SortName": "äZlfleyihj!",
+                    "Genres": [
+                        "Rock",
+                        "Adult Alternative Rock"
+                    ],
+                    "RunTimeTicks": 33972244890,
+                    "ProductionYear": 2005,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "b444ea6b-dcdf-63fe-ab2b-241ea72df4e4",
+                        "MusicBrainzReleaseGroup": "aadbb53d-de3e-2f9d-d392-db8eabf44a7b",
+                        "MusicBrainzAlbumArtist": "cf86caac-73de-75fa-bcff-8fcd671dcb8a",
+                        "DiscogsRelease": "7269173",
+                        "AudioDbArtist": "717660",
+                        "AudioDbAlbum": "3763695"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Gktq",
+                            "Id": 955989
+                        },
+                        {
+                            "Name": "Txoqe Vpziibxjkhb Oncr",
+                            "Id": 972269
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "972267",
+                    "ParentBackdropImageTags": [
+                        "9a2fe6a0a6c131b4e422aa87034208de"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 14,
+                    "ChildCount": 14,
+                    "Artists": [
+                        "Juwek Kofkvuwg"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Juwek Kofkvuwg",
+                            "Id": "972267"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Juwek Kofkvuwg",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Juwek Kofkvuwg",
+                            "Id": "972267"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "84fe8028504be345621a87b60ab9b333"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "øOai!",
+                    "ServerId": "[redacted]",
+                    "Id": "971579",
+                    "DateCreated": "2025-08-31T21:50:04.0000000Z",
+                    "DateModified": "2026-08-05T04:53:09.0000000Z",
+                    "PresentationUniqueKey": "aa37b8ef93e0eb9e8aba1e17ca6daedf",
+                    "SortName": "øOai!",
+                    "Genres": [
+                        "Alternative Rock"
+                    ],
+                    "RunTimeTicks": 23687040000,
+                    "ProductionYear": 2012,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "9d5cbbec-ccca-bdd2-d3e0-fefc59fb955c",
+                        "MusicBrainzReleaseGroup": "66a10418-aea7-2b9e-e84e-dcbcd4d76ea1",
+                        "MusicBrainzAlbumArtist": "7338e4aa-e693-b32a-fb63-cac9efc97f38",
+                        "AudioDbArtist": "459251",
+                        "AudioDbAlbum": "2194788"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Pubuvxkszqz Qgdz",
+                            "Id": 956013
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "971567",
+                    "ParentBackdropImageTags": [
+                        "c898074a4ff96decbeec31961322999d"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 13,
+                    "ChildCount": 13,
+                    "Artists": [
+                        "Hyild Ulj"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        },
+                        {
+                            "Name": "Uxzjpx Qkp Anrzltlni",
+                            "Id": "971569"
+                        }
+                    ],
+                    "AlbumArtist": "Hyild Ulj",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "708e64d6784c1d0297c9f765e68889a8"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "üWlî!",
+                    "ServerId": "[redacted]",
+                    "Id": "971578",
+                    "DateCreated": "2025-08-31T21:50:09.0000000Z",
+                    "DateModified": "2026-08-05T04:53:09.0000000Z",
+                    "PresentationUniqueKey": "bd1afafd6cfe6aeaab2c24e4cefebabb",
+                    "SortName": "âTlw!",
+                    "Genres": [
+                        "Alternative Rock",
+                        "Pop Punk"
+                    ],
+                    "RunTimeTicks": 28029840000,
+                    "ProductionYear": 2012,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "aacdaddb-1fcc-eeff-e8ea-d08e059baacd",
+                        "MusicBrainzReleaseGroup": "9742e5b4-96a7-692d-afab-fdbdf4fdfd42",
+                        "MusicBrainzAlbumArtist": "7338e4aa-e693-b32a-fb63-cac9efc97f38",
+                        "DiscogsRelease": "8221628",
+                        "AudioDbArtist": "459251",
+                        "AudioDbAlbum": "7851015"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Pubuvxkszqz Qgdz",
+                            "Id": 956013
+                        },
+                        {
+                            "Name": "Oob Kvjn",
+                            "Id": 957273
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "971567",
+                    "ParentBackdropImageTags": [
+                        "c898074a4ff96decbeec31961322999d"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Hyild Ulj"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        },
+                        {
+                            "Name": "Uxzjpx Qkp Anrzltlni",
+                            "Id": "971569"
+                        }
+                    ],
+                    "AlbumArtist": "Hyild Ulj",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "80b45a26f4c66fbc7a0b1767eae2372a"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "âPxy!",
+                    "ServerId": "[redacted]",
+                    "Id": "971582",
+                    "DateCreated": "2025-08-31T21:50:08.0000000Z",
+                    "DateModified": "2026-08-05T04:53:10.0000000Z",
+                    "PresentationUniqueKey": "0cefbdda36cdcec4ec3da497c79a64fa",
+                    "SortName": "âPxy!",
+                    "Genres": [
+                        "Alternative Rock"
+                    ],
+                    "RunTimeTicks": 25094400000,
+                    "ProductionYear": 2012,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "cc7ff1c0-18db-bd8e-8cbc-ddf9a9ddccbf",
+                        "MusicBrainzReleaseGroup": "5fcb1677-bbac-0eee-b698-42f48d1fb7c3",
+                        "MusicBrainzAlbumArtist": "7338e4aa-e693-b32a-fb63-cac9efc97f38",
+                        "AudioDbArtist": "459251",
+                        "AudioDbAlbum": "5543578"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Pubuvxkszqz Qgdz",
+                            "Id": 956013
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "971567",
+                    "ParentBackdropImageTags": [
+                        "c898074a4ff96decbeec31961322999d"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Hyild Ulj"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Uxzjpx Qkp Anrzltlni",
+                            "Id": "971569"
+                        },
+                        {
+                            "Name": "Jyaq Ekvtk",
+                            "Id": "971570"
+                        }
+                    ],
+                    "AlbumArtist": "Hyild Ulj",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Hyild Ulj",
+                            "Id": "971567"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "6d66d435e88b606ccb72e98c3606a42c"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "îNenn tj Exult!",
+                    "ServerId": "[redacted]",
+                    "Id": "962086",
+                    "DateCreated": "2025-08-31T19:58:49.0000000Z",
+                    "DateModified": "2026-08-05T04:34:19.0000000Z",
+                    "PresentationUniqueKey": "b83c9bc63585efd5c3a0bb581d3a4cfe",
+                    "SortName": "îNenn tj Exult!",
+                    "Genres": [
+                        "Death Metal",
+                        "Electronic"
+                    ],
+                    "RunTimeTicks": 22194677560,
+                    "ProductionYear": 2007,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "d3b145e1-ddf7-ddea-fd03-0bc7c2abb3bb",
+                        "MusicBrainzReleaseGroup": "bcd7eb5d-b4ce-a1c0-df41-0a3ee07ebcb7",
+                        "MusicBrainzAlbumArtist": "bda09cec-edfa-8e88-87e1-4b4de947b560",
+                        "AudioDbArtist": "166530",
+                        "AudioDbAlbum": "2283163"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Tsjiy Ptqwi",
+                            "Id": 956838
+                        },
+                        {
+                            "Name": "Xzpnxojhgv",
+                            "Id": 956123
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "962072",
+                    "ParentBackdropImageTags": [
+                        "a911ad556df10ec28a9dbd12508241c2"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Artists": [
+                        "Ijrbo Rcxzlhua",
+                        "J.X.I. Vzeao Ytgj"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Ijrbo Rcxzlhua",
+                            "Id": "962072"
+                        },
+                        {
+                            "Name": "J.X.I. Vzeao Ytgj",
+                            "Id": "962087"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Ijrbo Rcxzlhua",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Ijrbo Rcxzlhua",
+                            "Id": "962072"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "ac9a7010fb77862a137895e34caec1f5"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "? (Eqtavbjxyjlt)",
+                    "ServerId": "[redacted]",
+                    "Id": "974679",
+                    "DateCreated": "2025-09-01T11:10:45.0000000Z",
+                    "DateModified": "2026-08-05T05:01:28.0000000Z",
+                    "PresentationUniqueKey": "97db53c0aeafdccbf4a7bffcbbfc53bc",
+                    "SortName": "? (Eqtavbjxyjlt)",
+                    "Genres": [
+                        "Pop",
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 25433338770,
+                    "ProductionYear": 1984,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "b7469d8e-cc1b-0fed-4497-cfcdb2eeb746",
+                        "MusicBrainzReleaseGroup": "4b6eb30e-f0dd-0f3f-aa5b-bd5c36cfedae",
+                        "MusicBrainzAlbumArtist": "c58dae54-b3ad-0edd-1ba4-fb99a1db0f8d",
+                        "DiscogsRelease": "6104889",
+                        "AudioDbArtist": "916330",
+                        "AudioDbAlbum": "2514114"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": 956010
+                        },
+                        {
+                            "Name": "Gktq",
+                            "Id": 955989
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "974673",
+                    "ParentBackdropImageTags": [
+                        "10e8796fba4087287e35f7a34f51b8a6"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Phml"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Phml",
+                            "Id": "974673"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Uîth-Vbj Rbhhsqdpzh-Irwpycsm",
+                            "Id": "974677"
+                        },
+                        {
+                            "Name": "Oqzqi Qwhxce",
+                            "Id": "974678"
+                        }
+                    ],
+                    "AlbumArtist": "Phml",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Phml",
+                            "Id": "974673"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "582d23790dbdfafe9baccdf27d1c56c5"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": ".",
+                    "ServerId": "[redacted]",
+                    "Id": "1022091",
+                    "DateCreated": "2025-08-31T23:17:57.0000000Z",
+                    "DateModified": "2026-08-05T07:39:55.0000000Z",
+                    "PresentationUniqueKey": "05abc91fcdb19cb6d09acb434d02af2c",
+                    "SortName": ".",
+                    "Genres": [
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 23089110210,
+                    "ProductionYear": 2025,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "371cd0b1-0fee-08f3-d9ee-2c2ded0f37d0",
+                        "MusicBrainzReleaseGroup": "ca0de9de-ebc4-2fd4-88e1-feadf0ebac0d",
+                        "MusicBrainzAlbumArtist": "afb05124-e1d8-a60b-dca9-51ec97b9afb0",
+                        "AudioDbArtist": "657374",
+                        "AudioDbAlbum": "6248471"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": 956010
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "967289",
+                    "ParentBackdropImageTags": [
+                        "5a5e2fc95621206819385784705134f5"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Artists": [
+                        "Fhdol"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Fhdol",
+                            "Id": "967289"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "dydci",
+                            "Id": "1006119"
+                        },
+                        {
+                            "Name": "Fhdol",
+                            "Id": "967289"
+                        }
+                    ],
+                    "AlbumArtist": "Fhdol",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Fhdol",
+                            "Id": "967289"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "c8c06fef65de697f5b4463e2b6eb8b33"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": ".1: Tyq Pihy Wyuxtyi",
+                    "ServerId": "[redacted]",
+                    "Id": "1022334",
+                    "DateCreated": "2025-09-01T11:42:10.0000000Z",
+                    "DateModified": "2026-08-05T07:41:01.0000000Z",
+                    "PresentationUniqueKey": "dcaade6e14bec2ddb52cadcd401411be",
+                    "SortName": ".1: Tyq Pihy Wyuxtyi",
+                    "Genres": [
+                        "Alternative Metal",
+                        "Nu Metal"
+                    ],
+                    "RunTimeTicks": 44987040000,
+                    "ProductionYear": 2014,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "885b01ea-9b34-4baa-abe3-eb2abcee8c5b",
+                        "MusicBrainzReleaseGroup": "9ca17c95-2a9d-6cab-af94-f2aeac4a9c6b",
+                        "MusicBrainzAlbumArtist": "b6f2a5a6-4e35-3cbb-ba1f-5725acacbefc",
+                        "AudioDbArtist": "602239",
+                        "AudioDbAlbum": "9922802"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Zztoliwbjqv Cdvyl",
+                            "Id": 956327
+                        },
+                        {
+                            "Name": "Qz Myjin",
+                            "Id": 956350
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "994200",
+                    "ParentBackdropImageTags": [
+                        "14220de96be7b6b264a9a32b89ef2c87"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 16,
+                    "ChildCount": 16,
+                    "Artists": [
+                        "Fxqdhbtj"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Fxqdhbtj",
+                            "Id": "994200"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Ylk Nera",
+                            "Id": "1015054"
+                        },
+                        {
+                            "Name": "Iqsrr Jikhst",
+                            "Id": "958512"
+                        }
+                    ],
+                    "AlbumArtist": "Fxqdhbtj",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Fxqdhbtj",
+                            "Id": "994200"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "ad093f28164c48dc920f0e457150e368"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "... yz ohj Yhppqy vi Rjki Rmisu Kcwd Zc Hjtyhppqy Vitrj",
+                    "ServerId": "[redacted]",
+                    "Id": "986967",
+                    "DateCreated": "2025-08-31T16:08:30.0000000Z",
+                    "DateModified": "2026-08-05T05:38:02.0000000Z",
+                    "PresentationUniqueKey": "c126dcf960dcad5b14fadbdd93c4fa77",
+                    "SortName": "... yz ohj Yhppqy vi Rjki Rmisu Kcwd Zc Hjtyhppqy Vitrj",
+                    "Genres": [
+                        "Funeral Doom Metal"
+                    ],
+                    "RunTimeTicks": 25741322460,
+                    "ProductionYear": 2004,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "d8dcdbda-d1e8-b83d-b0ee-dcebd67978dc",
+                        "MusicBrainzReleaseGroup": "deb14d37-b898-61a1-8e68-acc18b23bcb1",
+                        "MusicBrainzAlbumArtist": "b4adbbda-abfc-6b25-23a0-eeeed3afb4af"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ajmdaeh Lxcr Hgalr",
+                            "Id": 963244
+                        }
+                    ],
+                    "TagItems": [],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 7,
+                    "ChildCount": 7,
+                    "Artists": [
+                        "Pcmdnbmwtmq Nkxnbczl"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Pcmdnbmwtmq Nkxnbczl",
+                            "Id": "986966"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Pcmdnbmwtmq Nkxnbczl",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Pcmdnbmwtmq Nkxnbczl",
+                            "Id": "986966"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "0d1bc18d4acd5b3a8fae3da57888d46e"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "... Dts z E.Q. Fyxcl Ssr'f Qlsk!",
+                    "ServerId": "[redacted]",
+                    "Id": "975514",
+                    "DateCreated": "2025-08-31T20:28:00.0000000Z",
+                    "DateModified": "2026-08-05T05:03:26.0000000Z",
+                    "PresentationUniqueKey": "72badcbd5fce6bcbce8df3ad24e85f3e",
+                    "SortName": "... Dts z E.Q. Fyxcl Ssr'f Qlsk!",
+                    "Genres": [
+                        "Hip Hop"
+                    ],
+                    "RunTimeTicks": 35536718360,
+                    "ProductionYear": 2008,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "36a4eccd-a1db-22da-4b51-e78f6dba3604",
+                        "MusicBrainzReleaseGroup": "5db6c7ed-0bab-2ff3-d6a9-1daa71ca5bda",
+                        "MusicBrainzAlbumArtist": "be5bd40a-b2e7-3fd9-febe-fef82afefef5",
+                        "DiscogsRelease": "5237480",
+                        "AudioDbArtist": "633024",
+                        "AudioDbAlbum": "7047876"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Kez Wrm",
+                            "Id": 956073
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "975513",
+                    "ParentBackdropImageTags": [
+                        "48e5044dd6bc5bbf11a2f9f34ef6c95f"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 18,
+                    "ChildCount": 18,
+                    "Artists": [
+                        "Uhkvvvp Sngbqcrujfl",
+                        "Egahycaz"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Uhkvvvp Sngbqcrujfl",
+                            "Id": "975513"
+                        },
+                        {
+                            "Name": "Egahycaz",
+                            "Id": "975515"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Uhkvvvp Sngbqcrujfl",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Uhkvvvp Sngbqcrujfl",
+                            "Id": "975513"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "ce5ea05dd3c730b8a7003ffd7a49fba0"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...epi d Jlxpf Logmrkc uu Pxmluo",
+                    "ServerId": "[redacted]",
+                    "Id": "957853",
+                    "DateCreated": "2025-08-31T11:34:15.0000000Z",
+                    "DateModified": "2026-08-05T04:27:49.0000000Z",
+                    "PresentationUniqueKey": "2fbafacbfaefa6ef2e78efacdb9f6ab2",
+                    "SortName": "...epi d Jlxpf Logmrkc uu Pxmluo",
+                    "Genres": [
+                        "Sludge Metal"
+                    ],
+                    "RunTimeTicks": 20590081630,
+                    "ProductionYear": 2020,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "10fdbafe-f9bc-b306-f3ac-aecacdacf0fb",
+                        "MusicBrainzReleaseGroup": "bf2abcbb-caec-7fce-32a2-b68cf7f1772a",
+                        "MusicBrainzAlbumArtist": "3c5bc05d-e9b9-bdfb-b5ee-1ad0d3353c5b"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Rjpvky Khxox",
+                            "Id": 957851
+                        }
+                    ],
+                    "TagItems": [],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 7,
+                    "ChildCount": 7,
+                    "Artists": [
+                        "Qwcfs"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Qwcfs",
+                            "Id": "957847"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Qwcfs",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Qwcfs",
+                            "Id": "957847"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "4f2cbd87ef34ec3cc817af772e829fdf"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Lnu Ktkzaau vba Jvt",
+                    "ServerId": "[redacted]",
+                    "Id": "986024",
+                    "DateCreated": "2025-09-01T10:32:45.0000000Z",
+                    "DateModified": "2026-08-05T05:34:41.0000000Z",
+                    "PresentationUniqueKey": "6f55fb02daeaf859ab89c9baf9afbcaf",
+                    "SortName": "...Lnu Ktkzaau vba Jvt",
+                    "Genres": [
+                        "Thrash Metal"
+                    ],
+                    "RunTimeTicks": 39278976650,
+                    "ProductionYear": 2010,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "5c52c32b-8e3c-2ffc-fa2d-7fc654ec5a52",
+                        "MusicBrainzReleaseGroup": "d05dfa14-9bdb-ae64-a9eb-9dadc29adefd",
+                        "MusicBrainzAlbumArtist": "64a7b3aa-bcdd-2c5f-dfa2-702d1aaba4ab",
+                        "DiscogsRelease": "8878510",
+                        "AudioDbArtist": "486784",
+                        "AudioDbAlbum": "8777236"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Aqubjh Bhqcu",
+                            "Id": 971457
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "986016",
+                    "ParentBackdropImageTags": [
+                        "47ca327d3bd195cd40a2a77ff658c778"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 9,
+                    "ChildCount": 9,
+                    "Artists": [
+                        "Lvurfziju"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Lvurfziju",
+                            "Id": "986016"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Lsim Csqtvkf",
+                            "Id": "979124"
+                        },
+                        {
+                            "Name": "Obyqg Zsjwccki",
+                            "Id": "974879"
+                        }
+                    ],
+                    "AlbumArtist": "Lvurfziju",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Lvurfziju",
+                            "Id": "986016"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "af3d716562149433c58e5a04b53d8aaa"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...osf Tlnjp Yfkvnn",
+                    "ServerId": "[redacted]",
+                    "Id": "983501",
+                    "DateCreated": "2025-08-31T12:17:39.0000000Z",
+                    "DateModified": "2026-08-05T05:26:55.0000000Z",
+                    "PresentationUniqueKey": "aa518bdcb2df48ebdaa4f217dfdc6dfd",
+                    "SortName": "...osf Tlnjp Yfkvnn",
+                    "Genres": [
+                        "Blues"
+                    ],
+                    "RunTimeTicks": 24545436720,
+                    "ProductionYear": 1966,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "afc6e68f-a1a4-6da2-f93a-e28217cba1ce",
+                        "MusicBrainzReleaseGroup": "d044c7c2-b5ae-ad5e-ba7c-20fffffcda44",
+                        "MusicBrainzAlbumArtist": "bedde385-cbff-8baf-6af0-fad2340cbe93",
+                        "DiscogsRelease": "3290911",
+                        "AudioDbArtist": "196350",
+                        "AudioDbAlbum": "2686553"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Ugzlm",
+                            "Id": 956826
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "960172",
+                    "ParentBackdropImageTags": [
+                        "ac437fcee17255f15b14c47a35b3879a"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Artists": [
+                        "Iidh Tkk Wmtsgp",
+                        "Zzj Rjqrmbguwu"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Iidh Tkk Wmtsgp",
+                            "Id": "960172"
+                        },
+                        {
+                            "Name": "Zzj Rjqrmbguwu",
+                            "Id": "983502"
+                        }
+                    ],
+                    "Composers": [],
+                    "AlbumArtist": "Iidh Tkk Wmtsgp",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Iidh Tkk Wmtsgp",
+                            "Id": "960172"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "3e43c05f6c3373d0375fff3147f0a273"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Aime Gqu Evtn Umvb",
+                    "ServerId": "[redacted]",
+                    "Id": "987781",
+                    "DateCreated": "2025-08-31T16:56:38.0000000Z",
+                    "DateModified": "2026-08-05T05:41:15.0000000Z",
+                    "PresentationUniqueKey": "cbe3cc3df494e1b8ecb3d0bada2dbca2",
+                    "SortName": "...Aime Gqu Evtn Umvb",
+                    "Genres": [
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 27782008150,
+                    "ProductionYear": 1999,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "c4401fd1-b523-decb-bbbb-eb9c902aceee",
+                        "MusicBrainzReleaseGroup": "ffbfc16f-2df2-8acd-ec9c-1fcbdbe13f95",
+                        "MusicBrainzAlbumArtist": "09da09d3-d2ba-8e28-fda1-7abfbdafad5a",
+                        "DiscogsRelease": "1398080",
+                        "AudioDbArtist": "534418",
+                        "AudioDbAlbum": "4028167"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Cba",
+                            "Id": 956010
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "963767",
+                    "ParentBackdropImageTags": [
+                        "be88946a26dd66c89853501673c53e5c"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Zzmnism Yqrcpm",
+                        "Xdu Omcbtr"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Zzmnism Yqrcpm",
+                            "Id": "963767"
+                        },
+                        {
+                            "Name": "Xdu Omcbtr",
+                            "Id": "987784"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Lzmd Xikmds Vzcgt",
+                            "Id": "987782"
+                        },
+                        {
+                            "Name": "Llwmigk Aizsndjj",
+                            "Id": "959426"
+                        }
+                    ],
+                    "AlbumArtist": "Zzmnism Yqrcpm",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Zzmnism Yqrcpm",
+                            "Id": "963767"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "6fa1351d57b155bd8670a90e0edf43e2"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Mma Skuaonhry",
+                    "ServerId": "[redacted]",
+                    "Id": "1035365",
+                    "DateCreated": "2025-09-01T11:24:33.0000000Z",
+                    "DateModified": "2026-08-05T08:49:17.0000000Z",
+                    "PresentationUniqueKey": "a0ef2dcbcdc131d1bbd3f2d52ff871f7",
+                    "SortName": "...Mma Skuaonhry",
+                    "Genres": [
+                        "Adult Contemporary",
+                        "Pop"
+                    ],
+                    "RunTimeTicks": 35922024510,
+                    "ProductionYear": 1989,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "346b868b-02e2-18d4-da8e-bece2faf3a6b",
+                        "MusicBrainzReleaseGroup": "8d3ba617-e820-5637-a0d7-a3c07d20cd3f",
+                        "MusicBrainzAlbumArtist": "aedaf9bf-bd4f-03db-efa1-1f8ff62cacd6",
+                        "DiscogsRelease": "405313",
+                        "AudioDbArtist": "807701",
+                        "AudioDbAlbum": "1289052"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Znpoc Ologwccukfon",
+                            "Id": 959393
+                        },
+                        {
+                            "Name": "Cba",
+                            "Id": 956010
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "964116",
+                    "ParentBackdropImageTags": [
+                        "b8ed684bfeed8da32d604c635a4cf16f"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Vftj Cyuldfo"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Vftj Cyuldfo",
+                            "Id": "964116"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Vftj Cyuldfo",
+                            "Id": "964116"
+                        },
+                        {
+                            "Name": "Eraskd Z. Bnygjzybbz",
+                            "Id": "1035366"
+                        }
+                    ],
+                    "AlbumArtist": "Vftj Cyuldfo",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Vftj Cyuldfo",
+                            "Id": "964116"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "feb86ea4801efb7df113d6ee9c1c550f"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Fgs rce Qlsnil Fmmal Ghtjvatbdm",
+                    "ServerId": "[redacted]",
+                    "Id": "1017486",
+                    "DateCreated": "2025-09-01T11:58:23.0000000Z",
+                    "DateModified": "2026-08-05T07:16:25.0000000Z",
+                    "PresentationUniqueKey": "30edc0faa56d9cc2fc4c7466ff17b914",
+                    "SortName": "...Fgs rce Qlsnil Fmmal Ghtjvatbdm",
+                    "Genres": [
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 20954383680,
+                    "ProductionYear": 1980,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "ebccd72a-d72b-ffe1-bebd-f6faad2eebcc",
+                        "MusicBrainzReleaseGroup": "ebcf8c4c-b6d7-bdde-e0f3-ff8c9b5cebc1",
+                        "MusicBrainzAlbumArtist": "4d2eab60-51b0-23de-a6a9-b69e0cfa4b2e",
+                        "DiscogsRelease": "4518892",
+                        "AudioDbArtist": "283529",
+                        "AudioDbAlbum": "7937583"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Gktq",
+                            "Id": 955989
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "990479",
+                    "ParentBackdropImageTags": [
+                        "ec759187d1175109b4dcf32d88bd1187"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Qem Amkmg"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Qem Amkmg",
+                            "Id": "990479"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Gnha Jckofb",
+                            "Id": "979187"
+                        },
+                        {
+                            "Name": "Ezosbk Ocbhux",
+                            "Id": "979186"
+                        }
+                    ],
+                    "AlbumArtist": "Qem Amkmg",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Qem Amkmg",
+                            "Id": "990479"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "fabd65e5edf510d6ff29903ac84c27c4"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Mscmlox Fhu Cifolhbm...",
+                    "ServerId": "[redacted]",
+                    "Id": "1023997",
+                    "DateCreated": "2025-08-31T21:37:15.0000000Z",
+                    "DateModified": "2026-08-05T07:50:46.0000000Z",
+                    "PresentationUniqueKey": "a32cf0fbb13ec3eaeee19e882b1d866b",
+                    "SortName": "...Mscmlox Fhu Cifolhbm...",
+                    "Genres": [
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 40804320000,
+                    "ProductionYear": 1997,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "bdf20e0c-cae5-cb0c-fcce-b8ae2fe3ddfa",
+                        "MusicBrainzReleaseGroup": "ebe83e70-d1fa-19cb-addf-eab1aefdede8",
+                        "MusicBrainzAlbumArtist": "5f0bbb9a-abf6-fcfe-f11d-e3a96c3bd70b",
+                        "DiscogsRelease": "4814545",
+                        "AudioDbArtist": "189468",
+                        "AudioDbAlbum": "8574932"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Gktq",
+                            "Id": 955989
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "995680",
+                    "ParentBackdropImageTags": [
+                        "ca4e2afbf0a1f3e2cd8e7a301dce9d8f"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 11,
+                    "ChildCount": 11,
+                    "Artists": [
+                        "Isobasu"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Isobasu",
+                            "Id": "995680"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Ugrn Wbweb",
+                            "Id": "995681"
+                        },
+                        {
+                            "Name": "Wubh Dhpmynlnrj",
+                            "Id": "995682"
+                        }
+                    ],
+                    "AlbumArtist": "Isobasu",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Isobasu",
+                            "Id": "995680"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "b7b6b1742b75d50fff450f82c7adec12"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...F Sdef Gjnkmqc Svv Fo",
+                    "ServerId": "[redacted]",
+                    "Id": "1027330",
+                    "DateCreated": "2025-08-31T16:10:03.0000000Z",
+                    "DateModified": "2026-08-05T08:06:47.0000000Z",
+                    "PresentationUniqueKey": "ebd5f0fcffcaf68faebefcfcbf0e5edf",
+                    "SortName": "...F Sdef Gjnkmqc Svv Fo",
+                    "Genres": [
+                        "Idm"
+                    ],
+                    "RunTimeTicks": 38300473460,
+                    "ProductionYear": 1995,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "bc2b42bb-fce5-aee5-13cf-2a23df2f762f",
+                        "MusicBrainzReleaseGroup": "c7abcaea-e22e-79f1-b23b-e1de0cdacd8b",
+                        "MusicBrainzAlbumArtist": "ae7575cb-8c51-db92-c0fc-9adcc4a48abb",
+                        "DiscogsRelease": "770137",
+                        "AudioDbArtist": "909752",
+                        "AudioDbAlbum": "2629669"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Nfh",
+                            "Id": 958096
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "993860",
+                    "ParentBackdropImageTags": [
+                        "160c574ac7af7b2e3e1edf06c05b8509"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Xdrsn Pxcq"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Xdrsn Pxcq",
+                            "Id": "993860"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Zakhbro R. Zvdut",
+                            "Id": "1027328"
+                        }
+                    ],
+                    "AlbumArtist": "Xdrsn Pxcq",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Xdrsn Pxcq",
+                            "Id": "993860"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "e4d738c5704613305e0bb97cac11f9a0"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Ogle Bsqtgjudl",
+                    "ServerId": "[redacted]",
+                    "Id": "1006539",
+                    "DateCreated": "2025-09-01T11:27:18.0000000Z",
+                    "DateModified": "2026-08-05T06:26:28.0000000Z",
+                    "PresentationUniqueKey": "c2f2cbcce16ad0f6346d7ca25e2c0a1e",
+                    "SortName": "...Ogle Bsqtgjudl",
+                    "Genres": [
+                        "Alternative Rock"
+                    ],
+                    "RunTimeTicks": 27636244900,
+                    "ProductionYear": 2013,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "39ac65ef-3baa-5f23-cfe2-8bc9bbf3b9ac",
+                        "MusicBrainzReleaseGroup": "aa4f94ea-609d-e0da-bf54-dbbf58ccaa4b",
+                        "MusicBrainzAlbumArtist": "5db2c5ae-1cac-b487-1d1c-ab164ee2ddb2",
+                        "AudioDbArtist": "491639",
+                        "AudioDbAlbum": "9923899"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Pubuvxkszqz Qgdz",
+                            "Id": 956013
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "993370",
+                    "ParentBackdropImageTags": [
+                        "a40c2adeca71da13b4143d508567ada2"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 10,
+                    "ChildCount": 10,
+                    "Artists": [
+                        "Dabwdb mw vru Kmuzv Let"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Dabwdb mw vru Kmuzv Let",
+                            "Id": "993370"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Bhcf Skzckre",
+                            "Id": "975094"
+                        },
+                        {
+                            "Name": "Dabwdb mw vru Kmuzv Let",
+                            "Id": "993370"
+                        }
+                    ],
+                    "AlbumArtist": "Dabwdb mw vru Kmuzv Let",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Dabwdb mw vru Kmuzv Let",
+                            "Id": "993370"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "ba830932c1bd2d4afb8a0695d7d9db38"
+                    },
+                    "BackdropImageTags": []
+                },
+                {
+                    "Name": "...Giiezbm Vnup zjq Val",
+                    "ServerId": "[redacted]",
+                    "Id": "974473",
+                    "DateCreated": "2025-09-01T11:46:37.0000000Z",
+                    "DateModified": "2026-08-05T05:01:00.0000000Z",
+                    "PresentationUniqueKey": "24cd86be87a844722c2bdab4cc4c5d5d",
+                    "SortName": "...Giiezbm Vnup zjq Val",
+                    "Genres": [
+                        "Pop Rock",
+                        "Rock"
+                    ],
+                    "RunTimeTicks": 33104979600,
+                    "ProductionYear": 2016,
+                    "RemoteTrailers": [],
+                    "ProviderIds": {
+                        "MusicBrainzAlbum": "bfb55a5f-cace-d32e-bccb-7caabceebfb5",
+                        "MusicBrainzReleaseGroup": "fdac1ae4-ace6-fefb-fbde-d6eabb6ff5ac",
+                        "MusicBrainzAlbumArtist": "5625cdf6-7cff-298d-da2e-362b76c25e25",
+                        "DiscogsRelease": "24786152",
+                        "AudioDbArtist": "379791",
+                        "AudioDbAlbum": "1687018"
+                    },
+                    "IsFolder": true,
+                    "Type": "MusicAlbum",
+                    "GenreItems": [
+                        {
+                            "Name": "Epx Sfzz",
+                            "Id": 955984
+                        },
+                        {
+                            "Name": "Gktq",
+                            "Id": 955989
+                        }
+                    ],
+                    "TagItems": [],
+                    "ParentBackdropItemId": "959986",
+                    "ParentBackdropImageTags": [
+                        "c99956fe72eb12989896637ffde83b7b"
+                    ],
+                    "UserData": {
+                        "PlaybackPositionTicks": 0,
+                        "PlayCount": 0,
+                        "IsFavorite": false,
+                        "Played": false
+                    },
+                    "RecursiveItemCount": 12,
+                    "ChildCount": 12,
+                    "Artists": [
+                        "Ieaas"
+                    ],
+                    "ArtistItems": [
+                        {
+                            "Name": "Ieaas",
+                            "Id": "959986"
+                        }
+                    ],
+                    "Composers": [
+                        {
+                            "Name": "Ieaas",
+                            "Id": "959986"
+                        },
+                        {
+                            "Name": "Huciz Bpngyv",
+                            "Id": "974474"
+                        }
+                    ],
+                    "AlbumArtist": "Ieaas",
+                    "AlbumArtists": [
+                        {
+                            "Name": "Ieaas",
+                            "Id": "959986"
+                        }
+                    ],
+                    "ImageTags": {
+                        "Primary": "e4ccaf36cf710ee405bbdcbb663c54da"
+                    },
+                    "BackdropImageTags": []
+                }
+            ],
+            "TotalRecordCount": 22831
+        }
+    }
+}

@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch\Progress;
+
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
+
+/**
+ * Seeds a task's file table from a freshly discovered path list and publishes the discovery
+ * accelerator event.
+ *
+ * Both {@see \App\Tasks\Cli\BatchProgressBridge} and
+ * {@see \App\Tasks\Execution\Support\WorkerBatchProgressListener} delegate here, so the resolve,
+ * insert and publish behavior cannot drift between the two paths.
+ *
+ * Stateless and shareable: the caller owns the per-run dedup set and passes it in by
+ * reference, so nothing survives between runs inside this service.
+ */
+class DiscoveredFilesRecorder
+{
+    public function __construct(
+        private readonly TaskJobRepository          $taskJobRepository,
+        private readonly TaskJobLifecycleRepository $taskJobLifecycleRepository,
+        private readonly MercurePublisher           $mercurePublisher,
+        private readonly LoggerInterface            $logger,
+        private readonly ResultHandler              $resultHandler,
+    ) {}
+
+    /**
+     * Resolve fresh paths to media_files ids, list them in the run as queued, and publish the
+     * discovery accelerator event.
+     *
+     * @param string[] $files The paths reported this call.
+     * @param array<string, bool> $seenPaths Per-run dedup set, mutated by reference.
+     * @param int $scopeFileCount Regular files found before task input rules.
+     * @param int $eligibleFileCount Files accepted by task input rules.
+     * @return int Number of not-yet-seen (fresh) paths recorded this call.
+     */
+    public function record(
+        int $taskJobId,
+        array $files,
+        array &$seenPaths,
+        int $scopeFileCount,
+        int $eligibleFileCount,
+    ): int {
+        if ($taskJobId < 1) {
+            return 0;
+        }
+
+        // Best-effort side work: seeding queued rows must never interrupt a run.
+        try {
+            $eligibleFileCount = max(count($files), $eligibleFileCount);
+            $scopeFileCount = max($eligibleFileCount, $scopeFileCount);
+            $this->taskJobLifecycleRepository->updateDiscoveryCounts(
+                $taskJobId,
+                $scopeFileCount,
+                $eligibleFileCount,
+            )->log($this->resultHandler, __METHOD__);
+
+            if ($files === []) {
+                return 0;
+            }
+
+            // Resolved and inserted in chunks rather than as one whole-run map. Holding
+            // every discovered path's media_files row at once measured about 114 MB on a
+            // 138,000-file library, the largest allocation in a batch run, and it sat
+            // alongside the caller's $files for the rest of the run. Chunking bounds it to
+            // TASK_DISCOVERY_SEED_CHUNK_PATHS rows at a time and changes nothing about what
+            // ends up in the run's file list.
+            //
+            // A chunk is also a better query than the whole set: $files arrives sorted from
+            // FileSearch::searchFromPaths, so a contiguous chunk has a narrow common prefix
+            // and getMediaFileRowsByPaths' range scan stays precise instead of spanning the
+            // library.
+            $freshCount = 0;
+            $resolvedCount = 0;
+            $unresolvedCount = 0;
+            $chunk = [];
+
+            foreach ($files as $path) {
+                $normalized = Cast::toString($path);
+                if (PathNormalizer::isBlank($normalized) || isset($seenPaths[$normalized])) {
+                    continue;
+                }
+                $seenPaths[$normalized] = true;
+                $chunk[] = $normalized;
+                $freshCount++;
+
+                if (count($chunk) >= SettingsRegistry::TASK_DISCOVERY_SEED_CHUNK_PATHS) {
+                    [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk);
+                    $resolvedCount += $resolved;
+                    $unresolvedCount += $unresolved;
+                    $chunk = [];
+                }
+            }
+
+            if ($chunk !== []) {
+                [$resolved, $unresolved] = $this->seedChunk($taskJobId, $chunk);
+                $resolvedCount += $resolved;
+                $unresolvedCount += $unresolved;
+                $chunk = [];
+            }
+
+            if ($freshCount === 0) {
+                return 0;
+            }
+
+            $this->logger->debug(sprintf(
+                'job=%d fresh=%s resolved=%s unresolved=%s.',
+                $taskJobId,
+                CountFormatter::format($freshCount),
+                CountFormatter::format($resolvedCount),
+                CountFormatter::format($unresolvedCount),
+            ), LogCategory::forClass(self::class));
+
+            return $freshCount;
+        } catch (\Throwable $e) {
+            $this->logger->warning('Failed to list the discovered files: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            return 0;
+        }
+    }
+
+    /**
+     * Resolve one chunk of fresh paths to media_files ids, list them in the run, and publish
+     * the discovery accelerator for it.
+     *
+     * The accelerator publishes per chunk rather than once for the whole run. The listener
+     * treats files_discovered as additive, and one message carrying every id of a
+     * whole-library run is a multi-megabyte payload the hub must move before the monitor
+     * shows anything.
+     *
+     * @param list<string> $chunk
+     * @return array{0: int, 1: int} [resolved count, unresolved count]
+     */
+    private function seedChunk(int $taskJobId, array $chunk): array
+    {
+        $fetchResult = $this->taskJobRepository->getMediaFileRowsByPaths($chunk);
+        $mediaRowsByPath = $fetchResult->isSuccess() ? $fetchResult->getValue() : [];
+
+        // The list numbers files in the order they are seeded, which is the monitor's order,
+        // so a chunk is seeded in path order with each path resolved or not.
+        $files = [];
+        $resolvedIds = [];
+        $unresolvedCount = 0;
+        foreach ($chunk as $freshPath) {
+            $mediaRow = $mediaRowsByPath[$freshPath] ?? null;
+            if ($mediaRow !== null && isset($mediaRow['id'])) {
+                $mediaFileId = Cast::toInt($mediaRow['id']);
+                $resolvedIds[] = $mediaFileId;
+                $files[] = ['mediaFileId' => $mediaFileId, 'path' => $freshPath];
+            } else {
+                $unresolvedCount++;
+                $files[] = ['mediaFileId' => 0, 'path' => $freshPath];
+            }
+        }
+
+        $this->taskJobLifecycleRepository->seedJobFiles($taskJobId, $files)
+            ->log($this->resultHandler, __METHOD__);
+
+        // Publish the discovery accelerator for the resolved ids only. An unresolved path
+        // has no integer key and appears on the next authoritative pull.
+        if ($resolvedIds !== []) {
+            $this->mercurePublisher->publishFilesDiscovered($taskJobId, $resolvedIds)
+                ->log($this->resultHandler, __METHOD__);
+        }
+
+        return [count($resolvedIds), $unresolvedCount];
+    }
+}

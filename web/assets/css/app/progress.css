@@ -1,0 +1,81 @@
+/* The progress bar: a track filled to a share, for a run's progress or a meter's use.
+
+   The track is `.progress`, 6px, or 4px with `--sm` for a dense row, a card or a chip. It
+   holds one `.progress__fill` whose width is the share, or several `.progress__segment`s
+   that split it. A fill or segment takes `--progress-color`, accent unless a feature sets a
+   color that is data, such as a run's state or an outcome. `--warning` and `--danger` color a
+   meter near its limit, and `--busy` sweeps the track for a run that has not started.
+   The track is a tint of the text color rather than a surface, so it shows on a card, a
+   page and a popover alike. */
+
+/* A clipping box in a flex column would otherwise shrink below its height. */
+.progress {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    height: 6px;
+    min-width: 40px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--neutral-bg-emphasis);
+}
+
+.progress--sm {
+    height: 4px;
+}
+
+.progress__fill,
+.progress__segment {
+    flex: none;
+    height: 100%;
+    background: var(--progress-color, var(--accent));
+    transition: width 0.3s ease;
+}
+
+.progress__fill {
+    border-radius: inherit;
+}
+
+.progress--warning {
+    --progress-color: var(--warning);
+}
+
+.progress--danger {
+    --progress-color: var(--danger);
+}
+
+/* The sweep replaces the numeric width a script writes inline, so it needs the override. */
+.progress--busy .progress__fill {
+    /* stylelint-disable-next-line declaration-no-important -- a queued run's sweep must replace the inline progress width */
+    width: 100% !important;
+    opacity: 0.6;
+    background: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--progress-color, var(--accent)) 50%,
+            transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: progress-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes progress-sweep {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* A stated preference for less motion stops the sweep and lets a fill jump. */
+@media (prefers-reduced-motion: reduce) {
+    .progress__fill,
+    .progress__segment {
+        transition: none;
+    }
+
+    .progress--busy .progress__fill {
+        animation: none;
+    }
+}

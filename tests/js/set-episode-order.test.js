@@ -1,0 +1,588 @@
+/**
+ * The Set Episode Order in Plex dialog: what it reads, what it sends, and how its buttons follow.
+ */
+
+import {beforeEach, describe, expect, it, vi} from "vitest";
+
+const requestJson = vi.fn();
+const followJob = vi.fn();
+const toast = {success: vi.fn(), info: vi.fn(), error: vi.fn()};
+const actions = {};
+
+vi.mock("app/json-request", () => ({requestJson}));
+vi.mock("app/restore-job", () => ({followJob}));
+vi.mock("app/toast", () => ({toast}));
+vi.mock("app/actions", () => ({registerActions: (map) => Object.assign(actions, map)}));
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async (steps = 12) => {
+    for (let step = 0; step < steps; step++) {
+        await flush();
+    }
+};
+
+/** What Plex answers for a series, by its id. */
+let answers = {};
+/** What Tabularr kept of a series from an earlier open, by its id. */
+let kept = {};
+/** The series whose kept read Plex says changed. */
+let changed = [];
+/** @type {string[]} */
+let asked = [];
+/** @type {Array<{url: string, json: any}>} */
+let posted = [];
+/** The ids of a rows request that is refused. */
+let refused = [];
+
+function row(order, {blocked = false, notRight = 0, mixes = 0, preserve = true, isKept = false} = {}) {
+    return `<tr data-set-order-read data-set-order-order="${order}" data-set-order-not-right="${notRight}" data-set-order-mixes="${mixes}"${preserve ? " data-set-order-preserve" : ""}${blocked ? " data-set-order-blocked" : ""}${isKept ? " data-set-order-kept" : ""}>
+        <td><input type="checkbox" data-set-order-check${blocked ? " disabled" : ""}></td></tr>`;
+}
+
+function block(order, {isKept = false} = {}) {
+    return `<div data-set-order-read data-set-order-order="${order}" data-set-order-preserve${isKept ? " data-set-order-kept" : ""}><button data-set-order-one></button></div>`;
+}
+
+function summary(order, {notRight = 0, blocked = false} = {}) {
+    return `<tr data-set-order-read data-set-order-summary data-set-order-order="${order}" data-set-order-not-right="${notRight}" data-set-order-mixes="0" data-set-order-preserve${blocked ? " data-set-order-blocked" : ""}><td><input type="checkbox" data-set-order-check${blocked ? " disabled" : ""}></td><td><span data-set-order-waiting="Reading…">Kept from an earlier read.</span></td></tr>`;
+}
+
+function waiting() {
+    return `<tr><td><input type="checkbox" data-set-order-check></td><td><span data-set-order-waiting="Reading…">Not read from Plex yet.</span></td></tr>`;
+}
+
+function several(ids, {mode = "set", wish = "best", writes = true, pageSize = 0, batch = 5, summaries = {}} = {}) {
+    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="${mode}" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${ids.join(",")}" data-set-order-page-size="${pageSize || ids.length}" data-set-order-read-batch="${batch}" data-set-order-allowed>
+        <select data-set-order-all><option value="best">Best</option><option value="library">Library</option></select>
+        <button data-action="set-episode-order.filter" data-set-order-filter="" aria-pressed="true" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
+        <button data-action="set-episode-order.filter" data-set-order-filter="not-right" aria-pressed="false" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
+        <button data-action="set-episode-order.filter" data-set-order-filter="blocked" aria-pressed="false" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
+        <button data-action="set-episode-order.filter" data-set-order-filter="unread" aria-pressed="false" class="segmented-control__item"><span class="segmented-control__count">0</span></button>
+        <span data-set-order-progress></span>
+        <table class="so-list"><thead><tr><th><input type="checkbox" data-set-order-check-all></th></tr></thead>${ids.map((id) => `<tbody data-set-order-series="${id}" data-set-order-wish="${wish}">${summaries[id] ?? waiting()}</tbody>`).join("")}</table>
+        <div data-set-order-pager></div>
+        <div data-set-order-preserve-box hidden><input type="checkbox" id="set-episode-order-preserve" checked data-set-order-writes="${writes ? "1" : "0"}"></div>
+        <p data-set-order-untouched hidden>Watch history stays as it is.</p>
+        <div data-set-order-status></div>
+        <div class="modal-footer"><button data-action="modal.remove">Cancel</button><button data-set-order-dry-run>Dry Run</button><button data-set-order-commit data-set-order-label="Set Order">Set Order</button></div>
+    </div></div></div>`;
+
+    return document.querySelector("[data-set-order]");
+}
+
+function one(id, {wish = "best"} = {}) {
+    document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="set" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${id}" data-set-order-page-size="20" data-set-order-read-batch="5" data-set-order-allowed>
+        <div data-set-order-series="${id}" data-set-order-wish="${wish}"><p data-set-order-waiting="Reading the series from Plex…">Reading the series from Plex…</p></div>
+        <div data-set-order-status></div>
+        <div class="modal-footer"><button data-action="modal.remove">Cancel</button><button data-set-order-commit data-set-order-label="Set Order">Set Order</button></div>
+    </div></div></div>`;
+
+    return document.querySelector("[data-set-order]");
+}
+
+const commit = () => document.querySelector("[data-set-order-commit]");
+const master = () => document.querySelector("[data-set-order-check-all]");
+/** Presses the box in the header, which checks every series the filter shows or unchecks them. */
+const checkAll = (checked = true) => {
+    master().checked = checked;
+    actions["set-episode-order.check-all"](master());
+};
+/** Checks or unchecks the box of one series. @param {number} id @param {boolean} checked */
+const check = (id, checked = true) => {
+    const box = document.querySelector(`[data-set-order-series='${id}'] input[data-set-order-check]`);
+    box.checked = checked;
+    actions["set-episode-order.checked"](box);
+};
+const rowRequests = () => asked.filter((url) => url.startsWith("/partials/set-episode-order/rows"));
+const seriesOf = (url) => new URLSearchParams(url.split("?")[1]).get("series");
+const hidden = () => [...document.querySelectorAll("[data-set-order-series]")].map((part) => part.hidden);
+
+beforeEach(async () => {
+    vi.resetModules();
+    asked = [];
+    posted = [];
+    answers = {};
+    kept = {};
+    changed = [];
+    refused = [];
+    requestJson.mockReset().mockImplementation((url, {json}) => {
+        posted.push({url, json});
+        if (url === "/ui/set-episode-order/check") {
+            return Promise.resolve({ok: true, data: {data: {forgotten: json.titles.filter((id) => changed.includes(id))}}});
+        }
+        if (url === "/ui/set-episode-order/forget") {
+            json.titles.forEach((id) => delete kept[id]);
+            return Promise.resolve({ok: true, data: {data: {}}});
+        }
+        if (url.endsWith("/new-orders")) {
+            return Promise.resolve({ok: true, data: {data: {refreshed: true, fetched: true, problems: []}}});
+        }
+        return Promise.resolve({ok: true, data: {data: {job_id: 7}}});
+    });
+    followJob.mockReset();
+    Object.values(toast).forEach((fn) => fn.mockReset());
+    globalThis.fetch = vi.fn((url) => {
+        asked.push(url);
+        const query = new URLSearchParams(url.split("?")[1]);
+        if (url.startsWith("/partials/set-episode-order/pager")) {
+            return Promise.resolve({ok: true, text: () => Promise.resolve(`<nav data-page="${query.get("page")}" data-total="${query.get("total")}"></nav>`)});
+        }
+        const keptOnly = query.get("kept") === "1";
+        const pairs = String(query.get("series")).split(",").map((pair) => pair.split("="));
+        if (pairs.some(([id]) => refused.includes(id))) {
+            return Promise.resolve({ok: false, text: () => Promise.resolve("")});
+        }
+        const html = pairs.map(([id, wish]) => {
+            const body = keptOnly ? kept[id] : answers[id];
+            return body === undefined ? "" : `<tbody data-set-order-series="${id}" data-set-order-wish="${wish}">${body}</tbody>`;
+        }).join("");
+        return Promise.resolve({ok: true, text: () => Promise.resolve(html)});
+    });
+    window.htmx = {ajax: vi.fn((method, url, options) => {
+        asked.push(url);
+        const id = url.match(/title\/(\d+)/)?.[1];
+        const target = typeof options.target === "string" ? document.querySelector(options.target) : options.target;
+        const body = kept[id] ?? answers[id];
+        if (id && body !== undefined) {
+            target.innerHTML = body;
+        }
+        return Promise.resolve();
+    })};
+    await import("../../web/assets/js/app/set-episode-order.js");
+});
+
+describe("set-episode-order", () => {
+    it("reads the series a few at a time and counts what can be set", async () => {
+        const root = several([1, 2, 3], {batch: 2});
+        answers = {1: row("order:tvdbDvd", {notRight: 2}), 2: row("", {blocked: true}), 3: row("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(rowRequests().map(seriesOf)).toEqual(["1=best,2=best,3=best", "1=best,2=best", "3=best"]);
+        expect(new URLSearchParams(rowRequests()[0].split("?")[1]).get("kept")).toBe("1");
+        expect([commit().textContent, commit().disabled]).toEqual(["Set Order", true]);
+        checkAll();
+        expect(commit().textContent).toBe("Set Order for 2 Series");
+        expect([...document.querySelectorAll(".segmented-control__count")].map((el) => el.textContent)).toEqual(["3", "1", "1", "0"]);
+        expect(document.querySelector("[data-set-order-progress]").textContent).toBe("");
+    });
+
+    it("draws what was kept at once, asks Plex once whether it changed, and reads again only what changed", async () => {
+        const root = several([1, 2, 3]);
+        kept = {1: row("order:a", {isKept: true}), 2: row("order:b", {isKept: true})};
+        answers = {1: row("order:a"), 2: row("order:c"), 3: row("order:d")};
+        changed = ["2"];
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(posted.filter(({url}) => url === "/ui/set-episode-order/check").map(({json}) => json)).toEqual([{connection: "plex-1", titles: ["1", "2"]}]);
+        expect(rowRequests().map(seriesOf)).toEqual(["1=best,2=best,3=best", "2=best,3=best"]);
+        expect([...document.querySelectorAll("[data-set-order-read]")].map((read) => read.dataset.setOrderOrder)).toEqual(["order:a", "order:c", "order:d"]);
+    });
+
+    it("keeps what was kept when Plex cannot say whether it changed, and says so", async () => {
+        const root = several([1, 2]);
+        kept = {1: row("order:a", {isKept: true}), 2: row("order:b", {isKept: true})};
+        requestJson.mockImplementation(() => Promise.resolve({ok: false, message: "Plex did not answer, so the dialog shows what Tabularr read before."}));
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:a");
+        expect(rowRequests()).toHaveLength(1);
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("shows what Tabularr read before");
+    });
+
+    it("sends what was read, what was kept of a page not shown, and the order asked for where nothing was read", async () => {
+        const root = several([1, 2, 3], {pageSize: 1, summaries: {2: summary("order:kept")}});
+        answers = {1: row("order:tvdbDvd")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(hidden()).toEqual([false, true, true]);
+        expect(rowRequests().map(seriesOf)).toEqual(["1=best", "1=best"]);
+        checkAll();
+        actions["set-episode-order.start"](commit());
+        await flush();
+        expect(posted.at(-1)).toEqual({url: "/ui/set-episode-order", json: {connection: "plex-1", series: ["1=order:tvdbDvd", "2=order:kept", "3=best"], save_first: true, put_back: true, preserve: ["1", "2", "3"], dry_run: false}});
+        expect(toast.info).toHaveBeenCalledWith("Set Episode Order in Plex is queued.");
+    });
+
+    it("reads only the shown page, and reads another page when a person moves to it", async () => {
+        const root = several([1, 2, 3, 4, 5], {pageSize: 2});
+        answers = {1: row("order:a"), 2: row("order:b"), 3: row("order:c"), 4: row("order:d"), 5: row("order:e")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(rowRequests().map(seriesOf)).toEqual(["1=best,2=best", "1=best,2=best"]);
+        expect(asked.filter((url) => url.startsWith("/partials/set-episode-order/pager"))).toEqual([]);
+        const button = document.createElement("button");
+        button.dataset.setOrderPage = "2";
+        actions["set-episode-order.page"](button);
+        await settle();
+        expect(hidden()).toEqual([true, true, false, false, true]);
+        expect(rowRequests().slice(2).map(seriesOf)).toEqual(["3=best,4=best", "3=best,4=best"]);
+        expect(asked).toContain("/partials/set-episode-order/pager?page=2&total=5");
+        expect(document.querySelector("[data-set-order-pager] nav").dataset.page).toBe("2");
+    });
+
+    it("keeps a box a person checked on one page when the series is drawn on another", async () => {
+        const root = several([1, 2], {pageSize: 1});
+        answers = {1: row("order:a"), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        check(1);
+        const button = document.createElement("button");
+        button.dataset.setOrderPage = "2";
+        actions["set-episode-order.page"](button);
+        await settle();
+        expect(document.querySelector("[data-set-order-series='2'] [data-set-order-read]")).not.toBeNull();
+        expect(document.querySelector("[data-set-order-series='1'] input").checked).toBe(true);
+        expect(document.querySelector("[data-set-order-series='2'] input").checked).toBe(false);
+        expect(commit().textContent).toBe("Set Order for 1 Series");
+    });
+
+    it("opens with every series unchecked and Set Order off until one is checked", async () => {
+        const root = several([1, 2]);
+        answers = {1: row("order:a"), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect([...document.querySelectorAll("input[data-set-order-check]")].map((box) => box.checked)).toEqual([false, false]);
+        expect([commit().textContent, commit().disabled, document.querySelector("[data-set-order-dry-run]").disabled]).toEqual(["Set Order", true, true]);
+        expect([master().checked, master().indeterminate]).toEqual([false, false]);
+        check(2);
+        expect([commit().textContent, commit().disabled]).toEqual(["Set Order for 1 Series", false]);
+    });
+
+    it("checks every series the filter shows on every page from the box in the header, and never one that cannot be set", async () => {
+        const root = several([1, 2, 3, 4, 5], {pageSize: 2, summaries: {3: summary("order:c", {notRight: 1}), 4: summary("", {notRight: 1, blocked: true})}});
+        answers = {1: row("order:a", {notRight: 1}), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        actions["set-episode-order.filter"](document.querySelector("[data-set-order-filter='not-right']"));
+        await settle();
+        checkAll();
+        const checked = () => [...document.querySelectorAll("[data-set-order-series]")].filter((part) => "setOrderChecked" in part.dataset).map((part) => part.dataset.setOrderSeries);
+        expect(checked()).toEqual(["1", "3"]);
+        expect(document.querySelector("[data-set-order-series='4'] input").checked).toBe(false);
+        expect([master().checked, master().indeterminate, master().getAttribute("aria-checked")]).toEqual([true, false, "true"]);
+        expect(commit().textContent).toBe("Set Order for 2 Series");
+
+        // The whole list shows the mixed state while only some of its series are checked.
+        actions["set-episode-order.filter"](document.querySelector("[data-set-order-filter='']"));
+        await settle();
+        expect([master().checked, master().indeterminate, master().getAttribute("aria-checked")]).toEqual([false, true, "mixed"]);
+        checkAll();
+        expect(checked()).toEqual(["1", "2", "3", "5"]);
+        checkAll(false);
+        expect(checked()).toEqual([]);
+        expect(commit().disabled).toBe(true);
+    });
+
+    it("turns the box in the header off when no series the filter shows can be set", async () => {
+        const root = several([1, 2], {summaries: {2: summary("", {blocked: true})}});
+        answers = {1: row("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        actions["set-episode-order.filter"](document.querySelector("[data-set-order-filter='blocked']"));
+        await settle();
+        expect(master().disabled).toBe(true);
+    });
+
+    it("counts the series not read yet, and shows them when that filter is pressed", async () => {
+        const root = several([1, 2, 3], {pageSize: 1, summaries: {2: summary("order:b", {notRight: 1})}});
+        answers = {1: row("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect([...document.querySelectorAll(".segmented-control__count")].map((el) => el.textContent)).toEqual(["3", "1", "0", "1"]);
+        answers = {};
+        actions["set-episode-order.filter"](document.querySelector("[data-set-order-filter='unread']"));
+        await settle();
+        expect(hidden()).toEqual([true, true, false]);
+    });
+
+    it("reads the shown page again from Plex, forgetting what was kept", async () => {
+        const root = several([1, 2]);
+        kept = {1: row("order:a", {isKept: true}), 2: row("order:b", {isKept: true})};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        answers = {1: row("order:x"), 2: row("order:y")};
+        actions["set-episode-order.read-again"]();
+        await settle();
+        expect(posted.find(({url}) => url === "/ui/set-episode-order/forget").json).toEqual({connection: "plex-1", titles: ["1", "2"]});
+        expect([...document.querySelectorAll("[data-set-order-read]")].map((read) => read.dataset.setOrderOrder)).toEqual(["order:x", "order:y"]);
+    });
+
+    it("reads one series again from its own button", async () => {
+        const root = one(9);
+        kept = {9: block("order:a", {isKept: true})};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(posted.filter(({url}) => url === "/ui/set-episode-order/check")).toHaveLength(1);
+        answers = {9: block("order:b")};
+        actions["set-episode-order.read-one"](document.querySelector("[data-set-order-one]"));
+        await settle();
+        expect(posted.find(({url}) => url === "/ui/set-episode-order/forget").json).toEqual({connection: "plex-1", titles: ["9"]});
+        expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
+    });
+
+    it("looks for new orders of the checked series on the page, one after another, then reads them again", async () => {
+        const root = several([1, 2, 3], {pageSize: 2});
+        answers = {1: row("order:a"), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        check(1);
+        const before = rowRequests().length;
+        actions["set-episode-order.new-orders"](document.createElement("button"));
+        await settle();
+        expect(posted.filter(({url}) => url.endsWith("/new-orders")).map(({url, json}) => [url, json])).toEqual([["/ui/title/1/set-episode-order/new-orders", {connection: "plex-1"}]]);
+        expect(rowRequests().slice(before).map(seriesOf)).toEqual(["1=best", "1=best"]);
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr asked Plex to refresh 1 series.");
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("Tabularr fetched the orders of 1 series from The Movie Database again.");
+    });
+
+    it("leaves out an unchecked series and a blocked one", async () => {
+        const root = several([1, 2, 3]);
+        answers = {1: row("order:a"), 2: row("order:b"), 3: row("", {blocked: true})};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        checkAll();
+        check(2, false);
+        expect(commit().textContent).toBe("Set Order for 1 Series");
+        actions["set-episode-order.start"](commit());
+        await flush();
+        expect(posted.at(-1).json.series).toEqual(["1=order:a"]);
+    });
+
+    it("draws the dialog again for another order of every series, keeping what was checked", async () => {
+        const root = several([1, 2]);
+        answers = {1: row("order:a"), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        check(2);
+        const all = document.querySelector("[data-set-order-all]");
+        all.value = "library";
+        actions["set-episode-order.wish"](all);
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "set", titles: "1,2", group: "", wish: "library", connection: "plex-1", checked: "2"}}));
+    });
+
+    it("reads one series by itself, with the series as the request's source", async () => {
+        const root = one(9);
+        answers = {9: block("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        const calls = window.htmx.ajax.mock.calls;
+        expect(calls).toHaveLength(1);
+        expect(calls[0][1]).toBe("/partials/title/9/set-episode-order?connection=plex-1&mode=set&wish=best&row=0");
+        expect(calls[0][2].source).toBe(calls[0][2].target);
+        expect(commit().disabled).toBe(false);
+    });
+
+    it("asks again when the order of one series was changed while it was being read", async () => {
+        const root = one(9);
+        /** @type {Array<() => void>} */
+        const arrive = [];
+        window.htmx.ajax = vi.fn((method, url, options) => new Promise((resolve) => {
+            asked.push(url);
+            const wish = new URLSearchParams(url.split("?")[1]).get("wish");
+            arrive.push(() => {
+                options.target.innerHTML = block(wish === "best" ? "order:best" : "order:other");
+                resolve();
+            });
+        }));
+        actions["set-episode-order.opened"](root);
+        const select = document.createElement("select");
+        select.innerHTML = "<option value='library' selected>Library</option>";
+        document.querySelector("[data-set-order-series]").appendChild(select);
+        actions["set-episode-order.series-wish"](select);
+        arrive.shift()();
+        await settle();
+        arrive.shift()();
+        await settle();
+        expect(window.htmx.ajax.mock.calls.map(([, url]) => new URLSearchParams(url.split("?")[1]).get("wish"))).toEqual(["best", "library"]);
+        expect(document.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:other");
+    });
+
+    /** F331 item 6: the busy spinner turns beside the line that says the series is being read, and goes when the read gets no answer. */
+    it("turns the busy spinner beside the line that says the series is being read", async () => {
+        const root = one(9);
+        /** @type {Array<() => void>} */
+        const arrive = [];
+        window.htmx.ajax = vi.fn(() => new Promise((resolve) => arrive.push(resolve)));
+        actions["set-episode-order.opened"](root);
+        await settle();
+        const waiting = document.querySelector("[data-set-order-waiting]");
+        expect(waiting.querySelector(".spinner")).not.toBeNull();
+        expect(waiting.textContent).toBe("Reading the series from Plex…");
+        arrive.shift()();
+        await settle();
+        expect(waiting.querySelector(".spinner")).toBeNull();
+        expect(waiting.textContent).toBe("Tabularr could not read this series.");
+    });
+
+    /** F331 item 6: while another order of a series is read, the table it replaces stays under a cover with the spinner, until the new one arrives. */
+    it("covers the series with the spinner while another order of it is read", async () => {
+        const root = one(9);
+        answers = {9: block("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        /** @type {Array<() => void>} */
+        const arrive = [];
+        window.htmx.ajax = vi.fn((method, url, options) => new Promise((resolve) => arrive.push(() => {
+            options.target.innerHTML = block("order:b");
+            resolve();
+        })));
+        const part = document.querySelector("[data-set-order-series]");
+        const select = document.createElement("select");
+        select.innerHTML = "<option value='order:b' selected>B</option>";
+        part.querySelector("[data-set-order-read]").appendChild(select);
+        actions["set-episode-order.series-wish"](select);
+        expect(part.getAttribute("aria-busy")).toBe("true");
+        const cover = part.querySelector(".so-loading");
+        expect(cover?.querySelector(".spinner")).not.toBeNull();
+        expect(cover?.getAttribute("role")).toBe("status");
+        expect(cover?.textContent).toBe("Reading the new order from Plex…");
+        expect(cover?.querySelector(".so-loading__note .spinner")).not.toBeNull();
+        arrive.shift()();
+        await settle();
+        expect(part.hasAttribute("aria-busy")).toBe(false);
+        expect(part.querySelector(".so-loading")).toBeNull();
+        expect(part.querySelector("[data-set-order-read]").dataset.setOrderOrder).toBe("order:b");
+    });
+
+    /** F331 item 6: another order for every series covers the list while the dialog is drawn again. */
+    it("covers the list with the spinner while the dialog is drawn again in another order", async () => {
+        const root = several([1, 2]);
+        root.querySelector("table").outerHTML = `<div data-set-order-table>${root.querySelector("table").outerHTML}</div>`;
+        answers = {1: row("order:a"), 2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        window.htmx.ajax = vi.fn(() => new Promise(() => {}));
+        const all = document.querySelector("[data-set-order-all]");
+        all.value = "library";
+        actions["set-episode-order.wish"](all);
+        const table = document.querySelector("[data-set-order-table]");
+        expect(table.getAttribute("aria-busy")).toBe("true");
+        expect(table.querySelector(".so-loading .spinner")).not.toBeNull();
+    });
+
+    it("stays off without the connection's permission", async () => {
+        const root = several([1]);
+        root.removeAttribute("data-set-order-allowed");
+        answers = {1: row("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        checkAll();
+        expect(commit().disabled).toBe(true);
+        expect(document.querySelector("[data-set-order-dry-run]").disabled).toBe(false);
+    });
+
+    describe("the box that preserves watch history", () => {
+        const box = () => document.querySelector("[data-set-order-preserve-box]");
+        const untouched = () => document.querySelector("[data-set-order-untouched]");
+
+        it("offers the box while a series is not read yet", () => {
+            const root = several([1]);
+            fetch.mockImplementation(() => new Promise(() => {}));
+            actions["set-episode-order.opened"](root);
+            checkAll();
+            expect([box().hidden, untouched().hidden]).toEqual([false, true]);
+        });
+
+        it("says watch history stays when no series can have its marks moved, and saves nothing", async () => {
+            const root = several([1, 2]);
+            answers = {1: row("order:a", {preserve: false}), 2: row("order:b", {preserve: false})};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            expect([box().hidden, untouched().hidden]).toEqual([true, false]);
+            actions["set-episode-order.start"](commit());
+            await flush();
+            expect(posted.at(-1).json).toMatchObject({save_first: false, put_back: false, preserve: []});
+        });
+
+        it("saves only the series that need it, a series not read yet among them", async () => {
+            const root = several([1, 2, 3], {pageSize: 2});
+            answers = {1: row("order:a", {preserve: false}), 2: row("order:b")};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            expect([box().hidden, untouched().hidden]).toEqual([false, true]);
+            actions["set-episode-order.start"](commit());
+            await flush();
+            expect(posted.at(-1).json).toMatchObject({series: ["1=order:a", "2=order:b", "3=best"], save_first: true, put_back: true, preserve: ["2", "3"]});
+        });
+
+        it("goes when the only series that needs it is unchecked", async () => {
+            const root = several([1, 2]);
+            answers = {1: row("order:a", {preserve: false}), 2: row("order:b")};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            expect(box().hidden).toBe(false);
+            check(2, false);
+            expect([box().hidden, untouched().hidden]).toEqual([true, false]);
+        });
+
+        it("saves without putting back where the connection may not write watch history, and nothing once unchecked", async () => {
+            const root = several([1], {writes: false});
+            answers = {1: row("order:a")};
+            actions["set-episode-order.opened"](root);
+            await settle();
+            checkAll();
+            actions["set-episode-order.start"](commit());
+            await flush();
+            expect(posted.at(-1).json).toMatchObject({save_first: true, put_back: false, preserve: ["1"]});
+            document.getElementById("set-episode-order-preserve").checked = false;
+            actions["set-episode-order.start"](commit());
+            await flush();
+            expect(posted.at(-1).json).toMatchObject({save_first: false, put_back: false, preserve: []});
+        });
+    });
+
+    it("keeps the dialog open for a dry run and says its result", async () => {
+        const root = several([1]);
+        answers = {1: row("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        checkAll();
+        actions["set-episode-order.dry-run"](document.querySelector("[data-set-order-dry-run]"));
+        await flush();
+        expect(posted.at(-1).json.dry_run).toBe(true);
+        followJob.mock.calls[0][1]({status: "completed", message: "The order of 1 series would be set."});
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("would be set");
+    });
+
+    it("opens a dialog for the series named", async () => {
+        const {openEpisodeOrder} = await import("../../web/assets/js/app/set-episode-order.js");
+        openEpisodeOrder({titles: [4, 5], mode: "pin"});
+        expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {mode: "pin", titles: "4,5", group: "", wish: "", connection: ""}}));
+    });
+
+    /** Reads every series that can be read, though one request fails, and says what it could not read when it is done. */
+    it("reads on past a request that got no answer and says so when it is done", async () => {
+        const root = several([1, 2, 3, 4], {batch: 2});
+        answers = {1: row("order:a"), 2: row("order:b"), 3: row("order:c"), 4: row("order:d")};
+        refused = ["1"];
+        actions["set-episode-order.opened"](root);
+        await settle();
+        refused = [];
+        expect(document.querySelectorAll("[data-set-order-read]")).toHaveLength(2);
+        expect(document.querySelector("[data-set-order-progress]").textContent).toBe("");
+        expect(document.querySelector("[data-set-order-status]").textContent.trim())
+            .toBe("Tabularr could not read the current order of 2 series from Plex. They are still set to the order you choose.");
+        checkAll();
+        expect(commit().textContent).toBe("Set Order for 4 Series");
+        expect(document.querySelector('[data-set-order-series="1"] [data-set-order-waiting]').textContent).toBe("Tabularr could not read this series.");
+
+        // Read Again reads the series that got no answer, and the sentence goes.
+        actions["set-episode-order.read-again"]();
+        await settle();
+        expect(document.querySelectorAll("[data-set-order-read]")).toHaveLength(4);
+        expect(document.querySelector("[data-set-order-status]").textContent.trim()).toBe("");
+    });
+
+    /** An answer that leaves a series out, such as an error page from a proxy, is no answer either. */
+    it("counts a series the answer left out as one it could not read", async () => {
+        const root = several([1, 2]);
+        answers = {2: row("order:b")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect(document.querySelector("[data-set-order-status]").textContent.trim())
+            .toBe("Tabularr could not read the current order of 1 series from Plex. It is still set to the order you choose.");
+    });
+});

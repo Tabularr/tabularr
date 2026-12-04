@@ -1,0 +1,73 @@
+/**
+ * The audio track menu of Edit Subtitles' players: it starts on the subtitle's language, names
+ * each track as the Media page's player does, and a pick holds for its video until the dialog
+ * opens again.
+ */
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {createComboBox} from 'app/combobox';
+import {audioBar, drawAudioMenu, forgetAudioPicks, startingAudio, subtitleLanguage} from 'app/subtitle-audio';
+
+vi.mock('app/combobox', () => ({createComboBox: vi.fn()}));
+
+const TRACKS = [
+    {index: 0, language: 'ja', language_name: 'Japanese', display_format: 'AAC', channels: 2, is_default: true},
+    {index: 1, language: 'en', language_name: 'English', display_format: 'AC-3', channels: 6, is_default: false},
+    {index: 2, language: 'en', language_name: 'English', title: 'Commentary', display_format: 'AAC', channels: 2, is_default: false},
+];
+
+describe('the audio track menu of Edit Subtitles', () => {
+    afterEach(() => {
+        forgetAudioPicks();
+        document.body.innerHTML = '';
+        vi.clearAllMocks();
+    });
+
+    it('starts on the first track in the subtitle\'s language, else on what playback chose', () => {
+        expect(startingAudio(12, TRACKS, 'en', 0)).toBe(1);
+        expect(startingAudio(12, TRACKS, 'EN', 0)).toBe(1);
+        expect(startingAudio(12, TRACKS, 'fr', 0)).toBe(0);
+        expect(startingAudio(12, TRACKS, '', 2)).toBe(2);
+        expect(startingAudio(12, [{...TRACKS[1]}, {...TRACKS[2], is_default: true}], 'en', 0)).toBe(2, 'The default among the matches wins.');
+    });
+
+    it('names each track as the Media page does, and a pick switches the audio and holds for the video', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const player = {setAudio: vi.fn().mockResolvedValue(undefined)};
+        const picks = vi.fn();
+
+        drawAudioMenu(audioBar(host), 12, TRACKS, 1, player, picks);
+
+        const options = vi.mocked(createComboBox).mock.calls[0][0];
+        expect(options.options.map((option) => option.label)).toEqual(['Japanese [AAC] [2ch]', 'English [AC-3] [6ch]', 'Commentary [English] [AAC] [2ch]']);
+        expect(options.selectedValue).toBe('1');
+        options.onChange('2');
+        expect(player.setAudio).toHaveBeenCalledWith(2);
+        expect(picks).toHaveBeenCalledWith(2);
+        expect(startingAudio(12, TRACKS, 'ja', 0)).toBe(2, 'A pick holds while the dialog moves between the video\'s subtitles.');
+        expect(startingAudio(13, TRACKS, 'ja', 0)).toBe(0, 'Another video starts on its own.');
+
+        forgetAudioPicks();
+        expect(startingAudio(12, TRACKS, 'ja', 0)).toBe(0);
+    });
+
+    it('draws nothing for a video with one audio track, and keeps one bar a host', () => {
+        const host = document.createElement('div');
+        const bar = audioBar(host);
+        drawAudioMenu(bar, 12, [TRACKS[0]], 0, {setAudio: vi.fn()});
+
+        expect(bar.hidden).toBe(true);
+        expect(createComboBox).not.toHaveBeenCalled();
+        expect(audioBar(host)).toBe(bar);
+    });
+
+    it('reads the subtitle\'s language from its row in the dialog\'s tree', () => {
+        document.body.innerHTML = `<div id="subtitle-manager">
+            <div class="sm-row" data-key="external:12:/tv/a&quot;b.en.srt" data-language="en"></div>
+            <div class="sm-row" data-key="embedded:12:order:3" data-language="??"></div></div>`;
+
+        expect(subtitleLanguage('external:12:/tv/a"b.en.srt')).toBe('en');
+        expect(subtitleLanguage('embedded:12:order:3')).toBe('');
+        expect(subtitleLanguage('embedded:12:order:9')).toBe('');
+    });
+});

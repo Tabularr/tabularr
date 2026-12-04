@@ -1,0 +1,1026 @@
+/**
+ * Tests for player-mount.js.
+ *
+ * Mirrors: web/assets/js/app/player-mount.js
+ */
+
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+
+// A player's HLS stops are beacons, and which ones were sent is what the teardown tests
+// assert, so the transport is replaced wholesale rather than intercepted.
+vi.mock("app/csrf", () => ({
+    csrfToken: vi.fn(() => "test-csrf"),
+    postForm: vi.fn(() => Promise.resolve({ok: true})),
+    postFormBeacon: vi.fn(() => true),
+    postJson: vi.fn(() => Promise.resolve({ok: true})),
+}));
+
+// The runtime is shaka, JASSUB and the bitmap shims, which the tests stand in for.
+vi.mock("app/player-runtime", () => ({ensurePlayerRuntime: vi.fn(() => Promise.resolve())}));
+
+import {csrfToken, postFormBeacon} from "app/csrf";
+import {
+    activeCueText,
+    assertShowableSubtitles,
+    createBitmapSubtitleRenderer,
+    createHlsSessionTracker,
+    cueTextFragment,
+    destroyBitmapSubtitleRenderer,
+    mountShakaControls,
+    mountVideoPlayer,
+    parseVttCues,
+    playbackErrorHtml,
+    playbackErrorMessage,
+    scheduleSlowStreamNotice,
+    slowStreamPreparationMessage,
+    syncNativeSubtitleTracks,
+    vttTimeSecs,
+} from "app/player-mount";
+
+describe('preview HLS session cleanup', () => {
+    afterEach(() => vi.mocked(postFormBeacon).mockClear());
+
+    it('stops each audio and subtitle session by its own key', () => {
+        const preview = createHlsSessionTracker('/ui/files/42', 'preview-a', '&vcodec=h264&vres=720p');
+        const first = preview.track(0);
+        const second = preview.track(1, 3, 'preview');
+
+        preview.stopAll();
+
+        expect(first).not.toBe(second);
+        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+            '/ui/files/42/hls/0/stop?sid=preview-a-1&vcodec=h264&vres=720p',
+            '/ui/files/42/hls/1/stop?sid=preview-a-2&sub=3&burn=preview&vcodec=h264&vres=720p',
+        ]);
+        preview.stopAll();
+        expect(postFormBeacon).toHaveBeenCalledTimes(2);
+    });
+
+    it('gives a reopened track a new session and keeps another preview running', () => {
+        const firstPreview = createHlsSessionTracker('/ui/files/42', 'first', '');
+        const otherPreview = createHlsSessionTracker('/ui/files/42', 'other', '');
+        firstPreview.track(0);
+        otherPreview.track(0);
+        firstPreview.stop(0);
+        const reopened = firstPreview.track(0);
+
+        expect(reopened).toBe('first-2');
+        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+            '/ui/files/42/hls/0/stop?sid=first-1',
+        ]);
+
+        firstPreview.stopAll();
+        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+            '/ui/files/42/hls/0/stop?sid=first-1',
+            '/ui/files/42/hls/0/stop?sid=first-2',
+        ]);
+        otherPreview.stopAll();
+        expect(postFormBeacon).toHaveBeenLastCalledWith('/ui/files/42/hls/0/stop?sid=other-1');
+    });
+
+    it('a late close from the previous preview cannot stop the reopened preview', () => {
+        const closedPreview = createHlsSessionTracker('/ui/files/42', 'closed', '');
+        closedPreview.track(0);
+        closedPreview.stopAll();
+        const reopenedPreview = createHlsSessionTracker('/ui/files/42', 'reopened', '');
+        reopenedPreview.track(0);
+
+        closedPreview.stopAll();
+
+        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+            '/ui/files/42/hls/0/stop?sid=closed-1',
+        ]);
+        reopenedPreview.stopAll();
+        expect(postFormBeacon).toHaveBeenLastCalledWith('/ui/files/42/hls/0/stop?sid=reopened-1');
+    });
+});
+
+describe('preview HLS still-here requests', () => {
+    afterEach(() => {
+        vi.mocked(postFormBeacon).mockClear();
+        vi.useRealTimers();
+    });
+
+    it('tells the server every minute that an open player is still there, paused or not', () => {
+        vi.useFakeTimers();
+        const preview = createHlsSessionTracker('/ui/files/42', 'open', '&vcodec=h264&vres=720p');
+        preview.track(0);
+        preview.track(1, 3, 'preview');
+
+        vi.advanceTimersByTime(59_999);
+        expect(postFormBeacon).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+            '/ui/files/42/hls/0/alive?sid=open-1&vcodec=h264&vres=720p',
+            '/ui/files/42/hls/1/alive?sid=open-2&sub=3&burn=preview&vcodec=h264&vres=720p',
+        ]);
+        vi.advanceTimersByTime(60_000);
+        expect(postFormBeacon).toHaveBeenCalledTimes(4);
+        preview.stopAll();
+    });
+
+    it('sends nothing for a session it stopped, and nothing at all once every session stopped', () => {
+        vi.useFakeTimers();
+        const preview = createHlsSessionTracker('/ui/files/42', 'closing', '');
+        preview.track(0);
+        preview.track(1);
+        preview.stop(0);
+        vi.mocked(postFormBeacon).mockClear();
+
+        vi.advanceTimersByTime(60_000);
+        expect(vi.mocked(postFormBeacon).mock.calls.map(([url]) => url)).toEqual([
+            '/ui/files/42/hls/1/alive?sid=closing-2',
+        ]);
+
+        preview.stopAll();
+        vi.mocked(postFormBeacon).mockClear();
+        vi.advanceTimersByTime(600_000);
+        expect(postFormBeacon).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+});
+
+describe('slow stream preparation notice', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('keeps the short status for two seconds before explaining audio transcoding', () => {
+        vi.useFakeTimers();
+        const status = document.createElement('span');
+        status.textContent = 'Preparing stream…';
+
+        scheduleSlowStreamNotice(status, false, false);
+        vi.advanceTimersByTime(1999);
+        expect(status.textContent).toBe('Preparing stream…');
+
+        vi.advanceTimersByTime(1);
+        expect(status.textContent).toBe('Audio is being transcoded. Playback will start when enough is ready.');
+    });
+
+    it('names the slower video and subtitle preparation paths', () => {
+        expect(slowStreamPreparationMessage(true, false)).toContain('Video and audio');
+        expect(slowStreamPreparationMessage(false, true)).toContain('subtitles drawn into it');
+    });
+});
+
+// vttTimeSecs
+
+describe('vttTimeSecs()', () => {
+    it('parses HH:MM:SS.mmm', () => {
+        expect(vttTimeSecs('01:30:45.500')).toBeCloseTo(5445.5, 1);
+    });
+
+    it('parses HH:MM:SS,mmm (comma separator)', () => {
+        expect(vttTimeSecs('00:05:30,250')).toBeCloseTo(330.25, 1);
+    });
+
+    it('parses MM:SS.mmm', () => {
+        expect(vttTimeSecs('02:15.000')).toBeCloseTo(135, 1);
+    });
+
+    it('parses bare seconds', () => {
+        expect(vttTimeSecs('42.5')).toBeCloseTo(42.5, 1);
+    });
+
+    it('handles zero', () => {
+        expect(vttTimeSecs('00:00:00.000')).toBe(0);
+    });
+
+    it('handles hours > 9', () => {
+        expect(vttTimeSecs('12:00:00.000')).toBe(43200);
+    });
+});
+
+// parseVttCues
+
+describe('parseVttCues()', () => {
+    it('parses a simple VTT file', () => {
+        const vtt = `WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+Hello world
+
+00:00:05.000 --> 00:00:08.000
+Second cue`;
+
+        const cues = parseVttCues(vtt);
+        expect(cues).toHaveLength(2);
+        expect(cues[0].start).toBeCloseTo(1, 1);
+        expect(cues[0].end).toBeCloseTo(3, 1);
+        expect(cues[0].text).toBe('Hello world');
+        expect(cues[1].text).toBe('Second cue');
+    });
+
+    it('skips blocks without timestamps', () => {
+        const vtt = `WEBVTT
+
+Some comment
+
+00:00:01.000 --> 00:00:02.000
+Real cue`;
+
+        const cues = parseVttCues(vtt);
+        expect(cues).toHaveLength(1);
+    });
+
+    it('handles multi-line cue text', () => {
+        const vtt = `WEBVTT
+
+00:00:01.000 --> 00:00:03.000
+Line one
+Line two`;
+
+        const cues = parseVttCues(vtt);
+        expect(cues[0].text).toBe('Line one\nLine two');
+    });
+
+    it('handles CRLF line endings', () => {
+        const vtt = "WEBVTT\r\n\r\n00:00:01.000 --> 00:00:02.000\r\nText";
+        const cues = parseVttCues(vtt);
+        expect(cues).toHaveLength(1);
+        expect(cues[0].text).toBe('Text');
+    });
+
+    it('returns empty array for empty input', () => {
+        expect(parseVttCues('')).toEqual([]);
+    });
+
+    it('skips cues where text is empty', () => {
+        const vtt = `WEBVTT
+
+00:00:01.000 --> 00:00:02.000
+`;
+        const cues = parseVttCues(vtt);
+        expect(cues).toHaveLength(0);
+    });
+});
+
+// -- playbackErrorMessage
+//
+// What the player prints when it gives up. Shaka's own
+// error.message is the literal string "Shaka Error 4032" -- that is all it
+// carries -- and printing it was the entire explanation an owner got when an
+// all-x265 library refused to play on a machine with no HEVC decoder.
+
+// -- playbackErrorHtml
+//
+// The player's own message when a video cannot play stands over the video's black in either
+// theme, and the light theme's red on black measures 3.44 to 1, too low for its small text.
+// The message therefore takes the dark theme's colors in both themes, as the sentence about a
+// subtitle too large for the player does.
+
+describe('playbackErrorHtml()', () => {
+    it("draws the message in the dark theme, whose colors read on the video's black", () => {
+        const box = document.createElement('div');
+        box.innerHTML = playbackErrorHtml({ code: 4032, message: 'Shaka Error 4032' }, true);
+
+        const wrapper = box.firstElementChild;
+        expect(wrapper?.getAttribute('data-theme')).toBe('dark');
+        expect(wrapper?.classList.contains('preview-video-error')).toBe(true);
+        const line = wrapper?.querySelector('.empty-state--error');
+        expect(line).not.toBeNull();
+        expect(line?.textContent).toBe(playbackErrorMessage({ code: 4032, message: 'Shaka Error 4032' }, true));
+    });
+
+    it('escapes what the player threw', () => {
+        const box = document.createElement('div');
+        box.innerHTML = playbackErrorHtml({ message: '<img src=x onerror=alert(1)>' });
+
+        expect(box.querySelector('img')).toBeNull();
+        expect(box.textContent).toContain('<img src=x onerror=alert(1)>');
+    });
+});
+
+describe('playbackErrorMessage()', () => {
+    it('explains 4032 (CONTENT_UNSUPPORTED_BY_BROWSER) instead of printing the number', () => {
+        const msg = playbackErrorMessage({ code: 4032, message: 'Shaka Error 4032' }, true);
+
+        expect(msg).not.toContain('4032');
+        expect(msg).toContain('decode');
+    });
+
+    // A 4032 can arrive with no conversion behind it at all: the server returns no
+    // video_mime for a codec it cannot name, the client reads that as "no opinion" and
+    // changes nothing, and the stream is copied through untouched. Telling that reader
+    // the file failed "even after converting it" describes work that never ran.
+    it('does not claim a conversion happened when none was requested', () => {
+        const copied = playbackErrorMessage({ code: 4032, message: 'Shaka Error 4032' }, false);
+
+        expect(copied).not.toContain('converting');
+        expect(copied).toContain('cannot decode');
+
+        const converted = playbackErrorMessage({ code: 4032, message: 'Shaka Error 4032' }, true);
+        expect(converted).toContain('even after converting it');
+    });
+
+    // The default matters: every caller that predates the flag, and any future one that
+    // forgets it, gets the sentence that claims nothing.
+    it('assumes nothing was converted when the caller does not say', () => {
+        expect(playbackErrorMessage({ code: 4032 })).not.toContain('converting');
+    });
+
+    it('explains 4035 (NO_VARIANTS)', () => {
+        expect(playbackErrorMessage({ code: 4035, message: 'Shaka Error 4035' })).toContain('nothing this browser can play');
+    });
+
+    it('never shows a bare shaka error code for a code it does not know', () => {
+        const msg = playbackErrorMessage({ code: 1001, message: 'Shaka Error 1001' });
+
+        expect(msg).not.toContain('1001');
+        expect(msg).toContain('could not be transcoded');
+    });
+
+    it('keeps a real message when the player gives one', () => {
+        expect(playbackErrorMessage(new Error('Transcode failed (HTTP 503)'))).toBe('Transcode failed (HTTP 503)');
+    });
+
+    it('falls back when there is no error object at all', () => {
+        expect(playbackErrorMessage(null)).toContain('could not be transcoded');
+    });
+});
+
+// mountShakaControls
+
+describe('mountShakaControls()', () => {
+    /**
+     * A stand-in for shaka's UI overlay that records what it was handed and behaves the
+     * way the real one does with the two elements: it appends its control panel to the
+     * SECOND argument and leaves the third alone.
+     */
+    function fakeShaka() {
+        const calls = [];
+
+        return {
+            calls,
+            ui: {
+                Overlay: class {
+                    constructor(player, videoContainer, video) {
+                        calls.push({player, videoContainer, video});
+                        const panel = document.createElement('div');
+                        panel.className = 'shaka-controls-container';
+                        videoContainer.appendChild(panel);
+                    }
+
+                    configure(config) {
+                        this.config = config;
+                    }
+                },
+            },
+        };
+    }
+
+    function mountHost() {
+        const host = document.createElement('div');
+        host.className = 'preview-shaka-host';
+        const video = document.createElement('video');
+        host.appendChild(video);
+        document.body.appendChild(host);
+
+        return {host, video};
+    }
+
+    afterEach(() => {
+        document.querySelectorAll('.preview-shaka-host').forEach((el) => el.remove());
+    });
+
+    /**
+     * The regression this function was extracted to fence.
+     *
+     * The two elements were passed the other way round, which shaka accepts without a
+     * word: it builds the whole control panel inside the <video>, where the parser
+     * treats it as fallback content that is never rendered, and the browser's own
+     * controls show instead. Asserting on where the panel LANDS is the only check that
+     * distinguishes the two orders, because nothing throws and nothing logs.
+     */
+    it('lays the controls out in the host, not inside the video element', () => {
+        const shaka = fakeShaka();
+        const {host, video} = mountHost();
+
+        mountShakaControls(shaka, {}, host, video);
+
+        expect(host.querySelector(':scope > .shaka-controls-container')).not.toBeNull();
+        expect(video.querySelector('.shaka-controls-container')).toBeNull();
+        expect(shaka.calls[0].videoContainer).toBe(host);
+        expect(shaka.calls[0].video).toBe(video);
+    });
+
+    /** Shaka owns the transport when it mounted, so the native chrome stays off. */
+    it('leaves the native controls off when the overlay mounted', () => {
+        const {host, video} = mountHost();
+
+        mountShakaControls(fakeShaka(), {}, host, video);
+
+        expect(video.controls).toBe(false);
+    });
+
+    it('falls back to the native controls when there is no UI build', () => {
+        const {host, video} = mountHost();
+
+        expect(mountShakaControls({}, {}, host, video)).toBeNull();
+        expect(video.controls).toBe(true);
+    });
+
+    it('falls back to the native controls when the overlay throws', () => {
+        const {host, video} = mountHost();
+        const broken = {ui: {Overlay: class {
+            constructor() {
+                throw new Error('no');
+            }
+        }}};
+
+        expect(mountShakaControls(broken, {}, host, video)).toBeNull();
+        expect(video.controls).toBe(true);
+    });
+
+    /**
+     * `addBigPlayButton` is not a Shaka 5 config key. Passing it only made the player
+     * log "Invalid config, unrecognized key" on every preview that opened.
+     */
+    it('passes shaka no key it does not recognize', () => {
+        const {host, video} = mountHost();
+
+        const overlay = mountShakaControls(fakeShaka(), {}, host, video);
+
+        expect(Object.keys(overlay.config).sort()).toEqual(['addSeekBar', 'controlPanelElements', 'overflowMenuButtons']);
+        expect(overlay.config.addSeekBar).toBe(true);
+    });
+});
+
+
+describe('native subtitle visibility', () => {
+    it('shows only the selected track when Shaka leaves embedded and external tracks showing', () => {
+        const embedded = {mode: 'showing'};
+        const external = {mode: 'showing'};
+        const video = {textTracks: [embedded, external]};
+
+        syncNativeSubtitleTracks(video, embedded);
+        expect([embedded.mode, external.mode]).toEqual(['showing', 'disabled']);
+
+        syncNativeSubtitleTracks(video, external);
+        expect([embedded.mode, external.mode]).toEqual(['disabled', 'showing']);
+
+        syncNativeSubtitleTracks(video);
+        expect([embedded.mode, external.mode]).toEqual(['disabled', 'disabled']);
+    });
+});
+
+describe('the bitmap subtitle renderer lifecycle', () => {
+    it('refuses to build a renderer with no bitmap source', async () => {
+        await expect(createBitmapSubtitleRenderer(document.createElement('video'), {}))
+            .rejects.toThrow('no pictures to draw');
+    });
+
+    it('refuses to build one when the renderer bundle never loaded', async () => {
+        delete window.BitmapSubtitleRendererFactory;
+
+        await expect(createBitmapSubtitleRenderer(
+            document.createElement('video'),
+            { rawBitmapSrc: '/ui/files/1/subtitles/0/raw' },
+        )).rejects.toThrow('not loaded');
+    });
+
+    /**
+     * The instance is parked on the <video> so closePreviewModal() can tear it down; one
+     * that cannot be destroyed would leak its worker for the life of the page.
+     */
+    it('refuses an instance it would not be able to destroy', async () => {
+        window.BitmapSubtitleRendererFactory = { create: () => Promise.resolve({}) };
+
+        await expect(createBitmapSubtitleRenderer(
+            document.createElement('video'),
+            { rawBitmapSrc: '/raw' },
+        )).rejects.toThrow('did not start');
+
+        delete window.BitmapSubtitleRendererFactory;
+    });
+
+    it('parks a usable renderer on the video element', async () => {
+        const renderer = { destroy: vi.fn() };
+        window.BitmapSubtitleRendererFactory = { create: () => Promise.resolve(renderer) };
+        const video = /** @type {*} */ (document.createElement('video'));
+
+        await createBitmapSubtitleRenderer(video, { rawBitmapSrc: '/raw' });
+        expect(video._bitmapSubRenderer).toBe(renderer);
+
+        destroyBitmapSubtitleRenderer(video);
+        expect(renderer.destroy).toHaveBeenCalledTimes(1);
+        expect(video._bitmapSubRenderer).toBeNull();
+
+        delete window.BitmapSubtitleRendererFactory;
+    });
+
+    it('does nothing when there is no renderer to destroy', () => {
+        expect(() => destroyBitmapSubtitleRenderer(document.createElement('video'))).not.toThrow();
+        expect(() => destroyBitmapSubtitleRenderer(null)).not.toThrow();
+    });
+
+    it('clears the handle even when destroy() throws', () => {
+        const video = /** @type {*} */ (document.createElement('video'));
+        video._bitmapSubRenderer = { destroy: () => { throw new Error('worker already gone'); } };
+
+        destroyBitmapSubtitleRenderer(video);
+
+        expect(video._bitmapSubRenderer).toBeNull();
+    });
+});
+
+// The cue layer
+
+describe("cueTextFragment()", () => {
+    /** @param {string} text */
+    const html = (text) => {
+        const box = document.createElement("div");
+        box.appendChild(cueTextFragment(text));
+
+        return box.innerHTML;
+    };
+
+    it("keeps italic, bold and underline and breaks lines", () => {
+        expect(html("<i>Who's</i> <b>there</b>?\n<u>Now</u>")).toBe("<i>Who's</i> <b>there</b>?<br><u>Now</u>");
+    });
+
+    it("drops any other tag and keeps its text", () => {
+        expect(html("<v Anna>Hello</v> <c.yellow>you</c> <font color=\"red\">there</font>")).toBe("Hello you there");
+    });
+
+    it("never turns a cue into an element it did not allow", () => {
+        const box = document.createElement("div");
+        box.appendChild(cueTextFragment("<img src=x onerror=alert(1)>&lt;script&gt;"));
+
+        expect(box.querySelector("img, script")).toBeNull();
+        expect(box.textContent).toBe("<script>");
+    });
+
+    it("closes an open tag with the cue and ignores a stray closing tag", () => {
+        expect(html("</b><i>open")).toBe("<i>open</i>");
+    });
+});
+
+describe("activeCueText()", () => {
+    const cues = [{start: 1, end: 3, text: "One"}, {start: 2, end: 4, text: "Two"}, {start: 5, end: 6, text: "Three"}];
+
+    it("joins the cues showing at a time and treats the end as exclusive", () => {
+        expect(activeCueText(cues, 2.5)).toBe("One\nTwo");
+        expect(activeCueText(cues, 3)).toBe("Two");
+        expect(activeCueText(cues, 4.5)).toBe("");
+    });
+});
+
+describe("assertShowableSubtitles()", () => {
+    it("accepts one track per renderer and two text tracks at different positions", () => {
+        expect(() => assertShowableSubtitles([])).not.toThrow();
+        expect(() => assertShowableSubtitles([
+            {kind: "text", text: "WEBVTT", position: "top"},
+            {kind: "text", text: "WEBVTT"},
+        ])).not.toThrow();
+        expect(() => assertShowableSubtitles([
+            {kind: "ass", text: "[Script Info]"},
+            {kind: "text", text: "WEBVTT", position: "top"},
+        ])).not.toThrow();
+        expect(() => assertShowableSubtitles([
+            {kind: "text", url: "/a.vtt"},
+            {kind: "text", url: "/b.vtt", position: "top"},
+        ])).not.toThrow();
+    });
+
+    it("refuses a third track", () => {
+        expect(() => assertShowableSubtitles([
+            {kind: "text", text: ""}, {kind: "text", text: "", position: "top"}, {kind: "text", text: ""},
+        ])).toThrow("at most two");
+    });
+
+    it("refuses two tracks for one renderer or one position", () => {
+        expect(() => assertShowableSubtitles([{kind: "ass", url: "/a.ass"}, {kind: "text", url: "/b.vtt"}]))
+            .toThrow("Only one");
+        expect(() => assertShowableSubtitles([{kind: "text", url: "/a.vtt"}, {kind: "text", text: "WEBVTT"}]))
+            .toThrow("different positions");
+    });
+
+    it("refuses a track with nothing to read", () => {
+        expect(() => assertShowableSubtitles([{kind: "text"}])).toThrow("needs a URL");
+        expect(() => assertShowableSubtitles([{kind: "ass"}])).toThrow("URL or its text");
+        expect(() => assertShowableSubtitles([{kind: "burn"}])).toThrow("stream index");
+    });
+});
+
+// The mount
+
+/**
+ * A stand-in for shaka that records what each player loaded, selected and destroyed, with no
+ * UI build, so the mount falls back to native controls.
+ */
+function installFakeShaka() {
+    const players = [];
+    globalThis.shaka = {
+        polyfill: {installAll: () => undefined},
+        util: {Error: {Severity: {CRITICAL: 2}, Category: {NETWORK: 1}}},
+        Player: class {
+            static isBrowserSupported() {
+                return true;
+            }
+
+            constructor() {
+                this.loads = [];
+                this.textTracks = [];
+                this.selected = [];
+                this.destroyed = false;
+                players.push(this);
+            }
+
+            attach(video) {
+                this.video = video;
+                return Promise.resolve();
+            }
+
+            configure() {
+            }
+
+            addEventListener() {
+            }
+
+            load(url, start, mime) {
+                this.loads.push({url, start, mime});
+                return Promise.resolve();
+            }
+
+            unload() {
+                this.textTracks = [];
+                return Promise.resolve();
+            }
+
+            destroy() {
+                this.destroyed = true;
+            }
+
+            addTextTrackAsync(url, language, kind, mime, codec, label) {
+                this.textTracks.push({url, language, label});
+                return Promise.resolve();
+            }
+
+            getTextTracks() {
+                return this.textTracks;
+            }
+
+            selectTextTrack(track) {
+                this.selected.push(track);
+            }
+        },
+    };
+
+    return players;
+}
+
+/** @returns {string[]} */
+const beaconUrls = () => vi.mocked(postFormBeacon).mock.calls.map(([url]) => String(url));
+
+/** @param {*} player the fake shaka player @returns {string|null} */
+const sessionOf = (player) => new URL(player.loads[0].url, "http://localhost").searchParams.get("sid");
+
+describe("mountVideoPlayer()", () => {
+    /** @type {ReturnType<typeof installFakeShaka>} */
+    let players;
+
+    beforeEach(() => {
+        document.body.innerHTML = "";
+        players = installFakeShaka();
+        // Every probe answers that the encode is ready.
+        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ok: true, json: () => Promise.resolve({}), text: () => Promise.resolve("")})));
+        vi.mocked(postFormBeacon).mockClear();
+        vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+        vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
+        vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        delete globalThis.shaka;
+        delete globalThis.JASSubModule;
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    /** @returns {HTMLElement} */
+    const newHost = () => {
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+
+        return host;
+    };
+
+    it("plays a file the browser decodes from its serve URL, with no HLS session", async () => {
+        const host = newHost();
+
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/ui/files/7/serve", canDirectPlay: true});
+        await mounted.ready;
+
+        expect(host.querySelector(".preview-player-wrap .preview-shaka-host video.preview-video")).toBe(mounted.video);
+        expect(players[0].loads).toEqual([{url: "/ui/files/7/serve", start: 0, mime: undefined}]);
+        mounted.destroy();
+        expect(beaconUrls()).toEqual([]);
+        expect(host.querySelector(".preview-player-wrap")).toBeNull();
+        expect(players[0].destroyed).toBe(true);
+    });
+
+    /** A file with no library row plays converted through the route of its own kind. */
+    it("addresses every HLS request through the file base it is given", async () => {
+        const mounted = mountVideoPlayer(newHost(), {
+            mediaFileId: null, fileBase: "/ui/staged/3/outputs/1", serveUrl: "/ui/staged/3/outputs/1/serve", canDirectPlay: false,
+        });
+        await mounted.ready;
+
+        expect(String(vi.mocked(fetch).mock.calls[0][0])).toMatch(/^\/ui\/staged\/3\/outputs\/1\/hls\/0\/probe\?sid=/);
+        expect(players[0].loads[0].url).toMatch(/^\/ui\/staged\/3\/outputs\/1\/hls\/0\/playlist\.m3u8\?sid=/);
+        mounted.destroy();
+        expect(beaconUrls()).toHaveLength(1);
+        expect(beaconUrls()[0]).toMatch(/^\/ui\/staged\/3\/outputs\/1\/hls\/0\/stop\?sid=/);
+    });
+
+    it("probes the encode before handing its playlist to shaka", async () => {
+        const mounted = mountVideoPlayer(newHost(), {
+            mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false, videoCodecParam: "&vcodec=h264", audioIndex: 2, startSeconds: 30,
+        });
+        await mounted.ready;
+
+        const probe = String(vi.mocked(fetch).mock.calls[0][0]);
+        expect(probe).toMatch(/^\/ui\/files\/7\/hls\/2\/probe\?sid=[a-z0-9]+-1&_csrf=test-csrf&vcodec=h264$/);
+        expect(players[0].loads[0].url).toMatch(/^\/ui\/files\/7\/hls\/2\/playlist\.m3u8\?sid=[a-z0-9]+-1&_csrf=test-csrf&vcodec=h264$/);
+        expect(players[0].loads[0].start).toBe(30);
+        expect(players[0].loads[0].mime).toBe("application/vnd.apple.mpegurl");
+        mounted.destroy();
+    });
+
+    /**
+     * Every address that starts ffmpeg carries the page's token, the native fallback's too, so
+     * a page on another site that names one starts nothing. A served file needs none.
+     */
+    it("puts the page's token on every address that transcodes, and none on a served file", async () => {
+        delete globalThis.shaka;
+        const native = mountVideoPlayer(newHost(), {mediaFileId: 9, serveUrl: "/ui/files/9/serve", canDirectPlay: false});
+        await native.ready;
+        expect(new URL(native.video.src, "http://localhost").searchParams.get("_csrf")).toBe("test-csrf");
+        native.destroy();
+
+        const served = mountVideoPlayer(newHost(), {mediaFileId: 9, serveUrl: "/ui/files/9/serve", canDirectPlay: true});
+        await served.ready;
+        expect(served.video.getAttribute("src")).toBe("/ui/files/9/serve");
+        served.destroy();
+    });
+
+    /**
+     * Each player owns its sessions, so tearing one down stops exactly its own and a second
+     * player on the same file keeps playing.
+     */
+    it("tears down two players in one document with no session left running", async () => {
+        const first = newHost();
+        const second = newHost();
+
+        const a = mountVideoPlayer(first, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        const b = mountVideoPlayer(second, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await Promise.all([a.ready, b.ready]);
+        const [sidA, sidB] = [sessionOf(players[0]), sessionOf(players[1])];
+        expect(sidA).not.toBe(sidB);
+
+        a.destroy();
+        expect(beaconUrls()).toEqual([`/ui/files/7/hls/0/stop?sid=${sidA}`]);
+        expect(second.querySelector("video")).not.toBeNull();
+
+        b.destroy();
+        a.destroy();
+        expect(beaconUrls()).toEqual([`/ui/files/7/hls/0/stop?sid=${sidA}`, `/ui/files/7/hls/0/stop?sid=${sidB}`]);
+        expect(document.querySelectorAll(".preview-player-wrap")).toHaveLength(0);
+        expect(players.every((player) => player.destroyed)).toBe(true);
+    });
+
+    it("stops the sessions of the players still mounted when the page goes away", async () => {
+        const gone = mountVideoPlayer(newHost(), {mediaFileId: 3, serveUrl: "/serve", canDirectPlay: false});
+        const live = mountVideoPlayer(newHost(), {mediaFileId: 4, serveUrl: "/serve", canDirectPlay: false});
+        await Promise.all([gone.ready, live.ready]);
+        gone.destroy();
+        vi.mocked(postFormBeacon).mockClear();
+
+        window.dispatchEvent(new Event("pagehide"));
+
+        expect(beaconUrls()).toHaveLength(1);
+        expect(beaconUrls()[0]).toMatch(/^\/ui\/files\/4\/hls\/0\/stop\?sid=/);
+        live.destroy();
+        expect(beaconUrls()).toHaveLength(1);
+    });
+
+    it("builds nothing when it is destroyed while the runtime loads", async () => {
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        mounted.destroy();
+        await mounted.ready;
+
+        expect(players).toHaveLength(0);
+        expect(beaconUrls()).toEqual([]);
+    });
+
+    it("switches the audio stream and stops the stream it left", async () => {
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+        const firstSid = sessionOf(players[0]);
+
+        await mounted.setAudio(1);
+
+        expect(beaconUrls()).toEqual([`/ui/files/7/hls/0/stop?sid=${firstSid}`]);
+        expect(players[0].loads[1].url).toMatch(/^\/ui\/files\/7\/hls\/1\/playlist\.m3u8\?sid=/);
+        mounted.destroy();
+    });
+
+    it("draws a text track through shaka when it is given by URL", async () => {
+        const mounted = mountVideoPlayer(newHost(), {
+            mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true,
+            subtitles: [{kind: "text", url: "/ui/files/9/subtitle-vtt", language: "en", label: "English"}],
+        });
+        await mounted.ready;
+
+        expect(players[0].textTracks).toEqual([{url: new URL("/ui/files/9/subtitle-vtt", window.location.href).href, language: "en", label: "English"}]);
+        expect(players[0].selected.at(-1)).toBe(players[0].textTracks[0]);
+
+        await mounted.setSubtitles([]);
+        expect(players[0].selected.at(-1)).toBeNull();
+        mounted.destroy();
+    });
+
+    /** A preview's After text reaches the player with no file behind it, and can change. */
+    it("draws text given as VTT at the bottom and the top, and replaces it", async () => {
+        const host = newHost();
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+        let now = 12;
+        Object.defineProperty(mounted.video, "currentTime", {
+            configurable: true,
+            get: () => now,
+            set: (value) => {
+                now = value;
+            },
+        });
+
+        await mounted.setSubtitles([
+            {kind: "text", text: "WEBVTT\n\n00:00:10.000 --> 00:00:14.000\n<i>Who's there?</i>"},
+            {kind: "text", text: "1\n00:00:11,000 --> 00:00:13,000\n[door creaks]", position: "top"},
+        ]);
+
+        const bottom = /** @type {HTMLElement} */ (host.querySelector(".preview-subtitle-overlay:not(.preview-subtitle-overlay--top)"));
+        const top = /** @type {HTMLElement} */ (host.querySelector(".preview-subtitle-overlay--top"));
+        expect(bottom.innerHTML).toBe("<i>Who's there?</i>");
+        expect(bottom.hidden).toBe(false);
+        expect(top.textContent).toBe("[door creaks]");
+
+        mounted.seek(13.5);
+        mounted.video.dispatchEvent(new Event("seeked"));
+        expect(top.hidden).toBe(true);
+        expect(bottom.textContent).toBe("Who's there?");
+
+        await mounted.setSubtitles([{kind: "text", text: "WEBVTT\n\n00:00:13.000 --> 00:00:15.000\nAfter"}]);
+        expect(bottom.textContent).toBe("After");
+        expect(top.hidden).toBe(true);
+        expect(players[0].selected.at(-1)).toBeNull();
+        mounted.destroy();
+    });
+
+    it("reports the playhead to a listener until it unsubscribes", async () => {
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+        const times = [];
+        const stop = mounted.onTimeUpdate((time) => times.push(time));
+
+        mounted.video.dispatchEvent(new Event("timeupdate"));
+        stop();
+        mounted.video.dispatchEvent(new Event("timeupdate"));
+
+        expect(times).toEqual([mounted.currentTime()]);
+        mounted.destroy();
+    });
+
+    it("hands an ASS script given as text to JASSUB", async () => {
+        const options = [];
+        globalThis.JASSubModule = {
+            default: class {
+                constructor(opts) {
+                    options.push(opts);
+                    this._canvas = null;
+                    this.ready = Promise.resolve();
+                }
+
+                destroy() {
+                    return Promise.resolve();
+                }
+            },
+        };
+        const mounted = mountVideoPlayer(newHost(), {
+            mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles: [{kind: "ass", text: "[Script Info]"}],
+        });
+        await mounted.ready;
+
+        expect(options).toHaveLength(1);
+        expect(options[0].subContent).toBe("[Script Info]");
+        expect(options[0].subUrl).toBeUndefined();
+        expect(options[0].workerUrl).toBe("/assets/js/jassub-worker-bundle.js");
+        mounted.destroy();
+    });
+
+    it("loads every file of JASSUB at the address the layout published, so no two versions mix", async () => {
+        const options = [];
+        globalThis.JASSubModule = {
+            default: class {
+                constructor(opts) {
+                    options.push(opts);
+                    this._canvas = null;
+                    this.ready = Promise.resolve();
+                }
+
+                destroy() {
+                    return Promise.resolve();
+                }
+            },
+        };
+        const before = window.mediaUiBootstrap;
+        const jassub = {workerUrl: "/w?v=1", wasmUrl: "/a?v=2", wasmWorkerUrl: "/b?v=3", modernWasmUrl: "/c?v=4", modernWasmWorkerUrl: "/d?v=5", fontUrl: "/f?v=6"};
+        window.mediaUiBootstrap = {...before, playerAssets: {styles: [], scripts: [], jassub}};
+        const mounted = mountVideoPlayer(newHost(), {
+            mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles: [{kind: "ass", text: "[Script Info]"}],
+        });
+        await mounted.ready;
+        window.mediaUiBootstrap = before;
+
+        const {fontUrl, ...files} = jassub;
+        expect(options[0]).toMatchObject(files);
+        expect(options[0].availableFonts).toEqual({"liberation sans": fontUrl});
+        mounted.destroy();
+    });
+
+    it("gives up a live edit the renderer refuses, so the caller mounts the text again", async () => {
+        globalThis.JASSubModule = {
+            default: class {
+                constructor() {
+                    this._canvas = null;
+                    this.ready = Promise.resolve();
+                    this.renderer = {setTrack: () => Promise.reject(new Error("not a valid track"))};
+                }
+
+                resize() {
+                    return Promise.resolve();
+                }
+
+                destroy() {
+                    return Promise.resolve();
+                }
+            },
+        };
+        const mounted = mountVideoPlayer(newHost(), {
+            mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles: [{kind: "ass", text: "[Script Info]"}],
+        });
+        await mounted.ready;
+
+        await expect(mounted.replaceAssText("[Script Info]\n; ")).resolves.toBe(false);
+        mounted.destroy();
+    });
+
+    it("reloads the stream with a burned-in track and reports it", async () => {
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true});
+        await mounted.ready;
+
+        await mounted.setSubtitles([{kind: "burn", trackIndex: 3, profile: "preview"}]);
+
+        expect(players[0].loads[1].url).toMatch(/^\/ui\/files\/7\/hls\/0\/playlist\.m3u8\?sid=[a-z0-9]+-1&_csrf=test-csrf&sub=3&burn=preview$/);
+        expect(mounted.subtitleState()).toEqual({burnTrack: 3, burnProfile: "preview", bitmapActive: false, bitmapError: ""});
+
+        await mounted.setSubtitles([]);
+        expect(players[0].loads[2].url).toBe("/serve");
+        expect(beaconUrls()).toHaveLength(1);
+        expect(beaconUrls()[0]).toMatch(/&sub=3&burn=preview$/);
+        expect(mounted.subtitleState().burnTrack).toBeNull();
+        mounted.destroy();
+    });
+
+    it.each([
+        ["the stream's own refusal", {ok: false, error: {code: "transcode_failed", message: "Transcode timed out."}}, "Transcode timed out."],
+        ["a token the page could not renew", {ok: false, error: "This request could not be verified.", code: "csrf"}, "This request could not be verified."],
+        ["an answer that gives no reason", {}, "Transcode failed (HTTP 503)"],
+    ])("shows why the stream failed rather than throwing: %s", async (_name, body, message) => {
+        vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ok: false, status: 503, json: () => Promise.resolve(body)})));
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const host = newHost();
+
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+
+        expect(host.querySelector(".empty-state--error")?.textContent).toContain(message);
+        mounted.destroy();
+    });
+
+    it("asks for the playlist with the token the probe renewed", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => {
+            vi.mocked(csrfToken).mockReturnValue("renewed");
+            return {ok: true, json: async () => ({}), text: async () => ""};
+        }));
+
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+
+        expect(new URL(players[0].loads[0].url, "http://localhost").searchParams.get("_csrf")).toBe("renewed");
+        mounted.destroy();
+        vi.mocked(csrfToken).mockReturnValue("test-csrf");
+    });
+});

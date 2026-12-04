@@ -1,0 +1,71 @@
+{
+    "stats": {
+        "totalMutantsCount": 4,
+        "killedCount": 3,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 0,
+        "escapedCount": 1,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 75,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 75
+    },
+    "escaped": [
+        {
+            "mutator": {
+                "mutatorName": "LogicalOr",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "|| second",
+                "originalFilePath": "/tree/src/Demo/SrtLine.php",
+                "originalStartLine": 333
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        if ($a || $b || $c) {\n+        if ($a || $b && $c) {\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\n...                                                                 3 / 3 (100%)\n\nTime: 00:00.003, Memory: 26.00 MB\n\nOK (3 tests, 9 assertions)"
+        }
+    ],
+    "timeouted": [],
+    "killed": [
+        {
+            "mutator": {
+                "mutatorName": "LogicalOr",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "&& first",
+                "originalFilePath": "/tree/src/Demo/SrtLine.php",
+                "originalStartLine": 333
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        if ($a || $b || $c) {\n+        if ($a && $b || $c) {\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nFFF                                                                 3 / 3 (100%)\n\nTime: 00:00.041, Memory: 28.00 MB\n\nTests: 3, Assertions: 3, Failures: 3."
+        },
+        {
+            "mutator": {
+                "mutatorName": "IncrementInteger",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "$limit = 2;",
+                "originalFilePath": "/tree/src/Demo/ConsoleReportPrinter.php",
+                "originalStartLine": 140
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        $limit = 1;\n+        $limit = 2;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nFFF                                                                 3 / 3 (100%)\n\nTime: 00:00.041, Memory: 28.00 MB\n\nTests: 3, Assertions: 3, Failures: 3."
+        },
+        {
+            "mutator": {
+                "mutatorName": "Decrement",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "--$depth;",
+                "originalFilePath": "/tree/src/Demo/SplitLines.php",
+                "originalStartLine": 77
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        ++$depth;\n+        --$depth;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.7\n\nFFF                                                                 3 / 3 (100%)\n\nTime: 00:00.041, Memory: 28.00 MB\n\nTests: 3, Assertions: 3, Failures: 3."
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

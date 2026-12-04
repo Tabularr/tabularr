@@ -1,0 +1,126 @@
+/* The search field: a box holding a magnifier and a search input, where typing finds or
+   filters.
+
+   `App\Web\Presenters\SearchField` and `app/search-field` draw every one: a `.search-field`
+   box holding the `.search-field-icon` and the `.search-field-input`, and an optional
+   `.search-field-addon` after the input for a filter that narrows the same search. The box
+   draws the border and the focus ring, so an addon reads as part of one control. The input
+   fills the box, and the icon lets clicks through, so a click anywhere in the box focuses
+   the field.
+
+   The default is 34px and goes where the field is the surface's main control or sits
+   beside default-size controls. `.search-field--sm` is 28px and goes in every toolbar,
+   panel and popover where the field filters a list beside compact controls. The input is
+   240px wide, and `.search-field--fill` takes the width of its row. */
+
+.search-field {
+    position: relative;
+    display: inline-flex;
+    align-items: stretch;
+    height: var(--ctl-height);
+    min-width: 0;
+    background: var(--ctl-bg);
+    border: 1px solid var(--ctl-border);
+    border-radius: var(--ctl-radius);
+    font-size: var(--ctl-font-size);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+/* `display: inline-flex` above beats the UA `[hidden] { display: none }` rule. */
+.search-field[hidden] {
+    display: none;
+}
+
+.search-field:focus-within {
+    border-color: var(--ctl-focus-border);
+    box-shadow: 0 0 0 2px var(--ctl-focus-ring);
+}
+
+.search-field-icon {
+    position: absolute;
+    top: 50%;
+    left: var(--ctl-padding-x);
+    color: var(--ctl-placeholder);
+    font-size: var(--text-sm);
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+/* The left padding is the icon's inset, its width and the same inset again. */
+.search-field-input {
+    flex: 1 1 auto;
+    width: 240px;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0 var(--ctl-padding-x) 0 calc(var(--ctl-padding-x) * 2 + 14px);
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    color: var(--ctl-text);
+    font-family: inherit;
+    font-size: inherit;
+    outline: none;
+}
+
+.search-field-input::placeholder {
+    color: var(--ctl-placeholder);
+}
+
+.search-field-input:disabled {
+    cursor: not-allowed;
+}
+
+.search-field-addon {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    border-left: 1px solid var(--ctl-border);
+}
+
+/* A flat combobox in the addon drops its own box and shares the field's frame. */
+.search-field-addon > .combobox--flat,
+.search-field-addon > .combobox--flat:hover {
+    height: auto;
+    border: 0;
+    border-radius: 0 var(--ctl-radius) var(--ctl-radius) 0;
+    background: transparent;
+    padding: 0 var(--space-3) 0 var(--space-5);
+}
+
+/* A trigger inside the addon that opens a menu of filters, such as the staged files run
+   filter. It fills the addon and draws no box of its own. */
+.search-field-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-5);
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.search-field--sm {
+    height: var(--ctl-height-sm);
+    font-size: var(--ctl-font-size-compact);
+}
+
+.search-field--sm > .search-field-icon {
+    left: var(--ctl-padding-x-compact);
+    font-size: var(--text-caption);
+}
+
+.search-field--sm > .search-field-input {
+    padding: 0 var(--ctl-padding-x-compact) 0 calc(var(--ctl-padding-x-compact) * 2 + 12px);
+}
+
+.search-field--fill {
+    display: flex;
+    width: 100%;
+}
+
+.search-field--fill > .search-field-input {
+    width: auto;
+}

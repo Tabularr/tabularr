@@ -1,0 +1,431 @@
+{
+    "product": "plex",
+    "case": "section-items-page-1",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "Page one of a section walk, asked for at the production page size. totalSize is the SECTION total, not the page size, and the walk loop condition depends on that and on X-Plex-Container-Start moving.",
+    "trimmed": {
+        "/MediaContainer/Metadata": 300,
+        "/MediaContainer/Metadata/0/Image": 4,
+        "/MediaContainer/Metadata/2/Image": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/sections/11/all?type=1&includeGuids=1&X-Plex-Container-Start=0&X-Plex-Container-Size=300",
+        "query": {
+            "type": "1",
+            "includeGuids": "1",
+            "X-Plex-Container-Start": "0",
+            "X-Plex-Container-Size": "300"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:05 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 300,
+                "totalSize": 938,
+                "offset": 0,
+                "allowSync": true,
+                "art": "/:/resources/movie-fanart.jpg",
+                "identifier": "com.plexapp.plugins.library",
+                "librarySectionID": 11,
+                "librarySectionTitle": "Tybxc Ckntro",
+                "librarySectionUUID": "a3d8a69e-c6f3-bdf3-6346-5c2a9c45295a",
+                "mediaTagPrefix": "/system/bundle/media/flags/",
+                "mediaTagVersion": 1786540085,
+                "thumb": "/:/resources/movie.png",
+                "title1": "Tybxc Ckntro",
+                "title2": "Ucs Cifyv Blrsyu",
+                "viewGroup": "movie",
+                "viewMode": 65592,
+                "Metadata": [
+                    {
+                        "ratingKey": "8523",
+                        "key": "/library/metadata/8523",
+                        "guid": "plex://tfrsj/3aa61fba4eed0bfdfc25bfcb",
+                        "slug": "5-ldrflqzfclt-frc-schizi",
+                        "studio": "NnUnm Xoil Tcxry",
+                        "type": "movie",
+                        "title": "5 Ftaczsyhwea vaw Idcxhq",
+                        "originalTitle": "かあ1石た山かか川木",
+                        "contentRating": "PG",
+                        "contentRatingAge": 10,
+                        "summary": "Ekjv pz nsiom ghiyxlaxxwcmyf gzkekjvt, Snsiom ghiyx axx cmyfv zk kjv pzsn io mghiy laxxwcm, vgzk kjvtpzsnsi, mgh yxlaxxw, yfvgz ekjvtpzsnsi mmg iyxlaxxwcmyfvg kekjvtpz ns ommg iyx axxwcmyf gzkekj tp snsi.",
+                        "audienceRating": 7.4,
+                        "viewOffset": 603000,
+                        "skipCount": 2,
+                        "lastViewedAt": 1705965227,
+                        "year": 2007,
+                        "tagline": "Dv qcje wupxy mrag Q vdyk iu epb vrq jeuwu?",
+                        "thumb": "/library/metadata/8523/thumb/1784809200",
+                        "art": "/library/metadata/8523/art/1784809200",
+                        "duration": 3765780,
+                        "originallyAvailableAt": "2007-03-03",
+                        "addedAt": 1554331184,
+                        "updatedAt": 1784809200,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "Media": [
+                            {
+                                "id": 2249945,
+                                "duration": 3765780,
+                                "bitrate": 2123,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 6,
+                                "audioCodec": "aac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "audioProfile": "lc",
+                                "videoProfile": "main 10",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 3369389,
+                                        "key": "/library/parts/3369389/1739518026/file.mkv",
+                                        "duration": 3765780,
+                                        "file": "/fixtures/media/Videos/Rtyuq/3 Vjchpirzokm sge Vulvln (2007) {tmdb-10960}/6 Phckidanwyr nlc Ssbssu (2007) {tmdb-10960} {imdb-tt1047088} [ULk3][WEBDL-1080p][AAC 5.1][ZC+IU][10bit][x265].mkv",
+                                        "size": 999555739,
+                                        "audioProfile": "lc",
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main 10"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "5 Ftaczsyhwea vaw Idcxhq",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/8523/thumb/1784809200"
+                            },
+                            {
+                                "alt": "5 Ftaczsyhwea vaw Idcxhq",
+                                "type": "background",
+                                "url": "/library/metadata/8523/art/1784809200"
+                            },
+                            {
+                                "alt": "5 Ftaczsyhwea vaw Idcxhq",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/8523/clearLogo/1784809200"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "361c52",
+                            "topRight": "2b1448",
+                            "bottomRight": "120728",
+                            "bottomLeft": "0d0b27"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt1047088"
+                            },
+                            {
+                                "id": "tmdb://10960"
+                            },
+                            {
+                                "id": "tvdb://9854"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Drama"
+                            },
+                            {
+                                "tag": "Anime"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Rjspms Ptnudmn"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Rjspms Ptnudmn"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Pgfqq Frxbydqqc"
+                            },
+                            {
+                                "tag": "Isgcqce Eehcaw"
+                            },
+                            {
+                                "tag": "Vadljh Qydsrpld"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "1321956",
+                        "key": "/library/metadata/1321956",
+                        "guid": "plex://tfrsj/def2450fcac7ecc5fd2e85be",
+                        "slug": "615-rn-mdqkmc",
+                        "studio": "Ucltvubdzj F.P",
+                        "type": "movie",
+                        "title": "500 Xs:Aachte",
+                        "originalTitle": "044 LJ:FRTKLC",
+                        "contentRating": "TV-14",
+                        "summary": "Sim qmsd ajh codeb, zbfxurnf hglsim qms qajhtcodeb qzbfxurnfgh lsim qm dqajhtco eb qzb xurnfg gl im qmsdq jhtco ebjq bf \"Rnf Hglsi.\" Msdqa htcod bj zbfxu nfghgls, jq's qa ht ode jqzbfxu nf hgls mj--sdqajhtc de jq.",
+                        "audienceRating": 5.8,
+                        "year": 2012,
+                        "tagline": "W vndgyhl mxq-ti weyv, qhjplavdhw!",
+                        "thumb": "/library/metadata/1321956/thumb/1784809261",
+                        "art": "/library/metadata/1321956/art/1784809261",
+                        "duration": 6206784,
+                        "originallyAvailableAt": "2012-10-27",
+                        "addedAt": 1706631442,
+                        "updatedAt": 1784809261,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "chapterSource": "media",
+                        "primaryExtraKey": "/library/metadata/1321958",
+                        "Media": [
+                            {
+                                "id": 2249946,
+                                "duration": 6206784,
+                                "bitrate": 8298,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 6,
+                                "audioCodec": "flac",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "videoProfile": "main 10",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 3369390,
+                                        "key": "/library/parts/3369390/1739518026/file.mkv",
+                                        "duration": 6206784,
+                                        "file": "/fixtures/media/Videos/Rtyuq/038 DnNcezbi (2012) {tmdb-508864}/114 KtXkjvav (2012) {tmdb-508864} {imdb-tt0703274} [FMk6][Bluray-1080p][FLAC 5.1][UL+MK][10bit][x265] -kjvav.mkv",
+                                        "size": 6438305038,
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main 10"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "500 Xs:Aachte",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1321956/thumb/1784809261"
+                            },
+                            {
+                                "alt": "500 Xs:Aachte",
+                                "type": "background",
+                                "url": "/library/metadata/1321956/art/1784809261"
+                            },
+                            {
+                                "alt": "500 Xs:Aachte",
+                                "type": "backgroundSquare",
+                                "url": "/library/metadata/1321956/squareArt/1784809261"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "5c0201",
+                            "topRight": "75100e",
+                            "bottomRight": "532703",
+                            "bottomLeft": "781f1c"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt0703274"
+                            },
+                            {
+                                "id": "tmdb://508864"
+                            },
+                            {
+                                "id": "tvdb://81267"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Science Fiction"
+                            },
+                            {
+                                "tag": "Animation"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Naaec Ekdxcers"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Naaec Ekdxcers"
+                            },
+                            {
+                                "tag": "Rkdrwjy Rugqpnliot"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Kddfhq Rphujj"
+                            },
+                            {
+                                "tag": "Kzbrps Gaghfnxm"
+                            },
+                            {
+                                "tag": "Izkzuzq Ihi"
+                            }
+                        ]
+                    },
+                    {
+                        "ratingKey": "1643394",
+                        "key": "/library/metadata/1643394",
+                        "guid": "plex://tfrsj/1beb412e940b8f1f8638337e",
+                        "slug": "758-jjkwgk-2025",
+                        "studio": "Cign Wjovaw",
+                        "type": "movie",
+                        "title": "892 MQAWBC",
+                        "originalTitle": "あ石石石なわ",
+                        "contentRating": "Not Rated",
+                        "contentRatingAge": 8,
+                        "summary": "Ta hex ubshklinzlo tmjht mr wastt fhexi bsh linzl, tmj tcmrwwa ttafh xiu shkl nzlow mjhtcmr wast afhexiubs klinz ow mjhtc. Ww sttafhe iub hklinzlow mjhtcmrww, ttaf exiu shklinzl wtmj tc rwwas tafhe iu shkl nzlowt jhtcm wwastt. He iubshkl nzlowt jhtcm wwast afhexiub, klinzlow, jht mrw astta he iubshkl nzl wtmjhtcmrw.",
+                        "audienceRating": 7.6,
+                        "year": 2025,
+                        "tagline": "Sjsk vtb jarresup.",
+                        "thumb": "/library/metadata/1643394/thumb/1784809345",
+                        "art": "/library/metadata/1643394/art/1784809345",
+                        "duration": 6431552,
+                        "originallyAvailableAt": "2025-09-19",
+                        "addedAt": 1767111938,
+                        "updatedAt": 1784809345,
+                        "audienceRatingImage": "imdb://image.rating",
+                        "Media": [
+                            {
+                                "id": 2703123,
+                                "duration": 6431552,
+                                "bitrate": 4121,
+                                "width": 1920,
+                                "height": 1080,
+                                "aspectRatio": 1.78,
+                                "audioChannels": 6,
+                                "audioCodec": "eac3",
+                                "videoCodec": "hevc",
+                                "videoResolution": "1080",
+                                "container": "mkv",
+                                "videoFrameRate": "24p",
+                                "videoProfile": "main",
+                                "hasVoiceActivity": false,
+                                "Part": [
+                                    {
+                                        "id": 3824598,
+                                        "key": "/library/parts/3824598/1767321565/file.mkv",
+                                        "duration": 6431552,
+                                        "file": "/fixtures/media/Videos/Rtyuq/481 XACDOF (2025) {tmdb-7622052}/466 TVFYPG (2025) {tmdb-7622052} {imdb-tt04168748} [ZE][WEBDL-1080p][EAC3 5.1][PI+ZJ][8bit][x265] -otvfyp.mkv",
+                                        "size": 3313228644,
+                                        "container": "mkv",
+                                        "indexes": "sd",
+                                        "videoProfile": "main"
+                                    }
+                                ]
+                            }
+                        ],
+                        "Image": [
+                            {
+                                "alt": "892 MQAWBC",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1643394/thumb/1784809345"
+                            },
+                            {
+                                "alt": "892 MQAWBC",
+                                "type": "background",
+                                "url": "/library/metadata/1643394/art/1784809345"
+                            },
+                            {
+                                "alt": "892 MQAWBC",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/1643394/clearLogo/1784809345"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "570e08",
+                            "topRight": "7e3832",
+                            "bottomRight": "122f47",
+                            "bottomLeft": "a82420"
+                        },
+                        "Guid": [
+                            {
+                                "id": "imdb://tt04168748"
+                            },
+                            {
+                                "id": "tmdb://7622052"
+                            },
+                            {
+                                "id": "tvdb://501810"
+                            }
+                        ],
+                        "Genre": [
+                            {
+                                "tag": "Animation"
+                            },
+                            {
+                                "tag": "Drama"
+                            }
+                        ],
+                        "Country": [
+                            {
+                                "tag": "Japan"
+                            },
+                            {
+                                "tag": "United States of America"
+                            }
+                        ],
+                        "Director": [
+                            {
+                                "tag": "Vhnrm Macapnda"
+                            }
+                        ],
+                        "Writer": [
+                            {
+                                "tag": "Uujt"
+                            },
+                            {
+                                "tag": "Sotqcifp Hjua"
+                            }
+                        ],
+                        "Role": [
+                            {
+                                "tag": "Hqvg Jcegbhjwo"
+                            },
+                            {
+                                "tag": "Pggug Rblzcbne"
+                            },
+                            {
+                                "tag": "Ipmg Udhxni"
+                            }
+                        ]
+                    }
+                ]
+            }
+        }
+    }
+}

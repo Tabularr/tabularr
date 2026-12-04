@@ -1,0 +1,45 @@
+/* The Task presets settings page adds its preset rows. */
+
+/* The preset cell keeps a floor, because a long Used by list would otherwise leave the
+   name the width of an ellipsis. */
+.settings-page .data-table .task-presets-preset {
+    min-width: 260px;
+}
+
+/* The preset name reads as the row's title. */
+.task-presets-name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+}
+
+/* The lock before a built-in preset's name. */
+.task-presets-lock {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+.task-presets-actions-combo {
+    display: inline-flex;
+}
+
+/* The Import Preset dialog's preview: the preset table, then what the import leaves out. */
+.task-presets-import-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.task-presets-import-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 0;
+    padding-left: var(--space-5);
+}
+
+/* One option of the preview, which wraps because a list such as release groups runs past
+   the dialog. */
+.task-presets-import-option {
+    display: block;
+    overflow-wrap: anywhere;
+}

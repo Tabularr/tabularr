@@ -1,0 +1,71 @@
+{
+    "stats": {
+        "totalMutantsCount": 4,
+        "killedCount": 3,
+        "killedByStaticAnalysisCount": 0,
+        "notCoveredCount": 0,
+        "escapedCount": 1,
+        "errorCount": 0,
+        "syntaxErrorCount": 0,
+        "skippedCount": 0,
+        "ignoredCount": 0,
+        "timeOutCount": 0,
+        "msi": 75,
+        "mutationCodeCoverage": 100,
+        "coveredCodeMsi": 75
+    },
+    "escaped": [
+        {
+            "mutator": {
+                "mutatorName": "IncrementInteger",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "$this->MERGE_MAX_GAP = 2001;",
+                "originalFilePath": "/tree/src/Demo/SubFixerOptions.php",
+                "originalStartLine": 150
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        $this->MERGE_MIN_CHAR_REMOVE_BREAK = 20;\n+        $this->MERGE_MIN_CHAR_REMOVE_BREAK = 21;\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.10\nConfiguration: /tree/phpunitConfiguration.aaa.infection.xml\n\n.....                                                               5 / 5 (100%)\n\nTime: 00:00.004, Memory: 26.00 MB\n\nOK (5 tests, 12 assertions)"
+        }
+    ],
+    "timeouted": [],
+    "killed": [
+        {
+            "mutator": {
+                "mutatorName": "IncrementInteger",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "$this->MERGE_MAX_GAP = 2001;",
+                "originalFilePath": "/tree/src/Demo/SubFixerOptions.php",
+                "originalStartLine": 147
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n\n         $this->MERGE_OVER_CHAR_PER_SEC = 20;\n         $this->MERGE_OVER_CHAR_PER_SEC_FORCE = 35;\n-        $this->MERGE_MAX_GAP = 2000; // ms\n+        $this->MERGE_MAX_GAP = 2001; // ms\n         $this->MERGE_MIN_CHAR_REMOVE_BREAK = 20;\n         $this->MERGE_MAX_CHAR_REMOVE_BREAK = 50;\n         $this->MERGE_FORCE_CHAR_PER_SEC_DIFF = 10;",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.10\nConfiguration: /tree/var/local/infection/tmp/infection/phpunitConfiguration.5b817bfcb90795e1804a02d52e2877a1.infection.xml\n\n...............................................................  63 / 358 ( 17%)\n............................................................... 126 / 358 ( 35%)\n............................................................... 189 / 358 ( 52%)\n............................................................... 252 / 358 ( 70%)\n............................................................... 315 / 358 ( 87%)\n...........................................                     358 / 358 (100%)"
+        },
+        {
+            "mutator": {
+                "mutatorName": "TrueValue",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "$value = false;",
+                "originalFilePath": "/tree/src/Demo/SubFixerArgvParser.php",
+                "originalStartLine": 105
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n             } elseif ($value === 'false') {\n                 $value = false;\n             } elseif ($value === 'yes') {\n-                $value = true;\n+                $value = false;\n             } elseif ($value === 'no') {\n                 $value = false;\n             }",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.10\nConfiguration: /tree/var/local/infection/tmp/infection/phpunitConfiguration.7be1a8d9c72623700f4825bb4c817435.infection.xml\n\nF                                                                   1 / 1 (100%)"
+        },
+        {
+            "mutator": {
+                "mutatorName": "DecrementInteger",
+                "originalSourceCode": "// original",
+                "mutatedSourceCode": "$this->MERGE_MAX_GAP = 1999;",
+                "originalFilePath": "/tree/src/Demo/SubFixerOptions.php",
+                "originalStartLine": 148
+            },
+            "diff": "--- Original\n+++ New\n@@ @@\n-        $this->MERGE_MAX_GAP = 2000; // ms\n+        $this->MERGE_MAX_GAP = 1999; // ms\n",
+            "processOutput": "PHPUnit 13.3.2 by Sebastian Bergmann and contributors.\n\nRuntime:       PHP 8.5.10\nConfiguration: /tree/phpunitConfiguration.ccc.infection.xml\n\n...............................................................  63 / 358 ( 17%)\n............................................................... 126 / 358 ( 35%)\n............................................................... 189 / 358 ( 52%)"
+        }
+    ],
+    "killedByStaticAnalysis": [],
+    "errored": [],
+    "syntaxErrors": [],
+    "uncovered": [],
+    "ignored": []
+}

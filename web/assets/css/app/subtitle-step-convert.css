@@ -1,0 +1,116 @@
+/* Edit Subtitles, step 2's Convert panel: the sample cue that stands in for the video until it
+   plays, and the options. The video's size and place are subtitle-step-layout.css's, and the
+   file bar, the kinds and the diff are subtitle-step.css's. */
+
+/* The sample frame: one cue on a 1080p canvas, scaled to the frame's height */
+
+.sm-cv-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--video-frame-top), var(--black));
+    container-type: size;
+}
+
+/* The player comes first in the markup, so a shown player hides the sample after it. */
+.sm-cv-player:not([hidden]) + .sm-cv-frame {
+    display: none;
+}
+
+.sm-cv-play {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+}
+
+.sm-cv-sides {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+}
+
+.sm-cv-tag {
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+}
+
+.sm-cv-cue {
+    position: absolute;
+    right: 4%;
+    bottom: 7%;
+    left: 4%;
+    color: var(--white);
+    font-family: Arial, sans-serif;
+    font-size: calc(52 * 100cqh / 1080);
+    line-height: 1.2;
+    text-align: center;
+    text-shadow: 1px 1px var(--space-1) var(--black),
+    -1px -1px var(--space-1) var(--black),
+    1px -1px var(--space-1) var(--black),
+    -1px 1px var(--space-1) var(--black);
+}
+
+.sm-cv-cue.is-top {
+    top: 7%;
+    bottom: auto;
+}
+
+.sm-cv-cue.is-italic {
+    font-style: italic;
+}
+
+.sm-cv-cue.is-styled {
+    bottom: calc(var(--cv-margin, 40) * 100cqh / 1080);
+    color: var(--cv-color, var(--white));
+    font-family: var(--cv-font, Arial), sans-serif;
+    font-size: calc(var(--cv-size, 52) * 100cqh / 1080);
+    -webkit-text-stroke: calc(var(--cv-outline, 2.5) * 200cqh / 1080) var(--black);
+    paint-order: stroke fill;
+    text-shadow: calc(var(--cv-shadow, 1) * 100cqh / 1080) calc(var(--cv-shadow, 1) * 100cqh / 1080) 0 var(--video-frame-shadow);
+}
+
+.sm-cv-cue.is-styled.is-top {
+    top: calc(var(--cv-margin, 40) * 100cqh / 1080);
+    bottom: auto;
+}
+
+.sm-vl-frame[data-side-shown="before"] [data-side-show="after"],
+.sm-vl-frame[data-side-shown="after"] [data-side-show="before"] {
+    display: none;
+}
+
+.sm-cv-summary {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--text-xs);
+}
+
+/* The options on the right */
+
+.sm-cv-og {
+    margin-bottom: var(--space-3);
+    color: var(--text-muted);
+    font-size: var(--text-micro);
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+}
+
+.sm-cv-orow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
+    font-size: var(--text-sm);
+}
+
+.sm-step-options.sm-cv-fields {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border-bottom: 0;
+    background: none;
+}

@@ -1,0 +1,581 @@
+/* The Connections settings page: what its table and priority list add to the shell
+   vocabulary, the connection editor's secret field and the path mapping editor. The
+   table is a data table with group rows and the brand mark is the shell's
+   (settings-shell.css). */
+
+/* The identity cell: the mark, then the name over the type. The cell takes
+   its content's width, capped, so the address column beside it gets what is left. */
+.connections-list-identity {
+    width: 1%;
+    white-space: nowrap;
+}
+
+.connection-identity {
+    display: flex;
+    gap: var(--space-5);
+    align-items: center;
+    min-width: 0;
+}
+
+.connection-identity-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+    max-width: 180px;
+}
+
+.connection-row-name {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-emphasis);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.connection-row-name:hover {
+    color: var(--accent-text);
+}
+
+.connection-identity-type {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+}
+
+/* The address cell: the API URL over the browser URL, each on one clipped line. The
+   URL keeps a floor, set on the span because auto table layout ignores a cell's
+   `min-width` but honors its content's, so the fill column's zero maximum cannot let
+   the Bound to column take the slack. Bound to fits its content. */
+.connections-list-address > .connection-address {
+    min-width: 220px;
+}
+
+
+.connection-address-web {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+    font-size: var(--text-caption);
+}
+
+
+/* Bound to wraps inside a narrow column, so the address beside it keeps its floor at the
+   design width. */
+.connections-list-bound {
+    width: 1%;
+    min-width: 96px;
+}
+
+/* A subtitle manager's cell lists the connections it follows one to a line, and a name never
+   breaks, so "Radarr Main" does not read as two words on two lines. */
+.connections-list-follows {
+    display: flex;
+    flex-direction: column;
+}
+
+.connections-list-follows__name {
+    white-space: nowrap;
+}
+
+/* The mappings count opens the editor. */
+.connection-mappings-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.connection-mappings-link:hover {
+    color: var(--accent-text);
+}
+
+/* The line under the Scan Requests choice of a server that misses changes, whose tooltip says
+   the rest. Below the width where Bound To leaves, it wraps to two lines, so its column leaves
+   the address room, and the address needs no floor. */
+@media (width < 1200px) {
+    .connection-update-note {
+        display: block;
+        width: 15ch;
+        margin-inline: auto;
+        white-space: normal;
+    }
+
+    .connections-list-address > .connection-address {
+        min-width: 0;
+    }
+}
+
+.connection-rank {
+    color: var(--accent-text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+}
+
+/* The number opens Metadata Priority, so it takes the stronger accent on hover, as a link does. */
+.connection-rank:hover {
+    color: var(--accent-text-emphasis);
+}
+
+
+/* The row kebab is quiet at rest and full on a row hover and while its menu is open. */
+.connection-actions-combo {
+    display: inline-flex;
+    vertical-align: middle;
+}
+
+/* Metadata priority list
+   A ranked list, highest first. Rank / mark / text / move-buttons on one grid so every
+   row's columns line up regardless of how long a description wraps. The inset is the
+   data table's card gutter, carried by each row rather than the list, so the row
+   rules run to the card's edges as a table's do. A row is as tall as a `data-table--lg` row. */
+.metadata-priority-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.metadata-priority-row {
+    display: grid;
+    grid-template-columns: 22px 28px minmax(12rem, 1fr) auto;
+    align-items: center;
+    gap: var(--space-6);
+    min-height: var(--list-row-height);
+    padding: var(--list-row-padding) var(--space-10);
+}
+
+.metadata-priority-row + .metadata-priority-row {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* The line between a field's sources and the ones it does not use. */
+.metadata-priority-unused {
+    padding: var(--space-2) var(--space-10);
+    border-top: 1px solid var(--border-muted);
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    background: var(--bg-surface);
+}
+
+/* The Not Used line shows only while a source stands under it, so a field that uses every
+   source draws no empty strip. Moving the last used source down puts it under the line, which
+   shows again. */
+.metadata-priority-unused:last-child {
+    display: none;
+}
+
+.metadata-priority-row--unused {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* A source in an open field names itself on one line, so its row is a one-line row. */
+.metadata-priority-list--field > .metadata-priority-row {
+    min-height: var(--list-row-height-one-line);
+    padding-block: var(--list-row-padding-one-line);
+}
+
+.metadata-priority-row--unused [data-metadata-rank] {
+    visibility: hidden;
+}
+
+.metadata-priority-row--unused .metadata-priority-name {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.metadata-priority-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.metadata-priority-name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.metadata-priority-desc {
+    font-size: var(--text-label);
+    color: var(--text);
+    line-height: 1.45;
+}
+
+.metadata-priority-move {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.metadata-priority-list.is-saving {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* The field orders: one folded row per field. Its summary is a chevron, the field's name over
+   why it has an order of its own, and the order itself at the end. Its body is the main list's
+   rows without their descriptions. */
+.metadata-priority-field + .metadata-priority-field > .metadata-priority-field-summary {
+    border-top: 1px solid var(--border-muted);
+}
+
+.metadata-priority-field-summary {
+    display: grid;
+    grid-template-columns: 22px minmax(12rem, 1fr) minmax(0, auto);
+    align-items: center;
+    gap: var(--space-6);
+    min-height: var(--list-row-height);
+    padding: var(--list-row-padding) var(--space-10);
+    list-style: none;
+    cursor: pointer;
+}
+
+.metadata-priority-field-summary::-webkit-details-marker {
+    display: none;
+}
+
+.metadata-priority-field-summary:hover {
+    background: var(--bg-hover);
+}
+
+.metadata-priority-field-summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.metadata-priority-field-chevron {
+    justify-self: center;
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    transition: transform 0.15s;
+}
+
+.metadata-priority-field[open] .metadata-priority-field-chevron {
+    transform: rotate(90deg);
+}
+
+.metadata-priority-field-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.metadata-priority-field-order {
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    text-align: end;
+}
+
+/* What an open field's order waits on, above its sources. */
+.metadata-priority-field-note {
+    margin: 0;
+    padding: var(--space-6) var(--space-10) 0;
+    font-size: var(--text-label);
+    color: var(--text-muted);
+}
+
+.metadata-priority-field[open] > .metadata-priority-field-summary {
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.metadata-priority-field-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding: var(--space-4) var(--space-10) var(--space-6);
+}
+
+@media (width < 960px) {
+    .metadata-priority-row {
+        /* Floored, not minmax(0, 1fr): a zero-floor track collapses to 0px when an
+           ancestor is narrower than its content, and the descriptions here then wrap to
+           roughly one word per line. The floor makes the row overflow its parent instead,
+           which is visible and recoverable. */
+        grid-template-columns: 22px 28px minmax(8rem, 1fr) auto;
+    }
+
+    .metadata-priority-field-summary {
+        grid-template-columns: 22px minmax(8rem, 1fr) minmax(0, 40%);
+    }
+}
+
+/* The connection editor's label-left form layout is the shared `.modal-form-grid`
+   and `.modal-form-row` recipe in modals.css. The tag dialogs adopted it, so it
+   stopped being a connections-page concern. Only the grouped secret control below is
+   specific to this editor. */
+
+/* The API-key input and eye button form one grouped control, matching the
+   reveal treatment on Settings > API. */
+/* "Remove the stored key" sits inside the field's help line and reads as part of the
+   sentence before it, so it is a link rather than a second button beside the input. */
+.connection-secret-clear {
+    padding: 0;
+    color: var(--ctl-danger-text);
+    font: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.connection-secret-clear:hover {
+    text-decoration: none;
+}
+
+/* The library paths step a new media server's dialog goes on to: one choice card per
+   library path, in a column, because a path is too long to share a line with another. */
+.connection-library-paths {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+/* The Scan Requests label names the service, as in Jellyfin Scan Requests, so the label column
+   holds the longest of them on one line. */
+.connection-modal-content {
+    --modal-form-key-width: 140px;
+}
+
+/* The dialog is 786px wide, so the balanced form's description column is 376px and its control
+   column 348px. The control column is as narrow as it can be while a whole 32-character API key
+   and the eye button beside it, 347px, and an IPv6 address stay on one line, and the description
+   column keeps the Scan Requests option lines to three lines each. */
+.modal-content.connection-modal-content {
+    width: min(92vw, 786px);
+}
+
+.connection-modal-content .modal-form-grid--balanced {
+    --modal-form-key-width: minmax(0, 1.08fr);
+}
+
+/* The finder above the kind picker: what answered on this computer or a host the user named. */
+.connection-finder {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--border);
+}
+
+.connection-finder__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.connection-finder__title {
+    margin: 0;
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.connection-finder__host {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.connection-finder__host .control {
+    width: 220px;
+}
+
+.connection-finder__results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--space-2);
+}
+
+.connection-finder__results:empty {
+    display: none;
+}
+
+.connection-finder__service {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.connection-finder__service:hover,
+.connection-sign-in__address:hover {
+    border-color: var(--border-hover);
+    background: var(--bg-hover);
+}
+
+.connection-finder__service:focus-visible,
+.connection-sign-in__address:focus-visible {
+    outline: 2px solid var(--ctl-focus-border);
+    outline-offset: 1px;
+}
+
+.connection-finder__text {
+    display: grid;
+    min-width: 0;
+}
+
+/* A found service reads like a kind card: its name, then its address and version at the
+   size of the card's line. Both wrap, so a long server name or version is never cut. */
+.connection-finder__name {
+    color: var(--text-emphasis);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.connection-finder__detail {
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+/* The chosen service's sign-in, in an Account row of the dialog. */
+.connection-sign-in {
+    display: grid;
+    /* The row's control stacks its children at their own width, so the block stretches to the
+       width of the fields above it, and the username and the password keep their width as
+       buttons come and go under them. */
+    align-self: stretch;
+    gap: var(--space-2);
+    min-width: 0;
+    margin-top: var(--space-2);
+}
+
+.connection-sign-in__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+/* A Jellyfin or Emby administrator's username and password, side by side above the buttons. */
+.connection-sign-in__password {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+}
+
+.connection-sign-in__field {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+/* Each field fills its half of the row, because a password field is as wide as twenty letters by
+   default, 197px, and pushed past the dialog's edge once the control column is 348px. */
+.connection-sign-in__field > .control {
+    width: 100%;
+}
+
+.connection-sign-in__label {
+    color: var(--ctl-label-color);
+    font-size: var(--ctl-label-size);
+}
+
+.connection-sign-in__code-value {
+    font-size: var(--text-base);
+    letter-spacing: 0.08em;
+}
+
+.connection-sign-in__servers {
+    display: grid;
+    gap: var(--space-3);
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+/* One server: its name, then each address it answers at as a one-line choice. */
+.connection-sign-in__server {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.connection-sign-in__server-name {
+    overflow: hidden;
+    color: var(--text-emphasis);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.connection-sign-in__address {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--text-caption);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.connection-sign-in__address[aria-pressed="true"] {
+    border-color: var(--accent);
+}
+
+.connection-sign-in__address-where {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.connection-sign-in__address-kind {
+    flex: none;
+    margin-left: auto;
+    color: var(--text-muted);
+}
+
+/* Their own `display` outranks the UA's bare `[hidden]`, so a hidden one says so again. */
+.connection-finder[hidden],
+.connection-sign-in[hidden],
+.connection-sign-in__password[hidden],
+.connection-sign-in__servers[hidden] {
+    display: none;
+}
+
+/* Recent Requests starts closed until Show Recent Requests opens it. The settings shell's block row
+   sets its display under `.settings-page .card`, so the closed row says so under the same parts. */
+.settings-page .card .plex-provider-requests[hidden] {
+    display: none;
+}
+
+/* The Tabularr Metadata Provider's status rows load after the address row above them, and a row that
+   ends its container draws no line of its own. */
+.connections-provider-status:not(:empty) {
+    border-top: 1px solid var(--border-muted);
+}
+
+/* The Library column of the Add to Plex dialog takes half of the table and wraps a long name onto a
+   second line, so that a library is never cut short and the Agent column keeps its own room. */
+.plex-provider-library-name {
+    width: 50%;
+    overflow-wrap: anywhere;
+}

@@ -1,0 +1,34 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Config\Deployment;
+
+use App\Config\AppDataRoot;
+use App\Config\Config;
+
+/**
+ * The port the running server serves, which is the one its rendered Caddyfile names.
+ *
+ * A person changes `server.port` in config.json, and the server moves to it only when a start or
+ * a reload renders the Caddyfile again, so between the edit and the restart config.json names a
+ * port nothing serves yet. Whatever asks this server on its own port, such as the live updates
+ * Tabularr publishes to its hub, the probes that release idle workers' memory, and the rules that
+ * recognize a browser on this computer and refuse a request to Tabularr's own port, reads the port
+ * here. The file is read at each call, because a reload renders it again while the process runs,
+ * and it is a few lines long. Without a Caddyfile, as under a development server that runs PHP's
+ * own, or with one that names no port, the setting is the answer.
+ */
+final class ServedPort
+{
+    private function __construct() {}
+
+    /** The port the server serves now, or `server.port` when no rendered Caddyfile names one. */
+    public static function of(Config $config): int
+    {
+        $rendered = @file_get_contents(AppDataRoot::caddyfilePath());
+        $port = is_string($rendered) ? CaddyfileRenderer::servedPort($rendered) : null;
+
+        return $port ?? $config->fileSettingInt('server.port');
+    }
+}

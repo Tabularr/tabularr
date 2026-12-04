@@ -1,0 +1,145 @@
+{
+    "product": "thetvdb",
+    "case": "episodes-alternate",
+    "product_version": "4",
+    "recorded_at": "2026-11-14T16:48:20+00:00",
+    "why": "A named alternate season type answers its own season and episode numbers for the same episodes.",
+    "trimmed": {
+        "/data/nameTranslations": 13,
+        "/data/overviewTranslations": 11,
+        "/data/aliases": 5,
+        "/data/episodes": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://thetvdb.fixture/series/404602/episodes/alternate/eng?page=0",
+        "query": {
+            "page": "0"
+        }
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json; charset=UTF-8",
+            "date": "Sat, 14 Nov 2026 16:48:16 GMT"
+        },
+        "body": {
+            "status": "success",
+            "data": {
+                "id": 404602,
+                "name": "Why Didn't They Ask Evans?",
+                "slug": "294733-prl-xsclh-hixo-dtw-zeoln",
+                "image": "https://artworks.thetvdb.com/banners/v4/series/404602/posters/62b9e2c9e6a2b.jpg",
+                "nameTranslations": [
+                    "eng",
+                    "rus",
+                    "spa"
+                ],
+                "overviewTranslations": [
+                    "eng",
+                    "spa",
+                    "fra"
+                ],
+                "aliases": [
+                    {
+                        "language": "deu",
+                        "name": "Ein Schritt ins Leere"
+                    },
+                    {
+                        "language": "deu",
+                        "name": "Warum haben sie nicht Evans gefragt"
+                    },
+                    {
+                        "language": "eng",
+                        "name": "Agatha Christie's Why Didn't They Ask Evans"
+                    }
+                ],
+                "firstAired": "2022-04-12",
+                "lastAired": "2022-04-12",
+                "nextAired": "",
+                "score": 14550,
+                "status": {
+                    "id": 2,
+                    "name": "Ended",
+                    "recordType": "series",
+                    "keepUpdated": false
+                },
+                "originalCountry": "gbr",
+                "originalLanguage": "eng",
+                "defaultSeasonType": 1,
+                "isOrderRandomized": false,
+                "lastUpdated": "2026-11-14 04:04:14",
+                "averageRuntime": 58,
+                "episodes": [
+                    {
+                        "id": 10748646,
+                        "seriesId": 404602,
+                        "name": "Episode 1",
+                        "aired": null,
+                        "runtime": null,
+                        "nameTranslations": null,
+                        "overview": "Oafhx Tofev wwjppvbik e dydnh qwo fh sto evdwwj pv i Verdy nhuqw afh stofev wwj pvbikve dydnh qwoafhxs.",
+                        "overviewTranslations": null,
+                        "image": "/banners/v4/episode/10748646/screencap/67c94af3ea9cf.jpg",
+                        "imageType": 11,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 1,
+                        "absoluteNumber": 0,
+                        "seasonNumber": 1,
+                        "lastUpdated": "2026-08-20 06:02:34",
+                        "finaleType": null
+                    },
+                    {
+                        "id": 10748647,
+                        "seriesId": 404602,
+                        "name": "Episode 2",
+                        "aired": null,
+                        "runtime": null,
+                        "nameTranslations": null,
+                        "overview": "Cxcwznvyr w jwitgovpra lytdnjth cxcwznv rm wjwitgov raflyt, Jthbc cwz Vyrmwwj itgov r flyt nj hbcxcwznvyr.",
+                        "overviewTranslations": null,
+                        "image": "/banners/v4/episode/10748647/screencap/67c94b1a280dc.jpg",
+                        "imageType": 11,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 2,
+                        "absoluteNumber": 0,
+                        "seasonNumber": 1,
+                        "lastUpdated": "2026-08-20 06:03:01",
+                        "finaleType": null
+                    },
+                    {
+                        "id": 10748648,
+                        "seriesId": 404602,
+                        "name": "Episode 3",
+                        "aired": null,
+                        "runtime": null,
+                        "nameTranslations": null,
+                        "overview": "Pue tlidcvx emuueig pbhi nu kd kpu ytlidcvx emuu Ig. Bhien Rkdukpuey li cvx emuueigtpb ienurkd.",
+                        "overviewTranslations": null,
+                        "image": "/banners/v4/episode/10748648/screencap/67c94b418c32f.jpg",
+                        "imageType": 11,
+                        "isMovie": 0,
+                        "seasons": null,
+                        "number": 3,
+                        "absoluteNumber": 0,
+                        "seasonNumber": 1,
+                        "lastUpdated": "2026-08-20 06:03:18",
+                        "finaleType": null
+                    }
+                ],
+                "overview": "Rbvvk lhzzsed ek aoo Wsplg zabjr, Vvkxl Zzsed ekwaoocwsp geza j rbvvkxlh zse kekwa ocw plg zab rrb vkxlh. Sed ekwaoocws lgez bjrrb vkx \"Zzs dkek'a ocws lge Abjrr?\"",
+                "year": "2022"
+            },
+            "links": {
+                "prev": null,
+                "self": "http://thetvdb.fixture/series/404602/episodes/alternate/eng?page=0",
+                "next": null,
+                "total_items": 4,
+                "page_size": 500
+            }
+        }
+    }
+}

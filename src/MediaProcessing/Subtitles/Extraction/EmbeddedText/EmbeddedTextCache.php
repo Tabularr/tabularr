@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
+
+use App\Config\SettingsRegistry;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\ResultHandler;
+
+/**
+ * Answers a request for a video's embedded subtitle tracks without making it wait on a
+ * demux.
+ *
+ * A finished extraction is served from disk. Otherwise the answer is pending and an
+ * extraction runs in a detached worker, which publishes its end on
+ * {@see \App\Realtime\Mercure\MercureTopics::embeddedText()}. A request that finds an
+ * extraction running or just started joins it rather than starting another.
+ */
+final class EmbeddedTextCache
+{
+    public function __construct(
+        private readonly EmbeddedTextStore              $store,
+        private readonly EmbeddedTextExtractionLauncher $launcher,
+        private readonly ResultHandler                  $resultHandler,
+        private readonly LoggerInterface                $logger,
+    ) {}
+
+    /** Where the video's tracks stand, starting an extraction when none is ready or running. */
+    public function lookup(int $mediaFileId, string $videoPath): EmbeddedTextLookup
+    {
+        $key = EmbeddedTextKey::forFile($mediaFileId, $videoPath);
+        if ($key === null) {
+            $this->logger->warning('Embedded text lookup cannot stat media_file_id=' . $mediaFileId . ' path=' . $videoPath, LogCategory::forClass(self::class));
+
+            return EmbeddedTextLookup::failed(null, 'The video cannot be read.');
+        }
+
+        $manifest = $this->store->readManifest($key, $problem);
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
+        if ($manifest !== null) {
+            $this->store->markUsed($key);
+
+            return EmbeddedTextLookup::ready($manifest);
+        }
+
+        if ($this->store->isExtractionRunning($key)) {
+            return EmbeddedTextLookup::pending($key);
+        }
+
+        $now = time();
+        $failure = $this->store->readFailure($key, $problem);
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
+        if ($failure !== null && $now - $failure['failed_at'] < SettingsRegistry::EMBEDDED_TEXT_FAILURE_RETRY_SECONDS) {
+            return EmbeddedTextLookup::failed($key, $failure['reason']);
+        }
+
+        $request = $this->store->readRequest($key, $problem);
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
+        if ($request !== null && $now - $request['requested_at'] < SettingsRegistry::EMBEDDED_TEXT_START_GRACE_SECONDS) {
+            return EmbeddedTextLookup::pending($key);
+        }
+
+        return $this->start($key, $videoPath);
+    }
+
+    /**
+     * The video's tracks when an extraction of the video as it is now has finished, or null.
+     * It never starts an extraction, so a caller can ask about many videos at once.
+     */
+    public function ready(int $mediaFileId, string $videoPath): ?EmbeddedTextManifest
+    {
+        $key = EmbeddedTextKey::forFile($mediaFileId, $videoPath);
+
+        if ($key === null) {
+            return null;
+        }
+        $manifest = $this->store->readManifest($key, $problem);
+        if ($problem !== null) {
+            $this->logger->debug($problem, LogCategory::forClass(self::class));
+        }
+        return $manifest;
+    }
+
+    /** The absolute path of a track file the manifest names. */
+    public function trackPath(EmbeddedTextManifest $manifest, EmbeddedTextTrack $track): string
+    {
+        return $this->store->trackPath($manifest->key, $track);
+    }
+
+    /** The absolute path of a timing track's kept PGS stream, or null when none was kept. */
+    public function imagePath(EmbeddedTextManifest $manifest, EmbeddedTextTrack $track): ?string
+    {
+        return $this->store->imagePath($manifest->key, $track);
+    }
+
+    private function start(EmbeddedTextKey $key, string $videoPath): EmbeddedTextLookup
+    {
+        $requestWrite = $this->store->writeRequest($key, $videoPath)->log($this->resultHandler, __METHOD__);
+        if ($requestWrite->isFailure()) {
+            $this->logger->error('Cannot write the embedded text request under ' . $this->store->entryDirectory($key), LogCategory::forClass(self::class));
+
+            return EmbeddedTextLookup::failed($key, 'The subtitle cache cannot be written.');
+        }
+
+        $launched = $this->launcher->launch($key)->log($this->resultHandler, __METHOD__);
+        if ($launched->isFailure()) {
+            $reason = 'The subtitle extraction could not start.';
+            $this->store->recordFailure($key, $reason)->log($this->resultHandler, __METHOD__);
+
+            return EmbeddedTextLookup::failed($key, $reason);
+        }
+
+        return EmbeddedTextLookup::pending($key);
+    }
+}

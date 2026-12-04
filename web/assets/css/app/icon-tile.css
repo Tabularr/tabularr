@@ -1,0 +1,85 @@
+/* The icon tile: a glyph centered in a tinted square that heads a section, a pane or a
+   player, or stands for a kind of media.
+
+   The default is the 40px tile of a pane header. `--xs` is the 22px tile inside a line of
+   text, `--sm` the 28px tile of a section head or a list row, and `--lg` the 52px tile of a
+   player. A tile takes the accent. `--warning` takes the warning tone, `--neutral` is a muted
+   bordered tile for a kind the app does not know, and `--empty` is a dashed outline for a
+   group with no color. `--tone` tints the tile from `--icon-tile-tone`, a color that is
+   data, and stays muted while none is set. `is-live` breathes the edge while what the tile
+   stands for is playing. */
+
+.icon-tile {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-xl);
+    background: var(--accent-bg);
+    color: var(--accent-icon);
+    font-size: var(--text-md);
+}
+
+.icon-tile--xs {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-caption);
+}
+
+.icon-tile--sm {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+}
+
+.icon-tile--lg {
+    width: 52px;
+    height: 52px;
+}
+
+.icon-tile--warning {
+    background: var(--warning-bg);
+    color: var(--warning-icon);
+}
+
+.icon-tile--neutral {
+    border-color: var(--border);
+    background: var(--bg-main);
+    color: var(--text-muted);
+}
+
+.icon-tile--tone {
+    background: color-mix(in oklab, var(--icon-tile-tone, transparent) 15%, transparent);
+    color: var(--icon-tile-tone, var(--text-muted));
+}
+
+.icon-tile--empty {
+    border: 1px dashed var(--border-emphasis);
+    background: transparent;
+    color: var(--text-muted);
+}
+
+.icon-tile.is-live {
+    animation: icon-tile-live 2.4s ease-in-out infinite;
+}
+
+@keyframes icon-tile-live {
+    0%, 100% {
+        border-color: var(--accent-border-muted);
+    }
+
+    50% {
+        border-color: var(--accent-border);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .icon-tile.is-live {
+        animation: none;
+    }
+}

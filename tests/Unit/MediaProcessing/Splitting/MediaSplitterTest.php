@@ -1,0 +1,304 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaProcessing\Splitting;
+
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Splitting\MediaSplitter;
+use App\MediaProcessing\Splitting\SplitOptions;
+use App\MediaProcessing\Splitting\SplitPartWriter;
+use App\MediaProcessing\Splitting\SplitSegment;
+use App\MediaProcessing\Splitting\SplitSegmentNamer;
+use App\MediaProcessing\Splitting\SplitSource;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Files\FailsReads;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\OutputTempPaths;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\ToolPaths;
+
+/**
+ * The cut against a scripted ffmpeg that writes segments the way the segment muxer does:
+ * every part lands in the output temp directory under its episode's temp name, and a cut
+ * that cannot produce every part leaves nothing behind.
+ */
+final class MediaSplitterTest extends TestCase
+{
+    use FailsReads;
+    use CreatesTemporaryDirectories;
+
+    private const array EPISODES = [
+        ['season' => 'S01', 'number' => 'E01', 'title' => 'Pilot', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],
+        ['season' => 'S01', 'number' => 'E02', 'title' => 'Second', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],
+    ];
+
+    private string $dir;
+    private string $tmp;
+
+    protected function setUp(): void
+    {
+        $this->dir = $this->createTemporaryDirectory('media-splitter');
+        $this->tmp = $this->dir . '/.tmp';
+        mkdir($this->tmp);
+    }
+
+    public function testEachEpisodeIsCutToATempFileWithItsStartAndLength(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+
+        $result = $this->splitter($this->ffmpegWriting(2))->cut($source, [0.0, 1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        /** @var list<SplitSegment> $segments */
+        $segments = $result->getValue();
+        $namer = new SplitSegmentNamer();
+        self::assertCount(2, $segments);
+        self::assertSame($this->dir . '/' . $namer->epToString(self::EPISODES[0]) . '.mkv', $segments[0]->finalPath);
+        self::assertSame($this->dir . '/' . $namer->epToString(self::EPISODES[1]) . '.mkv', $segments[1]->finalPath);
+        self::assertSame([0.0, 1351.0], [$segments[0]->startSeconds, $segments[1]->startSeconds], 'with no segment list, starts are the floored cuts ffmpeg was given');
+        self::assertSame([1351.0, 1349.0], [$segments[0]->lengthSeconds, $segments[1]->lengthSeconds]);
+
+        self::assertSame('segment 0', file_get_contents($segments[0]->tempPath));
+        self::assertSame('segment 1', file_get_contents($segments[1]->tempPath));
+        self::assertSame($this->tmp, dirname($segments[0]->tempPath));
+        self::assertFileDoesNotExist($segments[0]->finalPath, 'nothing is installed by the cut');
+        self::assertFileExists($source);
+        self::assertSame([basename($segments[0]->tempPath), basename($segments[1]->tempPath)], $this->tmpFiles(), 'no muxer-named segment is left over');
+    }
+
+    /**
+     * A stream copy starts a part on the keyframe after its cut, so each part takes its start
+     * and end from the segment list rather than from the cut, and the list does not outlive
+     * the cut.
+     */
+    public function testEachPartTakesItsStartAndEndFromTheSegmentList(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $runner = $this->ffmpegWriting(2, segmentList: [
+            'Show - S01E01-E02_000.mkv,0.000000,1353.420000',
+            '"Show, the - S01E01-E02_001.mkv",1353.420000,2700.040000',
+        ]);
+
+        $result = $this->splitter($runner)->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        /** @var list<SplitSegment> $segments */
+        $segments = $result->getValue();
+        self::assertSame([0.0, 1353.42], [$segments[0]->startSeconds, $segments[1]->startSeconds]);
+        self::assertSame([1353.42, 1346.62], [$segments[0]->lengthSeconds, round($segments[1]->lengthSeconds, 2)]);
+        self::assertSame([basename($segments[0]->tempPath), basename($segments[1]->tempPath)], $this->tmpFiles(), 'the segment list is deleted');
+    }
+
+    public function testAMissingSegmentDiscardsEveryPartAndSplitsNothing(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+
+        $result = $this->splitter($this->ffmpegWriting(1))->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('ffmpeg wrote no segment for', $result->getMessage());
+        self::assertSame([], $this->tmpFiles(), 'the part that was written is deleted too');
+        self::assertFileExists($source);
+    }
+
+    public function testAFailedFfmpegLeavesNothingBehind(): void
+    {
+        $source = $this->source('Show - S01E01-E02.mkv');
+
+        $result = $this->splitter($this->ffmpegWriting(1, fails: true))->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Splitting failed', $result->getMessage());
+        self::assertSame([], $this->tmpFiles());
+    }
+
+    public function testAPercentSignInThePathReachesTheMuxerDoubled(): void
+    {
+        $source = $this->source('Show 100% - S01E01-E02.mkv');
+        $template = null;
+
+        $result = $this->splitter($this->ffmpegWriting(2, $template))->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertIsString($template);
+        self::assertStringContainsString('Show 100%% - S01E01-E02', $template);
+        self::assertCount(2, $this->tmpFiles());
+    }
+
+    public function testAMissingSourceIsNotCut(): void
+    {
+        $result = $this->splitter($this->ffmpegWriting(2))->cut($this->dir . '/absent.mkv', [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([], $this->tmpFiles());
+    }
+
+    public function testARefusedPartStartsNoCommandAndAllocatesNoTempFile(): void
+    {
+        $runner = self::createMock(CommandRunner::class);
+        $runner->expects(self::never())->method('run');
+        $episodes = self::EPISODES;
+        $episodes[1]['title'] = str_repeat('Title', 60);
+        $source = $this->source('Show - S01E01-E02.mkv');
+        $result = $this->splitter($runner, \Tests\Support\Config\FixedLongNameConfig::policy('refuse'))->cut($source, [100.0], $episodes, 200.0, new SplitOptions());
+        self::assertTrue($result->isFailure());
+        self::assertSame([], $this->tmpFiles());
+        self::assertSame('original', file_get_contents($source));
+    }
+
+    public function testLongSplitPartNamesFitBeforeTheCommandRuns(): void
+    {
+        $episodes = self::EPISODES;
+        $episodes[0]['title'] = str_repeat('Title', 60);
+        $result = $this->splitter($this->ffmpegWriting(2))->cut($this->source('Show - S01E01-E02.mkv'), [100.0], $episodes, 200.0, new SplitOptions());
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $segments = $result->getValue();
+        self::assertStringContainsString('...', $segments[0]->finalPath);
+        self::assertStringContainsString('S01E01', $segments[0]->finalPath);
+        self::assertLessThanOrEqual(245, strlen(basename($segments[0]->finalPath)));
+        self::assertFileExists($segments[0]->tempPath);
+        self::assertFileDoesNotExist($segments[0]->finalPath);
+    }
+
+    /** A part the second pass wrote is the episode's, and the muxer's own file goes. */
+    public function testAPartWrittenAgainTakesThePlaceOfTheSegment(): void
+    {
+        $asked = [];
+        $writer = $this->secondPass(static function (string $output, float $start, float $end) use (&$asked): Result {
+            $asked[] = [$start, $end];
+            file_put_contents($output, 'with its chapters');
+
+            return Result::success();
+        });
+
+        $result = $this->splitter($this->ffmpegWriting(2), null, $writer)->cut($this->source('Show - S01E01-E02.mkv'), [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $segments = $result->getValue();
+        self::assertSame([[0.0, 1351.0], [1351.0, 2700.0]], $asked);
+        self::assertSame('with its chapters', file_get_contents($segments[1]->tempPath));
+        self::assertSame([basename($segments[0]->tempPath), basename($segments[1]->tempPath)], $this->tmpFiles(), 'no muxer-named segment is left over');
+    }
+
+    public function testAPartThatCannotBeWrittenAgainSplitsNothing(): void
+    {
+        $writer = $this->secondPass(static function (string $output, float $start): Result {
+            file_put_contents($output, 'half');
+
+            return $start > 0.0 ? Result::commandFailure('ffmpeg exit 1') : Result::success();
+        });
+        $source = $this->source('Show - S01E01-E02.mkv');
+
+        $result = $this->splitter($this->ffmpegWriting(2), null, $writer)->cut($source, [1351.7], self::EPISODES, 2700.0, new SplitOptions());
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([], $this->tmpFiles());
+        self::assertFileExists($source);
+    }
+
+    /** @param \Closure(string, float, float): Result<null> $writes */
+    private function secondPass(\Closure $writes): SplitPartWriter
+    {
+        $writer = $this->createMock(SplitPartWriter::class);
+        $writer->method('read')->willReturnCallback(
+            static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [['start' => 0.0, 'title' => 'One']], [], 0, '0', false)),
+        );
+        $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $writer->method('writePart')->willReturnCallback(
+            static fn(SplitSource $source, string $part, string $output, float $start, float $end): Result => $writes($output, $start, $end),
+        );
+        $writer->expects(self::once())->method('discard');
+
+        return $writer;
+    }
+
+    private function source(string $name): string
+    {
+        $path = $this->dir . '/' . $name;
+        file_put_contents($path, 'original');
+
+        return $path;
+    }
+
+    /** @return list<string> */
+    private function tmpFiles(): array
+    {
+        $names = array_values(array_diff(scandir($this->tmp) ?: [], ['.', '..']));
+        sort($names);
+
+        return $names;
+    }
+
+    /**
+     * A runner that writes `$count` segments to the command's output template, expanding it as
+     * the segment muxer does, and records the template it was given.
+     */
+    /**
+     * @param list<string> $segmentList the lines ffmpeg writes to `-segment_list`, none when empty
+     */
+    private function ffmpegWriting(int $count, ?string &$template = null, bool $fails = false, array $segmentList = []): CommandRunner
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('run')->willReturnCallback(
+            function (CommandLine $command) use ($count, &$template, $fails, $segmentList): Result {
+                $argv = $command->argv();
+                $template = (string) end($argv);
+                $list = array_search('-segment_list', $argv, true);
+                if ($segmentList !== [] && $list !== false) {
+                    file_put_contents((string) $argv[$list + 1], implode("\n", $segmentList) . "\n");
+                }
+                for ($i = 0; $i < $count; $i++) {
+                    $path = (string) preg_replace_callback(
+                        '/%%|%03d/',
+                        static fn(array $m): string => $m[0] === '%%' ? '%' : str_pad((string) $i, 3, '0', STR_PAD_LEFT),
+                        $template,
+                    );
+                    file_put_contents($path, 'segment ' . $i);
+                }
+
+                return $fails ? Result::commandFailure('ffmpeg exited 1') : Result::success();
+            },
+        );
+
+        return $runner;
+    }
+
+    private function splitter(CommandRunner $runner, ?\App\Core\Files\LongNamePolicy $policy = null, ?SplitPartWriter $writer = null): MediaSplitter
+    {
+        $logger = FileTransferFactory::silentLogger();
+
+        return new MediaSplitter(
+            new SplitSegmentNamer(),
+            $runner,
+            new ResultHandler($logger),
+            $logger,
+            ToolPaths::offPath(),
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::under($this->tmp),
+            namePolicy: $policy ?? \Tests\Support\Config\FixedLongNameConfig::policy(),
+            partWriter: $writer ?? \Tests\Support\SplitPartWriterFactory::plain(),
+        );
+    }
+
+    /** A segment list that cannot be read answers no start times, with the reason in the log. */
+    public function testASegmentListThatCannotBeReadIsLoggedWithTheReason(): void
+    {
+        $path = $this->createTemporaryDirectory('segment-list') . '/list.csv';
+        $this->failReads($path, "a.mkv,0,10\n");
+        $logger = new SpyLogger();
+        $splitter = (new \ReflectionClass(MediaSplitter::class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty(MediaSplitter::class, 'logger'))->setValue($splitter, $logger);
+
+        $parts = (new \ReflectionMethod(MediaSplitter::class, 'readSegmentList'))->invoke($splitter, $path);
+        $this->letReadsThrough();
+
+        self::assertSame([], $parts);
+        self::assertStringContainsString($path . ': Read of ', $logger->messagesAt(LogLevel::Warning)[0] ?? '');
+    }
+}

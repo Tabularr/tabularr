@@ -1,0 +1,254 @@
+/* The audio preview player.
+ *
+ * app/audio-player.js mounts this mp3 and flac preview player. It owns the
+ * `.aplayer-*` namespace, and preview.css keeps the surrounding modal chrome.
+ *
+ * The waveform is two identically drawn canvases stacked on top of each other,
+ * differing only in `color`. Playback progress is a clip-path on the upper one,
+ * driven by the `--aplayer-progress` custom property, so a playing track costs one
+ * property write per frame and never a repaint of the wave.
+ *
+ * The player carries no card chrome: no border, radius, background or shadow. The
+ * dialog it is mounted in draws all four, and the modal shrinks to fit the player
+ * rather than the player floating inside a video-sized modal, so a second bordered
+ * box would be one container too many. Its padding is the dialog's inner padding,
+ * which is why it lives here rather than on the mount point. */
+
+.aplayer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 100%;
+    padding: var(--space-9);
+}
+
+.aplayer-media {
+    display: none;
+}
+
+/* Header: art glyph + tags */
+
+.aplayer-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-7);
+    min-width: 0;
+}
+
+.aplayer-idents {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.aplayer-title {
+    color: var(--text-emphasis);
+    font-size: var(--text-base);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.aplayer-subtitle {
+    color: var(--text);
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.aplayer-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+
+/* Waveform scrubber */
+
+.aplayer-wave {
+    position: relative;
+    height: 76px;
+    border-radius: var(--radius-lg);
+    background: var(--bg-deeper);
+    cursor: pointer;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.aplayer-wave:focus-visible {
+    outline: none;
+    box-shadow: var(--ctl-focus-shadow);
+}
+
+.aplayer-wave-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* `color` is the paint source: the canvas 2D context cannot read a custom
+   property, but computed `color` always resolves to a concrete color, and it
+   re-resolves on a theme flip like any other inherited value. */
+.aplayer-wave-canvas--rest {
+    color: var(--text-disabled);
+}
+
+.aplayer-wave-canvas--played {
+    color: var(--accent);
+}
+
+.aplayer-wave-progress {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 calc(100% - var(--aplayer-progress, 0%)) 0 0);
+    pointer-events: none;
+}
+
+.aplayer-wave-cursor {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--aplayer-progress, 0%);
+    width: 2px;
+    margin-left: -1px;
+    background: var(--accent);
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+.aplayer-wave.is-scrubbing .aplayer-wave-cursor {
+    opacity: 1;
+}
+
+.aplayer-wave-hover {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--aplayer-hover, 0%);
+    transform: translateX(-50%);
+    padding: var(--space-1) var(--space-4);
+    border-radius: var(--radius-sm);
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-size: var(--text-micro);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.aplayer-wave-hover[hidden] {
+    display: none;
+}
+
+/* While the file downloads and decodes for its envelope, the plain track is drawn
+   and a sheen sweeps across it. The controls are live throughout, so this signals
+   only that the picture is still coming. */
+.aplayer-wave.is-analyzing::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--accent-bg) 50%, transparent 100%);
+    animation: aplayer-sheen 1.6s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes aplayer-sheen {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aplayer-wave.is-analyzing::after {
+        animation: none;
+    }
+}
+
+/* A converted stream has no file to draw a waveform from, so the box is a thin time line that
+   still seeks, filled up to where playback is. */
+.aplayer-wave--line {
+    height: 8px;
+    margin-block: var(--space-4);
+    border-radius: var(--radius-pill);
+    overflow: visible;
+}
+
+.aplayer-wave--line .aplayer-wave-canvas,
+.aplayer-wave--line .aplayer-wave-cursor {
+    display: none;
+}
+
+.aplayer-wave--line .aplayer-wave-progress {
+    border-radius: inherit;
+    background: var(--accent);
+}
+
+.aplayer-wave--line .aplayer-wave-hover {
+    top: auto;
+    bottom: calc(100% + var(--space-2));
+}
+
+/* Times */
+
+.aplayer-times {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.aplayer-time--current {
+    color: var(--text);
+}
+
+/* Transport */
+
+.aplayer-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+}
+
+.aplayer-transport {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.aplayer-volume-group {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+.aplayer-volume {
+    width: 92px;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.aplayer-rate {
+    min-width: 48px;
+}
+
+/* Error / blocked-playback line */
+
+/* At a narrow width the transport controls wrap rather than overflow. `flex-wrap`
+   engages only once the row runs out of room. */
+@media (width < 960px) {
+    .aplayer-controls {
+        flex-wrap: wrap;
+    }
+
+    .aplayer-volume-group {
+        margin-left: 0;
+    }
+}

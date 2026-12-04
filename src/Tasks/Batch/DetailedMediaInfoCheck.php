@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\Batch;
+
+use App\Config\Cli\RunOptions;
+use App\Config\Config;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Utils\ResultHandler;
+use App\Library\FileUse\FileUseCause;
+use App\MediaInfo\Database\MediaInfoRepository;
+use App\MediaInfo\DetailedMediaInfoMode;
+use App\MediaInfo\FastReadFacts;
+use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\ProcessorInterface;
+use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
+use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Batch\Results\ProcessOutcome;
+
+/**
+ * The check a task makes at the moment it is about to act on a file: whether the file's stored
+ * MediaInfo comes from a fast read that can hide a value of a field this run uses.
+ *
+ * Nothing else checks. Columns, filters, statistics, and pages show what is stored. Here a file
+ * waits only when its row is a fast read, the processor names a field for it, and
+ * {@see FastReadFacts} says the detailed read can change that field for one of the file's
+ * tracks, so an AAC track never waits for a filename's audio format and a DTS track does.
+ *
+ * What happens to a file that waits follows who started the run. A run a trigger, an API call,
+ * or Tabularr itself started reads the file's Detailed MediaInfo here, one file at a time, and
+ * stores it, also while the background read is off, because nobody is there to run it again. A
+ * run a person or a schedule started, and every dry run, leaves the file out with a sentence
+ * that says why and what to do, and a schedule takes the file on its next run. Read Detailed
+ * MediaInfo and Run Again, which the Tasks page offers on such a run, runs the task again on the
+ * files left out and reads each one here, dry run or not, because a person asked for the read. The file is
+ * settled before it joins a batch, so nothing is put into a batch that already runs.
+ */
+class DetailedMediaInfoCheck
+{
+    public const string STILL_BEING_READ = 'This task cannot act on this file yet, because its Detailed MediaInfo is still being read. Try again later.';
+    public const string SCHEDULE_TAKES_IT_NEXT = 'This task cannot act on this file yet, because its Detailed MediaInfo is still being read. The schedule takes the file on its next run.';
+    public const string NEEDS_DETAILED = 'This task needs the Detailed MediaInfo of this file. Run the task Read Detailed MediaInfo on the file, or set Detailed MediaInfo to Automatic on the Scanning page in Settings.';
+    public const string LAST_READ_FAILED = 'This task needs the Detailed MediaInfo of this file, and the last read of it failed. Run the task Read Detailed MediaInfo on the file.';
+    public const string READ_FAILED_NOW = 'This task needs the Detailed MediaInfo of this file, and reading it failed';
+    public const string NOT_ANSWERED = 'Tabularr could not tell whether this file still waits for its Detailed MediaInfo';
+
+    /** The sentences of a file this check left out, which Read Detailed MediaInfo and Run Again looks for, with {@see READ_FAILED_NOW} as a start. */
+    public const array WAIT_SENTENCES = [self::STILL_BEING_READ, self::SCHEDULE_TAKES_IT_NEXT, self::NEEDS_DETAILED, self::LAST_READ_FAILED];
+
+    public function __construct(
+        private readonly Config $config,
+        private readonly RunOptions $runOptions,
+        private readonly MediaInfoRepository $mediainfoRepository,
+        private readonly MediaInfoService $mediainfoService,
+        private readonly ResultHandler $resultHandler,
+        private readonly LoggerInterface $logger,
+    ) {}
+
+    /** The outcome that leaves `$taskRunFile` out of this run, or null when the task may act on it. */
+    public function outcomeFor(ProcessorInterface $processor, TaskRunFile $taskRunFile): ?ProcessOutcome
+    {
+        if (!$processor instanceof UsesDetailedMediaInfoInterface) {
+            return null;
+        }
+        $mediaFileId = $taskRunFile->getMediaFileId() ?? 0;
+        if ($mediaFileId <= 0) {
+            return null;
+        }
+        $need = $processor->detailedMediaInfoNeed($taskRunFile);
+        if ($need->isEmpty()) {
+            return null;
+        }
+        $path = $taskRunFile->getRealPath();
+        // A file with no stored row, or one that changed since it was read, is read by the task
+        // itself as it acts, at the level a scan reads at. It is read here first, so the row
+        // judged below is the row the task acts by. A file that cannot be read now is left to
+        // the task, which says why in its own words.
+        $this->mediainfoService->bringStoredUpToDate($mediaFileId, $path)->withLogLevel(LogLevel::Debug)->log($this->resultHandler, __METHOD__);
+        $formats = $this->mediainfoRepository->fastReadTracks($mediaFileId)->log($this->resultHandler, __METHOD__);
+        if ($formats->isFailure()) {
+            return ProcessOutcome::failed()->withReport(FileReport::summary(self::NOT_ANSWERED . ': ' . $formats->getMessage()));
+        }
+        $fast = $formats->getValue();
+        if (!is_array($fast) || !FastReadFacts::canHideAny($need, $fast['audio'], $fast['video'])) {
+            return null;
+        }
+
+        // Read Detailed MediaInfo and Run Again is a person's run that asks for the read, so it
+        // reads the file here as a trigger's run does, also as a dry run, which writes no file.
+        $leavesOut = !$this->runOptions->readsDetailedMediaInfoFirst()
+            && ($this->runOptions->isStartedByPersonOrSchedule() || $this->runOptions->isDryRun());
+        if ($leavesOut) {
+            $sentence = $this->sentenceFor($fast['unreadable']);
+            $this->logger->info($sentence . ' File: ' . $path, LogCategory::forClass(self::class));
+
+            return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: $sentence)->withReport(FileReport::summary($sentence));
+        }
+
+        $read = $this->mediainfoService->readDetailed($mediaFileId, $path)->log($this->resultHandler, __METHOD__);
+        if ($read->isSuccess() && $read->getValue() === true) {
+            return null;
+        }
+        if ($read->isSuccess()) {
+            // The read was not stored, because the row was written again while it ran, as when
+            // another read stored it in detail, or a scan or a task read a new file fast. The row
+            // the task acts by is judged again, and one that can still hide a value waits.
+            $again = $this->mediainfoRepository->fastReadTracks($mediaFileId)->log($this->resultHandler, __METHOD__);
+            $still = $again->isSuccess() ? $again->getValue() : null;
+            if ($again->isSuccess() && (!is_array($still) || !FastReadFacts::canHideAny($need, $still['audio'], $still['video']))) {
+                return null;
+            }
+            $this->logger->info(self::STILL_BEING_READ . ' File: ' . $path, LogCategory::forClass(self::class));
+
+            return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: self::STILL_BEING_READ)->withReport(FileReport::summary(self::STILL_BEING_READ));
+        }
+        $sentence = self::READ_FAILED_NOW . ': ' . $read->getMessage();
+
+        return ProcessOutcome::deferred(FileUseCause::DetailedMediaInfo, reason: $sentence)->withReport(FileReport::summary($sentence));
+    }
+
+    private function sentenceFor(bool $lastReadFailed): string
+    {
+        if ($lastReadFailed) {
+            return self::LAST_READ_FAILED;
+        }
+        if (!DetailedMediaInfoMode::fromStored($this->config->settingString(DetailedMediaInfoMode::SETTING))->readsInBackground()) {
+            return self::NEEDS_DETAILED;
+        }
+
+        return $this->runOptions->isStartedBySchedule() ? self::SCHEDULE_TAKES_IT_NEXT : self::STILL_BEING_READ;
+    }
+}

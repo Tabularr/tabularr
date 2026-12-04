@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Config\AppDataRoot;
+use App\Config\Writing\ConfigJsonStore;
+use App\Core\Http\StandInServices;
+use App\Core\Platform\HostPlatform;
+use App\Core\Process\ProcessSwitch;
+
+/**
+ * The rules behind `tools/preview-server.php`, kept free of side effects so that
+ * `Tests\Unit\Tools\PreviewServerTest` can load it.
+ *
+ * A preview sends no request to a connection, runs no job, and publishes to no hub but its
+ * own, unless an option before `--` asks for the first two.
+ *
+ * A worktree serves the main checkout's data root. Its own would be created empty on first
+ * boot, and every page would then render with empty lists. The main checkout is the folder
+ * that holds the shared git directory, so the same `launch.json` works in every checkout on
+ * every machine. A `TABULARR_DATA_DIR` already in the environment wins.
+ */
+final class PreviewServer
+{
+    /** The placeholder in a command argument that stands for the main checkout. */
+    public const string MAIN_PLACEHOLDER = '{main}';
+
+    /** Lets this server send requests to the connections its data root names. */
+    public const string WITH_SERVICES = '--with-services';
+
+    /** Lets this server run jobs. It implies {@see WITH_SERVICES}, because a job sends its own requests. */
+    public const string WITH_JOBS = '--with-jobs';
+
+    /** An address this server may send requests to, as `127.0.0.1:8372`, and then to no other. */
+    public const string STAND_IN = '--stand-in=';
+
+    /** Names the data root. A relative folder is read from this checkout. */
+    public const string DATA_ROOT = '--data-root=';
+
+    /**
+     * What the options before `--` ask for, or the sentence that refuses one.
+     *
+     * @param list<string> $options
+     * @return array{services: bool, jobs: bool, dataRoot: string, standIns: list<string>}|string
+     */
+    public static function options(array $options, string $appRoot): array|string
+    {
+        $asked = ['services' => false, 'jobs' => false, 'dataRoot' => '', 'standIns' => []];
+        foreach ($options as $option) {
+            $folder = str_starts_with($option, self::DATA_ROOT) ? substr($option, strlen(self::DATA_ROOT)) : '';
+            $standIn = str_starts_with($option, self::STAND_IN) ? substr($option, strlen(self::STAND_IN)) : '';
+            if ($option === self::WITH_SERVICES) {
+                $asked['services'] = true;
+            } elseif (preg_match('/^[\d.]+:\d{1,5}$/', $standIn) === 1) {
+                $asked['standIns'][] = $standIn;
+            } elseif ($option === self::WITH_JOBS) {
+                $asked['services'] = $asked['jobs'] = true;
+            } elseif ($folder !== '') {
+                $folder = str_replace('\\', '/', $folder);
+                $isAbsolute = str_starts_with($folder, '/') || preg_match('/^[A-Za-z]:/', $folder) === 1;
+                $asked['dataRoot'] = $isAbsolute ? $folder : $appRoot . '/' . $folder;
+            } else {
+                return sprintf('%s is not an option. The options are %s, %s, %s<address:port>, and %s<folder>.', $option, self::WITH_SERVICES, self::WITH_JOBS, self::STAND_IN, self::DATA_ROOT);
+            }
+        }
+
+        return $asked;
+    }
+
+    /**
+     * The environment that holds a preview to what was asked for.
+     *
+     * Publishing is off whatever was asked for. `php -S` has no hub, so the hub its data root
+     * names is another install's. `tools/dev-server.php` switches it on for the hub it starts.
+     * A stand-in holds requests to itself whatever else was asked for.
+     *
+     * @param array{services: bool, jobs: bool, dataRoot: string, standIns: list<string>} $asked
+     * @return array<string, string>
+     */
+    public static function environment(array $asked): array
+    {
+        $environment = ['MERCURE_PUBLISH_ENABLED' => '0', 'MERCURE_SUBSCRIBE_URL' => '/.well-known/mercure'];
+        if (!$asked['services'] || $asked['standIns'] !== []) {
+            $environment[ProcessSwitch::OutboundRequests->value] = '1';
+            $environment[StandInServices::ENV_VAR] = implode(',', $asked['standIns']);
+        }
+        if (!$asked['jobs']) {
+            $environment[ProcessSwitch::Jobs->value] = '1';
+            $environment[ProcessSwitch::BackgroundRunner->value] = '1';
+        }
+
+        return $environment;
+    }
+
+    /**
+     * The config.json a private data root starts with, which names the preview's own port.
+     *
+     * The default port is an installed app's. The runner's idle memory release connects to the
+     * port a worker mode server has, so a private root without this reaches that install. It is
+     * read only, as a new install's template is, so the preview starts where a stranger does and
+     * no config migration takes it for an upgrade.
+     *
+     * @param list<string> $command
+     * @return array{schema_version: int, global_config: array<string, int|bool|string>}|null null when the command names no port
+     */
+    public static function privateConfig(array $command): ?array
+    {
+        foreach ($command as $index => $argument) {
+            $address = $argument === '-S' ? ($command[$index + 1] ?? '') : (str_starts_with($argument, '--port=') ? $argument : '');
+            if (preg_match('/[:=](\d{1,5})$/', $address, $match) === 1) {
+                return ['schema_version' => ConfigJsonStore::SCHEMA_VERSION, 'global_config' => [
+                    'server.port' => (int) $match[1],
+                    'server.worker_mode' => false,
+                    'library_read_only' => true,
+                ]];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What the preview does and does not do, for the first lines of its output.
+     *
+     * @param array{services: bool, jobs: bool, dataRoot: string, standIns: list<string>} $asked
+     */
+    public static function summary(array $asked): string
+    {
+        $requests = match (true) {
+            $asked['standIns'] !== [] => 'Requests reach ' . implode(', ', $asked['standIns']) . ' and nothing else.',
+            $asked['services'] => 'Requests reach every connection of this data root.',
+            default => 'No request reaches a connection. ' . self::WITH_SERVICES . ' before the -- allows them.',
+        };
+
+        return $requests . ($asked['jobs']
+            ? ' Jobs run and the background runner starts.'
+            : ' No job runs. ' . self::WITH_JOBS . ' before the -- allows jobs, and requests with them.');
+    }
+
+    /**
+     * The main checkout for the shared git directory `git rev-parse --git-common-dir`
+     * printed, or null when that directory is not a `.git` folder inside a checkout.
+     */
+    public static function mainCheckout(string $commonDir): ?string
+    {
+        $commonDir = rtrim(str_replace('\\', '/', trim($commonDir)), '/');
+        if ($commonDir === '' || basename($commonDir) !== '.git') {
+            return null;
+        }
+
+        return dirname($commonDir);
+    }
+
+    /** The data root a preview server opens: `TABULARR_DATA_DIR` when set, else the main checkout's default. */
+    public static function dataRoot(string $env, string $mainCheckout, HostPlatform $platform, string $home): string
+    {
+        $env = trim($env);
+        if ($env !== '') {
+            return $env;
+        }
+
+        return AppDataRoot::defaultRootFor($platform, $mainCheckout, $home);
+    }
+
+    /**
+     * Whether the data root must already hold a config.json before the server starts.
+     *
+     * Only a worktree on the default root must find one, because its first boot would build an
+     * empty root. A `TABULARR_DATA_DIR` given on purpose may name a root to create, as a fresh install
+     * test does, and the main checkout's own first start creates its root.
+     */
+    public static function needsExistingRoot(string $env, string $appRoot, string $mainCheckout, bool $caseInsensitive): bool
+    {
+        if (trim($env) !== '') {
+            return false;
+        }
+        $normalize = static function (string $path) use ($caseInsensitive): string {
+            $path = rtrim(str_replace('\\', '/', $path), '/');
+            return $caseInsensitive ? strtolower($path) : $path;
+        };
+
+        return $normalize($appRoot) !== $normalize($mainCheckout);
+    }
+
+    /**
+     * The command with `-d ffi.enable=1` after its PHP, when it starts PHP, and otherwise as it is.
+     *
+     * PHP's default `ffi.enable=preload` keeps FFI off under `php -S`, so on Windows every
+     * request of such a preview asked PowerShell for the machine's memory, which took 0.8 seconds
+     * on an idle Windows guest and 5 to 16 seconds on a loaded one, and asked `tasklist` whether
+     * a process runs. With FFI on, both answers come from kernel32, as they do under FrankenPHP.
+     * The switch comes first, so a `-d ffi.enable` that a launch entry gives itself still wins.
+     *
+     * @param list<string> $command
+     * @return list<string>
+     */
+    public static function withFfi(array $command): array
+    {
+        $program = strtolower(basename(str_replace('\\', '/', $command[0] ?? '')));
+        if (!in_array($program, ['php', 'php.exe'], true)) {
+            return $command;
+        }
+
+        return [$command[0], '-d', 'ffi.enable=1', ...array_slice($command, 1)];
+    }
+
+    /**
+     * The command with every `{main}` replaced by the main checkout.
+     *
+     * @param list<string> $command
+     * @return list<string>
+     */
+    public static function expand(array $command, string $mainCheckout): array
+    {
+        return array_map(
+            static fn(string $arg): string => str_replace(self::MAIN_PLACEHOLDER, $mainCheckout, $arg),
+            $command,
+        );
+    }
+}

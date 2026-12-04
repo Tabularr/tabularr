@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "preset_type": "style",
+  "name": "File Size Colors",
+  "category": "Files",
+  "description": "Colors each file size by range.",
+  "keywords": [
+    "disk",
+    "space",
+    "large"
+  ],
+  "config": {
+    "version": 2,
+    "styles": [
+      {
+        "id": "sz_40",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "40000000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-red"
+        },
+        "when": []
+      },
+      {
+        "id": "sz_15",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "15000000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-orange"
+        },
+        "when": []
+      },
+      {
+        "id": "sz_4",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "4000000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-amber"
+        },
+        "when": []
+      },
+      {
+        "id": "sz_1",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "gte",
+        "values": [
+          "1000000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-blue"
+        },
+        "when": []
+      },
+      {
+        "id": "sz_small",
+        "enabled": true,
+        "columns": [
+          {
+            "source": "file",
+            "field": "file_size"
+          }
+        ],
+        "operator": "lt",
+        "values": [
+          "100000000"
+        ],
+        "decoration": {
+          "icon": "",
+          "iconColor": "",
+          "borderColor": "",
+          "textColor": "style-slate"
+        },
+        "when": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,436 @@
+/* Preview Modals */
+
+body.preview-modal-open {
+    overflow: hidden;
+}
+
+.preview-modal-warning-toggle {
+    flex-shrink: 0;
+}
+
+/* Image preview */
+
+.preview-image-wrap {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: var(--space-8);
+    cursor: zoom-in;
+    background: var(--bg-deeper);
+}
+
+.preview-image {
+    max-width: 100%;
+    max-height: 80vh;
+    object-fit: contain;
+    border-radius: var(--radius-sm);
+    transform-origin: center center;
+    transition: transform 0.08s ease;
+    -webkit-user-select: none;
+    user-select: none;
+    pointer-events: none;
+}
+
+/* Video preview */
+
+.preview-video {
+    width: 100%;
+    max-height: 78vh;
+    background: var(--black);
+    display: block;
+}
+
+/* The transcoding overlay, shown while the probe waits for the first segment. */
+.preview-video-transcoding {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+}
+
+/* Audio track selector bar above the player */
+.preview-selector-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    border-bottom: 1px solid var(--border);
+    background: var(--neutral-bg-muted);
+}
+
+.preview-audio-selector {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-3) var(--space-7);
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 400px;
+}
+
+.preview-audio-label {
+    font-size: var(--text-label);
+    color: var(--text);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.preview-audio-combo,
+.preview-subtitle-combo,
+.preview-pgs-mode-combo {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 400px;
+}
+
+.preview-bitmap-mode-note {
+    font-size: var(--text-caption);
+    max-width: 360px;
+    white-space: normal;
+}
+
+.preview-audio-unknown {
+    font-size: var(--text-label);
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* Player container wrapper (shaka mounts its UI overlay inside) */
+.preview-player-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    background: var(--black);
+    position: relative;
+}
+
+.preview-shaka-host {
+    width: 100%;
+    height: 100%;
+    min-height: 50vh;
+    max-height: 78vh;
+    background: var(--black);
+    position: relative; /* needed for JASSUB canvas absolute positioning */
+    overflow: visible; /* Shaka sets overflow:hidden; we need visible for JASSUB canvas */
+}
+
+/* This lets the JASSUB canvas escape Shaka's container clipping.
+
+   Shaka puts .shaka-video-container on the element it was handed, so this is the host
+   rather than a child of it, and a descendant selector matches nothing. An earlier
+   descendant selector matched nothing for another reason as well: the host and the
+   <video> were passed to shaka.ui.Overlay the wrong way round, so the class landed on
+   the <video>. */
+.preview-shaka-host.shaka-video-container {
+    overflow: visible;
+    min-height: 50vh;
+}
+
+/* Shaka sizes the seek and volume tracks as content-box: a 4 to 5px bar plus
+   transparent hit-area borders. The app's global `* { box-sizing: border-box }` lives
+   in a later cascade layer than Shaka's stylesheet, so it wins and the 8px of borders
+   consume the whole height. The scrub bar is then in the DOM at 0px and looks
+   missing. content-box is restored on the range containers alone, because the app's
+   own overlays inside the host still want the global reset. */
+.preview-shaka-host .shaka-range-container,
+.preview-shaka-host .shaka-seek-bar-container {
+    box-sizing: content-box;
+}
+
+.preview-shaka-host video {
+    width: 100%;
+    height: 100%;
+    max-height: 78vh;
+}
+
+.preview-shaka-host .shaka-play-button-container {
+    display: none;
+}
+
+/* Keep Shaka text cues clear of the bottom control strip. */
+.preview-shaka-host .shaka-text-container {
+    bottom: 56px;
+    padding: 0 4%;
+    box-sizing: border-box;
+    z-index: 3;
+}
+
+.preview-shaka-host .shaka-text-wrapper {
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* Fallback for browsers that choose native text rendering for WebVTT cues.
+   ::cue() does not support transform, so the WebKit-specific pseudo-element is needed.
+   VS Code flags this as unknown; suppress via "css.lint.unknownAtRules": "ignore" or
+   "css.lint.compatibleVendorPrefixes": "ignore" in .vscode/settings.json. */
+.preview-shaka-host video::-webkit-media-text-track-display {
+    transform: translateY(-56px);
+}
+
+/* The JASSUB ASS subtitle canvas sits above the video and below Shaka's control
+   bar. */
+/* stylelint-disable-next-line selector-class-pattern -- class is injected by JASSUB */
+.preview-shaka-host .JASSUB {
+    /* stylelint-disable-next-line declaration-no-important -- JASSUB injects inline canvas stacking */
+    z-index: 0 !important;
+    /* stylelint-disable-next-line declaration-no-important -- JASSUB injects inline pointer handling */
+    pointer-events: none !important;
+    /* stylelint-disable-next-line declaration-no-important -- JASSUB injects an inline canvas background */
+    background: transparent !important;
+}
+
+/* Custom subtitle overlay (SRT / VTT text renderer) */
+.preview-subtitle-overlay {
+    position: absolute;
+    bottom: 52px; /* sit just above shaka's controls bar (~44px) */
+    left: 4%;
+    right: 4%;
+    text-align: center;
+    color: var(--white);
+    font-family: var(--font-ui);
+    font-size: clamp(0.85rem, 1.8vw, 1.1rem);
+    font-weight: 500;
+    line-height: 1.45;
+    text-shadow: 1px 1px var(--space-1) var(--black),
+    -1px -1px var(--space-1) var(--black),
+    1px -1px var(--space-1) var(--black),
+    -1px 1px var(--space-1) var(--black),
+    0 0 var(--radius-md) var(--shadow-strong);
+    pointer-events: none;
+    z-index: 4; /* above video, below shaka controls (z ~5) */
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* The player's second text track, drawn at the top of the frame. */
+.preview-subtitle-overlay--top {
+    top: 6%;
+    bottom: auto;
+}
+
+.preview-subtitle-overlay[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against overlay display rules */
+    display: none !important;
+}
+
+/* jassub injects canvas with class="JASSUB"; keep it above the video frame. */
+/* stylelint-disable-next-line selector-class-pattern -- class is injected by JASSUB */
+.preview-player-wrap .JASSUB {
+    z-index: 4;
+    /* stylelint-disable-next-line declaration-no-important -- JASSUB injects an inline canvas background */
+    background: transparent !important;
+}
+
+/* The HEVC info note, hidden by default and shown by the header toggle. */
+.preview-video-hevc-note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-7);
+    background: var(--accent-bg);
+    border-bottom: 1px solid var(--accent-border-muted);
+    color: var(--accent-text);
+    font-size: var(--text-label);
+    flex-shrink: 0;
+}
+
+.preview-video-hevc-note[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against note display rules */
+    display: none !important;
+}
+
+
+/* The player's message when a video cannot play, which stands in the video's place over its black.
+   Its markup gives it the dark theme's colors, which read on black in either theme. */
+.preview-video-error {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100%;
+}
+
+.preview-video-warn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-7);
+    background: var(--warning);
+    border-bottom: 1px solid var(--border);
+    color: var(--warning-content);
+    font-size: var(--text-label);
+    flex-shrink: 0;
+}
+
+.preview-video-warn[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against warning display rules */
+    display: none !important;
+}
+
+.preview-pgs-mode-note {
+    flex-wrap: wrap;
+    gap: var(--space-5);
+}
+
+.preview-pgs-title {
+    font-weight: 600;
+}
+
+.preview-pgs-mode-note .preview-pgs-mode-combo {
+    flex: 0 1 330px;
+    max-width: none;
+}
+
+.preview-pgs-mode-note .preview-bitmap-mode-note {
+    font-size: var(--text-label);
+    max-width: 100%;
+}
+
+/* Text / subtitle preview */
+
+/* Subtitle syntax coloring */
+.sub-line-time {
+    color: var(--accent-text);
+}
+
+.sub-line-index {
+    color: var(--text-muted);
+}
+
+.sub-line-meta {
+    color: var(--info-text);
+}
+
+/* Unknown file fallback */
+
+.preview-unknown {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-7);
+    padding: 40px var(--space-10);
+    color: var(--text-muted);
+    text-align: center;
+    flex: 1 1 auto;
+}
+
+.preview-unknown p {
+    margin: 0;
+    font-size: var(--text-base);
+}
+
+/* The audio preview shell.
+   It is the stage the player mounts onto, and the player owns the `.aplayer-*`
+   namespace in audio-player.css.
+
+   The stage is bare: no background, no padding and no minimum height. A
+   `--bg-deeper` slab centered a bordered player card inside a video-sized dialog,
+   which read as a box within a box. The dialog below is sized to the player, so the
+   stage has nothing to do but hold it. */
+
+.preview-audio-wrap {
+    display: flex;
+    flex-direction: column;
+}
+
+.preview-audio-warn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-7);
+    background: var(--warning-bg);
+    border-bottom: 1px solid var(--warning-border-muted);
+    color: var(--warning-text);
+    font-size: var(--text-sm);
+    flex-shrink: 0;
+}
+
+.preview-audio-warn > i {
+    color: var(--warning-icon);
+}
+
+.preview-audio-warn[hidden] {
+    /* stylelint-disable-next-line declaration-no-important -- preserve the native hidden contract against warning display rules */
+    display: none !important;
+}
+
+/* The panel that asks whether the server may convert this file.
+   It is shown in place of the player when the browser cannot decode the video and the
+   conversion has not been authorized. It is sized like a dialog rather than stretched
+   to the video frame, because it asks a question and a question centered in a 1200px
+   black rectangle reads as an error page. */
+.preview-consent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 34rem;
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-4);
+    text-align: center;
+}
+
+.preview-consent-icon {
+    font-size: var(--text-xl);
+    color: var(--warning-icon);
+}
+
+.preview-consent-title {
+    margin: 0;
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--text-emphasis);
+}
+
+.preview-consent-text {
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.preview-consent-hint {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border-muted);
+    border-radius: var(--radius-md);
+    background: var(--bg-surface);
+}
+
+.preview-consent-quality {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.preview-consent-quality-label {
+    font-size: var(--text-label);
+    color: var(--text);
+}
+
+.preview-consent-quality-combo {
+    min-width: 14rem;
+}
+
+.preview-consent-fineprint {
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+}
+
+.preview-consent-remember {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-label);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.preview-consent-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}

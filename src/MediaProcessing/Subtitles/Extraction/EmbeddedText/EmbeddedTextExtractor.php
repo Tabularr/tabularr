@@ -1,0 +1,335 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
+
+use App\Config\SettingsRegistry;
+use App\Core\Files\FolderListing;
+use App\Core\Files\TrashDirectoryNames;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
+use App\Core\Process\CommandRunner;
+use App\Core\Process\ExternalTool;
+use App\Core\Process\ToolPathResolver;
+use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
+use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
+use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+
+/**
+ * Extracts every subtitle track of one video in one read of the file.
+ *
+ * It follows the tool choice of {@see \App\MediaProcessing\Subtitles\SubtitlesWorkflow}, so a
+ * preview reads the bytes a task would process: mkvextract for an `.mkv`, with ffmpeg for the
+ * WebVTT codec mkvextract refuses, and ffmpeg for every other container. PGS tracks are
+ * read for their timing, and the stream is kept for the player when it is small enough.
+ * Codecs with neither text nor readable timing are listed without a file.
+ *
+ * It is non-final so a test of {@see EmbeddedTextExtractionRunner} can replace the tools.
+ */
+class EmbeddedTextExtractor
+{
+    /** The WebVTT codec id ffmpeg writes into Matroska, which mkvextract refuses to extract. */
+    private const string FFMPEG_WEBVTT_CODEC = 'D_WEBVTT/SUBTITLES';
+
+    /** ffprobe codec names outside Matroska, with the extension and ffmpeg codec each is written as. */
+    private const array FFMPEG_TEXT_CODECS = [
+        'subrip'   => ['srt', 'srt'],
+        'srt'      => ['srt', 'srt'],
+        'text'     => ['srt', 'srt'],
+        'mov_text' => ['srt', 'srt'],
+        'ass'      => ['ass', 'copy'],
+        'ssa'      => ['ass', 'copy'],
+        'webvtt'   => ['vtt', 'copy'],
+    ];
+
+    private const string FFMPEG_PGS_CODEC = 'hdmv_pgs_subtitle';
+
+    /** @param int $maxImageBytes A seam for tests. Production takes the registry value. */
+    public function __construct(
+        private readonly CommandRunner    $runner,
+        private readonly FfprobeClient    $ffprobe,
+        private readonly PgsTimingReader  $pgsTimingReader,
+        private readonly ToolPathResolver $toolPaths,
+        private readonly ResultHandler    $resultHandler,
+        private readonly LoggerInterface  $logger,
+        private readonly int              $maxImageBytes = SettingsRegistry::EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES,
+        private readonly int              $maxBytes = SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES,
+    ) {}
+
+    /**
+     * Writes each track into `$outputDirectory` and returns them in stream order. A copy in the
+     * trash is read as the container its name had.
+     *
+     * @return Result<list<EmbeddedTextTrack>>
+     */
+    public function extract(string $videoPath, string $outputDirectory): Result
+    {
+        $isMatroska = TrashDirectoryNames::extensionOf($videoPath) === 'mkv';
+        $planned = $isMatroska ? $this->planMatroska($videoPath) : $this->planOther($videoPath);
+        if ($planned->isFailure()) {
+            return Result::commandFailure($planned->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        /** @var list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan */
+        $plan = $planned->getValue();
+        $this->logger->debug('Extracting ' . count($plan) . ' subtitle track(s) from ' . $videoPath, LogCategory::forClass(self::class));
+
+        $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
+        if ($ran->isFailure()) {
+            return Result::commandFailure($ran->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $tracks = [];
+        foreach ($plan as $step) {
+            $track = $this->finish($step['track'], $outputDirectory);
+            if ($track === null) {
+                return Result::commandFailure('Subtitle track ' . $step['track']->streamOrder . ' produced no readable output.')
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+            $tracks[] = $track;
+        }
+
+        return Result::successWithArray($tracks, count($tracks) . ' subtitle track(s) extracted.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Lists the subtitle tracks of an `.mkv` from `mkvmerge -J`.
+     *
+     * The UID is read as a string, because a Matroska UID is an unsigned 64-bit number that
+     * a PHP integer cannot hold.
+     *
+     * @return Result<list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}>>
+     */
+    private function planMatroska(string $videoPath): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-J', $videoPath);
+        $this->runner->run($command, logDebug: false, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)->log($this->resultHandler, __METHOD__);
+        $data = Json::decodeValue($this->runner->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
+        if (!is_array($data) || !is_array($data['tracks'] ?? null)) {
+            return Result::commandFailure('mkvmerge could not identify ' . $videoPath . ': ' . MkvMergeIdentifyProblem::fromOutput($this->runner->output(), 'its output has no track list.'));
+        }
+
+        $plan = [];
+        foreach ($data['tracks'] as $row) {
+            if (!is_array($row) || ($row['type'] ?? null) !== 'subtitles' || !is_int($row['id'] ?? null)) {
+                continue;
+            }
+            $properties = is_array($row['properties'] ?? null) ? $row['properties'] : [];
+            $codec = Cast::toString($properties['codec_id'] ?? '');
+            $uid = $properties['uid'] ?? null;
+            $uniqueId = is_int($uid) || is_string($uid) ? (string) $uid : null;
+
+            $extension = SubtitleFormat::resolveExtension($codec);
+            $tool = match (true) {
+                strtoupper($codec) === self::FFMPEG_WEBVTT_CODEC => 'ffmpeg',
+                SubtitleFormat::fromExtension($extension)->canCacheText(), $extension === 'sup' => 'mkvextract',
+                default => '',
+            };
+
+            $plan[] = ['track' => $this->plannedTrack($row['id'], $uniqueId, $codec, $tool === '' ? '' : $extension), 'tool' => $tool, 'codec' => 'copy', 'index' => $row['id']];
+        }
+
+        return Result::successWithArray($plan, 'Planned', LogLevel::Debug);
+    }
+
+    /**
+     * Lists the subtitle streams of any other container from ffprobe, under MediaInfo's stream
+     * order, which counts no cover picture.
+     *
+     * @return Result<list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}>>
+     */
+    private function planOther(string $videoPath): Result
+    {
+        $streams = $this->ffprobe->streamData($videoPath)->log($this->resultHandler, __METHOD__);
+        if ($streams->isFailure()) {
+            return Result::commandFailure('ffprobe could not read ' . $videoPath);
+        }
+
+        $plan = [];
+        $orders = FfmpegStreamMap::ordersByIndex(array_values(array_filter($streams->getValue(), is_array(...))));
+        foreach ($streams->getValue() as $stream) {
+            if (!is_array($stream) || ($stream['codec_type'] ?? null) !== 'subtitle' || !is_int($stream['index'] ?? null)) {
+                continue;
+            }
+            $codec = strtolower(Cast::toString($stream['codec_name'] ?? ''));
+            [$extension, $ffmpegCodec] = self::FFMPEG_TEXT_CODECS[$codec]
+                ?? ($codec === self::FFMPEG_PGS_CODEC ? ['sup', 'copy'] : ['', '']);
+
+            $plan[] = [
+                'track' => $this->plannedTrack($orders[$stream['index']] ?? $stream['index'], null, $codec, $extension),
+                'tool'  => $extension === '' ? '' : 'ffmpeg',
+                'codec' => $ffmpegCodec,
+                'index' => $stream['index'],
+            ];
+        }
+
+        return Result::successWithArray($plan, 'Planned', LogLevel::Debug);
+    }
+
+    /** A track before extraction. Its file is the one the tool writes, and '' means the track is skipped. */
+    private function plannedTrack(int $streamOrder, ?string $uniqueId, string $codec, string $extension): EmbeddedTextTrack
+    {
+        return match (true) {
+            $extension === '' => new EmbeddedTextTrack($streamOrder, $uniqueId, $codec, EmbeddedTextTrackKind::Unsupported),
+            $extension === 'sup' => new EmbeddedTextTrack($streamOrder, $uniqueId, $codec, EmbeddedTextTrackKind::Timing, 't' . $streamOrder . '.sup', 'sup'),
+            default => new EmbeddedTextTrack($streamOrder, $uniqueId, $codec, EmbeddedTextTrackKind::Text, 't' . $streamOrder . '.' . $extension, $extension),
+        };
+    }
+
+    /**
+     * @param list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan
+     * @return Result<null>
+     */
+    private function runMatroska(string $videoPath, string $outputDirectory, array $plan): Result
+    {
+        $mkvextract = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'mkvextract'));
+        if ($mkvextract !== []) {
+            $command = $this->toolPaths->commandLine(ExternalTool::MkvExtract)->with('tracks', $videoPath);
+            foreach ($mkvextract as $step) {
+                $command = $command->with($step['track']->streamOrder . ':' . $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName);
+            }
+
+            $result = $this->runInto($outputDirectory, $command);
+            if ($result->isFailure()) {
+                $result->log($this->resultHandler, __METHOD__);
+
+                return Result::commandFailure('mkvextract failed: ' . $result->getMessage());
+            }
+        }
+
+        $ffmpeg = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'ffmpeg'));
+
+        return $ffmpeg === [] ? Result::success() : $this->runFfmpeg($videoPath, $outputDirectory, $ffmpeg);
+    }
+
+    /**
+     * Runs a tool that writes into `$outputDirectory`, and stops it once what it wrote is past
+     * {@see SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES}. A track stored compressed can
+     * be a thousand times larger than the video it comes from.
+     *
+     * @return Result<null>
+     */
+    private function runInto(string $outputDirectory, CommandLine $command): Result
+    {
+        $wroteTooMuch = false;
+        $result = $this->runner->runWatched(
+            $command,
+            SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_TIMEOUT_SECONDS,
+            static function (string $stdout, string $stderr): void {},
+            function () use ($outputDirectory, &$wroteTooMuch): bool {
+                return $wroteTooMuch = $this->bytesIn($outputDirectory) > $this->maxBytes;
+            },
+        );
+
+        if ($wroteTooMuch || $result->isFailureOrNoOp()) {
+            return $wroteTooMuch
+                ? Result::commandFailure('it wrote more than ' . (new ByteFormatter())->format($this->maxBytes) . ', so it was stopped.')
+                    ->withCategory(LogCategory::forClass(self::class))->withCause($result)
+                : $result;
+        }
+
+        return $result;
+    }
+
+    private function bytesIn(string $directory): int
+    {
+        $bytes = 0;
+        foreach (@FolderListing::scan($directory) ?: [] as $name) {
+            $path = $directory . DIRECTORY_SEPARATOR . $name;
+            clearstatcache(true, $path);
+            $bytes += is_file($path) ? (int) @filesize($path) : 0;
+        }
+
+        return $bytes;
+    }
+
+    /**
+     * Writes every planned ffmpeg track in one ffmpeg run, one output per track.
+     *
+     * @param list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan
+     * @return Result<null>
+     */
+    private function runFfmpeg(string $videoPath, string $outputDirectory, array $plan): Result
+    {
+        $steps = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'ffmpeg'));
+        if ($steps === []) {
+            return Result::success();
+        }
+
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
+            ->with('-nostdin', '-v', 'error', '-y', '-i', $videoPath);
+        foreach ($steps as $step) {
+            $command = $command->with(
+                '-map',
+                '0:' . $step['index'],
+                '-c:s',
+                $step['codec'],
+                $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName,
+            );
+        }
+
+        $result = $this->runInto($outputDirectory, $command);
+        if ($result->isFailure()) {
+            $result->log($this->resultHandler, __METHOD__);
+
+            return Result::commandFailure('ffmpeg failed: ' . $result->getMessage());
+        }
+
+        return Result::success();
+    }
+
+    /**
+     * The track as the manifest lists it: a text file as written, or a PGS stream with its
+     * timing beside it. A stream over {@see SettingsRegistry::EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES}
+     * keeps its timing alone. A PGS stream whose timing cannot be read is listed as
+     * unsupported, so it does not cost the other tracks. Returns null when a file the tool
+     * should have written is missing.
+     */
+    private function finish(EmbeddedTextTrack $track, string $outputDirectory): ?EmbeddedTextTrack
+    {
+        if ($track->kind === EmbeddedTextTrackKind::Unsupported) {
+            return $track;
+        }
+
+        $path = $outputDirectory . DIRECTORY_SEPARATOR . $track->fileName;
+        if (!is_file($path)) {
+            return null;
+        }
+        if ($track->kind === EmbeddedTextTrackKind::Text) {
+            return $track;
+        }
+
+        $timing = $this->pgsTimingReader->read($path)->log($this->resultHandler, __METHOD__);
+        $timingFile = 't' . $track->streamOrder . '.timing.json';
+        $encoded = $timing->isFailure() ? null : Json::encodeValue($timing->getValue());
+        if ($timing->isSuccess() && $encoded === null) {
+            Result::invalidJsonFailure('Could not encode embedded subtitle timing for storage.')->log($this->resultHandler, __METHOD__);
+        }
+        if ($encoded === null
+            || @file_put_contents($outputDirectory . DIRECTORY_SEPARATOR . $timingFile, $encoded) === false
+        ) {
+            @unlink($path);
+
+            return new EmbeddedTextTrack($track->streamOrder, $track->uniqueId, $track->codec, EmbeddedTextTrackKind::Unsupported);
+        }
+
+        $imageFile = $track->fileName;
+        $imageBytes = @filesize($path);
+        if ($imageBytes === false || $imageBytes > $this->maxImageBytes) {
+            @unlink($path);
+            $imageFile = '';
+        }
+
+        return new EmbeddedTextTrack($track->streamOrder, $track->uniqueId, $track->codec, EmbeddedTextTrackKind::Timing, $timingFile, 'sup', $imageFile);
+    }
+}

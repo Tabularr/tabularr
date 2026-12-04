@@ -1,0 +1,206 @@
+{
+    "product": "plex",
+    "case": "children",
+    "product_version": "1.43.3.10896-cb3ebc72d",
+    "recorded_at": "2026-09-02T16:48:34+00:00",
+    "why": "A show's seasons — the container grain between a series and its episodes.",
+    "trimmed": {
+        "/MediaContainer/Metadata/0/Image": 4,
+        "/MediaContainer/Metadata/1/Image": 4,
+        "/MediaContainer/Metadata/2/Image": 4
+    },
+    "request": {
+        "method": "GET",
+        "url": "http://plex.fixture/library/metadata/376318/children",
+        "query": {}
+    },
+    "response": {
+        "status": 200,
+        "truncated": false,
+        "headers": {
+            "content-type": "application/json",
+            "date": "Wed, 02 Sep 2026 16:49:09 GMT"
+        },
+        "body": {
+            "MediaContainer": {
+                "size": 4,
+                "allowSync": true,
+                "art": "/library/metadata/376318/art/1783615334",
+                "identifier": "com.plexapp.plugins.library",
+                "key": "376318",
+                "librarySectionID": 6,
+                "librarySectionTitle": "Pkjtt Nfojm",
+                "librarySectionUUID": "09f6bd42-2a2c-d245-7c5c-14391ee3df00",
+                "mediaTagPrefix": "/system/bundle/media/flags/",
+                "mediaTagVersion": 1786540085,
+                "nocache": true,
+                "parentIndex": 1,
+                "parentTitle": "まQVJG FP UYや",
+                "parentYear": 2023,
+                "summary": "D oaubnr ink gxs fuevzfjc-hrbbpodz aubnrqi kcg shfuev fj qhrbb od o ubnrqi Kcgxshfu vzfjcqh bbpo zoa bnrqinkc xsh uevzf cqh bbpo zo ubn Qinkcgxs fuevzfjcqhrbb odzoaubn qi kcgx hfue zf cqhrbbpo zoaubnr inkcg shfue.",
+                "theme": "/library/metadata/376318/theme/1783615334",
+                "thumb": "/library/metadata/376318/thumb/1783615334",
+                "title1": "Pkjtt Nfojm",
+                "title2": "まQVJG FP UYや",
+                "viewGroup": "season",
+                "viewMode": 65593,
+                "Directory": [
+                    {
+                        "leafCount": 35,
+                        "thumb": "/library/metadata/376318/thumb/1783615334",
+                        "viewedLeafCount": 0,
+                        "key": "/library/metadata/376318/allLeaves",
+                        "title": "Wyl jlronyxs"
+                    }
+                ],
+                "Metadata": [
+                    {
+                        "ratingKey": "376319",
+                        "key": "/library/metadata/376319/children",
+                        "parentRatingKey": "376318",
+                        "guid": "plex://season/f4f55bab5689aa8a2a9e6224",
+                        "parentGuid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "parentSlug": "gjmd-kt-nl",
+                        "parentStudio": "Xqee Amnh",
+                        "type": "season",
+                        "title": "Lehims 0",
+                        "parentKey": "/library/metadata/376318",
+                        "parentTitle": "まQVJG FP UYや",
+                        "summary": "",
+                        "index": 1,
+                        "parentIndex": 1,
+                        "skipCount": 1,
+                        "parentYear": 2023,
+                        "thumb": "/library/metadata/376319/thumb/1779610754",
+                        "art": "/library/metadata/376318/art/1783615334",
+                        "parentThumb": "/library/metadata/376318/thumb/1783615334",
+                        "parentTheme": "/library/metadata/376318/theme/1783615334",
+                        "leafCount": 11,
+                        "viewedLeafCount": 0,
+                        "addedAt": 1685679669,
+                        "updatedAt": 1779610754,
+                        "Image": [
+                            {
+                                "alt": "Lehims 0",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/376319/thumb/1779610754"
+                            },
+                            {
+                                "alt": "Lehims 0",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1783615334"
+                            },
+                            {
+                                "alt": "Lehims 0",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/376318/clearLogo/1783615334"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "371367",
+                            "topRight": "2b477d",
+                            "bottomRight": "a81554",
+                            "bottomLeft": "963a48"
+                        }
+                    },
+                    {
+                        "ratingKey": "1412181",
+                        "key": "/library/metadata/1412181/children",
+                        "parentRatingKey": "376318",
+                        "guid": "plex://season/5ff27fbce7ab9bdade5e89ab",
+                        "parentGuid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "parentSlug": "gjmd-kt-nl",
+                        "parentStudio": "Xqee Amnh",
+                        "type": "season",
+                        "title": "Nprasv 3",
+                        "parentKey": "/library/metadata/376318",
+                        "parentTitle": "まQVJG FP UYや",
+                        "summary": "Rzysma ir itfakijji, Ayih golxlirzy maq rcitfakijjimd yihjg lxlirzysm qir itfa ijjimd, Ihjg. Xlirz Smaq rcitfak jj mdayi jgolxlらy maqircitf ki jimday hj olxl, Zysm qirci f kijjim ayihjgo xlirzy ma ircit ak jjimday hjgol lirzy maqir itfakiわm ayihjgol.",
+                        "index": 2,
+                        "parentIndex": 1,
+                        "parentYear": 2023,
+                        "thumb": "/library/metadata/1412181/thumb/1725693510",
+                        "art": "/library/metadata/376318/art/1783615334",
+                        "parentThumb": "/library/metadata/376318/thumb/1783615334",
+                        "parentTheme": "/library/metadata/376318/theme/1783615334",
+                        "leafCount": 13,
+                        "viewedLeafCount": 0,
+                        "addedAt": 1720019955,
+                        "updatedAt": 1725693510,
+                        "Image": [
+                            {
+                                "alt": "Nprasv 3",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1412181/thumb/1725693510"
+                            },
+                            {
+                                "alt": "Nprasv 3",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1783615334"
+                            },
+                            {
+                                "alt": "Nprasv 3",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/376318/clearLogo/1783615334"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "0e3711",
+                            "topRight": "652124",
+                            "bottomRight": "200413",
+                            "bottomLeft": "4b0d0b"
+                        }
+                    },
+                    {
+                        "ratingKey": "1647899",
+                        "key": "/library/metadata/1647899/children",
+                        "parentRatingKey": "376318",
+                        "guid": "plex://season/e118cd6effea40e31ddbcbee",
+                        "parentGuid": "plex://show/67f78faeeeb3acda98b961b9",
+                        "parentSlug": "gjmd-kt-nl",
+                        "parentStudio": "Xqee Amnh",
+                        "type": "season",
+                        "title": "Lmheoq 0",
+                        "parentKey": "/library/metadata/376318",
+                        "parentTitle": "まQVJG FP UYや",
+                        "summary": "Uy'p cfhg pae mexuev lrdoz \"LSI UY 7\" fhg paepmexu. Dlrdoz wl IXU-Opa'f gvpa pmex, V-Lrdozjw si uyopa fh vpa pmexu vdlrd zjwls. Uyop cf g paepm-xuevdlrd zjwlsixuyop, fhg Paepm'x evdlrd zj l ixuyopac hgvpaep ex evdlr ozjwlsix. Opacfhgvp, Pmex evdl doz wlsixuyopacf gvp epme uev. Rd zjwls xuyo acf gvpae mexuev Lr ozj Lsix'y pacfhg, Aepm xuevd rdozjw si uyo acfhgvpaepmex evdlr...",
+                        "index": 3,
+                        "parentIndex": 1,
+                        "parentYear": 2023,
+                        "thumb": "/library/metadata/1647899/thumb/1776263932",
+                        "art": "/library/metadata/376318/art/1783615334",
+                        "parentThumb": "/library/metadata/376318/thumb/1783615334",
+                        "parentTheme": "/library/metadata/376318/theme/1783615334",
+                        "leafCount": 11,
+                        "viewedLeafCount": 0,
+                        "addedAt": 1770356729,
+                        "updatedAt": 1776263932,
+                        "Image": [
+                            {
+                                "alt": "Lmheoq 0",
+                                "type": "coverPoster",
+                                "url": "/library/metadata/1647899/thumb/1776263932"
+                            },
+                            {
+                                "alt": "Lmheoq 0",
+                                "type": "background",
+                                "url": "/library/metadata/376318/art/1783615334"
+                            },
+                            {
+                                "alt": "Lmheoq 0",
+                                "type": "clearLogo",
+                                "url": "/library/metadata/376318/clearLogo/1783615334"
+                            }
+                        ],
+                        "UltraBlurColors": {
+                            "topLeft": "4b1a2d",
+                            "topRight": "993359",
+                            "bottomRight": "5f1a26",
+                            "bottomLeft": "9a373e"
+                        }
+                    }
+                ]
+            }
+        }
+    }
+}

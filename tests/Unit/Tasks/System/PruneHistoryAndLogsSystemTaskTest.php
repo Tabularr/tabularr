@@ -1,0 +1,444 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Auth\LoginAttemptPruner;
+use App\Connections\Servarr\Services\FilenameLayoutPuller;
+use App\Core\Database\PlannerStatisticsRefresher;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\MediaManager\MediaManagerFilenameLayoutSources;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Housekeeping\JobsPruner;
+use App\Tasks\Housekeeping\LogFilePruner;
+use App\Tasks\Housekeeping\TaskHistoryPruner;
+use App\Tasks\System\PruneHistoryAndLogsSystemTask;
+use PHPUnit\Framework\MockObject\Stub;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\MediaManager\MediaManagerPorts;
+use Tests\Support\Tasks\StageRows;
+use Tests\Support\Tasks\TaskKeys;
+
+/**
+ * The runner is thin, but the sequencing IS the contract of merging three chores into
+ * one task: every step runs even when an earlier one fails (a broken task-history prune
+ * must not stop logs from being swept), each step's own counts reach the progress line,
+ * and one failure makes the whole task fail rather than being swallowed into a green run.
+ */
+final class PruneHistoryAndLogsSystemTaskTest extends TestCase
+{
+    public function testStepProgressNamesEachResultAndReachesItsFinalPercentage(): void
+    {
+        $events = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$events): void {
+            $events[] = [$status, $percent, $message];
+        });
+        $puller = $this->createMock(FilenameLayoutPuller::class);
+        $types = [];
+        $puller->expects(self::exactly(2))->method('pullIfAutomatic')->willReturnCallback(static function (string $type) use (&$types): Result {
+            $types[] = $type;
+            return Result::successWithArray(['layout' => '{Title}', 'connectionName' => $type, 'warning' => '']);
+        });
+        $result = $this->task(Result::successWithInt(1, 'history done'), Result::successWithInt(1, 'jobs done'), Result::successWithInt(0, 'logs done'), puller: $puller)
+            ->execute($this->context(), $reporter);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(['sonarr', 'radarr'], $types);
+        self::assertSame([
+            ['running', 5, 'Starting Prune History and Logs.'],
+            ['running', 6, 'Task history (runtime database): history done'],
+            ['running', 12, 'Event history (runtime database): ok.'],
+            ['running', 19, 'Requests Plex made of the metadata provider (runtime database): ok.'],
+            ['running', 25, 'Subtitle timing comparisons (runtime database): ok.'],
+            ['running', 31, 'Task metadata (main database): jobs done'],
+            ['running', 38, 'Log files: logs done'],
+            ['running', 44, 'Login attempts: Pruned 0 login attempt(s).'],
+            ['running', 50, 'MediaInfo History (main database): ok.'],
+            ['running', 57, 'Metadata provider data (main database): ok.'],
+            ['running', 63, 'Metadata provider images and credits: ok.'],
+            ['running', 69, 'People with no credit (main database): ok.'],
+            ['running', 76, 'NFO files not read any more (main database): ok.'],
+            ['running', 82, 'Unused shared strings (main database): ok.'],
+            ['running', 88, 'Filename layouts: Refreshed 2 Automatic layouts.'],
+            ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
+        ], $events);
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs finished: cleaned up old task history and old task records.', $outcome->terminalMessage());
+    }
+
+    public function testTheMonitorListsEachStepWithWhatItDid(): void
+    {
+        $rows = StageRows::watch();
+        $result = $this->task(Result::successWithInt(1, 'Deleted 1 run.'), Result::databaseFailure('The database is locked.'), Result::successWithInt(0, 'logs done'))
+            ->execute($this->context(), $rows->reporter());
+        self::assertTrue($result->isFailure());
+
+        self::assertCount(15, $rows->rows());
+        self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
+        self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
+        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[4], 0, 2));
+        self::assertStringStartsWith('Failed: ', $rows->rows()[4][2]);
+        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[5], 'A step with nothing to clean up says so.');
+        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[14]);
+    }
+
+    public function testFailureProgressNamesTheStepAndAReasonForTheReader(): void
+    {
+        $events = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message, ?string $file, string $level) use (&$events): void {
+            $events[] = [$status, $percent, $message, $file, $level];
+        });
+        $result = $this->task(Result::databaseFailure('history refused'), Result::successWithInt(0), Result::successWithInt(0))
+            ->execute($this->context(), $reporter);
+
+        self::assertTrue($result->isRuntimeFailure());
+        self::assertSame(['running', 6, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
+        self::assertSame('Prune History and Logs completed with failures: Task history (runtime database).', $result->getMessage());
+        self::assertSame(['failed', 100, $result->getMessage(), null, 'error'], end($events));
+    }
+
+    public function testRunsEveryStepAndReportsCompleted(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(19, 'Pruned 19 run-data row(s).')->withCategory('TaskHistoryPruner'),
+            Result::successWithInt(7, 'Pruned 7 job row(s).')->withCategory('JobsPruner'),
+            Result::successWithInt(2, 'Compressed 1 log archive(s); deleted 2 archive(s).')->withCategory('LogFilePruner'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        // The closing line is handed to the worker, which owns the run's terminal event.
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('completed', $outcome->terminalStatus());
+        self::assertSame(
+            'Prune History and Logs finished: cleaned up old task history, old task records, '
+            . 'and old log files.',
+            $outcome->terminalMessage(),
+        );
+        self::assertTrue($outcome->notable(), 'a run that pruned rows has news');
+        self::assertNotSame('completed', $this->terminalStatus($captured));
+
+        // Each step's own numbers reach the user, with the log-prefix stripped.
+        $messages = implode("\n", array_column($captured, 1));
+        self::assertStringContainsString('Pruned 19 run-data row(s).', $messages);
+        self::assertStringContainsString('Pruned 7 job row(s).', $messages);
+        self::assertStringContainsString('deleted 2 archive(s).', $messages);
+        self::assertStringNotContainsString('[JobsPruner]', $messages, 'the class-name log prefix is noise on a progress line');
+    }
+
+    public function testAFailingStepDoesNotStopTheOnesAfterIt(): void
+    {
+        $jobsPruner = $this->createMock(JobsPruner::class);
+        $jobsPruner->expects(self::once())->method('run')->willReturn(Result::successWithInt(0, 'ok.')->withCategory('JobsPruner'));
+        $logPruner = $this->createMock(LogFilePruner::class);
+        $logPruner->expects(self::once())->method('run')->willReturn(Result::successWithInt(0, 'ok.')->withCategory('LogFilePruner'));
+
+        $loginAttemptPruner = $this->createMock(LoginAttemptPruner::class);
+        $loginAttemptPruner->expects(self::once())->method('prune')
+            ->willReturn(Result::successWithInt(0, 'ok.')->withCategory('LoginAttemptPruner'));
+
+        $historyPruner = self::createStub(TaskHistoryPruner::class);
+        $historyPruner->method('run')->willReturn(Result::databaseFailure('sweep failed.')->withCategory('TaskHistoryPruner'));
+
+        $eventsPruner = $this->createMock(\App\Tasks\Housekeeping\EventsPruner::class);
+        $eventsPruner->expects(self::once())->method('run')->willReturn(Result::successWithInt(0, 'ok.')->withCategory('EventsPruner'));
+
+        // The statistics refresh is the LAST step, so it is the one a step failing first
+        // would strand. Assert it is reached rather than assuming it.
+        $plannerStatistics = $this->createMock(PlannerStatisticsRefresher::class);
+        $plannerStatistics->expects(self::once())->method('run')
+            ->willReturn(Result::successWithInt(171, 'ok.')->withCategory('PlannerStatisticsRefresher'));
+
+        $task = new PruneHistoryAndLogsSystemTask(
+            $historyPruner,
+            $eventsPruner,
+            $jobsPruner,
+            $logPruner,
+            $loginAttemptPruner,
+            $this->pruner(\App\Tasks\Housekeeping\MediaInfoHistoryPruner::class, 'run'),
+            $this->pruner(\App\MetadataProvider\MetadataProviderExpiry::class, 'run'),
+            $this->pruner(\App\MetadataProvider\MetadataProviderImageExpiry::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\UnlinkedPeopleSweeper::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\NfoRowSweeper::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\SharedStringSweeper::class, 'run'),
+            new MediaManagerFilenameLayoutSources(MediaManagerPorts::keyedLike(FilenameLayoutPuller::class, $this->idleLayoutPuller())),
+            $plannerStatistics,
+            $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
+            $this->pruner(SubtitleComparisonRepository::class, 'prune'),
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        );
+
+        $captured = [];
+        $result = $task->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isFailure());
+        self::assertTrue($result->isRuntimeFailure());
+        self::assertSame('failed', $this->terminalStatus($captured));
+        self::assertStringContainsString('Task history', $result->getMessage(), 'the failing step must be named');
+    }
+
+    public function testNamesEveryFailingStepInTheTerminalMessage(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::databaseFailure('nope.')->withCategory('TaskHistoryPruner'),
+            Result::successWithInt(0, 'ok.')->withCategory('JobsPruner'),
+            Result::fileSystemFailure('log dir unreadable.')->withCategory('LogFilePruner'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Task history', $result->getMessage());
+        self::assertStringContainsString('Log files', $result->getMessage());
+        self::assertStringNotContainsString('Job metadata', $result->getMessage(), 'a step that succeeded must not be blamed');
+    }
+
+    /**
+ * An hourly tick that pruned nothing is not notable, so the worker keeps it out of
+ * the event history. Kills: the noise this whole redesign exists to remove.
+ */
+    public function testAnIdleTickIsNotNotableAndSaysSo(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'Pruned 0 run-data row(s).')->withCategory('TaskHistoryPruner'),
+            Result::successWithInt(0, 'Pruned 0 job row(s).')->withCategory('JobsPruner'),
+            Result::successWithInt(0, 'Deleted 0 archive(s).')->withCategory('LogFilePruner'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertFalse($outcome->notable());
+        self::assertSame(
+            'Prune History and Logs finished; there was nothing to clean up.',
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /**
+ * The layout pull re-writes the same layout on every Automatic tick and reports how
+ * many connections it refreshed. Counting that as work made every idle maintenance
+ * run notable, which is exactly the bug.
+ */
+    public function testRefreshingTheFilenameLayoutsAloneIsNotNotable(): void
+    {
+        $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('pullIfAutomatic')->willReturn(
+            Result::successWithArray(['layout' => '{Series Title}', 'connectionName' => 'sonarr', 'warning' => ''])
+                ->withCategory('FilenameLayoutPuller'),
+        );
+
+        $task = new PruneHistoryAndLogsSystemTask(
+            $this->pruner(TaskHistoryPruner::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\EventsPruner::class, 'run'),
+            $this->pruner(JobsPruner::class, 'run'),
+            $this->pruner(LogFilePruner::class, 'run'),
+            $this->pruner(LoginAttemptPruner::class, 'prune'),
+            $this->pruner(\App\Tasks\Housekeeping\MediaInfoHistoryPruner::class, 'run'),
+            $this->pruner(\App\MetadataProvider\MetadataProviderExpiry::class, 'run'),
+            $this->pruner(\App\MetadataProvider\MetadataProviderImageExpiry::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\UnlinkedPeopleSweeper::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\NfoRowSweeper::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\SharedStringSweeper::class, 'run'),
+            new MediaManagerFilenameLayoutSources(MediaManagerPorts::keyedLike(FilenameLayoutPuller::class, $puller)),
+            $this->plannerStatistics(),
+            $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
+            $this->pruner(SubtitleComparisonRepository::class, 'prune'),
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        );
+
+        $captured = [];
+        $result = $task->execute($this->context(), $this->reporterCapturing($captured));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertFalse($outcome->notable());
+    }
+
+    /** @param Result<int>|null $expired */
+    private function expiry(?Result $expired): \App\MetadataProvider\MetadataProviderExpiry
+    {
+        $expiry = self::createStub(\App\MetadataProvider\MetadataProviderExpiry::class);
+        $expiry->method('run')->willReturn($expired ?? Result::successWithInt(0, 'ok.'));
+
+        return $expiry;
+    }
+
+    /**
+ * A pruner mock whose one method reports that it removed nothing.
+ *
+ * @template T of object
+ * @param class-string<T> $class
+ * @return T&Stub
+ */
+    private function pruner(string $class, string $method): object
+    {
+        $mock = self::createStub($class);
+        $mock->method($method)->willReturn(Result::successWithInt(0, 'ok.'));
+
+        return $mock;
+    }
+
+    public function testExpiredMetadataProviderDataReachesTheClosingSentence(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            expired: Result::successWithInt(3, 'Expired metadata provider data deleted.'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs finished: cleaned up expired metadata provider data.', $outcome->terminalMessage());
+    }
+
+    /** Prune History and Logs deletes the kept timing comparisons of the New Subtitles page older than 30 days, and says so. */
+    public function testOldSubtitleTimingComparisonsReachTheClosingSentence(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            comparisons: Result::successWithInt(4, 'Deleted 4 subtitle timing comparison(s) older than 30 days.'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs finished: cleaned up old subtitle timing comparisons.', $outcome->terminalMessage());
+    }
+
+    /** @param Result<int>|null $pruned */
+    private function comparisons(?Result $pruned): SubtitleComparisonRepository
+    {
+        $repository = self::createStub(SubtitleComparisonRepository::class);
+        $repository->method('prune')->willReturn($pruned ?? Result::successWithInt(0, 'ok.'));
+
+        return $repository;
+    }
+
+    public function testValidateAlwaysSucceeds(): void
+    {
+        $task = $this->task(Result::successWithInt(0), Result::successWithInt(0), Result::successWithInt(0));
+
+        self::assertTrue($task->validate($this->context())->isSuccess());
+    }
+
+    /**
+ * @param Result<int> $history
+ * @param Result<int> $jobs
+ * @param Result<int> $logs
+ * @param Result<int>|null $logins Defaults to a successful no-op prune.
+ * @param Result<int>|null $expired The metadata provider sweep, a no-op by default.
+ * @param Result<int>|null $comparisons The prune of the kept subtitle timing comparisons, a no-op by default.
+ */
+    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null): PruneHistoryAndLogsSystemTask
+    {
+        $historyPruner = self::createStub(TaskHistoryPruner::class);
+        $historyPruner->method('run')->willReturn($history);
+        $jobsPruner = self::createStub(JobsPruner::class);
+        $jobsPruner->method('run')->willReturn($jobs);
+        $logPruner = self::createStub(LogFilePruner::class);
+        $logPruner->method('run')->willReturn($logs);
+        $loginAttemptPruner = self::createStub(LoginAttemptPruner::class);
+        $loginAttemptPruner->method('prune')->willReturn($logins ?? Result::successWithInt(0, 'Pruned 0 login attempt(s).'));
+
+        $eventsPruner = self::createStub(\App\Tasks\Housekeeping\EventsPruner::class);
+        $eventsPruner->method('run')->willReturn(Result::successWithInt(0, 'ok.')->withCategory('EventsPruner'));
+
+        return new PruneHistoryAndLogsSystemTask(
+            $historyPruner,
+            $eventsPruner,
+            $jobsPruner,
+            $logPruner,
+            $loginAttemptPruner,
+            $this->pruner(\App\Tasks\Housekeeping\MediaInfoHistoryPruner::class, 'run'),
+            $this->expiry($expired),
+            $this->pruner(\App\MetadataProvider\MetadataProviderImageExpiry::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\UnlinkedPeopleSweeper::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\NfoRowSweeper::class, 'run'),
+            $this->pruner(\App\Tasks\Housekeeping\SharedStringSweeper::class, 'run'),
+            new MediaManagerFilenameLayoutSources(MediaManagerPorts::keyedLike(FilenameLayoutPuller::class, $puller ?? $this->idleLayoutPuller())),
+            $this->plannerStatistics(),
+            $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
+            $this->comparisons($comparisons),
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+        );
+    }
+
+    private function idleLayoutPuller(): FilenameLayoutPuller
+    {
+        $puller = self::createStub(FilenameLayoutPuller::class);
+        $puller->method('pullIfAutomatic')->willReturn(Result::noOp('skipped.')->withCategory('FilenameLayoutPuller'));
+
+        return $puller;
+    }
+
+    /**
+ * Carries a non-zero count on purpose. The statistics step reports index rows
+ * recorded, not rows removed, so. Having no `did` phrase. It must never be what
+ * turns an otherwise idle tick into a notable one.
+ */
+    private function plannerStatistics(): PlannerStatisticsRefresher
+    {
+        $refresher = self::createStub(PlannerStatisticsRefresher::class);
+        $refresher->method('run')->willReturn(
+            Result::successWithInt(171, 'Refreshed query-planner statistics: 171 index row(s) in 12 ms.')
+                ->withCategory('PlannerStatisticsRefresher'),
+        );
+
+        return $refresher;
+    }
+
+    private function context(): TaskExecutionContext
+    {
+        return new TaskExecutionContext(42, TaskKeys::of(PruneHistoryAndLogsSystemTask::class), [], [], null);
+    }
+
+    /**
+ * A reporter mock recording (status, message) per emit, so the test can assert the
+ * terminal milestone rather than just "emit was called".
+ *
+ * @param list<array{string, string}> $captured
+ */
+    private function reporterCapturing(array &$captured): TaskProgressReporter&Stub
+    {
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(
+            static function (string $status, int $percent, string $message) use (&$captured): void {
+                $captured[] = [$status, $message];
+            },
+        );
+
+        return $reporter;
+    }
+
+    /** @param list<array{string, string}> $captured */
+    private function terminalStatus(array $captured): string
+    {
+        self::assertNotEmpty($captured);
+
+        return $captured[count($captured) - 1][0];
+    }
+}

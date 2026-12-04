@@ -1,0 +1,515 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Web\Views;
+
+use App\Core\Progress\StageSnapshot;
+use App\MediaServer\MetadataLocks\LockedCounts;
+use App\Tasks\Execution\History\TaskMonitorTab;
+use App\Tasks\Jobs\TaskJob;
+use App\Web\Help\HelpTopics;
+use App\Web\Templating\ViewRenderer;
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+use PHPUnit\Framework\TestCase;
+
+/** Pins the task monitor's transition from a running finder to its result set. */
+final class TaskMonitorModalViewTest extends TestCase
+{
+    use \Tests\Support\AssertsResults;
+
+    public function testFileRefreshesReplaceThePreviousRequest(): void
+    {
+        $xpath = $this->xpath($this->render('running'));
+        $nodes = $xpath->query('//*[@id="task-monitor-inner"]');
+        self::assertNotFalse($nodes);
+        $inner = $nodes->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $inner);
+        self::assertSame('this:replace', $inner->getAttribute('hx-sync'));
+        self::assertSame('hx-sync', $inner->getAttribute('hx-disinherit'));
+    }
+
+    public function testRunningFinderCarriesAHiddenResultsLink(): void
+    {
+        $link = $this->resultsLink('running');
+
+        self::assertSame('/media?task_result_job_id=42', $link->getAttribute('href'));
+        self::assertFalse($link->hasAttribute('target'));
+        self::assertTrue($link->hasAttribute('hidden'));
+        self::assertSame('View Results', trim($link->textContent));
+    }
+
+    public function testCompletedFinderShowsTheResultsLink(): void
+    {
+        $link = $this->resultsLink('completed');
+
+        self::assertFalse($link->hasAttribute('hidden'));
+    }
+
+    /** The results link follows the Finder profile, so a Check task keeps it and a mutation has none. */
+    public function testTheResultsLinkFollowsTheFinderProfile(): void
+    {
+        $check = $this->render('completed', false, ['label' => 'Check Video Integrity', 'category' => 'check', 'result_profile' => 'finder']);
+        $mutation = $this->render('completed', false, ['label' => 'Remux', 'category' => 'convert', 'result_profile' => 'mutation']);
+
+        self::assertStringContainsString('id="task-monitor-results-link"', $check);
+        self::assertStringNotContainsString('id="task-monitor-results-link"', $mutation);
+    }
+
+    public function testFinishedRunKeepsTheStagedNoticeAndMovesItsLinkToTheFooter(): void
+    {
+        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $render = fn(string $status): string => $renderer->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job($status),
+            'tabCounts' => ['staged' => 2],
+        ]);
+        $finished = $render('completed');
+
+        self::assertStringContainsString('2&nbsp;files are ready in Staged Files.', strip_tags($finished));
+        self::assertStringNotContainsString('href="/staged?job=42"', $finished);
+        $footer = $renderer->render('partials/task-monitor-footer.php', [
+            'jobId' => 42,
+            'job' => $this->job('completed'),
+            'tabCounts' => ['staged' => 2],
+        ]);
+        self::assertStringContainsString('href="/staged?job=42"', $footer);
+        self::assertLessThan(strpos($finished, 'class="progress tm-bar"'), strpos($finished, 'class="callout callout--sm tm-staged-complete"'));
+        self::assertStringNotContainsString('tm-staged-complete', $render('running'));
+    }
+
+    /** The counters read the tab counts while the job's own columns lag, and a file in flight is not done. */
+    public function testTheCountersReadTheTabCountsWhileTheJobLags(): void
+    {
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('running'),
+            'tabCounts' => ['all' => 10, 'changed' => 3, 'unchanged' => 2, 'staged' => 1, 'skipped' => 1, 'failed' => 1],
+        ]);
+
+        self::assertStringContainsString('aria-label="8 of 10 files done"', $html);
+    }
+
+    public function testSystemTasksUseTheNarrowMonitorWidth(): void
+    {
+        $html = $this->render('completed', false, ['label' => 'Scan library', 'scope' => 'system']);
+        self::assertStringContainsString('modal-size--standard', $html);
+        self::assertStringContainsString('modal-size--wide', $this->render('completed'));
+    }
+
+    public function testRealLaunchIsOfferedOnlyOnceTheDryRunCompletes(): void
+    {
+        $completed = $this->render('completed', true);
+        self::assertStringContainsString('hx-post="/ui/tasks/42/run-for-real"', $completed);
+        self::assertStringContainsString('data-hx-after-request="task-monitor.ran-for-real"', $completed);
+        self::assertStringContainsString('Dry run finished', $completed);
+        self::assertStringContainsString('dry run turned off, so files can change', $completed);
+        self::assertStringContainsString('Dry run in progress', $this->render('running', true));
+        self::assertStringContainsString('Dry run failed', $this->render('failed', true));
+        self::assertStringContainsString('Dry run canceled', $this->render('canceled', true));
+        foreach (['running', 'queued', 'failed', 'canceled'] as $status) {
+            self::assertStringNotContainsString('/run-for-real', $this->render($status, true));
+        }
+        self::assertStringNotContainsString('/run-for-real', $this->render('completed'));
+        self::assertStringContainsString('/run-for-real', $this->render('completed_with_errors', true));
+    }
+
+    /** A queued watch scan the running scan takes in says so where a queued run waits for a worker. */
+    public function testAQueuedWatchScanTheRunningScanTakesInSaysSo(): void
+    {
+        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $html = $renderer->render('partials/task-monitor-modal.php', [
+            'jobId' => 42,
+            'job' => $this->job('queued'),
+            'definition' => ['label' => 'Library Scan'],
+            'intakeLine' => '3 folders changed during the running scan',
+            'intakeJobId' => 41,
+        ]);
+
+        self::assertStringContainsString('<strong>Queued</strong> 3&nbsp;folders changed during the running scan. Task&nbsp;#41 walks them before it finishes, and this run then ends.', $html);
+        self::assertStringNotContainsString('<strong>Queued</strong> 3&nbsp;folders', $this->render('queued'));
+    }
+
+    public function testMonitorOffersTheOverallLogAndCompletedDuration(): void
+    {
+        $html = $this->render('completed');
+        $xpath = $this->xpath($html);
+        $log = $xpath->query('//*[@id="task-monitor-footer"]//button[@hx-get="/partials/task-log/42"]');
+        self::assertNotFalse($log);
+        self::assertSame(1, $log->length);
+        $button = $log->item(0);
+        self::assertInstanceOf(DOMElement::class, $button);
+        self::assertSame('View Log', $button->getAttribute('aria-label'));
+        self::assertStringContainsString('Total time', $html);
+        self::assertStringContainsString('5m 4s', $html);
+    }
+
+    public function testTheFooterOwnsStatusTimeAndActionsOutsideRunInfo(): void
+    {
+        $xpath = $this->xpath($this->render('running'));
+        foreach (['task-monitor-progress-status', 'tm-run-duration', 'task-monitor-cancel-btn'] as $id) {
+            $nodes = $xpath->query('//*[@id="task-monitor-footer"]//*[@id="' . $id . '"]');
+            self::assertNotFalse($nodes);
+            self::assertSame(1, $nodes->length);
+            $all = $xpath->query('//*[@id="' . $id . '"]');
+            self::assertNotFalse($all);
+            self::assertSame(1, $all->length);
+        }
+        $close = $xpath->query('//*[@id="task-monitor-footer"]//button[@data-action="task-monitor.close"]');
+        self::assertNotFalse($close);
+        self::assertSame(0, $close->length);
+        $headerClose = $xpath->query('//*[contains(@class,"modal-header__actions")]//button[@data-action="task-monitor.close"]');
+        self::assertNotFalse($headerClose);
+        self::assertSame(1, $headerClose->length);
+        $headerLog = $xpath->query('//*[contains(@class,"modal-header__actions")]//button[@hx-get]');
+        self::assertNotFalse($headerLog);
+        self::assertSame(0, $headerLog->length);
+    }
+
+    /** The task ID is text in the header with a copy button beside it. */
+    public function testTheTaskIdCarriesACopyButton(): void
+    {
+        $xpath = $this->xpath($this->render('completed'));
+        $id = $xpath->query('//*[contains(@class,"modal-header__main")]/span[@class="task-monitor-job-id"]/following-sibling::*[1]');
+        self::assertNotFalse($id);
+        $copy = $id->item(0);
+        self::assertInstanceOf(DOMElement::class, $copy);
+        self::assertSame('clipboard.copy', $copy->getAttribute('data-action'));
+        self::assertSame('42', $copy->getAttribute('data-copy-text'));
+        self::assertSame('Copy task ID', $copy->getAttribute('aria-label'));
+    }
+
+    /** The paths past the first few continue the Scope card's list, under the card's heading. */
+    public function testScopePathsPastTheFirstFewExtendTheScopeCard(): void
+    {
+        $paths = array_map(static fn(int $i): string => '/media/tv/Show ' . $i, range(1, 8));
+        $xpath = $this->xpath($this->render('completed', paths: $paths));
+        $section = $xpath->query('//section[h3[normalize-space()="Scope"]]');
+        self::assertNotFalse($section);
+        self::assertSame(1, $section->length);
+        $scope = $section->item(0);
+        self::assertInstanceOf(DOMElement::class, $scope);
+        self::assertSame(0, $this->nodes($xpath, './/details', $scope));
+        $more = $this->first($xpath, './/*[@id="tm-side-scope-more"]', $scope);
+        self::assertInstanceOf(DOMElement::class, $more);
+        self::assertTrue($more->hasAttribute('hidden'));
+        $toggle = $this->first($xpath, './/button[@data-action="task-monitor.toggle-scope"]', $scope);
+        self::assertInstanceOf(DOMElement::class, $toggle);
+        self::assertSame('tm-side-scope-more', $toggle->getAttribute('aria-controls'));
+        self::assertSame('false', $toggle->getAttribute('aria-expanded'));
+        self::assertSame($toggle->getAttribute('data-show-label'), trim($toggle->textContent));
+        self::assertSame('Show Fewer Paths', $toggle->getAttribute('data-hide-label'));
+        self::assertSame($more, $this->first($xpath, 'preceding-sibling::*[1]', $toggle));
+        self::assertSame(8, $this->nodes($xpath, './/*[contains(@class,"tm-side-path")]', $scope));
+    }
+
+    public function testFiltersComeBeforeTaskOptionsAndAdvancedValuesAreCollapsed(): void
+    {
+        $html = $this->render('completed', false, [
+            'label' => 'Example',
+            'options_schema' => [
+                ['key' => 'task_mode', 'label' => 'Task mode', 'type' => 'select'],
+                ['key' => 'advanced', 'label' => 'Advanced choice', 'type' => 'checkbox', 'folded' => true],
+                ['key' => 'include_extensions', 'label' => 'Extensions', 'type' => 'tag-input', 'group' => 'master', 'section' => 'filters'],
+            ],
+            'default_options' => ['task_mode' => 'normal', 'advanced' => true, 'include_extensions' => ['mkv']],
+        ]);
+
+        self::assertLessThan(strpos($html, 'Task Options</h4>'), strpos($html, 'File Filters</h4>'));
+        self::assertStringContainsString('<details class="tm-side-more">', $html);
+        self::assertStringContainsString('Advanced choice', $html);
+    }
+
+    /** An option's tags wrap inside their badges, so a long value stays inside Run info. */
+    public function testOptionTagsWrapInsideTheirBadges(): void
+    {
+        $html = $this->render('completed', false, [
+            'label' => 'Example',
+            'options_schema' => [
+                ['key' => 'ignored_error_patterns', 'label' => 'Ignored FFmpeg Errors', 'type' => 'tag-input'],
+            ],
+            'default_options' => ['ignored_error_patterns' => ['quant_step_size larger than huff_lsbs']],
+        ]);
+
+        $tags = $this->xpath($html)->query('//*[contains(@class, "tm-side-tags")]/span[contains(@class, "badge--wrap")]');
+        self::assertNotFalse($tags);
+        self::assertSame(1, $tags->length);
+    }
+
+    /** A dry run is named in the header, so it shows with the Run info panel closed. */
+    public function testADryRunIsBadgedInTheHeader(): void
+    {
+        $badge = $this->xpath($this->render('completed', true))->query('//*[contains(@class, "modal-header")]//*[contains(@class, "badge--info")]');
+        self::assertNotFalse($badge);
+        self::assertSame(1, $badge->length);
+        $element = $badge->item(0);
+        self::assertInstanceOf(DOMElement::class, $element);
+        self::assertSame('Dry run', trim($element->textContent));
+
+        self::assertStringNotContainsString('badge--info', $this->render('completed', false));
+    }
+
+    /** The dry run notice explains the outcome while its launch action stays in the footer. */
+    public function testDryRunNoticeIsAnInfoCallout(): void
+    {
+        $xpath = $this->xpath($this->render('completed', true));
+        $notices = $xpath->query('//*[contains(concat(" ", @class, " "), " tm-dry-run-notice ")]');
+        self::assertNotFalse($notices);
+        self::assertSame(1, $notices->length);
+        $notice = $notices->item(0);
+        self::assertInstanceOf(DOMElement::class, $notice);
+        self::assertSame('callout callout--sm tm-dry-run-notice', $notice->getAttribute('class'));
+
+        $children = $xpath->query('./*', $notice);
+        self::assertNotFalse($children);
+        $icon = $children->item(0);
+        self::assertInstanceOf(DOMElement::class, $icon);
+        self::assertSame('i', $icon->tagName);
+        $body = $children->item(1);
+        self::assertInstanceOf(DOMElement::class, $body);
+        self::assertSame("Dry run finished. Files\u{00A0}stay unchanged. 0\u{00A0}files would change.", trim($body->textContent));
+        self::assertSame(2, $children->length);
+        $buttons = $xpath->query('//*[@id="task-monitor-footer"]//button[@hx-post="/ui/tasks/42/run-for-real"]');
+        self::assertNotFalse($buttons);
+        $button = $buttons->item(0);
+        self::assertInstanceOf(DOMElement::class, $button);
+        self::assertSame('btn btn--primary', $button->getAttribute('class'));
+
+        self::assertStringNotContainsString('tm-dry-run-notice', $this->render('completed'));
+    }
+
+    /** File pulls refresh run facts while the stage stream owns an active checklist. */
+    public function testAFinishedRunsFilePullRefreshesTheStagesAndRunCards(): void
+    {
+        $finished = $this->xpath($this->renderFiles('completed'));
+        $running = $this->xpath($this->renderFiles('running'));
+
+        $run = $finished->query('//section[@id="tm-side-run"][@hx-swap-oob="true"]');
+        self::assertNotFalse($run);
+        self::assertSame(1, $run->length);
+        $card = $run->item(0);
+        self::assertInstanceOf(DOMElement::class, $card);
+        self::assertStringContainsString('Finished', $card->textContent);
+        $stages = $finished->query('//section[@id="tm-side-stages"][@hx-swap-oob="true"]//*[@data-stage-key="reconcile"]');
+        self::assertNotFalse($stages);
+        self::assertSame(1, $stages->length);
+        $runningCards = $running->query('//*[@id="tm-side-run"][@hx-swap-oob="true"]');
+        self::assertNotFalse($runningCards);
+        self::assertSame(1, $runningCards->length);
+    }
+
+    /** The Run card names the run this one retries and lists every retry of it, newest first, each opening its monitor. */
+    public function testTheRunCardListsTheRetryOriginAndEveryRetry(): void
+    {
+        $card = $this->xpath($this->renderFiles('completed', retryOfJobId: 41, retryIds: [50, 45]))
+            ->query('//section[@id="tm-side-run"]//dd/button[@data-action="task-monitor.open-task"]');
+        self::assertNotFalse($card);
+
+        $opened = [];
+        foreach ($card as $button) {
+            self::assertInstanceOf(DOMElement::class, $button);
+            $opened[] = [$button->getAttribute('data-job-id'), trim($button->textContent)];
+        }
+        self::assertSame([['41', '#41'], ['50', '#50'], ['45', '#45']], $opened);
+
+        $plain = $this->renderFiles('completed');
+        self::assertStringNotContainsString('Retry of', $plain);
+        self::assertStringNotContainsString('Retried as', $plain);
+    }
+
+    /** The Run card names the dry run a real run carries out, and the button opens its monitor. */
+    public function testTheRunCardNamesTheDryRunARealRunCarriesOut(): void
+    {
+        $xpath = $this->xpath($this->renderFiles('completed', realRunOfJobId: 38));
+        $term = $xpath->query('//section[@id="tm-side-run"]//dt[normalize-space(.)="Real run of"]/following-sibling::dd[1]/button[@data-action="task-monitor.open-task"]');
+        self::assertNotFalse($term);
+        self::assertSame(1, $term->length);
+        $button = $term->item(0);
+        self::assertInstanceOf(DOMElement::class, $button);
+        self::assertSame('38', $button->getAttribute('data-job-id'));
+        self::assertSame('#38', trim($button->textContent));
+
+        self::assertStringNotContainsString('Real run of', $this->renderFiles('completed'));
+    }
+
+    /** A real run that also retries a run names both on the Run card, each opening its own run. */
+    public function testTheRunCardNamesBothARetriedRunAndADryRun(): void
+    {
+        $xpath = $this->xpath($this->renderFiles('completed', retryOfJobId: 37, realRunOfJobId: 38));
+        $buttons = [];
+        foreach (['Retry of', 'Real run of'] as $label) {
+            $found = $xpath->query('//section[@id="tm-side-run"]//dt[normalize-space(.)="' . $label . '"]/following-sibling::dd[1]/button[@data-action="task-monitor.open-task"]');
+            self::assertNotFalse($found);
+            self::assertSame(1, $found->length, $label);
+            $button = $found->item(0);
+            self::assertInstanceOf(DOMElement::class, $button);
+            $buttons[$label] = $button->getAttribute('data-job-id');
+        }
+
+        self::assertSame(['Retry of' => '37', 'Real run of' => '38'], $buttons);
+    }
+
+    /** The Run card opens the task's help page once a page claims the task, and says nothing before. */
+    public function testTheRunCardLinksTheTasksHelpPageOnceOneClaimsIt(): void
+    {
+        $link = $this->xpath($this->renderFiles('completed', helpTopics: new HelpTopics(['task:find-example-files'])))
+            ->query('//section[@id="tm-side-run"]//dd/button[@data-help-topic="task:find-example-files"]');
+        self::assertNotFalse($link);
+        self::assertSame(1, $link->length);
+        $button = $link->item(0);
+        self::assertInstanceOf(DOMElement::class, $button);
+        self::assertSame('Learn More', trim($button->textContent));
+
+        self::assertStringNotContainsString('Task page', $this->renderFiles('completed', helpTopics: new HelpTopics(['task:another'])));
+        self::assertStringNotContainsString('Task page', $this->renderFiles('completed'));
+    }
+
+    /** Undo Lock appears out of band with what it unlocks, and a run with nothing to undo keeps the swap target. */
+    public function testALockRunOffersUndoLockWithItsCounts(): void
+    {
+        $button = $this->xpath($this->renderFiles('completed', undoLocks: new LockedCounts(2, 0, 3, 1, ['episode' => 3])))->query('//section[@id="tm-side-undo-lock"]/button');
+        self::assertNotFalse($button);
+        $found = $button->item(0);
+        self::assertInstanceOf(DOMElement::class, $found);
+        self::assertSame(['/ui/tasks/42/undo-lock', 'Unlock what this run locked in 2 series?', 'task-monitor.undo-locked'], [$found->getAttribute('hx-post'), $found->getAttribute('hx-confirm'), $found->getAttribute('data-hx-after-request')]);
+        self::assertStringStartsWith('3 titles and 1 summary of 3 episodes are unlocked.', $found->getAttribute('data-confirm-detail'));
+
+        self::assertStringContainsString('<div id="tm-side-undo-lock" hidden hx-swap-oob="true"></div>', $this->renderFiles('completed'));
+    }
+
+    /** @param list<int> $retryIds */
+    private function renderFiles(string $status, ?int $retryOfJobId = null, array $retryIds = [], ?HelpTopics $helpTopics = null, ?int $realRunOfJobId = null, ?LockedCounts $undoLocks = null): string
+    {
+        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+
+        return $renderer->render('partials/task-monitor-files.php', [
+            'jobId' => 42,
+            'job' => $this->job($status, $retryOfJobId, $realRunOfJobId),
+            'helpTopics' => $helpTopics,
+            'retryIds' => $retryIds,
+            'files' => [],
+            'paging' => ['page' => 1, 'page_size' => 100, 'total' => 0, 'total_pages' => 1, 'q' => ''],
+            'tabCounts' => [],
+            'failureGroups' => [],
+            'tab' => TaskMonitorTab::fromQuery(''),
+            'dryRun' => false,
+            'definition' => ['label' => 'Find example files', 'category' => 'find', 'result_profile' => 'finder'],
+            'csrfToken' => 'test-csrf',
+            'startedAtIso' => '2026-09-22T12:01:00+00:00',
+            'finishedAtIso' => $status === 'completed' ? '2026-09-22T12:06:04+00:00' : '',
+            'undoCount' => 0,
+            'undoPruned' => false,
+            'undoLocks' => $undoLocks,
+            'sideStages' => $status === 'completed'
+                ? StageSnapshot::fromJson('{"stages":[{"key":"reconcile","label":"Reconcile","state":"done"}],"tail":""}', $jsonProblem)
+                : null,
+        ]);
+    }
+
+    /**
+     * A finished run of a task that changes files cannot be retried while the install is read
+     * only, and Run Info says so with the link to the switch. A finder is never refused.
+     */
+    public function testRunInfoLinksToTheSwitchWhenReadOnlyTurnsRetryOff(): void
+    {
+        $writing = ['label' => 'Remux', 'category' => 'convert', 'writes_files' => true];
+        $link = 'href="/settings/general?setting=library_read_only#safety"';
+
+        $html = $this->render('completed', definition: $writing, libraryReadOnly: true);
+        self::assertStringContainsString('Library Access is read only, so Retry is off for this task.', strip_tags($html));
+        self::assertStringContainsString($link, $html);
+
+        self::assertStringNotContainsString($link, $this->render('completed', definition: $writing));
+        self::assertStringNotContainsString($link, $this->render('completed', libraryReadOnly: true));
+    }
+
+    private function first(DOMXPath $xpath, string $query, DOMElement $context): ?DOMElement
+    {
+        $nodes = $xpath->query($query, $context);
+        self::assertNotFalse($nodes);
+        $node = $nodes->item(0);
+
+        return $node instanceof DOMElement ? $node : null;
+    }
+
+    private function nodes(DOMXPath $xpath, string $query, DOMElement $context): int
+    {
+        $nodes = $xpath->query($query, $context);
+        self::assertNotFalse($nodes);
+
+        return $nodes->length;
+    }
+
+    /**
+     * @param array<string, mixed> $definition
+     * @param list<string> $paths
+     */
+    private function render(string $status, bool $dryRun = false, array $definition = ['label' => 'Find example files', 'category' => 'find', 'result_profile' => 'finder'], bool $libraryReadOnly = false, array $paths = ['/media']): string
+    {
+        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer->setGlobal('libraryReadOnly', $libraryReadOnly);
+
+        return $renderer->render('partials/task-monitor-modal.php', [
+            'jobId' => 42,
+            'job' => $this->job($status, paths: $paths),
+            'definition' => $definition,
+            'mercureUrl' => '',
+            'csrfToken' => 'test-csrf',
+            'dryRun' => $dryRun,
+            'startedAtIso' => '2026-09-22T12:01:00+00:00',
+            'finishedAtIso' => $status === 'completed' ? '2026-09-22T12:06:04+00:00' : '',
+        ]);
+    }
+
+    private function xpath(string $html): DOMXPath
+    {
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML($html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        return new DOMXPath($document);
+    }
+
+    private function resultsLink(string $status): DOMElement
+    {
+        $html = $this->render($status);
+
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML($html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $nodes = (new DOMXPath($document))->query('//*[@id="task-monitor-results-link"]');
+        self::assertNotFalse($nodes);
+        $link = $nodes->item(0);
+        self::assertInstanceOf(DOMElement::class, $link);
+
+        return $link;
+    }
+
+    /** @param list<string> $paths */
+    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media']): TaskJob
+    {
+        return self::assertSucceeded(TaskJob::fromRow([
+            'id' => 42,
+            'retry_of_job_id' => $retryOfJobId,
+            'real_run_of_job_id' => $realRunOfJobId,
+            'task_key' => 'find-example-files',
+            'status' => $status,
+            'percent' => $status === 'completed' ? 100 : 25,
+            'target_paths_json' => json_encode($paths, JSON_THROW_ON_ERROR),
+            'trigger_source' => 'manual',
+            'options_json' => '{"include_extensions":["mkv"]}',
+            'queued_at' => '2026-09-22 12:00:00',
+            'started_at' => '2026-09-22 12:01:00',
+            'finished_at' => $status === 'completed' ? '2026-09-22 12:06:04' : null,
+            'created_at' => '2026-09-22 12:00:00',
+            'updated_at' => '2026-09-22 12:01:00',
+        ]));
+    }
+}

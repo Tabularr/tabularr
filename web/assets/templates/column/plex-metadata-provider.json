@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "preset_type": "column",
+  "name": "Tabularr Metadata Provider",
+  "category": "Plex",
+  "description": "Shows the title, original title, tagline, summary, release date, certification, genres, countries, collection, duration, and people that Tabularr shows of each show or movie, and the fields that the Tabularr Metadata Provider does not send to Plex. Point at a cell of Not Sent by Tabularr, in the Plex Title and Plex Episode groups, to read why each field is left out.",
+  "keywords": ["metadata provider", "agent", "TheTVDB", "not sent"],
+  "config": [
+    {
+      "key": "file.filename",
+      "label": "Filename",
+      "width": "auto",
+      "format": "auto",
+      "pinned": true,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.title",
+      "label": "Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.original_title",
+      "label": "Original Title",
+      "width": "auto",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.tagline",
+      "label": "Tagline",
+      "width": "200px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.summary",
+      "label": "Summary",
+      "width": "260px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.release_date",
+      "label": "Release Date",
+      "width": "110px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.certification",
+      "label": "Certification",
+      "width": "100px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.genres",
+      "label": "Genres",
+      "width": "180px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.countries",
+      "label": "Countries",
+      "width": "140px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.collection",
+      "label": "Collection",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "title.duration",
+      "label": "Duration",
+      "width": "90px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.actor",
+      "label": "Actor",
+      "width": "220px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.director",
+      "label": "Director",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.writer",
+      "label": "Writer",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "people.producer",
+      "label": "Producer",
+      "width": "160px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_title.not_sent",
+      "label": "Not Sent by Tabularr",
+      "width": "200px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    },
+    {
+      "key": "plex_entry.not_sent",
+      "label": "Episode Not Sent by Tabularr",
+      "width": "220px",
+      "format": "auto",
+      "pinned": false,
+      "wrap": false,
+      "enabled": true
+    }
+  ]
+}

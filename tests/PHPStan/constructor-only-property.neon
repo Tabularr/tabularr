@@ -1,0 +1,6 @@
+parameters:
+    bootstrapFiles:
+        - data/constructor-only-property-flagged.php
+        - data/constructor-only-property-allowed.php
+        - data/constructor-only-property-external.php
+        - data/constructor-only-property-writers.php

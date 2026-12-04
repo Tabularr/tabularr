@@ -1,0 +1,719 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\MediaServer\WatchHistory\PutBack;
+
+use App\Config\AppDataRoot;
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionChange;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SettingsPath;
+use App\MediaServer\Notify\MediaServerNotifier;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackContents;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedger;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackOutcome;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackPart;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackStart;
+use App\MediaServer\WatchHistory\UnreadWatchAccount;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\MediaServer\WatchHistory\WatchState;
+use PHPUnit\Framework\Attributes\CoversClass;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\StubConnectionRegistry;
+use Tests\Support\WatchHistoryDatabaseTest;
+
+/** Saves and puts back around a rename, against the real schema, real ledgers, and a media server in memory. */
+#[CoversClass(WatchPutBackService::class)]
+#[CoversClass(WatchPutBackLedger::class)]
+#[CoversClass(WatchPutBackLedgers::class)]
+#[CoversClass(WatchPutBackContents::class)]
+#[CoversClass(WatchPutBackPart::class)]
+final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
+{
+    /** Why the connection is paused now, '' while it is not. */
+    private string $paused = '';
+
+    private const string SHOW = '/tv/Some Show';
+
+    private SettableMonotonicClock $clock;
+
+    private MediaServerNotifier $notifier;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->clock = new SettableMonotonicClock();
+        $this->notifier = self::createStub(MediaServerNotifier::class);
+        $this->allowed = [ConnectionChange::WatchHistory];
+    }
+
+    public function testAMarkFollowsItsFileAndTheOneTheNumberHeldIsCleared(): void
+    {
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $notifier->expects(self::never())->method('rescanTitlesFor');
+        $this->notifier = $notifier;
+        // S02E01 was watched twice and S01E02 was started. After the rename the server shows the
+        // marks of the numbers, so the file that takes S01E02 looks started.
+        $this->server->mark('1', '5201', new WatchState(true, 2, 100));
+        $this->server->mark('1', '5102', new WatchState(positionMs: 600_000));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S01E02.mkv', 'S01E04.mkv', '5102', '5104', 4);
+        $this->rename($ledger, 'S02E01.mkv', 'S01E02.mkv', '5201', '5102', 2);
+        self::assertEquals(new WatchState(positionMs: 600_000), $this->server->states['1']['5102']);
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame([true, 2, 0], [$this->server->states['1']['5102']->watched, $this->server->states['1']['5102']->plays, $this->server->states['1']['5102']->positionMs]);
+        self::assertSame(600_000, $this->server->states['1']['5104']->positionMs);
+        self::assertSame([], $this->ledgers()->waiting(), 'What is put back is owed no more.');
+    }
+
+    public function testAMarkTheServerDropsAfterwardsIsPutBackAgain(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $dropped = false;
+
+        $this->putBack(pause: function () use (&$dropped): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (!$dropped && isset($this->server->states['1']['5105'])) {
+                $dropped = true;
+                unset($this->server->states['1']['5105']);
+            }
+        });
+
+        self::assertTrue($dropped);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+        self::assertSame(['Robin 5105', 'Robin 5105'], $this->server->writes);
+    }
+
+    public function testAMarkOnANumberNoFileHeldAnyMoreIsCleared(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        // The file that was watched leaves, and an unwatched one takes its number and its mark.
+        $this->rename($ledger, 'S01E01.mkv', 'S01E09.mkv', '5101', '5109', 9);
+        $this->rename($ledger, 'S02E02.mkv', 'S01E01.mkv', '5202', '5101', 1);
+        $ledger->release();
+
+        $this->putBack();
+
+        self::assertTrue($this->server->states['1']['5109']->watched);
+        self::assertFalse($this->server->states['1']['5101']->watched);
+    }
+
+    public function testAnotherSeriesIsNotTouched(): void
+    {
+        $this->server->add('7001', '/data/Other/Other S01E01.mkv', 1, 1, 'Other', series: '901');
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $this->server->mark('1', '7001', new WatchState(true, 1, 100));
+        $ledger->release();
+
+        $this->putBack();
+
+        self::assertTrue($this->server->states['1']['7001']->watched);
+    }
+
+    public function testItWaitsUntilTheServerListsTheFilesAndHoldsStillAndAsksForAScanOnce(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $this->notifier = $notifier;
+        $notifier->expects(self::once())->method('rescanTitlesFor')->with('plex-1', [self::SHOW], true)->willReturn([self::SHOW]);
+        $looks = 0;
+
+        $outcome = $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 40) {
+                $this->server->add('5201', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', key: '5105');
+            }
+        }, moved: true);
+
+        self::assertSame([], $outcome->problems);
+        self::assertGreaterThan(40 + SettingsRegistry::WATCH_PUT_BACK_ALIKE_ANSWERS, $looks);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+    }
+
+    /** Emby goes by an NFO that says an old number, and shows two files as one episode. */
+    public function testAFileTheServerListsNoMoreHoldsTheOthersUpForAWhileAlone(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $this->server->mark('1', '5102', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->moving(self::SHOW . '/S01E02.mkv', self::SHOW . '/S01E06.mkv');
+        unset($this->server->items['5102'], $this->server->states['1']['5102']);
+        $ledger->release();
+        $began = $this->clock->now();
+
+        $outcome = $this->putBack(moved: true);
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+        self::assertSame(1, $outcome->reports[0]['report']->total('not_found'));
+        self::assertGreaterThanOrEqual(SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS, $this->clock->now() - $began);
+        self::assertLessThan(2 * SettingsRegistry::WATCH_PUT_BACK_PARTIAL_SECONDS, $this->clock->now() - $began);
+    }
+
+    /** A server that reads the series anew lists nothing of it for a while. */
+    public function testAServerThatListsNothingIsNotOneThatListsTheRest(): void
+    {
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->server->items = [];
+
+        self::assertSame(['Plex did not list the files in time.'], $this->putBack(moved: true)->problems);
+    }
+
+    public function testAServerThatNeverListsTheFilesIsTriedAgainAndThenLeftToAPerson(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $pause = function (): void {
+            $this->clock->advance(60);
+        };
+
+        for ($try = 1; $try < SettingsRegistry::WATCH_PUT_BACK_TRIES; $try++) {
+            $outcome = $this->putBack(pause: $pause, moved: true);
+            self::assertSame([['Plex did not list the files in time.'], true], [$outcome->problems, $outcome->again]);
+        }
+        self::assertFalse($this->putBack(pause: $pause, moved: true)->again);
+
+        self::assertSame([], $this->ledgers()->waiting());
+        self::assertSame([], $this->server->writes);
+        self::assertCount(1, (new WatchHistoryStore($this->logger))->saves(), 'The save is still there to restore.');
+    }
+
+    public function testAStoppedPutBackIsKeptForNothing(): void
+    {
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+
+        $outcome = $this->putBack(stop: static fn(): bool => true, moved: true);
+
+        self::assertSame([[], false], [$outcome->reports, $outcome->again]);
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    public function testWithoutThePermissionHistoryIsSavedAndNothingIsOwed(): void
+    {
+        $this->allowed = [];
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+
+        $start = $this->begin();
+
+        self::assertNull($start->ledger);
+        self::assertSame([['Plex'], ['Plex']], [$start->saved, $start->notPermitted]);
+        self::assertCount(1, (new WatchHistoryStore($this->logger))->saves());
+    }
+
+    public function testAPermissionTurnedOffWhileItRanSaysWhoseItIs(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->allowed = [];
+
+        self::assertSame(
+            ["Allow Writing Watch History was turned off in Tabularr's Plex connection. The saved history is in " . SettingsPath::Backups->value . "."],
+            $this->putBack(moved: true)->problems,
+        );
+    }
+
+    public function testAServerThatDoesNotAnswerStopsTheRun(): void
+    {
+        $this->server->silent = ['1', '2'];
+
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+
+        self::assertTrue($begun->isFailure());
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    /** Robin, whom the server lists first, sees another library alone. */
+    public function testASeriesIsReadAsAnAccountThatSeesIt(): void
+    {
+        $this->server->hides = ['1' => ['900']];
+        $this->server->mark('2', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([], $outcome->problems);
+        self::assertTrue($this->server->states['2']['5105']->watched);
+    }
+
+    /** What the account has watched would go to other episodes and be in no save. */
+    public function testAnAccountThatCouldNotBeReadStopsTheRun(): void
+    {
+        $this->server->unread = [new UnreadWatchAccount('Home users and friends', 'plex.tv could not be reached.', failed: true, everyone: true)];
+
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+
+        self::assertTrue($begun->isFailure());
+        self::assertSame('Plex was not saved. Home users and friends on Plex could not be read. plex.tv could not be reached. Run this again later, or run it without keeping watch history, and nobody\'s marks are put back.', $begun->getMessage());
+        self::assertSame([], $this->ledgers()->waiting());
+        self::assertSame([], (new WatchHistoryStore($this->logger))->saves());
+    }
+
+    /** One no run can read is named, and the others are saved. */
+    public function testAnAccountNoRunCanReadIsNamed(): void
+    {
+        $this->server->unread = [new UnreadWatchAccount('Kim', 'The server is not shared with this Home user.')];
+
+        $start = $this->begin();
+
+        self::assertSame(['Kim on Plex'], $start->unsaved);
+        self::assertNotNull($start->ledger);
+        $start->ledger->finish();
+    }
+
+    /** Three tries in a minute would be over before a server that restarts is back. */
+    public function testAServerThatIsAwayIsWaitedFor(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->server->away = true;
+        $looks = 0;
+
+        $outcome = $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            $this->server->away = ++$looks < 60;
+        });
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+    }
+
+    /** A paused connection's series ids are the earlier server's: nothing is renamed, and an owed put back waits and writes nothing. */
+    public function testAPausedConnectionTakesNoRenameAndNoPutBack(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $this->paused = 'Plex answers as another server.';
+
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        self::assertTrue($begun->isFailure());
+        self::assertSame(['Plex answers as another server. Nothing was renamed.', []], [$begun->getMessage(), $this->ledgers()->waiting()]);
+
+        $this->paused = '';
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->server->writes = [];
+        $this->paused = 'Plex answers as another server.';
+
+        $outcome = $this->putBack();
+
+        self::assertSame([['Plex answers as another server.'], true, []], [$outcome->problems, $outcome->again, $this->server->writes]);
+    }
+
+    /** A connection pointed at another server, or a Plex installed anew at the address, holds series of the same ids. */
+    public function testAnotherServerAtTheAddressIsAskedNothingAndWaitedOutAsOneThatIsAway(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->server->id = 'server-2';
+        $this->server->writes = [];
+
+        $outcome = $this->putBack(pause: function (): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+        });
+
+        self::assertTrue($outcome->again);
+        self::assertStringContainsString('answers as another server than the one the watch history was saved from', implode(' ', $outcome->problems));
+        self::assertSame([], $this->server->writes);
+
+        $looks = 0;
+        $back = $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            $this->server->id = ++$looks < 3 ? 'server-2' : 'server-1';
+        });
+
+        self::assertSame([[], false], [$back->problems, $back->again]);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+    }
+
+    /** The server goes away once the first account is done. */
+    public function testAnAccountThatWasNotPutBackIsTriedAgain(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $this->server->mark('2', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        $this->server->silent = ['2'];
+
+        $outcome = $this->putBack();
+
+        self::assertTrue($outcome->again);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+
+        $this->server->silent = [];
+        self::assertFalse($this->putBack()->again);
+        self::assertTrue($this->server->states['2']['5105']->watched);
+    }
+
+    /** A server that has not read a series to its end lists none of its episodes for a while. */
+    public function testASeriesTheServerShowsNoEpisodeOfStopsTheRun(): void
+    {
+        $this->server->add('7001', '/data/Other/Other S01E01.mkv', 1, 1, 'Other', series: '901');
+        unset($this->server->items['7001']);
+
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+
+        self::assertTrue($begun->isFailure());
+        self::assertSame('Plex did not list the series. It shows no episode of Other yet.', $begun->getMessage());
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    /** Its library was taken away since the last sync, or never covered the folder. */
+    public function testASeriesTheServerNoLongerHoldsStopsNothing(): void
+    {
+        $this->server->gone = ['901'];
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        self::assertNotNull($begun->getValue()->ledger);
+        $begun->getValue()->ledger->finish();
+
+        $this->server->gone = ['900', '901'];
+        $none = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+        self::assertTrue($none->isSuccess(), $none->getMessage());
+        self::assertNull($none->getValue()->ledger, 'Nothing is owed to a server that holds none of it.');
+    }
+
+    /** What is watched of a file the server did not list when the history was saved is in no save. */
+    public function testAFileTheServerDidNotListThenKeepsItsMark(): void
+    {
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $this->server->add('5301', '/data/Some Show/S03E01.mkv', 3, 1, 'Late');
+        $this->server->mark('1', '5301', new WatchState(true, 1, 100));
+        $ledger->release();
+
+        $this->putBack();
+
+        self::assertTrue($this->server->states['1']['5301']->watched);
+    }
+
+    public function testASecondRunTakesOverWhatTheFirstStillOwes(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $this->rename($ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $ledger->release();
+        // Nothing was put back yet, so the server shows the file as unwatched.
+        self::assertArrayNotHasKey('5105', $this->server->states['1']);
+
+        $undo = $this->begin();
+        self::assertNotNull($undo->ledger);
+        self::assertSame([], $undo->saved, 'What the first run saved is what people watched.');
+        $this->rename($undo->ledger, 'S01E05.mkv', 'S02E01.mkv', '5105', '5201', 1, season: 2);
+        $undo->ledger->release();
+        unset($this->server->states['1']['5201']);
+        $this->server->mark('1', '5105', new WatchState(true, 1, 100));
+
+        $this->putBack();
+
+        self::assertTrue($this->server->states['1']['5201']->watched);
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    public function testARunIsRefusedWhileHistoryIsPutBack(): void
+    {
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+
+        $second = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Undo Rename');
+
+        self::assertTrue($second->isRuntimeFailure());
+        self::assertStringContainsString('is being put back', $second->getMessage());
+        $ledger->finish();
+    }
+
+    public function testALedgerOfAnotherSeriesIsLeftAlone(): void
+    {
+        $other = $this->ledgers()->start();
+        self::assertNotNull($other);
+        $other->title('/tv/Other');
+
+        self::assertNotNull($this->begin()->ledger);
+        $other->finish();
+    }
+
+    public function testARenameTheProcessDiedBeforeIsNotCounted(): void
+    {
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+
+        self::assertFalse($ledger->contents()->owes(), 'The new name is not on disk.');
+        $ledger->stayed();
+        $ledger->moving($this->onDisk('a.mkv'), $this->onDisk('b.mkv'));
+        self::assertTrue($ledger->contents()->owes());
+        self::assertSame($this->onDisk('b.mkv'), $ledger->contents()->parts[0]->now($this->onDisk('a.mkv')));
+        self::assertSame(self::SHOW . '/S02E01.mkv', $ledger->contents()->parts[0]->now(self::SHOW . '/S02E01.mkv'));
+        $ledger->finish();
+    }
+
+    public function testAHalfWrittenLineSaysNothing(): void
+    {
+        $ledger = $this->begun();
+        $ledger->moving($this->onDisk('a.mkv'), $this->onDisk('b.mkv'));
+        $path = $ledger->path;
+        $ledger->release();
+        file_put_contents($path, '["move","/tv/x', FILE_APPEND);
+        $this->age($path);
+
+        [$kept] = $this->ledgers()->waiting();
+
+        self::assertCount(1, $kept->contents()->parts[0]->moves);
+        $kept->finish();
+        self::assertFileDoesNotExist($path);
+    }
+
+    public function testAFreshLedgerIsLeftForAMoment(): void
+    {
+        $ledger = $this->begun();
+        $ledger->release();
+
+        self::assertFalse($this->ledgers()->anyWaiting());
+        self::assertSame([], $this->ledgers()->waiting());
+        $this->age($ledger->path);
+        self::assertTrue($this->ledgers()->anyWaiting());
+    }
+
+    private function begun(): WatchPutBackLedger
+    {
+        $ledger = $this->begin()->ledger;
+        self::assertNotNull($ledger);
+
+        return $ledger;
+    }
+
+    private function begin(): WatchPutBackStart
+    {
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+
+        return $begun->getValue();
+    }
+
+    /** Renames a file as a run and then the server would: the item it was goes, and one of the new number has the file. */
+    private function rename(WatchPutBackLedger $ledger, string $from, string $to, string $item, string $newItem, int $episode, int $season = 1): void
+    {
+        $ledger->moving(self::SHOW . '/' . $from, $this->real($to));
+        unset($this->server->items[$item]);
+        $this->server->add($newItem, '/data/Some Show/' . $to, $season, $episode, 'Renamed');
+    }
+
+    /** A path under the show that counts as on disk, since the last line of a ledger is checked there. */
+    private function real(string $name): string
+    {
+        return self::SHOW . '/' . $name;
+    }
+
+    private function onDisk(string $name): string
+    {
+        $path = str_replace('\\', '/', AppDataRoot::runtimeDir()) . '/' . $name;
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0o775, true);
+        }
+        touch($path);
+
+        return $path;
+    }
+
+    /**
+     * @param (\Closure(): void)|null $pause
+     * @param (\Closure(): bool)|null $stop
+     */
+    private function putBack(?\Closure $pause = null, ?\Closure $stop = null, bool $moved = false): WatchPutBackOutcome
+    {
+        foreach (glob($this->directory() . '/*.ledger') ?: [] as $path) {
+            // The show is not on this disk, so the last rename is written a second time, which changes nothing.
+            file_put_contents($path, json_encode(['move', $this->onDisk('last'), $this->onDisk('last')]) . "\n", FILE_APPEND);
+            $this->age($path);
+        }
+        $ledgers = $this->ledgers()->waiting();
+        self::assertCount(1, $ledgers);
+        $put = $this->service()->putBack($ledgers[0], 41, $stop ?? static fn(): bool => false, static fn(string $what): null => null, $pause ?? function (): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+        });
+        self::assertTrue($put->isSuccess());
+
+        return $put->getValue();
+    }
+
+    private function age(string $path): void
+    {
+        touch($path, time() - 60);
+    }
+
+    private function directory(): string
+    {
+        return AppDataRoot::runtimeDir() . '/watch-history-owed';
+    }
+
+    private function ledgers(): WatchPutBackLedgers
+    {
+        return new WatchPutBackLedgers($this->directory(), $this->logger);
+    }
+
+    private function service(): WatchPutBackService
+    {
+        return new WatchPutBackService(
+            $this->ledgers(),
+            $this->servers(),
+            $this->histories(),
+            StubConnectionRegistry::of([$this->connection()]),
+            $this->saver(),
+            new WatchHistoryStore($this->logger),
+            $this->restorer(),
+            $this->notifier,
+            $this->clock,
+            $this->logger,
+            new ResultHandler($this->logger),
+            new \Tests\Support\StubMediaServerPause(fn(): string => $this->paused),
+        );
+    }
+
+    /** A title whose name is not UTF-8 is written down, and another such title's ledger is not taken for its own. */
+    public function testALedgerKeepsTheBytesOfATitleThatIsNotUtf8(): void
+    {
+        $ledgers = new WatchPutBackLedgers($this->directory(), $this->logger);
+        $ledger = $ledgers->start();
+        self::assertNotNull($ledger);
+        self::assertTrue($ledger->title("/media/Show \xE9"));
+        self::assertTrue($ledger->moving("/media/Show \xE9/a.mkv", "/media/Show \xE9/b.mkv"));
+
+        self::assertSame(["/media/Show \xE9"], $ledger->contents()->titlePaths);
+        self::assertSame(["/media/Show \xE9"], $ledgers->touching(["/media/Show \xE9"])['busy']);
+        self::assertSame([], $ledgers->touching(["/media/Show \xE8"])['busy']);
+        $ledger->finish();
+    }
+
+    /** The message says whose history it is and what to do about it. */
+    public function testAnAccountThatCouldNotBeReadIsNamedWithWhatToDo(): void
+    {
+        $this->server->silent = ['2'];
+
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show']], 'Rename to Episode Order');
+
+        self::assertTrue($begun->isFailure());
+        self::assertSame("Plex was not saved. Sam on Plex could not be read. The server went away. Run this again later. If it stays so, disable or remove the account on the server, or run this without keeping watch history, and nobody's marks are put back.", $begun->getMessage());
+    }
+
+    /** A run over many series takes hours. What is watched of one before its turn belongs to the file it was watched from. */
+    public function testAMarkSetAfterTheStartAndBeforeASeriesTurnGoesWithItsFile(): void
+    {
+        $this->twoSeries();
+        $start = $this->beginBoth();
+        self::assertNotNull($start->ledger);
+        // Before the turn of Some Show, S02E01 is watched, and what was watched of S01E01 is taken back.
+        $this->server->clock += 600;
+        $this->server->mark('1', '5201', new WatchState(true, 1, $this->server->clock));
+        unset($this->server->states['1']['5101']);
+
+        self::assertTrue($this->service()->readAgain($start, self::SHOW, ['plex-1' => ['900' => 'Some Show']])->isSuccess());
+        self::assertTrue($this->service()->readAgain($start, self::OTHER, ['plex-1' => ['901' => 'Other']])->isSuccess());
+        self::assertCount(2, (new WatchHistoryStore($this->logger))->saves(), 'A series whose marks are as saved is not saved anew.');
+        $this->rename($start->ledger, 'S02E01.mkv', 'S01E05.mkv', '5201', '5105', 5);
+        $this->server->add('5102', '/data/Some Show/S01E02.mkv', 1, 2, 'Two');
+        $start->ledger->release();
+
+        $outcome = $this->putBack();
+
+        self::assertSame([], $outcome->problems);
+        self::assertTrue($this->server->states['1']['5105']->watched, 'The mark set before the turn follows its file.');
+        self::assertTrue($this->server->state('1', '5101')->isEmpty(), 'The mark that was taken back stays away.');
+        self::assertNotContains('Robin 5101', $this->server->writes, 'The marks of the start are put back nowhere.');
+        self::assertTrue($this->server->states['1']['7001']->watched);
+        self::assertSame(['Plex'], array_column($outcome->reports, 'server'), 'Both saves are one server.');
+        self::assertSame(0, $outcome->reports[0]['report']->total('not_found'), 'A mark the later save holds is not asked for twice.');
+    }
+
+    public function testASeriesWhoseMarksCannotBeReadAgainIsNotChanged(): void
+    {
+        $this->twoSeries();
+        $start = $this->beginBoth();
+        $this->server->silent = ['2'];
+
+        $read = $this->service()->readAgain($start, self::SHOW, ['plex-1' => ['900' => 'Some Show']]);
+
+        self::assertTrue($read->isFailure());
+        self::assertStringStartsWith('Plex was not read again. Sam on Plex could not be read.', $read->getMessage());
+        self::assertCount(1, (new WatchHistoryStore($this->logger))->saves(), 'A save that was not made whole is none.');
+    }
+
+    /** Someone the server was shared with after the start has marks of their own. */
+    public function testAnAccountThatCameLaterIsInTheSaveOfItsSeries(): void
+    {
+        $start = $this->begin();
+        $this->server->names['3'] = 'Kim';
+        $this->server->mark('3', '5201', new WatchState(true, 1, 100));
+
+        $again = $this->service()->readOneAgain($start->ledger, $this->connection(), $start->saves['plex-1'], [self::SHOW], ['900' => 'Some Show']);
+
+        self::assertTrue($again->isSuccess(), $again->getMessage());
+        self::assertSame(['Kim'], array_column(array_filter($again->getValue()->accounts, static fn(array $account): bool => $account['marks'] > 0), 'name'));
+    }
+
+    public function testASeriesIsNotFreeWhileAnotherRunHasItOrItsMarksAreOwed(): void
+    {
+        self::assertTrue($this->service()->free([self::SHOW])->isSuccess());
+        $ledger = $this->begun();
+
+        $busy = $this->service()->free([self::SHOW]);
+        self::assertTrue($busy->isRuntimeFailure());
+        self::assertSame('Another run changes Some Show, or its watch history is being put back. Run this again when that has ended.', $busy->getMessage());
+        self::assertTrue($this->service()->free([self::OTHER])->isSuccess());
+
+        $ledger->release();
+        self::assertTrue($this->service()->free([self::SHOW])->isSuccess(), 'A run that changed nothing owes nothing.');
+        $ledger = $this->begun();
+        $ledger->changing();
+        $ledger->release();
+        self::assertTrue($this->service()->free([self::SHOW])->isRuntimeFailure());
+    }
+
+    private const string OTHER = '/tv/Other';
+
+    private function twoSeries(): void
+    {
+        $this->server->add('7001', '/data/Other/Other S01E01.mkv', 1, 1, 'Other', series: '901');
+        $this->server->mark('1', '7001', new WatchState(true, 1, 100));
+        $this->server->mark('1', '5101', new WatchState(true, 1, 100));
+    }
+
+    private function beginBoth(): WatchPutBackStart
+    {
+        $begun = $this->service()->begin([self::SHOW, self::OTHER], ['plex-1' => ['900' => 'Some Show', '901' => 'Other']], 'Rename to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+
+        return $begun->getValue();
+    }
+}

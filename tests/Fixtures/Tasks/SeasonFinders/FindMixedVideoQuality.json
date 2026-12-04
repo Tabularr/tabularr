@@ -1,0 +1,505 @@
+{
+  "uniform": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "mixed": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+      ]
+    }
+  },
+  "unknown-on": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison", "details": []}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+      ]
+    }
+  },
+  "unknown-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p, Unknown"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 3 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 3 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 3 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p, Unknown"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}],
+        ["file", 3, 41, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 3 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 3 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 3 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+      ]
+    }
+  },
+  "pair-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known qualities are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known qualities are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison", "details": []}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's known qualities are all WEBDL-1080p", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "skipped", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "No quality in the filename, so Ignore Unknown Quality leaves the file out of the comparison", "details": []}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "pair-off": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, Unknown"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, Unknown"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "Unknown, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+      ]
+    }
+  },
+  "all-unknown-on": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}],
+        ["file", 2, null, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "all-unknown-off": {
+    "hooks": {
+      "continues": false,
+      "rows": [
+        ["file", 1, null, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}],
+        ["file", 2, null, {"quality": "Unknown", "release_group": "Unknown", "platform": "N/A"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02.mkv",
+        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": false,
+      "rows": [],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "The season's episodes have no quality in their filenames", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "Unknown", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": []
+    }
+  },
+  "majority": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 3, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, the most common quality in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, the most common quality in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, unlike the most common quality WEBDL-1080p in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.3."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, 41, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 3, 41, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, the most common quality in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": false, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, the most common quality in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "fact"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, unlike the most common quality WEBDL-1080p in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.2.",
+        "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.3."
+      ]
+    }
+  },
+  "missing-metadata": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["file", 1, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+      ]
+    }
+  },
+  "missing-identity": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode NULL.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode NULL."
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode NULL.",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode NULL."
+      ]
+    }
+  },
+  "recorder-failure": {
+    "hooks": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        null,
+        null
+      ],
+      "itemOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "recordFile failed: File write unavailable"
+      ]
+    },
+    "engine": {
+      "continues": true,
+      "rows": [
+        ["group", "/library/Show|Season 01", "Show: Season 01", {"distinct_qualities": "WEBDL-1080p, WEBDL-720p"}],
+        ["file", 1, null, {"quality": "WEBDL-1080p", "release_group": "NTb", "platform": "NF"}],
+        ["file", 2, null, {"quality": "WEBDL-720p", "release_group": "OTHER", "platform": "NF"}]
+      ],
+      "batchOutcomes": [
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-1080p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-1080p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}},
+        {"resolution": "evaluated", "matched": true, "changed": false, "wouldChange": false, "report": {"v": 1, "summary": "WEBDL-720p, one of 2 qualities in the season", "details": [{"kind": "tags", "label": "Quality", "items": [{"text": "WEBDL-720p", "title": ""}], "tone": "found"}, {"kind": "tags", "label": "Season qualities", "items": [{"text": "WEBDL-1080p", "title": ""}, {"text": "WEBDL-720p", "title": ""}], "tone": "fact"}]}}
+      ],
+      "itemOutcomes": [],
+      "logs": [
+        "recordGroup failed: Group write unavailable",
+        "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "recordFile failed: File write unavailable",
+        "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "recordFile failed: File write unavailable"
+      ]
+    }
+  }
+}

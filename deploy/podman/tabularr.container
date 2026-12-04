@@ -1,0 +1,73 @@
+# Tabularr as a Podman container of your own account, started by systemd.
+#
+#   mkdir -p ~/.config/containers/systemd
+#   cp tabularr.container ~/.config/containers/systemd/
+#   sudo loginctl enable-linger "$USER"      # lets it run when you are signed out
+#   systemctl --user daemon-reload
+#   systemctl --user start tabularr
+#
+# Then open http://localhost:7676 right away, because the first person who opens it sets up its
+# sign-in in Setup. Guide: https://tabularr.com/guides/getting-started/install-with-rootless-podman
+# deploy/podman/README.md says why each setting is what it is.
+
+[Unit]
+Description=Tabularr (Podman container)
+Documentation=https://tabularr.com/guides/getting-started/install-with-rootless-podman
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+# The published image. A build of your own goes here by its own name, such as tabularr:dev.
+Image=ghcr.io/tabularr/tabularr:latest
+ContainerName=tabularr
+
+# The port you open it at.
+PublishPort=7676:7676
+
+# Shows Tabularr each visitor's own address, over IPv4 only.
+# On Podman 4, use this line instead: Network=pasta:--map-gw,-4
+Network=pasta:--host-lo-to-ns-lo,-4
+
+# Tabularr's settings, databases, and logs, in a volume Podman keeps.
+Volume=tabularr-data:/data
+
+# Runs Tabularr as your own account, so it can write the files you own.
+UserNS=keep-id:uid=1000,gid=1000
+
+# Your media folder. Remove the # and put your own folder before the colon.
+# Volume=/srv/media:/media
+
+# Lets Tabularr read your media on an SELinux system without relabeling it.
+SecurityLabelDisable=true
+
+# Tells Tabularr that this file starts it, so the steps its log gives name this file.
+Environment=TABULARR_QUADLET=1
+
+# Makes a new install ask for a claim code, which the log prints, before anyone can use it.
+# It works only before the first start. https://tabularr.com/guides/getting-started/claim-code
+# Environment=TABULARR_CLAIM_CODE=1
+
+# How Podman checks that Tabularr answers.
+HealthCmd=/usr/local/bin/frankenphp php-cli /app/deploy/docker/healthcheck.php
+HealthInterval=30s
+HealthTimeout=90s
+HealthStartPeriod=1s
+HealthRetries=1
+
+[Service]
+# Gives running tasks time to finish before the container stops.
+TimeoutStopSec=45
+
+# The first start unpacks the image, which can take some minutes.
+TimeoutStartSec=300
+
+# Starts it again after a crash. Shut Down in the app's menu stays down.
+Restart=on-failure
+RestartSec=10
+
+# A start that Tabularr refuses, and one that fails six times in a row, stay down.
+RestartPreventExitStatus=69 78
+
+[Install]
+# Starts it at boot, once linger is on for your account.
+WantedBy=default.target

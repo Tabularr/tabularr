@@ -1,0 +1,53 @@
+1
+00:00:01,000 --> 00:00:04,400
+The file you are reading
+uses Windows line endings.
+
+2
+00:00:04,500 --> 00:00:07,500
+It also starts with a byte order mark.
+
+3
+00:00:08,000 --> 00:00:11,000
+- Does that matter?
+- It does to the parser.
+
+4
+00:00:11,500 --> 00:00:14,500
+[keyboard clattering]
+
+5
+00:00:15,000 --> 00:00:18,475
+Every line here ends
+with a carriage return and a line feed.
+
+6
+00:00:18,500 --> 00:00:21,833
+♪ <i>Even the lyric lines</i> ♪
+
+7
+00:00:22,000 --> 00:00:25,475
+She opened the file
+and the first character was invisible.
+
+8
+00:00:25,500 --> 00:00:28,500
+That is the whole problem with a BOM.
+
+9
+00:00:29,000 --> 00:00:32,000
+(SIGHS)
+I will strip it out by hand.
+
+10
+00:00:32,500 --> 00:00:35,500
+You always say that.
+
+11
+00:00:36,000 --> 00:00:39,000
+And I always do it.
+
+12
+00:00:39,500 --> 00:00:42,500
+Fine. Just make sure the timings survive.
+

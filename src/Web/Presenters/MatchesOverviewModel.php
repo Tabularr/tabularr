@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Presenters;
+
+use App\Config\Model\MediaKind;
+use App\Core\Utils\CountFormatter;
+use App\Web\Config\AppDestination;
+
+/**
+ * The Metadata Matches overview drawn from its figures: a card for each area, the Suggested step,
+ * and the top bar's count and name.
+ *
+ * The Suggested rule: the overview suggests the first area, in the order Title Matching, Episode Matching, and
+ * Media Server Episodes, that has something waiting, because work on an earlier area often clears
+ * work on a later one. Every area stays open whatever is suggested. The top bar counts what waits
+ * in the Suggested area alone and says which area that is, and it counts nothing while nothing
+ * waits anywhere.
+ */
+final readonly class MatchesOverviewModel
+{
+    /** @param list<MatchesStep> $steps */
+    private function __construct(public array $steps) {}
+
+    public static function of(MatchesFigures $figures): self
+    {
+        return new self([self::titles($figures), self::episodes($figures), self::servers($figures)]);
+    }
+
+    /** The Suggested step, or null while nothing waits. */
+    public function suggested(): ?MatchesStep
+    {
+        foreach ($this->steps as $step) {
+            if ($step->waiting() > 0) {
+                return $step;
+            }
+        }
+
+        return null;
+    }
+
+    /** One area's card. */
+    public function step(MatchesArea $area): MatchesStep
+    {
+        foreach ($this->steps as $step) {
+            if ($step->area === $area) {
+                return $step;
+            }
+        }
+
+        return $this->steps[0];
+    }
+
+    /** The top bar's count: what waits in the Suggested area. */
+    public function topbarCount(): int
+    {
+        return $this->suggested()?->waiting() ?? 0;
+    }
+
+    /** The top bar's name and tooltip, such as "Metadata Matches, 28 titles wait under Title Matching". */
+    public function topbarName(): string
+    {
+        $suggested = $this->suggested();
+
+        return AppDestination::ReviewMatches->label() . ', ' . ($suggested === null ? 'nothing waits' : $suggested->waitingText());
+    }
+
+    private static function titles(MatchesFigures $figures): MatchesStep
+    {
+        $counts = [new MatchesCount($figures->toDecide, 'title has more than one candidate.', 'titles have more than one candidate.', MatchesTone::Wait)];
+        $ordered = [[$figures->toDecide, ['Decide the title that has more than one candidate.', 'Decide the ' . CountFormatter::format($figures->toDecide) . ' titles that have more than one candidate.'], [ReviewMatchesQuery::NEEDS_REVIEW, '']]];
+        foreach ($figures->notFound as $label => $count) {
+            $counts[] = new MatchesCount($count, 'title was not found on ' . $label . '.', 'titles were not found on ' . $label . '.', MatchesTone::Wait);
+            $ordered[] = [$count, ['Look at the title that was not found on ' . $label . '.', 'Look at the ' . CountFormatter::format($count) . ' titles that were not found on ' . $label . '.'], [ReviewMatchesQuery::NOT_FOUND, '']];
+        }
+        $counts[] = new MatchesCount($figures->moved, 'title was found at a new folder.', 'titles were found at a new folder.', MatchesTone::Wait);
+        $ordered[] = [$figures->moved, ['Decide the title that was found at a new folder.', 'Decide the ' . CountFormatter::format($figures->moved) . ' titles that were found at a new folder.'], [ReviewMatchesQuery::MOVED, '']];
+        $quiet = [];
+        $answers = [];
+        foreach ($figures->missing as $missing) {
+            if (!$figures->matchingOn) {
+                // No search fills To Decide or Not Found while matching is off, so a title that lacks a match it needs waits on Missing.
+                $counts[] = new MatchesCount($missing['needed'], 'title has no ' . $missing['label'] . ' match.', 'titles have no ' . $missing['label'] . ' match.', MatchesTone::Wait);
+                $ordered[] = [$missing['needed'], ['Choose a match for the title that has no ' . $missing['label'] . ' match.', 'Choose a match for the ' . CountFormatter::format($missing['needed']) . ' titles that have no ' . $missing['label'] . ' match.'], [ReviewMatchesQuery::MISSING_PREFIX . $missing['service'], '']];
+            }
+            foreach ($missing['unneeded'] as $kind => $count) {
+                $quiet[] = MediaKind::tryFrom($kind) === MediaKind::Movie
+                    ? new MatchesCount($count, 'movie has no ' . $missing['label'] . ' match.', 'movies have no ' . $missing['label'] . ' match.')
+                    : new MatchesCount($count, 'series has no ' . $missing['label'] . ' match.', 'series have no ' . $missing['label'] . ' match.');
+            }
+            $answers[] = new MatchesCount($missing['fetchFailed'], 'title waits for an answer from ' . $missing['label'] . '.', 'titles wait for an answer from ' . $missing['label'] . '.');
+        }
+        // The titles that need nothing come before those that wait on a provider, as the mockup orders them.
+        $quiet = [...$quiet, ...$answers];
+        $notes = $figures->matchingOn ? [] : [MatchesNote::MatchingOff];
+        if (!$figures->episodesOn) {
+            $notes[] = MatchesNote::TmdbOff;
+        }
+        $done = max(0, $figures->titles - $figures->lacking);
+        [$suggestion, $opens] = self::firstSuggestion($ordered);
+
+        return new MatchesStep(
+            MatchesArea::Titles,
+            [...$counts, ...$quiet],
+            $notes,
+            $figures->titles > 0 ? [[$done, 'accent']] : [],
+            $figures->titles,
+            CountFormatter::format($done) . ' of ' . CountFormatter::withNoun($figures->titles, 'title', 'titles') . ($figures->titles === 1 ? ' has' : ' have') . ' every match ' . ($figures->titles === 1 ? 'it needs.' : 'they need.'),
+            suggestion: $suggestion,
+            opens: $opens,
+        );
+    }
+
+    private static function episodes(MatchesFigures $figures): MatchesStep
+    {
+        $notes = $figures->serversOn ? [] : [MatchesNote::EpisodesWithoutServer];
+        if (!$figures->episodesOn) {
+            return new MatchesStep(MatchesArea::Episodes, [], [MatchesNote::EpisodesNeedTmdb], progressText: 'Episode Matching shows how your series fit once TMDB is on.', noun: ['series', 'series']);
+        }
+        $switch = $figures->group(EpisodeOrderGroup::Switch);
+        $needs = $figures->group(EpisodeOrderGroup::Needs);
+        $right = $figures->group(EpisodeOrderGroup::Fits) + $figures->group(EpisodeOrderGroup::Ended);
+        [$suggestion, $opens] = self::firstSuggestion([
+            [$switch, ['Set the series that fits a TMDB order in Plex.', 'Set the ' . CountFormatter::format($switch) . ' series that fit a TMDB order in Plex.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Switch->value]],
+            [$needs, ['Choose an order for the series that fits no TMDB order.', 'Choose an order for the ' . CountFormatter::format($needs) . ' series that fit no TMDB order.'], [ReviewMatchesQuery::ORDERS, EpisodeOrderGroup::Needs->value]],
+        ]);
+        $counted = 0;
+        foreach (EpisodeOrderGroup::cases() as $group) {
+            if ($group !== EpisodeOrderGroup::Hidden && $group !== EpisodeOrderGroup::Changed) {
+                $counted += $figures->group($group);
+            }
+        }
+
+        return new MatchesStep(
+            MatchesArea::Episodes,
+            [
+                new MatchesCount($switch, 'series fits a TMDB order already.', 'series fit a TMDB order already.', MatchesTone::Wait),
+                new MatchesCount($needs, 'series fits no TMDB order.', 'series fit no TMDB order.', MatchesTone::Wait),
+                new MatchesCount($figures->group(EpisodeOrderGroup::Fits), 'series fits the order its media server uses.', 'series fit the order their media server uses.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::Ended), 'series has ended and shows the right episodes.', 'series have ended and show the right episodes.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotMatched), 'series waits for its TMDB match under Title Matching.', 'series wait for their TMDB match under Title Matching.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotFetched), 'series waits for its episodes from TMDB.', 'series wait for their episodes from TMDB.'),
+                new MatchesCount($figures->group(EpisodeOrderGroup::NotOnTmdb), 'series has no episodes on TMDB yet.', 'series have no episodes on TMDB yet.'),
+            ],
+            $notes,
+            $counted > 0 ? [[$right, 'accent'], [$switch, 'accent-soft']] : [],
+            $counted,
+            CountFormatter::format($right) . ' of ' . CountFormatter::format($counted) . ' series ' . ($counted === 1 ? 'shows' : 'show') . ' the right episodes.',
+            suggestion: $suggestion,
+            noun: ['series', 'series'],
+            opens: $opens,
+        );
+    }
+
+    private static function servers(MatchesFigures $figures): MatchesStep
+    {
+        if (!$figures->serversOn) {
+            return new MatchesStep(MatchesArea::Servers, [], [MatchesNote::NoServer], progressText: 'Tabularr checks every episode a media server shows after each sync.', noun: ['file', 'files']);
+        }
+        $counts = $figures->episodesOn
+            ? [
+                new MatchesCount($figures->wrongShown, 'file shows the wrong episode in a series that does not wait under Episode Matching.', 'files show the wrong episode in series that do not wait under Episode Matching.', MatchesTone::Worry),
+                new MatchesCount($figures->wrongWaiting, 'file shows the wrong episode in a series that waits under Episode Matching.', 'files show the wrong episode in series that wait under Episode Matching.'),
+            ]
+            : [new MatchesCount($figures->wrongShown, 'file shows the wrong episode.', 'files show the wrong episode.', MatchesTone::Worry)];
+        $shown = array_sum(array_column($figures->servers, 'shown'));
+        $right = max(0, $shown - $figures->wrongShown - $figures->wrongWaiting);
+        [$suggestion, $opens] = self::firstSuggestion([[$figures->wrongShown, ['Look at the file in Wrong Episodes that a media server shows as the wrong episode or has not matched.', 'Look at the ' . CountFormatter::format($figures->wrongShown) . ' files in Wrong Episodes that a media server shows as the wrong episode or has not matched.'], [ReviewMatchesQuery::WRONG, '']]]);
+
+        return new MatchesStep(
+            MatchesArea::Servers,
+            $counts,
+            [],
+            $shown > 0 ? [[$right, 'accent']] : [],
+            $shown,
+            CountFormatter::format($right) . ' of ' . CountFormatter::format($shown) . ' episodes on your media servers ' . ($shown === 1 ? 'is the right one.' : 'are the right ones.'),
+            self::serversSentence($figures->servers),
+            $suggestion,
+            ['file', 'files'],
+            $opens,
+        );
+    }
+
+    /**
+     * The sentence that splits the wrong files by media server, such as "Plex Main shows 2,872 of
+     * these files wrong, Jellyfin shows 4,703, and Emby shows 656.", or '' when no server shows one.
+     *
+     * @param list<array{name: string, shown: int, wrong: int}> $servers
+     */
+    private static function serversSentence(array $servers): string
+    {
+        $parts = [];
+        foreach ($servers as $server) {
+            if ($server['wrong'] > 0) {
+                $parts[] = $parts === []
+                    ? $server['name'] . ' shows ' . CountFormatter::format($server['wrong']) . ' of these files wrong'
+                    : $server['name'] . ' shows ' . CountFormatter::format($server['wrong']);
+            }
+        }
+        if ($parts === []) {
+            return '';
+        }
+        $last = array_pop($parts);
+
+        return ($parts === [] ? $last : implode(', ', $parts) . (count($parts) > 1 ? ',' : '') . ' and ' . $last) . '.';
+    }
+
+    /**
+     * The sentence of the first count that holds something, in the form for one or for more, with
+     * the view and group that list what it counts, or no sentence and no view while nothing waits.
+     *
+     * @param list<array{0: int, 1: array{0: string, 1: string}, 2: array{0: string, 1: string}}> $ordered
+     * @return array{0: string, 1: array{0: string, 1: string}|array{}}
+     */
+    private static function firstSuggestion(array $ordered): array
+    {
+        foreach ($ordered as [$count, [$one, $many], $opens]) {
+            if ($count > 0) {
+                return [$count === 1 ? $one : $many, $opens];
+            }
+        }
+
+        return ['', []];
+    }
+}

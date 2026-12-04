@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "preset_type": "filter",
+  "name": "SDH Subtitles",
+  "category": "Subtitles",
+  "description": "Finds subtitle tracks with SDH or hearing in their title.",
+  "keywords": ["deaf", "hard of hearing", "accessibility", "captions"],
+  "config": {
+    "rules": [
+      {
+        "source": "text",
+        "field": "title",
+        "operator": "contains",
+        "values": [
+          "sdh",
+          "hearing"
+        ]
+      }
+    ],
+    "additional_files": ""
+  }
+}

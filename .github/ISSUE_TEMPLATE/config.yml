@@ -1,0 +1,8 @@
+# Blank issues are off so every report arrives through one of the forms. A form that
+# asks for the version and the install shape up front saves a round trip on most reports.
+# GitHub shows SECURITY.md on its own, so there is no contact link for it.
+blank_issues_enabled: false
+contact_links:
+  - name: Private feedback
+    url: https://tabularr.com/feedback
+    about: A message to the maintainer that is not public. It is not for a security problem, because it is sent as plain email.
