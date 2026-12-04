@@ -161,7 +161,7 @@ function install_summary_http_ping(int $port): ?string
     stream_set_timeout($stream, 3);
     @fwrite(
         $stream,
-        "GET /api/health HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n"
+        "GET /api/health HTTP/1.0\r\nHost: 127.0.0.1:{$port}\r\nConnection: close\r\n"
         . "Accept: application/json\r\nUser-Agent: tabularr-install-summary\r\n\r\n",
     );
 

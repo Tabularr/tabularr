@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Desktop — Opening the Mac app again brings its window to the front instead of starting a second
+  copy.** A second launch handed nothing to the running app when another account on the Mac had
+  used Tabularr, so it opened a second window and a second menu bar icon. The Mac app now keeps its
+  lock in the account's own temporary folder, and the running app comes to the front.
+- **Desktop — The Mac app opened from its disk image says at once to move it to the Applications
+  folder.** It showed its moving logo for a minute and a half before it said so, and it now says
+  in its first seconds to quit Tabularr, drag it into the Applications folder, and open it from
+  there.
+- **Security — A visit from this computer that names no port counts as this computer only on port
+  80 or 443.** The desktop window and the install summary now write their port, as a browser does,
+  so on any other port a Host of `localhost` with no port is a relay's mark, which is what a proxy
+  on this computer that passes no X-Forwarded-For sends.
+
 ## [0.1.0-beta] - 2026-12-03
 
 The first public release, and a beta. 0.0.1 was everything before GitHub.

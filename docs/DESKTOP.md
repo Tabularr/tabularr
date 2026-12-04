@@ -1267,8 +1267,9 @@ The Server is the user's launchd agent, `launch_agent.rs`.
   may be older than the data root's schema. `brew services stop tabularr` removes that plist, and
   the app's next open registers its own copy.
 - An app opened from its mounted disk image, or from the random read-only copy macOS runs a
-  downloaded app from until it is moved, copies nothing. Its splash asks to drag the app to
-  Applications.
+  downloaded app from until it is moved, copies nothing. Its splash says at once to quit Tabularr
+  and drag it into the Applications folder, with no Start Server button, because waiting or
+  asking again cannot change it.
 - Stop Server asks first. Its first button is Keep Running, which Return presses, and Escape
   presses it too, so neither key stops anything. The question is an `NSAlert` of Tabularr's own,
   asked on the main thread after Tabularr comes to the front, because the menu bar icon's actions
@@ -1297,7 +1298,13 @@ Start at Sign-In, shown as Open in the Menu Bar When I Sign In, is the presence 
 `Contents/MacOS/Tabularr --tray`. macOS names an agent by its first program's file name in
 Login Items and its background activity notice, and shows no app name or icon there without a
 Developer ID, so the agent starts the executable rather than `open`. A second copy hands its
-arguments to the running one through the single-instance plugin. The Server's agent starts at
+arguments to the running one, which then comes to the front, and opens a window only when none is
+open. The single-instance plugin's socket sits in `/tmp`, which every account on a Mac shares, so a
+socket another account left there blocked it and every launch ran as a process of its own. A Mac
+therefore uses `single_instance.rs`, a lock and a socket in the account's own temporary folder,
+which only that account can enter. The running process asks `open` for its own bundle to come to
+the front, because macOS 14 and later leave a window behind the app in front when the app asks for
+focus itself. The Server's agent starts at
 sign-in either way, so Keep in the Tray and the still-running notification do not apply and the
 page disables them.
 

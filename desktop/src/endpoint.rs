@@ -316,7 +316,7 @@ impl Endpoint {
         }
         if stream.set_read_timeout(Some(timeout)).is_err()
             || stream.set_write_timeout(Some(timeout)).is_err()
-            || stream.write_all(b"GET /api/health HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n").is_err()
+            || stream.write_all(loopback_request("GET /api/health", port).as_bytes()).is_err()
         {
             return None;
         }
@@ -351,7 +351,7 @@ impl Endpoint {
     /// Whether the package's Server still waits for its claim code.
     #[cfg(target_os = "linux")]
     pub fn awaits_its_claim(&self, timeout: Duration) -> Result<bool, String> {
-        let page = self.exchange(CLAIM_PAGE_REQUEST, timeout, crate::listener::serves_as_the_package)?;
+        let page = self.exchange(&loopback_request("GET /claim", self.port()), timeout, crate::listener::serves_as_the_package)?;
 
         match status_of(&page) {
             Some(200) => Ok(true),
@@ -398,16 +398,16 @@ impl Endpoint {
     ///
     /// `trusted` judges each connection before anything is sent on it.
     fn claim(&self, code: &str, timeout: Duration, trusted: fn(&TcpStream) -> bool) -> Result<String, ClaimRefusal> {
-        let page = self.exchange(CLAIM_PAGE_REQUEST, timeout, trusted)?;
+        let page = self.exchange(&loopback_request("GET /claim", self.port()), timeout, trusted)?;
         let cookie = session_cookie_in(&page).ok_or("the claim page set no session cookie".to_string())?;
         let token = form_token_in(&page).ok_or("the claim page carried no form token".to_string())?;
         let body = format!("_csrf={}&code={}", form_encode(&token), form_encode(code));
         let request = format!(
-            "POST /claim HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\nCookie: {cookie}\r\n\
-             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
+            "{}Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
+            loopback_head("POST /claim", self.port()),
             body.len()
         );
-        let answer = self.exchange(request.as_bytes(), timeout, trusted)?;
+        let answer = self.exchange(&request, timeout, trusted)?;
 
         match status_of(&answer) {
             Some(303) => Ok(landing_in(&answer)),
@@ -419,7 +419,7 @@ impl Endpoint {
     /// Sends one request to the app on loopback and reads the whole answer.
     fn exchange(
         &self,
-        request: &[u8],
+        request: &str,
         timeout: Duration,
         trusted: fn(&TcpStream) -> bool,
     ) -> Result<String, String> {
@@ -432,7 +432,7 @@ impl Endpoint {
         stream
             .set_read_timeout(Some(timeout))
             .and_then(|_| stream.set_write_timeout(Some(timeout)))
-            .and_then(|_| stream.write_all(request))
+            .and_then(|_| stream.write_all(request.as_bytes()))
             .map_err(|error| format!("the request did not reach Tabularr: {error}"))?;
 
         let mut bytes = Vec::new();
@@ -789,8 +789,18 @@ impl Endpoint {
     }
 }
 
-/// The request for the claim page, whose session and form token a claim carries.
-const CLAIM_PAGE_REQUEST: &[u8] = b"GET /claim HTTP/1.0\r\nHost: localhost\r\nConnection: close\r\n\r\n";
+/// A request with no body to the app on loopback: the claim page, whose session and form token a
+/// claim carries, or the health answer.
+fn loopback_request(method_and_path: &str, port: u16) -> String {
+    format!("{}\r\n", loopback_head(method_and_path, port))
+}
+
+/// The request line and the headers every request to the app on loopback carries, each line
+/// ended. The Host names the port as a browser writes it, because the Server counts a Host with
+/// no port as this computer only when it serves port 80 or 443, and as a relay on any other port.
+fn loopback_head(method_and_path: &str, port: u16) -> String {
+    format!("{method_and_path} HTTP/1.0\r\nHost: localhost:{port}\r\nConnection: close\r\n")
+}
 
 /// Why a claim was not taken. It never holds the code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1893,6 +1903,18 @@ mod tests {
     #[test]
     fn a_config_this_account_cannot_read_names_no_port() {
         assert_eq!(read_port(Path::new("Z:\\nothing\\here.json")), None);
+    }
+
+    #[test]
+    fn a_loopback_request_names_the_port_in_its_host() {
+        assert_eq!(
+            loopback_request("GET /claim", 7676),
+            "GET /claim HTTP/1.0\r\nHost: localhost:7676\r\nConnection: close\r\n\r\n"
+        );
+        assert_eq!(
+            loopback_head("POST /claim", 8811),
+            "POST /claim HTTP/1.0\r\nHost: localhost:8811\r\nConnection: close\r\n"
+        );
     }
 
     #[test]

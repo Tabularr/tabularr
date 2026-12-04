@@ -969,9 +969,15 @@ final class AppStartSurfaceDeploymentTest extends TestCase
     {
         $main = $this->codeOnly($this->read('desktop/src/main.rs'), 'single_instance::init');
 
-        $begin = strpos($main, 'tauri_plugin_single_instance::init(');
-        self::assertIsInt($begin, 'The shell no longer registers the single-instance plugin.');
-        $end = strpos($main, "\n        }))", $begin);
+        self::assertMatchesRegularExpression(
+            '/tauri_plugin_single_instance::init\(\|app, argv, _cwd\| \{\s*answer_another_launch\(app, &argv\);\s*\}\)/',
+            $main,
+            'The shell no longer hands a later launch from the single-instance plugin to answer_another_launch.',
+        );
+        self::assertStringContainsString('instance.serve(move |argv| answer_another_launch(&handle, &argv));', $main);
+        $begin = strpos($main, 'fn answer_another_launch(');
+        self::assertIsInt($begin, 'The single-instance callback is not where this gate looks for it.');
+        $end = strpos($main, "\n}\n", $begin);
         self::assertIsInt($end, 'The single-instance callback has no end this gate can find.');
         $callback = substr($main, $begin, $end - $begin);
 

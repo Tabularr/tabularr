@@ -19,7 +19,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2" }
-tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -45,6 +44,11 @@ tauri-plugin-notification = "2.3.3"
 # caught, because it fires inside tao's event-loop callback across a C ABI frame, and 2.1.1 is
 # the newest release. The drag is this crate's own, in src/drag_out.rs. See
 # docs/DESKTOP.md "Drag out".
+
+# One window process for each account. macOS uses src/single_instance.rs instead, because the
+# plugin's socket there sits in /tmp, which every account on a Mac shares.
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+tauri-plugin-single-instance = "2"
 
 # The Linux "Open with". The desktop portal takes the file as a descriptor, which GIO can pass
 # and `dbus-send` cannot, and the fallback is GTK's app chooser dialog. See src/open_with.rs.
