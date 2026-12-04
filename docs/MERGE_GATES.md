@@ -91,6 +91,13 @@ The command refuses these before it waits, because each is known at once.
   it again.
 - A merge that does not change `CHANGELOG.md`, unless `--no-verify` is passed.
 
+A landing also warns, and refuses nothing, when a branch already in the line raises the same schema
+version, `SCHEMA_VERSION` of `SchemaMigrator` (V) or of `RuntimeSchemaMigrator` (R), and names the
+files a merge with that branch would conflict in. Two branches that take the next number each
+conflict at the second one's turn, after its wait, so the warning comes when the branch is
+submitted, and a session's check says the same before its tests start. A branch ahead may still be
+rejected, so the branch keeps its place, and is renumbered once the other lands.
+
 A landing then works in this order.
 
 1. It waits for its turn, as "The queue" describes.
