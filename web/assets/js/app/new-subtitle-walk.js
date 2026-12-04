@@ -15,6 +15,7 @@
  * next subtitle of the walk marks its own.
  */
 
+import {countNoun} from "app/count-formatter";
 import {managerRoot, showSource} from "app/subtitle-tree";
 
 /** The event the strip's Checked and Ignore raise once they marked their row. */
@@ -178,7 +179,7 @@ export function markAlertSteps(root = managerRoot()) {
             : [];
         const note = !marked ? "" : labels.length === 0
             ? "This step answers an alert of this subtitle."
-            : `This step answers the ${labels.length === 1 ? "alert" : "alerts"} ${joined(labels)}.`;
+            : `This step answers the ${countNoun(labels.length, "alert", "alerts")} ${joined(labels)}.`;
         const before = String(button.dataset.alertNote || "");
         button.classList.toggle(ALERT_STEP_CLASS, marked);
         if (note === "") {

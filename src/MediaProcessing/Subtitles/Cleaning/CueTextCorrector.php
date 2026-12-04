@@ -51,10 +51,11 @@ final readonly class CueTextCorrector
      * A malformed timing line inside a cue's text: the number of the cue whose block it came from,
      * when it is there, then at least one whole {@see TIME}, with the broken times and the arrow
      * around it, and the spaces on either side. The cue number may stand on a row of its own above
-     * the times, as it does in a block whose blank line was lost.
+     * the times, as it does in a block whose blank line was lost. A time inside angle brackets is
+     * kept, because WebVTT writes the time of a karaoke word as a tag such as `<00:00:05.500>`.
      */
-    private const string TIMING_LINE = '/\h*(?:(?<![\d:,.])\d{1,6}\h*\R?\h*)?(?:' . self::BROKEN_TIME . '\h*(?:-+>\h*)?)*'
-        . self::TIME . '(?:\h*-+>(?:\h*(?:' . self::TIME . '|' . self::BROKEN_TIME . '))?)?(?![\d:,.])\h*/u';
+    private const string TIMING_LINE = '/\h*(?:(?<![\d:,.<])\d{1,6}\h*\R?\h*)?(?<![\d:,.<])(?:' . self::BROKEN_TIME . '\h*(?:-+>\h*)?)*'
+        . self::TIME . '(?:\h*-+>(?:\h*(?:' . self::TIME . '|' . self::BROKEN_TIME . '))?)?(?![\d:,.>])\h*/u';
 
     /** How far from the cue's own number a trailing number may be and still count as stray. */
     private const int STRAY_NUMBER_VARIANCE = 2;

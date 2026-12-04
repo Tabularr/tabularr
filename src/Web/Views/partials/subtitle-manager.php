@@ -162,7 +162,7 @@ $collapsed = $viewState['preview_collapsed'];
                 <div class="sm-foot-strip">
                     <?php
                     // The strip draws in a closure of its own, so its variables never meet the dialog's.
-                    (static function (int $newSubtitleId, array $alerts, array $steps, string $reason, string $state, bool $waiting, bool $stillInSync, string $done, string $syncSpeed, ?int $syncOffset, string $manager, bool $offersReject, bool $offersResync, string $request, string $refusal, array $walk = [], int $left = 1, int $total = 1, int $missing = 0, mixed $helpTopics = null): void {
+                    (static function (int $newSubtitleId, array $alerts, string $reason, string $state, bool $waiting, bool $stillInSync, string $done, string $syncSpeed, ?int $syncOffset, string $manager, bool $offersReject, bool $offersResync, string $request, string $refusal, array $walk = [], int $left = 1, int $total = 1, int $missing = 0, mixed $helpTopics = null, array $steps = []): void {
                         require __DIR__ . '/new-subtitles-strip.php';
                     })(...$newSubtitleStrip, helpTopics: $helpTopics ?? null);
                     // The walk Checked moves through, with the tree row of each step and the rows

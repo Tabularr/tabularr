@@ -139,6 +139,8 @@ final class CueTextCorrectorTest extends TestCase
             'a race time' => ['He ran it in 1:02:03 flat.'],
             'a score and a count' => ['It was 2:1 after 90 minutes.'],
             'a version number' => ['Version 1.2.3, released in 2011.'],
+            'a WebVTT karaoke time tag' => ['Karaoke <00:00:05.500>word'],
+            'a karaoke time tag after a number' => ['Count 3 <00:00:05.500>three'],
         ];
     }
 
