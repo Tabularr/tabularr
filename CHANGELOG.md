@@ -14,7 +14,6 @@ All notable changes to this project are documented here. The format follows
   answered held it for about two minutes. Both now end at once and ask every app at the same
   time, and each app's result shows on the page as soon as that app answers or its 40-second wait
   ends. Leaving the page does not stop them, and the page shows the results when you come back.
-
 - **Metadata Matches — Media Server Episodes lists each file under its series.** The table of
   *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
   a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
