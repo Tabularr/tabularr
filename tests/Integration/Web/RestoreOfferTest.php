@@ -106,13 +106,30 @@ final class RestoreOfferTest extends TestCase
         $this->backup(self::BACKUP);
         $kernel = $this->kernel();
         $kernel->warmRuntimeBootstrap();
-        $kernel->ensureBackgroundServices();
+        $summary = $kernel->ensureBackgroundServices();
+        $kernel->logStartupBanner($summary);
         $kernel->handle(new Request('GET', '/'));
         $kernel->handle(new Request('GET', '/api/health'));
         $kernel->handle(new Request('GET', '/migration-status'));
 
         self::assertTrue(rename($this->root . '/db/tabularr.db', $this->root . '/db/moved.db'), 'No connection holds the newer database.');
         self::assertFileDoesNotExist($this->root . '/db/tabularr.db-wal');
+    }
+
+    public function testARefusedConfirmLeavesTheNewerDatabaseClosed(): void
+    {
+        $this->writeConfig();
+        $this->backup(self::BACKUP);
+        $kernel = $this->kernel();
+        $_SERVER['REMOTE_ADDR'] = '192.168.1.50';
+        $headers = ['Host' => '192.168.1.10:7676'];
+        $token = $this->formToken($kernel->handle(new Request('GET', '/', [], $headers)));
+        $kernel->handle($this->post(['form_token' => $token, 'backup' => self::BACKUP, 'understood' => '1', 'recovery_code' => 'AAAAAAAAAA'], $headers));
+        $kernel->handle($this->post(['form_token' => 'not-the-token', 'backup' => self::BACKUP, 'understood' => '1'], $headers));
+
+        self::assertTrue(rename($this->root . '/db/tabularr.db', $this->root . '/db/moved.db'), 'No connection holds the newer database.');
+        self::assertFileDoesNotExist($this->root . '/db/tabularr.db-wal');
+        self::assertTrue(!is_file($this->root . '/db/runtime.db') || rename($this->root . '/db/runtime.db', $this->root . '/db/runtime-moved.db'), 'No connection holds the runtime database.');
     }
 
     public function testAnotherComputerNeedsTheRecoveryCode(): void

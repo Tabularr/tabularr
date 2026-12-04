@@ -767,6 +767,22 @@ class WebKernel
                 return false;
             }
 
+            // A database a newer version wrote stays closed, because the restore offer moves it
+            // aside and Windows refuses to move a file a connection holds. So this banner names
+            // the version and the background services alone, and reads nothing from the database.
+            if ($this->bootstrap->newerDatabaseRefused()) {
+                $line = sprintf(
+                    '%s %s started. A newer version of %s wrote the database, so it stays closed until a person restores the backup the restore offer names or installs the newer version again. Background services %s.',
+                    AppVersion::NAME,
+                    AppVersion::display(),
+                    AppVersion::NAME,
+                    $backgroundServices,
+                );
+                \App\Core\Logging\BootError::logBlock([$line], $scriptName, 'INFO', ContainerData::current() === null ? null : [$line]);
+
+                return true;
+            }
+
             $banner = $this->resolve($container, \App\Web\Services\StartupBannerBuilder::class);
             \App\Core\Logging\BootError::logBlock(
                 $banner->build($backgroundServices),
