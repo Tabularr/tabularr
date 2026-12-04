@@ -247,6 +247,26 @@ describe('the Media page player', () => {
         expect(options.subtitles[0].url).toBe('/ui/files/5/embedded-subtitle?track=0&_csrf=test-csrf');
     });
 
+    /**
+     * FFmpeg's sup muxer takes only PGS, so a VobSub track asked for as sup arrives empty and
+     * draws nothing. Every other bitmap codec comes as Matroska, under a name that tells
+     * libbitsub to read it as such.
+     */
+    it.each([
+        ['PGS', 'sup', 'track.sup'],
+        ['VobSub', 'mks', 'track.mks'],
+        ['DVB Subtitle', 'mks', 'track.mks'],
+    ])('asks for a %s track as %s', async (format, wanted, fileName) => {
+        answer({...VIDEO_INFO, text_tracks: [{index: 0, label: 'English', language: 'en', format, is_bitmap: true}]});
+
+        openPreviewModal(5, 'mkv', 'Movie.mkv');
+        const options = await mountedPlayer();
+
+        expect(options.subtitles).toEqual([
+            {kind: 'bitmap', url: '/ui/files/5/embedded-subtitle?track=0&_csrf=test-csrf&format=' + wanted, fileName},
+        ]);
+    });
+
     /** An audio file in DTS plays converted rather than offering only a download. */
     it('converts an audio file the browser cannot decode', async () => {
         answer(DTS_INFO);

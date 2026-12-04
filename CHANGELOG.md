@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
+  a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
+  subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
+  Matroska file, which the player reads, and sends a PGS track as before.
 - **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
   `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
   exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
