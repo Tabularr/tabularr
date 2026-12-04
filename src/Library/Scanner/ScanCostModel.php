@@ -41,12 +41,15 @@ final readonly class ScanCostModel
      * @param int $detailedUpTo The most new files a scan reads in detail whatever `$parseSpeed`
      *        says, {@see \App\MediaInfo\DetailedMediaInfoMode::detailedScanLimit()}, so the first
      *        estimate of a scan that finds that many or fewer prices them at the detailed cost.
+     * @param float $mediaInfoSlowdown How many times its cost media info takes per file, 1 until
+     *        a walk slower than its estimate says the files sit on a slow share.
      */
     public function __construct(
         private int                 $mediaInfoWorkers = SettingsRegistry::SCAN_MEDIA_INFO_COST_WORKERS,
         private MediaInfoParseSpeed $parseSpeed = MediaInfoParseSpeed::Standard,
         private bool                $inDetail = false,
         private int                 $detailedUpTo = 0,
+        private float               $mediaInfoSlowdown = 1.0,
     ) {}
 
     /** The number of media info reads at once these costs reckon with. */
@@ -58,13 +61,28 @@ final readonly class ScanCostModel
     /** The same costs with media info read `$workers` files at once. */
     public function withMediaInfoWorkers(int $workers): self
     {
-        return new self(max(1, $workers), $this->parseSpeed, $this->inDetail, $this->detailedUpTo);
+        return new self(max(1, $workers), $this->parseSpeed, $this->inDetail, $this->detailedUpTo, $this->mediaInfoSlowdown);
     }
 
     /** The same costs with media info read in detail, or at the configured level again. */
     public function readingInDetail(bool $inDetail): self
     {
-        return new self($this->mediaInfoWorkers, $this->parseSpeed, $inDetail, $this->detailedUpTo);
+        return new self($this->mediaInfoWorkers, $this->parseSpeed, $inDetail, $this->detailedUpTo, $this->mediaInfoSlowdown);
+    }
+
+    /** How many times its cost media info takes per file, see {@see withMediaInfoSlowdown()}. */
+    public function mediaInfoSlowdown(): float
+    {
+        return $this->mediaInfoSlowdown;
+    }
+
+    /**
+     * The same costs with media info taking `$slowdown` times its cost per file, which a walk
+     * slower than its estimate sets, because the reads that follow come from the same share.
+     */
+    public function withMediaInfoSlowdown(float $slowdown): self
+    {
+        return new self($this->mediaInfoWorkers, $this->parseSpeed, $this->inDetail, $this->detailedUpTo, max(1.0, $slowdown));
     }
 
     /** The cost class of a file by its extension: audio, video, or other. */
@@ -116,7 +134,7 @@ final readonly class ScanCostModel
         ];
     }
 
-    /** Seconds media info takes per file of the class with the configured workers and parse speed. */
+    /** Seconds media info takes per file of the class with the configured workers, parse speed, and slowdown. */
     public function mediaInfoFileSeconds(bool $audio): float
     {
         $cost = $audio
@@ -125,7 +143,7 @@ final readonly class ScanCostModel
         $speed = $this->inDetail ? MediaInfoParseSpeed::detailed() : $this->parseSpeed;
         $speedup = $speed === MediaInfoParseSpeed::Fast ? SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP : 1;
 
-        return self::seconds($cost * SettingsRegistry::SCAN_MEDIA_INFO_COST_WORKERS / max(1, $this->mediaInfoWorkers) / $speedup);
+        return self::seconds($cost * SettingsRegistry::SCAN_MEDIA_INFO_COST_WORKERS / max(1, $this->mediaInfoWorkers) / $speedup * $this->mediaInfoSlowdown);
     }
 
     /**

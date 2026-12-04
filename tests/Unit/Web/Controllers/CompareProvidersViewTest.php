@@ -101,9 +101,9 @@ final class CompareProvidersViewTest extends TestCase
         $body = $this->area(['titles' => [$row], 'total' => 1], ['view' => 'compare-titles']);
 
         self::assertMatchesRegularExpression(
-            '#<div class="inline-status inline-status--sm inline-status--warning">.*?<span class="inline-status__text">Sonarr names TMDB 314622 for this title, but that ID no longer exists, so TMDB <b>deleted</b> the record or <b>merged</b> it into another title&\#039;s record\. Search TMDB for the title it was merged into rather than adding this title again\. [^<]*</span>#s',
+            '#<div class="inline-status inline-status--sm inline-status--warning">.*?<span class="inline-status__text">Sonarr names TMDB 314622 for this title, but that ID no longer exists, so TMDB <b>deleted</b> the record or <b>merged</b> it into another title&\#039;s record\. <span class="inline-status__advice">Search TMDB for the title it was merged into rather than adding this title again\. [^<]*</span></span></div>#s',
             $body,
-            'The warning is one paragraph: the advice follows its first sentence after a space, in the same text.',
+            'The warning is one paragraph: the warning color covers its first sentence, and the advice follows it after a space, inline in the same text, in the text color.',
         );
         self::assertStringNotContainsString('pm-row-gone-advice', $body);
         self::assertStringNotContainsString('aria-label="Add to TMDB"', $body);

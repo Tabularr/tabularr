@@ -7,14 +7,16 @@ covers:
   - web/assets/js/app/player-mount.js
   - web/assets/js/app/preview-modals.js
   - src/Web/Controllers/FileSubtitleController.php
+  - src/Web/Http/ToolStream.php
+  - src/Streaming/MpegTsPesUnwrapper.php
   - src/Streaming/HlsFfmpegCommandBuilder.php
   - src/Web/Views/layout.php
   - setting:ui.player_bitmap_subtitle_mode
 ---
 
-# Bitmap Subtitle Renderers (PGS / VobSub)
+# Bitmap Subtitle Renderers (PGS / VobSub / DVB)
 
-A PGS or VobSub subtitle is a stream of images, so the browser cannot draw it as text. The
+A PGS, VobSub, or DVB subtitle is a stream of images, so the browser cannot draw it as text. The
 video preview modal draws such a track in one of three modes: in the browser, or burned into
 the video on the server at 480 lines or at full size. This document covers each mode and what
 wires it together.
@@ -59,11 +61,25 @@ lists their URLs, each only when its file exists.
 - `libbitsub.js` fetches the stream itself and hands the bytes to the renderer. Given a URL,
   libbitsub fetches it again when its worker fails to start, which for an embedded track is
   a second demux of the whole video.
-- The adapter tries `window.CustomBitmapSubtitleFactory` first, then the `createRenderer`
-  functions of `window.libbitsub`, `window.libpgsjs`, and `window.libpgs`, then a list of
-  constructor globals. It throws when none answers.
+- libbitsub reads the stream in its worker after the renderer is made and reports how that
+  went only through its `onLoaded` and `onError` callbacks. `libbitsub.js` gives the handle back
+  once `onLoaded` has fired, rejects with libbitsub's own error from `onError`, and rejects with
+  "The subtitle track holds no picture that this browser can read." when the stream was read
+  and holds no cue, as an empty stream does.
+- libbitsub's own `seeked` handler sets the cue index it last drew to -1, which is also the
+  index of a gap between cues, so after a seek back into a gap it took the frame for drawn and
+  left the later cue on screen. `libbitsub.js` listens for `seeked` after it, sets that index to
+  -2, which no cue has, and asks for the frame at the video's time again, which clears it. PGS
+  marks each clear with a cue of its own and never had the fault.
+- The adapter tries `window.CustomBitmapSubtitleFactory` first. It then asks
+  `window.libbitsub.createRenderer` once, with `{video, sourceUrl, subtitleTrack}`, and passes
+  its error out. Only without it does it try the `createRenderer` functions of
+  `window.libpgsjs` and `window.libpgs` in several shapes, then a list of constructor globals,
+  and throw when none answers.
 - `createBitmapSubtitleRenderer()` in `player-mount.js` mounts the handle on the video
-  element. A failure leaves the video playing and puts the error in the badge.
+  element. A failure leaves the video playing, and the badge says "This browser could not draw
+  the subtitles.", the renderer's reason, and "Choose Burn in at 480p or Burn in at Full Quality
+  instead."
 
 ## Embedded subtitle endpoint
 
@@ -76,14 +92,23 @@ page's token in its query as `_csrf`, and `app/preview-modals` adds it to every 
 | `vtt`, the default | WebVTT | Shaka Player's text tracks |
 | `ass` | The ASS script | JASSUB |
 | `sup` | A PGS track's packets copied into ffmpeg's `sup` muxer | The browser renderer |
+| `pes` | A DVB track's packets copied into MPEG-TS, sent as the PES packets it carries | The browser renderer |
 | `mks` | Any other bitmap track's packets copied into a Matroska file | The browser renderer |
 
-- The player asks for a PGS track as `sup` and for every other bitmap track as `mks`, because
-  ffmpeg's `sup` muxer refuses every codec but PGS and the answer, already sent as a 200, then
-  carries no bytes. It hands the renderer a file name ending in `.sup` or `.mks` with the
-  stream, because libbitsub picks its reader by that name, and reads `.mks` as VobSub.
+- The player asks for a PGS track as `sup`, a DVB track as `pes`, and every other bitmap track
+  as `mks`, because ffmpeg's `sup` muxer refuses every codec but PGS and the answer, already sent
+  as a 200, then carries no bytes. It hands the renderer a file name ending in `.sup`, `.dvb`, or
+  `.mks` with the stream, because libbitsub picks its reader by that name, and reads `.mks` as
+  VobSub.
 - libbitsub 1.13.3 reads a DVB subtitle only as raw segments, as MPEG PES packets, or in its own
-  wrapper, never from Matroska, so a DVB track draws nothing in the browser renderer.
+  wrapper, never from Matroska, and ffmpeg has no muxer that writes bare PES packets. So `pes`
+  copies the track into MPEG-TS with `-muxdelay 0 -muxpreload 0`, because the muxer's default
+  delay would move every cue 1.4 s later, and `MpegTsPesUnwrapper` sends the payloads of the
+  transport packets of the one stream whose packets start with a PES start code, joined into
+  whole PES packets. Read straight from MPEG-TS, libbitsub found only the PES packets short
+  enough to fit in one transport packet, which are the clears, and drew nothing.
+- `ToolStream::send()` takes the unwrapper as a filter that each piece passes through before it
+  is sent. Its byte limit counts what ffmpeg wrote.
 
 - `ToolStream` sends it, and ends ffmpeg at `EMBEDDED_SUBTITLE_STREAM_MAX_BYTES`, 256 MB, after 20
   minutes without a byte, and when the browser leaves. ffmpeg also ends at that size itself, because on

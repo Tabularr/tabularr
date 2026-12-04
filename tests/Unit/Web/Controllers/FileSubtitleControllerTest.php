@@ -163,10 +163,17 @@ final class FileSubtitleControllerTest extends TestCase
         return $argv[$at + 1] ?? null;
     }
 
-    private function argumentEcho(): ToolPathResolver
+    /**
+     * A stand-in ffmpeg that writes its arguments, or, given `$output`, writes them to
+     * arguments.json beside it and writes that file's bytes instead.
+     */
+    private function argumentEcho(?string $output = null): ToolPathResolver
     {
         $script = $this->lib . '/arguments.php';
-        file_put_contents($script, '<?php echo json_encode(array_slice($argv, 1), JSON_UNESCAPED_SLASHES);');
+        file_put_contents($script, $output === null
+            ? '<?php echo json_encode(array_slice($argv, 1), JSON_UNESCAPED_SLASHES);'
+            : '<?php file_put_contents(' . var_export(dirname($output) . '/arguments.json', true) . ', json_encode(array_slice($argv, 1), JSON_UNESCAPED_SLASHES));'
+                . ' echo file_get_contents(' . var_export($output, true) . ');');
         $tool = $this->lib . (PHP_OS_FAMILY === 'Windows' ? '/ffmpeg.cmd' : '/ffmpeg');
         file_put_contents($tool, PHP_OS_FAMILY === 'Windows'
             ? '@echo off' . "\n" . '"' . PHP_BINARY . '" "' . $script . '" %*' . "\n"
@@ -465,6 +472,37 @@ private
         self::assertSame('0:s:2', self::argumentAfter($argv, '-map'));
         self::assertSame('copy', self::argumentAfter($argv, '-c:s'));
         self::assertSame($muxer, self::argumentAfter($argv, '-f'));
+    }
+
+    /**
+     * libbitsub reads DVB only from MPEG PES packets. FFmpeg has no muxer that writes bare PES
+     * packets, so the track is copied into MPEG-TS with no mux delay, which would move every
+     * cue 1.4 s later, and the response carries the PES packets the transport packets hold.
+     */
+    public function testADvbTrackIsSentAsThePesPacketsOfAnMpegTsCopy(): void
+    {
+        $path = $this->lib . '/movie.mkv';
+        file_put_contents($path, 'x');
+        $this->mediaFileRepository->method('findFileById')->willReturn(FileLookup::found($this->file(5, $path, 'mkv')));
+        $this->libraryRepository->method('listPathStrings')
+            ->willReturn(Result::successWithArray([$this->lib]));
+        $pes = "\x00\x00\x01\xbd\x00\x0c\x80\x80\x05\x21\x00\x01\x00\x01\x20\x00\x0f\xff";
+        $packet = "\x47\x41\x00\x30" . chr(183 - strlen($pes)) . "\x00" . str_repeat("\xff", 182 - strlen($pes)) . $pes;
+        file_put_contents($this->lib . '/transport.ts', $packet);
+
+        $response = $this->controller($this->argumentEcho($this->lib . '/transport.ts'))
+            ->embeddedSubtitle($this->get(5, ['track' => '1', 'format' => 'pes']));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('application/octet-stream', $response->getHeaders()['Content-Type'] ?? null);
+        self::assertSame($pes, $this->responseBytes($response));
+        $argv = json_decode((string) file_get_contents($this->lib . '/arguments.json'), true);
+        self::assertIsArray($argv);
+        self::assertSame('0:s:1', self::argumentAfter($argv, '-map'));
+        self::assertSame('copy', self::argumentAfter($argv, '-c:s'));
+        self::assertSame('0', self::argumentAfter($argv, '-muxdelay'));
+        self::assertSame('0', self::argumentAfter($argv, '-muxpreload'));
+        self::assertSame('mpegts', self::argumentAfter($argv, '-f'));
     }
 
     // A staged output and a trash copy, whose embedded subtitles the player reads through their own routes

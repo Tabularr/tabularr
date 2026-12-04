@@ -204,6 +204,46 @@ class ShownEpisodeRepository
     }
 
     /**
+     * How many files of these kinds each of these series has, hidden ones left out, or only the
+     * hidden ones when `$hidden` is true. The heading of a series on Media Server Episodes counts
+     * every file of the series in its view, and a page shows only some of them when the series
+     * goes on to the next page. A series with none is left out.
+     *
+     * @param list<ShownEpisodeKind> $kinds
+     * @param list<int> $titleIds
+     * @return Result<array<int, int>> Keyed by series.
+     */
+    public function filesOfSeries(array $kinds, array $titleIds, bool $hidden = false): Result
+    {
+        if ($kinds === [] || $titleIds === []) {
+            return Result::successWithArray([], 'No series or kind to count.', LogLevel::Debug);
+        }
+        $allocator = new SqlPlaceholderAllocator();
+        $in = SqlFragment::inList('s.shown_episode', self::values($kinds), $allocator);
+        $of = SqlFragment::inList('me.media_title_id', array_values(array_unique($titleIds)), $allocator);
+        $rows = $this->runner->fetchAll(
+            /* sql-identifier: JUDGED is a literal constant of this class, and the fragments are bound lists */
+            'SELECT me.media_title_id AS title_id, COUNT(*) AS files FROM media_entries me
+               JOIN mediaserver_entries s ON s.media_entry_id = me.id
+               JOIN connections c ON c.id = s.connection_id AND ' . self::JUDGED . '
+              WHERE ' . $of->sql . ' AND s.shown_episode IS NOT NULL AND ' . $in->sql . ' AND ' . self::hiddenCondition($hidden) . '
+              GROUP BY me.media_title_id',
+            $of->bindings + $in->bindings,
+            'wrong media server episodes of each series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $files = [];
+        foreach ($rows->getValue() as $row) {
+            $files[RowCast::int($row['title_id'] ?? null)] = RowCast::int($row['files'] ?? null);
+        }
+
+        return Result::successWithArray($files, 'Wrong media server episodes of each series counted.', LogLevel::Debug);
+    }
+
+    /**
      * The files of these kinds, newest mark first, then by series and number, hidden ones left
      * out, or only the hidden ones, the latest hidden first, when `$hidden` is true. A negative
      * limit reads them all.

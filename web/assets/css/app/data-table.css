@@ -129,14 +129,6 @@
     background: none;
 }
 
-/* Rows whose cells can hold two or three lines, such as a name that wraps: each cell keeps 12px
-   above and below its text, so the row grows with its tallest cell rather than keeping the height
-   of one line, and its buttons and badges stay in the middle of the row. */
-.data-table--roomy td {
-    height: auto;
-    padding-block: var(--space-6);
-}
-
 /* Rows whose cells wrap to several lines read from the top of each cell. */
 .data-table--top td {
     vertical-align: top;
