@@ -9,24 +9,17 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - **Performance — Folder View opens a filter faster on a large library.** A filter on a file
-  extension that few files have, such as srt, opens in a few milliseconds rather than more than a
-  second, because it reads only the files with that extension. A filter with a rule such as Library
-  is TV Shows reads only the folders of that library, and with a million files in all it opens in
-  about a tenth of a second rather than 1.7 seconds. A filter that matches most of a library, such as Series,
-  opens more than twice as fast the first time. The two pages a view opens with are often asked for
-  at the same moment, and one of them now waits up to 5 seconds for the other's count rather than
-  counting the same files again.
-- **UI — Folder View shows its first page before it has counted the files.** On a large library a
-  filter that matches many files, such as Series, held the page for seconds while Tabularr counted
-  every folder. The page now shows its first rows at once, the footer says that Tabularr is
-  counting the files, and the count and the length of the scroll bar fill in when the count is
-  ready. The count is kept, so the next time the same view opens it shows the count at once.
   extension that few files have, such as srt, opens in a few milliseconds, because it reads only the
   files with that extension rather than every file. A filter with a rule such as Library is TV Shows
   reads only the folders of that library, and on a large library it opens about 15 times faster. A
   filter that matches most of a library, such as Series, opens more than twice as fast the first
   time. The two pages a view opens with are often asked for at the same moment, and one of them now
   waits up to 5 seconds for the other's count rather than counting the same files again.
+- **UI — Folder View shows its first page before it has counted the files.** On a large library a
+  filter that matches many files, such as Series, held the page for seconds while Tabularr counted
+  every folder. The page now shows its first rows at once, the footer says that Tabularr is
+  counting the files, and the count and the length of the scroll bar fill in when the count is
+  ready. The count is kept, so the next time the same view opens it shows the count at once.
 - **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
   `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
   exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
