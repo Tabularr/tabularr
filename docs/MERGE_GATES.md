@@ -37,6 +37,7 @@ release moves `master`.
 | `php tools/gate.php status` | Shows the landing at work, the branches that wait, the checks, the last landings, the last failure, each test that failed beside other work and passed alone since 2026-11-24 15:59 UTC, with how often, and how much memory PHPStan used at the last landing. |
 | `php tools/gate.php stop [<branch>]` | Ends the landing of the branch this worktree is on. With a branch it ends that branch's landing, or takes the branch out of the line. |
 | `php tools/gate.php check [--keep-going] [<test file>]...` | Runs the guards, the tests that name what this worktree changed, or the test files named, and the tools on the changed files, to the first failure. `--keep-going` runs them all. |
+| `php tools/gate.php renumber [--into=master]` | Merges `develop` into the branch of this worktree, or `master` with `--into=master`, and gives the branch's new schema steps the numbers after the trunk's, as "Renumbering a schema step" describes. |
 
 Every command runs from any worktree of the repository. It runs the gate's code as the trunk's
 commit holds it, unpacked once into `<git dir>/gate/code/`. A branch cut weeks ago therefore lands
@@ -93,16 +94,18 @@ The command refuses these before it waits, because each is known at once.
 
 A landing also warns, and refuses nothing, when a branch already in the line raises the same schema
 version, `SCHEMA_VERSION` of `SchemaMigrator` (V) or of `RuntimeSchemaMigrator` (R), and names the
-files a merge with that branch would conflict in. Two branches that take the next number each
-conflict at the second one's turn, after its wait, so the warning comes when the branch is
-submitted, and a session's check says the same before its tests start. A branch ahead may still be
-rejected, so the branch keeps its place, and is renumbered once the other lands.
+files other than the migrators that a merge with that branch would conflict in. Whichever of the two
+lands second has its steps renumbered at its turn, as "Renumbering a schema step" describes, so the
+warning names `php tools/gate.php renumber`, which gives the branch its numbers once the other has
+landed, and a session's check says the same before its tests start. A branch ahead may still be
+rejected, so the branch keeps its place.
 
 A landing then works in this order.
 
 1. It waits for its turn, as "The queue" describes.
 2. It builds the merge commit with `git merge-tree` and `git commit-tree`, which write objects
-   only. No working tree, index, or hook takes part, so nothing in a checkout can refuse it.
+   only. No working tree, index, or hook takes part, so nothing in a checkout can refuse it. When the
+   trunk already holds a number of the branch's new schema steps, the merge renumbers them first.
 3. It checks out that commit in the gate worktree and installs what it needs there.
 4. It runs every test and the tools side by side, in 20 processes.
 5. It runs each failure again, as "Failures" describes. The first one that is the branch's ends the
@@ -127,6 +130,65 @@ The check of a session runs idle, so it takes only the cores a landing leaves fr
 every other PHPUnit and PHPStan run on the machine. The gate sets `TABULARR_QUEUED_RUN` for the
 processes it starts, which `tests/bootstrap.php` and `tools/phpstan-bootstrap.php` read.
 [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) "Tooling notes" covers how the limit is set.
+
+### Renumbering a schema step
+
+The chain of schema steps has one step for each number and no gap, which `SchemaMigrationChainTest`
+and `RuntimeSchemaMigratorTest` hold, and two branches written at the same time each take the next
+number. Branches land in any order, so a number cannot be reserved, and the branch that lands second
+has its steps renumbered instead. When the trunk already holds a number that one of the branch's new
+steps takes, the landing gives the branch's new steps, in their order, the numbers after the trunk's
+last one. It writes that as a commit on the branch's tip, whose message says what each step became,
+builds the merge with that commit, and tests the merge as any other, so what lands is what was
+tested. The merge message gains a line such as `Renumbered: V292Mine to V293Mine` for each step, and
+the landing's summary names each one. The branch itself does not move. `tools/gate/renumber.php` does
+the work.
+
+The landing rewrites a number only in the lines the branch added since its merge base with the trunk,
+and only in these places.
+
+| Place | Example |
+|---|---|
+| The names of the step's file, class, and test, and every mention of them | `Steps/V292Mine.php`, `final class V292Mine`, `V292MineTest`, `See V292Mine.` |
+| The number the step returns from `targetVersion()` | `return 292;` |
+| A version written with its letter, in code, comments, docs, and `CHANGELOG.md` | `V292 adds the table`, `R94`, `v291 to v292` |
+| A version after the word version | `schema version 292`, `asOfVersion291()` |
+| A bare number on a line that names `targetVersion()`, `SCHEMA_VERSION`, or `user_version` | `assertSame(292, $step->targetVersion())`, `PRAGMA user_version = 291` |
+
+The number before the branch's first step becomes the trunk's last number where it means the version
+a step starts from, which is in the step's own file and its test and on a line that sets
+`user_version`. Elsewhere it names a step the trunk has, so it stays, and a step that a commit already
+holds keeps its name, such as `V291Prior` in the test of `V292Mine`.
+
+Each migrator's list of steps and its `SCHEMA_VERSION` are written rather than merged, because the
+trunk's steps and the branch's end the same list. The merge holds the trunk's migrator with the
+branch's other edits of it merged in, the lines that name the branch's steps after the trunk's last
+such line, and the number of the branch's last step.
+
+A clash that the landing cannot renumber safely is rejected with the reason, and the trunk stays as
+it is. These are refused.
+
+- A bare number of a new step that is in none of the places above, in the step's own file or test, in
+  a file under `src/Core/Database/` or a `Core/Database` folder of the tests, or on a line about a
+  version or a schema. The message names each file and line.
+- Step files that are not one for each number from the merge base's version to the branch's.
+- A step that `tools/released-schemas.json` names, because a released step keeps its number.
+- A merge that also conflicts in another file. Both branches usually add their table after the newest
+  one in `CurrentSchema`, `RuntimeSchema`, `IdSequenceFloor`, and DATABASE.md, so a clash often
+  conflicts there too, and the message names `php tools/gate.php renumber`.
+
+`php tools/gate.php renumber` does the same in a session's worktree, for a branch that wants its final
+numbers before it lands. Run it in place of `git merge develop` when `develop` holds a number of the
+branch's steps. It writes the renumbering commit on the branch, merges the trunk, and moves the branch
+to the merge. When another file conflicts, it moves the branch to the renumbering commit, starts the
+merge in the worktree with the migrators written and staged, names the files that are left, and exits
+1, so the session settles only those and runs `git commit`. It refuses a worktree with changes that
+are not committed or with a merge in progress, and it changes nothing when the trunk holds none of the
+branch's numbers.
+
+A development data root that applied a step under its old number no longer matches `develop` once the
+step is renumbered, because its `user_version` names a number that now means another step. Throw it
+away and start a new one, as sessions already do with their private data roots.
 
 ### What starts first
 
@@ -179,6 +241,14 @@ Git does not ignore counts too. It then runs these.
   reach a changed script, stylesheet, or JSON file. PHPStan also reads the files that name a
   connection type the change adds, as the paragraph about connection types below describes.
 - The long share path tests among those test files.
+
+A guard that rejected a landing is one of the fast guards only while that landing is among the last
+400 entries of `<git dir>/gate/history.jsonl`, because the check reads no further back. A guard that
+has rejected nothing for that long drops back out of a check, unless it walks folders, is on the
+repository-wide list, or names what the change touched, and the landing still runs it.
+
+When the trunk already holds a number of the branch's new schema steps, the check says so before its
+tests start and names `php tools/gate.php renumber`, as "Renumbering a schema step" describes.
 
 With test files named, it runs those in place of the first five. When more than 200 test files name
 what changed, the check says so and runs none of them, because the landing runs every one. It asks PHP
@@ -437,8 +507,8 @@ off Windows, a crash can leave what the landing started.
 
 ### Submitting a branch again
 
-A branch that waits in the line keeps its place when `land` runs again for it, such as after a
-schema step is renumbered. The second command refuses a conflict and a page left unreviewed as any
+A branch that waits in the line keeps its place when `land` runs again for it, such as after
+`php tools/gate.php renumber`. The second command refuses a conflict and a page left unreviewed as any
 landing does, and then gives the waiting place its new tip, message, and options, says `the place of
 <branch> in the line now lands <tip>`, and exits 0. The command that took the place lands the new tip
 on its turn and says how it went, because it reads the request from the place's file in
