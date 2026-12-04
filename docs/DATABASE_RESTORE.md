@@ -161,6 +161,13 @@ lists and logs, because one install never issues an ID twice, nothing is deleted
 a new ID is new to the caches and to a webhook address a service holds as well.
 `IdSequenceFloorTest` holds every runtime column named like an ID to its list.
 
+The settling also gives the staged file's change journal a new token. runtime.db keeps the folder
+counts of Folder views and brings them up to date from the journal's rows, but the files a backup
+brings back differ from the replaced database's with no row for any of them, so a kept view whose
+token differs is built again rather than read, as CACHING.md "Kept Folder views" says. A backup
+from before the journal has no token to renew, and gets a new one when the update creates the
+journal, as a new database does.
+
 | Landing | Where it settles |
 |---|---|
 | Settings → Backups and the API | `BackupService`, after the backup before the restore, from the live connection and the runtime.db attached to it |
