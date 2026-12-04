@@ -11,6 +11,7 @@ import {
     markStaleTaskCards,
     openDashboardJobFromQuery,
     refreshTaskDashboardRegions,
+    scheduleActiveNowChange,
     startTaskStalenessWatch,
     stopTaskStalenessWatch,
     triggerTaskActivityRefresh,
@@ -753,5 +754,66 @@ describe('running card elapsed time', () => {
         expect([59, 60, 3599, 3600, 7322].map((seconds) => elapsedLabel(seconds * 1000))).toEqual([
             '59s elapsed', '1m 0s elapsed', '59m 59s elapsed', '1h 0m elapsed', '2h 2m elapsed',
         ]);
+    });
+});
+
+describe('Active Now delays', () => {
+    let originalHtmx;
+    /** @type {HTMLDivElement} */
+    let dashboard;
+    /** @type {HTMLDivElement} */
+    let activeResults;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        originalHtmx = window.htmx;
+        window.htmx = { trigger: vi.fn() };
+        dashboard = document.createElement('div');
+        dashboard.id = 'task-activity-content';
+        activeResults = document.createElement('div');
+        activeResults.id = 'td-active-results';
+        dashboard.appendChild(activeResults);
+        document.body.appendChild(dashboard);
+        window.appState._lastTaskActivityRefreshAt = 0;
+        window.appState._taskActivityRefreshTrailingTimer = null;
+    });
+
+    afterEach(() => {
+        dashboard.remove();
+        vi.clearAllTimers();
+        vi.useRealTimers();
+        window.appState._activeNowChangeTimer = null;
+        window.appState._taskActivityRefreshTrailingTimer = null;
+        window.htmx = originalHtmx;
+    });
+
+    it('reads Active Now again when its next card shows or leaves, and not before', () => {
+        activeResults.dataset.taskNextChangeMs = '4000';
+
+        scheduleActiveNowChange();
+        vi.advanceTimersByTime(3999);
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1);
+        expect(window.htmx.trigger).toHaveBeenCalledWith(activeResults, 'refresh');
+    });
+
+    it('keeps one wait, the one the region drawn last asks for', () => {
+        activeResults.dataset.taskNextChangeMs = '4000';
+        scheduleActiveNowChange();
+        activeResults.dataset.taskNextChangeMs = '0';
+        scheduleActiveNowChange();
+
+        vi.advanceTimersByTime(10000);
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
+    });
+
+    it('asks for no card while Active Now is turned off', () => {
+        activeResults.dataset.activeNow = 'off';
+
+        updateTaskActivityProgress({task_job_id: 77, status: 'running', percent: 5});
+        vi.advanceTimersByTime(1000);
+
+        expect(window.htmx.trigger).not.toHaveBeenCalled();
     });
 });

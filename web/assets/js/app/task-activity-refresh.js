@@ -215,8 +215,11 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
         }
     }
 
+    // Turned off, Active Now draws no card, so a run without one asks for none.
     if (ACTIVE_STATUSES.has(status) && !activeCard) {
-        triggerTaskActivityRefresh(false, `${reason}-add-active-card`);
+        if (document.getElementById("td-active-results")?.dataset.activeNow !== "off") {
+            triggerTaskActivityRefresh(false, `${reason}-add-active-card`);
+        }
         return;
     }
 
@@ -486,6 +489,30 @@ export function stopTaskStalenessWatch() {
 }
 
 /**
+ * Reads Active Now again when its next card shows or leaves, which the region drawn last says in
+ * `data-task-next-change-ms`.
+ *
+ * A run's card shows only once the run has existed a few seconds, and a finished run keeps its card
+ * a few seconds more, which the server's ActiveNowCards decides. Nothing else may happen
+ * on the page meanwhile, so this wait is what shows or removes that card. One wait is kept, the one
+ * the region drawn last asks for, because every read of the region draws every card anew.
+ */
+export function scheduleActiveNowChange() {
+    if (appState._activeNowChangeTimer !== null) {
+        window.clearTimeout(appState._activeNowChangeTimer);
+        appState._activeNowChangeTimer = null;
+    }
+    const wait = Number.parseInt(String(document.getElementById("td-active-results")?.dataset.taskNextChangeMs || ""), 10);
+    if (!Number.isFinite(wait) || wait <= 0) {
+        return;
+    }
+    appState._activeNowChangeTimer = window.setTimeout(() => {
+        appState._activeNowChangeTimer = null;
+        triggerTaskActivityRefresh(true, "active-now-change");
+    }, wait);
+}
+
+/**
  * Starts the sweep and starts it again after every HTMX swap.
  *
  * A lifecycle change refreshes the active region, which adds a card with its
@@ -501,8 +528,10 @@ export function installTaskStalenessWatch() {
         } else {
             stopTaskStalenessWatch();
         }
+        scheduleActiveNowChange();
     });
     startTaskStalenessWatch();
+    scheduleActiveNowChange();
 }
 
 /**
