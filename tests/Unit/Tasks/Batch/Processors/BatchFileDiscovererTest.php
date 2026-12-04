@@ -159,6 +159,34 @@ final class BatchFileDiscovererTest extends TestCase
         self::assertSame(7, $plain->getTotalItems());
     }
 
+    /**
+     * The files a stopped run's row names that another run moves now, or that wait for a later
+     * run, are no files of a run that carries sidecars, so it never renames one under the old name
+     * of its video. A folder the row names stands for every file below it, and a run of a task
+     * that carries no sidecars keeps them.
+     */
+    public function testARunThatCarriesSidecarsLeavesOutTheFilesAStoppedRunsRowNames(): void
+    {
+        $season = $this->createTemporaryDirectory('discover-left-out');
+        mkdir($season . '/Show - S01E01 Old.trickplay');
+        $names = ['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E01 Old-thumb.jpg', 'Show - S01E01 Old.trickplay/0.jpg', 'Show - S01E02.mkv'];
+        foreach ($names as $name) {
+            file_put_contents($season . '/' . $name, $name);
+        }
+        $found = array_map(static fn(string $name): string => $season . '/' . $name, $names);
+        $leftOut = [$season . '/Show - S01E01 Old.en.srt', $season . '/Show - S01E01 Old-thumb.jpg', $season . '/Show - S01E01 Old.trickplay'];
+
+        $carrying = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, CarriesSidecarsInterface::class]);
+        self::assertInstanceOf(ProcessorInterface::class, $carrying);
+        $state = new ProcessState();
+        self::assertSame(
+            [$season . '/Show - S01E01 New.mkv', $season . '/Show - S01E02.mkv'],
+            $this->discovererFinding($found, $state)->discover($carrying, SearchMode::FILESYSTEM, leftOut: $leftOut),
+        );
+        self::assertSame(2, $state->getTotalItems());
+        self::assertSame($found, $this->discovererFinding($found, new ProcessState())->discover(self::createStub(ProcessorInterface::class), SearchMode::FILESYSTEM, leftOut: $leftOut));
+    }
+
     /** @param list<string> $found */
     private function discovererFinding(array $found, ProcessState $state): BatchFileDiscoverer
     {
