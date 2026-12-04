@@ -925,7 +925,8 @@ services:
                 # removed claim code, the record of a port change, the earlier hub history note, the
                 # record of the webhooks an app may have saved late, the metadata providers' shared
                 # turns, the addresses of the Plex connections' host names, the names of this computer that
-                # only the resolver gives, and the data root's own folders.
+                # only the resolver gives, the receipts of the address check's codes, and the data root's
+                # own folders.
                 - App\Config\Deployment\ClaimCodeFile
                 - App\Config\Deployment\ListenScopeNotice
                 - App\Config\Deployment\PortChangeNotice
@@ -989,6 +990,7 @@ services:
                 - App\Web\Security\UntrustedProxySighting
                 - App\Web\Services\ChangedFolderScanLock
                 - App\Web\Setup\WebhookPortMoveLock
+                - App\Web\Setup\AddressCheckCode
                 - App\Web\Setup\UnconfirmedWebhookSaves
                 - App\Web\Setup\SetupWebhookJobs
                 - App\Web\Setup\SetupWebhookJobLauncher
