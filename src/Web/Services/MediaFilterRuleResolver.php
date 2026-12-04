@@ -23,8 +23,8 @@ use App\MediaTable\Presets\UiPreset;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Query\FilterRuleReader;
-use App\Web\Query\MediaManagerGate;
 use App\Web\Query\FilterValueConditions;
+use App\Web\Query\MediaManagerGate;
 use App\Web\Query\TaskResultColumnSql;
 use App\Web\Repositories\MediaManagerLookupRepository;
 
