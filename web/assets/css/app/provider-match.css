@@ -349,6 +349,13 @@
     max-width: 7rem;
 }
 
+/* Its heading takes two lines in the column rather than running into Specials, which stands next
+   to it when no Plex server holds the series and In Plex is left out. */
+.pm-seasons th.pm-seasons__fit {
+    line-height: 1.2;
+    white-space: normal;
+}
+
 .pm-seasons .pm-seasons__plex {
     width: 8.5rem;
     min-width: 8.5rem;

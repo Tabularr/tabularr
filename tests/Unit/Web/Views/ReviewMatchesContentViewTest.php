@@ -107,6 +107,24 @@ final class ReviewMatchesContentViewTest extends TestCase
     }
 
     /**
+     * A series no Plex server shows grays out Set in Plex… with a reason short enough for the one
+     * line a menu row's description takes, and its heading of the fit column wraps rather than run
+     * into Specials, which stands next to it without In Plex.
+     */
+    public function testASeriesNoPlexShowsSaysWhySetInPlexIsOffInOneLine(): void
+    {
+        $seasons = new EpisodeOrderLine('themoviedb', 'TMDB', 'Seasons', 'alternate:g1', [1 => 2], new EpisodeOrderScore(2, 0, 0, 0, null), false, EpisodeOrderLine::OFFERED, true);
+        $row = new EpisodeOrderReviewRow(5, 'Star Harbor', 2024, '/tv/Star Harbor', 'continuing', EpisodeOrderGroup::Switch, [1 => 2], [$seasons], '', '', '', false, true, null, tmdbService: 'themoviedb', tmdbId: '7');
+
+        $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
+
+        self::assertStringContainsString('<span class="menu-item-label">Set in Plex…<span class="menu-item-description">No Plex server shows this series.</span></span>', $html);
+        self::assertStringNotContainsString('pm-seasons__plex', $html);
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/provider-match.css');
+        self::assertMatchesRegularExpression('/\.pm-seasons th\.pm-seasons__fit \{[^}]*white-space: normal;/', $css);
+    }
+
+    /**
      * A row of Episode Matching (F331 item 6): each order of its comparison that Plex can set
      * opens Set Episode Order in Plex with that order chosen, its fit chips stand on the line of the
      * comparison's marks, each way out leads with its own icon rather than a number, its Use button

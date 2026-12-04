@@ -120,7 +120,7 @@ $tvdbUntil = EpisodeOrderLine::offeredUntil(isset($dateFormatter) && $dateFormat
                 <button type="button" class="menu-item" role="menuitem" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>">Set in Plex…</button>
             <?php else: ?>
                 <div class="menu-item menu-item--described" role="menuitem" aria-disabled="true"><span class="menu-item-label">Set in Plex…<span class="menu-item-description"><?= ViewEscape::escape(match (true) {
-                    !$plexColumn => 'No Plex server that offers episode orders shows this series.',
+                    !$plexColumn => 'No Plex server shows this series.',
                     $tvdbRow => 'Plex stopped offering TVDB\'s orders.',
                     default => 'Plex does not offer this order for the series.',
                 }) ?></span></span></div>
