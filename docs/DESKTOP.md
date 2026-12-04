@@ -1108,6 +1108,10 @@ WebKitGTK is a `Recommends`, so a headless server leaves it out.
   Rust with the `rustup-init` of its own architecture from rustup's archive, and compares it with
   the SHA-256 the file pins for that architecture before it runs it, so a file that differs
   stops the build.
+- The image pins the Rust version, and the build refuses a warning in Tabularr's own crate,
+  because code that only Windows calls warns only there. Mark such code with
+  `#[cfg_attr(not(any(windows, test)), allow(dead_code))]`, or `not(windows)` when no test calls
+  it either. Dependencies keep their warnings.
 - `tabularr-ui` opens the window when the binary is executable, `ldconfig -p` lists
   `libwebkit2gtk-4.1.so.0`, `DISPLAY` or `WAYLAND_DISPLAY` is set, and `TABULARR_URL` is
   unset. Otherwise it opens the default browser.

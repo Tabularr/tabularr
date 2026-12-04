@@ -32,8 +32,6 @@ final class AppRelativePathsTest extends TestCase
      */
     private const array RUNTIME_TARGETS = [
         'archive/backups' => 'BackupService creates it on the first backup, and it is gitignored.',
-        'var/visual-regression' => 'The visual suite creates it on its first run, and var/ is gitignored.',
-        'var/visual-regression/tabularr.db' => 'The visual suite builds it from its fixture, and var/ is gitignored.',
     ];
 
     /** The folders scanned, each with the fewest paths that shows it was read. */

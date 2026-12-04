@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaTable\OnlinePresets;
 
 use App\Config\SettingsRegistry;
 use App\Core\Http\HttpClient;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\MediaTable\OnlinePresets\OnlinePreset;
@@ -171,6 +172,24 @@ final class OnlinePresetClientTest extends TestCase
 
         $this->http->progressTicks = [[0, SettingsRegistry::ONLINE_PRESETS_PRESET_MAX_BYTES + 1]];
         self::assertSame(OnlinePresetProblem::TooLarge, $this->problem($this->client->preset(self::ID)));
+    }
+
+    /**
+     * The website's answer is text another program chose, so a text with a NUL byte in it, which
+     * JSON writes as `\u0000`, is left out of what is read, and the rest of the answer is kept.
+     */
+    public function testATextWithANulByteInAnAnswerIsLeftOut(): void
+    {
+        InputNulByteRefusals::take();
+        $this->answer(['version' => 1, 'presets' => [self::ENTRY + ['folder' => "/media/a\0"]]]);
+
+        $presets = $this->client->presets();
+
+        self::assertTrue($presets->isSuccess(), $presets->getMessage());
+        self::assertSame(['Only Remuxes'], array_map(static fn(OnlinePresetEntry $entry): string => $entry->name, $presets->getValue()->presets));
+        $taken = InputNulByteRefusals::take();
+        self::assertCount(1, $taken);
+        self::assertStringStartsWith('A value in the answer of presets.tabularr.com at `presets[0][folder]`, /media/a\0, holds a NUL byte', $taken[0]->getMessage());
     }
 
     /** The website packs an answer when it is asked to, and Tabularr unpacks it itself, so that its limit is on what it reads. */

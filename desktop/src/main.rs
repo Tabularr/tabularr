@@ -2152,6 +2152,7 @@ fn tell_of_a_listen_move(window: &WebviewWindow, endpoint: &Endpoint) {
 /// It is called from inside the drag loop and from the main thread, so the shape is read once
 /// per process and the line is written on a thread of its own, because asking Task Scheduler
 /// and appending to a file must not hold a drag.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn note_drag_in(window: &WebviewWindow, message: &str) {
     static SHAPE: std::sync::OnceLock<InstallShape> = std::sync::OnceLock::new();
 

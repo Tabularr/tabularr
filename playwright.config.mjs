@@ -1,6 +1,6 @@
 import {defineConfig, devices} from "@playwright/test";
 // Imported for its side effects as much as its values: it points this process's temp at a
-// per-run directory under var/, and Playwright loads this config in every worker, which is
+// per-run directory under the system temp, and Playwright loads this config in every worker, which is
 // where the browser (and therefore its profile directory) is actually created.
 import {
     visualBaseUrlFor,
@@ -79,6 +79,8 @@ export default defineConfig({
         // spec that imports `test` from "@playwright/test" directly fails on its first goto
         // instead of quietly sharing slot 0's server.
         visualServerUrls: visualSlots.map(visualBaseUrlFor),
+        // Each slot's data root under the system temp, for a spec that edits its own config.json.
+        visualFixtureDirs: visualSlots.map(visualFixtureDirFor),
         channel: process.env.VISUAL_BROWSER_CHANNEL || "chrome",
         colorScheme: "light",
         locale: "en-US",
@@ -102,7 +104,7 @@ export default defineConfig({
     })),
     // One server per worker slot. See tests/Visual/fixture-server.mjs, which keeps PHP's
     // per-request access log off the reporter while letting a failed bind, a boot fatal and any
-    // 4xx/5xx through. The full stream is on disk at var/visual-server.log, one file per slot.
+    // 4xx/5xx through. The full stream is on disk in server.log of each slot's data root.
     webServer: visualSlots.map((slot) => ({
         name: `fixture ${slot}`,
         command: "node tests/Visual/fixture-server.mjs",

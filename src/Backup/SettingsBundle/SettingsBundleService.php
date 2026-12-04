@@ -24,6 +24,7 @@ use App\Core\Database\Migration\Steps\V252PostersView;
 use App\Core\Database\Migration\Steps\V254TaskCatalogNames;
 use App\Core\Database\Migration\Steps\V271LockTaskNames;
 use App\Core\Database\Migration\Steps\V274TvdbTaskName;
+use App\Core\Http\RequestJson;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -1293,7 +1294,9 @@ class SettingsBundleService
         if ($opened->isFailure()) {
             return $opened;
         }
-        $inner = Json::decodeValue($opened->getValue(), $jsonError);
+        // The opened part is request input of its own, so it is decoded as the open part was, and
+        // a text with a NUL byte inside it is left out, as docs/PATHS.md "Names with a NUL byte" says.
+        $inner = RequestJson::decodeValue($opened->getValue(), $jsonError);
         if (!is_array($inner) || SettingsBundleCipher::isSealed($inner)) {
             return Result::invalidJsonFailure('The encrypted file holds no settings.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
