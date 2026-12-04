@@ -184,7 +184,8 @@ All notable changes to this project are documented here. The format follows
   video inside `Subs`, as Rename to Episode Order did, so a rename no longer leaves Jellyfin's seek
   previews or a release's subtitles under a name no video has. Move Files takes them only to a
   folder on the same disk, because a folder is only ever renamed, and the next run of a task that
-  changes files renames a folder a stopped run left behind.
+  changes files renames a folder a stopped run left behind. A run no longer lists the files inside
+  those folders as files of its own, which it then reported as not found once the folder had moved.
 - **Library — After Rename Files in Media Manager, the library follows the files Sonarr or Radarr
   renamed itself.** Sonarr renames every file named after the video that it knows of, such as a
   subtitle, an EDL file, and a thumbnail, and the library kept those files at their old names until

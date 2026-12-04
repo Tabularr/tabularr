@@ -126,7 +126,9 @@ class SidecarFiles
      * filter or by the choice of one file, must not rename the sidecar away from it either. Which
      * video owns a sidecar is read from the folder on disk, as {@see sidecarNames()} reads it, so
      * each folder that holds a path that is not a video is listed once. A folder that cannot be
-     * listed keeps its paths, because nothing is left out on a guess.
+     * listed keeps its paths, because nothing is left out on a guess. The files in a video's
+     * `.trickplay` folder and in its folder in `Subs` are left out too, because the folder follows
+     * the video whole.
      *
      * @param list<string> $paths
      * @return list<string>
@@ -148,12 +150,42 @@ class SidecarFiles
                 $stemsByFolder[$directory] = self::videoStems($directory);
             }
             $stems = $stemsByFolder[$directory];
-            if ($stems === null || !self::hasOwner($name, $stems)) {
+            if (($stems === null || !self::hasOwner($name, $stems)) && !self::inOwnFolder($normalized, $stemsByFolder)) {
                 $kept[] = $path;
             }
         }
 
         return $kept;
+    }
+
+    /**
+     * Whether `$path` lies in a video's `.trickplay` folder or in its folder in `Subs`, which follow
+     * the video whole, as {@see folderMoves()} names them. A folder that two videos of its name
+     * share follows neither, as there, so its files stay a run's own.
+     *
+     * @param array<string, array<string, int>|null> $stemsByFolder the folders listed so far, which this adds to
+     */
+    private static function inOwnFolder(string $path, array &$stemsByFolder): bool
+    {
+        $folder = dirname($path);
+        for ($level = 0; $level <= self::FOLDER_LEVELS && $folder !== dirname($folder); $level++, $folder = dirname($folder)) {
+            $name = basename($folder);
+            $isTrickplay = strlen($name) > strlen(self::TRICKPLAY) && str_ends_with($name, self::TRICKPLAY);
+            $isInSubs = strtolower(basename(dirname($folder))) === self::SUBS;
+            if (!$isTrickplay && !$isInSubs) {
+                continue;
+            }
+            $videoFolder = $isTrickplay ? dirname($folder) : dirname($folder, 2);
+            if (!array_key_exists($videoFolder, $stemsByFolder)) {
+                $stemsByFolder[$videoFolder] = self::videoStems($videoFolder);
+            }
+            $stem = $isTrickplay ? substr($name, 0, -strlen(self::TRICKPLAY)) : $name;
+            if (($stemsByFolder[$videoFolder][$stem] ?? 0) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

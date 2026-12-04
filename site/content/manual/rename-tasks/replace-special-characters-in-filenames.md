@@ -96,7 +96,7 @@ A curly apostrophe becomes `'`, and so does a straight double quote, which Windo
 
 ### Folders beside a video
 
-A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, is renamed with the video, and so is a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`, as {task:3b3ffe32} renames them. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. A folder is renamed completely or not at all, so one that a program has a file open in keeps its name until a later run can rename it. A folder inside `Subs` keeps its name when the video's new name ends in a dot or a space, because Windows keeps no folder name that ends in one.
+A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, is renamed with the video, and so is a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`, as {task:3b3ffe32} renames them. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. A folder is renamed completely or not at all, so one that a program has a file open in keeps its name until a later run can rename it. On Windows, a folder inside `Subs` keeps its name when the video's new name ends in a dot or a space, because Windows keeps no folder name that ends in one.
 
 ### A run stopped between a video and its subtitles
 

@@ -145,6 +145,24 @@
         "feedback/bin/dev-router.php"
       ],
       "port": 8871
+    },
+    {
+      "name": "sidecar-9528",
+      "runtimeExecutable": "php",
+      "runtimeArgs": [
+        "tools/preview-server.php",
+        "--data-root=S:/Windows/Temp/sidecar-fixes-9528/data",
+        "--",
+        "php",
+        "-d",
+        "memory_limit=1G",
+        "-S",
+        "127.0.0.1:9528",
+        "-t",
+        "web",
+        "web/router.php"
+      ],
+      "port": 9528
     }
   ]
 }

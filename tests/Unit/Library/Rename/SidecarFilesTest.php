@@ -148,6 +148,28 @@ final class SidecarFilesTest extends TestCase
         );
     }
 
+    /**
+     * The files in a video's `.trickplay` folder and in its folder in `Subs` go with the folder when
+     * the video is renamed, so a run that renames videos never takes them as files of their own.
+     * A folder that two videos of one name share stays with both, so its files stay in the run.
+     */
+    public function testTheFilesInAVideosOwnFoldersAreLeftOutAsItsSidecars(): void
+    {
+        $dir = $this->season([
+            'Show.S01E02.mkv', 'Show.S01E02.trickplay/320 - 10x10/0.jpg', 'Subs/Show.S01E02/2_English.srt',
+            'Film.mkv', 'Film.mp4', 'Film.trickplay/0.jpg', 'Notes.trickplay/0.jpg', 'Subs/Other/1.srt',
+        ]);
+
+        self::assertSame(
+            [$dir . '/Show.S01E02.mkv', $dir . '/Film.trickplay/0.jpg', $dir . '/Notes.trickplay/0.jpg', $dir . '/Subs/Other/1.srt'],
+            SidecarFiles::withoutSidecars([
+                $dir . '/Show.S01E02.mkv', $dir . '/Show.S01E02.trickplay/320 - 10x10/0.jpg', $dir . '/Subs/Show.S01E02/2_English.srt',
+                $dir . '/Film.trickplay/0.jpg', $dir . '/Notes.trickplay/0.jpg', $dir . '/Subs/Other/1.srt',
+            ]),
+            'Show.S01E02 takes the files of its folders along. Film has two videos of its name, and Notes and Other have none.',
+        );
+    }
+
     /** A folder that cannot be listed keeps every path, because nothing is left out on a guess. */
     public function testAFolderThatCannotBeListedKeepsItsPaths(): void
     {
