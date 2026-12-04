@@ -61,7 +61,7 @@ final class BatchRunReporterBannerTest extends TestCase
             '-------------------------------',
             'Starting File(s) Scan: 1 file',
             '/media/Show/a.mkv',
-            'Starting Directory Scan: 1 folder',
+            'Starting Folder Scan: 1 folder',
             '/media/Show',
             '',
             'Include Paths: /media/Show/keep',

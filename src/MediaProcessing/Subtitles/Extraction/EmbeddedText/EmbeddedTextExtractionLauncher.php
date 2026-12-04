@@ -73,7 +73,7 @@ class EmbeddedTextExtractionLauncher
         $runtimeDir = AppDataRoot::runtimeDir();
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
             $this->queue->cancelStart($key, $slot);
-            return Result::fileSystemFailure('Cannot create runtime directory: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Cannot create runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . DIRECTORY_SEPARATOR . self::LOG_FILE;
 

@@ -120,6 +120,7 @@ final class DefaultFolderViewCountTest extends LibraryMutationDatabaseTest
             self::createStub(FolderSetMaterializer::class),
             self::createStub(FolderStructureKeeper::class),
             new FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
     }
 }

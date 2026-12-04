@@ -98,6 +98,9 @@ final class V284FetchTimesCountedWhenSetTest extends TestCase
         foreach (TableChangeCounts::statements(array_fill_keys(self::TABLES, ['columns' => null, 'inserts' => false])) as $sql) {
             self::assertTrue($this->db->exec($sql), $sql);
         }
+        // V293's index of the fetched rows reads the generated column, and a database of V283 has
+        // neither.
+        self::assertTrue($this->db->exec('DROP INDEX idx_metadataprovider_titles_fetched'));
         foreach (array_keys(CurrentSchema::PROVIDER_FETCHED_COLUMNS) as $column) {
             self::assertTrue($this->db->exec('ALTER TABLE metadataprovider_titles DROP COLUMN ' . $column));
         }

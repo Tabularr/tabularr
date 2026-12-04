@@ -101,7 +101,7 @@ final class WorkerStartFailure
 
         if (str_contains($haystack, 'permission denied')) {
             return 'This installation cannot run background tasks: Tabularr is not allowed to start a worker '
-                . 'process. Check the permissions on the installation directory.';
+                . 'process. Check the permissions on the installation folder.';
         }
 
         if (str_contains($haystack, 'allowed memory size')

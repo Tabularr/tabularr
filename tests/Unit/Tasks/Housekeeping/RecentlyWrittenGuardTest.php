@@ -270,7 +270,7 @@ final class RecentlyWrittenGuardTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(0, $result->getValue());
-        self::assertSame('No session directory to sweep.', $result->getMessage());
+        self::assertSame('No session folder to sweep.', $result->getMessage());
     }
 
     // Fixtures

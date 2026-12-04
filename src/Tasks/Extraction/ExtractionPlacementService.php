@@ -37,7 +37,7 @@ final class ExtractionPlacementService
         }
         $real = PathNormalizer::landingPath($destination);
         if ($real === false || !is_dir(WindowsLongPath::forPhp($real))) {
-            return Result::fileSystemFailure('The destination folder does not exist or is not a directory: ' . $destination);
+            return Result::fileSystemFailure('The destination folder does not exist or is not a folder: ' . $destination);
         }
         if ($this->guard->isInsideLibrary($destination) || $this->guard->isInsideLibrary($real) || $this->guard->isWithin($real, $this->guard->libraryRoots())) {
             return Result::invalidArgumentFailure('The destination folder is inside a library. Leave it blank to write beside the video, or choose a folder outside every library.', LogLevel::Error);

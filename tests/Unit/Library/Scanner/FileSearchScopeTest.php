@@ -149,7 +149,7 @@ final class FileSearchScopeTest extends TestCase
         $real = $this->dir('real');
 
         [$directories, $files] = $this->search($supplied, $supplied, false)->resolveConfiguredScope();
-        self::assertSame([], $directories, 'blank entries are not directories');
+        self::assertSame([], $directories, 'blank entries are not folders');
         self::assertSame([], $files, 'nor files');
 
         [$directories2] = $this->search([], array_merge($supplied, [$real]), false)->resolveConfiguredScope();
@@ -609,7 +609,7 @@ final class FileSearchScopeTest extends TestCase
         self::assertSame(
             [],
             $this->logged(LogLevel::Notice),
-            'a blank entry is not an invalid directory — it is not a directory at all',
+            'a blank entry is not an invalid folder — it is not a folder at all',
         );
     }
 
@@ -697,7 +697,7 @@ final class FileSearchScopeTest extends TestCase
         $search->search();
 
         self::assertSame(
-            ['No explicit target files or directories were provided. Use --run-all=true to run across all libraries.'],
+            ['No explicit target files or folders were provided. Use --run-all=true to run across all libraries.'],
             $this->logged(LogLevel::Warning),
         );
         self::assertSame([], array_values(array_filter($this->logged(LogLevel::Debug), static fn(string $line): bool => $line === 'No files matched the criteria.')), 'and nothing about matching criteria');

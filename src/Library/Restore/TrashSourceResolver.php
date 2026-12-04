@@ -173,7 +173,7 @@ class TrashSourceResolver
             }
         } catch (\UnexpectedValueException $e) {
             // An unreadable subdirectory mid-walk is not fatal and is unrecoverable here.
-            $this->logger->warning('Trash directory walk failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('Trash folder walk failed: ' . $e->getMessage(), LogCategory::forClass(self::class));
             return null;
         }
 

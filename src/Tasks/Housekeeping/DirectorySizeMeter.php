@@ -88,7 +88,7 @@ class DirectorySizeMeter
             if ($missing !== []) {
                 $this->logger->warning(sprintf(
                     '%s could not be measured, because the folder is not there. Reconnect its drive or share, '
-                    . 'or change the directory under ' . SettingsPath::Trash->value . '.',
+                    . 'or change the folder under ' . SettingsPath::Trash->value . '.',
                     ListWords::firstAndMore($missing),
                 ), LogCategory::forClass(self::class));
             } elseif (!$stats['complete']) {
@@ -105,7 +105,7 @@ class DirectorySizeMeter
         }
 
         return Result::successWithInt(count($measured), sprintf(
-            'Measured %s data directory(ies).',
+            'Measured %s data folder(s).',
             CountFormatter::format(count($measured)),
         ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))->withCause($written);
     }

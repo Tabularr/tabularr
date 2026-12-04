@@ -11,6 +11,7 @@ use App\Backup\BackupService;
 use App\Backup\BackupStaging;
 use App\Backup\ConfigRestoreSection;
 use App\Backup\ConnectionServingSave;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\RestoreLock;
 use App\Backup\RestoreOutcome;
 use App\Backup\RestoreReportService;
@@ -432,6 +433,27 @@ final class BackupServiceTest extends TestCase
         self::assertFileExists($newest, 'The newest backup made before an update is kept.');
         self::assertFileDoesNotExist($older, 'An older one counts like any other backup.');
         self::assertFileDoesNotExist($plain);
+    }
+
+    /**
+     * A backup named by hand like one an update makes has a row dated now and an older date in
+     * its name, but an older version offers the newest by the date in its name, so that one is kept.
+     */
+    public function testTheKeptBackupBeforeAnUpdateIsTheNewestByTheDateInItsName(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $offered = $this->writeBackupFile('pre_update_v0.3.0.200-beta_from_v289_20260201_120000.db');
+        $service = $this->createServiceWithSettings(['backups.retention_count' => '1'], $this->backupDir);
+        $namedByHand = $service->createBackup('pre_update_' . AppVersion::display() . '_from_v288_20260101_120000');
+        self::assertTrue($namedByHand->isSuccess(), $namedByHand->getMessage());
+        $namedByHandPath = Cast::toString(Cast::toStringKeyedArray($namedByHand->getValue())['backup_path'] ?? '');
+        self::assertNotNull(PreUpdateBackupName::parse(basename($namedByHandPath)), $namedByHandPath);
+
+        $result = $service->createBackup('fresh');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($offered, 'The backup an older version offers is kept.');
+        self::assertFileDoesNotExist($namedByHandPath, 'The one named by hand counts like any other backup.');
     }
 
     /** @return iterable<string, array{string, bool}> */
@@ -1860,7 +1882,7 @@ final class BackupServiceTest extends TestCase
             'The backup was not made, because the disk that holds the database is too full for its copy: it needs '
             . (new \App\Core\Utils\ByteFormatter())->format($needed) . ' free on ' . self::diskNameOf($this->liveDir)
             . ', which has ' . (new \App\Core\Utils\ByteFormatter())->format(1000) . ' free. The copy is made in '
-            . $this->liveDir . '/.backup-working before it moves to the backup directory. Free up space on that disk and back up again.',
+            . $this->liveDir . '/.backup-working before it moves to the backup folder. Free up space on that disk and back up again.',
             ReaderMessage::of($result),
         );
         self::assertSame([$this->liveDir], $asked);
@@ -2084,7 +2106,7 @@ final class BackupServiceTest extends TestCase
         self::assertSame(
             [],
             glob($this->backupDir . '/*.tmp') ?: [],
-            'a restore scratch file was left in the backup directory',
+            'a restore scratch file was left in the backup folder',
         );
     }
 
@@ -2478,7 +2500,7 @@ final class BackupServiceTest extends TestCase
 
         // A file blocks the epoch directory on every platform.
         $blocked = $this->liveDir . '/blocked';
-        file_put_contents($blocked, 'not a directory');
+        file_put_contents($blocked, 'not a folder');
 
         $libraryDb = self::createStub(MainDatabase::class);
         $libraryDb->method('reopen')->willReturn(true);
@@ -3486,7 +3508,7 @@ final class BackupServiceTest extends TestCase
         $result = $service->createBackup('refused');
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('could not be moved into the backup directory', $result->getMessage());
+        self::assertStringContainsString('could not be moved into the backup folder', $result->getMessage());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM system_backups'));
         self::assertSame([], glob($this->backupDir . '/*.db*') ?: []);
         self::assertSame([], glob(\App\Backup\BackupWorkingFolder::besideDatabase($live) . '/*') ?: []);
@@ -3816,9 +3838,9 @@ final class BackupServiceTest extends TestCase
         );
         // The backup's own reason reaches the reader, between what happened and the way on.
         self::assertSame(
-            'The backup before the restore failed, so nothing was restored. The backup directory cannot be written: '
+            'The backup before the restore failed, so nothing was restored. The backup folder cannot be written: '
             . $this->backupDir . ': Disk full. No backup can be created until that is fixed. Check ownership and permissions on it, or set a '
-            . 'different backup directory in ' . SettingsPath::Backups->value . '. To restore without that backup, turn off Backup Before Restore in ' . SettingsPath::Backups->value . '.',
+            . 'different backup folder in ' . SettingsPath::Backups->value . '. To restore without that backup, turn off Backup Before Restore in ' . SettingsPath::Backups->value . '.',
             $result->getMessage(),
         );
     }

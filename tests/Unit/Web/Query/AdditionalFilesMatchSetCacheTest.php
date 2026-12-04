@@ -77,7 +77,7 @@ final class AdditionalFilesMatchSetCacheTest extends TestCase
             $builder,
             $factory,
             $hydrator,
-            new FolderInterleavedPaginator($clock, $database, $this->logger, $builder, new FolderGroupQueryBuilder(), $factory, $cache, $handler, $hydrator, new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger))), self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class), new \App\Web\Query\FolderCountLock(sys_get_temp_dir())),
+            new FolderInterleavedPaginator($clock, $database, $this->logger, $builder, new FolderGroupQueryBuilder(), $factory, $cache, $handler, $hydrator, new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger))), self::createStub(FolderSetMaterializer::class), self::createStub(\App\Web\Query\FolderStructureKeeper::class), new \App\Web\Query\FolderCountLock(sys_get_temp_dir()), self::createStub(\App\Web\Query\KeptFolderViews::class)),
             self::createStub(CalculatedRollupMaterializer::class),
             self::createStub(FilterSetMaterializer::class),
             $this->materializer,

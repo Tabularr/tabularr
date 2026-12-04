@@ -3388,6 +3388,13 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
   Samba share with 20 ms added each way, 300 new files walked 4.5 times slower than their estimate,
   and the bar read 64 to 66% when the walk ended at a fifth of the scan's time, where it read 89%
   before. Production's own walks ran 1.02 to 1.19 times their estimate, under the factor.
+- That factor scales the Standard price of a read even while the scan reads at Fast, because a
+  read over a slow share is network round trips, which Fast does not save: the same guest read a
+  file over that share in 437 ms at Standard and 544 ms at Fast. A scan of 303 new files there,
+  read at Fast with 2 reads at once, put its bar at 70%, 82%, and 89% at a quarter, half, and 70%
+  of its time while Fast's ninth priced each read, and at 20%, 45%, and 65% priced from the
+  Standard cost. `ScanCostModel::mediaInfoFileSeconds()` drops the Fast speedup while the slowdown
+  is above 1, and a walk under the factor leaves a fast disk's reads at Fast's price.
 - Media info reads slower while the media servers' lanes run their first pass beside it.
   Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s where they cost 10.0 s,
   and its first scan read 27 audio files a second beside six lanes against 120 once the media

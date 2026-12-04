@@ -492,7 +492,7 @@ class MetadataProviderMatchRepository
         $allocator = new SqlPlaceholderAllocator('lacking');
         $wheres = [];
         foreach ($asked as $service => [$connectionIds, $kinds]) {
-            $wheres[] = self::missing($service, $connectionIds, $kinds, false, $allocator, null, $ownSchemes[$service] ?? '')['where'];
+            $wheres[] = self::missingCounted($service, $connectionIds, $kinds, $allocator, null, $ownSchemes[$service] ?? '');
         }
         $any = SqlFragment::merge(' OR ', ...array_map(static fn(SqlFragment $where): SqlFragment => new SqlFragment('(' . $where->sql . ')', $where->bindings), $wheres));
 
@@ -693,12 +693,23 @@ class MetadataProviderMatchRepository
         $allocator = new SqlPlaceholderAllocator('missing');
         $total = 0;
         foreach ($specs as $service => [$connectionIds, $kinds]) {
-            $missing = $matched
-                ? self::matched($service, $connectionIds, $kinds, $allocator, $search, $ownSchemes[$service] ?? '')
-                : self::missing($service, $connectionIds, $kinds, $hidden, $allocator, $search, $ownSchemes[$service] ?? '', $only);
+            $ownScheme = $ownSchemes[$service] ?? '';
+            $from = new SqlFragment('media_titles mt', []);
+            if ($matched) {
+                $where = self::matchedCounted($service, $connectionIds, $kinds, $allocator, $search, $ownScheme);
+            } elseif ($hidden || $only === self::ONLY_NOT_FOUND) {
+                // A person hides a few titles and the matcher finds nothing for a few, so these
+                // counts start from those titles and look each one up, see notFoundFrom().
+                $where = self::missing($service, $connectionIds, $kinds, $hidden, $allocator, $search, $ownScheme, $only)['where'];
+                $from = $hidden ? $from : self::notFoundFrom($connectionIds[0], $allocator);
+            } else {
+                $where = self::missingCounted($service, $connectionIds, $kinds, $allocator, $search, $ownScheme);
+                $where = $only === '' ? $where : SqlFragment::merge('', $where, self::onlyWhere($only, $service, $connectionIds, $allocator));
+            }
+            /* sql-identifier: the FROM clause and the condition are literal SQL of this class over bound values */
             $count = $this->runner->fetchScalarInt(
-                'SELECT COUNT(*) FROM media_titles mt WHERE ' . $missing['where']->sql,
-                $missing['where']->bindings,
+                'SELECT COUNT(*) FROM ' . $from->sql . ' WHERE ' . $where->sql,
+                [...$from->bindings, ...$where->bindings],
                 match (true) {
                     $hidden => 'metadata provider hidden titles count', $matched => 'metadata provider matched titles count',
                     $only !== '' => 'metadata provider missing titles count by reason', default => 'metadata provider missing titles count',
@@ -794,6 +805,121 @@ class MetadataProviderMatchRepository
             ),
             'failed' => SqlFragment::inList('f.connection_id', $connectionIds, $allocator),
         ];
+    }
+
+    /**
+     * The condition on title `mt` of a title {@see self::missing()} counts, unhidden, for a count
+     * over every title. A count reads each title of the kinds, about 46,000 on a large library, so it
+     * reads the titles the provider type holds a fetched row for, the confirmed matches whose record
+     * is gone, and the hidden titles once each as a list, from the index of fetched rows that V292
+     * makes, where a page looks each title up in them. The `+` before `mt.id` keeps SQLite from
+     * reading the titles by their key from the list, which reads a row of `media_titles` for each,
+     * and has it read the kind of each title from an index instead.
+     *
+     * @param non-empty-list<int> $connectionIds
+     * @param list<MediaKind> $kinds
+     */
+    private static function missingCounted(string $service, array $connectionIds, array $kinds, SqlPlaceholderAllocator $allocator, ?TitleSearch $search, string $ownScheme): SqlFragment
+    {
+        $searched = $search?->condition('mt', $allocator->next());
+        $in = SqlFragment::inList('mt.kind', self::titleKinds($kinds), $allocator);
+        $fetched = self::fetchedIds($connectionIds, $allocator);
+        $gone = self::goneIds($service, $connectionIds, $allocator, $ownScheme);
+        $hiddenService = $allocator->next();
+
+        return new SqlFragment(
+            $in->sql . ' AND (+mt.id NOT IN (' . $fetched->sql . ')' . ($gone === null ? '' : ' OR +mt.id IN (' . $gone->sql . ')') . ')
+                AND +mt.id NOT IN (SELECT h.media_title_id FROM metadataprovider_title_choices h
+                                    WHERE h.service = ' . $hiddenService . ' AND h.hidden_at IS NOT NULL)' . ($searched === null ? '' : ' AND ' . $searched->sql),
+            [...$in->bindings, ...$fetched->bindings, ...($gone->bindings ?? []), $hiddenService => [$service, SQLITE3_TEXT], ...($searched->bindings ?? [])],
+        );
+    }
+
+    /**
+     * The condition on title `mt` of a title {@see self::matched()} lists, for a count, which reads
+     * the fetched rows and the confirmed matches whose record is gone once each, as
+     * {@see self::missingCounted()} does.
+     *
+     * @param non-empty-list<int> $connectionIds
+     * @param list<MediaKind> $kinds
+     */
+    private static function matchedCounted(string $service, array $connectionIds, array $kinds, SqlPlaceholderAllocator $allocator, ?TitleSearch $search, string $ownScheme): SqlFragment
+    {
+        $searched = $search?->condition('mt', $allocator->next());
+        $in = SqlFragment::inList('mt.kind', self::titleKinds($kinds), $allocator);
+        $fetched = self::fetchedIds($connectionIds, $allocator);
+        $gone = self::goneIds($service, $connectionIds, $allocator, $ownScheme);
+
+        return new SqlFragment(
+            $in->sql . ' AND +mt.id IN (' . $fetched->sql . ')' . ($gone === null ? '' : ' AND +mt.id NOT IN (' . $gone->sql . ')') . ($searched === null ? '' : ' AND ' . $searched->sql),
+            [...$in->bindings, ...$fetched->bindings, ...($gone->bindings ?? []), ...($searched->bindings ?? [])],
+        );
+    }
+
+    /**
+     * The titles the connections hold a fetched row for, one statement for each connection, so each
+     * reads its own range of the index of fetched rows, where a list of connections has SQLite read
+     * every row of the table.
+     *
+     * @param non-empty-list<int> $connectionIds
+     */
+    private static function fetchedIds(array $connectionIds, SqlPlaceholderAllocator $allocator): SqlFragment
+    {
+        $parts = [];
+        foreach ($connectionIds as $connectionId) {
+            $connection = $allocator->next();
+            $parts[] = new SqlFragment(
+                'SELECT r.media_title_id FROM metadataprovider_titles r WHERE r.connection_id = ' . $connection . ' AND r.fetched = 1',
+                [$connection => [$connectionId, SQLITE3_INTEGER]],
+            );
+        }
+
+        return SqlFragment::merge(' UNION ALL ', ...$parts);
+    }
+
+    /**
+     * The titles of the confirmed matches whose record the provider answered it no longer holds,
+     * which {@see self::gone()} finds for one title, or null without the provider type's own id
+     * scheme.
+     *
+     * @param non-empty-list<int> $connectionIds
+     */
+    private static function goneIds(string $service, array $connectionIds, SqlPlaceholderAllocator $allocator, string $ownScheme): ?SqlFragment
+    {
+        if ($ownScheme === '') {
+            return null;
+        }
+        $absent = SqlFragment::inList('x.connection_id', $connectionIds, $allocator);
+        $goneService = $allocator->next();
+        $goneScheme = $allocator->next();
+
+        return new SqlFragment(
+            'SELECT g.media_title_id FROM metadataprovider_title_choices g
+               JOIN media_titles gm ON gm.id = g.media_title_id
+               JOIN "runtime"."metadataprovider_conversion_absences" x
+                 ON ' . $absent->sql . ' AND x.conversion_key = gm.kind || \':\' || ' . $goneScheme . ' || \':\' || g.provider_id
+              WHERE g.service = ' . $goneService . ' AND g.confirmed_at IS NOT NULL',
+            [...$absent->bindings, $goneService => [$service, SQLITE3_TEXT], $goneScheme => [$ownScheme, SQLITE3_TEXT]],
+        );
+    }
+
+    /**
+     * The titles of the first connection's attempts that found nothing, each with its title, for the
+     * count of {@see self::ONLY_NOT_FOUND}. The matcher finds nothing for a few titles of many, so the
+     * count starts from them, where SQLite, given the state as a bound value, would read every title
+     * and look each one up. An attempt is unique for its connection and title, so each title is
+     * counted once, and {@see self::onlyWhere()} keeps the same titles.
+     */
+    private static function notFoundFrom(int $connectionId, SqlPlaceholderAllocator $allocator): SqlFragment
+    {
+        $connection = $allocator->next();
+        $state = $allocator->next();
+
+        return new SqlFragment(
+            '"runtime"."metadataprovider_match_attempts" nfa CROSS JOIN media_titles mt ON mt.id = nfa.media_title_id
+              AND nfa.connection_id = ' . $connection . ' AND nfa.state = ' . $state,
+            [$connection => [$connectionId, SQLITE3_INTEGER], $state => [MetadataProviderMatchState::NotFound->value, SQLITE3_TEXT]],
+        );
     }
 
     /**

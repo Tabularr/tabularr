@@ -25,7 +25,8 @@ use App\MediaInfo\MediaInfoParseSpeed;
  * times faster than its video files, and it walked music first, so one cost for every file put
  * the bar 12 points ahead. Media info's costs were measured with 8 workers at Standard parse
  * speed. They scale with the configured count, and Fast divides them by
- * {@see SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP}.
+ * {@see SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP}, except after a walk slower than its
+ * estimate, see {@see withMediaInfoSlowdown()}.
  */
 final readonly class ScanCostModel
 {
@@ -79,6 +80,11 @@ final readonly class ScanCostModel
     /**
      * The same costs with media info taking `$slowdown` times its cost per file, which a walk
      * slower than its estimate sets, because the reads that follow come from the same share.
+     *
+     * A slowdown prices each read from its Standard cost, even at Fast, because a read over a slow
+     * share is network round trips, which Fast does not save. A lab guest's Samba share with 20 ms
+     * added each way read a file in 437 ms at Standard and 544 ms at Fast, one at a time, so Fast's
+     * ninth of the Standard price put the bar far ahead of the reads. A fast disk keeps Fast's price.
      */
     public function withMediaInfoSlowdown(float $slowdown): self
     {
@@ -141,7 +147,7 @@ final readonly class ScanCostModel
             ? SettingsRegistry::SCAN_MEDIA_INFO_AUDIO_FILE_COST_MICROSECONDS
             : SettingsRegistry::SCAN_MEDIA_INFO_VIDEO_FILE_COST_MICROSECONDS;
         $speed = $this->inDetail ? MediaInfoParseSpeed::detailed() : $this->parseSpeed;
-        $speedup = $speed === MediaInfoParseSpeed::Fast ? SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP : 1;
+        $speedup = $speed === MediaInfoParseSpeed::Fast && $this->mediaInfoSlowdown <= 1.0 ? SettingsRegistry::SCAN_MEDIA_INFO_FAST_SPEEDUP : 1;
 
         return self::seconds($cost * SettingsRegistry::SCAN_MEDIA_INFO_COST_WORKERS / max(1, $this->mediaInfoWorkers) / $speedup * $this->mediaInfoSlowdown);
     }
@@ -258,14 +264,32 @@ final readonly class ScanCostModel
     }
 
     /**
+     * How many times media info's estimate of a workload with `$newFiles` new files grows when
+     * the walk's slowdown goes from this one to `$slowdown`. It is more than the ratio of the two
+     * slowdowns when the reads are at Fast, which a slowdown prices from the Standard cost.
+     */
+    public function mediaInfoSlowdownScale(float $slowdown, int $newFiles): float
+    {
+        $costs = $this->pricedFor($newFiles);
+        $before = $costs->mediaInfoFileSeconds(false);
+
+        return $before > 0.0 ? $costs->withMediaInfoSlowdown($slowdown)->mediaInfoFileSeconds(false) / $before : 1.0;
+    }
+
+    /** These costs for a scan that finds `$newFiles` new files, in detail when it reads that few in detail. */
+    private function pricedFor(int $newFiles): self
+    {
+        return $newFiles > 0 && $newFiles <= $this->detailedUpTo ? $this->readingInDetail(true) : $this;
+    }
+
+    /**
      * Seconds media info takes over the workload's new files. A plan with a media server runs
      * its lane beside media info over the new titles, or for `$serverWindow` seconds when its
      * pass is forced.
      */
     private function mediaInfoSeconds(ScanPlan $plan, ScanWorkload $workload, float $serverWindow): float
     {
-        $newFiles = $workload->newAudioFiles + $workload->newVideoFiles;
-        $costs = $newFiles > 0 && $newFiles <= $this->detailedUpTo ? $this->readingInDetail(true) : $this;
+        $costs = $this->pricedFor($workload->newAudioFiles + $workload->newVideoFiles);
         $seconds = $workload->newAudioFiles * $costs->mediaInfoFileSeconds(true)
             + $workload->newVideoFiles * $costs->mediaInfoFileSeconds(false);
         foreach (ScanPhase::mediaServers() as $server) {

@@ -311,7 +311,7 @@ img.menu-item-icon {
 .menu-group + .menu-group {
     margin-top: var(--space-2);
     padding-top: var(--space-2);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--edge);
 }
 
 /* The 14 px column that leads a row of switches, a checkbox's width. An icon row takes it in
@@ -357,7 +357,7 @@ img.menu-item-icon {
     margin-top: var(--space-6);
     margin-bottom: var(--space-2);
     padding-inline: var(--menu-category-inset, var(--space-6));
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--edge);
 }
 
 .menu-heading--category:first-child {
@@ -369,7 +369,7 @@ img.menu-item-icon {
     height: 0;
     margin: var(--space-1) 0;
     border: 0;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--edge);
 }
 
 /* A heading under a line, such as Hidden in a builder's Preset menu, opens a section of its own,

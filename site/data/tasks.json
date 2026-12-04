@@ -3498,7 +3498,7 @@
         },
         "24498c2a": {
             "label": "Copy Files",
-            "description": "Selected files are copied into a destination directory.",
+            "description": "Selected files are copied into a destination folder.",
             "notice": "",
             "category": "manage",
             "labels": [
@@ -3550,7 +3550,7 @@
                     "when": "The run's copy list has no entry for the file, as when it was moved or renamed after the run was queued."
                 },
                 {
-                    "reason": "File is already in the destination directory",
+                    "reason": "File is already in the destination folder",
                     "when": "The destination folder is the folder the file is in."
                 },
                 {
@@ -5079,7 +5079,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data directory. This runs on Windows only.",
+            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data folder. This runs on Windows only.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -5783,7 +5783,7 @@
                     "key": "target_paths",
                     "label": "Folders to Re-read",
                     "type": "tag-input",
-                    "description": "The refresh covers these directory paths.",
+                    "description": "The refresh covers these folder paths.",
                     "default": []
                 },
                 {
@@ -10314,7 +10314,7 @@
         },
         "61183c70": {
             "label": "Move Files",
-            "description": "Selected files are moved into a destination directory.",
+            "description": "Selected files are moved into a destination folder.",
             "notice": "",
             "category": "manage",
             "labels": [
@@ -10368,7 +10368,7 @@
                     "when": "The run's move list has no entry for the file, as when it was moved or renamed after the run was queued."
                 },
                 {
-                    "reason": "File is already in the destination directory",
+                    "reason": "File is already in the destination folder",
                     "when": "The destination folder is the folder the file is in."
                 },
                 {
@@ -10525,7 +10525,7 @@
                     "when": "The run's import list has no entry for the file, as when it was moved or renamed after the run was queued."
                 },
                 {
-                    "reason": "File is already in the destination directory",
+                    "reason": "File is already in the destination folder",
                     "when": "The file is already at the path the import would give it."
                 },
                 {
@@ -12837,7 +12837,7 @@
         },
         "aa11a5b7": {
             "label": "Clean Up Tabularr Data",
-            "description": "Data directory cleanup caps raw runtime logs, removes abandoned worker temp directories and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures directory sizes for Settings → Status.",
+            "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for Settings → Status.",
             "notice": "",
             "category": "system",
             "labels": [],
@@ -15290,7 +15290,7 @@
         },
         "cb0081ea": {
             "label": "Move to Trash",
-            "description": "Files are moved to the trash folder inside their library, or to the Trash Directory set on the Settings → Trash page.",
+            "description": "Files are moved to the trash folder inside their library, or to the Trash Folder set on the Settings → Trash page.",
             "notice": "The title stays in its media manager, which may download the files again unless Unmonitor in Media Manager is on.",
             "category": "manage",
             "labels": [

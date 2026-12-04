@@ -110,7 +110,10 @@ bar rather than stopping it, and the bar never moves backward. A step that finis
 while media info is still reading moves the bar no further than media info does. Once media info
 has read for a little while, files that read slower than estimated, as they do from a slow
 network share, set how long the rest takes, whether media info runs alone or beside the
-connections.
+connections. A walk that lists the folders much slower than estimated says the files sit on a slow
+share before media info starts, so the bar counts on slower reads from the start, and on reads
+as slow as a full read even when the scan reads the files fast, because a fast read over a slow
+share waits on the network just as long.
 
 *Scan & Update* and *Deep Scan & Update* follow time the same way. Their media managers and media
 servers read every title and file in the folders, not only the new ones, so the scan first

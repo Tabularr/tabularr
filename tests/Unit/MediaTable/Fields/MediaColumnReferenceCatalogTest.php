@@ -600,7 +600,7 @@ final class MediaColumnReferenceCatalogTest extends TestCase
 
         $this->assertSame('Folder Name', (string) ($columns['file.folder_name']['label'] ?? ''));
         $this->assertSame('Folder Path', (string) ($columns['file.folder_path']['label'] ?? ''));
-        $this->assertSame('Root Directory', (string) ($columns['file.root_dir']['label'] ?? ''));
+        $this->assertSame('Root Folder', (string) ($columns['file.root_dir']['label'] ?? ''));
     }
 
     public function testPathPseudoColumnsHaveSqlExpressions(): void

@@ -269,7 +269,7 @@ class FileSearch
         $this->holdsIndexedFiles = $holdsIndexedFiles;
         [$requestedDirectories, $requestedFiles] = $this->resolveConfiguredScope();
         $this->logger->debug(
-            'Searching directories: ' . implode(', ', $requestedDirectories) . '; explicit files: ' . count($requestedFiles),
+            'Searching folders: ' . implode(', ', $requestedDirectories) . '; explicit files: ' . count($requestedFiles),
             origin: __METHOD__,
         );
 
@@ -277,7 +277,7 @@ class FileSearch
             $this->files = [];
             $this->scopeFileCount = 0;
             $this->totalFiles = 0;
-            $this->logger->warning('No explicit target files or directories were provided. Use --run-all=true to run across all libraries.');
+            $this->logger->warning('No explicit target files or folders were provided. Use --run-all=true to run across all libraries.');
             return;
         }
 
@@ -306,7 +306,7 @@ class FileSearch
         $this->callerReportsUnreadable = $callerReportsUnreadable;
         $this->holdsIndexedFiles = $holdsIndexedFiles;
         $this->logger->debug(
-            'Searching directories: ' . implode(', ', $directories) . '; explicit files: ' . count($files),
+            'Searching folders: ' . implode(', ', $directories) . '; explicit files: ' . count($files),
             origin: __METHOD__,
         );
         $this->walk(
@@ -536,9 +536,9 @@ class FileSearch
                 if (FilesystemLink::isLink($realDir)) {
                     $this->logger->notice('Not walking ' . $realDir . ', because the folder it links to is gone or cannot be read.', LogChannel::LIBRARY_SCAN);
                 } elseif ($this->callerReportsUnreadable) {
-                    $this->logger->debug('Cannot read directory, skipping its contents: ' . $realDir . ': ' . $exception->getMessage(), LogChannel::LIBRARY_SCAN);
+                    $this->logger->debug('Cannot read folder, skipping its contents: ' . $realDir . ': ' . $exception->getMessage(), LogChannel::LIBRARY_SCAN);
                 } else {
-                    $this->logger->warning("Cannot read directory, skipping its contents: $realDir");
+                    $this->logger->warning("Cannot read folder, skipping its contents: $realDir");
                 }
                 // A slice's root is often a title folder, whose open waits for a silent server
                 // as a folder met inside the walk does.
@@ -866,7 +866,7 @@ class FileSearch
         $this->collidedDirectories[$stored($directory)] = $stored($first);
         $this->unreadableDirectories[] = $stored($directory);
         $this->logger->warning(sprintf(
-            'This filesystem lists one directory under two spellings, so "%s" is "%s" seen again'
+            'This filesystem lists one folder under two spellings, so "%s" is "%s" seen again'
             . ' and its contents were indexed once, under the first spelling.',
             $stored($directory),
             $stored($first),
@@ -1240,10 +1240,10 @@ class FileSearch
             return;
         }
         if ($this->callerReportsUnreadable) {
-            $this->logger->debug('Cannot read directory, skipping its contents: ' . $directory, LogChannel::LIBRARY_SCAN);
+            $this->logger->debug('Cannot read folder, skipping its contents: ' . $directory, LogChannel::LIBRARY_SCAN);
             return;
         }
-        $this->logger->warning("Cannot read directory, skipping its contents: $directory");
+        $this->logger->warning("Cannot read folder, skipping its contents: $directory");
     }
 
     /** @param (callable(int): void)|null $onProgress */

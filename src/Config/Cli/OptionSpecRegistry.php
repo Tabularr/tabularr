@@ -58,7 +58,7 @@ final class OptionSpecRegistry
                     $o->setDirectories(Cast::toStringListFromScalarOrArray($v));
                 },
                 '<path>',
-                'Base directory to scan (repeatable)',
+                'Base folder to scan (repeatable)',
             ),
             new OptionSpec(
                 'file',

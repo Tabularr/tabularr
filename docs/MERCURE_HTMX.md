@@ -60,11 +60,13 @@ presence query opens a new connection. Each request on the reused handle sets
 `CURLOPT_CA_CACHE_TIMEOUT` to `SystemCertificateStore::CA_CACHE_SECONDS`, because libcurl
 otherwise keeps the trusted roots it read for the handle for 24 hours, so a hub at an https address
 would see a root added to or removed from Windows only a day later. Each client also replaces its
-handle with a new one once the handle is 60 seconds old, because the reused handle keeps its
-connection to the hub and resumes its TLS session, and neither is checked against the trusted roots
-again. A new handle makes the full handshake, so a hub whose root was removed is refused within the
-supervisor's 60 seconds plus the handle's, at the cost of one full handshake a minute. A hub at an
-http address gets a new handle on the same schedule, which costs one new connection a minute.
+handle with a new one once the handle is 60 seconds old, and before the first request after the
+supervisor wrote the file of trusted roots again, which `SystemCertificateStore::trustedRootsStamp()`
+tells from the file's size and times, because the reused handle keeps its connection to the hub and
+resumes its TLS session, and neither is checked against the trusted roots again. A new handle makes
+the full handshake, so a hub whose root was removed is refused within the supervisor's 60 seconds,
+at the cost of one full handshake a minute. A hub at an http address gets a new handle on the same
+schedule, which costs one new connection a minute.
 PACKAGING.md has the measurements.
 
 ---

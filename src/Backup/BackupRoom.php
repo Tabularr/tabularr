@@ -43,7 +43,7 @@ final readonly class BackupRoom
 
         return Result::fileSystemFailure(
             'The backup was not made, because ' . $shortfall . '. The copy is made in ' . $workingFolder
-            . ' before it moves to the backup directory. Free up space on that disk and back up again.',
+            . ' before it moves to the backup folder. Free up space on that disk and back up again.',
             LogLevel::Warning,
         )->withCategory(LogCategory::forClass(self::class));
     }
