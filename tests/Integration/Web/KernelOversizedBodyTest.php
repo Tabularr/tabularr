@@ -12,6 +12,7 @@ use App\Config\Deployment\ClaimCodeSwitch;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
 use App\Web\Http\Request;
@@ -237,6 +238,23 @@ final class KernelOversizedBodyTest extends TestCase
         $response = $kernel->handle(self::send('/ui/media/selection/summary', '{"files":[' . implode(',', range(1, 100_000)) . '],"folders":[]}'));
 
         self::assertSame(200, $response->getStatusCode());
+    }
+
+    /**
+     * A text with a NUL byte in a body is left out where the request is taken in, the rest of the
+     * request is handled, and the kernel logs the refusal under the request.
+     */
+    public function testATextWithANulByteIsLeftOutAndLoggedUnderTheRequest(): void
+    {
+        $kernel = $this->boot('none');
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+
+        $response = $kernel->handle(self::send('/ui/media/selection/summary', '{"files":[1],"folders":["/media/a\u0000b"]}'));
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([], InputNulByteRefusals::take(), 'The kernel left a refusal unlogged.');
+        $log = implode('', array_map(static fn(string $file): string => (string) file_get_contents($file), glob($this->root . '/log/*') ?: []));
+        self::assertStringContainsString('A field of the request POST /ui/media/selection/summary at `folders[0]`, /media/a\0b, holds a NUL byte', $log);
     }
 
     /** A valid token reads a body past the signed-out limit, on a route that names the fields it takes. */

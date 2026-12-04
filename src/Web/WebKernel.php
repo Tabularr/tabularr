@@ -16,6 +16,7 @@ use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\AppMemoryProbe;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\WriteProbeStatus;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Lifecycle\ContainerData;
 use App\Core\Lifecycle\LaunchLatch;
 use App\Core\Logging\LogCategory;
@@ -238,7 +239,25 @@ class WebKernel
                 $cspNonce,
             );
         } finally {
+            $this->logInputNulByteRefusals($container);
             $requestLog->close();
+        }
+    }
+
+    /**
+     * Logs the refusal of each text with a NUL byte that the request carried, under the request's
+     * log id. {@see Request}, its body, and {@see RequestJson} leave such a text out where they take
+     * it in and hold the refusal in {@see InputNulByteRefusals}, because none of them has a log.
+     */
+    private function logInputNulByteRefusals(Container $container): void
+    {
+        $refusals = InputNulByteRefusals::take();
+        if ($refusals === []) {
+            return;
+        }
+        $resultHandler = $this->resolve($container, \App\Core\Utils\ResultHandler::class);
+        foreach ($refusals as $refusal) {
+            $refusal->log($resultHandler, __METHOD__);
         }
     }
 
@@ -301,6 +320,7 @@ class WebKernel
             }
             $this->resolve($container, \App\Core\Events\EventFlusher::class)->flush();
         } finally {
+            $this->logInputNulByteRefusals($container);
             $requestLog->close();
         }
     }

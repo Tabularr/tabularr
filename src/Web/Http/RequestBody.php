@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Web\Http;
 
 use App\Config\SettingsRegistry;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Http\RequestBodyMembers;
 use App\Core\Http\RequestBodyMemory;
 use App\Core\Utils\Json;
+use App\Core\Utils\NulByteSweep;
 
 /**
  * The fields of a request body, decoded the first time somebody asks for them.
@@ -29,18 +31,24 @@ final class RequestBody
      * @param array<string, mixed> $fields
      * @param string|null $raw The undecoded bytes, or null when the fields are already known.
      * @param int $bytes What the body weighs against the limits.
+     * @param string $whose What a refusal of a decoded text with a NUL byte names, as
+     *                      {@see NulByteSweep::of()} takes it.
      */
     private function __construct(
         private array $fields,
         private ?string $raw,
         private readonly int $bytes,
         private readonly string $contentType,
+        private readonly string $whose = 'A field of a request',
     ) {}
 
-    /** A body that was read and not decoded. */
-    public static function undecoded(string $raw, string $contentType): self
+    /**
+     * A body that was read and not decoded. `$whose` names the request for the refusal of a text
+     * with a NUL byte, which the decode leaves out.
+     */
+    public static function undecoded(string $raw, string $contentType, string $whose = 'A field of a request'): self
     {
-        return new self([], $raw, strlen($raw), $contentType);
+        return new self([], $raw, strlen($raw), $contentType, $whose);
     }
 
     /**
@@ -124,7 +132,7 @@ final class RequestBody
         $decoded = Json::decodeValue($raw, $jsonError);
         if (is_array($decoded)) {
             /** @var array<string, mixed> $decoded */
-            $this->fields = $decoded;
+            $this->fields = str_contains($raw, '\u0000') ? $this->swept($decoded) : $decoded;
 
             return;
         }
@@ -139,7 +147,25 @@ final class RequestBody
             return;
         }
         $this->unreadableJson = Request::isJsonBody($this->contentType);
-        $this->fields = self::formFields($raw);
+        $fields = self::formFields($raw);
+        $this->fields = str_contains($raw, '%00') || str_contains($raw, "\0") ? $this->swept($fields) : $fields;
+    }
+
+    /**
+     * The decoded fields with every text that holds a NUL byte left out, and the refusals held for
+     * the kernel to log. JSON writes the byte as `\u0000`, and a form as `%00`, so a body without
+     * either is not walked, because a posted selection can carry the ids of a whole library.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private function swept(array $fields): array
+    {
+        $sweep = NulByteSweep::of($fields, $this->whose);
+        InputNulByteRefusals::hold($sweep);
+
+        /** @var array<string, mixed> */
+        return is_array($sweep->value) ? $sweep->value : [];
     }
 
     /**

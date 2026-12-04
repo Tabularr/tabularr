@@ -89,6 +89,12 @@ final class BootstrapInvalidConfigTest extends TestCase
             static fn(array $document): string => '{"global_config": ',
             'Tabularr cannot read its settings file',
         ];
+        yield 'a library path with a NUL byte' => [
+            static fn(array $document): string => (string) json_encode(['libraries' => [
+                ['id' => 'movies', 'name' => 'Movies', 'paths' => [['path' => "/media/Movies\0", 'media_type' => 'movie']]],
+            ]] + $document),
+            'the setting `libraries[0][paths][0][path]` holds a NUL byte',
+        ];
         yield 'a connection without an id' => [
             static fn(array $document): string => (string) json_encode(['connections' => [['name' => 'Sonarr']]] + $document),
             'Each connection must have an ID.',
