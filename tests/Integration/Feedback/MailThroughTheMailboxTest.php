@@ -111,7 +111,9 @@ final class MailThroughTheMailboxTest extends TestCase
 
     private static function header(string $data, string $name): string
     {
-        self::assertSame(1, preg_match('/^' . preg_quote($name, '/') . ': (.*)\r$/m', $data, $match), "The mail has no {$name} header.");
+        if (preg_match('/^' . preg_quote($name, '/') . ': (.*)\r$/m', $data, $match) !== 1) {
+            self::fail("The mail has no {$name} header.");
+        }
 
         return $match[1];
     }

@@ -51,6 +51,7 @@ final class SmtpStandIn
         file_put_contents($this->stranger, self::pem($stranger));
         $key = '';
         Assert::assertTrue(openssl_pkey_export($serverKey, $key, null, $options), (string) openssl_error_string());
+        Assert::assertIsString($key);
         file_put_contents($this->folder . '/server.pem', self::pem($server) . $key);
         file_put_contents($this->folder . '/password', $password);
 
@@ -120,6 +121,7 @@ final class SmtpStandIn
     {
         $pem = '';
         Assert::assertTrue(openssl_x509_export($certificate, $pem), (string) openssl_error_string());
+        Assert::assertIsString($pem);
 
         return $pem;
     }

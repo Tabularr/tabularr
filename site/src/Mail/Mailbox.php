@@ -101,7 +101,7 @@ final readonly class Mailbox
             restore_error_handler();
         }
         if ($connection === false) {
-            $reason = implode(' ', array_unique(array_filter([...$warnings, trim($error)], static fn(string $part): bool => $part !== '')));
+            $reason = implode(' ', array_unique(array_filter([...$warnings, trim($error ?? '')], static fn(string $part): bool => $part !== '')));
 
             return "The mail server at {$this->host} could not be reached over TLS on port {$this->port}" . ($reason === '' ? '.' : ": {$reason}");
         }
