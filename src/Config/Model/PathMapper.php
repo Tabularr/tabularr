@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Config\Model;
 
 use App\Config\LibraryPathSpelling;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
@@ -51,7 +53,7 @@ final class PathMapper
     private readonly array $inverseRules;
 
     /** Where a refused remote path is logged, or null for a mapper whose callers log it. */
-    private ?ResultHandler $refusalLog = null;
+    private ResultHandler|LoggerInterface|null $refusalLog = null;
 
     /** The `__METHOD__` of the place that gave the refusal log, which each line names. */
     private string $refusalOrigin = '';
@@ -113,9 +115,14 @@ final class PathMapper
         if ($candidates->isSuccess()) {
             return $candidates->getValue();
         }
-        if ($this->refusalLog !== null && !isset($this->loggedRefusals[$remotePath])) {
-            $this->loggedRefusals[$remotePath] = true;
+        if ($this->refusalLog === null || isset($this->loggedRefusals[$remotePath])) {
+            return [];
+        }
+        $this->loggedRefusals[$remotePath] = true;
+        if ($this->refusalLog instanceof ResultHandler) {
             $candidates->log($this->refusalLog, $this->refusalOrigin);
+        } else {
+            $this->refusalLog->log($candidates->getLogLevel(), $candidates->getMessage(), $candidates->getCategory() ?? LogCategory::forClass(self::class), $this->refusalOrigin);
         }
 
         return [];
@@ -130,9 +137,12 @@ final class PathMapper
      * {@see toLocal()} log through it, and {@see localCandidatesOf()} never does, because its
      * caller gets the refusal and logs it itself.
      *
+     * A class that holds a logger and no result handler, such as a probe that builds its
+     * mapper in a closure, hands the logger, and the line is written at the refusal's level.
+     *
      * @param string $origin the `__METHOD__` of the place that built the mapper
      */
-    public function withRefusalLog(ResultHandler $results, string $origin): self
+    public function withRefusalLog(ResultHandler|LoggerInterface $results, string $origin): self
     {
         $copy = clone $this;
         $copy->refusalLog = $results;

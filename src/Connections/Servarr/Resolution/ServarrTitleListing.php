@@ -57,7 +57,7 @@ final readonly class ServarrTitleListing implements MediaManagerTitleListing
             return Result::successWithBool(false, $context->getConnectionName() . ' holds no item for "' . $titlePath . '".', LogLevel::Debug);
         }
 
-        $paths = new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths(), $this->resultHandler);
+        $paths = (new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths()))->withRefusalLog($this->resultHandler, __METHOD__);
         if ($context->isLidarr()) {
             return Result::successWithBool(
                 $this->listsAlbumAt($context, $remoteId, $row['servarr_artist_id'] ?? 0, $paths, $folder),

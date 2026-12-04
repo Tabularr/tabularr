@@ -6,15 +6,13 @@ namespace Tests\Unit\Connections\Servarr\Resolution;
 
 use App\Connections\Servarr\Resolution\ServarrTitlePath;
 use App\Core\Platform\HostPlatform;
-use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Logging\SpyLogger;
 
 final class ServarrTitlePathTest extends TestCase
 {
     public function testTheServiceHoldsATitleAtItsOwnPath(): void
     {
-        $paths = new ServarrTitlePath([['remote' => '/tv', 'local' => '/mnt/tv']], [], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([['remote' => '/tv', 'local' => '/mnt/tv']]);
 
         self::assertTrue($paths->serviceHoldsTitleAt('/tv/Show (2020)', '/mnt/tv/Show (2020)'));
         self::assertFalse($paths->serviceHoldsTitleAt('/tv/Other (2020)', '/mnt/tv/Show (2020)'));
@@ -23,7 +21,7 @@ final class ServarrTitlePathTest extends TestCase
     /** Sonarr on the same Windows host reports the drive in its own casing. */
     public function testAWindowsServicePathHoldsATitleStoredInAnotherCase(): void
     {
-        $paths = new ServarrTitlePath([], [], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([]);
 
         self::assertTrue($paths->serviceHoldsTitleAt('D:\\Media\\TV\\Show (2020)', 'd:/Media/TV/Show (2020)'));
     }
@@ -31,7 +29,7 @@ final class ServarrTitlePathTest extends TestCase
     /** A Windows Sonarr reaching a Linux share can hold a folder in a casing the disk does not use. */
     public function testAMappedWindowsServicePathHoldsATitleWhoseFolderCaseDiffers(): void
     {
-        $paths = new ServarrTitlePath([['remote' => 'D:/Media/TV', 'local' => '/mnt/tv']], [], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([['remote' => 'D:/Media/TV', 'local' => '/mnt/tv']]);
 
         self::assertTrue($paths->serviceHoldsTitleAt('D:\\Media\\TV\\show (2020)', '/mnt/tv/Show (2020)'));
         self::assertFalse($paths->serviceHoldsTitleAt('D:\\Media\\TV\\Other (2020)', '/mnt/tv/Show (2020)'));
@@ -44,7 +42,7 @@ final class ServarrTitlePathTest extends TestCase
      */
     public function testTheServiceSpellingIsNamedOnlyForATitleInAnotherSpelling(): void
     {
-        $paths = new ServarrTitlePath([['remote' => '/tv', 'local' => '/mnt/tv']], [], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([['remote' => '/tv', 'local' => '/mnt/tv']]);
         $composed = "/tv/Pok\u{e9}mon Concierge";
         $decomposed = "/mnt/tv/Poke\u{301}mon Concierge";
 
@@ -59,7 +57,7 @@ final class ServarrTitlePathTest extends TestCase
     /** A POSIX service path folds case only where this host's filesystem does. */
     public function testAPosixServicePathFollowsThisHostsFilesystem(): void
     {
-        $paths = new ServarrTitlePath([], [], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([]);
 
         self::assertSame(
             HostPlatform::current()->isWindows(),
@@ -73,7 +71,7 @@ final class ServarrTitlePathTest extends TestCase
      */
     public function testAServicePathInAnotherUnicodeFormHoldsTheTitle(): void
     {
-        $paths = new ServarrTitlePath([], [], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([]);
 
         self::assertTrue($paths->serviceHoldsTitleAt("/tv/Pok\u{e9}mon Concierge", "/tv/Poke\u{301}mon Concierge"));
         self::assertTrue($paths->serviceHoldsTitleAt("/tv/De\u{301}rapages", "/tv/D\u{e9}rapages"));
@@ -86,7 +84,7 @@ final class ServarrTitlePathTest extends TestCase
      */
     public function testAFileCandidateTakesTheLibraryPathSpellingWhereNamesFold(): void
     {
-        $paths = new ServarrTitlePath([], ['d:/Media/TV'], new ResultHandler(new SpyLogger()));
+        $paths = new ServarrTitlePath([], ['d:/Media/TV']);
 
         self::assertSame(
             [HostPlatform::current()->isWindows() ? 'd:/Media/TV/Show (2020)/Show.mkv' : 'D:\\MEDIA\\TV\\Show (2020)\\Show.mkv'],

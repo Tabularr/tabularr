@@ -33,6 +33,12 @@ final class PathMapperRefusalLogTest extends TestCase
         'MediaServer/Notify/MediaServerNotifier.php' => 'It tells a media server which of its folders a local file is in.',
     ];
 
+    /**
+     * The mapper itself, and `ServarrTitlePath`, whose own `withRefusalLog()` replaces the
+     * mapper it builds, so this test holds every `new ServarrTitlePath(` instead.
+     */
+    private const array BUILDERS = ['Config/Model/PathMapper.php', 'Connections/Servarr/Resolution/ServarrTitlePath.php'];
+
     public function testEveryMapperThatMapsARemotePathLogsWhatItRefuses(): void
     {
         $root = dirname(__DIR__, 4) . '/src';
@@ -44,20 +50,22 @@ final class PathMapperRefusalLogTest extends TestCase
                 continue;
             }
             $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
-            if ($relative === 'Config/Model/PathMapper.php' || isset(self::REMOTE_ONLY[$relative])) {
+            if (in_array($relative, self::BUILDERS, true) || isset(self::REMOTE_ONLY[$relative])) {
                 continue;
             }
             $source = (string) file_get_contents($file->getPathname());
-            $offset = 0;
-            while (($at = strpos($source, 'new PathMapper(', $offset)) !== false) {
-                $offset = $at + 1;
-                $end = strpos($source, ';', $at);
-                $statement = substr($source, $at, ($end === false ? strlen($source) : $end) - $at);
-                if (str_contains($statement, 'withRefusalLog(')
-                    || preg_match('/^new PathMapper\([^;]*?\)\)->to(Remote|UniqueRemote|NormalizedRemote)Candidates\(|^new PathMapper\([^;]*?\)\)->toUniqueRemote\(/', $statement) === 1) {
-                    continue;
+            foreach (['new PathMapper(', 'new ServarrTitlePath('] as $built) {
+                $offset = 0;
+                while (($at = strpos($source, $built, $offset)) !== false) {
+                    $offset = $at + 1;
+                    $end = strpos($source, ';', $at);
+                    $statement = substr($source, $at, ($end === false ? strlen($source) : $end) - $at);
+                    if (str_contains($statement, 'withRefusalLog(')
+                        || preg_match('/^new PathMapper\([^;]*?\)\)->to(Remote|UniqueRemote|NormalizedRemote)Candidates\(|^new PathMapper\([^;]*?\)\)->toUniqueRemote\(/', $statement) === 1) {
+                        continue;
+                    }
+                    $silent[] = $relative . ':' . (substr_count($source, "\n", 0, $at) + 1);
                 }
-                $silent[] = $relative . ':' . (substr_count($source, "\n", 0, $at) + 1);
             }
         }
 

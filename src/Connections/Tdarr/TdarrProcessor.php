@@ -17,7 +17,6 @@ use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
-use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\EncoderQueueScope;
 
 /**
@@ -198,7 +197,7 @@ class TdarrProcessor
             $this->monotonicClock->now(),
             $ttl,
             $fetch,
-            fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog(new ResultHandler($this->logger), self::class),
+            fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog($this->logger, self::class),
         );
 
         // The snapshot reports the first failure of an outage once, so the warning logs once

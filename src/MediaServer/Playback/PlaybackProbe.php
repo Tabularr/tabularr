@@ -13,7 +13,6 @@ use App\Connections\Registry\RemotePathRefresh;
 use App\Connections\Registry\RemotePathSnapshot;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\MonotonicClock;
-use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseProbe;
 use App\Library\FileUse\FileUseVerdict;
@@ -77,7 +76,7 @@ abstract class PlaybackProbe implements FileUseProbe
                     $now,
                     SettingsRegistry::FILE_USE_PLAYBACK_TTL_SECONDS,
                     fn(): ?array => $this->fetchPlayingFiles($connection, $baseUrl),
-                    fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog(new ResultHandler($this->logger), self::class),
+                    fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog($this->logger, self::class),
                 );
                 if ($refresh === RemotePathRefresh::OutageStarted) {
                     $this->logger->verbose(

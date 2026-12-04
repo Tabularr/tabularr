@@ -18,19 +18,33 @@ use App\Core\Utils\ResultHandler;
  * it, so a file Sonarr on Windows reports as `D:\TV\Show\…` finds the row stored as
  * `d:/tv/Show/…`.
  */
-final readonly class ServarrTitlePath
+final class ServarrTitlePath
 {
-    public PathMapper $mapper;
+    public private(set) PathMapper $mapper;
 
     /**
      * @param list<array{remote: string, local: string}> $mappings
      * @param list<string> $libraryPaths the configured library paths whose spelling a local
      *        candidate under them takes
-     * @param ResultHandler $refusalLog where a path the service sent with a NUL byte is logged
      */
-    public function __construct(array $mappings, array $libraryPaths, ResultHandler $refusalLog)
+    public function __construct(array $mappings, array $libraryPaths = [])
     {
-        $this->mapper = (new PathMapper($mappings, $libraryPaths))->withRefusalLog($refusalLog, __METHOD__);
+        $this->mapper = new PathMapper($mappings, $libraryPaths);
+    }
+
+    /**
+     * A copy whose mapper logs each path the service sent with a NUL byte once, as
+     * {@see PathMapper::withRefusalLog()} says. Every place that builds one for a sync or a
+     * lookup gives it the log.
+     *
+     * @param string $origin the `__METHOD__` of the place that built it
+     */
+    public function withRefusalLog(ResultHandler $results, string $origin): self
+    {
+        $copy = clone $this;
+        $copy->mapper = $this->mapper->withRefusalLog($results, $origin);
+
+        return $copy;
     }
 
     /**
