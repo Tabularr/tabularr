@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v290 to v291: adds `media_changes`, where triggers write the id of each file, media item,
+ * v291 to v292: adds `media_changes`, where triggers write the id of each file, media item,
  * and title whose row changes in a way a Folder view's filter can read, so a Folder view opened
  * while a scan runs brings the counts it keeps up to date from the files that changed rather than
  * counting the whole view again, see {@see MediaChangeJournal}.
@@ -22,7 +22,7 @@ use App\Core\Models\Result;
  * The step adds two tables and the triggers and changes no row, so it takes a moment on any
  * library. Each statement can run again and then changes nothing, and one transaction covers them.
  */
-final class V291MediaChangeJournal implements MigrationStep
+final class V292MediaChangeJournal implements MigrationStep
 {
     /**
      * The tables this step writes triggers on, copied from the list {@see MediaChangeJournal} keeps when
@@ -60,7 +60,7 @@ final class V291MediaChangeJournal implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 291;
+        return 292;
     }
 
     public function describe(): string

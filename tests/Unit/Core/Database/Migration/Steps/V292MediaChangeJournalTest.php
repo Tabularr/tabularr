@@ -4,30 +4,30 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V291MediaChangeJournal;
+use App\Core\Database\Migration\Steps\V292MediaChangeJournal;
 use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V291MediaChangeJournal.php
+ * Mirrors: src/Core/Database/Migration/Steps/V292MediaChangeJournal.php
  *
- * V291 gives a database of V290 the journal of changed files and its triggers, which a fresh
+ * V292 gives a database of V291 the journal of changed files and its triggers, which a fresh
  * database has. A write that gives a file, a media item, a title, or an item's entry link a new
  * value writes the id it changed, a write of the values a row holds writes nothing, a new file
  * writes nothing, and a second run of the step changes nothing.
  */
-final class V291MediaChangeJournalTest extends LibraryMutationDatabaseTest
+final class V292MediaChangeJournalTest extends LibraryMutationDatabaseTest
 {
     public function testTheStepNamesItsOwnTables(): void
     {
-        $file = (new \ReflectionClass(V291MediaChangeJournal::class))->getFileName();
+        $file = (new \ReflectionClass(V292MediaChangeJournal::class))->getFileName();
         self::assertIsString($file);
         $source = (string) file_get_contents($file);
 
         self::assertStringNotContainsString('MediaChangeJournal::TABLES', $source, 'The step reads the live list of tables.');
-        $tables = (new \ReflectionClassConstant(V291MediaChangeJournal::class, 'TABLES'))->getValue();
+        $tables = (new \ReflectionClassConstant(V292MediaChangeJournal::class, 'TABLES'))->getValue();
         self::assertSame(MediaChangeJournal::TABLES, $tables, 'The step writes the triggers a fresh database has.');
     }
 
@@ -40,8 +40,8 @@ final class V291MediaChangeJournalTest extends LibraryMutationDatabaseTest
         }
         self::assertSame([], $this->objects());
 
-        $step = new V291MediaChangeJournal();
-        self::assertSame(291, $step->targetVersion());
+        $step = new V292MediaChangeJournal();
+        self::assertSame(292, $step->targetVersion());
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             self::assertSame($fresh, $this->objects(), 'Run ' . $run);

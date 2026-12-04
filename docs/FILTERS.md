@@ -747,8 +747,8 @@ key away at most. Its fill reads to twice the cap for that margin, which costs a
 same as reading to the cap, so a rule such as General Video Count at least 1 is not read again
 while Read Detailed MediaInfo writes.
 
-`UntilChangedMemo` keeps a value that is slow to count, such as the counts of Metadata Matches
-the overview and the top bar draw, until a table it read changes. It records the statements
+`UntilChangedMemo` keeps a value that is slow to count in the memory of one process until a table
+it read changes, and `SharedCounts` below keeps its values the same way for every process. It records the statements
 the value ran, and `ConnectionChangeProbe::readsOf()` learns from SQLite's authorizer which
 tables and columns they read. The main database and `runtime.db` each have a `app_table_changes`
 table, whose triggers count the updates and deletes of each table a kept count reads, and the
@@ -769,10 +769,10 @@ falls to zero when the connection was reopened, which drops every kept value.
 
 `SharedCounts` keeps the few counts that every page reads once for every process, in the
 `cache_shared_counts` table of `runtime.db`, because each FrankenPHP worker has a memo of its own,
-and each would otherwise count them again after every commit of a scan. They are the count of
-moved titles and the counts of the two health checks that the top bar reads, Series Files at Title
-Depth and Unplaced Albums, and the count of library files that Setup and the Automatic schedule
-intervals read. A row holds the value with the change counts of the tables it read, which are read
+and each would otherwise count them again after every commit of a scan. They are the counts of
+Metadata Matches that its overview, its menu, and the top bar read, the count of moved titles, the
+counts of the two health checks that the top bar reads, Series Files at Title Depth and Unplaced
+Albums, and the count of library files that Setup and the Automatic schedule intervals read. A row holds the value with the change counts of the tables it read, which are read
 before the count, so a write that lands during the count leaves the row stale. A stale row is shown
 while a task run is running, because the task worker that runs it counts every stale row again
 through `SharedCountRefresher` as its task ends, as a task run from the command line does as it
@@ -781,8 +781,10 @@ partway or a restart never leaves a count wrong. The web
 kernel counts the stale rows again after a request whose own writes moved a change count, through
 `OwnWrites`, so a decision a person makes, such as Keep Both on a moved title, shows on the next
 page and in the top bar. Neither runs in the background runner's tick, which only enqueues, as
-CODING_STANDARDS "Scheduling" says. The counts of Title Matching stay in the memo of each worker,
-because they are keyed by settings and connections that a stored row would have to follow too.
+CODING_STANDARDS "Scheduling" says. The counts of Title Matching are stored under a key that names
+the settings and the connections they follow, so a change to either reads and stores a row of its
+own. A value whose read touched no counted table is never stored, because no change count could
+say when it changed.
 The open state of the moved title pairs, which the count of moved titles reads, is written from a
 read of the pairs' files only in a write transaction in which no table that read touched has
 changed since, the pairs themselves included, so a Keep Both or a pair a scan records while another

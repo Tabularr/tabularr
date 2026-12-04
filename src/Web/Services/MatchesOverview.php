@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Database\Changes\SharedCountSource;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -28,8 +29,13 @@ use App\Web\Presenters\ReviewMatchesQuery;
  * something waiting, and reads only the counts that can wait: the few counts of Title Matching, the stored
  * groups of Episode Matching, and Media Server Episodes. Compare Providers waits for nothing, and the counts
  * of the titles that need nothing are drawn only on the overview, so the top bar reads neither.
+ *
+ * Every count it reads is stored once for every worker in
+ * {@see \App\Core\Database\Changes\SharedCounts}, so a newly started worker reads the stored
+ * counts rather than counting them again, and the process that wrote a table a count reads counts it
+ * again before it finishes, through {@see refreshSharedCounts()}.
  */
-class MatchesOverview
+class MatchesOverview implements SharedCountSource
 {
     public function __construct(
         private readonly ProviderMatchReview $titles,
@@ -83,6 +89,18 @@ class MatchesOverview
             compare: $compare->getValue(),
             matched: $t['matched'],
         ), 'Metadata Matches counted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Reads every count the overview, the Matches list, and the top bar read, so
+     * {@see \App\Core\Database\Changes\SharedCountRefresher} counts each one a write left stale
+     * again and stores it for every worker.
+     */
+    #[\Override]
+    public function refreshSharedCounts(): void
+    {
+        $this->figures()->log($this->resultHandler, __METHOD__);
+        $this->waitingModel();
     }
 
     /** The overview drawn from the figures, or null when they cannot be read. */
