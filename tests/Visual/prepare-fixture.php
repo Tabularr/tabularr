@@ -22,12 +22,15 @@ if (!defined('PHPUNIT_COMPOSER_INSTALL')) {
     define('PHPUNIT_COMPOSER_INSTALL', true);
 }
 
-// One worker slot's data root, told by tests/Visual/prepare.mjs, which seeds every slot. Run
-// directly, this resets slot 0's, the directory a single-server run uses.
+// One worker slot's data root under the system temp, told by tests/Visual/prepare.mjs, which
+// seeds every slot. Told, never derived, like the port: tests/Visual/fixture-paths.mjs owns the
+// folder, and a second derivation here could reset a folder no server of this run reads.
 $rawFixtureDir = getenv('VISUAL_FIXTURE_DIR');
-$fixtureDir = is_string($rawFixtureDir) && $rawFixtureDir !== ''
-    ? rtrim($rawFixtureDir, '/\\')
-    : dirname(__DIR__, 2) . '/var/visual-regression';
+if (!is_string($rawFixtureDir) || $rawFixtureDir === '') {
+    fwrite(STDERR, "VISUAL_FIXTURE_DIR is not set. Run this through `npm run test:visual`, whose tests/Visual/prepare.mjs names each slot's data root.\n");
+    exit(1);
+}
+$fixtureDir = rtrim($rawFixtureDir, '/\\');
 
 $databasePath = $fixtureDir . '/tabularr.db';
 putenv('TABULARR_DB_PATH=' . $databasePath);

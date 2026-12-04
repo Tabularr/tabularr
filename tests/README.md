@@ -38,7 +38,7 @@ npm run test:visual
 ```
 
 The command recreates one disposable data root per Playwright worker from scratch
-(`var/visual-regression/`, then `var/visual-regression-1/` and onward), starts one `php -S` per
+(`tabularr-visual-fixture/tree-<port>/slot-<n>` under the system temp directory), starts one `php -S` per
 worker against its own SQLite database, and photographs the app's surfaces at desktop and narrow
 widths in light and dark themes. It also verifies auto theme behavior and structural contracts for
 page overflow, keyboard focus, sticky chrome, and modal containment. The fixture paths are fixed

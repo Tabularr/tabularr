@@ -24,17 +24,9 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {visualPortFor} from "./fixture-port.mjs";
-import {browserTempRootFor, treeTempDirFor} from "./fixture-temp.mjs";
+import {browserTempRootFor, fixtureSlotDirFor, fixtureTempRootFor, treeTempDirFor} from "./fixture-temp.mjs";
 
 export const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-/**
- * Worker slot 0's TABULARR_DATA_DIR, and the one a single-server caller such as the style fingerprint
- * uses. The app data root is TABULARR_DATA_DIR or `<app>/data`, and nothing else.
- */
-export const visualFixtureDir = path.join(rootDir, "var", "visual-regression");
-
-export const visualDatabase = path.join(visualFixtureDir, "tabularr.db");
 
 /**
  * The host's real temp, captured before the redirection below replaces it. `global-setup.mjs`
@@ -66,6 +58,16 @@ export const browserTempRoot = browserTempRootFor(systemTempDir);
 export const visualPort = Number(process.env.VISUAL_PORT || visualPortFor(rootDir));
 process.env.VISUAL_PORT = String(visualPort);
 
+/** Where every tree's fixture data roots and server logs live, `tabularr-visual-fixture` under the host's temp. */
+export const fixtureTempRoot = fixtureTempRootFor(systemTempDir);
+
+/**
+ * This tree's fixture folder, keyed by its fixture port like its browser profiles, which holds a
+ * folder for each worker slot. Every run seeds the slots again, and global setup removes the
+ * folders of trees that have not run for a day.
+ */
+export const fixtureTreeDir = treeTempDirFor(fixtureTempRoot, visualPort);
+
 /** The worker count when `VISUAL_WORKERS` names none. */
 const DEFAULT_WORKERS = 12;
 
@@ -86,19 +88,23 @@ process.env.VISUAL_WORKERS = String(visualWorkerCount);
 /** Every worker slot, `0` to `visualWorkerCount - 1`, which is Playwright's `parallelIndex`. */
 export const visualSlots = Array.from({length: visualWorkerCount}, (_, slot) => slot);
 
-/** Slot 0 keeps the unsuffixed names, so a single-server run reads the paths it always did. */
-function slotSuffix(slot) {
-    return slot === 0 ? "" : `-${slot}`;
-}
-
-/** The TABULARR_DATA_DIR of one worker slot's fixture server. */
+/**
+ * The TABULARR_DATA_DIR of one worker slot's fixture server, which `prepare.mjs` hands to the
+ * seeder and `playwright.config.mjs` to the server through the environment, as it hands the port.
+ * The app data root is TABULARR_DATA_DIR or `<app>/data`, and nothing else.
+ */
 export function visualFixtureDirFor(slot) {
-    return path.join(rootDir, "var", `visual-regression${slotSuffix(slot)}`);
+    return fixtureSlotDirFor(fixtureTreeDir, slot);
 }
 
 export function visualDatabaseFor(slot) {
     return path.join(visualFixtureDirFor(slot), "tabularr.db");
 }
+
+/** Worker slot 0's data root, the one a single-server caller such as the style fingerprint uses. */
+export const visualFixtureDir = visualFixtureDirFor(0);
+
+export const visualDatabase = visualDatabaseFor(0);
 
 /**
  * The TCP ports another process has bound without listening on, which `php -S` cannot take.
@@ -171,9 +177,9 @@ export function visualBaseUrlFor(slot) {
     return `http://127.0.0.1:${visualPortForSlot(slot)}`;
 }
 
-/** Where one slot's fixture server writes its full stderr, access log included. */
+/** Where one slot's fixture server writes its full stderr, access log included, beside its data. */
 export function visualServerLogFor(slot) {
-    return path.join(rootDir, "var", `visual-server${slotSuffix(slot)}.log`);
+    return path.join(visualFixtureDirFor(slot), "server.log");
 }
 
 /**

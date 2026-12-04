@@ -16,8 +16,9 @@ RUN apt-get update \
         libwebkit2gtk-4.1-dev libssl-dev librsvg2-dev libxdo-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# The toolchain is pinned to the one the Windows build uses, so both platforms compile the
-# same Cargo.lock with the same compiler.
+# The toolchain is pinned, because build-desktop.sh refuses a warning in Tabularr's own crate and
+# a new compiler can add one. The Windows build takes the stable toolchain its machine has
+# installed, which was this version when it was set here.
 ARG RUST_TOOLCHAIN=1.99.1
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \

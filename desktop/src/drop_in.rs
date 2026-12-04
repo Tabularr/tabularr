@@ -108,11 +108,13 @@ pub fn register_again(window: &tauri::WebviewWindow) {
 
 /// The class of the window WebView2 makes in this process to hold its browser window, the one
 /// whose drop target a drag from Explorer meets first in a window that takes drops.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 pub const BROWSER_WINDOW_CLASS: &str = "Chrome_WidgetWin_0";
 
 /// The start log's line about one registration, or `None` when the browser window took a
 /// target. `when` says which registration it was, and `windows` holds each child window's class
 /// with whether it took a target, so a line names the step a refusal came from.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 pub fn registration_note(when: &str, windows: &[(String, bool)]) -> Option<String> {
     if windows.iter().any(|(class, took)| *took && class == BROWSER_WINDOW_CLASS) {
         return None;
@@ -136,6 +138,7 @@ pub fn registration_note(when: &str, windows: &[(String, bool)]) -> Option<Strin
 /// that leaves no such line never reached this window's targets. `fallback` says it reached the
 /// target on the top-level window, which only a drag that met no target on the page's own
 /// windows reaches.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
 pub fn drag_note(files: usize, fallback: bool) -> String {
     let what = if files == 1 { "1 file".to_string() } else { format!("{files} files") };
     if fallback {
