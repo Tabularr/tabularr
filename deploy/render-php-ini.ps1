@@ -43,14 +43,19 @@
 # one is written once. The certificate's extended key usage alone cannot tell a root whose
 # purposes were turned off from one valid for every purpose, because both read as an empty list,
 # which is why Windows judges each one. The file is written beside the ini and moved into place
-# whole, so a PHP that starts while it is written reads the old file or the new one. A root added
-# to Windows or removed from it later counts from the next start, which renders the file again.
+# whole, so a PHP that starts while it is written reads the old file or the new one. A store that
+# cannot be read is left out with a warning that names it and why, because the roots it holds are
+# then not trusted, and HTTPS to a server one of them vouches for fails. With -OnlyWhenChanged the
+# file is written only when what it holds changed, which the supervisor uses while the server
+# runs, so a root added to Windows or removed from it counts within a minute rather than from the
+# next start. Each request reads the file again, so a running server takes the new file at once.
 function Write-TabularrTrustedRoots {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)] [string] $CaBundle,
         [Parameter(Mandatory = $true)] [string] $Target,
-        [string[]] $Stores = @('Cert:\LocalMachine\Root', 'Cert:\LocalMachine\AuthRoot', 'Cert:\CurrentUser\Root')
+        [string[]] $Stores = @('Cert:\LocalMachine\Root', 'Cert:\LocalMachine\AuthRoot', 'Cert:\CurrentUser\Root'),
+        [switch] $OnlyWhenChanged
     )
 
     $serverAuthentication = New-Object System.Security.Cryptography.Oid '1.3.6.1.5.5.7.3.1'
@@ -65,7 +70,20 @@ function Write-TabularrTrustedRoots {
     $now = Get-Date
     $added = 0
     foreach ($store in $Stores) {
-        foreach ($cert in @(Get-ChildItem -Path $store -ErrorAction SilentlyContinue)) {
+        try {
+            $certificates = @(Get-ChildItem -Path $store -ErrorAction Stop)
+        } catch {
+            $warning = "[php-ini] WARNING: the Windows certificate store $store could not be read, so the roots it holds are not trusted for HTTPS: $($_.Exception.Message)"
+            # The supervisor's Write-Log also writes the line into its own log file, which is the
+            # only log the Desktop shape keeps, and every other caller writes it to its console.
+            if (Get-Command -Name Write-Log -CommandType Function -ErrorAction SilentlyContinue) {
+                Write-Log $warning
+            } else {
+                Write-Host $warning
+            }
+            continue
+        }
+        foreach ($cert in $certificates) {
             if ($cert -isnot [System.Security.Cryptography.X509Certificates.X509Certificate2]) {
                 continue
             }
@@ -91,8 +109,13 @@ function Write-TabularrTrustedRoots {
         }
     }
 
+    $text = $builder.ToString()
+    if ($OnlyWhenChanged -and (Test-Path -LiteralPath $Target -PathType Leaf) -and
+        [string]::Equals([System.IO.File]::ReadAllText($Target), $text, [System.StringComparison]::Ordinal)) {
+        return -1
+    }
     $partial = $Target + '.' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.tmp'
-    [System.IO.File]::WriteAllText($partial, $builder.ToString())
+    [System.IO.File]::WriteAllText($partial, $text)
     Move-Item -LiteralPath $partial -Destination $Target -Force
     return $added
 }

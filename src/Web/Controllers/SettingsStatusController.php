@@ -174,7 +174,9 @@ class SettingsStatusController
             'activeNav'  => 'status',
             'contentHtml'    => $content,
             'csrfToken'  => $this->csrfService->ensureSessionToken(),
-            'mercureUrl' => $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem()]),
+            // The webhook jobs Update Webhooks starts end on their own topic, and the health section
+            // draws itself again each time one ends.
+            'mercureUrl' => $this->mercureSettings->subscribeUrl([MercureTopics::tasks(), MercureTopics::mem(), MercureTopics::setupWebhooks()]),
         ]);
 
         return Response::html($html);
@@ -275,17 +277,12 @@ class SettingsStatusController
     }
 
     /**
-     * POST /settings/status/update-setup-webhooks moves the webhooks Setup added in other apps to the
-     * port Tabularr serves now, and swaps the health section back in with what each app answered.
+     * POST /settings/status/update-setup-webhooks starts a background job for each app whose webhook
+     * Setup added, which moves it to the port Tabularr serves now, and swaps the health section back in
+     * at once. Each app's result shows in the section when its job ends.
      */
     public function updateSetupWebhooks(Request $request): Response
     {
-        // Released before the apps are asked, because each tests the new port before it saves and the
-        // move waits up to 40 seconds for each app. Holding the session lock that long would stall every
-        // other request from the same browser, a reload of this page included, until the move ends.
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
-        }
         $moved = $this->webhookPortMove->move()->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->refreshedHealthSection(note: $moved));
@@ -353,6 +350,15 @@ class SettingsStatusController
      * plain GET the front end can fire whenever a check finishes, without an outbound HTTP
      * call ending up in the page's critical path.
      */
+    /**
+     * GET /partials/settings/status-health renders the health section again, which the page asks for
+     * each time a webhook job of Update Webhooks ends.
+     */
+    public function healthPartial(Request $request): Response
+    {
+        return Response::html($this->refreshedHealthSection());
+    }
+
     /**
      * GET /partials/topbar-health renders the top bar's health badge again, for a page that
      * stays open while a run fails or a run is reviewed.
@@ -590,6 +596,9 @@ class SettingsStatusController
     private function renderHealthSection(?array $dismissOutcome = null, ?Result $note = null): string
     {
         $issues = $this->systemHealth->issues();
+        // What the last Update Webhooks did shows until another action says something, so a person
+        // who left the page while its apps were asked reads each result when they come back.
+        $note ??= $this->webhookPortMove->outcome();
 
         return $this->viewRenderer->render('partials/settings/status/health.php', [
             'healthIssues'  => $issues,

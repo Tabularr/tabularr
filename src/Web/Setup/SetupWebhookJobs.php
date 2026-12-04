@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Web\Setup;
+
+use App\Config\AppDataRoot;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\Json;
+
+/**
+ * The record of the last run of each {@see SetupWebhookJobKind}, which the page that started it and
+ * the page drawn later both read, so a person who left the page sees each app's result when they
+ * come back.
+ *
+ * A run is a file of the runtime folder, one for each kind, because losing it loses only the words
+ * of a run that already ended. Each job writes its own app's step when it ends, and every change
+ * reads and writes the file under an exclusive lock, so jobs that end at once keep each other's
+ * steps. A new run of a kind replaces the last one, and is refused while a job of the last one
+ * still runs, so two runs never write the same app's webhook at once.
+ */
+final readonly class SetupWebhookJobs
+{
+    /**
+     * How long after its start a job that never ended reads as stopped: the longest one app's step
+     * can take, {@see SetupTriggers::APP_STEP_SECONDS}, with a minute for the job's own start.
+     */
+    public const int STALE_SECONDS = SetupTriggers::APP_STEP_SECONDS + 60;
+
+    /** How long after the last of its apps answered a run's results still show on the page. */
+    public const int RESULT_SHOWN_SECONDS = 86400;
+
+    public function __construct(private string $runtimeDir) {}
+
+    /** The record of the active data root. */
+    public static function atDataRoot(): self
+    {
+        return new self(AppDataRoot::runtimeDir());
+    }
+
+    /**
+     * Records a new run of `$kind` whose jobs all run, and answers it, or null while a job of the
+     * last run still runs.
+     *
+     * @param list<SetupWebhookJob> $jobs
+     * @param list<string> $off
+     * @return Result<SetupWebhookRun|null>
+     */
+    public function begin(SetupWebhookJobKind $kind, array $jobs, int $port = 0, array $off = [], ?int $now = null): Result
+    {
+        $now ??= time();
+        $started = null;
+        $changed = $this->change($kind, function (?SetupWebhookRun $last) use ($jobs, $port, $off, $now, &$started): SetupWebhookRun {
+            if ($last !== null && self::settled($last, $now)->isRunning()) {
+                return $last;
+            }
+            $started = new SetupWebhookRun(bin2hex(random_bytes(8)), $now, $jobs, $port, $off);
+
+            return $started;
+        });
+
+        return $changed->isFailure() ? $changed : Result::successWithNullableObject($started, SetupWebhookRun::class, $started === null ? 'A run still runs.' : 'Run recorded.', LogLevel::Debug);
+    }
+
+    /**
+     * Records how one app's step of run `$runId` ended, and answers the run as it stands after it,
+     * or null when the record holds another run now. `$whileLocked` gets that run before the lock is
+     * let go, so what it writes elsewhere follows the steps in the order they ended.
+     *
+     * @param (\Closure(SetupWebhookRun): void)|null $whileLocked
+     * @return Result<SetupWebhookRun|null>
+     */
+    public function finish(SetupWebhookJobKind $kind, string $runId, string $connectionId, string $state, string $line, ?int $now = null, ?\Closure $whileLocked = null): Result
+    {
+        $now ??= time();
+        $after = null;
+        $changed = $this->change($kind, function (?SetupWebhookRun $last) use ($runId, $connectionId, $state, $line, $now, $whileLocked, &$after): ?SetupWebhookRun {
+            $job = $last?->id === $runId ? $last->job($connectionId) : null;
+            if ($last === null || $job === null) {
+                return $last;
+            }
+            $after = $last->with($job->ended($state, $line, $now));
+            if ($whileLocked !== null) {
+                $whileLocked($after);
+            }
+
+            return $after;
+        });
+
+        return $changed->isFailure() ? $changed : Result::successWithNullableObject($after, SetupWebhookRun::class, 'Step recorded.', LogLevel::Debug);
+    }
+
+    /** The last run of `$kind`, with each job that stopped without a word read as failed, or null. */
+    public function last(SetupWebhookJobKind $kind, ?int $now = null): ?SetupWebhookRun
+    {
+        $path = $this->path($kind);
+        clearstatcache(true, $path);
+        if (!is_file($path)) {
+            return null;
+        }
+        $run = SetupWebhookRun::fromArray(Json::decodeObjectOrEmpty((string) @file_get_contents($path)));
+
+        return $run === null ? null : self::settled($run, $now ?? time());
+    }
+
+    /**
+     * The last run of `$kind` while a job of it runs and for {@see RESULT_SHOWN_SECONDS} after its
+     * last job ended, which is how long a page shows its results, or null.
+     */
+    public function shown(SetupWebhookJobKind $kind, ?int $now = null): ?SetupWebhookRun
+    {
+        $now ??= time();
+        $run = $this->last($kind, $now);
+
+        return $run !== null && ($run->isRunning() || $now - $run->endedAt() <= self::RESULT_SHOWN_SECONDS) ? $run : null;
+    }
+
+    /** Whether a job of the last run of `$kind` still runs. */
+    public function isRunning(SetupWebhookJobKind $kind, ?int $now = null): bool
+    {
+        return $this->last($kind, $now)?->isRunning() ?? false;
+    }
+
+    /** The run with each job that started too long ago to still run read as failed. */
+    private static function settled(SetupWebhookRun $run, int $now): SetupWebhookRun
+    {
+        foreach ($run->jobs as $job) {
+            if ($job->isRunning() && $now - $job->startedAt > self::STALE_SECONDS) {
+                $run = $run->with($job->ended(SetupWebhookJob::FAILED, sprintf(
+                    'Tabularr stopped waiting for %1$s, because the job that asked %1$s ended without a result, as it does when Tabularr restarts. Try again to ask %1$s once more.',
+                    $job->name,
+                ), $job->startedAt + self::STALE_SECONDS));
+            }
+        }
+
+        return $run;
+    }
+
+    private function path(SetupWebhookJobKind $kind): string
+    {
+        return rtrim($this->runtimeDir, '/\\') . '/' . $kind->fileName();
+    }
+
+    /**
+     * Reads the run, changes it, and writes it back under one exclusive lock.
+     *
+     * @param \Closure(?SetupWebhookRun): ?SetupWebhookRun $change
+     * @return Result<null>
+     */
+    private function change(SetupWebhookJobKind $kind, \Closure $change): Result
+    {
+        $path = $this->path($kind);
+        $folder = dirname($path);
+        if (!is_dir($folder) && !@mkdir($folder, 0750, true) && !is_dir($folder)) {
+            return Result::fileSystemFailure('Could not create ' . $folder . ' for the record of the webhooks Setup writes.');
+        }
+        $handle = @fopen($path, 'c+');
+        if ($handle === false) {
+            return Result::fileSystemFailure('Could not open the record of the webhooks Setup writes, ' . $path . '.');
+        }
+        try {
+            if (!flock($handle, LOCK_EX)) {
+                return Result::fileSystemFailure('Could not lock the record of the webhooks Setup writes, ' . $path . '.');
+            }
+            $run = $change(SetupWebhookRun::fromArray(Json::decodeObjectOrEmpty((string) stream_get_contents($handle))));
+            $text = $run === null ? '' : (Json::encodeValue($run->toArray()) ?? '') . "\n";
+            if (!ftruncate($handle, 0) || !rewind($handle) || ($text !== '' && fwrite($handle, $text) !== strlen($text))) {
+                return Result::fileSystemFailure('Could not write the record of the webhooks Setup writes, ' . $path . '.');
+            }
+            fflush($handle);
+
+            return Result::success('Recorded the webhooks Setup writes.', LogLevel::Debug);
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+}

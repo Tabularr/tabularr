@@ -85,6 +85,15 @@ const DECLINED_TEXT = "Network Access stays as it was, because the question abou
 const DETAILS_DECLINED_TEXT = "Details to Keep stays as it was, because the question about deleting the details was answered No.";
 
 /** What the First Scan step says in place of its figures when the count is not answered. */
+/** The header a save answers with when it started a background job for each app's webhook. */
+const WEBHOOK_JOBS_HEADER = "X-Tabularr-Webhook-Jobs";
+
+/** What the step says when its save started a webhook job for each app, and so stays. */
+const WEBHOOK_JOBS_TEXT = "Saved. Tabularr is setting up the webhook in each checked app now, and each app's result shows on this step when it ends. Leaving this step does not stop it.";
+
+/** Whether the last save started a background job for an app's webhook, so the step stays to show the results. */
+let startedWebhookJobs = false;
+
 const COUNT_FAILED_TEXT = "Tabularr could not count the new libraries and their files. Open this step again to count them again.";
 
 /**
@@ -550,6 +559,7 @@ async function post(url, fields) {
         queued = queuedReadMessage(response);
         if (refusal === "") {
             raiseTopbarRefresh(response);
+            startedWebhookJobs = startedWebhookJobs || Number(response.headers.get(WEBHOOK_JOBS_HEADER) ?? "0") > 0;
         }
     } catch {
         // A network failure reads as a refusal below.
@@ -1028,7 +1038,28 @@ async function commitStep(element) {
         }
     }
     await markSaved();
+    if (stayForWebhookJobs()) {
+        element.disabled = false;
+        return;
+    }
     leaveFor(element.dataset.nextUrl ?? window.location.href);
+}
+
+/**
+ * Keeps the step open after a save that started a background job for each app's webhook, so the
+ * person sees each app's result as its job ends, and draws the results block at once. The next
+ * press of the button saves nothing new and moves on.
+ *
+ * @returns {boolean} Whether the step stays.
+ */
+function stayForWebhookJobs() {
+    if (!startedWebhookJobs) {
+        return false;
+    }
+    startedWebhookJobs = false;
+    document.body.dispatchEvent(new CustomEvent("setup-webhooks-updated", {bubbles: true}));
+    toast.info(WEBHOOK_JOBS_TEXT);
+    return true;
 }
 
 /**
@@ -1064,6 +1095,10 @@ async function saveAndMoveOn(element) {
     const refusal = await saveStep();
     if (refusal === "") {
         await markSaved();
+        if (stayForWebhookJobs()) {
+            element.disabled = false;
+            return;
+        }
         leaveFor(element.dataset.nextUrl ?? window.location.href);
         return;
     }

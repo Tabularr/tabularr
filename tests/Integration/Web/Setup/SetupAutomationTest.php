@@ -37,8 +37,14 @@ use App\Web\Setup\SetupSchedules;
 use App\Web\Setup\SetupTriggers;
 use App\Web\Setup\SetupWebhookPortHealthCheck;
 use App\Web\Setup\SetupWebhookPortMove;
+use App\Web\Setup\SetupWebhookJob;
+use App\Web\Setup\SetupWebhookJobKind;
+use App\Web\Setup\SetupWebhookJobLauncher;
+use App\Web\Setup\SetupWebhookJobRunner;
+use App\Web\Setup\SetupWebhookJobs;
 use App\Web\Setup\WebhookPortMoveLock;
 use Tests\Support\AssertsResults;
+use Tests\Support\Web\InlineSetupWebhookJobLauncher;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /**
@@ -101,6 +107,88 @@ final class SetupAutomationTest extends SettingsControllerFixture
             return $document;
         });
         $this->replace(MediaManagerWebhookSetups::class, new MediaManagerWebhookSetups(['sonarr' => $this->fakeSonarr()]));
+        $this->launcher = new InlineSetupWebhookJobLauncher(fn(): SetupWebhookJobRunner => $this->service(SetupWebhookJobRunner::class));
+        $this->replace(SetupWebhookJobLauncher::class, $this->launcher);
+    }
+
+    /** Runs each webhook job in the test's own process when a save or a click starts it. */
+    private InlineSetupWebhookJobLauncher $launcher;
+
+    /**
+     * A save of the triggers with each app's job run at once, answered as one result: the lines of
+     * the save and of each app, or the first app's failure, as the step shows them when the jobs end.
+     *
+     * @param array<string, string> $addresses
+     * @param list<string> $checked
+     * @param list<string> $set
+     * @param list<string> $replace
+     * @return Result<list<string>>
+     */
+    private function saveNow(string $appAddress, array $addresses, array $checked, array $set = [], array $replace = []): Result
+    {
+        $triggers = $this->service(SetupTriggers::class);
+        $saved = $triggers->save($appAddress, $addresses, $checked, $set, $replace);
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+        ['lines' => $lines, 'jobs' => $jobs] = $saved->getValue();
+        foreach ($jobs as $job) {
+            $one = $triggers->setUpApp($job->connectionId, $job->address, $job->replace);
+            if ($one->isFailure()) {
+                return $one;
+            }
+            if ($one->getValue() !== '') {
+                $lines[] = $one->getValue();
+            }
+        }
+
+        return Result::successWithArray($lines, implode(' ', $lines), LogLevel::Info);
+    }
+
+    /**
+     * A move of every app to `$toPort`, each app asked at once, answered in the shape the Status page
+     * reads: the line of each app moved, of each app left, the name of each app held, of each app
+     * turned off, and the key of each app that holds no webhook on a former port now.
+     *
+     * @param list<int> $fromPorts
+     * @param list<string> $reached
+     * @return Result<array{moved: list<string>, left: list<string>, held: list<string>, off: list<string>, reached: list<string>}>
+     */
+    private function moveNow(array $fromPorts, int $toPort, array $reached = []): Result
+    {
+        $triggers = $this->service(SetupTriggers::class);
+        $plan = $triggers->movePlan($reached);
+        if ($plan->isFailure()) {
+            return $plan;
+        }
+        $outcome = ['moved' => [], 'left' => [], 'held' => [], 'off' => $plan->getValue()['off'], 'reached' => []];
+        foreach ($plan->getValue()['jobs'] as $job) {
+            ['state' => $state, 'line' => $line] = $triggers->moveApp($job->connectionId, $fromPorts, $toPort);
+            match ($state) {
+                SetupWebhookJob::DONE      => [$outcome['moved'][] = $line, $outcome['reached'][] = $job->connectionId],
+                SetupWebhookJob::UNCHANGED => $outcome['reached'][] = $job->connectionId,
+                SetupWebhookJob::HELD      => $outcome['held'][] = $job->name,
+                default                    => $outcome['left'][] = $line,
+            };
+        }
+
+        return Result::successWithArray($outcome, 'Moved.', LogLevel::Info);
+    }
+
+    /**
+     * A click on Update Webhooks, whose jobs run at once, answered as the page shows it once they
+     * ended: what the last move did, or the click's own answer when it started no job.
+     *
+     * @return Result<mixed>
+     */
+    private function click(SetupWebhookPortMove $move): Result
+    {
+        $started = $move->move();
+        if ($started->isFailure() || !str_starts_with($started->getMessage(), 'Tabularr is asking')) {
+            return $started;
+        }
+
+        return $move->outcome() ?? $started;
     }
 
     public function testTheStepShowsTheSeededSchedulesAndTheAppsItCanSetUp(): void
@@ -239,7 +327,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString('holds no webhook named Tabularr that calls the trigger Sonarr: Library Scan. Checked, Save gives that trigger a new token', $page);
         self::assertStringNotContainsString('name="trigger_set[]"', $page);
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], [], []));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], [], []));
         self::assertSame($token->id, $this->triggerTokenId());
         self::assertTrue($this->service(ApiTokenRepository::class)->findById($token->id)->getValue()?->isUsable());
         self::assertSame([], $this->calls);
@@ -270,7 +358,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         foreach (['http://192.168.1.10:7676/hooks/triggers/' . $mine . '/sonarr-clean-subtitle-files', 'http://192.168.1.77:7676/hooks/triggers/900/sonarr-library-scan', 'http://example.invalid/other'] as $url) {
             $this->installedUrl = $url;
 
-            $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+            $refused = $this->saveNow('http://192.168.1.10:7676', [], ['sonarr']);
 
             self::assertTrue($refused->isFailure(), $url);
             self::assertStringContainsString('Sonarr holds a webhook named "Tabularr" that calls ' . $url, $refused->getMessage());
@@ -282,28 +370,28 @@ final class SetupAutomationTest extends SettingsControllerFixture
         // A hook at this install's own address for a trigger it no longer holds is a dead one, and
         // so is one at a trigger's number, which named triggers before their uid.
         $this->installedUrl = 'http://192.168.1.10:7676/hooks/triggers/900/sonarr-library-scan';
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         self::assertCount(1, $this->installs());
     }
 
     public function testUncheckingASetUpAppTurnsItsTriggerOffAndCheckingItTurnsItOn(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $token = $this->triggerTokenId();
         self::assertStringContainsString('name="trigger[]" value="sonarr" checked data-setup-trigger>', $this->automationPage());
         self::assertStringContainsString('name="trigger_set[]" value="sonarr"', $this->automationPage());
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('', [], [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('', [], [], ['sonarr']));
         self::assertTrue($this->trigger()->isEnabled, 'a card disabled by a blank address is not an uncheck');
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], [], ['sonarr']));
         self::assertFalse($this->trigger()->isEnabled);
         self::assertSame($token, $this->triggerTokenId());
         $page = $this->automationPage();
         self::assertStringContainsString('name="trigger[]" value="sonarr" data-setup-trigger>', $page, 'the step shows what the save wrote');
         self::assertStringContainsString('Its trigger is off, and Save turns it on.', $page);
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         self::assertTrue($this->trigger()->isEnabled);
         self::assertSame($token, $this->triggerTokenId(), 'the app still holds the same token');
         self::assertCount(1, $this->installs(), 'the webhook was written once');
@@ -317,11 +405,11 @@ final class SetupAutomationTest extends SettingsControllerFixture
     #[\PHPUnit\Framework\Attributes\DataProvider('storedSwitches')]
     public function testATriggerWhoseTaskATriggerCannotStartIsRefusedWithTheReason(int $storedSwitch): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $watchHistory = $this->service(TaskRegistry::class)->keyFor(\App\Tasks\System\WatchHistorySaveSystemTask::class);
         $this->db->exec("UPDATE triggers SET task_key = '" . $watchHistory . "', is_enabled = " . $storedSwitch);
 
-        $saved = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+        $saved = $this->saveNow('http://192.168.1.10:7676', [], ['sonarr']);
 
         self::assertTrue($saved->isFailure());
         self::assertStringStartsWith(
@@ -340,7 +428,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
     public function testAnAppThatDoesNotAnswerIsDrawnAsItIsAndNotWritten(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
         $token = $this->triggerTokenId();
         $this->answers = false;
 
@@ -348,7 +436,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
         self::assertStringContainsString('name="trigger[]" value="sonarr" disabled>', $page);
         self::assertStringContainsString('Sonarr did not answer, so Save leaves its trigger and webhook alone.', $page);
-        self::assertTrue($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr'])->isFailure());
+        self::assertTrue($this->saveNow('http://192.168.1.10:7676', [], ['sonarr'])->isFailure());
         self::assertSame($token, $this->triggerTokenId());
         self::assertCount(1, $this->service(ApiTokenRepository::class)->listAll()->getValue(), 'no token is minted for an app that does not answer');
     }
@@ -368,9 +456,66 @@ final class SetupAutomationTest extends SettingsControllerFixture
         }
     }
 
+    /**
+     * Save answers before any app is asked, because each app's webhook is written by a background job
+     * of its own. The step shows that Tabularr asks the app while the job runs and what the app did
+     * once it ended, and a save while a job of the last one runs changes nothing.
+     */
+    public function testASaveAnswersAtOnceAndEachAppsResultShowsOnTheStepWhenItsJobEnds(): void
+    {
+        $this->launcher->hold = true;
+
+        $response = $this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+            'app_address' => 'http://192.168.1.10:7676', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',
+        ]));
+        [$status, $body] = $this->jsonResponse($response);
+
+        self::assertSame(200, $status);
+        self::assertSame([], $this->installs(), 'the request asked no app');
+        self::assertSame('1', $response->getHeaders()[SetupController::WEBHOOK_JOBS_HEADER] ?? null);
+        self::assertStringContainsString('Tabularr is setting up the webhook in Sonarr now, and each result shows on this step when it ends.', (string) json_encode($body));
+        self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress(), 'what needs no app is saved at once');
+        self::assertStringContainsString('Tabularr is asking Sonarr to save its webhook.', $this->automationPage());
+
+        [$again] = $this->jsonResponse($this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
+            'app_address' => 'http://192.168.1.10:7676', 'split_addresses' => '0', 'app_ids' => ['sonarr'], 'trigger' => ['sonarr'], 'update_check' => '1',
+        ])));
+        self::assertSame(409, $again, 'a save while the last one asks an app changes nothing');
+        self::assertSame(['save:0'], $this->launcher->started);
+
+        $run = $this->jobs()->last(SetupWebhookJobKind::Save);
+        self::assertNotNull($run);
+        $ended = $this->service(SetupWebhookJobRunner::class)->runStep(SetupWebhookJobKind::Save, $run->id, 0);
+
+        self::assertSucceeded($ended);
+        self::assertCount(1, $this->installs());
+        $this->service(SetupController::class)->automationWebhooks(new Request('GET', '/setup/automation/webhooks'));
+        $results = $this->realRenderer->render('partials/setup/automation-webhooks.php', Cast::toStringKeyedArray($this->rendered['partials/setup/automation-webhooks.php']));
+        self::assertStringContainsString('Sonarr calls trigger &quot;Sonarr: Library Scan&quot; at http://192.168.1.10:7676.', $results);
+        self::assertStringNotContainsString('Tabularr is asking', $results);
+        self::assertStringContainsString('Sonarr calls trigger', $this->automationPage(), 'a person who comes back sees the result');
+    }
+
+    /** An app whose job stopped without a word, as after a restart, reads as failed once it would have ended. */
+    public function testAJobThatStoppedWithoutAWordReadsAsFailed(): void
+    {
+        $jobs = $this->jobs();
+        $begun = $jobs->begin(SetupWebhookJobKind::Save, [new SetupWebhookJob('sonarr', 'Sonarr', SetupWebhookJob::RUNNING, '', 1000, 0, 'http://192.168.1.10:7676')], now: 1000);
+        self::assertNotNull(self::assertSucceeded($begun));
+
+        self::assertTrue($jobs->isRunning(SetupWebhookJobKind::Save, 1000 + SetupWebhookJobs::STALE_SECONDS));
+        $late = $jobs->last(SetupWebhookJobKind::Save, 1001 + SetupWebhookJobs::STALE_SECONDS);
+
+        self::assertNotNull($late);
+        self::assertFalse($late->isRunning());
+        self::assertSame(SetupWebhookJob::FAILED, $late->jobs[0]->state);
+        self::assertStringStartsWith('Tabularr stopped waiting for Sonarr, because the job that asked Sonarr ended without a result', $late->jobs[0]->line);
+        self::assertNotNull(self::assertSucceeded($jobs->begin(SetupWebhookJobKind::Save, [], now: 1001 + SetupWebhookJobs::STALE_SECONDS)), 'a stopped job holds no new save back');
+    }
+
     public function testSaveCreatesTheTokenTheTriggerAndTheWebhookOnce(): void
     {
-        $saved = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+        $saved = $this->saveNow('http://192.168.1.10:7676', [], ['sonarr']);
 
         self::assertSucceeded($saved);
         self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress());
@@ -389,16 +534,16 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSame($trigger->tokenId, $model->id);
         self::assertSame([ApiTokenService::SCOPE_TRIGGERS_FIRE], $model->scopes);
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         self::assertCount(1, array_filter($this->calls, static fn(array $call): bool => $call['kind'] === 'install'), 'an app already calling its trigger is left alone');
     }
 
     public function testANewAddressRewritesTheWebhookAndRevokesTheOldToken(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $first = $this->triggerTokenId();
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
 
         $second = $this->triggerTokenId();
         self::assertNotSame($first, $second);
@@ -415,7 +560,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testTheBackgroundPassWritesTheNewUrlIntoAnAppThatCallsTheOldOne(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $before = $this->trigger();
         $old = '/hooks/triggers/' . $before->id;
         self::assertSucceeded($this->service(TriggerRepository::class)->retireHookPath($before->id, $old));
@@ -446,11 +591,11 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testAPortChangeMovesTheWebhookSetupAddedToTheNewPort(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $before = $this->trigger();
         $this->calls = [];
 
-        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+        $outcome = self::assertSucceeded($this->moveNow([7676], 7677));
 
         self::assertSame(['moved' => ['Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7677.'], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], $outcome);
         self::assertSame('http://192.168.1.10:7677/hooks/triggers/' . $before->uid . '/sonarr-library-scan', $this->installedUrl);
@@ -458,10 +603,10 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertTrue($this->service(ApiTokenRepository::class)->findById((int) $before->tokenId)->getValue()?->isRevoked());
 
         $this->calls = [];
-        self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677)));
+        self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], self::assertSucceeded($this->moveNow([7676], 7677)));
         self::assertSame([], $this->calls, 'A webhook already on the new port is not written again.');
         $this->asked = [];
-        self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => []], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677, ['sonarr'])));
+        self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => []], self::assertSucceeded($this->moveNow([7676], 7677, ['sonarr'])));
         self::assertSame([], $this->asked, 'An app an earlier move reached is not asked again.');
     }
 
@@ -471,18 +616,18 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testAPortChangeMovesNoWebhookSetupDidNotAddAndNamesAnAppThatDidNotAnswer(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $this->calls = [];
         foreach (['http://192.168.1.10:7676/hooks/triggers/' . str_repeat('d', 32) . '/sonarr-library-scan', 'http://192.168.1.10:8080/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan'] as $url) {
             $this->installedUrl = $url;
 
-            self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677)));
+            self::assertSame(['moved' => [], 'left' => [], 'held' => [], 'off' => [], 'reached' => ['sonarr']], self::assertSucceeded($this->moveNow([7676], 7677)));
             self::assertSame($url, $this->installedUrl);
         }
         self::assertSame([], $this->calls);
 
         $this->answers = false;
-        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+        $outcome = self::assertSucceeded($this->moveNow([7676], 7677));
         self::assertSame([], $outcome['moved']);
         self::assertCount(1, $outcome['left']);
         self::assertStringStartsWith('The webhook in Sonarr was not moved. ', $outcome['left'][0]);
@@ -495,7 +640,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testTheStatusPageOffersTheMoveAndTheMoveEndsTheOffer(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
         self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
         $move = $this->portMove($notice, HostPlatform::Linux);
@@ -511,11 +656,11 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSame('Update Webhooks', $issues[0]->button->label);
 
         $this->answers = false;
-        self::assertTrue($move->move()->isFailure(), 'An app that does not answer keeps the offer.');
+        self::assertTrue($this->click($move)->isFailure(), 'An app that does not answer keeps the offer.');
         self::assertCount(1, $check->issues());
 
         $this->answers = true;
-        $moved = $move->move();
+        $moved = $this->click($move);
         self::assertTrue($moved->isSuccess(), $moved->getMessage());
         self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl);
         self::assertSame([], $check->issues());
@@ -538,7 +683,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
             return $document;
         });
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
         $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
         self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
         $move = $this->portMove($notice, HostPlatform::Linux);
@@ -546,7 +691,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString('added to Radarr and Sonarr may still call port 7676', $check->issues()[0]->message);
 
         $this->answers = false;
-        $first = $move->move();
+        $first = $this->click($move);
 
         self::assertTrue($first->isFailure(), 'Sonarr did not answer, so the offer stays.');
         self::assertStringStartsWith('http://192.168.1.10:7677/', $this->otherUrls['radarr']);
@@ -559,7 +704,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertSame([], $this->asked, 'the item reads the record and asks no app');
 
         $this->answers = true;
-        $second = $move->move();
+        $second = $this->click($move);
 
         self::assertTrue($second->isSuccess(), $second->getMessage());
         self::assertSame(['sonarr'], array_values(array_unique($this->asked)), 'the app the first click reached is not asked again');
@@ -599,12 +744,12 @@ final class SetupAutomationTest extends SettingsControllerFixture
             }
         });
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
 
         self::assertSame(['restart', 'install sonarr', 'restart', 'install radarr'], $this->order);
 
         $this->order = [];
-        self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+        self::assertSucceeded($this->moveNow([7676], 7677));
 
         // The move walks the triggers in their own order, so only the pairs are compared.
         $pairs = array_chunk($this->order, 2);
@@ -618,11 +763,11 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testAnAppWhoseTestOfTheNewPortGoesUnansweredIsHeld(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $before = $this->trigger();
         $this->installTimesOut = true;
 
-        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+        $outcome = self::assertSucceeded($this->moveNow([7676], 7677));
 
         self::assertSame(['moved' => [], 'left' => [], 'held' => ['Sonarr'], 'off' => [], 'reached' => []], $outcome);
         self::assertSame($before->tokenId, $this->trigger()->tokenId, 'the trigger keeps the token the app still sends');
@@ -636,17 +781,17 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testAWebhookAnAppSavedAfterTheWaitIsWrittenAgainByTheNextMove(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $this->installTimesOut = true;
         $this->savesLate = true;
 
-        self::assertSame(['Sonarr'], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677))['held']);
+        self::assertSame(['Sonarr'], self::assertSucceeded($this->moveNow([7676], 7677))['held']);
         self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl, 'the app saved the webhook after the wait');
 
         $this->installTimesOut = false;
         $this->savesLate = false;
         $this->calls = [];
-        $outcome = self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677));
+        $outcome = self::assertSucceeded($this->moveNow([7676], 7677));
 
         self::assertSame(['Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7677.'], $outcome['moved']);
         self::assertSame(['sonarr'], $outcome['reached']);
@@ -654,30 +799,30 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertTrue($this->service(ApiTokenRepository::class)->findById($this->triggerTokenId())->getValue()?->isUsable());
 
         $this->calls = [];
-        self::assertSame([], self::assertSucceeded($this->service(SetupTriggers::class)->moveToPort([7676], 7677))['moved']);
+        self::assertSame([], self::assertSucceeded($this->moveNow([7676], 7677))['moved']);
         self::assertSame([], $this->calls, 'a webhook written again is left alone afterwards');
     }
 
     /** The same holds for a save of the Automation step that ran out the wait: the next save writes the webhook again. */
     public function testAWebhookAnAppSavedAfterTheWaitIsWrittenAgainByTheNextSave(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $this->installTimesOut = true;
         $this->savesLate = true;
 
-        self::assertTrue($this->service(SetupTriggers::class)->save('http://192.168.1.10:7677', [], ['sonarr'])->isFailure());
+        self::assertTrue($this->saveNow('http://192.168.1.10:7677', [], ['sonarr'])->isFailure());
         self::assertStringStartsWith('http://192.168.1.10:7677/', $this->installedUrl);
 
         $this->installTimesOut = false;
         $this->savesLate = false;
         $this->calls = [];
-        $lines = self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7677', [], ['sonarr']));
+        $lines = self::assertSucceeded($this->saveNow('http://192.168.1.10:7677', [], ['sonarr']));
 
         self::assertContains('Sonarr calls trigger "Sonarr: Library Scan" at http://192.168.1.10:7677.', $lines);
         self::assertCount(1, $this->installs());
 
         $this->calls = [];
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7677', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7677', [], ['sonarr']));
         self::assertSame([], $this->calls, 'a webhook written again is left alone afterwards');
     }
 
@@ -693,13 +838,13 @@ final class SetupAutomationTest extends SettingsControllerFixture
     public function testTheNoteAsksToTryAgainBeforeItNamesATurnedOffApp(): void
     {
         $this->setRadarrEnabled(true);
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
         $this->setRadarrEnabled(false);
         $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
         self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
         $this->answers = false;
 
-        $said = $this->portMove($notice, HostPlatform::Linux)->move()->getMessage();
+        $said = $this->click($this->portMove($notice, HostPlatform::Linux))->getMessage();
 
         $tryAgain = strpos($said, 'Try again once that app answers.');
         $off = strpos($said, 'The webhook in Radarr was not moved, because the connection to Radarr is turned off');
@@ -711,7 +856,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
     public function testATurnedOffAppKeepsTheOfferUntilItIsOnAndMoved(): void
     {
         $this->setRadarrEnabled(true);
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr', 'radarr']));
         $this->setRadarrEnabled(false);
         $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
         self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
@@ -726,7 +871,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString("The connection to Radarr is turned off on {$connections}, so Update Webhooks does not ask Radarr until the connection is turned on again.", $before[0]->message);
         self::assertNotNull($before[0]->button);
 
-        $first = $move->move();
+        $first = $this->click($move);
 
         self::assertTrue($first->isFailure(), 'the offer stays for Radarr');
         self::assertStringContainsString("The webhook in Radarr was not moved, because the connection to Radarr is turned off on {$connections}. Turn it on there, and Update Webhooks moves it.", $first->getMessage());
@@ -741,7 +886,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
         $this->setRadarrEnabled(true);
         self::assertNotNull($check->issues()[0]->button);
-        $second = $move->move();
+        $second = $this->click($move);
 
         self::assertTrue($second->isSuccess(), $second->getMessage());
         self::assertStringStartsWith('http://192.168.1.10:7677/', $this->otherUrls['radarr']);
@@ -769,7 +914,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testTheNoteOfAHeldMoveNamesTheAppThePortAndOnWindowsTheInstaller(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
         self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
         $this->installTimesOut = true;
@@ -777,12 +922,12 @@ final class SetupAutomationTest extends SettingsControllerFixture
             . "Sonarr sends a test message to Tabularr's new port 7677 before it saves a webhook, and that message got no answer, "
             . 'which is what happens when a firewall on the computer that runs Tabularr does not allow port 7677.';
 
-        $linux = $this->portMove($notice, HostPlatform::Linux)->move();
+        $linux = $this->click($this->portMove($notice, HostPlatform::Linux));
 
         self::assertTrue($linux->isFailure());
         self::assertSame($held . ' Click Update Webhooks again once port 7677 is allowed.', $linux->getMessage());
 
-        $windows = $this->portMove($notice, HostPlatform::Windows)->move();
+        $windows = $this->click($this->portMove($notice, HostPlatform::Windows));
 
         self::assertTrue($windows->isFailure());
         self::assertSame(
@@ -795,36 +940,63 @@ final class SetupAutomationTest extends SettingsControllerFixture
     }
 
     /**
-     * A second click, or a click after a reload, while a move runs asks no app and moves nothing, and
-     * the offer drawn meanwhile shows the move at work with its button disabled.
+     * A second click, or a click after a reload, while a job of a move still runs asks no app and moves
+     * nothing, and the offer drawn meanwhile shows the move at work with its button disabled.
      */
     public function testAMoveWhileAnotherRunsMovesNothingAndTheOfferShowsItAtWork(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $notice = new PortChangeNotice($this->root . '/runtime/' . PortChangeNotice::FILE_NAME);
         self::assertSucceeded($notice->record(7676, 7677, new \DateTimeImmutable('2026-12-01T12:00:00Z')));
-        $this->calls = [];
         $check = $this->portCheck($notice);
         self::assertFalse($check->issues()[0]->button?->running);
+        $move = $this->portMove($notice, HostPlatform::Linux);
+        $this->launcher->hold = true;
+        $first = $move->move();
+        self::assertTrue($first->isSuccess(), $first->getMessage());
+        self::assertSame("Tabularr is asking Sonarr to move its webhook to port 7677. Each app's result shows here when it ends.", $first->getMessage());
+        $this->calls = [];
 
-        $inside = $this->portLock()->whileHeld(fn(): array => ['second' => $this->portMove($notice, HostPlatform::Linux)->move(), 'drawn' => $check->issues()]);
+        $second = $move->move();
+        $drawn = $check->issues();
 
-        self::assertNotNull($inside);
-        $second = $inside['second'];
-        $drawn = $inside['drawn'];
         self::assertFalse($second->isSuccess());
-        self::assertSame('Tabularr is already moving these webhooks for an earlier click, so this click moved nothing. Reload this page in a minute to see whether they moved.', $second->getMessage());
+        self::assertSame(SetupWebhookPortMove::ALREADY_MOVING, $second->getMessage());
+        self::assertSame(['move:0'], $this->launcher->started, 'the second click started no job');
         self::assertSame([], $this->calls, 'no app was asked');
         self::assertNotNull($notice->read());
         self::assertTrue($drawn[0]->button?->running);
         self::assertSame('Updating Webhooks…', $drawn[0]->button->workingLabel);
         self::assertStringContainsString('Tabularr is asking Sonarr to move its webhook now.', $drawn[0]->button->workingNote);
+        self::assertStringContainsString("Each app's result shows here when it ends", $drawn[0]->button->workingNote);
     }
 
     /** The move of the test's own record, as a host of `$platform` makes it. */
     private function portMove(PortChangeNotice $notice, HostPlatform $platform): SetupWebhookPortMove
     {
-        return new SetupWebhookPortMove($notice, $this->service(SetupTriggers::class), $this->service(\App\Core\Utils\ResultHandler::class), $this->portLock(), $platform);
+        $runner = null;
+        $this->launcher = new InlineSetupWebhookJobLauncher(static function () use (&$runner): SetupWebhookJobRunner {
+            self::assertInstanceOf(SetupWebhookJobRunner::class, $runner);
+
+            return $runner;
+        });
+        $runner = new SetupWebhookJobRunner(
+            $this->jobs(),
+            $this->launcher,
+            $this->service(SetupTriggers::class),
+            $notice,
+            $this->service(\App\Realtime\Mercure\MercurePublisher::class),
+            $this->service(\App\Core\Utils\ResultHandler::class),
+            $this->service(\App\Core\Logging\LoggerInterface::class),
+        );
+
+        return new SetupWebhookPortMove($notice, $this->service(SetupTriggers::class), $this->service(\App\Core\Utils\ResultHandler::class), $this->portLock(), $runner, $this->jobs(), $platform);
+    }
+
+    /** The record of the webhook jobs, in the test's own runtime folder. */
+    private function jobs(): SetupWebhookJobs
+    {
+        return new SetupWebhookJobs($this->root . '/runtime');
     }
 
     /** The lock a move holds, in the test's own runtime folder. */
@@ -850,14 +1022,14 @@ final class SetupAutomationTest extends SettingsControllerFixture
             $this->service(TriggerRepository::class),
             $this->service(\App\Connections\Registry\ConnectionRegistry::class),
             $this->service(\App\Core\Utils\ResultHandler::class),
-            $this->portLock(),
+            $this->jobs(),
         );
     }
 
     /** Nothing Setup made is named by the connection's name, so a rename loses none of it. */
     public function testARenamedConnectionKeepsItsTriggerAndWebhook(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $token = $this->triggerTokenId();
         $this->renameConnection('sonarr', 'Shows');
 
@@ -867,26 +1039,26 @@ final class SetupAutomationTest extends SettingsControllerFixture
         self::assertStringContainsString('name="trigger_set[]" value="sonarr"', $page);
         self::assertStringContainsString('/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan</code>', $page, 'the card shows the URL the app holds');
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         self::assertCount(1, $this->installs(), 'the app already calls its trigger');
         self::assertSame($token, $this->triggerTokenId());
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', ['sonarr' => 'http://172.17.0.1:7676'], ['sonarr']));
         self::assertSame('http://172.17.0.1:7676/hooks/triggers/' . $this->trigger()->uid . '/sonarr-library-scan', $this->installedUrl, 'a new address rewrites the same webhook');
         self::assertCount(1, $this->service(TriggerRepository::class)->listAll()->getValue());
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], [], ['sonarr']));
         self::assertFalse($this->trigger()->isEnabled, 'an uncheck turns the same trigger off');
     }
 
     public function testARenamedTriggerStaysSetups(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $trigger = $this->trigger();
         self::assertSucceeded($this->service(TriggerRepository::class)->update($trigger->id, 'Shows as they land', $trigger->source, $trigger->taskKey, [], $trigger->tokenId));
 
         self::assertStringContainsString('name="trigger[]" value="sonarr" checked data-setup-trigger>', $this->automationPage());
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         self::assertCount(1, $this->installs());
         self::assertSame('Shows as they land', $this->service(TriggerRepository::class)->getById($trigger->id)->getValue()->name);
     }
@@ -894,7 +1066,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
     /** A second Sonarr that takes the first one's old name gets a trigger of its own. */
     public function testAConnectionThatTakesARenamedOnesNameGetsItsOwnTrigger(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $first = $this->trigger();
         $this->renameConnection('sonarr', 'Shows');
         $this->changeConfig(static function (array $document): array {
@@ -906,7 +1078,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         });
         $this->installedUrl = '';
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr_two']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr_two']));
 
         $all = [];
         foreach ($this->service(TriggerRepository::class)->listAll()->getValue() as $trigger) {
@@ -920,13 +1092,13 @@ final class SetupAutomationTest extends SettingsControllerFixture
     /** A connection removed and added again holds nothing, so the trigger goes with its name. */
     public function testATriggerOfARemovedConnectionGoesToTheOneAddedUnderItsName(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $trigger = $this->trigger();
         $this->changeConfig(static fn(array $document): array => [...$document, 'connections' => [
             ['id' => 'sonarr_again', 'name' => 'Sonarr', 'type' => 'sonarr', 'enabled' => true, 'address' => 'sonarr.invalid', 'port' => 8989, 'ssl' => false, 'base_url' => '', 'api_key' => 'key'],
         ]]);
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr_again']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr_again']));
 
         self::assertCount(1, $this->installs());
         $kept = $this->service(TriggerRepository::class)->getById($trigger->id)->getValue();
@@ -936,12 +1108,12 @@ final class SetupAutomationTest extends SettingsControllerFixture
     /** A trigger that cannot be read is not a missing one, so the save makes no second. */
     public function testATriggerThatCannotBeReadIsNotMadeAgain(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         $this->installedUrl = '';
         $this->db->exec('ALTER TABLE triggers RENAME COLUMN connection_config_key TO hidden_key');
 
         foreach ([[['sonarr'], []], [[], ['sonarr']]] as [$checked, $set]) {
-            $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], $checked, $set);
+            $refused = $this->saveNow('http://192.168.1.10:7676', [], $checked, $set);
 
             self::assertTrue($refused->isFailure());
             self::assertStringContainsString('The trigger for Sonarr could not be read', $refused->getMessage());
@@ -963,7 +1135,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
             $this->calls = [];
             $this->checkReach = $reach;
 
-            $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+            $refused = $this->saveNow('http://192.168.1.10:7676', [], ['sonarr']);
 
             self::assertTrue($refused->isFailure(), $reach->value);
             self::assertSame(['check'], array_column($this->calls, 'kind'), 'only the check, with its code, reached the app');
@@ -975,7 +1147,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
         }
 
         $this->checkReach = MediaManagerWebhookReach::Reached;
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], ['sonarr']));
         self::assertSame(['check', 'check', 'install'], array_column($this->calls, 'kind'));
     }
 
@@ -983,7 +1155,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
     {
         $this->installSucceeds = false;
 
-        $refused = $this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], ['sonarr']);
+        $refused = $this->saveNow('http://192.168.1.10:7676', [], ['sonarr']);
 
         self::assertTrue($refused->isFailure());
         self::assertStringContainsString('Sonarr saved no webhook', $refused->getMessage());
@@ -997,7 +1169,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
     {
         // The step opened while no address was stored, so it only proposed the browser's. The
         // address was then saved somewhere else, and the step is left with a schedule changed.
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], []));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], []));
         // The next request reads the settings again, as every request does.
         self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress());
 
@@ -1012,7 +1184,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
     public function testASaveThatPostsAnEmptyTabularrAddressClearsIt(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save('http://192.168.1.10:7676', [], []));
+        self::assertSucceeded($this->saveNow('http://192.168.1.10:7676', [], []));
         self::assertSame('http://192.168.1.10:7676', $this->storedAppAddress());
 
         [$status] = $this->jsonResponse($this->service(SetupController::class)->saveAutomation($this->post('/setup/automation/save', [
@@ -1025,7 +1197,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
     public function testATriggerNeedsAppAddress(): void
     {
-        $refused = $this->service(SetupTriggers::class)->save('', [], ['sonarr']);
+        $refused = $this->saveNow('', [], ['sonarr']);
 
         self::assertTrue($refused->isFailure());
         self::assertSame([], $this->calls);

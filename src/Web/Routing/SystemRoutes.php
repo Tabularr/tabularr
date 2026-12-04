@@ -58,6 +58,8 @@ final class SystemRoutes
         // The About settings page, and the third-party notices file it links to.
         $router->get('/settings/about', fn(Request $r): Response => $settingsStatusController->about($r));
         $router->get(\App\Web\About\ProjectCredits::NOTICES_URL, fn(Request $r): Response => $settingsStatusController->notices($r));
+        // The health section of the Status page, fetched again each time a webhook job of Update Webhooks ends.
+        $router->get('/partials/settings/status-health', fn(Request $r): Response => $settingsStatusController->healthPartial($r));
         // The top bar's health badge, fetched again when a run ends failed or the runs change.
         $router->get('/partials/topbar-health', fn(Request $r): Response => $settingsStatusController->topbarHealthPartial($r));
         // The update card. GET re-renders from persisted state (no network); the two POSTs

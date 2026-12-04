@@ -77,7 +77,7 @@ final readonly class SetupTriggers
      * write of Bazarr, 40, with 15 seconds for Tabularr's own work. A shorter configured limit, which
      * the setting allows down to 30, would end the request inside an app.
      */
-    private const int APP_STEP_SECONDS = 4 * SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS
+    public const int APP_STEP_SECONDS = 4 * SettingsRegistry::INTERACTIVE_PROBE_TIMEOUT_SECONDS + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS
         + SettingsRegistry::SERVARR_WEBHOOK_TEST_TIMEOUT_SECONDS + 15;
 
     public function __construct(
@@ -206,8 +206,9 @@ final readonly class SetupTriggers
     }
 
     /**
-     * Writes Tabularr Address, then for each checked app the token, the trigger, and the webhook, and
-     * turns off the trigger of each app that was set up and is no longer checked.
+     * Writes Tabularr Address, turns off the trigger of each app that was set up and is no longer
+     * checked, and answers the step of each checked app, which {@see setUpApp()} runs in a background
+     * job of its own, so the request never waits for an app.
      *
      * An app whose webhook already calls its trigger at the same address is left alone. Any
      * other checked app gets a fresh token, because the app holds the only copy of the old one,
@@ -218,7 +219,8 @@ final readonly class SetupTriggers
      * @param list<string> $set the connection ids the step showed as set up
      * @param list<string> $replace the subtitle manager connection ids whose webhook address,
      *        which is not Tabularr's, the person said yes to replacing
-     * @return Result<list<string>> a line for each thing it wrote
+     * @return Result<array{lines: list<string>, jobs: list<SetupWebhookJob>}> a line for each thing
+     *         it wrote, and the step of each app to set up
      */
     public function save(string $appAddress, array $addresses, array $checked, array $set = [], array $replace = []): Result
     {
@@ -236,27 +238,6 @@ final readonly class SetupTriggers
             $lines[] = $appAddress === '' ? 'Tabularr Address cleared.' : 'Tabularr Address set to ' . $appAddress . '.';
         }
 
-        foreach ($checked as $id) {
-            $connection = $this->connectionRegistry->getConnection($id);
-            if ($connection === null || !$this->hasSetup($connection)) {
-                continue;
-            }
-            $address = trim($addresses[$id] ?? '') !== '' ? trim($addresses[$id]) : $appAddress;
-            // Each app is a step of its own, so several slow apps do not end the request partway,
-            // with some apps holding a new token and the rest not.
-            $outcome = $this->timeLimit->step(
-                self::APP_STEP_SECONDS,
-                fn(): Result => $this->setUpTrigger($connection, rtrim($address, '/'), in_array($id, $replace, true)),
-            );
-            if ($outcome->isFailure()) {
-                $done = $lines === [] ? '' : ' Saved before it: ' . implode(' ', $lines);
-
-                return Result::dependencyFailure(ReaderMessage::of($outcome) . $done, LogLevel::Notice)->withCause($outcome);
-            }
-            if ($outcome->getValue() !== '') {
-                $lines[] = $outcome->getValue();
-            }
-        }
         // A card is disabled, and so posts no checkbox value, while its address is blank.
         foreach ($appAddress === '' ? [] : array_diff($set, $checked) as $id) {
             $connection = $this->connectionRegistry->getConnection($id);
@@ -278,7 +259,36 @@ final readonly class SetupTriggers
             $lines[] = sprintf('The trigger "%s" is off.', $trigger->name);
         }
 
-        return Result::successWithArray($lines, $lines === [] ? 'No trigger changed.' : implode(' ', $lines), LogLevel::Info);
+        $jobs = [];
+        $now = time();
+        foreach ($checked as $id) {
+            $connection = $this->connectionRegistry->getConnection($id);
+            if ($connection === null || !$this->hasSetup($connection)) {
+                continue;
+            }
+            $address = trim($addresses[$id] ?? '') !== '' ? trim($addresses[$id]) : $appAddress;
+            $jobs[] = new SetupWebhookJob($connection->id, $connection->name, SetupWebhookJob::RUNNING, '', $now, 0, rtrim($address, '/'), in_array($id, $replace, true));
+        }
+
+        return Result::successWithArray(['lines' => $lines, 'jobs' => $jobs], $lines === [] ? 'No trigger changed.' : implode(' ', $lines), LogLevel::Info);
+    }
+
+    /**
+     * One app's step of a save: its token, its trigger, and its webhook, which a background job
+     * runs. Answers the line to report, or '' when the app already calls its trigger at this address.
+     *
+     * @param bool $replace whether the person said yes to replacing a subtitle manager's webhook
+     *        address that is not Tabularr's
+     * @return Result<string>
+     */
+    public function setUpApp(string $connectionId, string $address, bool $replace = false): Result
+    {
+        $connection = $this->connectionRegistry->getConnection($connectionId);
+        if ($connection === null || !$connection->enabled) {
+            return Result::invalidArgumentFailure('The connection ' . $connectionId . ' is removed or turned off, so Setup wrote no webhook for it.', LogLevel::Notice);
+        }
+
+        return $this->timeLimit->step(self::APP_STEP_SECONDS, fn(): Result => $this->setUpTrigger($connection, $address, $replace));
     }
 
     /**
@@ -708,99 +718,98 @@ final readonly class SetupTriggers
     }
 
     /**
-     * Moves each webhook Setup added that calls its trigger on one of `$fromPorts` to `$toPort`, after
-     * a person changed server.port, and leaves every other webhook as it is: one Setup did not add,
-     * one that calls another trigger, one turned off, and one on any other port. A webhook an app saved
-     * after the wait for it ran out, which {@see UnconfirmedWebhookSaves} marks, is written again where
-     * it is, because its token is one Tabularr took back. An app whose connection is turned off is asked
-     * nothing and named under `off`, so the offer stays until it is on again. The host and the path
-     * stay, because the app reached Tabularr by them, and the app gets a new token, as for any new
-     * address, because it holds the only copy of the old one, which is then revoked.
+     * The apps a move to a new port asks, after a person changed server.port: each enabled connection
+     * that holds a trigger Setup made and that no earlier move reached, as a step that {@see moveApp()}
+     * runs in a background job of its own, and the name of each app whose connection is turned off,
+     * which is asked nothing, so the offer stays until it is on again.
      *
-     * An app whose own test of the new address got no answer, which {@see MediaManagerWebhookSaveFailure::TestUnanswered}
-     * says, is listed by name under `held` rather than with a line under `left`, because a firewall that
-     * does not allow the new port holds it rather than the app, and the note says so once for every such app.
-     * An app that answered and holds no webhook on a former port any more, moved now or not, is listed
-     * by its connection key under `reached`, and a connection in `$reached` is not asked again.
-     *
-     * @param list<int>    $fromPorts the ports Tabularr served before
-     * @param list<string> $reached   the keys of the connections an earlier move reached
-     * @return Result<array{moved: list<string>, left: list<string>, held: list<string>, off: list<string>, reached: list<string>}> a line
-     *         for each app it wrote to, one for each app it could not ask or write to, whose webhook may still call
-     *         a former port, the name of each app whose test of the new port got no answer, the name of each app
-     *         whose connection is turned off, which is asked nothing, and the key of each connection it asked whose
-     *         webhook calls no former port now
+     * @param list<string> $reached the keys of the connections an earlier move reached
+     * @return Result<array{jobs: list<SetupWebhookJob>, off: list<string>}>
      */
-    public function moveToPort(array $fromPorts, int $toPort, array $reached = []): Result
+    public function movePlan(array $reached = []): Result
     {
         $all = $this->triggerRepository->listAll()->log($this->resultHandler, __METHOD__);
         if ($all->isFailure()) {
             return Result::databaseFailure('The triggers could not be read: ' . ReaderMessage::of($all))->withFailureReason(MessageAudience::Reader)->withCause($all);
         }
-        $moved = [];
-        $left = [];
-        $heldApps = [];
+        $jobs = [];
         $off = [];
-        $reachedNow = [];
+        $now = time();
         foreach ($all->getValue() as $trigger) {
             $connection = $trigger->connectionKey === null ? null : $this->connectionRegistry->getConnection($trigger->connectionKey);
             if ($connection === null || !$this->hasSetup($connection) || in_array($connection->id, $reached, true)) {
                 continue;
             }
-            // A connection that is turned off is asked nothing, and its webhook may still call a former port.
             if (!$connection->enabled) {
                 $off[] = $connection->name;
                 continue;
             }
-            // Each app is a step of its own, so several apps that answer slowly do not end the move
-            // partway, with an app holding a token Tabularr never recorded.
-            $step = $this->timeLimit->step(self::APP_STEP_SECONDS, function () use ($connection, $trigger, $fromPorts, $toPort): array {
-                $held = $this->heldWebhook($connection);
-                if ($held->isFailure()) {
-                    return ['held' => $held, 'written' => null];
-                }
-                ['url' => $url, 'on' => $on] = $held->getValue();
-                // A webhook whose app saved it after the wait ran out already names the new port, and its
-                // token is one Tabularr took back, so it is written again where it is.
-                $address = $on && self::calls($url, $trigger)
-                    ? self::onPort(self::baseOf($url), $fromPorts, $toPort) ?? ($this->unconfirmed->has($trigger->uid) ? self::baseOf($url) : null)
-                    : null;
-
-                return ['held' => $held, 'written' => $address === null ? null : $this->setUpTrigger($connection, $address)->log($this->resultHandler, __METHOD__)];
-            });
-            if ($step['held']->isFailure()) {
-                $left[] = sprintf('The webhook in %s was not moved. %s', $connection->name, ReaderMessage::of($step['held']));
+            if (array_any($jobs, static fn(SetupWebhookJob $job): bool => $job->connectionId === $connection->id)) {
                 continue;
             }
-            $written = $step['written'];
-            if ($written === null) {
-                $reachedNow[] = $connection->id;
-                continue;
-            }
-            if ($written->isFailure() && $written->getFailureReason() === MediaManagerWebhookSaveFailure::TestUnanswered) {
-                $heldApps[] = $connection->name;
-                continue;
-            }
-            if ($written->isFailure()) {
-                $left[] = sprintf('The webhook in %s was not moved. %s', $connection->name, ReaderMessage::of($written));
-                continue;
-            }
-            $moved[] = $written->getValue();
-            $reachedNow[] = $connection->id;
+            $jobs[] = new SetupWebhookJob($connection->id, $connection->name, SetupWebhookJob::RUNNING, '', $now);
         }
 
-        return Result::successWithArray(
-            ['moved' => $moved, 'left' => $left, 'held' => $heldApps, 'off' => array_values(array_unique($off)), 'reached' => array_values(array_unique($reachedNow))],
-            sprintf(
-                '%d webhooks moved to port %d, %d left, %d held by a test of the new port that got no answer, and %d of connections that are turned off.',
-                count($moved),
-                $toPort,
-                count($left),
-                count($heldApps),
-                count(array_unique($off)),
-            ),
-            LogLevel::Info,
-        );
+        return Result::successWithArray(['jobs' => $jobs, 'off' => array_values(array_unique($off))], sprintf('%d apps to ask.', count($jobs)), LogLevel::Debug);
+    }
+
+    /**
+     * Moves the webhook Setup added in one app to `$toPort` when it calls its trigger on one of
+     * `$fromPorts`, and leaves every other webhook as it is: one Setup did not add, one that calls
+     * another trigger, one turned off, and one on any other port. A webhook the app saved after the
+     * wait for it ran out, which {@see UnconfirmedWebhookSaves} marks, is written again where it is,
+     * because its token is one Tabularr took back. The host and the path stay, because the app reached
+     * Tabularr by them, and the app gets a new token, as for any new address, because it holds the
+     * only copy of the old one, which is then revoked.
+     *
+     * The state is {@see SetupWebhookJob::DONE} with the line that says where the webhook calls now,
+     * {@see SetupWebhookJob::UNCHANGED} when the app answered and holds no webhook on a former port,
+     * {@see SetupWebhookJob::HELD} when the app's own test of the new port got no answer, which a
+     * firewall that does not allow the port does, and {@see SetupWebhookJob::FAILED} with the reason
+     * when the app could not be asked or written to.
+     *
+     * @param list<int> $fromPorts the ports Tabularr served before
+     * @return array{state: string, line: string}
+     */
+    public function moveApp(string $connectionId, array $fromPorts, int $toPort): array
+    {
+        $connection = $this->connectionRegistry->getConnection($connectionId);
+        if ($connection === null || !$connection->enabled) {
+            return ['state' => SetupWebhookJob::FAILED, 'line' => sprintf('The webhook of the connection %s was not moved, because the connection is removed or turned off.', $connectionId)];
+        }
+        $found = $this->triggerRepository->findByConnectionKey($connection->id)->log($this->resultHandler, __METHOD__);
+        if ($found->isFailure()) {
+            return ['state' => SetupWebhookJob::FAILED, 'line' => sprintf('The webhook in %s was not moved. %s', $connection->name, ReaderMessage::of($found))];
+        }
+        $trigger = $found->getValue();
+        if ($trigger === null) {
+            return ['state' => SetupWebhookJob::UNCHANGED, 'line' => ''];
+        }
+
+        return $this->timeLimit->step(self::APP_STEP_SECONDS, function () use ($connection, $trigger, $fromPorts, $toPort): array {
+            $held = $this->heldWebhook($connection);
+            if ($held->isFailure()) {
+                return ['state' => SetupWebhookJob::FAILED, 'line' => sprintf('The webhook in %s was not moved. %s', $connection->name, ReaderMessage::of($held))];
+            }
+            ['url' => $url, 'on' => $on] = $held->getValue();
+            // A webhook whose app saved it after the wait ran out already names the new port, and its
+            // token is one Tabularr took back, so it is written again where it is.
+            $address = $on && self::calls($url, $trigger)
+                ? self::onPort(self::baseOf($url), $fromPorts, $toPort) ?? ($this->unconfirmed->has($trigger->uid) ? self::baseOf($url) : null)
+                : null;
+            if ($address === null) {
+                return ['state' => SetupWebhookJob::UNCHANGED, 'line' => ''];
+            }
+            $written = $this->setUpTrigger($connection, $address)->log($this->resultHandler, __METHOD__);
+            if ($written->isFailure() && $written->getFailureReason() === MediaManagerWebhookSaveFailure::TestUnanswered) {
+                return ['state' => SetupWebhookJob::HELD, 'line' => ''];
+            }
+            if ($written->isFailure()) {
+                return ['state' => SetupWebhookJob::FAILED, 'line' => sprintf('The webhook in %s was not moved. %s', $connection->name, ReaderMessage::of($written))];
+            }
+
+            return ['state' => SetupWebhookJob::DONE, 'line' => $written->getValue()];
+        });
     }
 
     /**
