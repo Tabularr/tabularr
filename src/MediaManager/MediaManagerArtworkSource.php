@@ -11,7 +11,7 @@ use App\ImageCache\ImageValidator;
 use App\Library\Models\ArtworkKind;
 
 /**
- * Fetches a title's art from a media manager, for the artwork proxy and the cover route.
+ * Fetches a title's art from a media manager, for the artwork proxy.
  *
  * {@see MediaManagerArtworkSources} maps each type in {@see types()} to its implementation.
  * One implementation may serve several types, so each call names the connection's type.
@@ -42,24 +42,5 @@ interface MediaManagerArtworkSource extends ConnectionPort
         ?ArtworkFetchDiagnostics $diagnostics = null,
         ?\Closure $outOfTime = null,
         ?ImageValidator $held = null,
-    ): ?CoverImage;
-
-    /**
-     * A cover file of a title by the name the cover route took, or null when none resolves.
-     *
-     * The app's own links name `{kind}.jpg`, such as `poster.jpg`, and a hand-written link
-     * may name any file the media manager stores.
-     *
-     * @param string $type See {@see fetchArt()}.
-     * @param array<string, mixed> $query The route's remaining query, forwarded upstream.
-     */
-    public function fetchCoverFile(
-        string $type,
-        string $baseUrl,
-        #[\SensitiveParameter]
-        string $apiKey,
-        string $coverId,
-        string $fileName,
-        array $query,
     ): ?CoverImage;
 }

@@ -864,6 +864,44 @@ final class MediaTableServiceTest extends TestCase
         ];
     }
 
+    /**
+     * A file with no title has no Sonarr or Radarr title either, so it shows no cover, and nothing builds
+     * the media manager's own `/MediaCover/` address, which named no version, any more.
+     */
+    public function testFileDetailWithoutATitleShowsNoCoverAndBuildsNoMediaCoverAddress(): void
+    {
+        $repo = self::createStub(MediaDetailRepository::class);
+        $repo->method('fetchMetadataProviderDetails')->willReturn(Result::successWithArray([], 'No metadata providers.'));
+        $repo->method('fetchDetailByMediaFileId')->willReturn(Result::successWithArray([
+            'id' => 12,
+            'file_path' => '/media/example/file.mkv',
+            'title_path' => '/media/example',
+            'media_title_id' => null,
+            'servarr_title_id' => 5,
+            'connection_id' => 3,
+        ], 'detail'));
+
+        $enricher = self::createStub(MediaRowEnricher::class);
+        $enricher->method('resolveMediaTypeFromPath')->willReturn('series');
+        $enricher->method('buildMediaManagerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
+        $enricher->method('buildMediaServerLink')->willReturn(['label' => '', 'type' => '', 'url' => '', 'available' => false]);
+        $taskCatalog = self::createStub(TaskCatalogRepository::class);
+        $taskCatalog->method('listLaunchableTasks')->willReturn(Result::successWithArray([], 'tasks'));
+
+        $result = $this->makeService(
+            self::createStub(MediaTableRepository::class),
+            mediaRowEnricher: $enricher,
+            taskCatalogRepository: $taskCatalog,
+            mediaDetailRepository: $repo,
+        )->fetchDetail(12);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $payload = $result->getValue();
+        self::assertSame(['', '', ''], [$payload['poster'] ?? null, $payload['banner'] ?? null, $payload['fanart'] ?? null]);
+        self::assertFalse(method_exists(MediaRowEnricher::class, 'buildCoverUrl'), 'The enricher still builds the /MediaCover/ address.');
+        self::assertFileDoesNotExist(__DIR__ . '/../../../../src/Web/Services/CoverProxyUrlBuilder.php', 'The builder of the /MediaCover/ address is still there.');
+    }
+
     #[DataProvider('jellyfinFamilyServices')]
     public function testFileDetailKeepsArtworkForAJellyfinFamilyOnlyTitle(MediaServerService $service): void
     {
