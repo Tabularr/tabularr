@@ -74,7 +74,7 @@ $filter = LibraryStatsFilterLinks::forDimension($dimension);
                                 : null;
                             ?>
                             <tr>
-                                <?php /* `title` on the cell, not only on the link: the column ellipsizes a
+                                <?php /* The tooltip on the cell, not only on the link: the column ellipsizes a
                                          long value, and a row whose label is plain text has no other way to
                                          show what was cut. */ ?>
                                 <td class="data-table__fill" data-tooltip="<?= ViewEscape::escape($label) ?>">

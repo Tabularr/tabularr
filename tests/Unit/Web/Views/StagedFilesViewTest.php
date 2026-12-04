@@ -181,8 +181,8 @@ final class StagedFilesViewTest extends TestCase
 
         $path = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
         self::assertMatchesRegularExpression(
-            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv">Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
-            . 'data-copy-text="' . preg_quote($path, '~') . '" title="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
+            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value>Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
+            . 'data-copy-text="' . preg_quote($path, '~') . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
             $html,
         );
         self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');

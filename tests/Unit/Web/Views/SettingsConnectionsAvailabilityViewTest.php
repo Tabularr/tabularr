@@ -38,7 +38,7 @@ final class SettingsConnectionsAvailabilityViewTest extends TestCase
     {
         $html = $this->renderRow(true, ['conn' => new ConnectionOutage('2026-10-11 14:32:05', 'Sonarr no longer serves API v3, the version this app uses.')]);
 
-        self::assertStringContainsString('data-connection-unavailable title="Sonarr no longer serves API v3, the version this app uses."><span', $html);
+        self::assertStringContainsString('data-connection-unavailable data-tooltip="Sonarr no longer serves API v3, the version this app uses."><span', $html);
     }
 
     public function testAConnectionTheMonitorHoldsAvailableShowsEnabled(): void

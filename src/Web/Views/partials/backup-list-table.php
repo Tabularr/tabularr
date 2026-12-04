@@ -103,8 +103,8 @@ foreach ($items as $item) {
         <tbody>
         <?php foreach ($items as $item): ?>
             <tr>
-                <td class="data-table__fill"<?= ValueTitle::attribute($item->backupName) ?>>
-                    <?= ViewEscape::escape($item->backupName) ?>
+                <td class="data-table__fill">
+                    <span<?= ValueTitle::attribute($item->backupName) ?>><?= ViewEscape::escape($item->backupName) ?></span>
                     <?php if (str_ends_with($item->backupPath, GzipFile::SUFFIX)): ?>
                         <?php // The size beside it is the compressed size, and the pill says so.
                               // Without it, a backup that reads as a quarter of the

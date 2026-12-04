@@ -82,7 +82,7 @@ final class SubtitlePreviewControllerTest extends TestCase
         $html = $this->controller()->preview($this->get(['source' => $this->externalKey('.idx'), 'layout' => 'split']))->getBody();
 
         self::assertStringContainsString('<div class="sp-tools">', $html);
-        self::assertStringContainsString('title="This subtitle has no file to download"', $html);
+        self::assertStringContainsString('data-tooltip="This subtitle has no file to download"', $html);
         self::assertStringNotContainsString('subtitle-preview.search', $html);
     }
 
@@ -102,7 +102,7 @@ final class SubtitlePreviewControllerTest extends TestCase
 
         self::assertStringContainsString('The preview cannot read VobSub subtitles, which are pictures.', $html);
         self::assertStringNotContainsString('sp-tools', $html);
-        self::assertStringContainsString('title="This subtitle has no file to download"', $html);
+        self::assertStringContainsString('data-tooltip="This subtitle has no file to download"', $html);
     }
 
     public function testASourceThatIsGoneRendersTheColumnWithAMessage(): void

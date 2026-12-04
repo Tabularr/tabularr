@@ -135,9 +135,9 @@ $providerLabel = ConnectionTypes::find($service)->label ?? $service;
                                 <?php foreach ($rows as $line): ?>
                                     <tr<?= $line['state'] === '' ? '' : ' class="is-' . ViewEscape::escape($line['state']) . '"' ?>><th scope="row"><?= ViewEscape::escape($line['signal']) ?></th>
                                         <?php $cut = !ReviewMatchDetails::wraps($line['signal']); ?>
-                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['title']) : '' ?>><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
+                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"<?= $cut ? ValueTitle::attribute($line['candidate']) : '' ?>><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
+                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                                         <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                                     </tr>

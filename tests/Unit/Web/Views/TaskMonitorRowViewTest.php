@@ -172,8 +172,8 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('title="Show.S01E03.eng.srt → Show.S01E03.en.srt"', $html);
 
         self::assertStringContainsString('data-action="task-monitor.toggle-files"', $html);
-        self::assertMatchesRegularExpression('~title="Preview the original: Show.S01E03.eng.srt"[^>]*>.*Before <span class="tmr-files-state">Original, in trash</span>~s', $html);
-        self::assertMatchesRegularExpression('~title="Preview the new file: Show.S01E03.en.srt"[^>]*>.*After <span class="tmr-files-state">Current file</span>~s', $html);
+        self::assertMatchesRegularExpression('~data-tooltip="Preview the original: Show.S01E03.eng.srt"[^>]*>.*Before <span class="tmr-files-state">Original, in trash</span>~s', $html);
+        self::assertMatchesRegularExpression('~data-tooltip="Preview the new file: Show.S01E03.en.srt"[^>]*>.*After <span class="tmr-files-state">Current file</span>~s', $html);
         self::assertStringContainsString('data-action="preview.open-trashed-version" data-file-id="201"', $html);
         self::assertStringContainsString('data-action="preview.open" data-file-id="202"', $html);
         self::assertStringContainsString('<span class="tmr-files-count">2</span>', $html);
@@ -444,7 +444,7 @@ final class TaskMonitorRowViewTest extends TestCase
         $html = $this->render($row);
 
         self::assertSame(2, substr_count($html, 'hx-get="/partials/files/701/compare/702" hx-target="#task-monitor-stack-anchor" hx-swap="innerHTML"'), 'An icon button and a Files menu item.');
-        self::assertMatchesRegularExpression('~title="Compare before and after"\s+aria-label="Compare before and after"~', $html);
+        self::assertMatchesRegularExpression('~data-tooltip="Compare before and after"\s+aria-label="Compare before and after"~', $html);
         self::assertMatchesRegularExpression('~<div class="menu-sep" role="separator"></div>\s*<button class="menu-item" type="button" role="menuitem" hx-get="/partials/files/701/compare/702"[^>]*>\s*<i class="fa-solid fa-code-compare tmr-files-icon"~', $html);
         self::assertStringContainsString('Compare Before and After', $html);
 
@@ -541,7 +541,7 @@ final class TaskMonitorRowViewTest extends TestCase
         ]);
         self::assertStringContainsString('<div class="tmr-result tmr-result--changed">Removed 2 subtitle tracks</div>', $changed);
         self::assertStringContainsString('<span class="tmr-detail-label">Removed</span>', $changed);
-        self::assertStringContainsString('<span class="badge badge--danger badge--wrap" title="Track 4 · ASS">Portuguese (Brazil)</span>', $changed);
+        self::assertStringContainsString('<span class="badge badge--danger badge--wrap" data-tooltip="Track 4 · ASS">Portuguese (Brazil)</span>', $changed);
         self::assertStringContainsString('<span class="badge badge--danger badge--wrap">Arabic</span>', $changed);
         self::assertStringContainsString('<span class="badge badge--muted badge--wrap">Track 5</span>', $changed);
         self::assertStringContainsString('<span class="badge badge--wrap">English</span>', $changed);
@@ -568,7 +568,7 @@ final class TaskMonitorRowViewTest extends TestCase
             'report_json' => json_encode(['v' => 1, 'summary' => 'Renamed', 'details' => [['kind' => 'tags', 'label' => 'Sidecars', 'items' => [['text' => $sidecar, 'title' => 'From old.en.forced.srt']], 'tone' => 'changed']]], JSON_THROW_ON_ERROR),
         ], ['category' => 'rename']);
 
-        self::assertStringContainsString('<span class="badge badge--info badge--wrap" title="From old.en.forced.srt">' . $sidecar . '</span>', $row);
+        self::assertStringContainsString('<span class="badge badge--info badge--wrap" data-tooltip="From old.en.forced.srt">' . $sidecar . '</span>', $row);
     }
 
     /** The queued row of the file in flight reads Processing, and every other queued row reads Queued. */

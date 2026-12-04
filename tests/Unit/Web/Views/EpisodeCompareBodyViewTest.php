@@ -110,8 +110,8 @@ final class EpisodeCompareBodyViewTest extends TestCase
         $html = $this->render([new EpisodeCompareRow(1, 'S01E01', $name, '', '', '', '', EpisodeMatchState::Sure, ['Name', 'Air Date', 'Runtime'], EpisodeOrderFit::Same, [['value' => 'auto', 'label' => 'Automatic']], 'auto')]);
         $whole = htmlspecialchars('S01E01 ' . $name, ENT_QUOTES);
 
-        self::assertStringContainsString('<td class="data-table__main eo-name" title="' . $whole . '"><span class="eo-clip"><span class="eo-number">S01E01</span> ' . htmlspecialchars($name, ENT_QUOTES) . '</span></td>', $html);
-        self::assertStringContainsString('<td class="data-table__muted eo-proofs" data-label="Proofs" title="Name, Air Date, Runtime"><span class="eo-clip">Name, Air Date, Runtime</span></td>', $html);
+        self::assertStringContainsString('<td class="data-table__main eo-name" title="' . $whole . '" data-title-value><span class="eo-clip"><span class="eo-number">S01E01</span> ' . htmlspecialchars($name, ENT_QUOTES) . '</span></td>', $html);
+        self::assertStringContainsString('<td class="data-table__muted eo-proofs" data-label="Proofs" title="Name, Air Date, Runtime" data-title-value><span class="eo-clip">Name, Air Date, Runtime</span></td>', $html);
 
         $bare = $this->render([$this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same), $this->row(EpisodeMatchState::Sure, EpisodeOrderFit::Same, proofs: ['Name'])]);
         self::assertSame(1, substr_count($bare, 'eo-proofs" data-label="Proofs" title='), 'A row with no proofs has nothing to clip and no tooltip.');

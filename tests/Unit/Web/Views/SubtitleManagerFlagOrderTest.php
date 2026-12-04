@@ -38,7 +38,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
         ], array_map(static fn(string $class): string => trim((string) preg_replace('/\s+/', ' ', $class)), $glyphs));
 
         $titles = [];
-        foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "is-on")]/@title') ?: [] as $title) {
+        foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "is-on")]/@data-tooltip') ?: [] as $title) {
             $titles[] = $title->nodeValue;
         }
         self::assertSame(['Forced', 'Default', 'Hearing impaired, read from the track title', TrackFlag::Commentary->title()], $titles);
@@ -50,7 +50,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
 
         $states = [];
         foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "sm-flag")]') ?: [] as $flag) {
-            $states[] = $flag instanceof \DOMElement && str_contains($flag->getAttribute('class'), 'is-on') ? $flag->getAttribute('title') : 'off';
+            $states[] = $flag instanceof \DOMElement && str_contains($flag->getAttribute('class'), 'is-on') ? $flag->getAttribute('data-tooltip') : 'off';
         }
         self::assertSame(['off', 'Default', 'off', 'off'], $states);
     }

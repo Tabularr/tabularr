@@ -126,7 +126,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         self::assertStringContainsString('<span class="btn-count-badge topbar-alert-num">1,284</span>', $html);
         self::assertStringNotContainsString('hidden', $this->element($html, 'topbar-alert-staged'));
         self::assertStringContainsString('aria-label="Metadata Matches, 1,284 titles wait under Title Matching"', $this->element($html, 'topbar-alert-review-matches'));
-        self::assertStringContainsString('title="Metadata Matches, 1,284 titles wait under Title Matching"', $this->element($html, 'topbar-alert-review-matches'), 'The tooltip is the name the overview gives, which says where the count waits, so a reader does not hear it again as a description.');
+        self::assertStringContainsString('data-tooltip="Metadata Matches, 1,284 titles wait under Title Matching"', $this->element($html, 'topbar-alert-review-matches'), 'The tooltip is the name the overview gives, which says where the count waits, so a reader does not hear it again as a description.');
         self::assertStringContainsString('aria-label="3 active tasks"', $this->element($html, 'topbar-task-count'));
         self::assertStringNotContainsString('hidden', $this->element($html, 'topbar-task-count'));
     }
@@ -152,7 +152,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
 
         self::assertStringContainsString('<span class="btn-count-badge topbar-pages-num">1,296</span>', $html);
         self::assertStringContainsString('aria-label="Pages: Staged Files, 12 waiting; Metadata Matches, 1,284 titles wait under Title Matching"', $button);
-        self::assertStringContainsString("title=\"Pages\nStaged Files, 12 waiting\nMetadata Matches, 1,284 titles wait under Title Matching\"", $button);
+        self::assertStringContainsString("data-tooltip=\"Pages\nStaged Files, 12 waiting\nMetadata Matches, 1,284 titles wait under Title Matching\"", $button);
         self::assertStringContainsString('aria-haspopup="menu"', $button);
         self::assertStringContainsString('aria-controls="topbar-pages-menu"', $button);
         self::assertSame(1, preg_match('#id="topbar-pages-toggle"[^>]*>\s*<i class="fa-solid fa-flag" aria-hidden="true"></i>#', $html), 'The Pages button shows the flag.');
@@ -408,6 +408,6 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         $html = $this->renderLayout(null);
 
         self::assertStringContainsString('<span class="topbar-btn-label">Tasks</span>', $html);
-        self::assertStringContainsString('title="Task Dashboard"', $html);
+        self::assertStringContainsString('data-tooltip="Task Dashboard"', $html);
     }
 }

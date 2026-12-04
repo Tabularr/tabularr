@@ -204,7 +204,7 @@ $matchingSettings = OptionName::html('Movie Matching') . ' and ' . OptionName::h
                         ['data-action-change' => 'review-matches.details', 'data-on-mount' => 'review-matches.details-mount', 'aria-label' => 'Details for every title'],
                         'Details',
                         small: true,
-                        label: ['title' => 'What each candidate was scored on'],
+                        label: ['data-tooltip' => 'What each candidate was scored on'],
                     ) ?>
                 <?php endif; ?>
             </div>

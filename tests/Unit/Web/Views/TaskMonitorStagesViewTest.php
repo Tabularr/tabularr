@@ -141,7 +141,7 @@ final class TaskMonitorStagesViewTest extends TestCase
             new Stage('plex', 'Plex', StageState::Pending),
         ]));
 
-        self::assertStringContainsString('data-stage-detail title="Bewitched (1964)">Bewitched (1964)</span>', $html);
+        self::assertStringContainsString('data-stage-detail title="Bewitched (1964)" data-title-value>Bewitched (1964)</span>', $html);
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count>10,719 / 10,829</span>', $html);
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count></span>', $html);
     }
@@ -158,7 +158,7 @@ final class TaskMonitorStagesViewTest extends TestCase
             new Stage('plex', 'Plex', StageState::Done, null, null, '', 24_000, '71 titles, 3,707 files'),
         ]));
 
-        self::assertSame(2, substr_count($html, 'data-stage-detail title="done">done</span>'));
+        self::assertSame(2, substr_count($html, 'data-stage-detail title="done" data-title-value>done</span>'));
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count>138,229 / 138,229</span>', $html);
         self::assertStringContainsString('<span class="tms-stage-count" data-stage-count>71 titles, 3,707 files</span>', $html);
         self::assertStringNotContainsString('files · done', $html);
@@ -171,7 +171,7 @@ final class TaskMonitorStagesViewTest extends TestCase
             new Stage('plex', 'Plex', StageState::Done, null, null, 'pass 2 of 2: music', 24_000, '1,341 titles, 4,950 files'),
         ]));
 
-        self::assertStringContainsString('data-stage-detail title="pass 2 of 2: music · done">pass 2 of 2: music · done</span>', $html);
+        self::assertStringContainsString('data-stage-detail title="pass 2 of 2: music · done" data-title-value>pass 2 of 2: music · done</span>', $html);
         self::assertStringContainsString('data-stage-count>1,341 titles, 4,950 files</span>', $html);
     }
 
@@ -193,8 +193,8 @@ final class TaskMonitorStagesViewTest extends TestCase
             new Stage('plex', 'Plex', StageState::Skipped),
         ]));
 
-        self::assertStringContainsString('title="done">done', $html);
-        self::assertStringContainsString('title="nothing to do">nothing to do', $html);
+        self::assertStringContainsString('title="done" data-title-value>done', $html);
+        self::assertStringContainsString('title="nothing to do" data-title-value>nothing to do', $html);
         self::assertStringNotContainsString(
             'tms-stage-icon ' . Icon::BusySpinner->classes() . ' fa-spin',
             $html,

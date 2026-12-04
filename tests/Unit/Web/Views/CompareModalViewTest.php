@@ -28,7 +28,7 @@ final class CompareModalViewTest extends TestCase
         self::assertStringContainsString('data-action="diff-view.show-all">Show All</button>', $html);
 
         self::assertStringContainsString('<h2 class="modal-title" id="compare-modal-title">Compare</h2>', $html);
-        self::assertMatchesRegularExpression('~<span class="compare-files__side">Before <span class="badge[^"]*">v1</span></span>\s*<span class="compare-files__name" title="Episode.en.srt">Episode.en.srt</span>\s*<span class="compare-files__meta"><span>In trash</span><span>71 KB</span><span>2026-11-01</span></span>~', $html);
+        self::assertMatchesRegularExpression('~<span class="compare-files__side">Before <span class="badge[^"]*">v1</span></span>\s*<span class="compare-files__name" title="Episode.en.srt" data-title-value>Episode.en.srt</span>\s*<span class="compare-files__meta"><span>In trash</span><span>71 KB</span><span>2026-11-01</span></span>~', $html);
         self::assertStringContainsString('<span>Current file</span><span>70 KB</span><span>Clean Subtitle Files</span><span>2026-11-03</span>', $html, 'The After names the task that made it.');
         self::assertStringContainsString('data-on-mount="diff-view.mount" data-diff-mount="subtitle-compare"', $html);
         self::assertStringContainsString('<div class="compare-scroll">', $html);
@@ -63,8 +63,8 @@ final class CompareModalViewTest extends TestCase
             'scopePath' => '/library/Show/Episode.en.srt',
         ]);
 
-        self::assertMatchesRegularExpression('~<span class="history-v-result">Changed</span>\s*<button type="button" class="btn btn--xs btn--quiet" title="Compare v2 with v3" hx-get="/partials/files/2/compare/3" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>Compare</span></button>~', $html);
-        self::assertMatchesRegularExpression('~<span class="history-v-actions">\s*<button type="button" class="btn btn--xs btn--quiet" title="Compare v1 with v2" hx-get="/partials/files/1/compare/2"~', $html);
+        self::assertMatchesRegularExpression('~<span class="history-v-result">Changed</span>\s*<button type="button" class="btn btn--xs btn--quiet" data-tooltip="Compare v2 with v3" hx-get="/partials/files/2/compare/3" hx-target="#task-log-modal-anchor" hx-swap="innerHTML"><i class="fa-solid fa-code-compare" aria-hidden="true"></i><span>Compare</span></button>~', $html);
+        self::assertMatchesRegularExpression('~<span class="history-v-actions">\s*<button type="button" class="btn btn--xs btn--quiet" data-tooltip="Compare v1 with v2" hx-get="/partials/files/1/compare/2"~', $html);
         self::assertSame(2, substr_count($html, '<span>Compare</span>'));
     }
 

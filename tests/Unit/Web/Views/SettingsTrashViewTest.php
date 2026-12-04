@@ -59,7 +59,7 @@ final class SettingsTrashViewTest extends TestCase
         ]);
         self::assertSame(2, substr_count($html, 'data-trash-select="'));
         self::assertSame(1, substr_count($html, 'class="row-select-cb" disabled'), 'A removed row keeps a grayed box.');
-        self::assertStringContainsString('title="This file is no longer in the trash"', $html);
+        self::assertStringContainsString('data-tooltip="This file is no longer in the trash"', $html);
         self::assertSame(4, substr_count($html, 'data-trash-column="checkboxes" hidden'));
         self::assertStringContainsString('class="row-select-cb-master" data-trash-select-all', $html);
         self::assertStringContainsString('class="row-select-cb"', $html);
@@ -72,7 +72,7 @@ final class SettingsTrashViewTest extends TestCase
         $html = $this->renderPage();
         self::assertStringNotContainsString('data-trash-ready', $html);
         self::assertStringNotContainsString('Configure a trash directory first', $html);
-        self::assertStringContainsString('title="Counting matching files"', $html);
+        self::assertStringContainsString('data-tooltip="Counting matching files"', $html);
         self::assertStringContainsString('placeholder="Inside each library"', $html);
     }
 
@@ -188,8 +188,8 @@ final class SettingsTrashViewTest extends TestCase
     {
         $html = $this->renderTable([$this->entry('ep.mkv', filePath: '/library/Show/ep.mkv')]);
 
-        self::assertStringContainsString('title="/library/Show" dir="ltr">/library/Show</span>', $html);
-        self::assertMatchesRegularExpression('~title="/library/Show/ep\.mkv"><span class="data-table__cut"><span class="data-table__cut-tail">ep\.mkv</span>~', $html);
+        self::assertStringContainsString('title="/library/Show" data-title-value dir="ltr">/library/Show</span>', $html);
+        self::assertMatchesRegularExpression('~title="/library/Show/ep\.mkv" data-title-value><span class="data-table__cut"><span class="data-table__cut-tail">ep\.mkv</span>~', $html);
     }
 
     /** A row whose task or role this version does not know reads in words, never as the stored key. */
@@ -307,7 +307,7 @@ final class SettingsTrashViewTest extends TestCase
         ]);
 
         self::assertStringContainsString('Forgotten', $html);
-        self::assertStringContainsString('title="Forgotten while its trash folder was not reachable"', $html);
+        self::assertStringContainsString('data-tooltip="Forgotten while its trash folder was not reachable"', $html);
     }
 
     /** State 4: marked removed, with the date and the reason in plain words. */
@@ -318,7 +318,7 @@ final class SettingsTrashViewTest extends TestCase
         ]);
 
         self::assertStringContainsString('Expired', $html);
-        self::assertStringContainsString('title="Retention cleanup"', $html);
+        self::assertStringContainsString('data-tooltip="Retention cleanup"', $html);
         self::assertMatchesRegularExpression('~<td class="data-table__fit data-table__muted" data-label="Trashed">\s*<span class="data-table__line">.*?</span>\s*<span class="trash-status">\s*<span class="trash-removal">~', $html);
         self::assertStringContainsString('2026-08-20', $html);
         self::assertStringNotContainsString('hx-post="/ui/files/42/restore"', $html);
@@ -369,7 +369,7 @@ final class SettingsTrashViewTest extends TestCase
         ]);
 
         self::assertStringContainsString('Restored', $html);
-        self::assertStringContainsString('title="Put back in the library"', $html);
+        self::assertStringContainsString('data-tooltip="Put back in the library"', $html);
     }
 
     public function testACopyRemovedOutsideTheAppSaysSoRatherThanBlamingRetention(): void
@@ -378,7 +378,7 @@ final class SettingsTrashViewTest extends TestCase
             $this->entry('handswept.mkv', removedAt: '2026-08-20 09:00:00', removedReason: TrashRemovalReason::MISSING),
         ]);
 
-        self::assertStringContainsString('title="Removed outside Tabularr"', $html);
+        self::assertStringContainsString('data-tooltip="Removed outside Tabularr"', $html);
         self::assertStringNotContainsString('Retention cleanup', $html);
     }
 
@@ -436,9 +436,9 @@ final class SettingsTrashViewTest extends TestCase
             $this->entry('emptied.mkv', removedAt: '2026-08-20 09:00:00', removedReason: TrashRemovalReason::EMPTIED),
         ]);
 
-        self::assertStringContainsString('class="badge badge--muted" title=', $html);
+        self::assertStringContainsString('class="badge badge--muted" data-tooltip=', $html);
         self::assertStringContainsString('>Deleted</span>', $html);
-        self::assertStringContainsString('title="Emptied from settings"', $html);
+        self::assertStringContainsString('data-tooltip="Emptied from settings"', $html);
         self::assertStringNotContainsString('No longer restorable', $html);
     }
 

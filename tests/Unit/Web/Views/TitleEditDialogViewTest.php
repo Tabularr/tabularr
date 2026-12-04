@@ -157,7 +157,7 @@ final class TitleEditDialogViewTest extends TestCase
         foreach (['//button[@data-title-edit-move]', '//button[@data-title-edit-delete]'] as $query) {
             $button = $this->element($xpath, $query);
             self::assertTrue($button->hasAttribute('disabled'), $query);
-            self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $button->getAttribute('title'));
+            self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $button->getAttribute('data-tooltip'));
         }
         self::assertFalse($this->control($xpath, 'monitored')->hasAttribute('disabled'));
     }

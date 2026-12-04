@@ -103,8 +103,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         $needs = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Needs->value, providers: self::PROVIDERS), [$row(5, EpisodeOrderGroup::Needs)], ['needs' => 1]);
         $fits = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Fits->value, providers: self::PROVIDERS), [$row(6, EpisodeOrderGroup::Fits)], ['fits' => 1]);
 
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" title="List these files under Waiting for Episode Matching"', $needs);
-        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" title="List these files under Wrong Episodes"', $fits);
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong-waiting&amp;title=5" data-tooltip="List these files under Waiting for Episode Matching"', $needs);
+        self::assertStringContainsString('href="/metadata-matches/servers?view=wrong&amp;title=6" data-tooltip="List these files under Wrong Episodes"', $fits);
     }
 
     /**
@@ -145,8 +145,8 @@ final class ReviewMatchesContentViewTest extends TestCase
 
         $html = $this->renderOrders(new ReviewMatchesQuery(ReviewMatchesQuery::ORDERS, group: EpisodeOrderGroup::Switch->value, providers: self::PROVIDERS), [$row], ['switch' => 1]);
 
-        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/7" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 7" title="Opens TMDB 7 in a new tab">TMDB</a>', $html);
-        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" title="Opens TVDB 312964 in a new tab">TVDB</a>', $html);
+        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/7" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 7" data-tooltip="Opens TMDB 7 in a new tab">TMDB</a>', $html);
+        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/312964" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 312964" data-tooltip="Opens TVDB 312964 in a new tab">TVDB</a>', $html);
     }
 
     /**
@@ -538,7 +538,8 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertStringContainsString('<table class="pm-details pm-comparison pm-comparison--three pm-details-only">', $html);
         self::assertSame(2, substr_count($html, '<col class="pm-details-col--mark">'), 'A gap stands between each two sides.');
         self::assertMatchesRegularExpression('~<tr><th scope="row">Title</th>\s*<td class="pm-details-side">\s*Heat\s*</td>\s*<td class="pm-details-gap" aria-hidden="true"></td>~', $html);
-        self::assertStringContainsString('<td class="pm-details-side is-same pm-details-cut" title="1h 40m, the median of its episodes">', $html);
+        self::assertStringContainsString('<td class="pm-details-side is-same pm-details-cut">', $html);
+        self::assertStringContainsString('<span title="1h 40m, the median of its episodes" data-title-value>1h 40m, the median of its episodes</span>', $html);
     }
 
     /**
@@ -595,7 +596,7 @@ final class ReviewMatchesContentViewTest extends TestCase
         $html = $this->render(new ReviewMatchesQuery(providers: self::PROVIDERS), [$row], 1);
 
         self::assertSame(1, preg_match('~<p class="pm-row-facts">(.*?)</p>~s', $html, $facts));
-        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" title="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
+        self::assertSame(2, preg_match_all('~<span><a class="pm-link" href="[^"]+" target="_blank" rel="noreferrer noopener" aria-label="Open [^"]+" data-tooltip="Opens [^"]+">[^<]+</a> [^<]+</span>~', $facts[1] ?? ''), 'Each link sits in a span of its own, which takes the dot.');
         self::assertSame(0, preg_match('~(?<!<span>)<a ~', $facts[1] ?? ''), 'No link is itself an item of the row, because the dot would be part of it.');
     }
 

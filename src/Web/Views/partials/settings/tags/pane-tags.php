@@ -289,7 +289,7 @@ $menuData = static function (TagViewTagRow $row, ?UiPreset $workspace): array {
                                         : sprintf('%s now names tag %s “%s”. This link sends and pulls nothing until you keep it or link another app tag in the tag editor.', $link->connectionName, $link->remoteKey, $link->appName); ?>
                                     <span class="ttag-app-link ttag-app-link--held" data-tooltip="<?= ViewEscape::escape($heldNote) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><span class="ttag-app-link-held" role="img" aria-label="<?= ViewEscape::escape($heldNote) ?>"><?= Icon::StatusWarning->html() ?></span></span>
                                 <?php else: ?>
-                                    <span class="ttag-app-link"<?= ValueTitle::attribute($link->connectionName . ': ' . $link->remoteName) ?>><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><?= $direction($link->direction) ?></span>
+                                    <span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($link->connectionName . ': ' . $link->remoteName) ?>"><?= ServiceMark::html($link->connectionType, 'sm') ?><span class="ttag-app-link-name"><?= ViewEscape::escape($link->remoteName) ?></span><?= $direction($link->direction) ?></span>
                                 <?php endif; ?>
                             <?php endforeach; ?>
                             <?php if (count($row->links) > $linksShown): ?>

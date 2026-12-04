@@ -100,8 +100,8 @@ foreach ($table->rows as $row) {
             </thead>
             <tbody>
             <?php foreach ($table->rows as $row): ?>
-                <tr data-file-id="<?= (int) $row['id'] ?>" data-file-kind="<?= ViewEscape::escape($row['kind']) ?>" data-action="media-panel.open-file"<?= ValueTitle::attribute($row['path']) ?>>
-                    <td class="data-table__name media-detail__name"><span class="copy-slot"><button type="button" class="media-detail__file-open"<?= ValueTitle::attribute($row['name']) ?>><?= MiddleCut::html($row['name']) ?></button><button type="button" class="copy-slot__button" data-action="clipboard.copy"
+                <tr data-file-id="<?= (int) $row['id'] ?>" data-file-kind="<?= ViewEscape::escape($row['kind']) ?>" data-action="media-panel.open-file">
+                    <td class="data-table__name media-detail__name"><span class="copy-slot"><button type="button" class="media-detail__file-open"<?= ValueTitle::attribute($row['path']) ?>><?= MiddleCut::html($row['name']) ?></button><button type="button" class="copy-slot__button" data-action="clipboard.copy"
                             data-copy-text="<?= ViewEscape::escape($row['path']) ?>" data-tooltip="Copy the full path" aria-label="Copy the full path"><?= Icon::CopyOutline->html() ?></button></span></td>
                     <?php foreach ($table->columns as $column): ?>
                         <?php

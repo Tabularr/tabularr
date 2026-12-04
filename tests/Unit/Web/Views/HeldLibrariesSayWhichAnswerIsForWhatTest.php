@@ -41,8 +41,8 @@ final class HeldLibrariesSayWhichAnswerIsForWhatTest extends TestCase
             'heldTarget'  => '#health',
         ]);
 
-        self::assertStringContainsString('title="' . htmlspecialchars('Press ' . self::KEEP_WHEN . '.', ENT_QUOTES) . '"', $html);
-        self::assertStringContainsString('title="Press ' . self::REMOVE_WHEN . '."', $html);
+        self::assertStringContainsString('data-tooltip="' . htmlspecialchars('Press ' . self::KEEP_WHEN . '.', ENT_QUOTES) . '"', $html);
+        self::assertStringContainsString('data-tooltip="Press ' . self::REMOVE_WHEN . '."', $html);
     }
 
     public function testRestoreCompleteSaysWhichAnswerIsForWhat(): void

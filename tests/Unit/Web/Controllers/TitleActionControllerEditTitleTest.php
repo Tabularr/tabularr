@@ -172,7 +172,7 @@ final class TitleActionControllerEditTitleTest extends TestCase
 
         $body = $this->controller()->editDialogPartial($this->dialogRequest(self::TITLE, self::SONARR))->getBody();
 
-        $refused = ' disabled title="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"';
+        $refused = ' disabled data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"';
         self::assertStringContainsString('data-title-edit-move' . $refused, $body);
         self::assertStringContainsString('data-title-edit-delete' . $refused, $body);
         self::assertStringContainsString('Library Access is read only, so Move Title and Delete Title are off.', $body);

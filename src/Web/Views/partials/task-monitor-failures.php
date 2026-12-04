@@ -51,9 +51,9 @@ $moreCauses = max(0, count($failureGroups) - count($shownGroups));
                 $reason = TaskMessageText::forDisplay($group['reason']);
                 $reason = $reason !== '' ? $reason : 'Failed';
                 ?>
-                <button type="button" class="tm-failure-cause" data-action="task-monitor.set-tab" data-tab="failed" data-tooltip="Show the failed files">
+                <button type="button" class="tm-failure-cause" data-action="task-monitor.set-tab" data-tab="failed">
                     <span class="tm-failure-reason"<?= ValueTitle::attribute($reason) ?>><?= ViewEscape::escape($reason) ?></span>
-                    <span class="tm-failure-count"><?= ViewEscape::escape(CountFormatter::withNoun($group['count'], 'file', 'files')) ?></span>
+                    <span class="tm-failure-count" data-tooltip="Show the failed files"><?= ViewEscape::escape(CountFormatter::withNoun($group['count'], 'file', 'files')) ?></span>
                     <?php if ($group['folder'] !== ''): ?>
                         <span class="tm-failure-folder"<?= ValueTitle::attribute($group['folder']) ?>><?= ViewEscape::escape($group['folder']) ?></span>
                     <?php endif; ?>

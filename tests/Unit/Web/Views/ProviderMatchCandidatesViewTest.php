@@ -29,9 +29,9 @@ final class ProviderMatchCandidatesViewTest extends TestCase
     {
         $html = $this->candidates([self::candidate('949', 'Heat'), self::candidate('950', 'A Much Longer Name of a Film')]);
 
-        self::assertSame(2, preg_match_all('~</div>\s*<b class="pm-score" title="The match score">Score 80%</b>~', $html), 'The score follows the summary, not the name.');
+        self::assertSame(2, preg_match_all('~</div>\s*<b class="pm-score" data-tooltip="The match score">Score 80%</b>~', $html), 'The score follows the summary, not the name.');
         self::assertStringNotContainsString('<div class="pm-candidate-head">', $html);
-        self::assertSame(2, preg_match_all('~<b class="pm-score" title="The match score">Score 80%</b>\s*<button type="button" class="pm-candidate-toggle"~', $html), 'The score stands beside the chevron and Confirm, in the same row.');
+        self::assertSame(2, preg_match_all('~<b class="pm-score" data-tooltip="The match score">Score 80%</b>\s*<button type="button" class="pm-candidate-toggle"~', $html), 'The score stands beside the chevron and Confirm, in the same row.');
     }
 
     /**

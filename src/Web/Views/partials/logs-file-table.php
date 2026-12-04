@@ -47,8 +47,8 @@ $currentOrigin = null;
         </tr>
     <?php endif; ?>
     <tr>
-        <td class="data-table__fill"<?= ValueTitle::attribute($row['name']) ?>>
-            <?= ViewEscape::escape($row['name']) ?>
+        <td class="data-table__fill">
+            <span<?= ValueTitle::attribute($row['name']) ?>><?= ViewEscape::escape($row['name']) ?></span>
             <?php if ($row['isCompressed']): ?>
                 <?= Badge::html('gz', BadgeTone::Muted, attributes: ['data-tooltip' => 'Compressed archive']) ?>
             <?php elseif ($row['isArchive']): ?>

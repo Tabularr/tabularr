@@ -222,7 +222,7 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertStringContainsString('3 files failed', $html);
         self::assertStringContainsString('hx-vals=\'{"failed":"1"}\'', $html);
         self::assertStringContainsString('Retry Failed 3', $html);
-        self::assertMatchesRegularExpression('~Permission denied</span>\s*<span class="tm-failure-count">2 files</span>\s*<span class="tm-failure-folder" title="/tv/Show/Season 01">~', $html);
+        self::assertMatchesRegularExpression('~Permission denied</span>\s*<span class="tm-failure-count" data-tooltip="Show the failed files">2 files</span>\s*<span class="tm-failure-folder" title="/tv/Show/Season 01" data-title-value>~', $html);
 
         $clean = $this->render(
             $this->createJob(scopeFileCount: 5, total: 5, evaluated: 5),
@@ -271,7 +271,7 @@ final class TaskMonitorFilesViewTest extends TestCase
             'startedAtIso' => '',
         ]);
 
-        self::assertSame(2, preg_match_all('~<button\b[^>]*disabled title="Library Access is read only"[^>]*hx-post="/ui/tasks/42/retry"~', $html));
+        self::assertSame(2, preg_match_all('~<button\b[^>]*disabled data-tooltip="Library Access is read only"[^>]*hx-post="/ui/tasks/42/retry"~', $html));
     }
 
     /** A cause reads without its log level, time and component tags, as the Task dashboard's rows do. */
@@ -286,8 +286,8 @@ final class TaskMonitorFilesViewTest extends TestCase
             ],
         );
 
-        self::assertStringContainsString('<span class="tm-failure-reason" title="Command timed out after 10s">Command timed out after 10s</span>', $html);
-        self::assertStringContainsString('<span class="tm-failure-reason" title="Failed">Failed</span>', $html);
+        self::assertStringContainsString('<span class="tm-failure-reason" title="Command timed out after 10s" data-title-value>Command timed out after 10s</span>', $html);
+        self::assertStringContainsString('<span class="tm-failure-reason" title="Failed" data-title-value>Failed</span>', $html);
         self::assertStringNotContainsString('[MkvToolNix]', $html);
     }
 

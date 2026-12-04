@@ -36,7 +36,7 @@ final class SettingsLibrariesMonitoringViewTest extends TestCase
         self::assertSame(0, $this->nodeCount($xpath, '//*[@id="path-inotify-detail"]//*[contains(@class, "callout--warning")]'));
         self::assertSame(
             'File changes under this path start a scan of the changed title folder.',
-            $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Live"]/@title)'),
+            $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Live"]/@data-tooltip)'),
         );
 
         $note = $this->shareNote($xpath);
@@ -111,7 +111,7 @@ final class SettingsLibrariesMonitoringViewTest extends TestCase
         $expected = 'Filesystem monitoring is inactive on this server: ' . $capability->unsupportedReason() . '.';
 
         self::assertSame($expected, $this->noticeText($xpath));
-        self::assertSame($expected, $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Inactive"]/@title)'));
+        self::assertSame($expected, $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Inactive"]/@data-tooltip)'));
         self::assertSame(0, $this->nodeCount($xpath, '//input[@id="path-inotify-enabled"]/@disabled'));
         self::assertSame(1, $this->nodeCount($xpath, '//span[contains(@class, "badge--muted") and normalize-space()="Inactive"]'));
 
@@ -146,7 +146,7 @@ final class SettingsLibrariesMonitoringViewTest extends TestCase
         $expected = 'Filesystem monitoring is inactive on this server: ' . $reason;
 
         self::assertSame($expected, $this->noticeText($xpath));
-        self::assertSame($expected, $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Inactive"]/@title)'));
+        self::assertSame($expected, $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Inactive"]/@data-tooltip)'));
         self::assertSame(0, $this->nodeCount($xpath, '//*[@id="path-inotify-detail"]//script'));
     }
 
@@ -156,7 +156,7 @@ final class SettingsLibrariesMonitoringViewTest extends TestCase
         $expected = 'Filesystem monitoring is inactive on this server.';
 
         self::assertSame($expected, $this->noticeText($xpath));
-        self::assertSame($expected, $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Inactive"]/@title)'));
+        self::assertSame($expected, $xpath->evaluate('string(//span[contains(@class, "badge") and normalize-space()="Inactive"]/@data-tooltip)'));
     }
 
     private function capability(HostPlatform $platform, bool $supported): WatcherCapability

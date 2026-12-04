@@ -155,7 +155,7 @@ final class SettingsKeyboardControllerTest extends TestCase
             self::assertStringContainsString('id="shortcut-help-group-' . $group->value . '">' . $group->label() . '</h3>', $html);
         }
         foreach (KeyboardShortcut::cases() as $command) {
-            self::assertStringContainsString('title="' . htmlspecialchars($command->description()) . '"', $html);
+            self::assertStringContainsString('data-tooltip="' . htmlspecialchars($command->description()) . '"', $html);
         }
         self::assertMatchesRegularExpression('/Search\s*<\/dt>\s*<dd class="shortcut-help-keys"><span class="key-caps"><span class="key-caps-chord"><kbd class="key-caps-key">Ctrl<\/kbd>/', $html);
         self::assertSame(4, substr_count($html, 'shortcut-help-row shortcut-help-row--desktop'));

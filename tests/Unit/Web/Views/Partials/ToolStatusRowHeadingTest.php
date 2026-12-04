@@ -26,7 +26,7 @@ final class ToolStatusRowHeadingTest extends TestCase
         [$name, $status, $update] = $this->children($heading);
         self::assertSame('FFmpeg', $name->textContent);
         self::assertSame('Ready, installed by Tabularr 7.1', trim($status->textContent));
-        self::assertSame('Runs from C:/Tools/ffmpeg.exe', $status->getAttribute('title'));
+        self::assertSame('Runs from C:/Tools/ffmpeg.exe', $status->getAttribute('data-tooltip'));
         self::assertSame('Update to 7.2', trim($update->textContent));
         self::assertSame('', $update->getAttribute('title'));
     }

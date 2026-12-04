@@ -204,9 +204,9 @@ final class TriggersSettingsViewTest extends TestCase
         $receipt = new TriggerReceipt(5, 1, '2026-10-26 12:00:00', 'Download', 1, $outcome, 'The reason.', null);
         $xpath = $this->xpath($this->render(['rows' => [$this->row(new Trigger(1, 'Sonarr', 'sonarr', 'abc12345', 3, true, [], '', ''), latest: $receipt)]]));
 
-        $line = $this->element($xpath, '//tr//span[@title="The reason."]');
+        $line = $this->element($xpath, '//tr//span[@data-tooltip="The reason."]');
         self::assertStringContainsString($outcome->label(), $line->textContent);
-        self::assertSame($class, $this->element($xpath, '//tr//span[@title="The reason."]/span[@class="triggers-outcome"]/span')->getAttribute('class'));
+        self::assertSame($class, $this->element($xpath, '//tr//span[@data-tooltip="The reason."]/span[@class="triggers-outcome"]/span')->getAttribute('class'));
     }
 
     /** Every receipt is a row, and a queued one links to its run in the task monitor. */

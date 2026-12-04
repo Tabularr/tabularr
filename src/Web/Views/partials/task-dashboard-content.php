@@ -294,7 +294,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" data-tooltip="<?= ViewEscape::escape($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>"><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
+                            <span class="td-tally-summary"<?= ValueTitle::attribute($rowPresenter->resultSummary($job, $resultSnapshots, $resultPresenter)) ?>><?php foreach ($rowPresenter->resultSummaryLines($job, $resultSnapshots, $resultPresenter) as $summaryLine): ?><span class="td-summary-line"><?= ViewEscape::escape($summaryLine) ?></span><?php endforeach; ?></span>
                         </div>
                         <?php if ($bars !== []): ?>
                             <?= Progress::segments($bars, small: true) ?>
@@ -676,8 +676,8 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                 <?= InlineStatus::html($noticeShown, StatusTone::Warning, small: true, attributes: ['data-tooltip' => $noticeText], extra: 'td-row-notice') ?>
                             <?php endif; ?>
                             <?php if ($errText !== ''): ?>
-                                <div class="td-row-error"<?= ValueTitle::attribute($errText) ?>>
-                                    <?= ViewEscape::escape($rowPresenter->errorLine($errText)) ?>
+                                <div class="td-row-error">
+                                    <span<?= ValueTitle::attribute($errText) ?>><?= ViewEscape::escape($rowPresenter->errorLine($errText)) ?></span>
                                     <?php /* The copy holds the whole error, even past the row's limit, because
                                              the tail an ellipsis drops is where a stack-shaped message says what
                                              failed. */ ?>

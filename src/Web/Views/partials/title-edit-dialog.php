@@ -159,9 +159,9 @@ $fieldId = static fn(MediaManagerTitleField $field): string => 'title-edit-field
                                         // The path takes the read-only look of a field with a lock, because only
                                         // Move Title, in the footer, changes it. The field has no name, so it never posts.
                                         ?>
-                                        <div class="control-affix control-affix--readonly title-edit-path" data-tooltip="Read only">
+                                        <div class="control-affix control-affix--readonly title-edit-path">
                                             <input type="text" class="control control--mono" value="<?= ViewEscape::escape($showHostPath($appPath)) ?>" readonly aria-labelledby="<?= ViewEscape::escape($id) ?>-label"<?= ValueTitle::attribute($showHostPath($appPath)) ?>>
-                                            <span class="control-affix__lock" aria-label="Read only"><?= Icon::Locked->html() ?></span>
+                                            <span class="control-affix__lock" role="img" aria-label="Read only" data-tooltip="Read only"><?= Icon::Locked->html() ?></span>
                                         </div>
                                         <?php if ($field->detail !== null): ?>
                                             <p class="field-help">Folder here: <?= ViewEscape::escape($showPath($field->detail)) ?></p>

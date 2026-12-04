@@ -21,7 +21,7 @@ final class SiteIdLinkTest extends TestCase
     public function testOnlyTheSiteNameIsTheLinkAndTheIdIsPlainText(): void
     {
         self::assertSame(
-            '<a class="pm-link" href="https://www.themoviedb.org/tv/120165" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 120165" title="Opens TMDB 120165 in a new tab">TMDB</a> 120165',
+            '<a class="pm-link" href="https://www.themoviedb.org/tv/120165" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 120165" data-tooltip="Opens TMDB 120165 in a new tab">TMDB</a> 120165',
             SiteIdLink::html('TMDB', '120165', 'https://www.themoviedb.org/tv/120165'),
         );
     }
@@ -35,7 +35,7 @@ final class SiteIdLinkTest extends TestCase
     public function testTheTextIsEscaped(): void
     {
         self::assertSame(
-            '<a class="pm-link" href="https://example.test/?a=1&amp;b=2" target="_blank" rel="noreferrer noopener" aria-label="Open A&amp;B &lt;7&gt;" title="Opens A&amp;B &lt;7&gt; in a new tab">A&amp;B</a> &lt;7&gt;',
+            '<a class="pm-link" href="https://example.test/?a=1&amp;b=2" target="_blank" rel="noreferrer noopener" aria-label="Open A&amp;B &lt;7&gt;" data-tooltip="Opens A&amp;B &lt;7&gt; in a new tab">A&amp;B</a> &lt;7&gt;',
             SiteIdLink::html('A&B', '<7>', 'https://example.test/?a=1&b=2'),
         );
     }
@@ -51,7 +51,7 @@ final class SiteIdLinkTest extends TestCase
             'idText' => '',
         ]);
 
-        self::assertStringContainsString('<span class="pm-id-line"><a class="pm-link" href="https://thetvdb.com/dereferrer/series/73244" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 73244" title="Opens TVDB 73244 in a new tab">TVDB</a> 73244</span>', $html);
+        self::assertStringContainsString('<span class="pm-id-line"><a class="pm-link" href="https://thetvdb.com/dereferrer/series/73244" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 73244" data-tooltip="Opens TVDB 73244 in a new tab">TVDB</a> 73244</span>', $html);
         self::assertStringContainsString('<span class="pm-id-line">IMDb tt0386676</span>', $html);
     }
 
@@ -63,7 +63,7 @@ final class SiteIdLinkTest extends TestCase
     {
         $html = SiteIdLink::idThenButton('TVDB', '475054', 'https://thetvdb.com/dereferrer/series/475054');
 
-        self::assertStringStartsWith('475054 <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="https://thetvdb.com/dereferrer/series/475054" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 475054" title="Opens TVDB 475054 in a new tab">', $html);
+        self::assertStringStartsWith('475054 <a class="btn btn--xs btn--quiet btn--icon pm-links-open" href="https://thetvdb.com/dereferrer/series/475054" target="_blank" rel="noreferrer noopener" aria-label="Open TVDB 475054" data-tooltip="Opens TVDB 475054 in a new tab">', $html);
         self::assertStringEndsWith('</i></a>', $html, 'The button holds only its icon.');
         self::assertSame('&lt;7&gt;', SiteIdLink::idThenButton('TMDB', '<7>', ''));
         self::assertStringStartsWith('&lt;7&gt; <a ', SiteIdLink::idThenButton('A&B', '<7>', 'https://example.test/?a=1&b=2'));
@@ -77,7 +77,7 @@ final class SiteIdLinkTest extends TestCase
     public function testASiteNameAloneStillNamesItsIdToAScreenReader(): void
     {
         self::assertSame(
-            '<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" title="Opens TMDB 64441 in a new tab">TMDB</a>',
+            '<a class="pm-link" href="https://www.themoviedb.org/tv/64441" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 64441" data-tooltip="Opens TMDB 64441 in a new tab">TMDB</a>',
             SiteIdLink::siteOnly('TMDB', '64441', 'https://www.themoviedb.org/tv/64441'),
         );
         self::assertSame('', SiteIdLink::siteOnly('TVDB', '312964', ''), 'A site with no page for the ID shows no link.');

@@ -20,8 +20,9 @@ namespace Tests\Support\Web;
  *  - a `title=` attribute in the markup between PHP blocks, quoted, or unquoted before an echo.
  *  - a `title=` attribute in a PHP string, which covers a concatenation, a `sprintf` format,
  *    an interpolated string, and a heredoc.
- *  - a `'title'` key in an attribute array: the value of an `attributes:` argument, an array
- *    assigned to a variable whose name says it holds attributes, or a write of that key into one.
+ *  - a `'title'` key in an attribute array: the value of a presenter's attribute argument such
+ *    as `attributes:` or `label:`, an array assigned to a variable whose name says it holds
+ *    attributes, or a write of that key into one.
  *  - `data-title-value` written by hand rather than by `ValueTitle`.
  *
  * A `title=` counts after whitespace or at the start of a piece, and before a quote or the end
@@ -45,6 +46,12 @@ final class NativeTitleScanner
 
     /** The mark `ValueTitle` writes beside a value's title. */
     private const string VALUE_MARK = '/data-title-value/i';
+
+    /**
+     * The named arguments of the presenters that take an element's attributes as an array, such
+     * as `Badge::html(attributes:)`, `ToggleSwitch::html(label:)` and `DataTable` cells.
+     */
+    private const array ATTRIBUTE_ARGUMENTS = ['attributes', 'label', 'input', 'hidden', 'cellAttributes', 'fillAttributes'];
 
     /** A variable name that says it holds an element's attributes. */
     private const string ATTRIBUTE_VARIABLE = '/^\$\w*attr/i';
@@ -156,7 +163,7 @@ final class NativeTitleScanner
                 continue;
             }
             $end = null;
-            if ($token[0] === T_STRING && $token[1] === 'attributes' && ($code[$i + 1] ?? null) === ':') {
+            if ($token[0] === T_STRING && in_array($token[1], self::ATTRIBUTE_ARGUMENTS, true) && ($code[$i + 1] ?? null) === ':') {
                 $end = [',', ')', ']'];
             } elseif ($token[0] === T_VARIABLE && preg_match(self::ATTRIBUTE_VARIABLE, $token[1]) === 1) {
                 $next = $code[$i + 1] ?? null;

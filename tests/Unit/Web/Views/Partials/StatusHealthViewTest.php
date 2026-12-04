@@ -49,7 +49,7 @@ final class StatusHealthViewTest extends TestCase
 
         $alone = $this->xpath($this->render([$reminder]));
         $row = '//li[contains(@class, "status-health-row--reminder")][@data-health-key="security.authentication_off"]';
-        self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@title="Reminder"]/i[contains(@class, "fa-circle-info")]'));
+        self::assertSame(1, $this->queryCount($alone, $row . '/span[contains(@class, "status-health-icon")][@data-tooltip="Reminder"]/i[contains(@class, "fa-circle-info")]'));
         self::assertSame(0, $this->queryCount($alone, '//li[contains(@class, "status-health-row--warning")]'));
         self::assertSame(1, $this->queryCount($alone, $row . '//button[contains(@class, "status-health-dismiss")][@aria-label="Dismiss this reminder"]'));
         self::assertStringStartsWith('Nothing needs attention. 1 reminder is listed below.', $this->text($alone, $description));

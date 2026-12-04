@@ -300,7 +300,7 @@ final class TrackEditorDialogViewTest extends TestCase
         self::assertSame(1, substr_count($html, 'data-select-all'));
         self::assertSame(1, substr_count($file, '<span class="et-file-selected" hidden></span>'));
         self::assertSame(1, preg_match_all(
-            '#<span class="et-file-name"></span>\s*<span class="state-dot state-dot--accent-highlight" role="img" title="This file has unsaved changes" aria-label="This file has unsaved changes" hidden data-file-changed></span>\s*</span>#',
+            '#<span class="et-file-name"></span>\s*<span class="state-dot state-dot--accent-highlight" role="img" data-tooltip="This file has unsaved changes" aria-label="This file has unsaved changes" hidden data-file-changed></span>\s*</span>#',
             $file,
         ));
         self::assertStringContainsString('<span class="list-head__name" aria-hidden="true">Track</span>', $html);

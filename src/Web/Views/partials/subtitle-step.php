@@ -63,7 +63,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
             <div class="sm-step-left-head">
                 <label class="sm-step-master"><input type="checkbox" data-step-master data-action-change="subtitles.step-master" aria-label="Include all subtitles"><span><?= ViewEscape::escape($leftHeading) ?></span></label>
                 <?php if ($previewable): ?>
-                    <?= ToggleSwitch::html(false, ['data-diff-view' => 'onlyChanged', 'data-action-change' => 'subtitles.diff-view'], 'Only with changes', small: true, label: ['title' => 'Hides the subtitles a preview found nothing to change in']) ?>
+                    <?= ToggleSwitch::html(false, ['data-diff-view' => 'onlyChanged', 'data-action-change' => 'subtitles.diff-view'], 'Only with changes', small: true, label: ['data-tooltip' => 'Hides the subtitles a preview found nothing to change in']) ?>
                 <?php endif; ?>
                 <button type="button" class="btn btn--xs btn--icon btn--ghost sm-step-fold" data-action="subtitles.step-list" data-fold="1" data-tooltip="Hide the list" aria-label="Hide the list"><?= Icon::CollapseLeftColumn->html() ?></button>
             </div>

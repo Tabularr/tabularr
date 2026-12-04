@@ -53,14 +53,13 @@ export function buildFilterChipHtml(chip) {
     // The tail of a long value sits under the revealed actions, so the full text survives
     // somewhere the pointer can reach.
     const full = (key + value).trim();
-    const label = "<span class=\"path-nav-chip-label path-nav-chip-label--no-nav\">"
+    const label = `<span class="path-nav-chip-label path-nav-chip-label--no-nav"${valueTitleHtml(full)}>`
         + (key !== "" ? `<span class="path-nav-chip-filter-key">${esc(key)}</span>` : "")
         + `<span class="path-nav-chip-filter-val">${esc(value)}</span>`
         + "</span>";
 
     const editable = Boolean(chip.editAction);
-    return `<div class="path-nav-chip path-nav-chip--filter${editable ? " path-nav-chip--filter-editable" : ""}"`
-        + `${valueTitleHtml(full)}>`
+    return `<div class="path-nav-chip path-nav-chip--filter${editable ? " path-nav-chip--filter-editable" : ""}">`
         + label
         + (editable
             ? `<button type="button" class="path-nav-chip-edit-filter" data-action="${esc(String(chip.editAction))}"`

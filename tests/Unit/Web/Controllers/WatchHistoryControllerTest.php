@@ -47,7 +47,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
 
         self::assertStringContainsString('Plex, everything', $html);
         self::assertStringContainsString('2 accounts', $html);
-        self::assertStringContainsString('title="Alex: Friends outside the Plex Home are left alone."', $html);
+        self::assertStringContainsString('data-tooltip="Alex: Friends outside the Plex Home are left alone."', $html);
         self::assertStringContainsString('data-watch-save="' . $save->name . '"', $html);
         self::assertStringNotContainsString('Robin', $html, 'The table says nothing of who watched.');
     }

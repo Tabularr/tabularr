@@ -94,12 +94,11 @@ $barTone = match (true) {
     default => ProgressTone::Accent,
 };
 $caveat = $snapshot->metric->caveat();
-// Title, not body copy. The toggle is the explanation that release is also automatic,
+// The tooltip, not body copy. The switch is the explanation that release is also automatic,
 // and the minutes belong here rather than in a paragraph.
-$autoReleaseTitle = $auto_release_idle_minutes > 0
-        ? 'Same setting as ' . SettingsPath::General->value . '. Releases cached memory after '
-        . $auto_release_idle_minutes . ' minutes idle.'
-        : 'Same setting as ' . SettingsPath::General->value . '. Releases cached memory once Tabularr has gone untouched.';
+$autoReleaseTooltip = $auto_release_idle_minutes > 0
+        ? 'Releases cached memory after ' . $auto_release_idle_minutes . ' minutes idle, the same setting as in ' . SettingsPath::General->value . '.'
+        : 'Releases cached memory once Tabularr has gone untouched, the same setting as in ' . SettingsPath::General->value . '.';
 $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($snapshot->processCount(), 'process', 'processes'));
 
 ?>
@@ -368,7 +367,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
                 'Auto-release',
                 small: true,
                 hidden: ['name' => 'memory.auto_release_enabled', 'value' => $auto_release_enabled ? '1' : '0'],
-                label: ['title' => $autoReleaseTitle],
+                label: ['data-tooltip' => $autoReleaseTooltip],
             ) ?>
         </form>
     </div>

@@ -62,7 +62,7 @@ final class MediaLocationControllerTest extends TestCase
         self::assertStringContainsString('Records to Update', $html);
         self::assertMatchesRegularExpression('#<dt class="stat-tile__label">Files</dt><dd class="stat-tile__value">704,342</dd>#', $html);
         self::assertStringContainsString('Other records: 2 library paths.', $html);
-        self::assertStringContainsString('<li title="/srv/library/media/TV moves to Z:/TV">TV</li>', $html);
+        self::assertStringContainsString('<li title="/srv/library/media/TV moves to Z:/TV" data-title-value>TV</li>', $html);
         self::assertStringContainsString('395&nbsp;of 400&nbsp;sampled files are at the new location', $html);
         self::assertStringContainsString('<code>Z:/TV/Show/missing.mkv</code>', $html);
         self::assertStringContainsString('241&nbsp;paths reach 260&nbsp;characters', $html);

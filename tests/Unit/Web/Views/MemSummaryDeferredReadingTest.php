@@ -103,7 +103,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
 
         self::assertSame(0, $reader->calls, 'the render must not enumerate the process table');
         self::assertStringContainsString('hx-get="/partials/mem-summary"', $html);
-        self::assertMatchesRegularExpression('/id="mem-summary"[^>]*title="Tabularr memory"/', $html);
+        self::assertMatchesRegularExpression('/id="mem-summary"[^>]*data-tooltip="Tabularr memory"/', $html);
     }
 
     /** A reading already inside the memo window is free, so there is nothing to fetch. */

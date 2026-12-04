@@ -37,7 +37,7 @@ final class SettingsEventsNativeTitleReportTest extends TestCase
             'element' => '<button class="btn" title="Opens the connection">',
         ]));
 
-        self::assertSame(204, $response->getStatusCode());
+        self::assertSame([200, '{"ok":true}'], [$response->getStatusCode(), $response->getBody()]);
         $warnings = array_values(array_filter($logger->entries, static fn(array $e): bool => $e['level'] === LogLevel::Warning));
         self::assertCount(1, $warnings);
         self::assertSame(
@@ -55,7 +55,8 @@ final class SettingsEventsNativeTitleReportTest extends TestCase
             'element' => '<span title="' . str_repeat('x', 2000) . '">',
         ]));
 
-        $message = (string) $logger->entries[0]['message'];
+        $message = $logger->entries[0]['message'];
+        self::assertIsString($message);
         self::assertLessThanOrEqual(600, strlen($message));
         self::assertStringEndsWith('…', $message);
     }

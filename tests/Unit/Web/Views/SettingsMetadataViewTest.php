@@ -76,7 +76,7 @@ final class SettingsMetadataViewTest extends TestCase
         self::assertSame(2, $this->nodeCount($status, '//div[@class="settings-row-key"][strong="Left Out"]/*[contains(@class, "inline-status--warning")]'));
         $hrefs = [];
         foreach ($status->query('//div[contains(@class, "settings-row-value")]/a') ?: [] as $link) {
-            $hrefs[] = $link instanceof \DOMElement ? $link->getAttribute('href') . ' ' . $link->getAttribute('title') : '';
+            $hrefs[] = $link instanceof \DOMElement ? $link->getAttribute('href') . ' ' . $link->getAttribute('data-tooltip') : '';
         }
         self::assertSame(['/settings/connections?edit_connection=thetvdb_main Opens the TVDB connection'], $hrefs);
         self::assertSame('Add a Key', trim($this->text($status, '//div[contains(@class, "settings-row-value")]/a')));

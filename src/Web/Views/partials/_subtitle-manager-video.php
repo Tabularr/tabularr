@@ -90,7 +90,7 @@ foreach ($video->tracks as $track) {
         . ' data-refuse="' . ViewEscape::escape($refuseAttribute($track)) . '" data-action="subtitles.focus-track">'
         . '<label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" aria-label="Select this subtitle" data-action-change="subtitles.check-track"><span class="checkbox-hit-area__ring"></span></label><span></span>'
         . '<span class="sm-nm">' . $nameHtml . '</span>'
-        . '<span class="sm-lg" data-col="language"' . ($track->languageCode === '' ? '' : ' data-tooltip="' . ViewEscape::escape($languageLabel($track)) . '"') . '>' . ($track->languageCode === '' ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'
+        . '<span class="sm-lg" data-col="language"' . ValueTitle::attribute($track->languageCode === '' ? '' : $languageLabel($track)) . '>' . ($track->languageCode === '' ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'
         . '<span class="sm-ty" data-col="flags">' . $flagsHtml($track) . '</span>'
         . '<span class="sm-fm" data-col="format">' . ViewEscape::escape($track->formatLabel) . ($track->external ? ' <span class="sm-muted">(External)</span>' : '') . '</span>'
         . '<span class="sm-cu" data-col="cues">' . ($track->cueCount === null ? '' : CountFormatter::format($track->cueCount)) . '</span>'

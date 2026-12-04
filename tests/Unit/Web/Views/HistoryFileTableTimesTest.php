@@ -53,7 +53,7 @@ final class HistoryFileTableTimesTest extends TestCase
             'scope_path' => '/media/a.mkv',
         ]);
 
-        self::assertStringContainsString('title="media_files.deleted_reason: processed">Reason: Rewritten by a task</span>', $html);
+        self::assertStringContainsString('data-tooltip="media_files.deleted_reason: processed">Reason: Rewritten by a task</span>', $html);
         self::assertStringNotContainsString('>processed<', $html);
     }
 }

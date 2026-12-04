@@ -117,7 +117,7 @@ final class SettingsConnectionsFileChangeViewTest extends TestCase
         foreach (['sonarr', 'radarr', 'lidarr'] as $type) {
             foreach (\App\Connections\Registry\ScanRequests::cases() as $choice) {
                 $html = $this->renderCard(['type' => $type, 'scan_requests' => $choice->value]);
-                self::assertStringContainsString('title="Scan requests">' . htmlspecialchars($choice->label(), ENT_QUOTES, 'UTF-8'), $html);
+                self::assertStringContainsString('data-tooltip="Scan requests">' . htmlspecialchars($choice->label(), ENT_QUOTES, 'UTF-8'), $html);
                 self::assertStringContainsString('data-conn-scan-requests="' . $choice->value . '"', $html);
                 self::assertStringNotContainsString('notify-on-changes', $html);
                 self::assertStringNotContainsString('data-conn-follow-up-reads', $html);
@@ -127,8 +127,8 @@ final class SettingsConnectionsFileChangeViewTest extends TestCase
 
     public function testACardWithNoStoredAnswerShowsTheTypeDefault(): void
     {
-        self::assertStringContainsString('title="Scan requests">All Changes', $this->renderCard(['type' => 'sonarr']));
-        self::assertStringContainsString('title="Scan requests">Off', $this->renderCard(['type' => 'plex']));
+        self::assertStringContainsString('data-tooltip="Scan requests">All Changes', $this->renderCard(['type' => 'sonarr']));
+        self::assertStringContainsString('data-tooltip="Scan requests">Off', $this->renderCard(['type' => 'plex']));
     }
 
     public function testATdarrCardCarriesNoScanChoice(): void

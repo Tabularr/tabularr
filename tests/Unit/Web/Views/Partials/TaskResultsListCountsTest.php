@@ -55,7 +55,7 @@ final class TaskResultsListCountsTest extends TestCase
             'dateFormatter' => new DateFormatter(DateFormatter::FORMAT_ISO, 'America/Los_Angeles'),
         ]);
 
-        self::assertStringContainsString("<span class=\"task-results-item-scope\" title=\"TV Shows\nAnime\nMovies\">TV Shows and 2 more libraries</span>", $html);
+        self::assertStringContainsString("<span class=\"task-results-item-scope\" data-tooltip=\"TV Shows\nAnime\nMovies\">TV Shows and 2 more libraries</span>", $html);
         self::assertStringContainsString('<span class="task-results-item-date">2026-11-21</span>14:32</span>', $html);
         self::assertStringContainsString('run #1"', $html);
     }

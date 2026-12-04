@@ -134,7 +134,7 @@ final class TaskDashboardContentViewTest extends TestCase
         $html = $this->renderHistory($this->createJob(5150, TaskKeys::scan('scan'), 'completed', 100));
 
         $monitor = strpos($html, 'hx-get="/partials/task-monitor/5150"');
-        $logs = strpos($html, 'title="No log output captured for this task"');
+        $logs = strpos($html, 'data-tooltip="No log output captured for this task"');
         self::assertNotFalse($monitor);
         self::assertNotFalse($logs);
         self::assertLessThan($logs, $monitor);
@@ -400,7 +400,7 @@ final class TaskDashboardContentViewTest extends TestCase
             'writingTasks' => ['remux' => true],
         ]);
 
-        self::assertStringContainsString('title="Library Access is read only"', $html);
+        self::assertStringContainsString('data-tooltip="Library Access is read only"', $html);
         self::assertStringNotContainsString('hx-post="/ui/tasks/23080/retry"', $html);
     }
 
@@ -467,7 +467,7 @@ final class TaskDashboardContentViewTest extends TestCase
         foreach (['', 'errors'] as $status) {
             $button = $this->retryFailedFilesButton($this->renderHistory($job, status: $status));
 
-            self::assertStringContainsString('title="Retry failed files"', $button);
+            self::assertStringContainsString('data-tooltip="Retry failed files"', $button);
             self::assertStringContainsString('aria-label="Retry failed files"', $button);
             self::assertStringContainsString('hx-post="/ui/tasks/23083/retry"', $button);
             self::assertMatchesRegularExpression('/hx-vals=\'\{"failed":"1"\}\'/', $button);
@@ -524,7 +524,7 @@ final class TaskDashboardContentViewTest extends TestCase
         $refused = $this->retryFailedFilesButton($render('remux', true));
         self::assertStringContainsString('disabled', $refused);
         self::assertStringContainsString('is-inert', $refused);
-        self::assertStringContainsString('title="Library Access is read only"', $refused);
+        self::assertStringContainsString('data-tooltip="Library Access is read only"', $refused);
         self::assertStringNotContainsString('hx-post', $refused);
 
         self::assertStringContainsString('hx-post="/ui/tasks/23086/retry"', $this->retryFailedFilesButton($render('find', false)));
@@ -862,7 +862,7 @@ final class TaskDashboardContentViewTest extends TestCase
     {
         $html = $this->renderDashboard($this->createJob(30115, 'library_scan', 'running', 4));
 
-        if (preg_match('/<div id="td-active-job-30115".*?<span class="td-detail-label">Log<\/span>\s*<span class="td-detail-value is-log"\s+title="">(.*?)<\/span>/s', $html, $log) !== 1) {
+        if (preg_match('/<div id="td-active-job-30115".*?<span class="td-detail-label">Log<\/span>\s*<span class="td-detail-value is-log"\s*>(.*?)<\/span>/s', $html, $log) !== 1) {
             self::fail('The card has no Log row.');
         }
         self::assertSame('', $log[1]);
@@ -1044,12 +1044,12 @@ final class TaskDashboardContentViewTest extends TestCase
         $retryRow = $this->renderHistory($retry, runLinks: $links);
         $sourceRow = $this->renderHistory($source, runLinks: $links);
 
-        self::assertStringContainsString('<span class="td-row-link">Retry of <button class="btn btn--link" type="button" title="Open run #7004" data-action="task-monitor.open-task" data-job-id="7004">#7004</button></span>', $retryRow);
+        self::assertStringContainsString('<span class="td-row-link">Retry of <button class="btn btn--link" type="button" data-tooltip="Open run #7004" data-action="task-monitor.open-task" data-job-id="7004">#7004</button></span>', $retryRow);
         self::assertStringNotContainsString('Retried as', $retryRow);
         self::assertMatchesRegularExpression('/Retried as <button[^>]*data-action="task-monitor.open-task" data-job-id="7012">#7012<\/button>/', $sourceRow);
         self::assertStringNotContainsString('data-job-id="7011">', $sourceRow);
         // The badge names the first retry, the one that reviewed the run.
-        self::assertStringContainsString('title="Reviewed when it was retried as #7011"', $sourceRow);
+        self::assertStringContainsString('data-tooltip="Reviewed when it was retried as #7011"', $sourceRow);
     }
 
     /** A real run links the dry run it carries out to its monitor, as a retry links the run it retries. */
@@ -1058,7 +1058,7 @@ final class TaskDashboardContentViewTest extends TestCase
         $realRun = self::assertSucceeded(TaskJob::fromRow(['id' => 7020, 'task_key' => 'remux', 'status' => 'queued', 'real_run_of_job_id' => 7019, 'updated_at' => '2026-10-16 10:00:00']));
         $plain = self::assertSucceeded(TaskJob::fromRow(['id' => 7019, 'task_key' => 'remux', 'status' => 'completed', 'updated_at' => '2026-10-16 10:00:00']));
 
-        self::assertStringContainsString('<span class="td-row-link">Real run of <button class="btn btn--link" type="button" title="Open run #7019" data-action="task-monitor.open-task" data-job-id="7019">#7019</button></span>', $this->renderHistory($realRun));
+        self::assertStringContainsString('<span class="td-row-link">Real run of <button class="btn btn--link" type="button" data-tooltip="Open run #7019" data-action="task-monitor.open-task" data-job-id="7019">#7019</button></span>', $this->renderHistory($realRun));
         self::assertStringNotContainsString('Real run of', $this->renderHistory($plain));
     }
 
@@ -1068,8 +1068,8 @@ final class TaskDashboardContentViewTest extends TestCase
         $job = self::assertSucceeded(TaskJob::fromRow(['id' => 7022, 'task_key' => 'remux', 'status' => 'queued', 'retry_of_job_id' => 7020, 'real_run_of_job_id' => 7019, 'updated_at' => '2026-10-16 10:00:00']));
         $html = $this->renderHistory($job);
 
-        $retry = strpos($html, '<span class="td-row-link">Retry of <button class="btn btn--link" type="button" title="Open run #7020" data-action="task-monitor.open-task" data-job-id="7020">#7020</button></span>');
-        $realRun = strpos($html, '<span class="td-row-link">Real run of <button class="btn btn--link" type="button" title="Open run #7019" data-action="task-monitor.open-task" data-job-id="7019">#7019</button></span>');
+        $retry = strpos($html, '<span class="td-row-link">Retry of <button class="btn btn--link" type="button" data-tooltip="Open run #7020" data-action="task-monitor.open-task" data-job-id="7020">#7020</button></span>');
+        $realRun = strpos($html, '<span class="td-row-link">Real run of <button class="btn btn--link" type="button" data-tooltip="Open run #7019" data-action="task-monitor.open-task" data-job-id="7019">#7019</button></span>');
         self::assertIsInt($retry);
         self::assertIsInt($realRun);
         self::assertLessThan($realRun, $retry);
@@ -1110,7 +1110,8 @@ final class TaskDashboardContentViewTest extends TestCase
 
         $html = $this->renderHistory($run, failureReasons: new TaskFailureReasons([7041 => ['reason' => 'Permission denied', 'others' => 0]]));
 
-        self::assertStringContainsString('<div class="td-row-error" title="Permission denied">', $html);
+        self::assertStringContainsString('<div class="td-row-error">', $html);
+        self::assertStringContainsString('<span title="Permission denied" data-title-value>Permission denied</span>', $html);
         self::assertStringContainsString('data-copy-text="Permission denied"', $html);
         self::assertStringNotContainsString('3 files failed', $html);
     }
@@ -1124,7 +1125,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
         $html = $this->renderHistory($run, failureReasons: new TaskFailureReasons([7043 => ['reason' => $reason, 'others' => 0]]));
 
-        self::assertStringContainsString('title="' . $reason . '"', $html);
+        self::assertStringContainsString('data-tooltip="' . $reason . '"', $html);
         self::assertStringContainsString(mb_substr($reason, 0, 120) . '…', $html);
     }
 
@@ -1145,7 +1146,7 @@ final class TaskDashboardContentViewTest extends TestCase
         $html = $this->renderHistory($this->createJob(7001, 'remux', 'failed', 0));
 
         self::assertStringNotContainsString('data-action="dashboard.review"', $html);
-        self::assertStringContainsString('title="No log output captured for this task"', $html);
+        self::assertStringContainsString('data-tooltip="No log output captured for this task"', $html);
         self::assertStringContainsString('hx-get="/partials/task-monitor/7001"', $html);
         self::assertStringNotContainsString('"review":', $html);
         self::assertStringContainsString('class="card card--flush td-history-list"', $html);
@@ -1158,9 +1159,9 @@ final class TaskDashboardContentViewTest extends TestCase
             $jobStatus = $status === 'failed' ? 'failed' : 'completed_with_errors';
             $html = $this->renderHistory($this->createJob(7002, 'remux', $jobStatus, 100), status: $status);
 
-            self::assertMatchesRegularExpression('/title="Mark Reviewed"\s+aria-pressed="false"\s+data-action="dashboard.review"\s+data-job-id="7002"\s+data-reviewed="1">\s*<i class="fa-regular fa-circle-check"/', $html);
+            self::assertMatchesRegularExpression('/data-tooltip="Mark Reviewed"\s+aria-pressed="false"\s+data-action="dashboard.review"\s+data-job-id="7002"\s+data-reviewed="1">\s*<i class="fa-regular fa-circle-check"/', $html);
             self::assertStringContainsString('class="card card--flush td-history-list is-review-list"', $html);
-            self::assertStringContainsString('title="No log output captured for this task"', $html);
+            self::assertStringContainsString('data-tooltip="No log output captured for this task"', $html);
         }
     }
 
@@ -1170,7 +1171,7 @@ final class TaskDashboardContentViewTest extends TestCase
         $html = $this->renderHistory($this->createJob(7003, 'remux', 'completed', 100), status: 'errors');
 
         self::assertStringNotContainsString('data-action="dashboard.review"', $html);
-        self::assertStringContainsString('title="No log output captured for this task"', $html);
+        self::assertStringContainsString('data-tooltip="No log output captured for this task"', $html);
     }
 
     /** A reviewed row is dimmed, badged with its source and time, and offers Mark unreviewed. */
@@ -1179,16 +1180,16 @@ final class TaskDashboardContentViewTest extends TestCase
         $html = $this->renderHistory($this->reviewedJob(7004), status: 'errors', showReviewed: true);
 
         self::assertStringContainsString('class="td-row td-is-failed is-reviewed"', $html);
-        self::assertStringContainsString('title="Marked reviewed on 2026-10-16 12:30:00"', $html);
+        self::assertStringContainsString('data-tooltip="Marked reviewed on 2026-10-16 12:30:00"', $html);
         self::assertMatchesRegularExpression('/<i class="fa-solid fa-circle-check" aria-hidden="true"><\/i>\s*Reviewed/', $html);
-        self::assertMatchesRegularExpression('/title="Mark Unreviewed"\s+aria-pressed="true"\s+data-action="dashboard.review"\s+data-job-id="7004"\s+data-reviewed="0"/', $html);
+        self::assertMatchesRegularExpression('/data-tooltip="Mark Unreviewed"\s+aria-pressed="true"\s+data-action="dashboard.review"\s+data-job-id="7004"\s+data-reviewed="0"/', $html);
     }
 
     /** Each source words the badge's title its own way. */
     public function testTheBadgeTitleNamesHowTheRunWasReviewed(): void
     {
-        self::assertStringContainsString('title="Reviewed when it was retried"', $this->renderHistory($this->reviewedJob(7005, ReviewSource::Retry)));
-        self::assertStringContainsString('title="Reviewed when the Health alert was dismissed"', $this->renderHistory($this->reviewedJob(7006, ReviewSource::Health)));
+        self::assertStringContainsString('data-tooltip="Reviewed when it was retried"', $this->renderHistory($this->reviewedJob(7005, ReviewSource::Retry)));
+        self::assertStringContainsString('data-tooltip="Reviewed when the Health alert was dismissed"', $this->renderHistory($this->reviewedJob(7006, ReviewSource::Health)));
         self::assertSame('Reviewed when it was retried as #7010', ReviewSource::Retry->badgeTitle('2026-10-16 12:30:00', null, 7010));
     }
 

@@ -19,6 +19,7 @@ $title = 'Settings';
 <span data-title-value title="x">x</span> <!-- native-title -->
 <?= Badge::html('gz', attributes: ['title' => $label]) ?> <?php // native-title ?>
 <?= Badge::html('gz', attributes: $label === '' ? [] : ['title' => $label]) ?> <?php // native-title ?>
+<?= ToggleSwitch::html(false, small: true, label: ['title' => $label]) ?> <?php // native-title ?>
 <?= Badge::html('gz', attributes: ['data-tooltip' => $label], extra: ['title' => $name]) ?>
 <span<?= ValueTitle::attribute($name) ?>><?= ViewEscape::escape($name) ?></span>
 <?= Badge::html('gz', attributes: ValueTitle::attributes($name)) ?>

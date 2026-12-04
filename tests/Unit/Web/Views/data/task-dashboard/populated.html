@@ -35,7 +35,7 @@
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" title="Queued"><span class="td-summary-line">Queued</span></span>
+                            <span class="td-tally-summary" title="Queued" data-title-value><span class="td-summary-line">Queued</span></span>
                         </div>
                                                     <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
 
@@ -43,9 +43,9 @@
                                                                                                     <div class="td-detail-row">
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/100?expanded=1"
@@ -59,7 +59,7 @@
                                                                                                                         <div class="td-detail-row">
                             <span class="td-detail-label">Log</span>
                             <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;">Checking &lt;file&gt;</span>
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
                         </div>
                                                 <div class="td-detail-row" data-task-stale-marker hidden>
                             <span class="td-detail-label">Note</span>
@@ -69,14 +69,14 @@
 
                     <div class="td-run-actions">
                                                 <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                title="Monitor this run&#039;s stages"
+                                data-tooltip="Monitor this run&#039;s stages"
                                 hx-get="/partials/task-monitor/100"
                                 hx-target="#task-log-modal-anchor"
                                 hx-sync="#task-log-modal-anchor:queue last"
                                 hx-swap="innerHTML">
                             <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
                         </button>
-                        <button class="btn btn--sm btn--icon" type="button" title="View Log" aria-label="View Log" data-row-action="log"
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 hx-get="/partials/task-log/100" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
                             <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
                         <button class="btn btn--sm" type="button" data-row-action="cancel"
@@ -111,7 +111,7 @@
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" title="Starting"><span class="td-summary-line">Starting</span></span>
+                            <span class="td-tally-summary" title="Starting" data-title-value><span class="td-summary-line">Starting</span></span>
                         </div>
                                                     <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
 
@@ -119,9 +119,9 @@
                                                                                                     <div class="td-detail-row">
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/101?expanded=1"
@@ -135,7 +135,7 @@
                                                                                                                         <div class="td-detail-row">
                             <span class="td-detail-label">Log</span>
                             <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;">Checking &lt;file&gt;</span>
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
                         </div>
                                                 <div class="td-detail-row" data-task-stale-marker hidden>
                             <span class="td-detail-label">Note</span>
@@ -145,14 +145,14 @@
 
                     <div class="td-run-actions">
                                                 <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                title="Monitor this run&#039;s stages"
+                                data-tooltip="Monitor this run&#039;s stages"
                                 hx-get="/partials/task-monitor/101"
                                 hx-target="#task-log-modal-anchor"
                                 hx-sync="#task-log-modal-anchor:queue last"
                                 hx-swap="innerHTML">
                             <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
                         </button>
-                        <button class="btn btn--sm btn--icon" type="button" title="View Log" aria-label="View Log" data-row-action="log"
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 hx-get="/partials/task-log/101" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
                             <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
                         <button class="btn btn--sm" type="button" data-row-action="cancel"
@@ -176,7 +176,7 @@
                             <span class="td-run-id">Task #102</span>
                             <h3 class="td-run-title">Write &lt;files&gt;</h3>
                         </div>
-                        <span class="badge badge--info" title="This run reported what it would do and changed no file."><i class="fa-solid fa-flask" aria-hidden="true"></i>Dry run</span>                        <span class="badge" title="A scheduled run that was missed while Tabularr was not running.">Catch-up</span>                        <span class="badge badge--tone td-run-status">Running</span>                    </div>
+                        <span class="badge badge--info" data-tooltip="This run reported what it would do and changed no file."><i class="fa-solid fa-flask" aria-hidden="true"></i>Dry run</span>                        <span class="badge" data-tooltip="A scheduled run that was missed while Tabularr was not running.">Catch-up</span>                        <span class="badge badge--tone td-run-status">Running</span>                    </div>
 
                     <div class="td-run-progress">
                         <div class="td-progress-row">
@@ -187,7 +187,7 @@
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" title="4 of 10 processed"><span class="td-summary-line">4 of 10 processed</span></span>
+                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
                         </div>
                                                     <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
 
@@ -195,9 +195,9 @@
                                                                                                     <div class="td-detail-row">
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/102?expanded=1"
@@ -211,7 +211,7 @@
                                                                                                                         <div class="td-detail-row">
                             <span class="td-detail-label">Log</span>
                             <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;">Checking &lt;file&gt;</span>
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
                         </div>
                                                 <div class="td-detail-row" data-task-stale-marker hidden>
                             <span class="td-detail-label">Note</span>
@@ -221,14 +221,14 @@
 
                     <div class="td-run-actions">
                                                 <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                title="Monitor this run&#039;s stages"
+                                data-tooltip="Monitor this run&#039;s stages"
                                 hx-get="/partials/task-monitor/102"
                                 hx-target="#task-log-modal-anchor"
                                 hx-sync="#task-log-modal-anchor:queue last"
                                 hx-swap="innerHTML">
                             <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
                         </button>
-                        <button class="btn btn--sm btn--icon" type="button" title="View Log" aria-label="View Log" data-row-action="log"
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 hx-get="/partials/task-log/102" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
                             <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
                         <button class="btn btn--sm" type="button" data-row-action="cancel"
@@ -263,7 +263,7 @@
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" title="4 of 10 processed"><span class="td-summary-line">4 of 10 processed</span></span>
+                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
                         </div>
                                                     <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
 
@@ -271,9 +271,9 @@
                                                                                                     <div class="td-detail-row">
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/103?expanded=1"
@@ -287,7 +287,7 @@
                                                                                                                         <div class="td-detail-row">
                             <span class="td-detail-label">Log</span>
                             <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;">Checking &lt;file&gt;</span>
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
                         </div>
                                                 <div class="td-detail-row" data-task-stale-marker hidden>
                             <span class="td-detail-label">Note</span>
@@ -297,14 +297,14 @@
 
                     <div class="td-run-actions">
                                                 <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                title="Monitor this run&#039;s stages"
+                                data-tooltip="Monitor this run&#039;s stages"
                                 hx-get="/partials/task-monitor/103"
                                 hx-target="#task-log-modal-anchor"
                                 hx-sync="#task-log-modal-anchor:queue last"
                                 hx-swap="innerHTML">
                             <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
                         </button>
-                        <button class="btn btn--sm btn--icon" type="button" title="View Log" aria-label="View Log" data-row-action="log"
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 hx-get="/partials/task-log/103" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
                             <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
                         <button class="btn btn--sm" type="button" data-row-action="cancel"
@@ -339,7 +339,7 @@
 
                     <div class="td-run-results">
                         <div class="td-tally">
-                            <span class="td-tally-summary" title="4 of 10 processed"><span class="td-summary-line">4 of 10 processed</span></span>
+                            <span class="td-tally-summary" title="4 of 10 processed" data-title-value><span class="td-summary-line">4 of 10 processed</span></span>
                         </div>
                                                     <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                            </div>
 
@@ -347,9 +347,9 @@
                                                                                                     <div class="td-detail-row">
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/202?expanded=1"
@@ -363,7 +363,7 @@
                                                                                                                         <div class="td-detail-row">
                             <span class="td-detail-label">Log</span>
                             <span class="td-detail-value is-log"
-                                  title="Checking &lt;file&gt;">Checking &lt;file&gt;</span>
+                                  title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</span>
                         </div>
                                                 <div class="td-detail-row" data-task-stale-marker hidden>
                             <span class="td-detail-label">Note</span>
@@ -373,14 +373,14 @@
 
                     <div class="td-run-actions">
                                                 <button class="btn btn--sm" type="button" data-row-action="monitor"
-                                title="Monitor this run&#039;s stages"
+                                data-tooltip="Monitor this run&#039;s stages"
                                 hx-get="/partials/task-monitor/202"
                                 hx-target="#task-log-modal-anchor"
                                 hx-sync="#task-log-modal-anchor:queue last"
                                 hx-swap="innerHTML">
                             <i class="fa-solid fa-chart-line" aria-hidden="true"></i> Monitor
                         </button>
-                        <button class="btn btn--sm btn--icon" type="button" title="View Log" aria-label="View Log" data-row-action="log"
+                        <button class="btn btn--sm btn--icon" type="button" data-tooltip="View Log" aria-label="View Log" data-row-action="log"
                                 hx-get="/partials/task-log/202" hx-target="#task-log-modal-anchor" hx-sync="#task-log-modal-anchor:queue last" hx-swap="innerHTML">
                             <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                        </button>
                         <button class="btn btn--sm" type="button" data-row-action="cancel"
@@ -414,7 +414,7 @@
                                    hx-sync="#task-activity-content:replace"
                                    hx-trigger="change"
                                    hx-vals='{"page":"1"}'>
-                            <label class="segmented-control__item td-range-option" for="td-range-day" title="Last 24 hours">
+                            <label class="segmented-control__item td-range-option" for="td-range-day" data-tooltip="Last 24 hours">
                                 Day                            </label>
                                                     <input type="radio" class="segmented-control__input" id="td-range-week" name="date_range"
                                    value="week"
@@ -426,7 +426,7 @@
                                    hx-sync="#task-activity-content:replace"
                                    hx-trigger="change"
                                    hx-vals='{"page":"1"}'>
-                            <label class="segmented-control__item td-range-option" for="td-range-week" title="Last 7 days">
+                            <label class="segmented-control__item td-range-option" for="td-range-week" data-tooltip="Last 7 days">
                                 Week                            </label>
                                                     <input type="radio" class="segmented-control__input" id="td-range-month" name="date_range"
                                    value="month"
@@ -438,7 +438,7 @@
                                    hx-sync="#task-activity-content:replace"
                                    hx-trigger="change"
                                    hx-vals='{"page":"1"}'>
-                            <label class="segmented-control__item td-range-option" for="td-range-month" title="Last 30 days">
+                            <label class="segmented-control__item td-range-option" for="td-range-month" data-tooltip="Last 30 days">
                                 Month                            </label>
                                                     <input type="radio" class="segmented-control__input" id="td-range-year" name="date_range"
                                    value="year"
@@ -450,7 +450,7 @@
                                    hx-sync="#task-activity-content:replace"
                                    hx-trigger="change"
                                    hx-vals='{"page":"1"}'>
-                            <label class="segmented-control__item td-range-option" for="td-range-year" title="Last 365 days">
+                            <label class="segmented-control__item td-range-option" for="td-range-year" data-tooltip="Last 365 days">
                                 Year                            </label>
                                                     <input type="radio" class="segmented-control__input" id="td-range-all" name="date_range"
                                    value="all"
@@ -462,7 +462,7 @@
                                    hx-sync="#task-activity-content:replace"
                                    hx-trigger="change"
                                    hx-vals='{"page":"1"}'>
-                            <label class="segmented-control__item td-range-option" for="td-range-all" title="All task history">
+                            <label class="segmented-control__item td-range-option" for="td-range-all" data-tooltip="All task history">
                                 All                            </label>
                                             </div>
                 </div>
@@ -635,7 +635,7 @@
             <div class="card card--flush td-history-list">
                             <div class="list-head td-row-header">
                     <div class="td-row-check">
-                        <label class="checkbox-hit-area"><input type="checkbox" id="td-select-all" title="Select all visible" aria-label="Select all visible tasks"
+                        <label class="checkbox-hit-area"><input type="checkbox" id="td-select-all" data-tooltip="Select all visible" aria-label="Select all visible tasks"
                                data-action-change="dashboard.select-all"><span class="checkbox-hit-area__ring"></span></label>
                     </div>
                     <span></span>
@@ -661,9 +661,9 @@
                                 Write &lt;files&gt;                                <span class="td-row-id">#100</span>
                                                                                                                                                                                                                                                                                             </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/100?expanded=1"
@@ -676,22 +676,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__fill" style="width: 40%" data-task-progress-fill></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="40% complete"><span class="td-summary-line">40% complete</span></span></span>
+                                  title="40% complete" data-title-value><span class="td-summary-line">40% complete</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">-</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/100"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -714,9 +714,9 @@
                                 Write &lt;files&gt;                                <span class="td-row-id">#101</span>
                                                                                                                                                                                                                                                                                             </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/101?expanded=1"
@@ -729,22 +729,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__fill" style="width: 40%" data-task-progress-fill></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="40% complete"><span class="td-summary-line">40% complete</span></span></span>
+                                  title="40% complete" data-title-value><span class="td-summary-line">40% complete</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">-</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/101"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -765,11 +765,11 @@
                         <div class="td-row-main">
                             <div class="td-row-title">
                                 Write &lt;files&gt;                                <span class="td-row-id">#102</span>
-                                                                <span class="badge badge--info" title="This run reported what it would do and changed no file."><i class="fa-solid fa-flask" aria-hidden="true"></i>Dry run</span>                                <span class="badge" title="A scheduled run that was missed while Tabularr was not running.">Catch-up</span>                                                                                                                                                                                            </div>
+                                                                <span class="badge badge--info" data-tooltip="This run reported what it would do and changed no file."><i class="fa-solid fa-flask" aria-hidden="true"></i>Dry run</span>                                <span class="badge" data-tooltip="A scheduled run that was missed while Tabularr was not running.">Catch-up</span>                                                                                                                                                                                            </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/102?expanded=1"
@@ -782,22 +782,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__fill" style="width: 40%" data-task-progress-fill></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="40% complete"><span class="td-summary-line">40% complete</span></span></span>
+                                  title="40% complete" data-title-value><span class="td-summary-line">40% complete</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">-</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/102"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -820,9 +820,9 @@
                                 Write &lt;files&gt;                                <span class="td-row-id">#103</span>
                                                                                                                                                                                                                                                                                             </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/103?expanded=1"
@@ -835,22 +835,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__fill" style="width: 40%" data-task-progress-fill></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="40% complete"><span class="td-summary-line">40% complete</span></span></span>
+                                  title="40% complete" data-title-value><span class="td-summary-line">40% complete</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">-</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/103"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -873,9 +873,9 @@
                                 Write &lt;files&gt;                                <span class="td-row-id">#104</span>
                                                                                                                                                                                                                                                                                             </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/104?expanded=1"
@@ -888,22 +888,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="2 of 4 files modified · 1 skipped · 3 staged"><span class="td-summary-line">2 of 4 files modified</span><span class="td-summary-line">1 skipped</span></span><a class="td-summary-line td-staged-link" href="/staged?job=104" data-row-action="staged" data-tooltip="Accept or reject this run's staged files">3 staged</a></span>
+                                  title="2 of 4 files modified · 1 skipped · 3 staged" data-title-value><span class="td-summary-line">2 of 4 files modified</span><span class="td-summary-line">1 skipped</span></span><a class="td-summary-line td-staged-link" href="/staged?job=104" data-row-action="staged" data-tooltip="Accept or reject this run's staged files">3 staged</a></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/104"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -924,12 +924,12 @@
                         <div class="td-row-main">
                             <div class="td-row-title">
                                 Write &lt;files&gt;                                <span class="td-row-id">#105</span>
-                                                                                                                                <span class="badge" title="Reviewed when it was retried as #120"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Reviewed</span>                                                                                                                                                                    <span class="td-row-link">Retried as <button class="btn btn--link" type="button" title="Open run #120" data-action="task-monitor.open-task" data-job-id="120">#120</button></span>
+                                                                                                                                <span class="badge" data-tooltip="Reviewed when it was retried as #120"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>Reviewed</span>                                                                                                                                                                    <span class="td-row-link">Retried as <button class="btn btn--link" type="button" data-tooltip="Open run #120" data-action="task-monitor.open-task" data-job-id="120">#120</button></span>
                                                             </div>
-                                                                                                                                                                            <div class="inline-status inline-status--sm inline-status--warning td-row-notice" title="Permission &lt;denied&gt; &amp; retry"><i class="fa-solid fa-triangle-exclamation inline-status__icon" aria-hidden="true"></i><span class="inline-status__text">Permission &lt;denied&gt; &amp; retry</span></div>                                                                                                                        <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                                                                                                                            <div class="inline-status inline-status--sm inline-status--warning td-row-notice" data-tooltip="Permission &lt;denied&gt; &amp; retry"><i class="fa-solid fa-triangle-exclamation inline-status__icon" aria-hidden="true"></i><span class="inline-status__text">Permission &lt;denied&gt; &amp; retry</span></div>                                                                                                                        <div class="td-path-stack">
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/105?expanded=1"
@@ -942,15 +942,15 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 20%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="2 of 6 files modified · 2 failed · 1 skipped"><span class="td-summary-line">2 of 6 files modified</span><span class="td-summary-line">2 failed</span><span class="td-summary-line">1 skipped</span></span></span>
+                                  title="2 of 6 files modified · 2 failed · 1 skipped" data-title-value><span class="td-summary-line">2 of 6 files modified</span><span class="td-summary-line">2 failed</span><span class="td-summary-line">1 skipped</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                             <button class="btn btn--icon" type="button" data-row-action="retry-failed"
-                                                                                title="Retry failed files"
+                                                                                data-tooltip="Retry failed files"
                                         aria-label="Retry failed files"
                                                                                 hx-post="/ui/tasks/105/retry"
                                         hx-vals='{"failed":"1"}'
@@ -960,14 +960,14 @@
                                     <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/105"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -989,9 +989,10 @@
                             <div class="td-row-title">
                                 Write &lt;files&gt;                                <span class="td-row-id">#106</span>
                                                                                                                                                                                                                                                                                             </div>
-                                                                                        <div class="td-row-link">A later run succeeded, <button class="btn btn--link" type="button" title="Open run #121" data-action="task-monitor.open-task" data-job-id="121">#121</button></div>
-                                                                                                                                                                            <div class="td-row-error" title="Permission &lt;denied&gt; &amp; retry">
-                                    Permission &lt;denied&gt; &amp; retry                                                                        <button class="btn btn--icon btn--xs btn--quiet" type="button" title="Copy error"
+                                                                                        <div class="td-row-link">A later run succeeded, <button class="btn btn--link" type="button" data-tooltip="Open run #121" data-action="task-monitor.open-task" data-job-id="121">#121</button></div>
+                                                                                                                                                                            <div class="td-row-error">
+                                    <span title="Permission &lt;denied&gt; &amp; retry" data-title-value>Permission &lt;denied&gt; &amp; retry</span>
+                                                                        <button class="btn btn--icon btn--xs btn--quiet" type="button" data-tooltip="Copy error"
                                             data-action="clipboard.copy"
                                             data-copy-text="Permission &lt;denied&gt; &amp; retry">
                                         <i class="fa-regular fa-copy"></i>
@@ -1000,15 +1001,15 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 0%"></div><div class="progress__segment td-breakdown-fail" style="width: 20%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="2 of 6 files modified · 2 failed · 1 skipped"><span class="td-summary-line">2 of 6 files modified</span><span class="td-summary-line">2 failed</span><span class="td-summary-line">1 skipped</span></span></span>
+                                  title="2 of 6 files modified · 2 failed · 1 skipped" data-title-value><span class="td-summary-line">2 of 6 files modified</span><span class="td-summary-line">2 failed</span><span class="td-summary-line">1 skipped</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                             <button class="btn btn--icon" type="button" data-row-action="run-again"
-                                                                                title="Run Again"
+                                                                                data-tooltip="Run Again"
                                         aria-label="Run Again"
                                                                                 hx-post="/ui/tasks/106/retry"
                                         hx-swap="none" hx-disabled-elt="this"
@@ -1017,14 +1018,14 @@
                                     <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/106"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1047,9 +1048,9 @@
                                 Write &lt;files&gt;                                <span class="td-row-id">#107</span>
                                                                                                                                                                                                                                                                                             </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/107?expanded=1"
@@ -1062,22 +1063,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="Canceled"></span></span>
+                                  title="Canceled" data-title-value></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/107"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1099,11 +1100,11 @@
                             <div class="td-row-title">
                                 System task                                <span class="td-row-id">#200</span>
                                                                                                                                                                                                                                                                                             </div>
-                                                                                                                                                                                                                                            <div class="td-row-log" title="Checking &lt;file&gt;">Checking &lt;file&gt;</div>
+                                                                                                                                                                                                                                            <div class="td-row-log" title="Checking &lt;file&gt;" data-title-value>Checking &lt;file&gt;</div>
                                                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/200?expanded=1"
@@ -1116,22 +1117,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 100%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="Completed"></span></span>
+                                  title="Completed" data-title-value></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/200"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1153,8 +1154,9 @@
                             <div class="td-row-title">
                                 Read files                                <span class="td-row-id">#201</span>
                                                                                                                                                                                                                                                                                             </div>
-                                                                                                                                                                                                        <div class="td-row-error" title="Read failed">
-                                    Read failed                                                                        <button class="btn btn--icon btn--xs btn--quiet" type="button" title="Copy error"
+                                                                                                                                                                                                        <div class="td-row-error">
+                                    <span title="Read failed" data-title-value>Read failed</span>
+                                                                        <button class="btn btn--icon btn--xs btn--quiet" type="button" data-tooltip="Copy error"
                                             data-action="clipboard.copy"
                                             data-copy-text="Read failed">
                                         <i class="fa-regular fa-copy"></i>
@@ -1163,15 +1165,15 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="2 of 4 files modified · 1 skipped"><span class="td-summary-line">2 of 4 files modified</span><span class="td-summary-line">1 skipped</span></span></span>
+                                  title="2 of 4 files modified · 1 skipped" data-title-value><span class="td-summary-line">2 of 4 files modified</span><span class="td-summary-line">1 skipped</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                             <button class="btn btn--icon" type="button" data-row-action="run-again"
-                                                                                title="Run Again"
+                                                                                data-tooltip="Run Again"
                                         aria-label="Run Again"
                                                                                 hx-post="/ui/tasks/201/retry"
                                         hx-swap="none" hx-disabled-elt="this"
@@ -1180,14 +1182,14 @@
                                     <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/201"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1210,9 +1212,9 @@
                                 Write &lt;files&gt;                                <span class="td-row-id">#202</span>
                                                                                                                                                                                                                                                                                             </div>
                                                                                                                                                                                                                                         <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv">/library/A &amp; B.mkv</span>
-                                                                            <span class="td-path-line" title="/library/C.mkv">/library/C.mkv</span>
-                                                                            <span class="td-path-line" title="/library/D.mkv">/library/D.mkv</span>
+                                                                            <span class="td-path-line" title="/library/A &amp; B.mkv" data-title-value>/library/A &amp; B.mkv</span>
+                                                                            <span class="td-path-line" title="/library/C.mkv" data-title-value>/library/C.mkv</span>
+                                                                            <span class="td-path-line" title="/library/D.mkv" data-title-value>/library/D.mkv</span>
                                                                         <span class="td-path-extra">
             <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/202?expanded=1"
@@ -1225,22 +1227,22 @@
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__fill" style="width: 40%" data-task-progress-fill></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="40% complete"><span class="td-summary-line">40% complete</span></span></span>
+                                  title="40% complete" data-title-value><span class="td-summary-line">40% complete</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">-</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/202"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1261,9 +1263,10 @@
                         <div class="td-row-main">
                             <div class="td-row-title">
                                 Write &lt;files&gt;                                <span class="td-row-id">#203</span>
-                                                                    <span class="badge badge--tone td-row-repeat" title="2 runs in a row ended with this message">×2</span>                                                                                                                                                                                                                                                                                            </div>
-                                                                                                                                                                                                        <div class="td-row-error" title="Disk full, and 1 other reason">
-                                    Disk full, and 1 other reason                                                                        <button class="btn btn--icon btn--xs btn--quiet" type="button" title="Copy error"
+                                                                    <span class="badge badge--tone td-row-repeat" data-tooltip="2 runs in a row ended with this message">×2</span>                                                                                                                                                                                                                                                                                            </div>
+                                                                                                                                                                                                        <div class="td-row-error">
+                                    <span title="Disk full, and 1 other reason" data-title-value>Disk full, and 1 other reason</span>
+                                                                        <button class="btn btn--icon btn--xs btn--quiet" type="button" data-tooltip="Copy error"
                                             data-action="clipboard.copy"
                                             data-copy-text="Disk full, and 1 other reason">
                                         <i class="fa-regular fa-copy"></i>
@@ -1274,7 +1277,7 @@
                                         <summary>1 earlier run</summary>
                                         <ul class="td-row-group-list">
                                                                                             <li class="td-row-group-run">
-                                                    <button class="btn btn--link" type="button" title="Open run #204" data-action="task-monitor.open-task" data-job-id="204">#204</button>                                                    <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                                                    <button class="btn btn--link" type="button" data-tooltip="Open run #204" data-action="task-monitor.open-task" data-job-id="204">#204</button>                                                    <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                                                                                                     </li>
                                                                                     </ul>
                                     </details>
@@ -1282,15 +1285,15 @@
                                                     </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 30%"></div><div class="progress__segment td-breakdown-neutral" style="width: 10%"></div><div class="progress__segment td-breakdown-fail" style="width: 0%"></div><div class="progress__segment td-breakdown-skip" style="width: 10%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="2 of 4 files modified · 1 skipped"><span class="td-summary-line">2 of 4 files modified</span><span class="td-summary-line">1 skipped</span></span></span>
+                                  title="2 of 4 files modified · 1 skipped" data-title-value><span class="td-summary-line">2 of 4 files modified</span><span class="td-summary-line">1 skipped</span></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                             <button class="btn btn--icon" type="button" data-row-action="run-again"
-                                                                                title="Run Again"
+                                                                                data-tooltip="Run Again"
                                         aria-label="Run Again"
                                                                                 hx-post="/ui/tasks/203/retry"
                                         hx-swap="none" hx-disabled-elt="this"
@@ -1299,14 +1302,14 @@
                                     <i class="fa-solid fa-rotate-right"></i>
                                 </button>
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/203"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1328,32 +1331,32 @@
                             <div class="td-row-title">
                                 System task                                <span class="td-row-id">#205</span>
                                                                                                                                                                                                                                                                                             </div>
-                                                                                                                                                                                                                                            <div class="td-row-log" title="Completed, but the Bulk Delete Guard stopped this scan before it marked 27 files missing.">Completed, but the Bulk Delete Guard stopped this scan before it marked 27 files missing.</div>
+                                                                                                                                                                                                                                            <div class="td-row-log" title="Completed, but the Bulk Delete Guard stopped this scan before it marked 27 files missing." data-title-value>Completed, but the Bulk Delete Guard stopped this scan before it marked 27 files missing.</div>
                                                                 <div class="td-path-stack">
-                                                                            <span class="td-path-line" title="/library/Show A">/library/Show A</span>
-                                                                            <span class="td-path-line" title="/library/Show B">/library/Show B</span>
+                                                                            <span class="td-path-line" title="/library/Show A" data-title-value>/library/Show A</span>
+                                                                            <span class="td-path-line" title="/library/Show B" data-title-value>/library/Show B</span>
                                                                         <span class="td-path-extra">
     </span>
                                 </div>
                                                                                 </div>
                         <div class="td-row-breakdown">
                             <div class="progress progress--sm"><div class="progress__segment td-breakdown-ok" style="width: 100%"></div></div>                                                        <span class="td-row-breakdown-num"><span data-task-progress-label
-                                  title="Completed"></span></span>
+                                  title="Completed" data-title-value></span></span>
                         </div>
                         <div class="td-row-time">
-                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" title="7 days ago">2026-10-20 10:04:12</time></span>
+                            <span class="td-row-rel"><time datetime="2026-10-20T10:04:12Z" data-tooltip="7 days ago">2026-10-20 10:04:12</time></span>
                             <span class="td-row-dur">4m 12s</span>
                         </div>
                         <div class="td-row-actions">
                                                                                                                                                                                                                                                                                                                     <button class="btn btn--icon" type="button" data-row-action="monitor"
-                                    title="Monitor this run&#039;s stages"
+                                    data-tooltip="Monitor this run&#039;s stages"
                                     hx-get="/partials/task-monitor/205"
                                     hx-target="#task-log-modal-anchor"
                                     hx-sync="#task-log-modal-anchor:queue last"
                                     hx-swap="innerHTML">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>                            </button>
                                                         <button class="btn btn--icon is-inert" type="button" data-row-action="log"
-                                    disabled                                    title="No log output captured for this task"
+                                    disabled                                    data-tooltip="No log output captured for this task"
                                     aria-label="View Log"
                                     >
                                 <i class="fa-solid fa-file-lines" aria-hidden="true"></i>                            </button>
@@ -1379,14 +1382,14 @@
             <button type="button"
                     class="btn btn--sm btn--ghost btn--icon app-pagination-step"
                     aria-label="Previous page"
-                    title="Previous page" disabled>
+                    data-tooltip="Previous page" disabled>
                 <i class="fa-solid fa-angle-left" aria-hidden="true"></i>
             </button>
                                                 <button type="button" class="btn btn--sm app-pagination-number is-current" aria-current="page" aria-label="Page 1 of 1" disabled>1</button>
                                         <button type="button"
                     class="btn btn--sm btn--ghost btn--icon app-pagination-step"
                     aria-label="Next page"
-                    title="Next page" disabled>
+                    data-tooltip="Next page" disabled>
                 <i class="fa-solid fa-angle-right" aria-hidden="true"></i>
             </button>
         </div>

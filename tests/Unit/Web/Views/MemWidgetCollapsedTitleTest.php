@@ -47,7 +47,7 @@ final class MemWidgetCollapsedTitleTest extends TestCase
         // On the collapsed summary only. A title on #mem-widget itself is inherited
         // by every row of the open panel and drowns the per-row explanations.
         self::assertMatchesRegularExpression(
-            '/id="mem-summary"[^>]*title="Tabularr memory"/',
+            '/id="mem-summary"[^>]*data-tooltip="Tabularr memory"/',
             $html,
         );
         self::assertDoesNotMatchRegularExpression(

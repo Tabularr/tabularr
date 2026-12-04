@@ -26,9 +26,9 @@ final class MediaTableJsonTextTest extends TestCase
         ]);
         self::assertSame('Find Untracked <Files>', $xpath->evaluate('string(//aside/header/strong)'));
         self::assertSame('2026-10-24, 13:00', $xpath->evaluate('string(//aside//span[@class="task-result-context-when"])'));
-        self::assertStringContainsString('Current values may have changed since this run.', self::text($xpath, 'string(//aside//span[@class="task-result-context-when"]/@title)'));
+        self::assertStringContainsString('Current values may have changed since this run.', self::text($xpath, 'string(//aside//span[@class="task-result-context-when"]/@data-tooltip)'));
         self::assertSame('12 untracked', $xpath->evaluate('string(//aside/header/span[@class="badge badge--accent"])'));
-        self::assertSame('12 untracked of 3,600 checked', $xpath->evaluate('string(//aside/header/span[@class="badge badge--accent"]/@title)'));
+        self::assertSame('12 untracked of 3,600 checked', $xpath->evaluate('string(//aside/header/span[@class="badge badge--accent"]/@data-tooltip)'));
         self::assertSame('2 failed', $xpath->evaluate('string(//aside/header/span[@class="badge badge--danger"])'));
         self::assertSame('/partials/task-monitor/42', $xpath->evaluate('string(//nav[@aria-label="Run actions"]/button[normalize-space()="Open Task Monitor"]/@hx-get)'));
         self::assertSame('/ui/tasks/42/retry', $xpath->evaluate('string(//nav[@aria-label="Run actions"]/button/@hx-post)'));

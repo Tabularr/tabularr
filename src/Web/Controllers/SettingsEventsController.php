@@ -84,6 +84,9 @@ final class SettingsEventsController
     public function reportNativeTitle(Request $request): Response
     {
         if (!$this->config->fileSettingBool('development_mode')) {
+            // An expected condition rather than a fault, so a notice, as every developer surface.
+            $this->logger->notice('Developer surface requested while development_mode is off path=' . $request->getPath(), LogCategory::forClass(self::class));
+
             return Response::json(['ok' => false, 'error' => 'Route not found'], 404);
         }
         $element = $request->getStringInput('element');
@@ -96,7 +99,7 @@ final class SettingsEventsController
             LogCategory::forClass(self::class),
         );
 
-        return new Response('', 204, ['Cache-Control' => 'no-store']);
+        return Response::json(['ok' => true]);
     }
 
     public function table(Request $request): Response
