@@ -895,7 +895,55 @@ class LibraryRepository
      */
     public function recomputeMediaFileLibraryAffinity(): Result
     {
-        $this->logger->debug('recomputeMediaFileLibraryAffinity', LogCategory::forClass(self::class));
+        return $this->recomputeAffinity('', [], 'recomputeMediaFileLibraryAffinity');
+    }
+
+    /**
+     * Re-points the live files under the named library paths at the library owning their
+     * longest-matching active path, and leaves every other file as it is.
+     *
+     * A save passes the paths it added, removed, or gave another library, because only a file
+     * under one of those can change library: a file resolves by the active paths above it, and
+     * those that did not change resolve as before. Each path is read as the byte range
+     * {@see PathNormalizer::prefixRange()} gives, which the `file_path` index answers, so the
+     * cost follows the files under the paths rather than every file in the table. A path moved
+     * with 317,117 files cost 2.8 s of resolving the whole table before its own files were
+     * written, on a copy of a library with 1,076,730 files on 2026-12-04, and the scoped read
+     * costs 0.9 s. The range is case-sensitive, which holds because a scan stores each file
+     * under the path as it was spelled, and a path spelled anew is a removed path and an added
+     * one, so both spellings are passed.
+     *
+     * @param list<string> $paths
+     * @return Result<array<mixed>>
+     */
+    public function recomputeMediaFileLibraryAffinityUnder(array $paths): Result
+    {
+        $ranges = [];
+        $bindings = [];
+        foreach (array_values($paths) as $index => $path) {
+            [$low, $high] = PathNormalizer::prefixRange($path);
+            $ranges[] = "(file_path >= :low{$index} AND file_path < :high{$index})";
+            $bindings[":low{$index}"] = [$low, SQLITE3_TEXT];
+            $bindings[":high{$index}"] = [$high, SQLITE3_TEXT];
+        }
+        if ($ranges === []) {
+            return Result::successWithArray(['updated_rows' => 0, 'duration_ms' => 0.0], 'No library path changed, so no file changes library.', LogLevel::Debug)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->recomputeAffinity(' AND (' . implode(' OR ', $ranges) . ')', $bindings, 'recomputeMediaFileLibraryAffinityUnder');
+    }
+
+    /**
+     * The affinity recompute over the live files `$scope` leaves in, an `AND` clause on
+     * `media_files` or the empty string for every file.
+     *
+     * @param array<string, array{0: mixed, 1: int}> $bindings
+     * @return Result<array<mixed>>
+     */
+    private function recomputeAffinity(string $scope, array $bindings, string $context): Result
+    {
+        $this->logger->debug($context, LogCategory::forClass(self::class));
 
         $startedAt = $this->monotonicClock->now();
 
@@ -907,7 +955,7 @@ class LibraryRepository
                 FROM (
                     SELECT DISTINCT directory, library_id
                     FROM media_files
-                    WHERE deleted_at IS NULL
+                    WHERE deleted_at IS NULL{$scope}
                 ) scoped
                 WHERE COALESCE(scoped.library_id, -1) != COALESCE({$resolvedLibrarySql}, -1)
             )
@@ -919,12 +967,13 @@ class LibraryRepository
               AND COALESCE(media_files.library_id, -1) != COALESCE(stale.library_id, -1)
         ";
 
-        /* sql-identifier: $updateSql is a literal assembled above from this class's own SQL */
-        if (!$this->db->exec($updateSql)) {
-            return Result::databaseFailure('Failed updating media file library affinity: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
+        /* sql-identifier: $updateSql is assembled above from this class's own SQL, and $scope holds only placeholders it binds */
+        $updated = $this->sqliteStatementRunner->execute($updateSql, $bindings, $context, LogCategory::forClass(self::class));
+        if ($updated->isFailure()) {
+            return Result::databaseFailure('Failed updating media file library affinity: ' . $updated->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
-        $updatedRows = $this->db->changes();
+        $updatedRows = $updated->getValue();
         $durationMs = ($this->monotonicClock->now() - $startedAt) * 1000;
 
         // The counts belong in the message rather than only in the value. A caller that

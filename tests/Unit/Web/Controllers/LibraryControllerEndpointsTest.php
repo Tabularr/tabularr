@@ -745,15 +745,18 @@ final class LibraryControllerEndpointsTest extends TestCase
             static function (array $libraries) use (&$saved): Result {
                 $saved = $libraries;
 
-                return Result::success();
+                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
             },
         );
-        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8]);
+        $this->moveFollowUp->expects(self::once())->method('afterMove')->with([7, 8], ['/media/4K']);
         $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
 
         $response = $this->controller->movePath($this->mockRequest([
             'library_config_key' => 'movies', 'orig_path' => '/media/4K/', 'target_library_config_key' => 'films',
         ]));
+        foreach ($response->afterSendWork() as $work) {
+            $work();
+        }
 
         self::assertSame(200, $response->getStatusCode());
         self::assertIsArray($saved);
@@ -769,6 +772,40 @@ final class LibraryControllerEndpointsTest extends TestCase
                 ['path' => '/media/4K', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr', 'media_servers' => ['plex'], 'inotify_enabled' => true, 'read_only' => true],
             ],
         ], $pathsByLibrary);
+    }
+
+    /**
+     * The save leaves the files under the moved path to the follow-up, which runs once the
+     * answer is sent, because pointing 317,117 files at their new library took 2.7 s and the
+     * save itself takes well under a second without it.
+     */
+    public function testMovePathPointsTheFilesAtTheirLibraryOnlyAfterTheAnswer(): void
+    {
+        $this->librariesToMoveBetween();
+        $deferred = null;
+        $this->syncService->expects(self::once())->method('saveLibraries')->willReturnCallback(
+            static function (mixed ...$arguments) use (&$deferred): Result {
+                // The eighth argument is deferAffinity.
+                $deferred = $arguments[7] ?? null;
+
+                return Result::successWithArray(['affinity_paths' => ['/media/4K']]);
+            },
+        );
+        $moved = [];
+        $this->moveFollowUp->method('afterMove')->willReturnCallback(static function (array $libraryIds, array $paths) use (&$moved): void {
+            $moved[] = [$libraryIds, $paths];
+        });
+        $this->viewRenderer->method('render')->willReturn('<div>libraries</div>');
+
+        $response = $this->controller->movePath($this->mockRequest([
+            'library_config_key' => 'movies', 'orig_path' => '/media/4K', 'target_library_config_key' => 'films',
+        ]));
+
+        self::assertTrue($deferred, 'The save is asked to leave the files to the follow-up.');
+        self::assertSame([], $moved, 'Nothing follows the move before the answer is sent.');
+        self::assertCount(1, $response->afterSendWork());
+        $response->afterSendWork()[0]();
+        self::assertSame([[[7, 8], ['/media/4K']]], $moved);
     }
 
     /** @return iterable<string, array{array<string, string>, int, string}> */

@@ -594,6 +594,11 @@ class LibraryConfigSyncService implements LibraryProjection
      *        library whose path names no folder. The path is refused and its library kept.
      * @param LibraryWriteOrigin $origin Where the submitted entries come from, which decides what
      *        {@see heldRefusal()} refuses.
+     * @param bool $deferAffinity True when the caller points the files at their new libraries
+     *        itself, after it answers, by passing the value's `affinity_paths` to
+     *        {@see LibraryRepository::recomputeMediaFileLibraryAffinityUnder()}. A path moved to
+     *        another library rewrites the library of every file under it, which took 2.7 s for
+     *        317,117 files, so the person who moved it is answered first.
      * @return Result<mixed>
      */
     public function saveLibraries(
@@ -604,13 +609,14 @@ class LibraryConfigSyncService implements LibraryProjection
         array $previousKeys = [],
         bool  $keepBlankPaths = false,
         LibraryWriteOrigin $origin = LibraryWriteOrigin::Tables,
+        bool  $deferAffinity = false,
     ): Result {
         $previousKeys = self::sanitizedPreviousKeys($previousKeys);
-        $savedResult = $this->persistLibraries($libraries, $requirePathsExist, $acknowledgedPaths, $keepUnsubmittedWorkFolders, $previousKeys, $keepBlankPaths, $origin);
+        $savedResult = $this->persistLibraries($libraries, $requirePathsExist, $acknowledgedPaths, $keepUnsubmittedWorkFolders, $previousKeys, $keepBlankPaths, $origin, $deferAffinity);
         if ($savedResult->isFailure()) {
             return $savedResult;
         }
-        ['before' => $before, 'after' => $libraryModels] = $savedResult->getValue();
+        ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityPaths] = $savedResult->getValue();
 
         // The request supervisor runs before the route handler, so it cannot see a
         // newly-enabled path during this request. Force one post-save check so a
@@ -627,6 +633,7 @@ class LibraryConfigSyncService implements LibraryProjection
         return Result::successWithArray([
             'config_path'    => $this->config->getConfigJsonPath(),
             'schema_version' => ConfigJsonStore::SCHEMA_VERSION,
+            'affinity_paths' => $affinityPaths,
         ], 'Libraries saved and database synchronized.')->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1088,7 +1095,7 @@ class LibraryConfigSyncService implements LibraryProjection
      * @param array<int|string, mixed> $libraries
      * @param list<string> $acknowledgedPaths
      * @param array<string, string> $previousKeys new library id => previous id
-     * @return Result<array{before: array<string, Library>, after: list<Library>}>
+     * @return Result<array{before: array<string, Library>, after: list<Library>, affinity_paths: list<string>}>
      */
     private function persistLibraries(
         array $libraries,
@@ -1098,6 +1105,7 @@ class LibraryConfigSyncService implements LibraryProjection
         array $previousKeys = [],
         bool  $keepBlankPaths = false,
         LibraryWriteOrigin $origin = LibraryWriteOrigin::Tables,
+        bool  $deferAffinity = false,
     ): Result {
         $held = $this->heldRefusal($origin);
         if ($held !== null) {
@@ -1260,7 +1268,7 @@ class LibraryConfigSyncService implements LibraryProjection
 
         $this->purgeRemovedPaths($syncResult);
 
-        $affinityResult = $this->recomputeAffinityIfPathsMoved($affinityBeforeResult->getValue());
+        $affinityResult = $this->recomputeAffinityIfPathsMoved($affinityBeforeResult->getValue(), $deferAffinity);
         if ($affinityResult->isFailure()) {
             return $affinityResult;
         }
@@ -1273,35 +1281,70 @@ class LibraryConfigSyncService implements LibraryProjection
         $this->clearBlockedRemoval();
 
         return Result::successWithArray(
-            ['before' => $before, 'after' => $libraryModels],
+            ['before' => $before, 'after' => $libraryModels, 'affinity_paths' => $affinityResult->getValue()],
             'Libraries written to config.json and the database.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
-     * Recomputes the file library affinity unless the active library paths and their
-     * libraries read the same as before the save.
+     * Points the files under each library path the save added, removed, or gave another
+     * library at the library that owns them now, and answers the paths it left for the caller.
      *
-     * The affinity reads those rows and nothing else a save writes, so a save that changes
-     * only media servers, access, watch, type, depth or a manager moves no file. The
-     * recompute is a whole-table pass, about 0.4 s per save that moved no row on a copy of
-     * the reference library with 138,000 live files on 2026-10-17.
+     * The affinity reads the active library paths and their libraries and nothing else a save
+     * writes, so a save that changes only media servers, access, watch, type, depth or a
+     * manager moves no file, and a path that kept its library moves none of its files. Only
+     * the files under the changed paths are read, see
+     * {@see LibraryRepository::recomputeMediaFileLibraryAffinityUnder()}.
      *
      * @param list<array{library_id: int, path: string}> $before
-     * @return Result<mixed>
+     * @return Result<list<string>> the changed paths when `$defer` leaves them to the caller,
+     *         otherwise an empty list
      */
-    private function recomputeAffinityIfPathsMoved(array $before): Result
+    private function recomputeAffinityIfPathsMoved(array $before, bool $defer): Result
     {
         $afterResult = $this->libraryRepository->affinityInputs()->log($this->resultHandler, __METHOD__);
         if ($afterResult->isFailure()) {
             return $afterResult;
         }
-        if ($afterResult->getValue() === $before) {
-            return Result::success('No library path moved, so the file library affinity stands.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $changed = self::changedAffinityPaths($before, $afterResult->getValue());
+        if ($changed === []) {
+            return Result::successWithArray([], 'No library path moved, so the file library affinity stands.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($defer) {
+            return Result::successWithArray($changed, 'The files under the changed library paths are pointed at their libraries after the answer.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $recompute = $this->libraryRepository->recomputeMediaFileLibraryAffinityUnder($changed)->log($this->resultHandler, __METHOD__);
+
+        return $recompute->isFailure()
+            ? $recompute
+            : Result::successWithArray([], $recompute->getMessage(), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The paths one list of active library paths holds with a library the other does not give
+     * it, from either side, so an added, a removed, and a moved path are each named once.
+     *
+     * @param list<array{library_id: int, path: string}> $before
+     * @param list<array{library_id: int, path: string}> $after
+     * @return list<string>
+     */
+    private static function changedAffinityPaths(array $before, array $after): array
+    {
+        $changed = [];
+        foreach ([[$before, $after], [$after, $before]] as [$side, $other]) {
+            $otherKeys = [];
+            foreach ($other as $input) {
+                $otherKeys[$input['library_id'] . "\t" . $input['path']] = true;
+            }
+            foreach ($side as $input) {
+                if (!isset($otherKeys[$input['library_id'] . "\t" . $input['path']])) {
+                    $changed[$input['path']] = true;
+                }
+            }
         }
 
-        return $this->libraryRepository->recomputeMediaFileLibraryAffinity()->log($this->resultHandler, __METHOD__);
+        return array_map(strval(...), array_keys($changed));
     }
 
     /**

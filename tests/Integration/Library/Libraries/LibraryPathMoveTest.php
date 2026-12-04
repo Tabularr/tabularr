@@ -23,6 +23,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Cleanup\HeldConfigRemoval;
+use App\Library\Libraries\LibraryRepository;
 use App\Library\Services\LibraryConfigSyncService;
 use App\MediaServer\MediaServerIdentityRefresh;
 use App\Web\Services\ConnectionFirstFill;
@@ -119,6 +120,33 @@ final class LibraryPathMoveTest extends TestCase
         }
         self::assertSame($expected, $this->state());
         self::assertSame([], $this->firstScansWaiting(), 'The moved path does not wait for Start First Scan.');
+    }
+
+    /**
+     * The move endpoint answers before the files under the path are pointed at the library they
+     * joined, so its save leaves them and names the path, and the follow-up points them after
+     * the answer is sent. Only the moved path is named, because the other paths kept their
+     * library.
+     */
+    public function testASaveThatDefersTheAffinityNamesTheMovedPathAndLeavesItsFiles(): void
+    {
+        $movies = $this->libraryId('movies');
+        $underPath = "file_path LIKE '" . $this->moved . "/%'";
+        $files = $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE library_id = ' . $movies . ' AND ' . $underPath);
+        self::assertGreaterThan(0, $files);
+
+        $saved = $this->sync()->saveLibraries($this->entries(moved: true), deferAffinity: true);
+
+        self::assertTrue($saved->isSuccess(), $saved->getMessage());
+        $value = $saved->getValue();
+        self::assertIsArray($value);
+        self::assertSame([$this->moved], $value['affinity_paths'] ?? null);
+        self::assertSame($files, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE library_id = ' . $movies . ' AND ' . $underPath));
+
+        $repository = $this->container()->get(LibraryRepository::class);
+        self::assertInstanceOf(LibraryRepository::class, $repository);
+        self::assertTrue($repository->recomputeMediaFileLibraryAffinityUnder([$this->moved])->isSuccess());
+        self::assertSame($files, $this->db()->querySingle('SELECT COUNT(*) FROM media_files WHERE library_id = ' . $this->libraryId('films') . ' AND ' . $underPath));
     }
 
     /**

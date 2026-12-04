@@ -1081,6 +1081,33 @@ final class LibraryRepositoryTest extends TestCase
         self::assertSame($downloads, $this->libraryIdOf($db, $file));
     }
 
+    /**
+     * The recompute a save runs reads only the files under the paths it changed. A file under
+     * another path keeps the library it holds, even a wrong one, which only the whole-table
+     * recompute corrects, so this fails when a save goes back to reading every file.
+     */
+    public function testRecomputeAffinityUnderAPathPointsOnlyItsFilesAtTheirLibrary(): void
+    {
+        $db = $this->createInMemoryDb();
+        $films = $this->insertLibrary($db, ['name' => 'Films']);
+        $shows = $this->insertLibrary($db, ['name' => 'Shows']);
+        $this->insertLibraryPath($db, $films, '/media/4K');
+        $this->insertLibraryPath($db, $shows, '/media/shows');
+        $moved = $this->insertMediaFile($db, '/media/4K/Film (2020)/Film.mkv', $shows);
+        $direct = $this->insertMediaFile($db, '/media/4K/Loose.mkv', $shows);
+        $elsewhere = $this->insertMediaFile($db, '/media/shows/Show/S01E01.mkv', $films);
+        $repository = $this->createRepository($db);
+
+        $result = $repository->recomputeMediaFileLibraryAffinityUnder(['/media/4K']);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(2, $result->getValue()['updated_rows'] ?? null);
+        self::assertSame([$films, $films, $films], [$this->libraryIdOf($db, $moved), $this->libraryIdOf($db, $direct), $this->libraryIdOf($db, $elsewhere)]);
+        self::assertSame(0, $repository->recomputeMediaFileLibraryAffinityUnder([])->getValue()['updated_rows'] ?? null);
+        self::assertTrue($repository->recomputeMediaFileLibraryAffinity()->isSuccess());
+        self::assertSame($shows, $this->libraryIdOf($db, $elsewhere));
+    }
+
     /** A fresh install holds no file, and a removed file or library does not count either. */
     public function testHasLibraryFilesIsFalseUntilALiveLibraryHoldsALiveFile(): void
     {

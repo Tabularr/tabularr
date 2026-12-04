@@ -1734,17 +1734,19 @@ class LibraryController
         unset($target);
 
         $servingBefore = $this->connectionFirstFill->beforeSave();
-        $result = $this->libraryConfigSyncService->saveLibraries($libraries)->asAnswer()
+        $result = $this->libraryConfigSyncService->saveLibraries($libraries, deferAffinity: true)->asAnswer()
             ->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             $this->logger->notice('movePath saveLibraries failed error=' . $result->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($result)], 400);
         }
         $queued = $this->connectionFirstFill->afterSave($servingBefore);
-        $this->libraryPathMoveFollowUp->afterMove(array_values(array_filter([
+        $libraryIds = array_values(array_filter([
             Cast::toInt($libraries[$sourceIndex]['id'] ?? 0),
             Cast::toInt($libraries[$targetIndex]['id'] ?? 0),
-        ], static fn(int $id): bool => $id > 0)));
+        ], static fn(int $id): bool => $id > 0));
+        $savedValue = $result->getValue();
+        $affinityPaths = Cast::toStringList(is_array($savedValue) ? $savedValue['affinity_paths'] ?? [] : []);
         $this->logger->info(sprintf('Moved the library path "%s" from the library "%s" to the library "%s".', $origPath, $libraryKey, $targetKey), LogCategory::forClass(self::class));
         $targetName = Cast::toString($libraries[$targetIndex]['name'] ?? '');
         $saved = sprintf('The path "%s" is moved to the library "%s"', Cast::toString($moved['path'] ?? $origPath), $targetName !== '' ? $targetName : $targetKey);
@@ -1758,11 +1760,13 @@ class LibraryController
         // The dialog closes, so the page says what moved, and what was queued when anything was.
         $events = QueuedReadEvent::of($saved, $queued, QueuedReadEvent::READ_PATH_LIBRARIES);
 
+        // The files under the path are pointed at the library they joined once the answer is
+        // sent, see LibraryPathMoveFollowUp, which then tells the open pages.
         return JsonResponseHeader::apply(
             Response::html($this->libraryListHtml($libraries)),
             $events !== [] ? $events : [QueuedReadEvent::NAME => ['message' => $saved . '.']],
             $this->logger,
-        );
+        )->afterSend(fn() => $this->libraryPathMoveFollowUp->afterMove($libraryIds, $affinityPaths));
     }
 
     /**
