@@ -154,13 +154,31 @@ trait LandsInARepository
         \GateFile::write($this->state('quiet-times.json'), $times);
     }
 
-    /** Git marks its objects read-only, and Windows then refuses to delete them. */
+    /**
+     * Git marks its objects read-only, and Windows then refuses to delete them.
+     *
+     * A check keeps its output under the system temp rather than in its tree, so the output of
+     * every tree a test checked is removed here, or each run of these tests would leave folders there.
+     */
     protected function tearDown(): void
     {
         foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS)) as $item) {
             if ($item instanceof \SplFileInfo && $item->isFile()) {
                 chmod($item->getPathname(), 0o666);
             }
+        }
+        foreach (glob($this->root . '/*', GLOB_ONLYDIR) ?: [] as $tree) {
+            $work = \GateSession::workFolder($tree, sys_get_temp_dir());
+            if (!is_dir($work)) {
+                continue;
+            }
+            $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($work, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($entries as $entry) {
+                if ($entry instanceof \SplFileInfo) {
+                    $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+                }
+            }
+            @rmdir($work);
         }
     }
 
