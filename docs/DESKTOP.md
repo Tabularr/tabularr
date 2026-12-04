@@ -1121,8 +1121,9 @@ WebKitGTK is a `Recommends`, so a headless server leaves it out.
   Rust with the `rustup-init` of its own architecture from rustup's archive, and compares it with
   the SHA-256 the file pins for that architecture before it runs it, so a file that differs
   stops the build.
-- The image pins the Rust version, and the build refuses a warning in Tabularr's own crate,
-  because code that only Windows calls warns only there. Mark such code with
+- The image installs the Rust version `desktop/rust-toolchain.toml` names, which
+  `build-desktop.sh` reads and hands to it, and the build refuses a warning in Tabularr's own
+  crate, because code that only Windows calls warns only there. Mark such code with
   `#[cfg_attr(not(any(windows, test)), allow(dead_code))]`, or `not(windows)` when no test calls
   it either. Dependencies keep their warnings.
 - `tabularr-ui` opens the window when the binary is executable, `ldconfig -p` lists
@@ -1240,8 +1241,8 @@ focus rule.
 disk image.
 
 - The window builds on a Mac, for `aarch64-apple-darwin`, because it links against the macOS
-  SDK. `deploy/macos/build-app.sh` builds it, assembles the bundle, signs it ad hoc, and makes
-  the `.dmg`.
+  SDK. `deploy/macos/build-app.sh` builds it with the pinned compiler, refuses a warning in
+  Tabularr's own crate, assembles the bundle, signs it ad hoc, and makes the `.dmg`.
 - Every `target_os = "linux"` arm in `desktop/src` has a `target_os = "macos"` arm beside it.
   AppKit calls live in `appkit.rs` and run on the main thread.
 - The data root is `~/Library/Application Support/Tabularr`, the agent's, or `TABULARR_DATA_DIR`. The
@@ -1377,7 +1378,7 @@ one is missing. With `-SkipWindow` it builds the two C# ones, which needs no Rus
 
 | Executable | Toolchain | Job |
 |---|---|---|
-| `TabularrShell.exe` | cargo, Rust stable for `x86_64-pc-windows-msvc` | The window |
+| `TabularrShell.exe` | cargo, the pinned Rust for `x86_64-pc-windows-msvc`, through rustup | The window, which fails to build on a warning in Tabularr's own crate |
 | `TabularrRun.exe` | the C# 5 compiler that ships with Windows | The scheduled task's action, which runs `run-app.ps1` without painting a console |
 | `TabularrTray.exe` | the same C# 5 compiler | The icon in the notification area |
 
@@ -1393,3 +1394,25 @@ so the installer ships none of the WebView2 SDK DLLs. `Cargo.lock` is committed.
 Notifications need an AppUserModelID that a Start-menu shortcut declares. The installer's
 Start-menu entry carries `com.tabularr.tabularr.shell` with no `Check:` condition, and a build
 under `target/` never notifies, so a dev window that shows no notification proves nothing.
+
+## The Rust toolchain
+
+`desktop/rust-toolchain.toml` names the one Rust version every build of the window uses, with
+the targets of the three systems: `x86_64-pc-windows-msvc`, `aarch64-apple-darwin`, and the
+x64 and arm64 `linux-gnu` targets. On Windows and on a Mac, rustup reads the file when cargo
+runs in `desktop/` and installs that version with those targets the first time, so a machine
+needs only rustup. The Linux image cannot read the file, because only `deploy/linux/` is its
+build context, so `build-desktop.sh` reads the channel from it, hands it to the image as
+`RUST_TOOLCHAIN`, and sets `RUSTUP_TOOLCHAIN` for the build. The image refuses to build without
+it.
+
+`build-shell.ps1`, `build-app.sh`, and the Linux build compile the window with
+`cargo rustc --release --locked -- -D warnings`, which turns a warning in Tabularr's own crate
+into an error and leaves the dependencies' warnings alone. A build refuses a warning only
+because the compiler is pinned: a newer Rust can add a lint, and an unpinned build would then
+fail on a machine that updated rustup.
+
+To move to a newer Rust, change `channel` in the file, build on the three systems, and fix
+every warning the new version reports in the same change. `DesktopToolchainPinTest` checks that
+the file pins an exact version with the targets, and `LinuxDesktopBuildRefusesWarningsTest`
+checks that the Linux build takes its version from the file.

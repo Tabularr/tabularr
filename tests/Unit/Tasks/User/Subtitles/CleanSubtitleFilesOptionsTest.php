@@ -107,7 +107,7 @@ final class CleanSubtitleFilesOptionsTest extends TestCase
     {
         $received = $this->clean(['fix_music_notes' => false, 'repair_broken_characters' => false]);
 
-        self::assertSame([CueTextCorrection::EscapeCodes, CueTextCorrection::StrayCueNumbers], $received->corrections);
+        self::assertSame([CueTextCorrection::EscapeCodes, CueTextCorrection::StrayCueNumbers, CueTextCorrection::MalformedTimingLines], $received->corrections);
     }
 
     public function testEachOptionReachesTheCleaner(): void

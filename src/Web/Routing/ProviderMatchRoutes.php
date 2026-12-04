@@ -42,6 +42,7 @@ final class ProviderMatchRoutes
         $router->post('/ui/title/{id}/episode-match', fn(Request $request): Response => $orders->answer($request));
         $router->post('/ui/title/{id}/episode-match/clear', fn(Request $request): Response => $orders->clearAnswers($request));
         $router->post('/ui/title/{id}/episode-orders/use', fn(Request $request): Response => $orders->useOrder($request));
+        $router->post('/ui/title/{id}/episode-orders/undo-use', fn(Request $request): Response => $orders->undoUse($request));
         $router->post('/ui/title/{id}/episode-orders/fetch', fn(Request $request): Response => $orders->fetchOrders($request));
         $router->post('/ui/title/{id}/next-episode/hide', fn(Request $request): Response => $orders->hideNextEpisode($request));
         $router->post('/ui/title/{id}/episode-orders/hide', fn(Request $request): Response => $orders->hide($request));

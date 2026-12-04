@@ -26,12 +26,16 @@ final class LinuxDesktopBuildRefusesWarningsTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/^[^#\n]*\bcargo build\b/m', $script, 'A plain build would let a warning pass.');
     }
 
-    public function testTheImagePinsTheCompilerThatDecidesWhatIsAWarning(): void
+    public function testTheImageTakesTheCompilerThePinNames(): void
     {
         $image = $this->read('deploy/linux/desktop-build.Containerfile');
+        $script = $this->read('deploy/linux/build-desktop.sh');
 
-        self::assertMatchesRegularExpression('/^ARG RUST_TOOLCHAIN=\d+\.\d+\.\d+$/m', $image, 'A channel such as stable would let a new release fail the build.');
+        self::assertMatchesRegularExpression('/^ARG RUST_TOOLCHAIN$/m', $image, 'A default in the image could differ from desktop/rust-toolchain.toml.');
         self::assertStringContainsString('--default-toolchain "$RUST_TOOLCHAIN"', $image);
+        self::assertStringContainsString('"$APP_ROOT/desktop/rust-toolchain.toml"', $script);
+        self::assertStringContainsString('--build-arg RUST_TOOLCHAIN="$RUST_TOOLCHAIN"', $script);
+        self::assertStringContainsString('--env RUSTUP_TOOLCHAIN="$RUST_TOOLCHAIN"', $script);
     }
 
     private function read(string $path): string

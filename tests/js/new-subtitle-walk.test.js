@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
 vi.mock("app/subtitle-tree", () => ({managerRoot: () => document.getElementById("subtitle-manager"), showSource: vi.fn()}));
 
-const {WALK_EVENT, followElsewhere, followWalk, labelCheckedRows, walkParams} = await import("../../web/assets/js/app/new-subtitle-walk.js");
+const {ALERT_STEP_CLASS, WALK_EVENT, followElsewhere, followWalk, labelCheckedRows, markAlertSteps, walkParams} = await import("../../web/assets/js/app/new-subtitle-walk.js");
 const {showSource} = await import("app/subtitle-tree");
 
 /**
@@ -161,5 +161,60 @@ describe("new-subtitle-walk", () => {
 
             expect(ajax).toHaveBeenCalledOnce();
         });
+    });
+});
+
+describe("the steps that fix the alerts", () => {
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    /**
+     * Edit Subtitles opened by Review, with the bar's steps, Basic Sync in its More menu, and a
+     * strip that names the steps of its alerts.
+     *
+     * @param {string} steps
+     */
+    function bar(steps) {
+        document.body.innerHTML = `<div id="subtitle-manager">
+            <button class="btn sm-action" data-subtitle-action="name" title="Select subtitles first">Label</button>
+            <button class="btn sm-action" data-subtitle-action="clean" title="Select subtitles first">Clean</button>
+            <button class="btn sm-action" data-subtitle-action="fix" title="Select subtitles first">Fix</button>
+            <span class="sm-bar-more"><button class="btn" data-subtitle-more>More</button>
+                <span class="menu"><button class="menu-item" data-subtitle-action="sync" title="">Basic Sync</button></span></span>
+            <div id="new-subtitles-strip" data-alert-steps="${steps}">
+                <button class="ns-alert ns-opens-step" data-step="fix"><span class="badge">Long lines</span></button>
+                <button class="ns-alert ns-opens-step" data-step="fix"><span class="badge">Text errors</span></button>
+                <button class="ns-alert ns-opens-step" data-step="clean"><span class="badge">Ads found</span></button>
+            </div>
+        </div>`;
+    }
+
+    const marked = () => Array.from(document.querySelectorAll(`.${ALERT_STEP_CLASS}`)).map((element) => element.textContent?.trim());
+
+    it("marks every step the strip names, and More when it holds one, with the alerts each answers first in its tooltip", () => {
+        bar("clean fix sync");
+
+        markAlertSteps();
+
+        expect(marked()).toEqual(["Clean", "Fix", "More", "Basic Sync"]);
+        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("title")).toBe("This step answers the alerts Long lines and Text errors.\nSelect subtitles first");
+        expect(document.querySelector('[data-subtitle-action="clean"]')?.getAttribute("title")).toBe("This step answers the alert Ads found.\nSelect subtitles first");
+        expect(document.querySelector('[data-subtitle-action="sync"]')?.getAttribute("title")).toBe("This step answers an alert of this subtitle.");
+        expect(document.querySelector('[data-subtitle-action="name"]')?.getAttribute("title")).toBe("Select subtitles first");
+    });
+
+    it("takes the marks off when the next subtitle's strip names other steps, and marks nothing without a strip", () => {
+        bar("clean fix sync");
+        markAlertSteps();
+        document.getElementById("new-subtitles-strip")?.setAttribute("data-alert-steps", "name");
+
+        markAlertSteps();
+
+        expect(marked()).toEqual(["Label"]);
+        expect(document.querySelector('[data-subtitle-action="fix"]')?.getAttribute("title")).toBe("Select subtitles first");
+        document.getElementById("new-subtitles-strip")?.remove();
+        markAlertSteps();
+        expect(marked()).toEqual([]);
     });
 });
