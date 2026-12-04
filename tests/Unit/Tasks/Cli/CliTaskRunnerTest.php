@@ -784,6 +784,7 @@ final class CliTaskRunnerTest extends TestCase
             TaskFirstScanGateFactory::over($this->firstScans ?? InMemoryLibraryFirstScans::none()),
             $this->titleTagPolicies ?? TitleTagPolicyFixture::unprotected(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
+            new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), []),
         );
     }
 

@@ -82,6 +82,7 @@ final class CliTaskOptionRequirementsTest extends TestCase
             TaskFirstScanGateFactory::over(InMemoryLibraryFirstScans::none()),
             TitleTagPolicyFixture::unprotected(),
             new \App\Tasks\Execution\WorkerMemoryLimit(self::createStub(\App\Core\Logging\LoggerInterface::class), new \App\Core\Diagnostics\HostResources('', '')),
+            new \App\Core\Database\Changes\SharedCountRefresher(new \Tests\Support\Database\KeptSharedCounts(), []),
         );
         self::assertSame(1, $runner->run(['run.php', ...$arguments]));
         $echoes = [];

@@ -10,6 +10,7 @@ use App\Config\Cli\ScriptCommand;
 use App\Config\Cli\TaskOptionArgParser;
 use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
+use App\Core\Database\Changes\SharedCountRefresher;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\BootError;
 use App\Core\Logging\LogCategory;
@@ -73,6 +74,7 @@ final class CliTaskRunner
         private readonly TaskFirstScanGate                     $firstScanGate,
         private readonly TitleTagPolicyService                 $titleTagPolicyService,
         private readonly WorkerMemoryLimit                     $workerMemoryLimit,
+        private readonly SharedCountRefresher                  $sharedCounts,
     ) {}
 
     /**
@@ -565,6 +567,10 @@ final class CliTaskRunner
         $this->applyMemoryLimit($taskKey, $taskOptions);
         $result = $this->batchTaskCliExecutor->execute($taskKey, $taskOptions);
         $this->resultHandler->log($result, __METHOD__);
+        // A batch task run here runs outside the task worker, so it counts again what its writes
+        // left stale before it exits, as the worker does when a run ends, and the first page after
+        // it does not have to. A system task runs through the worker, which already does.
+        $this->sharedCounts->refreshAfterRun();
 
         if ($result->isFailure()) {
             return 1;
